@@ -64,7 +64,8 @@ _GITHUB_TIMEOUT_SEC = 15
 # update flavour (OS packages + community-scripts app upstream).
 # Manual "Check" button + post-apply hook still pass force=True and
 # ignore this TTL, so the user never has to wait for the timer to
-# see a fresh result they explicitly asked for.
+# see a fresh result they explicitly asked for. The daily pass forces
+# its check too, so this TTL only applies to force=False callers.
 _UPSTREAM_CACHE_TTL_SEC = 24 * 3600
 
 _VALID_METHODS = ("dpkg", "apk", "file", "binary",
@@ -4768,12 +4769,9 @@ def emit_all_pending_updates() -> int:
     entity id is derived from the exact pending set and notification_manager
     applies its normal cooldown.
 
-    Needed because `check_app(force=False)` short-circuits on a fresh
-    `checked_at` and never reaches the emit path. The 24 h
-    PollingCollector runs `refresh_all_apps(force=False)`, so without
-    this helper the notification only ever fired on the exact tick
-    where a new upstream version was FIRST observed — and even that
-    was silenced when the user's setting was OFF at the time.
+    Needed because the 24 h PollingCollector runs
+    `refresh_all_apps(force=True, notify=False)`: the per-app emit is
+    suppressed during the pass, so this helper sends its notification.
     Returns the number of eligible pending apps represented by the event
     (delivery still depends on channel enablement + cooldown + rate limit)."""
     try:

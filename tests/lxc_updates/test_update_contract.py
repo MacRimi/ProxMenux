@@ -709,6 +709,7 @@ class DockerInventoryCachePolicyTests(unittest.TestCase):
         ]
 
         self.assertIn("refresh_docker_inventories(force=True)", notification_source)
+        self.assertIn("refresh_all_apps(force=True, notify=False)", notification_source)
         self.assertIn("/docker/inventory`", automatic_block)
         self.assertNotIn("?force=1", automatic_block)
         self.assertIn("/docker/inventory?force=1", manual_block)
