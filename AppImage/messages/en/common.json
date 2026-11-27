@@ -3122,7 +3122,17 @@
       "enableLabel": "Enable LXC update detection",
       "loadFailed": "Could not load the LXC update detection setting.",
       "saveFailed": "Could not save the LXC update detection setting.",
-      "purgedMessage": "{count} LXC entries removed from the registry. Re-enabling detection will repopulate them on the next scan cycle."
+      "purgedMessage": "{count} LXC entries removed from the registry. Re-enabling detection will repopulate them on the next scan cycle.",
+      "intervalLabel": "Automatic check interval",
+      "everyHours": "Every {hours} hours",
+      "anchorLabel": "Start time (optional)",
+      "anchorHelp": "Host local time. Leave it empty to count each check from the previous one.",
+      "lastCheck": "Last check: {time}",
+      "nextCheck": "Next automatic check: {time}",
+      "never": "never",
+      "soon": "soon",
+      "probeInfo": "Updates applied outside ProxMenux, such as apt upgrade inside a container, are detected within 15 minutes.",
+      "scheduleSaveFailed": "Could not save the check schedule."
     },
     "githubApi": {
       "title": "GitHub API",

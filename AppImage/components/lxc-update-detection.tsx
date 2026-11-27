@@ -4,9 +4,15 @@ import { useEffect, useState } from "react"
 import { Boxes, Info, Loader2, Settings2, CheckCircle2 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card"
 import { Badge } from "./ui/badge"
+import { Input } from "./ui/input"
+import { Label } from "./ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
+import {
+  describeLastCheck, describeNextCheck, LXC_CHECK_INTERVALS, type LxcUpdateSchedule,
+} from "../lib/lxc-update-schedule"
 
 interface DetectionResponse {
   success: boolean
@@ -26,9 +32,24 @@ export function LxcUpdateDetection() {
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [lastPurged, setLastPurged] = useState<number | null>(null)
+  const [schedule, setSchedule] = useState<LxcUpdateSchedule | null>(null)
+  const [pendingInterval, setPendingInterval] = useState(24)
+  const [pendingAnchor, setPendingAnchor] = useState("")
+
+  function applySchedule(data: LxcUpdateSchedule) {
+    setSchedule(data)
+    setPendingInterval(data.interval_hours)
+    setPendingAnchor(data.anchor)
+  }
 
   useEffect(() => {
     let cancelled = false
+    // The card keeps working without the schedule; its fields stay hidden.
+    fetchApi<LxcUpdateSchedule>("/api/lxc-updates/schedule")
+      .then(data => {
+        if (!cancelled) applySchedule(data)
+      })
+      .catch(() => {})
     fetchApi<DetectionResponse>("/api/lxc-updates/detection")
       .then(data => {
         if (cancelled) return
@@ -50,7 +71,9 @@ export function LxcUpdateDetection() {
     }
   }, [])
 
-  const hasChanges = pending !== enabled
+  const scheduleChanged = schedule !== null
+    && (pendingInterval !== schedule.interval_hours || pendingAnchor !== schedule.anchor)
+  const hasChanges = pending !== enabled || scheduleChanged
 
   function handleEdit() {
     setEditMode(true)
@@ -61,6 +84,7 @@ export function LxcUpdateDetection() {
 
   function handleCancel() {
     setPending(enabled)
+    if (schedule) applySchedule(schedule)
     setEditMode(false)
     setError(null)
     setLastPurged(null)
@@ -76,28 +100,41 @@ export function LxcUpdateDetection() {
     setSaved(false)
     setLastPurged(null)
     try {
-      const data = await fetchApi<DetectionResponse>("/api/lxc-updates/detection", {
-        method: "POST",
-        body: JSON.stringify({ enabled: pending }),
-      })
-      if (!data.success) {
-        setError(data.message || t("settings.lxcUpdateDetection.saveFailed"))
-        return
+      if (pending !== enabled) {
+        const data = await fetchApi<DetectionResponse>("/api/lxc-updates/detection", {
+          method: "POST",
+          body: JSON.stringify({ enabled: pending }),
+        })
+        if (!data.success) {
+          setError(data.message || t("settings.lxcUpdateDetection.saveFailed"))
+          return
+        }
+        setEnabled(pending)
+        if (!pending && typeof data.purged === "number" && data.purged > 0) {
+          setLastPurged(data.purged)
+        }
+        // Notify the Notifications section so it hides/shows the
+        // lxc_updates_available toggle in real time.
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("proxmenux:lxc-detection-changed", { detail: { enabled: pending } }),
+          )
+        }
       }
-      setEnabled(pending)
+      if (scheduleChanged) {
+        try {
+          applySchedule(await fetchApi<LxcUpdateSchedule>("/api/lxc-updates/schedule", {
+            method: "POST",
+            body: JSON.stringify({ interval_hours: pendingInterval, anchor: pendingAnchor }),
+          }))
+        } catch {
+          setError(t("settings.lxcUpdateDetection.scheduleSaveFailed"))
+          return
+        }
+      }
       setEditMode(false)
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
-      if (!pending && typeof data.purged === "number" && data.purged > 0) {
-        setLastPurged(data.purged)
-      }
-      // Notify the Notifications section so it hides/shows the
-      // lxc_updates_available toggle in real time.
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("proxmenux:lxc-detection-changed", { detail: { enabled: pending } }),
-        )
-      }
     } catch (e) {
       setError(t("settings.lxcUpdateDetection.saveFailed"))
     } finally {
@@ -212,6 +249,59 @@ export function LxcUpdateDetection() {
             />
           </button>
         </div>
+
+        {schedule && (
+          <div className="space-y-4 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Label htmlFor="lxc-check-interval" className="text-sm font-medium">
+                {t("settings.lxcUpdateDetection.intervalLabel")}
+              </Label>
+              <Select
+                value={String(pendingInterval)}
+                onValueChange={value => setPendingInterval(Number(value))}
+                disabled={!editMode || saving || !pending}
+              >
+                <SelectTrigger id="lxc-check-interval" className="h-9 w-44 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LXC_CHECK_INTERVALS.map(hours => (
+                    <SelectItem key={hours} value={String(hours)}>
+                      {t("settings.lxcUpdateDetection.everyHours", { hours })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <Label htmlFor="lxc-check-anchor" className="text-sm font-medium">
+                  {t("settings.lxcUpdateDetection.anchorLabel")}
+                </Label>
+                <p className="text-xs text-muted-foreground">{t("settings.lxcUpdateDetection.anchorHelp")}</p>
+              </div>
+              <Input
+                id="lxc-check-anchor"
+                type="time"
+                value={pendingAnchor}
+                onChange={e => setPendingAnchor(e.target.value)}
+                disabled={!editMode || saving || !pending}
+                className="h-9 w-28 text-sm font-mono"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("settings.lxcUpdateDetection.lastCheck", { time: describeLastCheck(schedule.last_check_finished_at, t) })}
+              {" · "}
+              {t("settings.lxcUpdateDetection.nextCheck", { time: describeNextCheck(schedule.next_check_at, t) })}
+            </p>
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50 border border-border">
+              <Info className="h-3.5 w-3.5 text-blue-400 shrink-0 mt-0.5" />
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                {t("settings.lxcUpdateDetection.probeInfo")}
+              </p>
+            </div>
+          </div>
+        )}
 
         {lastPurged !== null && lastPurged > 0 && (
           <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50 border border-border">
