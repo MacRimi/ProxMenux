@@ -4064,13 +4064,28 @@ class PollingCollector:
         is mapped per item type so each integration gets its own
         template (Tailscale → ``secure_gateway_update_available``,
         NVIDIA driver → ``nvidia_driver_update_available``, etc.).
+        Runs on the schedule set in Settings → LXC Update Detection.
         """
         now = time.time()
-
-        if now - self._last_managed_check < self.UPDATE_CHECK_INTERVAL:
+        try:
+            import lxc_update_schedule
+            due = lxc_update_schedule.due(now, self._last_managed_check)
+        except Exception:
+            lxc_update_schedule = None
+            due = now - self._last_managed_check >= self.UPDATE_CHECK_INTERVAL
+        if not due:
             return
         self._last_managed_check = now
+        if lxc_update_schedule is None:
+            self._run_managed_installs_check()
+            return
+        lxc_update_schedule.mark_started(now)
+        try:
+            self._run_managed_installs_check()
+        finally:
+            lxc_update_schedule.mark_finished(time.time())
 
+    def _run_managed_installs_check(self):
         try:
             from pbs_manager import is_pbs_host
             if is_pbs_host():

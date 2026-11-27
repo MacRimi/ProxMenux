@@ -1,0 +1,142 @@
+"""When the automatic LXC and registered-app update check runs.
+
+The check is PollingCollector._check_managed_installs_updates. It runs every
+`interval_hours`, counted from the start of the previous check or, with an
+anchor, at that local time of day and every interval after it. Its start is
+persisted, so restarting the Monitor neither moves nor repeats it; a check
+missed while the Monitor was stopped runs once, on its first cycle.
+"""
+import datetime
+import re
+import time
+
+INTERVALS = (6, 12, 24)
+DEFAULT_INTERVAL = 24
+_ANCHOR = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+_INTERVAL_KEY = "lxc_updates.check_interval_hours"
+_ANCHOR_KEY = "lxc_updates.check_anchor"
+_STARTED_KEY = "lxc_updates.last_check_started_at"
+_FINISHED_KEY = "lxc_updates.last_check_finished_at"
+
+# The collector and the Flask routes share this process.
+_running = False
+
+
+def _settings():
+    from health_persistence import health_persistence
+    return health_persistence
+
+
+def _read(key):
+    try:
+        return _settings().get_setting(key)
+    except Exception:
+        return None
+
+
+def _write(key, value):
+    try:
+        _settings().set_setting(key, str(value))
+    except Exception as exc:
+        print(f"[ProxMenux] lxc_update_schedule: could not store {key}: {exc}")
+
+
+def _epoch(key):
+    value = _read(key)
+    try:
+        return None if value is None else float(value)
+    except ValueError:
+        return None
+
+
+def _iso(epoch):
+    if epoch is None:
+        return None
+    return datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def interval_hours() -> int:
+    value = _read(_INTERVAL_KEY)
+    return int(value) if value in {str(hours) for hours in INTERVALS} else DEFAULT_INTERVAL
+
+
+def anchor() -> str:
+    value = _read(_ANCHOR_KEY) or ""
+    return value if _ANCHOR.fullmatch(value) else ""
+
+
+def next_check_at(last_start, hours, anchor_hhmm, now):
+    """Epoch of the next automatic check.
+
+    Anchored checks use the host's local time of each day (time.mktime), so
+    they follow daylight-saving changes: a time skipped by the change runs
+    once the clock passes it, and a repeated one runs once.
+    """
+    if last_start is None or last_start > now:
+        return now
+    if not anchor_hhmm:
+        return last_start + hours * 3600
+    hour, minute = (int(part) for part in anchor_hhmm.split(":"))
+    times = sorted({(hour * 60 + minute + k * hours * 60) % 1440 for k in range(24 // hours)})
+    day = datetime.date.fromtimestamp(last_start)
+    for offset in range(3):
+        date = day + datetime.timedelta(days=offset)
+        for minutes in times:
+            slot = time.mktime((date.year, date.month, date.day,
+                                minutes // 60, minutes % 60, 0, 0, 0, -1))
+            if slot > last_start:
+                return slot
+    return last_start + hours * 3600
+
+
+def _state(fallback_start=None):
+    started = _epoch(_STARTED_KEY)
+    # An in-memory start covers a database that cannot store it.
+    if fallback_start and (started is None or fallback_start > started):
+        started = fallback_start
+    return {"started": started, "finished": _epoch(_FINISHED_KEY),
+            "interval": interval_hours(), "anchor": anchor()}
+
+
+def due(now, fallback_start=None) -> bool:
+    state = _state(fallback_start)
+    return next_check_at(state["started"], state["interval"], state["anchor"], now) <= now
+
+
+def mark_started(now):
+    global _running
+    _running = True
+    _write(_STARTED_KEY, now)
+
+
+def mark_finished(now):
+    global _running
+    _running = False
+    _write(_FINISHED_KEY, now)
+
+
+def status(now) -> dict:
+    state = _state()
+    return {
+        "interval_hours": state["interval"],
+        "anchor": state["anchor"],
+        "last_check_started_at": _iso(state["started"]),
+        "last_check_finished_at": _iso(state["finished"]),
+        "next_check_at": _iso(next_check_at(state["started"], state["interval"], state["anchor"], now)),
+        "state": "running" if _running else "idle",
+    }
+
+
+def save(interval_value, anchor_value):
+    """Store a schedule sent by the UI. Returns an error message, or None."""
+    if isinstance(interval_value, bool) or str(interval_value) not in {str(hours) for hours in INTERVALS}:
+        return "interval_hours must be 6, 12 or 24"
+    if anchor_value is None:
+        anchor_value = ""
+    if not isinstance(anchor_value, str) or (anchor_value and not _ANCHOR.fullmatch(anchor_value)):
+        return "anchor must be empty or a time between 00:00 and 23:59 (HH:MM)"
+    store = _settings()
+    store.set_setting(_INTERVAL_KEY, str(interval_value))
+    store.set_setting(_ANCHOR_KEY, anchor_value)
+    return None

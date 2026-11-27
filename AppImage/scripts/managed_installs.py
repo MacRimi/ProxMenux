@@ -1385,18 +1385,27 @@ def _run_pct_pkg_listing(vmid: str, cmd: str) -> tuple[bool, str, str]:
     return True, r.stdout, ""
 
 
-# Refresh thresholds for the package-manager metadata cache. Threshold is
-# 24h to match the rest of the check cycle: if a CT was last refreshed
-# longer ago than that, we assume `apt list --upgradable` cannot reflect
-# the upstream state and proactively refresh once before listing.
+# Refresh threshold for the package-manager metadata cache: one automatic
+# check interval (Settings -> LXC Update Detection, 24 h by default). If a
+# CT was last refreshed longer ago than that, we assume `apt list
+# --upgradable` cannot reflect the upstream state and proactively refresh
+# once before listing.
 _LXC_CACHE_STALE_THRESHOLD_SEC = 24 * 3600
 _LXC_CACHE_REFRESH_TIMEOUT_SEC = 60
+
+
+def _lxc_cache_stale_threshold() -> int:
+    try:
+        import lxc_update_schedule
+        return lxc_update_schedule.interval_hours() * 3600
+    except Exception:
+        return _LXC_CACHE_STALE_THRESHOLD_SEC
 
 
 def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str) -> dict:
     """Best-effort refresh of the CT's package-manager metadata cache.
 
-    If the local cache is older than ``_LXC_CACHE_STALE_THRESHOLD_SEC``,
+    If the local cache is older than one automatic check interval,
     run ``apt-get update`` / ``apk update`` from outside the CT once
     before the upgradable listing. Any failure (no network, broken
     repo, timeout) is swallowed silently — the listing below still
@@ -1450,7 +1459,7 @@ def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str) -> dict:
 
     now = int(time.time())
     cache_age = (now - cache_mtime) if cache_mtime > 0 else None
-    was_stale = cache_age is None or cache_age > _LXC_CACHE_STALE_THRESHOLD_SEC
+    was_stale = cache_age is None or cache_age > _lxc_cache_stale_threshold()
 
     if not was_stale:
         return {
@@ -1513,7 +1522,7 @@ def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> di
 
     Re-read /etc/os-release on every explicit/scheduled check, so a restore
     or external reinstall cannot keep the old registry family. If the CT's
-    local apt/apk metadata cache is older than 24h, the existing collector
+    local apt/apk metadata cache is older than one check interval, the collector
     runs a best-effort refresh first via
     ``_refresh_lxc_pkg_cache_if_stale`` — without this, CTs that no
     one ever runs ``apt update`` in (long-running appliances) report

@@ -14336,6 +14336,35 @@ def api_lxc_updates_detection_set():
         return jsonify({'success': False, 'message': str(e)}), 500
 
 
+@app.route('/api/lxc-updates/schedule', methods=['GET'])
+@require_auth
+def api_lxc_updates_schedule_get():
+    try:
+        import lxc_update_schedule
+        import managed_installs
+        return jsonify({
+            'success': True,
+            'enabled': managed_installs._lxc_updates_detection_enabled(),
+            **lxc_update_schedule.status(time.time()),
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/lxc-updates/schedule', methods=['POST'])
+@require_auth
+def api_lxc_updates_schedule_set():
+    try:
+        import lxc_update_schedule
+        data = request.get_json(silent=True) or {}
+        error = lxc_update_schedule.save(data.get('interval_hours'), data.get('anchor'))
+        if error:
+            return jsonify({'success': False, 'message': error}), 400
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+    return api_lxc_updates_schedule_get()
+
+
 # ─── LXC App Watch (Phase 2c) ───────────────────────────────────────────────
 # Per-CT user-registered application metadata + upstream version tracking.
 # Sidecar at /etc/proxmenux/apps/<vmid>.json managed by the lxc_apps module.
