@@ -4861,18 +4861,21 @@ def _installed_observation_fingerprint(app: dict) -> str:
                                     sort_keys=True).encode()).hexdigest()
 
 
-def capture_installed_observations(vmid) -> list[dict]:
+def capture_installed_observations(vmid, app_ids=None) -> list[dict]:
     """Probe registered automatic versions while a temporary CT still runs.
 
     No shared writes, upstream requests, discovery or update commands. The
     backend later merges this private handoff against the current sidecar.
     Manual values and OCI/image registrations cannot be proven this way.
+    ``app_ids`` limits the probe to those registrations.
     """
     with _cache_lock:
         registrations = copy.deepcopy((_read_sidecar(vmid) or {}).get('apps') or [])
     observations = []
     for app in registrations:
         if app.get('installed_via') not in set(_VALID_METHODS) - {'manual', 'oci_image'}:
+            continue
+        if app_ids is not None and app.get('id') not in app_ids:
             continue
         try:
             version, error = detect_installed_version(vmid, app)
