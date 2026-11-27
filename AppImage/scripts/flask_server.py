@@ -14365,6 +14365,25 @@ def api_lxc_updates_schedule_set():
     return api_lxc_updates_schedule_get()
 
 
+@app.route('/api/lxc-updates/check-now', methods=['POST'])
+@require_auth
+def api_lxc_updates_check_now():
+    """Run the automatic update check on the collector's next cycle."""
+    try:
+        import lxc_update_schedule
+        import managed_installs
+        from pbs_manager import is_pbs_host
+        if is_pbs_host():
+            return jsonify({'success': False, 'message': 'Not available on Proxmox Backup Server'}), 409
+        if not managed_installs._lxc_updates_detection_enabled():
+            return jsonify({'success': False, 'message': 'LXC update detection is disabled'}), 403
+        code, payload = lxc_update_schedule.request_check_now(time.time())
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+    headers = {'Retry-After': str(payload['retry_after'])} if code == 429 else {}
+    return jsonify({'success': code == 202, **payload}), code, headers
+
+
 # ─── LXC App Watch (Phase 2c) ───────────────────────────────────────────────
 # Per-CT user-registered application metadata + upstream version tracking.
 # Sidecar at /etc/proxmenux/apps/<vmid>.json managed by the lxc_apps module.

@@ -4070,9 +4070,11 @@ class PollingCollector:
         try:
             import lxc_update_schedule
             due = lxc_update_schedule.due(now, self._last_managed_check)
+            on_demand = due and lxc_update_schedule.requested(self._last_managed_check)
         except Exception:
             lxc_update_schedule = None
             due = now - self._last_managed_check >= self.UPDATE_CHECK_INTERVAL
+            on_demand = False
         if not due:
             return
         self._last_managed_check = now
@@ -4081,11 +4083,12 @@ class PollingCollector:
             return
         lxc_update_schedule.mark_started(now)
         try:
-            self._run_managed_installs_check()
+            # "Check now" also refreshes every package index, whatever its age.
+            self._run_managed_installs_check(force_package_cache=on_demand)
         finally:
             lxc_update_schedule.mark_finished(time.time())
 
-    def _run_managed_installs_check(self):
+    def _run_managed_installs_check(self, force_package_cache=False):
         try:
             from pbs_manager import is_pbs_host
             if is_pbs_host():
@@ -4100,7 +4103,8 @@ class PollingCollector:
 
         try:
             managed_installs.detect_and_register()
-            updates = managed_installs.check_for_updates(force=False) or []
+            updates = managed_installs.check_for_updates(
+                force=False, force_package_cache=force_package_cache) or []
         except Exception as e:
             print(f"[PollingCollector] managed_installs update run failed: {e}")
             return

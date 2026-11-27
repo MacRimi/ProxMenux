@@ -5,6 +5,7 @@ The check is PollingCollector._check_managed_installs_updates. It runs every
 anchor, at that local time of day and every interval after it. Its start is
 persisted, so restarting the Monitor neither moves nor repeats it; a check
 missed while the Monitor was stopped runs once, on its first cycle.
+"Check now" asks the collector to run the same check on its next cycle.
 """
 import datetime
 import re
@@ -12,12 +13,14 @@ import time
 
 INTERVALS = (6, 12, 24)
 DEFAULT_INTERVAL = 24
+CHECK_NOW_COOLDOWN_SEC = 300
 _ANCHOR = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 _INTERVAL_KEY = "lxc_updates.check_interval_hours"
 _ANCHOR_KEY = "lxc_updates.check_anchor"
 _STARTED_KEY = "lxc_updates.last_check_started_at"
 _FINISHED_KEY = "lxc_updates.last_check_finished_at"
+_REQUESTED_KEY = "lxc_updates.check_requested_at"
 
 # The collector and the Flask routes share this process.
 _running = False
@@ -96,12 +99,23 @@ def _state(fallback_start=None):
     if fallback_start and (started is None or fallback_start > started):
         started = fallback_start
     return {"started": started, "finished": _epoch(_FINISHED_KEY),
+            "requested": _epoch(_REQUESTED_KEY),
             "interval": interval_hours(), "anchor": anchor()}
+
+
+def _queued(state):
+    return state["requested"] is not None and (state["started"] is None
+                                               or state["requested"] > state["started"])
 
 
 def due(now, fallback_start=None) -> bool:
     state = _state(fallback_start)
-    return next_check_at(state["started"], state["interval"], state["anchor"], now) <= now
+    return _queued(state) or next_check_at(state["started"], state["interval"], state["anchor"], now) <= now
+
+
+def requested(fallback_start=None) -> bool:
+    """Whether "Check now" asked for the check that is about to run."""
+    return _queued(_state(fallback_start))
 
 
 def mark_started(now):
@@ -116,6 +130,14 @@ def mark_finished(now):
     _write(_FINISHED_KEY, now)
 
 
+def _cooldown(state, now):
+    """Seconds until "Check now" accepts another request, 0 when it does."""
+    if state["started"] is None:
+        return 0
+    elapsed = now - state["started"]
+    return int(CHECK_NOW_COOLDOWN_SEC - elapsed) + 1 if 0 <= elapsed < CHECK_NOW_COOLDOWN_SEC else 0
+
+
 def status(now) -> dict:
     state = _state()
     return {
@@ -124,8 +146,25 @@ def status(now) -> dict:
         "last_check_started_at": _iso(state["started"]),
         "last_check_finished_at": _iso(state["finished"]),
         "next_check_at": _iso(next_check_at(state["started"], state["interval"], state["anchor"], now)),
-        "state": "running" if _running else "idle",
+        "state": "running" if _running else "queued" if _queued(state) else "idle",
+        "cooldown_seconds": _cooldown(state, now),
     }
+
+
+def request_check_now(now):
+    """Queue the automatic check for the collector's next cycle.
+
+    Returns ``(http_status, payload)``. The cooldown keeps repeated clicks
+    from spending the GitHub API quota on checks seconds apart.
+    """
+    state = _state()
+    if _running or _queued(state):
+        return 409, {"message": "An update check is already queued or running"}
+    retry = _cooldown(state, now)
+    if retry:
+        return 429, {"message": "An update check ran less than 5 minutes ago", "retry_after": retry}
+    _settings().set_setting(_REQUESTED_KEY, str(now))
+    return 202, status(now)
 
 
 def save(interval_value, anchor_value):

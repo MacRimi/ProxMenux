@@ -6,7 +6,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
@@ -62,6 +62,11 @@ def local(year, month, day, hour, minute):
 
 def utc(epoch):
     return datetime.datetime.fromtimestamp(epoch, UTC)
+
+
+def fake_collector():
+    return SimpleNamespace(_last_managed_check=0, UPDATE_CHECK_INTERVAL=86400,
+                           _run_managed_installs_check=Mock())
 
 
 class NextCheckTests(unittest.TestCase):
@@ -156,14 +161,10 @@ class SettingsTests(unittest.TestCase):
 
 
 class CollectorTests(unittest.TestCase):
-    def collector(self):
-        return SimpleNamespace(_last_managed_check=0, UPDATE_CHECK_INTERVAL=86400,
-                               _run_managed_installs_check=Mock())
-
     def test_the_automatic_check_runs_only_when_due_and_records_its_start_and_end(self):
         now = 1_800_000_000.0
         store = use_settings(self, {schedule._STARTED_KEY: str(now - 3600)})
-        collector = self.collector()
+        collector = fake_collector()
         with patch.object(notification_events.time, "time", return_value=now):
             notification_events.PollingCollector._check_managed_installs_updates(collector)
         collector._run_managed_installs_check.assert_not_called()
@@ -171,19 +172,77 @@ class CollectorTests(unittest.TestCase):
         store.values[schedule._STARTED_KEY] = str(now - 25 * 3600)
         with patch.object(notification_events.time, "time", return_value=now):
             notification_events.PollingCollector._check_managed_installs_updates(collector)
-        collector._run_managed_installs_check.assert_called_once_with()
+        collector._run_managed_installs_check.assert_called_once_with(force_package_cache=False)
         self.assertEqual(store.values[schedule._STARTED_KEY], str(now))
         self.assertEqual(store.values[schedule._FINISHED_KEY], str(now))
         self.assertFalse(schedule._running)
 
     def test_a_failed_check_still_records_its_end(self):
         store = use_settings(self)
-        collector = self.collector()
+        collector = fake_collector()
         collector._run_managed_installs_check.side_effect = RuntimeError("registry unavailable")
         with self.assertRaises(RuntimeError):
             notification_events.PollingCollector._check_managed_installs_updates(collector)
         self.assertIn(schedule._FINISHED_KEY, store.values)
         self.assertFalse(schedule._running)
+
+
+class CheckNowTests(unittest.TestCase):
+    def test_a_request_runs_the_check_on_the_next_cycle(self):
+        now = 1_800_000_000.0
+        use_settings(self, {schedule._STARTED_KEY: str(now - 3600)})
+        self.assertFalse(schedule.due(now))
+        code, payload = schedule.request_check_now(now)
+        self.assertEqual((code, payload["state"]), (202, "queued"))
+        self.assertTrue(schedule.due(now + 30))
+        self.assertTrue(schedule.requested())
+        schedule.mark_started(now + 30)
+        self.assertFalse(schedule.requested())
+        self.assertFalse(schedule.due(now + 90))
+
+    def test_another_request_waits_for_the_running_check_and_the_cooldown(self):
+        now = 1_800_000_000.0
+        use_settings(self, {schedule._STARTED_KEY: str(now - 3600)})
+        self.assertEqual(schedule.request_check_now(now)[0], 202)
+        self.assertEqual(schedule.request_check_now(now + 1)[0], 409)  # queued
+        schedule.mark_started(now + 30)
+        self.assertEqual(schedule.request_check_now(now + 40)[0], 409)  # running
+        schedule.mark_finished(now + 120)
+        code, payload = schedule.request_check_now(now + 130)
+        self.assertEqual((code, payload["retry_after"]), (429, 201))
+        self.assertEqual(schedule.status(now + 130)["cooldown_seconds"], 201)
+        self.assertEqual(schedule.request_check_now(now + 330)[0], 202)
+
+    def test_the_collector_runs_a_requested_check_with_a_fresh_package_index(self):
+        now = 1_800_000_000.0
+        use_settings(self, {schedule._STARTED_KEY: str(now - 3600), schedule._REQUESTED_KEY: str(now - 10)})
+        collector = fake_collector()
+        with patch.object(notification_events.time, "time", return_value=now):
+            notification_events.PollingCollector._check_managed_installs_updates(collector)
+        collector._run_managed_installs_check.assert_called_once_with(force_package_cache=True)
+
+    def test_a_forced_check_asks_the_lxc_checker_to_refresh_the_index(self):
+        use_settings(self)
+        item = {"id": "lxc:101", "type": "lxc", "_vmid": "101"}
+        checker = Mock(return_value={"available": False, "latest": None, "error": None})
+        with patch.object(managed_installs, "_read_registry", return_value={"items": [item]}), \
+                patch.object(managed_installs, "_write_registry", return_value=True), \
+                patch.object(managed_installs, "_list_pve_lxcs",
+                             return_value=[{"vmid": "101", "status": "running", "name": "web"}]), \
+                patch.object(managed_installs, "_clear_lxc_check_invalid_marker"), \
+                patch.dict(managed_installs._CHECKERS, {"lxc": checker}):
+            managed_installs.check_for_updates(force_package_cache=True)
+            managed_installs.check_for_updates(force=True)
+        self.assertEqual(checker.call_args_list, [call(item, force_package_cache=True), call(item)])
+
+    def test_a_forced_refresh_ignores_the_index_age(self):
+        now = 1_800_000_000
+        use_settings(self)
+        with patch.object(managed_installs, "_run_pct_pkg_listing", return_value=(True, f"{now - 60}\n", "")), \
+                patch.object(managed_installs.time, "time", return_value=now), \
+                patch.object(managed_installs.subprocess, "run",
+                             return_value=SimpleNamespace(returncode=0, stderr="")):
+            self.assertTrue(managed_installs._refresh_lxc_pkg_cache_if_stale("101", "debian", force=True)["refreshed"])
 
 
 class PackageIndexThresholdTests(unittest.TestCase):
@@ -203,10 +262,11 @@ class PackageIndexThresholdTests(unittest.TestCase):
 
 
 class RouteTests(unittest.TestCase):
-    def test_schedule_routes_require_authentication(self):
+    def test_routes_require_authentication(self):
         source = (SCRIPTS_DIR / "flask_server.py").read_text()
         for route in ("@app.route('/api/lxc-updates/schedule', methods=['GET'])",
-                      "@app.route('/api/lxc-updates/schedule', methods=['POST'])"):
+                      "@app.route('/api/lxc-updates/schedule', methods=['POST'])",
+                      "@app.route('/api/lxc-updates/check-now', methods=['POST'])"):
             self.assertIn(route + "\n@require_auth\n", source)
 
 
