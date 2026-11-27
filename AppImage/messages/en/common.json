@@ -2644,6 +2644,13 @@
       "planFailed": "Could not prepare the bulk update. Edit the configuration and review unavailable methods.",
       "loadFailed": "Could not load the bulk update configuration."
     },
+    "checkNow": {
+      "button": "Check now",
+      "checking": "Checking…",
+      "busy": "A check is already running.",
+      "cooldown": "A check ran less than 5 minutes ago. Try again later.",
+      "failed": "Could not start the check."
+    },
     "appEditor": {
       "confirmRemove": "Remove this application's record from the App tab? This does not uninstall the application.",
       "packageExample": "e.g. {package}",
