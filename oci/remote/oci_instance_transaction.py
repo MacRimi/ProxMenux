@@ -42,6 +42,7 @@ import oci_image_cache as image_cache
 import oci_work_backup as work_backup
 import oci_layer_paths as layer_paths
 import oci_zfs_recovery as zfs_recovery
+import oci_runtime
 from oci_runtime import creatable_archive, USER_DATABASES
 import oci_ui
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2
@@ -715,6 +716,138 @@ def kept_settings(record, candidate, cfg):
     if candidate['deployment'].get('custom_entrypoint') and 'entrypoint' in cfg:
         kept['entrypoint'] = cfg['entrypoint']
     return kept
+
+
+
+# Secrets some images generate on their first start and keep in their root
+# filesystem, outside any volume. A rebuilt container would generate another
+# one: sessions are lost and data encrypted with the old one cannot be read
+# (Open WebUI refuses to start with MFA enabled). Keyed by image repository,
+# so installations made with an older recipe are covered too.
+IMAGE_ROOTFS_SECRETS = {
+    'ghcr.io/open-webui/open-webui': (('WEBUI_SECRET_KEY', '/app/backend/.webui_secret_key'),),
+}
+
+
+def image_repository(template):
+    image = template.get('container_contract', {}).get('image', {})
+    repository = image.get('repository') or (image.get('reference') or '').rsplit('@', 1)[0]
+    if ':' in repository.rsplit('/', 1)[-1]:
+        repository = repository.rsplit(':', 1)[0]
+    return repository.lower()
+
+
+def configured_value(config, name):
+    """The value Proxmox gives a variable in the container configuration."""
+    value = None
+    for line in config.splitlines():
+        if line.startswith('lxc.environment.runtime: ' + name + '='):
+            value = line.split('=', 1)[1]
+        elif line.startswith('env: '):
+            for item in line[5:].split('\0'):
+                if item.startswith(name + '='):
+                    value = item.split('=', 1)[1]
+    return value
+
+
+def read_rootfs_secret(rootfs, path):
+    """A one-line secret file of the container, read without following any
+    link the container could have placed on the way. None on any doubt."""
+    current = Path(rootfs)
+    parts = [part for part in path.split('/') if part]
+    for index, part in enumerate(parts):
+        current = current / part
+        try:
+            info = os.lstat(current)
+        except OSError:
+            return None
+        if stat.S_ISLNK(info.st_mode):
+            return None
+        last = index == len(parts) - 1
+        if (last and not stat.S_ISREG(info.st_mode)) or (not last and not stat.S_ISDIR(info.st_mode)):
+            return None
+    if info.st_size > 4096:
+        return None
+    try:
+        value = current.read_text(encoding='utf-8').strip()
+    except (OSError, UnicodeError):
+        return None
+    if not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return None
+    return value
+
+
+def carry_image_secrets(vmid, candidate, config):
+    """Give the rebuilt container the secret its image generated in the old
+    root filesystem, as a variable of the deployment, so it is kept from then
+    on. Returns the names carried; nothing when the value is already set or
+    cannot be read safely."""
+    entries = IMAGE_ROOTFS_SECRETS.get(image_repository(candidate['template']))
+    if not entries:
+        return []
+    deployment = candidate['deployment']
+    environment = deployment.setdefault('environment', [])
+    mounts = [m.get('container_path') or '' for m in deployment.get('mounts', [])]
+    pending = []
+    for name, path in entries:
+        if any(item.get('name') == name and item.get('value') for item in environment):
+            continue
+        if configured_value(config, name):
+            continue
+        if any(m and (path == m or path.startswith(m.rstrip('/') + '/')) for m in mounts):
+            continue
+        pending.append((name, path))
+    if not pending:
+        return []
+    import oci_carried_record
+    carried = []
+    try:
+        with oci_carried_record.container_root(vmid) as rootfs:
+            if rootfs is None:
+                return []
+            for name, path in pending:
+                value = read_rootfs_secret(rootfs, path)
+                if value is None:
+                    continue
+                environment[:] = [item for item in environment if item.get('name') != name]
+                environment.append({'name': name, 'value': value, 'sensitive': True})
+                carried.append(name)
+    except (OSError, subprocess.SubprocessError) as error:
+        log(f'image secret not read: {error}')
+        return []
+    return carried
+
+
+def refuse_missing_start_file(vmid, archive, candidate, command):
+    """A start command changed in Proxmox survives the update, a file added
+    inside the old container does not. Refuse before anything is stopped when
+    the program it runs is not in the new image nor in a kept volume."""
+    if not command:
+        return
+    try:
+        program = shlex.split(command)[0]
+    except (ValueError, IndexError):
+        return
+    mounts = [m.get('container_path') or '' for m in candidate['deployment'].get('mounts', [])]
+    if any(path and (program == path or program.startswith(path.rstrip('/') + '/')) for path in mounts):
+        return
+    try:
+        missing = oci_runtime.missing_start_file(Path(archive), command)
+    except (OSError, ValueError, KeyError, tarfile.TarError, oci_runtime.RuntimeResolutionError) as error:
+        log(f'start command check skipped: {error}')
+        return
+    if not missing:
+        return
+    message = (f"{translate('The start command set in Proxmox runs a file that is not in the new image:')} {missing}\n"
+               f"{translate('Files added inside the container are replaced on every update. Set the start command back to the one of the image, or keep that file in a data volume, and update again.')}")
+    try:
+        image_command = oci_runtime.image_start_command(Path(archive))
+    except (OSError, ValueError, KeyError, tarfile.TarError, oci_runtime.RuntimeResolutionError):
+        image_command = []
+    if image_command and all(word and not any(c.isspace() or c in '"\'\\$`' for c in word) for word in image_command):
+        message += f"\n{translate('To set the start command of the image back:')} pct set {vmid} --entrypoint \"{' '.join(image_command)}\""
+    log(f'start command refused: {command}')
+    raise ValueError(message)
 
 
 def external_changes(record, config, adopt=True):
@@ -1465,6 +1598,12 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if any(not any(p == target or p.startswith(target.rstrip('/') + '/') for target in required)
            for p in set(image['defaults'].get('Volumes') or {}) - non_persistent_image_volumes(candidate['template'])):
         raise ValueError(translate('The new image requires additional persistent paths; use Modify'))
+    if not coordinated:
+        refuse_missing_start_file(vmid, archive, candidate, kept_settings(record, candidate, cfg).get('entrypoint'))
+        for name in carry_image_secrets(vmid, candidate, before.decode()):
+            log(f'image secret carried into the deployment: {name}')
+            if show:
+                msg_ok(f"{translate('Secret of the application kept for the new container:')} {name}")
     directory = instances.location(root, vmid).parent / 'transactions' / uuid.uuid4().hex
     # Where the backup goes is settled, and checked for room, before anything
     # is stopped.

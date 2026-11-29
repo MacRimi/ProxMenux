@@ -17,7 +17,7 @@ import tarfile
 import tempfile
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from oci_ui import translate
 
@@ -123,6 +123,114 @@ def missing_user_databases(archive_path: Path) -> list[str]:
                       or f".wh.{folder}" in names):
                     state[path] = False
         return ["/" + path for path, found in state.items() if not found]
+
+
+
+
+def image_start_command(archive_path: Path) -> list[str]:
+    """What the image runs by default: its Entrypoint followed by its Cmd."""
+    with tarfile.open(archive_path, mode="r:*") as archive:
+        index = _json_member(archive, "index.json")
+        manifests = index.get("manifests") or []
+        if len(manifests) != 1:
+            return []
+        manifest = _json_member(archive, _blob_name(str(manifests[0]["digest"])))
+        config = (_json_member(archive, _blob_name(str(manifest["config"]["digest"]))).get("config") or {})
+    words = []
+    for key in ("Entrypoint", "Cmd"):
+        value = config.get(key) or []
+        value = [value] if isinstance(value, str) else value
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            return []
+        words += value
+    return words
+
+def _image_tree(archive: tarfile.TarFile, manifest: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    """Every path of the image rootfs as the layers leave it, with whiteouts
+    applied: name -> (kind, link target)."""
+    tree: dict[str, tuple[str, str]] = {}
+    for descriptor in manifest.get("layers") or []:
+        added: dict[str, tuple[str, str]] = {}
+        removed: list[str] = []
+        opaque: list[str] = []
+        for item in _layer_entries(archive, descriptor):
+            name = "/".join(part for part in item.name.split("/") if part not in ("", "."))
+            folder, _, leaf = name.rpartition("/")
+            if leaf == ".wh..wh..opq":
+                opaque.append(folder)
+            elif leaf.startswith(".wh."):
+                removed.append(f"{folder}/{leaf[4:]}" if folder else leaf[4:])
+            elif name:
+                kind = "link" if item.issym() else "dir" if item.isdir() else "file"
+                added[name] = (kind, item.linkname if item.issym() else "")
+        for folder in opaque:
+            prefix = folder + "/" if folder else ""
+            for key in [key for key in tree if key.startswith(prefix)]:
+                del tree[key]
+        for path in removed:
+            for key in [key for key in tree if key == path or key.startswith(path + "/")]:
+                del tree[key]
+        tree.update(added)
+    return tree
+
+
+def image_has_file(tree: dict[str, tuple[str, str]], path: str) -> Optional[bool]:
+    """Whether an absolute path exists in the image, following its symlinks.
+    None when it cannot be decided, so that a doubt never blocks anything."""
+    if not path.startswith("/"):
+        return None
+    pending = [part for part in path.split("/") if part]
+    current: list[str] = []
+    hops = 0
+    while pending:
+        part = pending.pop(0)
+        if part == ".":
+            continue
+        if part == "..":
+            if current:
+                current.pop()
+            continue
+        name = "/".join(current + [part])
+        entry = tree.get(name)
+        if entry is None:
+            if any(key.startswith(name + "/") for key in tree):
+                current.append(part)
+                continue
+            return False
+        if entry[0] == "link":
+            hops += 1
+            if hops > 40:
+                return None
+            target = entry[1]
+            pending = [p for p in target.split("/") if p] + pending
+            if target.startswith("/"):
+                current = []
+            continue
+        current.append(part)
+    return True
+
+
+def missing_start_file(archive_path: Path, command: str) -> Optional[str]:
+    """The program a start command runs when the image does not contain it.
+
+    A start command changed in Proxmox is kept on the rebuilt container, but a
+    file added inside the old container is not: the new rootfs is the image.
+    Returns None when the program exists, the command is relative or nothing
+    can be decided."""
+    try:
+        words = shlex.split(command or "")
+    except ValueError:
+        return None
+    if not words or not words[0].startswith("/"):
+        return None
+    with tarfile.open(archive_path, mode="r:*") as archive:
+        index = _json_member(archive, "index.json")
+        manifests = index.get("manifests") or []
+        if len(manifests) != 1:
+            return None
+        manifest = _json_member(archive, _blob_name(str(manifests[0]["digest"])))
+        tree = _image_tree(archive, manifest)
+    return words[0] if image_has_file(tree, words[0]) is False else None
 
 
 USER_DATABASES = {
