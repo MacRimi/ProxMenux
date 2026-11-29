@@ -622,6 +622,9 @@ def read_definition(ui) -> tuple[str, str]:
     oci-compose, named by OCI_COMPOSE."""
     from .cli import MENU_SIZE
     ui._compose_source_dir = None
+    # A Compose file may come with .env and env_file companions; a docker run
+    # command or an image reference is converted as written.
+    ui._compose_definition = False
     source = ui.choose(translate('How is the image described?'), [
         ('paste', translate('Paste its Compose file in the terminal')),
         ('file', translate('Read its Compose file from a file of this host')),
@@ -643,12 +646,15 @@ def read_definition(ui) -> tuple[str, str]:
     if source == 'oci-compose-url':
         return _read_url(ui.ask(translate('Address of the oci-compose file'), ''), MAX_OCI_COMPOSE_BYTES), OCI_COMPOSE
     if source == 'paste':
+        ui._compose_definition = True
         return _read_pasted(ui), translate('pasted Compose file')
     if source == 'file':
         path = ui.ask(translate('Path of the Compose file'), '/root/docker-compose.yml')
         ui._compose_source_dir = Path(path).expanduser().resolve().parent
+        ui._compose_definition = True
         return _read_file(path), translate('Compose file of this host')
     if source == 'url':
+        ui._compose_definition = True
         return _read_url(ui.ask(translate('Address of the Compose file'), '')), translate('downloaded Compose file')
     if source == 'run':
         return compose_from_docker_run(_read_pasted(ui, translate('docker run command of the application'))), \
@@ -900,6 +906,29 @@ def _name(ui, template: dict[str, Any]) -> str:
     return name
 
 
+def _compose_definition(ui, text):
+    """A Compose file reads its .env and env_file companions and asks once for
+    each missing value, whether it has one service or several. Returns the
+    template, the prepared document, its input metadata and whether it is a
+    stack of several services."""
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise ConversionError(f"{translate('The Compose file is not valid YAML:')} {error}") from error
+    services = document.get('services') if isinstance(document, dict) else None
+    count = len(services) if isinstance(services, dict) else 0
+    multiple = count > 1
+    input_metadata = {}
+    if multiple or (count == 1 and getattr(ui, '_compose_definition', False)):
+        from .compose_input import prepare
+        document = prepare(ui, document, getattr(ui, '_compose_source_dir', None), metadata=input_metadata)
+        template = template_from_compose(_dump(document, sort_keys=False), interpolated=True,
+                                         input_metadata=input_metadata)
+    else:
+        template = template_from_compose(text)
+    return template, document, input_metadata, multiple
+
+
 def _explore(ui) -> None:
     """Reads a Compose file, a docker run command, an image reference or an
     oci-compose, reports what ProxMenux would install from it and installs it."""
@@ -911,17 +940,7 @@ def _explore(ui) -> None:
     else:
         notes = [line.partition(':')[2].strip() for line in text.splitlines() if line.startswith('#note:')]
         notes += ignored_settings(text)
-        try:
-            document = yaml.safe_load(text)
-        except yaml.YAMLError as error:
-            raise ConversionError(f"{translate('The Compose file is not valid YAML:')} {error}") from error
-        multiple = isinstance(document, dict) and len(document.get('services') or {}) > 1
-        if multiple:
-            from .compose_input import prepare
-            input_metadata = {}
-            document = prepare(ui, document, getattr(ui, '_compose_source_dir', None), metadata=input_metadata)
-            text = _dump(document, sort_keys=False)
-        template = template_from_compose(text, interpolated=True, input_metadata=input_metadata) if multiple else template_from_compose(text)
+        template, document, input_metadata, multiple = _compose_definition(ui, text)
     title = translate('Image that is not in the catalog')
     summary = describe(template) + (describe_oci_compose(template) if written else '')
     stack_services = (template.get('compose_stack') or {}).get('services') or []
