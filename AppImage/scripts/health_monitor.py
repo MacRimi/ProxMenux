@@ -19,7 +19,8 @@ from collections import defaultdict
 import re
 
 from health_persistence import health_persistence, disk_base_name
-from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis
+from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis, oom_evidence
+
 from smartctl_resolver import (
     is_usb_disk as resolver_is_usb_disk,
     probe_smartctl_json,
@@ -4178,7 +4179,7 @@ class HealthMonitor:
             if result_recent.returncode == 0:
                 recent_lines = result_recent.stdout.strip().split('\n')
                 previous_lines = result_previous.stdout.strip().split('\n') if result_previous.returncode == 0 else []
-                recent_oom_analysis = analyze_oom_event(result_recent.stdout)
+                recent_oom_analysis = analyze_oom_event(oom_evidence(result_recent.stdout))
                 recent_oom_reason = format_oom_diagnosis(recent_oom_analysis)
                 processed_oom_patterns = set()
                 

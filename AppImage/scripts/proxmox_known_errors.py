@@ -16,6 +16,7 @@ Each entry includes:
 """
 
 import re
+import subprocess
 from typing import Optional, Dict, Any, List
 
 
@@ -92,6 +93,27 @@ def analyze_oom_event(text: str) -> Optional[Dict[str, Any]]:
         result['swap_limit_kib'] = int(swap.group(2))
 
     return result
+
+
+_OOM_TOKENS = ('invoked oom-killer', 'oom-kill:', 'out of memory: killed process')
+
+
+def oom_evidence(filtered_log, run=subprocess.run):
+    """The kernel lines an OOM analysis reads. The lines that name the memory
+    cgroup (oom-kill:, Memory cgroup stats, memory: usage) are informational,
+    so a warning-filtered log leaves them out and the container is lost; when
+    the filtered log shows an OOM, the kernel log of the same window is read
+    at every priority."""
+    if not any(token in (filtered_log or '').lower() for token in _OOM_TOKENS):
+        return filtered_log
+    try:
+        result = run(['journalctl', '-k', '-b', '0', '--since', '5 minutes ago', '--no-pager'],
+                     capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return filtered_log
+    if result.returncode != 0 or not result.stdout.strip():
+        return filtered_log
+    return result.stdout
 
 
 def format_oom_diagnosis(analysis: Optional[Dict[str, Any]]) -> str:
