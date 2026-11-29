@@ -126,8 +126,8 @@ class OciWordingTests(TestCase):
     def test_failed_registry_inspection_points_to_registry_accounts(self):
         ui = SimpleNamespace(message=Mock())
         fn = function(CUSTOM, '_explore', read_definition=lambda _: ('definition', 'source'),
-            ignored_settings=lambda _: [], template_from_compose=lambda _: {
-                'container_contract': {'image': {'reference': 'example:latest'}}},
+            ignored_settings=lambda _: [], _compose_definition=lambda _ui, _text: ({
+                'container_contract': {'image': {'reference': 'example:latest'}}}, None, {}, False),
             describe=lambda _: 'SUMMARY', registry_report=lambda _: (False, 'INSPECTION FAILED'),
             _registry_refused=lambda _: False)
         fn(ui)
