@@ -120,10 +120,10 @@
       "Aggiungi il bot al gruppo; rendilo amministratore solo se necessario per inviare messaggi.",
       "Invia qualsiasi messaggio nel gruppo.",
       "Aprire <code>https://api.telegram.org/bot&lt;YOUR_TOKEN&gt;/getUpdates</code> in un browser. Cercare <code>chat.id</code> nella risposta JSON — per i gruppi è un numero negativo, per i supergruppi inizia con <code>-100</code>.",
-      "Nei supergruppi con <em>Argomenti</em>, annota anche il <code>message_thread_id</code> della destinazione e inseriscilo nel campo facoltativo <em>ID argomento</em>."
+      "Nei supergruppi con <em>Argomenti</em> attivi, annota anche il <code>message_thread_id</code> dell’argomento a cui vuoi inviare le notifiche. Usa il campo <em>ID argomento predefinito (facoltativo)</em> oppure, in modalità modifica, assegna un ID argomento specifico a ciascuna categoria, ad esempio Backup, Sicurezza o Storage."
     ],
-    "groupAlt": "Modulo Telegram per un supergruppo: token nascosto, ID chat negativo con prefisso -100 e ID argomento 3",
-    "groupCaption": "Supergruppo: l’ID chat inizia con <code>-100…</code>; <em>ID argomento</em> seleziona una conversazione specifica.",
+    "groupAlt": "Modulo Telegram per un supergruppo: token nascosto, ID chat negativo con prefisso -100 e ID argomento predefinito impostato su 3",
+    "groupCaption": "Supergruppo: l’ID chat inizia con <code>-100…</code>. Il campo <em>ID argomento predefinito</em> indica dove inviare le notifiche delle categorie che non hanno un ID argomento specifico.",
     "step3Title": "3 · Salva e prova",
     "step3Body": "Inserisci token e ID chat, salva e premi <em>Invia prova</em>. Se non arriva, consulta la cronologia per l’errore: token non valido, bot assente dal gruppo o bloccato, ecc."
   },
@@ -226,7 +226,8 @@
     "togglesIntro": "Ogni canale controlla indipendentemente categorie e singoli eventi. Disattivare una categoria sopprime i suoi eventi in quel canale; le opzioni individuali valgono nelle categorie attive. Non esiste un filtro globale principale degli eventi nel processo di invio.",
     "togglesItems": [
       "<strong>Categoria per canale.</strong> Disattivare VM/CT sopprime <code>vm_start</code> e gli eventi correlati del canale. Le preferenze sono in <code>&lt;channel&gt;.events.&lt;group&gt;</code>.",
-      "<strong>Evento per canale.</strong> In una categoria attiva puoi <em>inviare <code>backup_complete</code> a Discord ma non a Telegram</em>. La preferenza è in <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>."
+      "<strong>Evento per canale.</strong> In una categoria attiva puoi <em>inviare <code>backup_complete</code> a Discord ma non a Telegram</em>. La preferenza è in <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>.",
+      "<strong>ID argomento Telegram per categoria.</strong> Per ogni categoria attiva puoi impostare un ID argomento specifico (<code>telegram.topic_id.&lt;group&gt;</code>). Le notifiche della categoria verranno inviate a quell’argomento del supergruppo. Se lasci il campo vuoto, si usa l’<em>ID argomento predefinito</em> del canale."
     ],
     "togglesOutro": "Ogni categoria mostra eventi <em>attivi</em>/<em>totali</em> e un interruttore per attivarli o disattivarli insieme, per esempio backup <code>info</code> o aggiornamenti, senza aprire la sezione."
   },
