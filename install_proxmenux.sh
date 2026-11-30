@@ -279,15 +279,22 @@ cleanup_corrupted_files() {
     fi
 }
 
-# Cleanup function
-cleanup() {
+# Its own name: utils.sh, sourced later, defines a cleanup() of its own
+# that would replace this one and leave the clone behind in /tmp.
+remove_install_tree() {
     if [ -d "$TEMP_DIR" ]; then
         rm -rf "$TEMP_DIR"
     fi
 }
+trap remove_install_tree EXIT
 
-# Set trap to ensure cleanup on exit
-trap cleanup EXIT
+# Clones left in /tmp by earlier runs whose process no longer exists.
+for _pmx_leftover in /tmp/proxmenux-install-* /tmp/proxmenux-beta-install-*; do
+    _pmx_pid=${_pmx_leftover##*-}
+    [[ -d "$_pmx_leftover" && ! -L "$_pmx_leftover" && -O "$_pmx_leftover" && "$_pmx_pid" =~ ^[0-9]+$ ]] || continue
+    kill -0 "$_pmx_pid" 2>/dev/null || rm -rf "$_pmx_leftover"
+done
+unset _pmx_leftover _pmx_pid
 
 
 # ==========================================================
