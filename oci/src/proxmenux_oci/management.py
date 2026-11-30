@@ -65,8 +65,15 @@ def inventory(project, progress=None):
                 configs[int(row['vmid'])] = instances.command('pvesh', 'get',
                     f'/nodes/{row["node"]}/lxc/{row["vmid"]}/config', '--output-format', 'json')
         decisions = instances.reconcile(instances.ROOT, resources, configs)
-        return [public_row(instances.read(instances.ROOT, d['vmid']), d)
-                for d in decisions if d['action'] == 'keep' and on_this_node(d['vmid'])]
+        rows = []
+        for decision in decisions:
+            if decision['action'] != 'keep' or not on_this_node(decision['vmid']):
+                continue
+            record = instances.read(instances.ROOT, decision['vmid'])
+            row = public_row(record, decision)
+            row['title'] = _row_title(instances, record, row)
+            rows.append(row)
+        return rows
 
 
 def on_this_node(vmid, configs=Path('/etc/pve/lxc')):
@@ -88,11 +95,20 @@ def saved_inventory(project):
                 continue
             record = instances.read(instances.ROOT, int(directory.name))
             row = public_row(record, {'reason': 'not-yet-checked'})
-            row['title'] = row['title'] or _stack_title(instances, record)
+            row['title'] = _row_title(instances, record, row)
             if row['hostname'] == f"OCI {record['vmid']}":
                 row['hostname'] = _config_hostname(record['vmid']) or row['hostname']
             rows.append(row)
         return rows
+
+
+def _row_title(instances, record, row):
+    """The name of a container in the lists: a member of a stack is named after
+    its stack and its role, since its own template only carries the name of
+    its Compose service ("app", "postgres")."""
+    if row.get('stack'):
+        return _stack_title(instances, record) or row['title']
+    return row['title'] or _stack_title(instances, record)
 
 
 def _stack_title(instances, record):

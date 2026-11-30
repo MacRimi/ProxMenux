@@ -72,6 +72,7 @@ A special thank you goes to [@jcastro](https://github.com/jcastro), [@Vaso73](ht
 - **New applications arrive translated**: refreshing the catalog also brings the translations of its texts from the same version, so the sheet of an application added after the installation shows its tagline and description in the menu and the Monitor language instead of English. Only the language files that changed are downloaded.
 - **Refreshing the catalog shows its progress**: *Refresh catalog* opens a progress bar with each step, from checking the catalog version to applying it, and counts the files as they download.
 - **The OCI menu shows how many applications are installed**: the entry to manage them carries the count of installed containers, read from their saved records without waiting for Proxmox, and every count of the menu lines up in one column in every language.
+- **Every container of a stack is listed with the name of its application**: in the lists of installed OCI applications and of updates, the containers of a stack show the name of the application and their role, such as *BookOrbit · postgres*, instead of the name of their Compose service.
 - **The menu search finds each word of a name joined with capitals**: "craft" finds CADCraft, DeckCraft and every other ArtCraft application, and "cad" finds CADCraft, as in the Catalog tab of the Monitor.
 
 ## 🧭 OCI catalog — new applications

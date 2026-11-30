@@ -72,6 +72,7 @@ Un agradecimiento especial a [@jcastro](https://github.com/jcastro), [@Vaso73](h
 - **Las aplicaciones nuevas llegan traducidas**: actualizar el catálogo trae también las traducciones de sus textos de la misma versión, así que la ficha de una aplicación añadida después de la instalación muestra su eslogan y su descripción en el idioma del menú y del Monitor en lugar de en inglés. Solo se descargan los archivos de idioma que han cambiado.
 - **Actualizar el catálogo muestra su progreso**: *Actualizar catálogo* abre una barra de progreso con cada paso, desde la comprobación de la versión del catálogo hasta su aplicación, y cuenta los archivos a medida que se descargan.
 - **El menú OCI muestra cuántas aplicaciones hay instaladas**: la entrada para gestionarlas lleva el número de contenedores instalados, leído de sus registros guardados sin esperar a Proxmox, y todos los contadores del menú se alinean en una columna en todos los idiomas.
+- **Cada contenedor de un stack aparece con el nombre de su aplicación**: en las listas de aplicaciones OCI instaladas y de actualizaciones, los contenedores de un stack muestran el nombre de la aplicación y su papel, como *BookOrbit · postgres*, en lugar del nombre de su servicio de Compose.
 - **La búsqueda del menú encuentra cada palabra de un nombre unido con mayúsculas**: «craft» encuentra CADCraft, DeckCraft y todas las demás aplicaciones de ArtCraft, y «cad» encuentra CADCraft, como en la pestaña Catálogo del Monitor.
 
 ## 🧭 Catálogo OCI — aplicaciones nuevas
