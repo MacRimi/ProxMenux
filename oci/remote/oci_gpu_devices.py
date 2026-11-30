@@ -126,10 +126,13 @@ def preserve_recorded_container_gids(record, candidate, config):
         if observed_gid != container_gid(device, old_snapshots[path]):
             device['container_gid'] = observed_gid
 
+        # Only a GID that differs is written, so running this again on the
+        # same contracts changes nothing: Modify plans the edit twice.
         for desired in candidate.get('deployment', {}).get('devices', []):
             if (desired.get('host_path') == path
                     and desired.get('gid_strategy') == device.get('gid_strategy')
-                    and 'container_gid' not in desired):
+                    and 'container_gid' not in desired
+                    and observed_gid != container_gid(desired, old_snapshots[path])):
                 desired['container_gid'] = observed_gid
 
 
