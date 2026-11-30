@@ -63,7 +63,7 @@ class OciWordingTests(TestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         paths = sorted((ROOT / 'lang').glob('*.json'))
-        self.assertEqual(len(paths), 7)
+        self.assertEqual(len(paths), 8)
         for path in paths:
             cache = json.loads(path.read_text())
             setattr(module, '_language', path.stem)
@@ -126,8 +126,8 @@ class OciWordingTests(TestCase):
     def test_failed_registry_inspection_points_to_registry_accounts(self):
         ui = SimpleNamespace(message=Mock())
         fn = function(CUSTOM, '_explore', read_definition=lambda _: ('definition', 'source'),
-            ignored_settings=lambda _: [], template_from_compose=lambda _: {
-                'container_contract': {'image': {'reference': 'example:latest'}}},
+            ignored_settings=lambda _: [], _compose_definition=lambda _ui, _text: ({
+                'container_contract': {'image': {'reference': 'example:latest'}}}, None, {}, False),
             describe=lambda _: 'SUMMARY', registry_report=lambda _: (False, 'INSPECTION FAILED'),
             _registry_refused=lambda _: False)
         fn(ui)

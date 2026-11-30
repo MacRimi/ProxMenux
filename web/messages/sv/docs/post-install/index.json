@@ -19,7 +19,7 @@
   "openingMenu": {
     "heading": "Öppna menyn",
     "body": "Välj <strong>Inställningar efter installation av Proxmox</strong> i ProxMenux huvudmeny. Då visas följande:",
-    "imageAlt": "Menyn för skript efter installation: Automatiserad, Anpassningsbar, det villkorliga alternativet Tillämpa tillgängliga uppdateringar (bara vid väntande uppdateringar) och Avinstallera, följt av Gemenskapens skript"
+    "imageAlt": "Menyn för skript efter installation: Automatiserad, Anpassningsbar, det villkorliga alternativet Tillämpa tillgängliga uppdateringar (bara vid väntande uppdateringar) och Avinstallera, följt av Externa skript"
   },
   "threeWays": {
     "heading": "Fyra sätt att tillämpa optimeringar",
@@ -70,7 +70,7 @@
   "mixing": {
     "heading": "Blanda med andra post-install skript",
     "stackTitle": "Kombinera inte flera skript efter installationen",
-    "stackBody": "Kör flera post-install-skript på samma värd kan orsaka duplicerade konfigurationsfiler, motstridiga sysctl-poster eller värre - brutna nätverk efter omstart. Om du redan tillämpade <strong>Helper-Scripts Post Install</strong>, kan vissa ProxMenux optimeringar överlappa med vad den redan konfigurerade. Håll dig till ett post-install-verktyg per värd.",
+    "stackBody": "Kör flera post-install-skript på samma värd kan orsaka duplicerade konfigurationsfiler, motstridiga sysctl-poster eller värre - brutna nätverk efter omstart. Om du redan tillämpade <strong>Community Scripts Post Install</strong>, kan vissa ProxMenux optimeringar överlappa med vad den redan konfigurerade. Håll dig till ett post-install-verktyg per värd.",
     "xshokTitle": "xshok-proxmox: föråldrad",
     "xshokBody": "Tidigare versioner av ProxMenux hänvisade till <a>xshok-proxmox</a> som ett kompletterande verktyg efter installationen. Projektet är nu föråldrat och erbjuds inte längre i ProxMenux. Om en tidigare körning lämnat markörer på värden upptäcker ProxMenux dem fortfarande och varnar dig. Det är dock inget som bör installeras tillsammans med ProxMenux i dag."
   },
@@ -80,13 +80,13 @@
   },
   "pbs": {
     "heading": "På Proxmox Backup Server",
-    "body": "På en Proxmox Backup Server-värd öppnas samma meny från <strong>Inställningar efter installation av Proxmox</strong> i PBS-menyn. Automatiserat, Anpassningsbart, Tillämpa tillgängliga uppdateringar och Avinstallera optimeringar fungerar som på Proxmox VE, med dessa skillnader:",
+    "body": "På en Proxmox Backup Server-värd öppnas samma meny från <strong>Inställningar efter installation av Proxmox</strong> i PBS-menyn. Själva PBS-menyn, paketuppdateringarna och paketförråden beskrivs i <pbslink>ProxMenux på Proxmox Backup Server</pbslink>. Automatiserat, Anpassningsbart, Tillämpa tillgängliga uppdateringar och Avinstallera optimeringar fungerar som på Proxmox VE, med dessa skillnader:",
     "items": [
       "<strong>Paketkällor och uppgradering:</strong> när servern saknar prenumeration och bara Enterprise-källan för PBS är aktiv frågar ProxMenux innan den byter till PBS-källan utan prenumeration. Bytet görs via serverns egen API för paketkällor, samma som används i <em>Administration > Repositories</em>. Med en aktiv prenumeration, eller med en källa utan prenumeration eller en testkälla redan konfigurerad, lämnas källorna som de är.",
       "<strong>Anpassningsbar lista:</strong> alternativ som bara gäller Proxmox VE visas inte: gästagent, VFIO IOMMU, Open vSwitch, hastighet för vzdump-backuper, pigz, Appliance Manager, Ceph, hög tillgänglighet och OVH Real Time Monitoring.",
       "<strong>Prenumerationsbanner:</strong> patchen gäller webbgränssnittet för Proxmox Backup Server, och Avinstallera optimeringar återställer det.",
       "<strong>Figurine:</strong> installeras utan Proxmox VE-aliasen.",
-      "<strong>Communityskript:</strong> avsnittet erbjuder <em>Proxmox Backup Server Post Install</em> och <em>Proxmox Backup Server Microcode</em> i stället för Proxmox VE-skripten."
+      "<strong>Community Scripts:</strong> avsnittet erbjuder <em>Proxmox Backup Server Post Install</em> och <em>Proxmox Backup Server Microcode</em> i stället för Proxmox VE-skripten."
     ]
   },
   "related": {

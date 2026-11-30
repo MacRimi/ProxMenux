@@ -42,7 +42,7 @@
     {
       "id": "where",
       "title": "Wo Sie es finden",
-      "intro": "Öffnen Sie auf dem Proxmox-Knoten als root den Eintrag <strong>OCI manager Apps (Technology Preview)</strong> im ProxMenux-Hauptmenü. Die erste Ansicht bietet:",
+      "intro": "Öffnen Sie auf dem Proxmox-Knoten als root den Eintrag <strong>OCI manager Apps (Technology Preview)</strong> im ProxMenux-Hauptmenü. Dieselben Anwendungen installiert auch die <catalogLink>Registerkarte Menux</catalogLink> von ProxMenux Monitor. In der Konsole bietet die erste Ansicht von OCI manager Apps:",
       "blocks": [
         {
           "list": {
@@ -198,6 +198,11 @@
                 "label": "Eine App installieren und zum Katalog beitragen",
                 "href": "/docs/oci-manager/contribute-app",
                 "tail": "Anleitung für Agenten, Tests und Katalog-Pull-Request."
+              },
+              {
+                "label": "Einen LXC-Dienst zu OCI manager Apps umziehen",
+                "href": "/docs/oci-manager/migrate-lxc",
+                "tail": "aus dem Katalog installieren, Daten übertragen und den alten LXC bis zur Bestätigung behalten."
               },
               {
                 "label": "Installieren, aktualisieren und ändern",

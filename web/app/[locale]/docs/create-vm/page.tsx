@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
-import { getTranslations, getMessages, setRequestLocale } from "next-intl/server"
+import { getTranslations, getMessages } from "next-intl/server"
 import { Link } from "@/i18n/navigation"
-import Image from "next/image"
 import { ExternalLink, HardDrive, MonitorCog, Laptop } from "lucide-react"
 import { DocHeader } from "@/components/ui/doc-header"
 import { Callout } from "@/components/ui/callout"
+import { Screenshot } from "@/components/docs/Screenshot"
 
 export async function generateMetadata({
   params,
@@ -96,7 +96,6 @@ export default async function CreateVMOverviewPage({
   params: Promise<{ locale: string }>
 }) {
   const { locale } = await params
-  setRequestLocale(locale)
   const t = await getTranslations({ locale, namespace: "docs.createVm" })
 
   const messages = (await getMessages({ locale })) as unknown as {
@@ -146,11 +145,9 @@ export default async function CreateVMOverviewPage({
         {t.rich("opening.body", { strong })}
       </p>
 
-      <Image
+      <Screenshot
         src="/vm/vm-creation-menu.png"
         alt={t("opening.imageAlt")}
-        width={900}
-        height={500}
         className="rounded shadow-lg my-6"
       />
 

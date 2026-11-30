@@ -1,9 +1,13 @@
 import type { Metadata } from "next"
-import { getTranslations, setRequestLocale } from "next-intl/server"
+import { getTranslations } from "next-intl/server"
 import { DocPage } from "@/components/docs/DocBlocks"
 
 const NAMESPACE = "docs.ociManager"
 const URL = "https://proxmenux.com/docs/oci-manager"
+
+const LINKS = {
+  catalogLink: "/docs/monitor/dashboard/catalog",
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
@@ -18,6 +22,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
-  setRequestLocale(locale)
-  return <DocPage locale={locale} namespace={NAMESPACE} minutes={4} />
+  return <DocPage locale={locale} namespace={NAMESPACE} minutes={4} links={LINKS} />
 }

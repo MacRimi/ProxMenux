@@ -373,6 +373,18 @@ healthcheck_probe_url() {
     && (( status == 1 || status == 8 || status == 52 || status == 56 ))
 }
 
+# The address of the check, without the default port of its scheme: an
+# application that records its first request, like Nextcloud's trusted domain,
+# then sees the same host a browser sends.
+healthcheck_url() {
+  local port=$1
+  if [[ ( $HC_SCHEME == https && $port == 443 ) || ( $HC_SCHEME == http && $port == 80 ) ]]; then
+    printf '%s://%s%s' "$HC_SCHEME" "$IP" "$HC_PATH"
+  else
+    printf '%s://%s:%s%s' "$HC_SCHEME" "$IP" "$port" "$HC_PATH"
+  fi
+}
+
 # Any of the addresses answering means the application is up; HC_URL keeps the
 # one that answered.
 healthcheck_probe() {
@@ -939,7 +951,7 @@ set_lxc_directive() {
 
 add_device() {
   local host_path=$1 expected_type=$2 mode_spec=$3 gid_strategy=$4 deny_write=$5
-  local device_uid=${6:-}
+  local device_uid=${6:-} container_gid=${7:-}
   local mode gid dev_value
   [[ $host_path == /dev/* && $host_path != *[[:space:]]* && $host_path != *","* ]] \
     || die "$(translate "Invalid device path:") $host_path"
@@ -963,7 +975,12 @@ add_device() {
       || die "$(translate "Invalid device UID:") $device_uid"
     dev_value="${dev_value},uid=${device_uid}"
   fi
-  if [[ $gid_strategy == host-device-gid ]]; then
+  if [[ -n $container_gid ]]; then
+    [[ $container_gid =~ ^[0-9]{1,10}$ ]] && (( container_gid < 4294967295 )) \
+      || die "$(translate "Invalid container device GID"): $container_gid"
+    gid=$container_gid
+    dev_value="${dev_value},gid=${gid}"
+  elif [[ $gid_strategy == host-device-gid ]]; then
     gid=$(stat -c '%g' "$host_path")
     dev_value="${dev_value},gid=${gid}"
   elif [[ $gid_strategy != none ]]; then
@@ -978,7 +995,7 @@ add_device() {
 }
 
 add_character_device() {
-  add_device "$1" character "$2" "$3" "$4" "${5:-}"
+  add_device "$1" character "$2" "$3" "$4" "${5:-}" "${6:-}"
 }
 
 prepare_nvidia_driver_links() {
@@ -1010,6 +1027,16 @@ source "$SCRIPT_DIR/oci_nvidia_setup.sh"
 oci_valid_extra_hostname() {
   # Compose network aliases may contain underscores; each entry stays one hosts-file token.
   [[ ${#1} -le 253 && $1 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]
+}
+
+prepare_unmanaged_network_files() {
+  [[ $(sed -n 's/^ostype: //p' "$CONF") == unmanaged ]] || return 0
+  local rootfs="/var/lib/lxc/${VMID}/rootfs" failed=0
+  mount_ct_rootfs
+  oci_quiet python3 "${SCRIPT_DIR}/oci_network_files.py" "$rootfs" "$CONF" "$DEPLOYMENT_FILE" \
+    || failed=1
+  oci_quiet pct unmount "$VMID" || failed=1
+  (( failed == 0 )) || die "$(translate "Could not prepare the container DNS and hosts files")"
 }
 
 apply_extra_hosts() {
@@ -1178,13 +1205,15 @@ apply_installer_profile() {
   local entrypoint working_directory halt_signal command_json compose_entrypoint_json user_spec
   local supplemental_groups tls_config cert_path key_path cert_destination key_destination
   local tls_directory valid_days common_name san
-  local generated_created=0 volumes_prepared=0 tls_state=""
+  local generated_created=0 volumes_prepared=0 tls_state="" nut_configuration
 
   generated_count=$(jq '.proxmox.installer_profile.generated_files? // [] | length' "$TEMPLATE_FILE")
   preparation_count=$(jq '.proxmox.installer_profile.volume_preparations? // [] | length' "$TEMPLATE_FILE")
   tls_count=$(jq 'if .proxmox.installer_profile.self_signed_tls? then 1 else 0 end' "$TEMPLATE_FILE")
+  nut_configuration=$(jq -r '.proxmox.installer_profile.nut_configuration // false' "$TEMPLATE_FILE")
   seeded_volumes=${#VOLUME_SEED_TARGETS[@]}
-  if (( generated_count > 0 || preparation_count > 0 || tls_count > 0 || seeded_volumes > 0 )); then
+  if (( generated_count > 0 || preparation_count > 0 || tls_count > 0 || seeded_volumes > 0 )) \
+    || [[ $nut_configuration == true ]]; then
     mount_ct_rootfs
     mounted=1
   fi
@@ -1241,6 +1270,18 @@ apply_installer_profile() {
     oci_log "Generated file created: $path"
     generated_created=$((generated_created + 1))
   done < <(jq -r '.proxmox.installer_profile.generated_files[]? | @base64' "$TEMPLATE_FILE")
+
+  # The NUT server gets the configuration of every UPS passed to it, written
+  # again each time the container is created.
+  if (( failed == 0 )) && [[ $nut_configuration == true ]]; then
+    if oci_quiet python3 "${SCRIPT_DIR}/oci_nut_config.py" write "$rootfs" "$DEPLOYMENT_FILE" \
+        "$HOST_ROOT_UID" "$HOST_ROOT_GID"; then
+      oci_log "NUT configuration written for the UPS of the container"
+    else
+      oci_log "Cannot write the NUT configuration"
+      failed=1
+    fi
+  fi
 
   # For a generic-multi-lxc-stack service (stack_managed: true in
   # DEPLOYMENT_FILE), create_service() invokes this script per-service
@@ -1595,19 +1636,40 @@ if [[ $SKOPEO_IMAGE_REF != "$IMAGE_REF" ]]; then
   oci_log "Digest-pinned reference; Skopeo-compatible form: $SKOPEO_IMAGE_REF"
 fi
 msg_info "$(translate "Checking the image in the registry...")"
-INSPECT=$(resolve_image_manifest "$SKOPEO_IMAGE_REF") \
-  || die "$(translate "Could not resolve the OCI manifest of the image:") $IMAGE_REF"
-DIGEST=$(jq -er '.Digest' <<<"$INSPECT")
+SAFE_APP=$(tr -cs 'a-zA-Z0-9._-' '_' <<<"$APP_ID" | sed 's/_$//')
+SAVED_IMAGE=0
+if INSPECT=$(resolve_image_manifest "$SKOPEO_IMAGE_REF"); then
+  DIGEST=$(jq -er '.Digest' <<<"$INSPECT")
+  CREATED=$(jq -r '.Created // empty' <<<"$INSPECT")
+  IMAGE_VERSION=$(jq -r '.Labels["org.opencontainers.image.version"] // .Labels.build_version // empty' <<<"$INSPECT")
+  TOTAL_LAYER_BYTES=$(jq -r '[.LayersData[]?.Size] | add // 0' <<<"$INSPECT")
+  TOTAL_LAYER_COUNT=$(jq -r '[.LayersData[]?] | length' <<<"$INSPECT")
+else
+  # Without the registry, the image kept from an earlier installation of this
+  # application is installed, if there is one.
+  PINNED_DIGEST=""
+  [[ $SKOPEO_IMAGE_REF != *@sha256:* ]] || PINNED_DIGEST="sha256:${SKOPEO_IMAGE_REF##*@sha256:}"
+  ARCHIVE_DIR=$(dirname "$(pvesm path "${TEMPLATE_STORAGE}:vztmpl/${SAFE_APP}_${ARCH}_0000000000000000.tar")")
+  SAVED=$(python3 "${SCRIPT_DIR}/oci_image_cache.py" saved "$ARCHIVE_DIR" "$APP_ID" "$ARCH" \
+    ${PINNED_DIGEST:+"$PINNED_DIGEST"} 2>>"${OCI_LOG:-/dev/null}") \
+    || die "$(translate "Could not resolve the OCI manifest of the image:") $IMAGE_REF"
+  SAVED_IMAGE=1
+  DIGEST=$(jq -er '.digest' <<<"$SAVED")
+  CREATED=$(jq -r '.created' <<<"$SAVED")
+  IMAGE_VERSION=""
+  TOTAL_LAYER_BYTES=0
+  TOTAL_LAYER_COUNT=0
+  msg_warn "$(translate "The registry could not be reached; the image kept from an earlier installation is used.")"
+fi
 oci_log "Selected digest: $DIGEST"
-CREATED=$(jq -r '.Created // empty' <<<"$INSPECT")
-IMAGE_VERSION=$(jq -r '.Labels["org.opencontainers.image.version"] // .Labels.build_version // empty' <<<"$INSPECT")
-TOTAL_LAYER_BYTES=$(jq -r '[.LayersData[]?.Size] | add // 0' <<<"$INSPECT")
-TOTAL_LAYER_COUNT=$(jq -r '[.LayersData[]?] | length' <<<"$INSPECT")
 DIGEST_SHORT=${DIGEST#sha256:}
 DIGEST_SHORT=${DIGEST_SHORT:0:16}
 msg_ok "$(translate "Image:") $IMAGE_REF (${IMAGE_VERSION:-sha256:${DIGEST_SHORT:0:12}})"
-SAFE_APP=$(tr -cs 'a-zA-Z0-9._-' '_' <<<"$APP_ID" | sed 's/_$//')
-ARCHIVE_NAME="${SAFE_APP}_${ARCH}_${DIGEST_SHORT}.tar"
+if [[ $SAVED_IMAGE == 1 ]]; then
+  ARCHIVE_NAME=$(basename "$(jq -er '.archive' <<<"$SAVED")")
+else
+  ARCHIVE_NAME="${SAFE_APP}_${ARCH}_${DIGEST_SHORT}.tar"
+fi
 ARCHIVE_VOLUME="${TEMPLATE_STORAGE}:vztmpl/${ARCHIVE_NAME}"
 ARCHIVE_PATH=$(pvesm path "$ARCHIVE_VOLUME")
 mkdir -p "$(dirname "$ARCHIVE_PATH")"
@@ -1683,8 +1745,7 @@ download_and_verify_archive() {
   [[ -z ${OCI_LOG:-} ]] || cat "$download_log" >>"$OCI_LOG"
   rm -f "$download_log"
   msg_ok "$(translate "Image downloaded") ($(( ($(stat -c %s "$partial_path") + 1048575) / 1048576 )) MiB)"
-  msg_info "$(translate "Verifying the image integrity...")"
-  if ! oci_quiet python3 "$VERIFY_OCI_ARCHIVE" "$partial_path"; then
+  if ! oci_verify_archive "$partial_path"; then
     rm -f "$partial_path"
     return 1
   fi
@@ -1695,8 +1756,7 @@ download_and_verify_archive() {
 
 if [[ -s $ARCHIVE_PATH ]]; then
   oci_log "Verifying the cached image: $ARCHIVE_VOLUME"
-  msg_info "$(translate "Verifying the image integrity...")"
-  if oci_quiet python3 "$VERIFY_OCI_ARCHIVE" "$ARCHIVE_PATH"; then
+  if oci_verify_archive "$ARCHIVE_PATH"; then
     msg_ok "$(translate "Using the verified image from the cache")"
   else
     msg_warn "$(translate "The cached image is damaged; it will be downloaded again.")"
@@ -1705,6 +1765,8 @@ if [[ -s $ARCHIVE_PATH ]]; then
 fi
 
 if [[ ! -s $ARCHIVE_PATH ]]; then
+  [[ $SAVED_IMAGE == 0 ]] \
+    || die "$(translate "The kept image is damaged and the registry cannot be reached:") $IMAGE_REF"
   for attempt in 1 2; do
     download_and_verify_archive "$attempt" && break
     if (( attempt == 2 )); then
@@ -1749,6 +1811,10 @@ if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
   # Import with the standard idmap, unshift once while stopped, then switch the config.
   CREATE_UNPRIVILEGED_FLAG=1
 fi
+if jq -e 'any(.mounts[]?; .idmap != null and .idmap != "")' "$DEPLOYMENT_FILE" >/dev/null; then
+  oci_quiet python3 "$SCRIPT_DIR/oci_mount_idmap.py" validate --deployment "$DEPLOYMENT_FILE" --template "$TEMPLATE_FILE" --archive "$ARCHIVE_PATH" \
+    || die "$(translate "Could not validate the mount ID mapping")"
+fi
 CREATE_ARGS=(
   "$VMID" "$ARCHIVE_VOLUME"
   --hostname "$HOSTNAME"
@@ -1788,18 +1854,32 @@ fi
 msg_info "$(translate "Creating the container...")"
 # Proxmox resolves the image User through /etc/passwd and /etc/group, even a
 # numeric one, and cannot create the container from an image without them.
-user_databases_rc=0
-missing_user_databases=$(python3 "$OCI_RUNTIME_RESOLVER" --user-databases "$ARCHIVE_PATH" \
-  2>>"${OCI_LOG:-/dev/stderr}") || user_databases_rc=$?
-if (( user_databases_rc == 3 )); then
-  oci_log "The image declares a user but lacks: ${missing_user_databases}"
-  # A numeric User is created from a copy with those files; the cached image
-  # and its digest stay as they were downloaded.
-  USER_DATABASES_ARCHIVE="${ARCHIVE_PATH%.tar}.user-databases.$$.tar"
-  python3 "$OCI_RUNTIME_RESOLVER" --add-user-databases "$ARCHIVE_PATH" "$USER_DATABASES_ARCHIVE" \
-    >>"${OCI_LOG:-/dev/null}" 2>&1 \
-    || die "$(translate "Proxmox VE cannot create a container from this image: it declares a user but does not include /etc/passwd and /etc/group. Nothing was created.")"
-  CREATE_ARGS[1]=$USER_DATABASES_ARCHIVE
+# Import compatibility is prepared before downtime by update/stack transactions.
+# Fresh installs create their own short-lived copy; the registry archive stays intact.
+CREATE_IMAGE_PATH=$ARCHIVE_PATH
+if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
+  CREATE_IMAGE_PATH=$(python3 "$SCRIPT_DIR/oci_layer_paths.py" journal "$ARCHIVE_PATH" "$PROXMENUX_OCI_TRANSACTION" 2>>"${OCI_LOG:-/dev/stderr}") \
+    || die "$(translate "Cannot prepare the OCI archive:")"
+
+fi
+CREATE_ARGS[1]=$CREATE_IMAGE_PATH
+# Active, prepared transactions reach the common wrapper with this exact
+# validated source. It handles any numeric-user files without scanning paths
+# again. Keep the legacy/fresh-install flow for callers without that proof.
+if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || ! jq -e 'has("import_image")' "$PROXMENUX_OCI_TRANSACTION" >/dev/null; then
+  user_databases_rc=0
+  missing_user_databases=$(python3 "$OCI_RUNTIME_RESOLVER" --user-databases "$CREATE_IMAGE_PATH" \
+    2>>"${OCI_LOG:-/dev/stderr}") || user_databases_rc=$?
+  if (( user_databases_rc == 3 )); then
+    oci_log "The image declares a user but lacks: ${missing_user_databases}"
+    # A numeric User is created from a copy with those files; the cached image
+    # and its digest stay as they were downloaded.
+    USER_DATABASES_ARCHIVE="${ARCHIVE_PATH%.tar}.user-databases.$$.tar"
+    python3 "$OCI_RUNTIME_RESOLVER" --add-user-databases "$CREATE_IMAGE_PATH" "$USER_DATABASES_ARCHIVE" \
+      >>"${OCI_LOG:-/dev/null}" 2>&1 \
+      || die "$(translate "Proxmox VE cannot create a container from this image: it declares a user but does not include /etc/passwd and /etc/group. Nothing was created.")"
+    CREATE_ARGS[1]=$USER_DATABASES_ARCHIVE
+  fi
 fi
 create_status=0
 oci_create_container "${CREATE_ARGS[@]}" || create_status=$?
@@ -1825,14 +1905,14 @@ if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
 fi
 capture_volume_seeds
 MOUNT_INDEX=0
-CONTAINER_PUID=$(jq -r '[.environment[]? | select(.name == "PUID" or .name == "USER_ID" or .name == "UID") | .value] | last // "0"' "$DEPLOYMENT_FILE")
-CONTAINER_PGID=$(jq -r '[.environment[]? | select(.name == "PGID" or .name == "GROUP_ID" or .name == "GID") | .value] | last // "0"' "$DEPLOYMENT_FILE")
-IMAGE_VOLUME_UID=$(jq -r '.proxmox.installer_profile.volume_owner.uid // empty' "$TEMPLATE_FILE")
-IMAGE_VOLUME_GID=$(jq -r '.proxmox.installer_profile.volume_owner.gid // empty' "$TEMPLATE_FILE")
-[[ -z $IMAGE_VOLUME_UID ]] || CONTAINER_PUID=$IMAGE_VOLUME_UID
-[[ -z $IMAGE_VOLUME_GID ]] || CONTAINER_PGID=$IMAGE_VOLUME_GID
-[[ $CONTAINER_PUID =~ ^[0-9]+$ ]] || CONTAINER_PUID=0
-[[ $CONTAINER_PGID =~ ^[0-9]+$ ]] || CONTAINER_PGID=0
+# The application user starts as the image user and can be replaced by the
+# oci-compose user, PUID/PGID-style variables and volume_owner, in that order.
+APPLICATION_IDS=$(python3 "${SCRIPT_DIR}/oci_mount_idmap.py" application-ids \
+  --deployment "$DEPLOYMENT_FILE" --template "$TEMPLATE_FILE" --config "$CONF" 2>>"${OCI_LOG:-/dev/stderr}") \
+  || die "$(translate "Could not resolve the application user")"
+IFS=$'\t' read -r CONTAINER_PUID CONTAINER_PGID <<<"$APPLICATION_IDS"
+[[ $CONTAINER_PUID =~ ^[0-9]+$ && $CONTAINER_PGID =~ ^[0-9]+$ ]] \
+  || die "$(translate "Could not resolve the application user")"
 if [[ $UNPRIVILEGED_FLAG == 1 ]]; then
   HOST_ROOT_UID=100000
   HOST_ROOT_GID=100000
@@ -1953,6 +2033,16 @@ fi
 while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSING GRANT_ACCESS; do
   [[ -n $TYPE ]] || continue
   [[ $TARGET == /* && $TARGET != *","* ]] || die "$(translate "Invalid container path:") $TARGET"
+  IDMAP=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target) | .idmap] | first // empty' "$DEPLOYMENT_FILE")
+  IDMAP_OPT=""
+  [[ -z $IDMAP ]] || IDMAP_OPT=",idmap=${IDMAP}"
+  MOUNT_BIND_UID=$HOST_BIND_UID
+  MOUNT_BIND_GID=$HOST_BIND_GID
+  if [[ -n $IDMAP && ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
+    OWNERS=$(python3 "$SCRIPT_DIR/oci_mount_idmap.py" owners --deployment "$DEPLOYMENT_FILE" --template "$TEMPLATE_FILE" --config "$CONF" --target "$TARGET") \
+      || die "$(translate "Could not validate the mount ID mapping")"
+    IFS=$'\t' read -r MOUNT_BIND_UID MOUNT_BIND_GID <<<"$OWNERS"
+  fi
   RO_OPT=""
   [[ $READ_ONLY == true ]] && RO_OPT=",ro=1"
   if [[ $TYPE == managed-volume ]]; then
@@ -1982,8 +2072,8 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
   elif [[ $TYPE == host-bind ]]; then
     [[ $SOURCE == /* && $SOURCE != *","* ]] || die "$(translate "Invalid host path:") $SOURCE"
     if [[ ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
-      install -d -m 0775 -o "$HOST_BIND_UID" -g "$HOST_BIND_GID" "$SOURCE"
-      oci_log "Shared directory created: $SOURCE (uid=$HOST_BIND_UID gid=$HOST_BIND_GID)"
+      install -d -m 0775 -o "$MOUNT_BIND_UID" -g "$MOUNT_BIND_GID" "$SOURCE"
+      oci_log "Shared directory created: $SOURCE (uid=$MOUNT_BIND_UID gid=$MOUNT_BIND_GID)"
       MOUNT_NOTES+=("$(translate "Shared directory created:") $SOURCE")
     fi
     [[ -e $SOURCE ]] || die "$(translate "The host bind source does not exist:") $SOURCE"
@@ -2001,7 +2091,7 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         python3 "${SCRIPT_DIR}/oci_instance_transaction.py" --root "$INSTANCE_ROOT" \
           pin-host-source "$VMID" --journal "$PROXMENUX_OCI_TRANSACTION" --source "$SOURCE"
       fi
-      MP_VALUE="${SOURCE},mp=${TARGET},backup=0${RO_OPT}"
+      MP_VALUE="${SOURCE},mp=${TARGET},backup=0${RO_OPT}${IDMAP_OPT}"
     elif [[ -f $SOURCE ]]; then
       [[ $SOURCE != *[[:space:]]* && $TARGET != *[[:space:]]* ]] \
         || die "$(translate "File bind mounts do not support spaces:") $SOURCE -> $TARGET"
@@ -2038,11 +2128,13 @@ RESOLVED_CHARACTER_DEVICES=()
 NVIDIA_RUNTIME_CONFIGURED=0
 NVIDIA_GID_ENV=""
 NVIDIA_DEVICE_COUNT=0
+USB_DEVICE_COUNT=0
 while IFS= read -r DEVICE_ENCODED; do
   [[ -n $DEVICE_ENCODED ]] || continue
   DEVICE=$(printf '%s' "$DEVICE_ENCODED" | base64 -d)
   DEVICE_KIND=$(jq -r '.kind // "character-device"' <<<"$DEVICE")
   DEVICE_GID_ENV=$(jq -r '.append_host_device_gid_to_environment // empty' <<<"$DEVICE")
+  CONTAINER_GID=$(jq -r '.container_gid // empty' <<<"$DEVICE")
   if [[ $DEVICE_KIND == nvidia-runtime ]]; then
     NVIDIA_GID_ENV=$DEVICE_GID_ENV
     if (( NVIDIA_RUNTIME_CONFIGURED == 0 )); then
@@ -2050,6 +2142,11 @@ while IFS= read -r DEVICE_ENCODED; do
       configure_nvidia_runtime
       NVIDIA_DEVICE_COUNT=$((DEVICE_INDEX - NVIDIA_FIRST_INDEX))
     fi
+    continue
+  fi
+  if [[ $DEVICE_KIND == usb ]]; then
+    # Found by its identity, not by its node: written after the loop.
+    USB_DEVICE_COUNT=$((USB_DEVICE_COUNT + 1))
     continue
   fi
   HOST_PATH=$(jq -er '.host_path' <<<"$DEVICE")
@@ -2062,13 +2159,13 @@ while IFS= read -r DEVICE_ENCODED; do
   case "$DEVICE_KIND" in
     character-device)
       DEVICE_UID=$(jq -r '.uid // empty' <<<"$DEVICE")
-      add_character_device "$HOST_PATH" "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "$DEVICE_UID"
+      add_character_device "$HOST_PATH" "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "$DEVICE_UID" "$CONTAINER_GID"
       if [[ -n $DEVICE_GID_ENV ]]; then
         append_deployment_environment_csv "$DEVICE_GID_ENV" "$(stat -c '%g' "$HOST_PATH")"
       fi
       ;;
     block-device)
-      add_device "$HOST_PATH" block "$MODE" "$GID_STRATEGY" "$DENY_WRITE"
+      add_device "$HOST_PATH" block "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "" "$CONTAINER_GID"
       if [[ -n $DEVICE_GID_ENV ]]; then
         append_deployment_environment_csv "$DEVICE_GID_ENV" "$(stat -c '%g' "$HOST_PATH")"
       fi
@@ -2078,7 +2175,7 @@ while IFS= read -r DEVICE_ENCODED; do
       FOUND_TREE_DEVICE=0
       while IFS= read -r TREE_DEVICE; do
         [[ -n $TREE_DEVICE ]] || continue
-        add_character_device "$TREE_DEVICE" "$MODE" "$GID_STRATEGY" "$DENY_WRITE"
+        add_character_device "$TREE_DEVICE" "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "" "$CONTAINER_GID"
         FOUND_TREE_DEVICE=1
       done < <(find "$HOST_PATH" -print 2>/dev/null | while IFS= read -r path; do
         [[ -c $path ]] && printf '%s\n' "$path"
@@ -2089,8 +2186,12 @@ while IFS= read -r DEVICE_ENCODED; do
     *) die "$(translate "Unsupported device type:") $DEVICE_KIND" ;;
   esac
 done < <(jq -r '.devices[]? | @base64' "$DEPLOYMENT_FILE")
-if (( DEVICE_INDEX > NVIDIA_DEVICE_COUNT )); then
-  msg_ok "$(translate "Devices added to the container:") $((DEVICE_INDEX - NVIDIA_DEVICE_COUNT))"
+if (( USB_DEVICE_COUNT > 0 )); then
+  oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" apply "$VMID" "$DEPLOYMENT_FILE" \
+    || die "$(translate "Could not add the USB devices to the container")"
+fi
+if (( DEVICE_INDEX - NVIDIA_DEVICE_COUNT + USB_DEVICE_COUNT > 0 )); then
+  msg_ok "$(translate "Devices added to the container:") $((DEVICE_INDEX - NVIDIA_DEVICE_COUNT + USB_DEVICE_COUNT))"
 fi
 
 apply_native_device_permissions
@@ -2116,6 +2217,7 @@ prepare_managed_format_directories() {
 }
 
 prepare_managed_format_directories "/var/lib/lxc/${VMID}/rootfs"
+prepare_unmanaged_network_files
 apply_extra_hosts
 apply_installer_profile
 # Render tmpfs entries after the image and installer profile have set the
@@ -2298,6 +2400,17 @@ if [[ $START_AFTER == 1 ]]; then
     done < <(jq -r '.[] | select(.retrieval.method? == "container-file") | @base64' <<<"$CREDENTIALS")
   fi
   detect_container_ipv4 "$(translate "Container started")"
+  # Without a health check, the application at least has to stay up.
+  if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]]; then
+    for attempt in 1 2 3 4 5; do
+      if ! container_is_running; then
+        oci_log "The container stopped during its first start. Last console messages:"
+        [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+        die "$(translate "The application stopped during its first start:") CT $VMID"
+      fi
+      sleep 1
+    done
+  fi
   case "$PASSWORD_STATE" in
     retrieved) msg_ok "$(translate "Temporary password retrieved")" ;;
     missing) msg_warn "$(translate "The temporary password could not be retrieved.")" ;;
@@ -2345,12 +2458,12 @@ if [[ $START_AFTER == 1 && $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
   (( HC_STABILITY < HC_TIMEOUT )) \
     || die "$(translate "The stability period must be shorter than the healthcheck timeout")"
   [[ -n $IP ]] || die "$(translate "The healthcheck cannot run without an IP address")"
-  HC_URL="${HC_SCHEME}://${IP}:${HC_PORT}${HC_PATH}"
+  HC_URL=$(healthcheck_url "$HC_PORT")
   HC_URLS=("$HC_URL")
   while IFS= read -r HC_ALT_PORT; do
     [[ $HC_ALT_PORT =~ ^[0-9]+$ && $HC_ALT_PORT -ge 1 && $HC_ALT_PORT -le 65535 ]] \
       || die "$(translate "Invalid healthcheck port")"
-    HC_URLS+=("${HC_SCHEME}://${IP}:${HC_ALT_PORT}${HC_PATH}")
+    HC_URLS+=("$(healthcheck_url "$HC_ALT_PORT")")
   done < <(jq -r '.alternative_ports[]? | tostring' <<<"$STARTUP_HEALTHCHECK")
   HC_ANY_STATUS=$(jq -r '.accept_any_status // false' <<<"$STARTUP_HEALTHCHECK")
   HC_ACCEPT_NON_HTTP=$(jq -r '.accept_non_http // false' <<<"$STARTUP_HEALTHCHECK")

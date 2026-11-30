@@ -45,6 +45,7 @@ class CatalogRefreshTests(unittest.TestCase):
             file.write_bytes(data)
         self.revision = "a" * 40
         self.requests = []
+        self.langs = {}
 
     def fetch(self, url, etag=None):
         self.requests.append((url, etag))
@@ -57,9 +58,22 @@ class CatalogRefreshTests(unittest.TestCase):
             schema = (self.root / "schemas/oci-template.schema.json").read_bytes()
             entries.append({"path": "oci/schemas/oci-template.schema.json", "type": "blob",
                             "sha": refresh.git_blob(schema)})
+            for language, data in self.langs.items():
+                entries.append({"path": f"lang/{language}.json", "type": "blob", "mode": "100644",
+                                "sha": refresh.git_blob(data), "size": len(data)})
             return json.dumps({"tree": entries, "truncated": False}).encode(), None
+        if "/lang/" in url:
+            return self.langs[url.rsplit("/", 1)[1].removesuffix(".json")], None
         name = url.split("/oci/catalog/", 1)[1]
         return self.files[name], None
+
+    def tagline(self):
+        recipe = json.loads(self.files[self.item["curated_path"].removeprefix("catalog/")])
+        return recipe["catalog_ui"]["tagline"]["en_US"]
+
+    def spanish(self, **extra):
+        self.langs["es"] = json.dumps({self.tagline(): "Frase traducida", "Main menu": "Menú principal",
+                                        **extra}).encode()
 
     def sync(self):
         return refresh.synchronize(self.root, "main", self.fetch)
@@ -236,6 +250,77 @@ class CatalogRefreshTests(unittest.TestCase):
         catalog = Catalog(self.root)
         self.assertEqual(catalog.compose(self.item["id"])["id"], self.item["template_id"])
 
+    def test_the_translations_of_the_catalog_texts_travel_with_the_snapshot(self):
+        self.spanish()
+        self.assertTrue(self.sync())
+        directory = refresh.current_catalog(self.root, "main")
+        self.assertEqual(refresh.catalog_translations(directory, "es"), {self.tagline(): "Frase traducida"})
+        self.assertEqual(refresh.catalog_translations(directory, "../es"), {})
+        self.assertEqual(refresh.catalog_translations(self.root / "catalog", "es"), {})
+
+    def test_an_unchanged_language_file_is_not_downloaded_again(self):
+        self.spanish()
+        self.sync()
+        self.add_app(); self.revision = "b" * 40; self.requests.clear()
+        self.assertTrue(self.sync())
+        self.assertFalse(any("/lang/" in url for url, _ in self.requests))
+        self.assertEqual(refresh.catalog_translations(refresh.current_catalog(self.root, "main"), "es"),
+                         {self.tagline(): "Frase traducida"})
+
+    def test_a_changed_language_file_brings_its_new_translations(self):
+        self.spanish()
+        self.sync()
+        self.add_app(); self.revision = "b" * 40
+        self.spanish(**{"Added application tagline": "Frase de la app nueva"})
+        recipe = json.loads(self.files["curated/sample-added.json"])
+        recipe["catalog_ui"]["tagline"] = {"en_US": "Added application tagline"}
+        for name in ("apps/sample-added.json", "curated/sample-added.json"):
+            self.files[name] = json.dumps(recipe).encode()
+        self.sync()
+        table = refresh.catalog_translations(refresh.current_catalog(self.root, "main"), "es")
+        self.assertEqual(table["Added application tagline"], "Frase de la app nueva")
+        self.assertNotIn("Main menu", table)
+
+    def test_a_catalog_refreshed_before_translations_gets_them_once(self):
+        self.sync()
+        pointer = refresh.cache_root(self.root) / "main-current.json"
+        previous = json.loads(pointer.read_text()); previous.pop("translations")
+        pointer.write_text(json.dumps(previous))
+        self.spanish(); self.requests.clear()
+        self.sync()
+        self.assertTrue(any("/lang/es.json" in url for url, _ in self.requests))
+        self.assertEqual(refresh.catalog_translations(refresh.current_catalog(self.root, "main"), "es"),
+                         {self.tagline(): "Frase traducida"})
+        self.requests.clear()
+        self.assertFalse(self.sync())
+        self.assertEqual(len(self.requests), 1)
+
+    def test_the_menu_translates_new_catalog_texts_from_the_snapshot(self):
+        from proxmenux_oci import i18n
+        self.spanish()
+        self.sync()
+        base = Path(self.temp.name) / "base"
+        (base / "lang").mkdir(parents=True)
+        (base / "config.json").write_text(json.dumps({"language": "es"}))
+        (base / "lang/es.json").write_text(json.dumps({"Main menu": "Menú principal"}))
+        snapshot = refresh.current_catalog(self.root, "main")
+        with patch.object(i18n, "BASE_DIR", base), patch.object(i18n, "_language", None), \
+                patch.object(i18n, "_cache", None), patch.object(refresh, "current_catalog", lambda root: snapshot):
+            self.assertEqual(i18n.translate(self.tagline()), "Frase traducida")
+            self.assertEqual(i18n.translate("Main menu"), "Menú principal")
+
+    def test_a_damaged_language_file_keeps_the_previous_catalog(self):
+        self.sync()
+        before = refresh.current_catalog(self.root, "main")
+        self.spanish(); self.revision = "b" * 40
+        real = self.fetch
+        def fetch(url, etag=None):
+            data, tag = real(url, etag)
+            return (data + b" " if "/lang/" in url else data), tag
+        with self.assertRaises(ValueError):
+            refresh.synchronize(self.root, "main", fetch)
+        self.assertEqual(refresh.current_catalog(self.root, "main"), before)
+
     def test_complete_catalog_is_selected_atomically_without_redownloading_unchanged_files(self):
         self.assertTrue(self.sync())
         directory = refresh.current_catalog(self.root, "main")
@@ -352,6 +437,33 @@ class CatalogRefreshTests(unittest.TestCase):
         self.assertEqual(status.new_ids(), ["new-app"])
         self.assertEqual(status.label(), "New applications (1)")
 
+    def test_manual_refresh_is_started_even_before_automatic_result_is_consumed(self):
+        for returncode in (None, 0, 1):
+            with self.subTest(automatic_returncode=returncode):
+                status = refresh.CatalogRefresh(self.root, Catalog(self.root))
+                automatic = Mock();automatic.poll.return_value = returncode
+                status.process = automatic
+                status.failed = True
+                manual = Mock();manual.poll.return_value = None
+                with patch.object(refresh.subprocess, 'Popen', return_value=manual) as spawn, \
+                        patch.object(refresh.threading, 'Thread') as reaper:
+                    self.assertTrue(status.start(force=True))
+                self.assertIn('--force', spawn.call_args.args[0])
+                reaper.assert_called_once_with(target=automatic.wait, daemon=True)
+                reaper.return_value.start.assert_called_once_with()
+                self.assertIs(status.process, manual)
+                self.assertFalse(status.failed)
+                self.assertIsNotNone(status.progress())
+                status.wait();manual.wait.assert_called_once_with()
+                automatic.terminate.assert_not_called();automatic.kill.assert_not_called()
+
+    def test_automatic_refresh_still_coalesces_while_its_result_is_unconsumed(self):
+        status = refresh.CatalogRefresh(self.root, Catalog(self.root))
+        status.process = Mock();status.process.poll.return_value = 0
+        with patch.object(refresh.subprocess, 'Popen') as spawn:
+            self.assertFalse(status.start())
+        spawn.assert_not_called()
+
     def test_exit_before_download_finishes_does_not_acknowledge_remote_apps(self):
         status = refresh.CatalogRefresh(self.root, Catalog(self.root))
         status.mark_seen()
@@ -411,6 +523,98 @@ class CatalogRefreshTests(unittest.TestCase):
         next_visit = original_class(self.root, Catalog(self.root))
         # Seeing the menu does not acknowledge it: only opening the list does.
         self.assertEqual(len(next_visit.new_ids()), 1)
+
+    def test_menu_snapshot_hit_does_not_read_and_parse_recipes_again(self):
+        catalog = Catalog(self.root)
+        expected = refresh.menu_catalog(catalog)
+        with patch.object(Catalog, 'load_index', side_effect=AssertionError('duplicate catalog scan')), \
+                patch.object(refresh, 'visible_recipes', side_effect=AssertionError('duplicate recipe hash')):
+            self.assertEqual(refresh.menu_catalog(Catalog(self.root)), expected)
+
+    def test_menu_snapshot_invalidates_recipe_overlay_and_policy_changes(self):
+        refresh.menu_catalog(Catalog(self.root))
+        for relative in (f'apps/{self.item["id"]}.json', f'overlays/{self.item["id"]}.json',
+                         'categories.json', 'verification.json', 'volume-policy.json', 'index.json'):
+            path = self.root / 'catalog' / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text((path.read_text() if path.exists() else '{}') + ' ')
+            original = Catalog.load_index
+            calls = []
+            def load(instance):
+                calls.append(True)
+                return original(instance)
+            with self.subTest(path=relative), patch.object(Catalog, 'load_index', load):
+                refresh.menu_catalog(Catalog(self.root))
+                self.assertTrue(calls)
+
+    def test_menu_snapshot_handles_corrupt_or_unwritable_cache(self):
+        expected = refresh.menu_catalog(Catalog(self.root))
+        cache = refresh.cache_root(self.root) / ('menu-' + refresh.channel_for(self.root) + '.json')
+        cache.write_text('{broken')
+        with patch.object(refresh, 'write_json', side_effect=OSError('read-only fixture')):
+            self.assertEqual(refresh.menu_catalog(Catalog(self.root)), expected)
+
+    def test_malformed_menu_cache_is_rebuilt_for_the_next_visit(self):
+        expected = refresh.menu_catalog(Catalog(self.root))
+        cache = refresh.cache_root(self.root) / ('menu-' + refresh.channel_for(self.root) + '.json')
+        value = json.loads(cache.read_text());value['index'] = []
+        cache.write_text(json.dumps(value))
+        self.assertEqual(refresh.menu_catalog(Catalog(self.root)), expected)
+        with patch.object(Catalog, 'load_index', side_effect=AssertionError('cache was not repaired')):
+            self.assertEqual(refresh.menu_catalog(Catalog(self.root)), expected)
+
+    def test_menu_snapshot_restores_local_only_app_identity(self):
+        self.add_app()
+        for name, data in self.files.items():
+            path = self.root / 'catalog' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        index = json.loads(self.files['index.json']);index['applications'] = [self.item]
+        self.files['index.json'] = json.dumps(index).encode()
+        for name in ('apps/sample-added.json', 'curated/sample-added.json'):
+            self.files.pop(name)
+        with patch.object(refresh, 'source_settings', return_value={'local_apps': ['sample-added']}):
+            self.sync()
+            refresh.menu_catalog(Catalog(self.root))
+            catalog = Catalog(self.root)
+            refresh.menu_catalog(catalog)
+            self.assertEqual(catalog.local_app_ids, {'sample-added'})
+            path = self.root / 'catalog/apps/sample-added.json'
+            path.write_text(path.read_text() + ' ')
+            original = Catalog.load_index
+            with patch.object(Catalog, 'load_index', autospec=True, side_effect=original) as load:
+                refresh.menu_catalog(Catalog(self.root))
+                self.assertTrue(load.called)
+
+    def test_menu_recipe_fingerprints_reuse_the_displayed_index(self):
+        catalog = Catalog(self.root)
+        applications = catalog.load_index()["applications"]
+        expected = refresh.visible_recipes(catalog)
+        with patch.object(catalog, 'load_index', side_effect=AssertionError('duplicate catalog scan')):
+            self.assertEqual(refresh.visible_recipes(catalog, applications), expected)
+            self.assertEqual(refresh.CatalogRefresh(self.root, catalog, applications).recipes, expected)
+            self.assertEqual(refresh.visible_recipes(catalog, []), {})
+
+    def test_existing_local_app_does_not_load_the_entire_bundled_catalog(self):
+        self.sync()
+        catalog = Catalog(self.root)
+        original = Catalog._enrich_index_from_templates
+        scanned = []
+        def enrich(instance, payload):
+            scanned.append(instance.catalog_dir)
+            return original(instance, payload)
+        with patch.object(refresh, 'source_settings', return_value={'local_apps': [self.item['id']]}), \
+                patch.object(Catalog, '_enrich_index_from_templates', enrich):
+            result = catalog.load_index()
+        self.assertEqual(scanned, [catalog.catalog_dir])
+        self.assertEqual(len(result['applications']), 1)
+
+    def test_invalid_local_app_entries_do_not_break_the_menu(self):
+        self.sync()
+        catalog = Catalog(self.root)
+        with patch.object(refresh, 'source_settings', return_value={'local_apps': [{}, [], None]}):
+            self.assertEqual(len(catalog.load_index()['applications']), 1)
+            self.assertEqual(catalog.local_app_ids, set())
 
     def test_explicit_local_apps_survive_refresh_without_preventing_upstream_removal(self):
         # This app is a local preview, not a member of the upstream manifest.

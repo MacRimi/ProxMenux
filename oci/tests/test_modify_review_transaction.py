@@ -3,6 +3,7 @@
 Unused volumes must leave the old CT before destroy/restore and return before
 validation/commit, including an interruption during volume reassignment.
 """
+import contextlib
 import copy
 import json
 from pathlib import Path
@@ -91,7 +92,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             return int(match[1]) in self.configs if match else original_exists(path)
         patches=[patch.object(transaction,'run',side_effect=run),patch.object(transaction,'open_log'),
             patch.object(transaction,'log'),patch.object(transaction,'stop'),
-            patch.object(transaction,'check_archive'),patch.object(transaction,'image_from_archive',return_value=self.image),
+            patch.object(transaction,'check_archive'),patch.object(transaction.layer_paths,'prepare',return_value=None),patch.object(transaction,'creatable_archive',side_effect=contextlib.nullcontext),patch.object(transaction,'image_from_archive',return_value=self.image),
             patch.object(transaction,'verified_backup',return_value=self.backup),
             patch.object(transaction,'install_candidate',side_effect=install),
             patch.object(transaction,'healthcheck',return_value='running'),
@@ -106,6 +107,16 @@ class UpdateRetainedDiskTests(unittest.TestCase):
     def apply(self,**kwargs):return transaction.apply(self.root,115,self.archive,'update',registry_digest=NEW,**kwargs)
 
     def journal(self):return next(instances.location(self.root,115).parent.glob('transactions/*/transaction.json'))
+
+    def test_unsafe_import_is_rejected_before_stopping_or_backing_up(self):
+        original=dict(self.configs)
+        with patch.object(transaction.layer_paths,'prepare',side_effect=ValueError('unsafe layer path')):
+            with self.assertRaisesRegex(ValueError,'unsafe layer path'):
+                self.apply()
+        transaction.stop.assert_not_called()
+        transaction.verified_backup.assert_not_called()
+        self.assertEqual(self.configs,original)
+        self.assertFalse(instances.read(self.root,115).get('pending_transaction'))
 
     def assert_retained(self):
         self.assertEqual(transaction.unused_volumes(self.configs[115]),{
@@ -174,6 +185,31 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'invalid runtime'):self.apply()
             transaction.recover(self.root,self.journal())
         self.assert_retained()
+        restore, = (args for args in self.commands if args[:2] == ('pct', 'restore'))
+        self.assertNotIn('--allow-identity-mismatch', restore)
+
+    def test_recovery_restores_verified_backup_over_recreated_pve_93_guest(self):
+        original_meta = b'meta: ctime=1,uid=original\n'
+        self.configs[115] += original_meta
+        self.base_config += original_meta
+        self.saved['observed'].update(config=self.configs[115].decode(),
+                                      config_sha256=transaction.sha(self.configs[115]))
+        instances.write(instances.location(self.root, 115), self.saved)
+
+        def recreate(*args, **kwargs):
+            self.configs[115] = self.base_config.replace(original_meta, b'meta: uid=recreated,ctime=2\n')
+
+        with patch.object(transaction, 'install_candidate', side_effect=recreate), \
+                patch.object(transaction.gpu_devices, 'validate_runtime',
+                             side_effect=[RuntimeError('invalid runtime'), None]):
+            with self.assertRaisesRegex(RuntimeError, 'invalid runtime'):
+                self.apply()
+            self.assertTrue(transaction.recover_failed_update(self.root, self.journal()))
+
+        restore, = (args for args in self.commands if args[:2] == ('pct', 'restore'))
+        self.assertEqual(restore[-2:], ('--allow-identity-mismatch', '1'))
+        self.assert_retained()
+        self.assertEqual(json.loads(self.journal().read_text())['phase'], 'rolled-back')
 
 
 class AutomaticRecoveryGuardTests(unittest.TestCase):

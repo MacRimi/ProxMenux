@@ -45,6 +45,7 @@ import { HostUpdateJobs, type HostUpdateJob } from "./host-update-jobs"
 import { HostUpdateResult } from "./host-update-result"
 import { RestartAfterUpdate, ProxMenuxVersionCard } from "./host-update-status"
 import { useT } from "@/lib/i18n/provider"
+import { useAccess } from "@/lib/access"
 import { useIsPbs } from "@/lib/use-platform"
 
 interface CategoryCheck {
@@ -123,6 +124,7 @@ const CATEGORIES = [
 
 export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatusModalProps) {
   const t = useT()
+  const { capabilities } = useAccess()
   const isPbs = useIsPbs()
   const [loading, setLoading] = useState(true)
   const [healthData, setHealthData] = useState<HealthDetails | null>(null)
@@ -432,6 +434,10 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     if (match) return t("healthStatus.details.storageAvailable", { type: match[1] })
     match = value.match(/^(.+) mount reachable$/)
     if (match) return t("healthStatus.details.mountReachable", { type: match[1] })
+    match = value.match(/^(.+) mount reachable, read-only$/)
+    if (match) return t("healthStatus.details.mountReachableReadOnly", { type: match[1] })
+    match = value.match(/^(.+) mount read-only, configured read-write$/)
+    if (match) return t("healthStatus.details.mountReadOnlyConfiguredRw", { type: match[1] })
     match = value.match(/^rootfs ([\d.]+)% used \((.+)\)$/)
     if (match) return t("healthStatus.details.rootfsUsed", { percent: match[1], size: match[2] })
     match = value.match(/^(\d+) running CT\(s\) within safe rootfs usage$/)
@@ -749,7 +755,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                 )}
               </div>
               <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                {(checkStatus === "WARNING" || checkStatus === "CRITICAL" || checkStatus === "UNKNOWN") && isDismissable && !checkData.dismissed && (
+                {(checkStatus === "WARNING" || checkStatus === "CRITICAL" || checkStatus === "UNKNOWN") && isDismissable && !checkData.dismissed && capabilities.admin && (
                   <DismissDropdown
                     onSelect={(hours) =>
                       handleAcknowledge(checkData.error_key || checkKey, hours)
@@ -915,7 +921,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                           <div className="flex items-center justify-between gap-2 px-3 py-1.5 mb-1">
                             <p className="text-xs text-muted-foreground break-words whitespace-pre-wrap flex-1">{reason}</p>
                             {/* Show dismiss button for UNKNOWN status at category level when dismissable */}
-                            {status === "UNKNOWN" && categoryData?.dismissable && !hasChecks && (
+                            {status === "UNKNOWN" && categoryData?.dismissable && !hasChecks && capabilities.admin && (
                               <DismissDropdown
                                 onSelect={(hours) =>
                                   handleAcknowledge(`category_${key}_unknown`, hours)
@@ -944,7 +950,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                             {t("healthStatus.packagePlanNote")}
                           </p>
                         )}
-                        {key === "updates" && Number(categoryData?.count ?? 0) > 0 && (
+                        {key === "updates" && Number(categoryData?.count ?? 0) > 0 && capabilities.update && (
                           <div className="flex justify-end px-2 sm:px-3 pt-3 pb-1">
                             <Button
                               size="sm"
@@ -996,12 +1002,12 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                         <CatIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <div className="min-w-0 flex-1 overflow-hidden">
+                        <div className="flex flex-col-reverse items-start gap-1 sm:flex-row sm:justify-between sm:gap-2 mb-1">
+                          <div className="min-w-0 w-full sm:w-auto sm:flex-1 overflow-hidden">
                             <p className="font-medium text-xs sm:text-sm text-muted-foreground truncate">{catLabel}</p>
                             <p className="text-[10px] sm:text-xs text-muted-foreground/70 break-words line-clamp-2">{translateHealthText(item.reason)}</p>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                             {isPermanent ? (
                               <Badge variant="outline" className="text-[9px] sm:text-xs border-amber-500/50 text-amber-500/70 bg-transparent whitespace-nowrap">
                                 {t("healthStatus.permanent")}

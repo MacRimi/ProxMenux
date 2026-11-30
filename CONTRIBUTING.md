@@ -22,6 +22,7 @@ Thank you for your interest in contributing to **ProxMenux**! This document cove
 9. [Do's and Don'ts](#9-dos-and-donts)
 10. [Submitting a Contribution](#10-submitting-a-contribution)
 11. [Contributing to the Monitor](#11-contributing-to-the-monitor)
+12. [Contributing an OCI application](#12-contributing-an-oci-application)
 
 ---
 
@@ -776,6 +777,9 @@ The Monitor is the web dashboard shipped as a self-contained AppImage. It has a 
 
 - **All user-visible strings go through the i18n hook** — never hard-code labels. Use `useT()` when the component only needs the translation function (`const t = useT()`), or `useI18n()` when it also needs the current language / setter (`const { language, setLanguage, t } = useI18n()`). Both are exported from `lib/i18n/provider.tsx`. Missing keys fall back to English at runtime.
 - **shadcn components** are the baseline (Card, Badge, Select, Switch, Dialog, etc.). Do not roll custom equivalents when a shadcn one exists.
+- **Dropdowns** use `OptionSelect` from `components/option-select.tsx`, the shared wrapper around the shadcn Select. It gives every page the same look and keyboard behaviour, and accepts an empty value for choices such as "any" or "none". Do not use a native `<select>`.
+- **Everything clickable shows it on hover** — cards, list rows and section headers that open or close. Clickable cards keep the card surface and the shared highlight: `bg-card` with `hover:bg-black/5 dark:hover:bg-white/5` and `border-border` (on phones, `bg-white/5` with `border-white/10`). A page does not add its own hover or selection colour.
+- **Edit mode uses three levels of contrast**, so a user can tell what to fill in, what to choose and what to read. The card or dialog being edited takes `bg-accent`; the fields to fill in (inputs, text areas and selects) sit sunken with `bg-background`; buttons to choose from and read-only panels keep a solid surface such as `bg-card`, never `bg-background` or `bg-accent`. The selected option uses `bg-blue-500/10` with `border-blue-500`.
 - **Design tokens** live in Tailwind config; use them (`bg-blue-600`, `border-border`) rather than raw hex values.
 - **Dark + light theme** must both work. Use tokens that respond to `data-theme` and `prefers-color-scheme`; don't hard-code palette values.
 
@@ -802,6 +806,12 @@ The AppImage builds on any Debian/Ubuntu host with Node 20+ and Python 3.11+ ins
 cd /path/to/ProxMenux
 bash AppImage/scripts/build_appimage.sh
 # → produces AppImage/dist/ProxMenux-<version>.AppImage
+```
+
+Or build inside Docker without installing Node.js, Python, or AppImage tooling on your host:
+
+```bash
+docker build --output ./AppImage/dist .
 ```
 
 The practical iteration cycle for most changes is: edit code → `build_appimage.sh` → deploy the resulting AppImage to a Proxmox test host → restart `proxmenux-monitor.service` → refresh the browser. Rebuild + deploy takes a few minutes on a normal host.
@@ -918,6 +928,42 @@ before extending the explicit manifest.
 - **Python tests** — under `AppImage/scripts/tests/`. Run with `python3 -m unittest discover -s AppImage/scripts/tests`. Add a test file when you add non-trivial backend logic (auth, notifications, background checks).
 - **UI smoke test** — deploy the built AppImage to a test host, restart `proxmenux-monitor.service`, and walk through the affected views in the browser. There is no formal e2e suite yet; a real-host smoke pass is expected for any UI change.
 - **JSON parse** — after editing any i18n catalog, verify it parses: `python3 -c "import json; json.load(open('AppImage/messages/<lang>/common.json'))"`.
+
+---
+
+## 12. Contributing an OCI application
+
+An application of the OCI catalog is suggested and tested as described in [Install an app and add it to the OCI catalog](https://proxmenux.com/docs/oci-manager/contribute-app), in the thread [Suggest an application for the OCI catalog](https://github.com/MacRimi/ProxMenux/discussions/440) and in the [README of the OCI engine](oci/README.md#adding-an-application-to-the-catalog). This section lists what a pull request that adds one contains.
+
+### Files of a new application
+
+- `oci/catalog/curated/<id>.json` — the oci-compose, written and tested by hand — and an identical copy in `oci/catalog/apps/<id>.json`.
+- One entry in `oci/catalog/index.json`, in alphabetical order, with the category of `oci/catalog/categories.json`.
+- `oci/catalog/volume-policy.json`, with the default size of each managed volume.
+- The texts of the oci-compose that the user reads (summary, tips, questions, labels) in the eight files of `lang/`, keyed by the English text. Each file stays sorted by key, and the pull request only adds lines to it.
+- When the catalog already offers the same application from another image, a group in `oci/catalog/categories.json`, so the sheet shows the others under **Also available**.
+
+When the image is not the one the project itself publishes, check whether there is an official image and add it as well, as a separate entry named `<id>-official`.
+
+### Files a new application does not touch
+
+`oci/catalog/verification.json` and `oci/VALIDATION.md` change only when the pull request adds or changes a validation. `VALIDATION.md` is generated from `verification.json` and counts only the applications tested for real, not the size of the catalog, so an application added without a validation leaves it as it is. The catalog keeps no other counter that has to be edited by hand. Several pull requests that add applications can therefore be merged one after another without regenerating anything.
+
+### Adding a validation
+
+A validation adds the entry to `verification.json`, credited to the author of the pull request, and regenerates the page:
+
+```bash
+python3 .github/scripts/oci_validation.py render
+```
+
+### Checks before opening the pull request
+
+```bash
+python3 .github/scripts/oci_validation.py check       # VALIDATION.md matches verification.json
+python3 .github/scripts/check_terminal_catalogs.py   # every new text is translated
+python3 -m unittest discover -s oci/tests -v          # OCI engine and catalog tests
+```
 
 ---
 

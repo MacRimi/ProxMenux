@@ -1,4 +1,113 @@
 {
+  "catalog": {
+    "searchPlaceholder": "Cerca app e strumenti…",
+    "settings": "Impostazioni del catalogo",
+    "settingsIncludeCs": "Includi Community Scripts",
+    "settingsIncludeCsHint": "Mostra i loro script nella ricerca, nelle sezioni, nelle categorie e nelle app in evidenza.",
+    "settingsBroad": "Ricerca estesa",
+    "settingsBroadHint": "Trova anche ciò che menziona le parole nella descrizione o nella categoria, dopo le corrispondenze per nome.",
+    "featured": "In evidenza",
+    "featuredOpen": "Vedi dettagli",
+    "categories": "Categorie di app",
+    "allApps": "Tutte le app",
+    "toolsPmx": "Strumenti di ProxMenux",
+    "thirdParty": "Terze parti",
+    "publisherOfficial": "Ufficiale",
+    "publisherOfficialHint": "Immagine pubblicata dal progetto stesso",
+    "toolsCs": "Strumenti di Community Scripts",
+    "externalScripts": "Script esterni",
+    "addonInGuest": "In un LXC o una VM esistente",
+    "addonOnHost": "Sull'host Proxmox",
+    "plugins": "Plugin di ProxMenux",
+    "pluginsSoon": "Prossimamente",
+    "groups": {
+      "apps": "App",
+      "tools": "Strumenti"
+    },
+    "itemsCount": "{count} elementi",
+    "noResults": "Nessun risultato per «{query}».",
+    "back": "Catalogo",
+    "emptyView": "Qui non c'è ancora nulla.",
+    "sourceOci": "OCI manager Apps",
+    "sourceCs": "Community Scripts",
+    "tested": "Verificato",
+    "updateable": "Aggiornabile",
+    "stack": "Più container",
+    "oneContainer": "1 container",
+    "loadError": "Impossibile caricare il catalogo. Riprova tra poco.",
+    "terminalInstall": "Installa {name}",
+    "terminalRun": "Esegui {name}",
+    "terminalOpen": "Apri {name}",
+    "terminalDescription": "Gli stessi passaggi del menu di ProxMenux.",
+    "type": {
+      "lxc": "LXC",
+      "vm": "VM",
+      "host": "Host",
+      "addon": "Add-on"
+    },
+    "sheet": {
+      "whatItIs": "Cos'è",
+      "whatItDoes": "Cosa fa",
+      "alsoAvailable": "Disponibile anche",
+      "imageSource": "Fonte dell'immagine",
+      "containersCreated": "Container creati ({count})",
+      "containersIntro": "Ogni servizio gira nel proprio LXC. ProxMenux li installa e li gestisce insieme, come un'unica applicazione.",
+      "mainContainer": "Principale",
+      "publisher": "Pubblicata da",
+      "thirdPartyLink": "Vedi progetto",
+      "usesThirdParty": "Usa uno script di terze parti: {name}.",
+      "settingsApplied": "Impostazioni applicate ({count})",
+      "settingsOffered": "Impostazioni a scelta ({count})",
+      "whereInMenu": "Dove si trova nel menu",
+      "notes": "Note",
+      "defaultLogin": "Accesso predefinito",
+      "user": "Utente",
+      "password": "Password",
+      "suggested": "Installazione suggerita",
+      "scriptResources": "Risorse dello script",
+      "cores": "core",
+      "ram": "RAM",
+      "swap": "swap",
+      "disk": "disco",
+      "system": "sistema",
+      "access": "Accesso",
+      "accessPort": "Porta {port} sull'IP del container",
+      "storage": "Archiviazione",
+      "volume": "volume del container da {size} GB",
+      "volumeOrHost": "volume del container o cartella dell'host",
+      "hostFolder": "cartella dell'host",
+      "image": "Immagine",
+      "config": "Configurazione",
+      "script": "Script",
+      "viewCode": "Vedi codice",
+      "version": "Versione",
+      "links": "Link",
+      "website": "Sito ufficiale",
+      "documentation": "Documentazione",
+      "repository": "Codice sorgente",
+      "install": "Installa",
+      "installAdvanced": "Installazione avanzata",
+      "runScript": "Esegui script",
+      "createVm": "Crea VM",
+      "addonNote": "Si installa in un LXC o in una VM che hai già; non ne crea uno nuovo.",
+      "requiresNvidia": "Richiede una GPU NVIDIA con il driver installato sull'host Proxmox; si può installare da Hardware: GPU e Coral-TPU nel menu di ProxMenux. L'installazione dà al container l'accesso alla GPU per CUDA.",
+      "optionalGpu": "Può usare una GPU per l'accelerazione hardware. L'installazione chiede se attivarla.",
+      "proxmenuxDocs": "Documentazione di ProxMenux",
+      "releases": "Versioni disponibili",
+      "suiteApps": "Applicazioni a scelta",
+      "byDefault": "Selezionata per impostazione predefinita",
+      "suiteDefaults": "Quelle spuntate sono preselezionate; ognuna ha il proprio LXC.",
+      "mediaServer": "Server multimediale",
+      "mediaServerChoice": "{players} o nessuno",
+      "defaultSettings": "Impostazioni predefinite",
+      "open": "Apri",
+      "scriptBy": "Script di",
+      "moreInfo": "Per maggiori informazioni, visita",
+      "unprivileged": "LXC non privilegiato",
+      "privileged": "LXC privilegiato",
+      "loadError": "Impossibile caricare i dettagli."
+    }
+  },
   "_meta": "Community translation target. Copy keys from ../en/common.json and translate the values.",
   "app": {
     "title": "ProxMenux Monitor",
@@ -17,6 +126,7 @@
   },
   "actions": {
     "refresh": "Aggiorna",
+    "retry": "Riprova",
     "toggleTheme": "Cambia tema",
     "openUserMenu": "Apri menu utente",
     "cancel": "Annulla",
@@ -33,6 +143,7 @@
   "navigation": {
     "overview": "Panoramica",
     "apps": "Applicazioni",
+    "catalog": "Catalogo",
     "storage": "Storage",
     "network": "Rete",
     "virtualMachines": "VM e LXC",
@@ -1211,7 +1322,8 @@
       "removeCustomCommandConfirm": "Rimuovere il comando di aggiornamento personalizzato per \"{name}\"?",
       "removeCustomCommandFailed": "Impossibile rimuovere il comando di aggiornamento personalizzato: {message}",
       "hideNoticeFailed": "Impossibile nascondere questo avviso: {message}",
-      "controlNotConfirmed": "Il completamento dell'operazione non è stato confermato. Controlla lo stato del guest prima di riprovare."
+      "controlNotConfirmed": "Il completamento dell'operazione non è stato confermato. Controlla lo stato del guest prima di riprovare.",
+      "controlWarning": "Proxmox ha completato l'azione con avvisi ({count}). Per i dettagli, vedere il registro delle attività in Proxmox."
     },
     "backupModal": {
       "title": "Backup {type} {vmid} ({name})",
@@ -1407,23 +1519,23 @@
       "osUpToDate": "Sistema operativo aggiornato",
       "osStatusUnavailable": "Impossibile determinare lo stato degli aggiornamenti del sistema operativo.",
       "installedByHelperPrefix": "Installato da",
-      "helperScriptsName": "Proxmox VE Helper-Scripts",
+      "helperScriptsName": "Community Scripts",
       "helperCommandEditHint": "Se modifichi questo comando di avvio, verrà salvato come comando personalizzato.",
       "customOnlineDescription": "Oppure usa uno script online fornito dallo sviluppatore:",
       "customOnlineExampleNote": "Sostituisci l’URL di esempio con quello dello script ufficiale della tua applicazione.",
       "customExamplesHeading": "Esempi da adattare:",
       "updaterChoiceHint": "Scegli e salva un metodo di aggiornamento.",
       "updaterMethodLabel": "Metodo di aggiornamento",
-      "helperMethod": "Helper-Scripts",
+      "helperMethod": "Community Scripts",
       "customMethod": "Comando personalizzato",
-      "helperMethodHelp": "Informazioni su Helper-Scripts",
+      "helperMethodHelp": "Informazioni su Community Scripts",
       "customMethodHelp": "Informazioni sui comandi personalizzati",
-      "helperDetectedChoice": "Rilevato un programma di aggiornamento Helper-Scripts per questa applicazione.",
-      "helperUnavailableChoice": "Il programma di aggiornamento Helper-Scripts selezionato non è più disponibile.",
+      "helperDetectedChoice": "Rilevato un programma di aggiornamento Community Scripts per questa applicazione.",
+      "helperUnavailableChoice": "Il programma di aggiornamento Community Scripts selezionato non è più disponibile.",
       "disableUpdater": "Disattiva",
       "disableUpdaterConfirm": "Disattivare il metodo di aggiornamento di {name}? I piani e le pianificazioni manterranno le selezioni, ma questa applicazione non verrà eseguita finché non sarà configurato nuovamente un metodo.",
       "noUpdaterSelected": "Non hai selezionato un metodo di aggiornamento.",
-      "helperMethodDescription": "ProxMenux esegue il programma di aggiornamento rilevato in questo LXC e ne mostra il registro e il risultato. Il programma è mantenuto da Proxmox VE Helper-Scripts.",
+      "helperMethodDescription": "ProxMenux esegue il programma di aggiornamento rilevato in questo LXC e ne mostra il registro e il risultato. Il programma è mantenuto da Community Scripts.",
       "customMethodDescription": "Puoi usare il programma di aggiornamento dell’applicazione, un gestore di pacchetti o un nuovo binario. Il comando viene eseguito in questo LXC con privilegi di amministratore.",
       "updaterInstructions": "Consulta le istruzioni del programma di aggiornamento.",
       "helperDocumentation": "Documentazione aggiornamenti",
@@ -1437,7 +1549,7 @@
       "customPackageDescription": "Sostituisci my-package con il pacchetto da aggiornare.",
       "customBinaryTitle": "Binario",
       "customBinaryDescription": "Prima scarica e verifica il binario ufficiale per la versione e l’architettura corrette in /tmp/my-app.new. Questo esempio conserva un backup del binario precedente e riavvia il relativo servizio.",
-      "helperUpdatesRun": "Installato da Proxmox Helper-Scripts.",
+      "helperUpdatesRun": "Installato da Community Scripts.",
       "installedPrefix": "installato",
       "upstreamAvailable": "versione upstream {version} disponibile",
       "upToDateAt": "Aggiornato a",
@@ -1968,6 +2080,117 @@
         "lxc": "contenitore contenitori container",
         "qemu": "vm macchina virtuale macchine virtuali"
       }
+    },
+    "layout": {
+      "columns": {
+        "name": "Nome",
+        "type": "Tipo · ID",
+        "state": "Stato",
+        "tags": "Tag",
+        "ip": "Indirizzo IP",
+        "uptime": "Uptime",
+        "cpu": "CPU",
+        "memory": "Memoria",
+        "disk": "Disco",
+        "net": "I/O di rete",
+        "io": "I/O del disco",
+        "updates": "Aggiornamenti"
+      },
+      "controls": "Controlli elenco",
+      "settings": "Impostazioni colonne",
+      "expandAll": "Espandi tutto",
+      "collapseAll": "Comprimi tutto",
+      "expandVisible": "Espandi quelli visibili",
+      "collapseVisible": "Comprimi quelli visibili",
+      "visibleColumns": "Colonne visibili",
+      "keepIdentity": "Mantieni visibile Nome o Tipo · ID.",
+      "expandGuest": "Espandi {name}",
+      "collapseGuest": "Comprimi {name}",
+      "openGuestInfo": "Visualizza i dettagli per {name}",
+      "moveColumn": "Sposta {column} trascinando o con Shift e i tasti freccia",
+      "resizeColumn": "Ridimensiona {column}",
+      "sortColumn": "Ordina per {column}",
+      "sortBy": "Ordina per",
+      "originalOrder": "Ordine originale",
+      "asc": "ascendente",
+      "desc": "discendente",
+      "updatesShort": "Agg.",
+      "uptimeDay": "{count}d",
+      "uptimeHour": "{count}h",
+      "uptimeMinute": "{count}m",
+      "uptimeRecent": "< 1 min",
+      "networkTransfer": "Ricevuti {first}, inviati {second} dall'avvio. Le barre usano la stessa scala per tutti gli ospiti.",
+      "diskTransfer": "Letti {first}, scritti {second} dall'avvio. Le barre usano la stessa scala per tutti gli ospiti."
+    },
+    "typeFilter": {
+      "ariaLabel": "Filtra per tipologia di ospite",
+      "all": "Tutti i tipi",
+      "empty": "Nessun ospite del tipo selezionato"
+    },
+    "remove": {
+      "reasons": {
+        "container_running": "Il contenitore è in esecuzione. Spegnerlo prima di rimuoverlo.",
+        "container_protected": "La protezione dalla rimozione Proxmox è abilitata.",
+        "container_locked": "Il contenitore è bloccato da un'altra operazione.",
+        "container_template": "Questo è un modello LXC. I modelli non possono essere rimossi qui.",
+        "attached_or_unassigned_disk": "Il contenitore ha un disco aggiuntivo o non assegnato.",
+        "bound_directory": "Il contenitore ha una directory host o un hook configurato.",
+        "custom_lxc_configuration": "Il contenitore ha una configurazione LXC personalizzata.",
+        "oci_managed": "Il contenitore è gestito da OCI. Utilizzare il flusso di gestione dell'applicazione OCI.",
+        "rootfs_ambiguous": "Il disco root non è un volume LXC locale univoco.",
+        "ha_managed": "Il contenitore è gestito da Proxmox HA.",
+        "replication_configured": "Il contenitore ha la replica Proxmox configurata.",
+        "pending_changes": "Il contenitore presenta modifiche alla configurazione in sospeso."
+      },
+      "result": {
+        "running": "La rimozione è in corso",
+        "succeeded": "LXC è stato rimosso",
+        "failed": "Rimozione non riuscita",
+        "warning": "Rimozione completata con un avviso",
+        "unknown": "Il risultato della rimozione non è ancora noto"
+      },
+      "resultReason": {
+        "running": "Proxmox ha accettato l'attività nativa. È possibile chiudere questa finestra di dialogo e tornare alla stessa attività in un secondo momento.",
+        "succeeded": "Il contenitore e il volume root originale sono assenti dall'inventario Proxmox.",
+        "warning": "Non inviare nuovamente la rimozione. Ispezionare l'attività e l'archiviazione Proxmox originali prima di intraprendere un'altra azione.",
+        "unknown": "Non inviare nuovamente la rimozione. Controllare l'attività Proxmox originale in Proxmox dopo il ripristino della connessione.",
+        "submission_unconfirmed": "Il risultato della richiesta non è stato ricevuto. Controlla lo stato di questa operazione prima di intraprendere un'altra azione.",
+        "task_status_unavailable": "L'attività originale non può essere letta in questo momento. Controllane nuovamente lo stato una volta ripristinata la connessione.",
+        "dispatch_pending": "In attesa dell'attività Proxmox originale.",
+        "checking_task": "Verifica dell'operazione di rimozione originale.",
+        "task_still_running": "L'attività Proxmox è ancora in esecuzione. Controllane nuovamente lo stato più tardi.",
+        "not_started": "La rimozione non è stata avviata.",
+        "vmid_still_present": "Il VMID è ancora nell'inventario. Ispeziona l'attività originale prima di un'altra azione.",
+        "configuration_still_present": "La configurazione LXC è ancora presente. Ispeziona l'attività originale prima di un'altra azione.",
+        "root_volume_still_present": "Il volume root originale è ancora presente nello spazio di archiviazione.",
+        "result_verification_unavailable": "Non è stato possibile verificare lo stato finale del contenitore o del volume root.",
+        "failed": "Proxmox ha segnalato un errore. Controllare LXC e il relativo disco root prima di eseguire un'altra azione."
+      },
+      "moreActions": "Azioni aggiuntive",
+      "action": "Rimuovi LXC",
+      "title": "Rimuovi LXC",
+      "description": "Attività di rimozione Proxmox",
+      "target": "Rimuovere {name} (LXC {vmid})?",
+      "checking": "Controllo dello stato corrente LXC...",
+      "blocked": "La rimozione è bloccata:",
+      "reviewProtection": "Disattiva protezione…",
+      "disableProtection": "Disabilita la protezione",
+      "disableProtectionHint": "Vuoi disabilitare la protezione dalla rimozione per {name} (LXC {vmid})? La protezione resterà disabilitata anche se chiudi questa finestra.",
+      "disableProtectionUnconfirmed": "Non è stato possibile confermare la modifica della protezione. Controlla lo stato attuale prima di continuare.",
+      "purge": "Eliminazione dalle configurazioni del lavoro",
+      "purgeHint": "Rimuovi dai processi di replica, HA e backup.",
+      "destroyUnreferenced": "Elimina i dischi del container non presenti nella sua configurazione",
+      "destroyUnreferencedHint": "Cerca questi dischi in tutti gli storage abilitati.",
+      "referencedDisks": "I dischi presenti nella configurazione del container vengono sempre eliminati.",
+      "typeVmid": "Digita l'ID contenitore {vmid} per confermare:",
+      "checkAgain": "Controlla di nuovo",
+      "checkTask": "Controlla lo stato della rimozione",
+      "reviewAgain": "Esamina l'attuale LXC",
+      "cancel": "Annulla",
+      "confirm": "Rimuovi LXC",
+      "previewUnavailable": "Non è stato possibile verificare lo stato di sicurezza corrente del LXC. Non è stato rimosso nulla.",
+      "receiptUnavailable": "Il browser non è riuscito a salvare la ricevuta di recupero. La rimozione non è stata inviata.",
+      "targetChanged": "Il LXC è cambiato dopo la revisione. Non è stato rimosso nulla; controllalo di nuovo prima di continuare."
     }
   },
   "settings": {
@@ -2077,7 +2300,7 @@
     "lxcUpdateDetection": {
       "title": "Rilevamento aggiornamenti LXC",
       "descriptionStart": "Controlla periodicamente i container LXC Debian/Ubuntu/Alpine in esecuzione per individuare gli aggiornamenti dei pacchetti in sospeso",
-      "descriptionEnd": " e mostrali nella dashboard. L’interruttore di notifica corrispondente in Notifiche -> Servizi viene visualizzato solo quando il rilevamento è abilitato.",
+      "descriptionEnd": " e mostrali nella dashboard. L’interruttore di notifica corrispondente in Notifiche -> VM/CT viene visualizzato solo quando il rilevamento è abilitato.",
       "enableLabel": "Rileva aggiornamenti LXC",
       "loadFailed": "Impossibile caricare l'impostazione di rilevamento degli aggiornamenti LXC.",
       "saveFailed": "Impossibile salvare l'impostazione di rilevamento degli aggiornamenti LXC.",
@@ -2171,7 +2394,7 @@
         "error_resolved": "Notifica di recupero",
         "error_escalated": "Gravità del problema di salute aumentata",
         "health_degraded": "Controllo dello stato peggiorato",
-        "lxc_updates_available": "Aggiornamenti LXC disponibili (sperimentale)",
+        "lxc_updates_available": "Aggiornamenti LXC disponibili",
         "vm_start": "VM avviata",
         "vm_start_warning": "VM avviata (avvisi)",
         "vm_stop": "VM arrestata",
@@ -2208,6 +2431,7 @@
         "smart_test_complete": "Test SMART completato",
         "smart_test_failed": "Test SMART non riuscito",
         "gpu_mode_switch": "Modalità GPU cambiata",
+        "custom": "Notifiche da script e API",
         "gpu_passthrough_blocked": "Passthrough GPU bloccato",
         "pci_passthrough_conflict": "Conflitto dispositivo PCIe",
         "load_high": "Carico sistema elevato",
@@ -2291,8 +2515,12 @@
         "botToken": "Token bot",
         "chatId": "ID chat",
         "topicId": "ID argomento",
+        "defaultTopicId": "ID argomento predefinito",
         "optional": "opzionale",
         "topicHint": "Per supergruppi con argomenti abilitati. Lascia vuoto per le chat normali.",
+        "defaultTopicHint": "Per supergruppi con argomenti abilitati. Usato quando una categoria non ha un ID argomento personalizzato.",
+        "topicDefault": "predef.",
+        "topicDefaultWithId": "predef. ({id})",
         "richMessages": "Messaggi arricchiti",
         "richMessagesDescription": "Arricchisci le notifiche con emoji e icone contestuali",
         "sendTest": "Invia test",
@@ -2344,7 +2572,9 @@
         "appriseMatrixDocs": "Formati URL e configurazione di Matrix",
         "appriseServiceFinish": "Abilita Apprise, inserisci il tuo URL, scegli le categorie di notifica o i singoli eventi, salva e poi usa Invia test. Questi esempi non modificano l'URL salvato. Questo canale Apprise ha una sola destinazione; usa l'API Apprise per più servizi contemporaneamente.",
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
-        "botTokenHelp": "Il token può includere il prefisso 'bot' oppure essere inserito senza."
+        "botTokenHelp": "Il token può includere il prefisso 'bot' oppure essere inserito senza.",
+        "richCards": "Schede avanzate (Telegram)",
+        "richCardsDescription": "Formatta gli avvisi come schede native con tabelle, badge e sezioni comprimibili"
       },
       "ai": {
         "title": "Miglioramento con IA",
@@ -2589,7 +2819,9 @@
         "repo_cleanup": "Pulizia dei repository",
         "proxmox_repos": "Repository APT di Proxmox",
         "entropy": "Generazione di entropia (haveged)"
-      }
+      },
+      "activeCountOne": "Attivi: {count}",
+      "updateCountOne": "Aggiornamenti: {count}"
     },
     "healthThresholds": {
       "title": "Soglie monitoraggio integrità",
@@ -2647,6 +2879,13 @@
         "zfs_pool": {
           "title": "Capacità pool ZFS",
           "description": "Pool ZFS a livello di host, indipendenti dalla registrazione PVE, quindi vengono monitorati anche rpool e pool di backup dedicati."
+        },
+        "sampling_intervals": {
+          "title": "Intervalli di campionamento",
+          "description": "Frequenza con cui il Monitor rileva l’uso della CPU, la temperatura e l’uso della memoria dell’host. Intervalli più lunghi riducono l’uso della CPU; quelli più brevi aggiornano i valori più spesso.",
+          "cpu": "Intervallo CPU",
+          "temperature": "Intervallo di temperatura",
+          "memory": "Intervallo di memoria"
         }
       },
       "swapPressure": "Pressione swap",
@@ -2679,7 +2918,6 @@
     }
   },
   "login": {
-    "subtitle": "Accedi alla dashboard",
     "username": "Nome utente",
     "password": "Password",
     "usernamePlaceholder": "Inserisci nome utente",
@@ -2698,7 +2936,8 @@
     "authenticationCode": "Codice autenticazione",
     "backupCodeHint": "Puoi usare anche un codice di backup (formato: XXXX-XXXX)",
     "backToLogin": "Torna all’accesso",
-    "verifyCode": "Verifica codice"
+    "verifyCode": "Verifica codice",
+    "subtitle": "Accesso"
   },
   "account": {
     "signedIn": "Accesso effettuato",
@@ -2739,7 +2978,148 @@
     "avatarHint": "PNG, JPEG, WebP o GIF · massimo 2 MB · ritaglia prima l’immagine in formato quadrato per un risultato migliore.",
     "settingUp": "Configurazione in corso...",
     "setupAuthentication": "Imposta autenticazione",
-    "back": "Indietro"
+    "back": "Indietro",
+    "setupCode": "Codice di configurazione",
+    "setupCodeHint": "È stato mostrato nella console durante l'installazione di ProxMenux. Se non ce l'hai, esegui menu sul server e apri Impostazioni → Mostra codice di configurazione del Monitor.",
+    "codeInvalid": "Il codice di configurazione non è valido.",
+    "codeRateLimited": "Troppi tentativi. Attendi qualche minuto e riprova.",
+    "noPasswordTitle": "Senza password",
+    "noPasswordDescription": "Scegli cosa può fare chiunque raggiunga questo indirizzo.",
+    "readOnlyTitle": "Sola lettura",
+    "readOnlyDescription": "Chiunque raggiunga il Monitor può visualizzarlo, ma non può aprire terminali, eseguire script o modificare alcunché. Potrai aggiungere una password in seguito.",
+    "openTitle": "Aperto, accettando il rischio",
+    "openDescription": "Chiunque raggiunga il Monitor ottiene il pieno controllo di questo server, terminale root incluso. Selezionalo solo su una rete in cui ti fidi di chiunque possa raggiungerlo.",
+    "chooseReadOnly": "Usa la sola lettura",
+    "chooseOpen": "Apri senza password",
+    "pveTitle": "Oppure usa gli account di {product}",
+    "pveDescription": "Accedi con gli utenti e i realm di {product} e la loro autenticazione a due fattori, senza un account dedicato di Monitor.",
+    "choosePve": "Usa gli account di {product}"
+  },
+  "pveAccounts": {
+    "title": "Account {product}",
+    "description": "Accedi con gli utenti e i realm di {product}, inclusa la loro autenticazione a due fattori.",
+    "enable": "Consenti l'accesso agli account {product}",
+    "onlyWay": "Gli account di {product} sono il metodo di accesso alla dashboard. Per non usarli più, aggiungi una password locale oppure scegli sopra l'accesso in sola lettura o aperto.",
+    "whoGetsIn": "Per accedere serve il privilegio Sys.Modify o Sys.Audit su /. Se non si applica una regola sui profili del Monitor, Sys.Modify assegna il profilo Amministratore e il solo Sys.Audit assegna il profilo Osservatore.",
+    "sharedSession": "Hai effettuato l'accesso all'interfaccia web di {product}? Apri la dashboard tramite HTTPS allo stesso indirizzo e quella sessione ti farà accedere anche qui.",
+    "saveFailed": "Impossibile salvare la modifica.",
+    "rulesTitle": "Profili degli account {product}",
+    "rulesHelp": "Prevale la regola di un utente; altrimenti si applica la prima regola di uno dei suoi gruppi. Senza regola, Sys.Modify su / dà il profilo Amministratore e Sys.Audit il profilo Osservatore. Una regola non fa mai entrare un utente senza privilegi su /.",
+    "ruleKind": "Regola per",
+    "ruleName": "Utente o gruppo",
+    "kindUser": "Utente",
+    "kindGroup": "Gruppo",
+    "chooseName": "Scegli…",
+    "addRule": "Aggiungi regola",
+    "removeRule": "Rimuovi",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "saveRules": "Salva regole",
+    "rulesSaved": "Regole salvate.",
+    "errors": {
+      "pve_rules_invalid": "Non è stato possibile salvare le regole.",
+      "pve_name_invalid": "Scegli un utente o un gruppo valido.",
+      "pve_user_realm": "Indica l'utente con il suo realm, ad esempio user@pve.",
+      "pve_rule_duplicate": "Ogni utente o gruppo può avere una sola regola.",
+      "pve_rule_self": "Queste regole ti toglierebbero l'accesso da amministratore."
+    }
+  },
+  "users": {
+    "title": "Utenti",
+    "description": "Utenti locali del Monitor, ciascuno con la propria password, la propria autenticazione a due fattori e il proprio profilo.",
+    "you": "Tu",
+    "primary": "Principale",
+    "profile": "Profilo",
+    "profiles": {
+      "admin": "Amministratore",
+      "operator": "Operatore con terminale",
+      "operator_no_terminal": "Operatore senza terminale",
+      "observer": "Osservatore",
+      "custom": "Personalizzato"
+    },
+    "profileHints": {
+      "admin": "tutto, compresi gli utenti, le impostazioni del Monitor e i segreti.",
+      "operator": "esegue script e strumenti, controlla VM e LXC, gestisce i backup, aggiorna e apre terminali.",
+      "operator_no_terminal": "come un operatore con terminale, senza aprire terminali.",
+      "observer": "vede la dashboard senza segreti; non esegue né modifica nulla.",
+      "custom": "le aree che vede e le azioni che può eseguire, scelte una per una; mai l'amministrazione."
+    },
+    "add": "Aggiungi utente",
+    "username": "Nome utente",
+    "usernameHint": "Fino a 32 lettere, cifre, punti, trattini e trattini bassi.",
+    "password": "Password",
+    "confirmPassword": "Conferma password",
+    "newPassword": "Nuova password",
+    "setPassword": "Imposta password",
+    "removeTotp": "Rimuovi 2FA",
+    "remove": "Rimuovi",
+    "confirmRemove": "Rimuovi utente",
+    "removeHint": "Le sue sessioni e i suoi token API smettono di funzionare.",
+    "passwordsDiffer": "Le password non coincidono.",
+    "added": "Utente aggiunto.",
+    "passwordSet": "Password salvata.",
+    "profileChanged": "Profilo salvato. Si applica subito alle sue sessioni aperte.",
+    "totpRemoved": "Autenticazione a due fattori rimossa. Si può configurare di nuovo da Sicurezza.",
+    "removed": "Utente rimosso.",
+    "errors": {
+      "username_invalid": "Il nome utente può contenere fino a 32 lettere, cifre, punti, trattini e trattini bassi.",
+      "username_taken": "Questo nome utente è già in uso.",
+      "profile_unknown": "Profilo sconosciuto.",
+      "last_admin": "Il Monitor ha bisogno di almeno un amministratore.",
+      "user_not_found": "Questo utente non esiste più.",
+      "remove_self": "Non puoi rimuovere il tuo account.",
+      "password_short": "La password deve avere almeno 10 caratteri.",
+      "password_mix": "La password deve combinare almeno tre tra: minuscole, maiuscole, cifre e simboli.",
+      "password_common": "Questa password è troppo comune. Scegline un'altra.",
+      "user_change_failed": "Non è stato possibile salvare la modifica.",
+      "custom_invalid": "Scegli almeno un'area.",
+      "disable_self": "Non puoi disattivare il tuo account."
+    },
+    "customAreas": "Aree visibili",
+    "customActions": "Azioni consentite",
+    "customHint": "Sicurezza, Impostazioni e il proprio account sono sempre disponibili. L'amministrazione spetta solo al profilo Amministratore.",
+    "customize": "Modifica aree",
+    "noActions": "nessuna azione",
+    "areas": {
+      "general": "Panoramica",
+      "apps": "Applicazioni",
+      "menux": "Menux",
+      "guests": "VM e LXC",
+      "node": "Nodo (storage, rete, hardware)",
+      "nodePbs": "Rete e hardware",
+      "backup": "Backup",
+      "logs": "Log di sistema"
+    },
+    "actions": {
+      "execute": "Eseguire script e strumenti",
+      "guests": "Controllare VM e LXC",
+      "backup": "Gestire i backup",
+      "update": "Aggiornare",
+      "terminal": "Aprire terminali"
+    },
+    "disable": "Disattiva",
+    "enable": "Attiva",
+    "disabledBadge": "Disattivato",
+    "disabledDone": "Utente disattivato: non può accedere e le sue sessioni e i suoi token API smettono di funzionare finché non viene riattivato.",
+    "enabledDone": "Utente attivato."
+  },
+  "pveLogin": {
+    "tab": "{product}",
+    "localAccount": "Account locale",
+    "username": "Utente",
+    "password": "Password",
+    "realm": "Realm",
+    "code": "Codice a due fattori",
+    "codeHint": "Il codice a sei cifre della tua app di autenticazione o una delle tue chiavi di recupero.",
+    "failed": "Accesso non riuscito. Controlla utente, password e realm.",
+    "fillFields": "Inserisci utente e password.",
+    "tooManyAttempts": "Troppi tentativi. Attendi qualche minuto e riprova.",
+    "useWebInterface": "Questo account accede con una chiave di sicurezza. Accedi all'interfaccia web di {product}, quindi torna a questa pagina.",
+    "webInterface": "Accedi all'interfaccia web di {product}",
+    "webInterfaceHint": "Aprendo Monitor tramite HTTPS allo stesso indirizzo, la sessione dell'interfaccia web di {product} ti farà accedere qui al tuo ritorno."
+  },
+  "access": {
+    "readOnlyBanner": "Accesso in sola lettura: puoi visualizzare questo server, ma non eseguire né modificare alcunché. Per gestirlo, aggiungi una password in Sicurezza."
   },
   "securityPage": {
     "title": "Sicurezza",
@@ -2773,7 +3153,8 @@
       "none": "Nessuno",
       "external": "Esterno",
       "up": "Attiva",
-      "down": "Inattiva"
+      "down": "Inattiva",
+      "readOnly": "Sola lettura"
     },
     "errors": {
       "deleteReportNoFiles": "Nessun rapporto o log di Lynis da rimuovere trovato.",
@@ -2849,7 +3230,8 @@
       "sslCertificateReloaded": "Il certificato rinnovato è ora attivo. Le connessioni esistenti non sono state interrotte.",
       "sslCertificateUnchanged": "Il certificato attivo corrisponde già ai file del certificato correnti.",
       "reportDeleted": "Rapporto di audit eliminato.",
-      "twoFactorEnabled": "L'autenticazione a due fattori è abilitata."
+      "twoFactorEnabled": "L'autenticazione a due fattori è abilitata.",
+      "readOnlyReloading": "La dashboard è ora in sola lettura. Ricaricamento in corso..."
     },
     "confirm": {
       "disableAuth": "Disabilitare l'autenticazione? Chiunque riesca a raggiungere la dashboard potrà aprirla.",
@@ -2884,7 +3266,12 @@
       "confirmNewPasswordPlaceholder": "Ripeti la nuova password",
       "changing": "Modifica in corso...",
       "enterYourPassword": "Inserisci la password",
-      "disable": "Disabilita l'autenticazione"
+      "disable": "Disabilita l'autenticazione",
+      "readOnlyMode": "La dashboard è in sola lettura senza password: può essere visualizzata, ma non è possibile eseguire né modificare nulla.",
+      "useReadOnly": "Passa a sola lettura",
+      "disableChoose": "Senza password, come deve essere raggiungibile la dashboard?",
+      "pveMode": "L'accesso alla dashboard avviene con gli account di Proxmox VE.",
+      "pbsMode": "Accedi al Monitor con un account Proxmox Backup Server."
     },
     "twoFactor": {
       "title": "Autenticazione a due fattori",
@@ -3055,7 +3442,8 @@
         "sshRemoteAccess": "Accesso remoto SSH",
         "smtpMail": "Posta SMTP",
         "icmpPing": "Ping ICMP"
-      }
+      },
+      "rulesOne": "Regole: {count}"
     },
     "fail2ban": {
       "description": "Blocca i ripetuti tentativi di accesso non riusciti a SSH, Proxmox e Monitor.",
@@ -3173,6 +3561,7 @@
       "featureGithub": "rapporto chiaro da stampare o salvare",
       "install": "Installa Lynis",
       "installedDescription": "Lynis è installato e pronto per controllare questo host.",
+      "installedOutside": "Lynis è installato e pronto per controllare questo host. Non è stato installato da ProxMenux, quindi si aggiorna e si rimuove nello stesso modo in cui è stato installato.",
       "lastScan": "Ultima scansione",
       "hardeningIndex": "Indice di hardening",
       "warnings": "Avvisi",
@@ -3360,7 +3749,9 @@
         "ociRequiresPve": "Secure Gateway usa LXC standard e dovrebbe funzionare su questo host Proxmox. Se il problema persiste, controlla i log del backend.",
         "authKeyRequired": "Inserisci una chiave di autenticazione Tailscale.",
         "updateAuthKeyFailed": "Impossibile aggiornare la chiave di autenticazione",
-        "couldNotLoadSetupData": "Impossibile caricare i dati di configurazione."
+        "couldNotLoadSetupData": "Impossibile caricare i dati di configurazione.",
+        "packageInstallFailed": "Non è stato possibile installare Tailscale nel contenitore gateway: {detail}. Il contenitore è stato rimosso. Questo di solito significa che non ha indirizzo o accesso a Internet sul suo bridge;controllalo e riprova.",
+        "packageInstallFailedKept": "Non è stato possibile installare Tailscale nel contenitore gateway: {detail}. Rimuovere il contenitore {vmid} prima di riprovare. Questo di solito significa che non ha indirizzo o accesso a Internet sul suo bridge."
       },
       "messages": {
         "updateApplied": "Aggiornamento applicato.",
@@ -3804,7 +4195,15 @@
       "ociNewApps": "Novità nel catalogo OCI — Authentik, TeslaMate, Zigbee2MQTT, Scanopy, Umami, Scrypted, NetAlertX e altre dieci applicazioni, e Ollama e llama.cpp funzionano sulle GPU integrate Intel e AMD.",
       "hostUpdateJob": "Aggiornamenti di Proxmox che proseguono dopo la disconnessione — l’aggiornamento viene eseguito come job sul server e si riapre al nuovo accesso. Dopo un nuovo kernel viene mostrato il riavvio in sospeso, con un pulsante che controlla prima l’host.",
       "storageDetails": "Dettagli dello storage — i pool ZFS mostrano struttura, scrub e stato dei dispositivi, e ogni disco mostra il suo controller, anche nella pagina Hardware. Le soglie dei dischi delle VM arrivano nelle Impostazioni.",
-      "log2ramV2": "Log2RAM 2.0 — il journal e i log delle attività di Proxmox restano su disco con la loro cronologia, e solo i log che cambiano di continuo vanno in RAM. Gli host che lo usano già si aggiornano con ProxMenux."
+      "log2ramV2": "Log2RAM 2.0 — il journal e i log delle attività di Proxmox restano su disco con la loro cronologia, e solo i log che cambiano di continuo vanno in RAM. Gli host che lo usano già si aggiornano con ProxMenux.",
+      "users": "Più utenti, ognuno con il proprio profilo — utenti locali, account Proxmox VE e accesso con OpenID Connect, con profili fissi o personalizzati che stabiliscono cosa ognuno vede e può fare, e un registro degli accessi che indica chi ha fatto cosa.",
+      "menuxTab": "Scheda Menux — tutto ciò che ProxMenux può installare o eseguire in un unico posto: applicazioni OCI, macchine virtuali e Community Scripts, ognuno con la propria scheda e installabile dal Monitor.",
+      "lxcFromMonitor": "Creare e rimuovere LXC dal Monitor — nuovi container da un template ufficiale di Proxmox, i container OCI come tipo a sé e un elenco compatto di VM e LXC.",
+      "pbsMonitor": "Proxmox Backup Server — il Monitor funziona su un PBS con i suoi account e profili, e ne mostra la rete e l'hardware.",
+      "arm64": "ARM64 — ProxMenux Monitor funziona in modo nativo sugli host ARM64 (contributo di @domotick e @jcastro), e a un host ARM viene proposto solo ciò che funziona su ARM.",
+      "ociEngine": "OCI manager Apps — Aggiorna e Modifica funzionano su Proxmox VE 9.2.33 e versioni successive, gli aggiornamenti sono più rapidi, un aggiornamento non riuscito ripristina da solo l'installazione precedente e molte nuove applicazioni entrano nel catalogo.",
+      "notifications": "Notifiche — schede avanzate di Telegram e un argomento per ogni categoria in un supergruppo (contributo di @devil1210 e @ilopmar), e Messaggi arricchiti per Apprise.",
+      "russian": "Russo — il Monitor, le sue notifiche, i menu della console e la documentazione sono disponibili in russo (suggerito da @Umnov91)."
     }
   },
   "network": {
@@ -3827,8 +4226,7 @@
     },
     "sections": {
       "physicalInterfaces": "Interfacce fisiche",
-      "bridgeInterfaces": "Interfacce bridge",
-      "vmLxcInterfaces": "Interfacce rete VM e LXC"
+      "virtualInterfaces": "Interfacce virtuali"
     },
     "summary": {
       "totalInterfaces": "{count} interfacce totali",
@@ -4043,6 +4441,20 @@
         "generated": "Generato",
         "reportId": "ID report"
       }
+    },
+    "virtualList": {
+      "all": "Tutte",
+      "name": "Nome",
+      "up": "Attive",
+      "down": "Non attive",
+      "guests": "VM e LXC",
+      "connectedTo": "Collegata a",
+      "searchPlaceholder": "Cerca per nome, IP o guest…",
+      "searchAriaLabel": "Cerca interfacce virtuali",
+      "clearSearch": "Cancella ricerca",
+      "kindAriaLabel": "Filtra per tipo di interfaccia",
+      "stateAriaLabel": "Filtra per stato",
+      "noMatches": "Nessuna interfaccia corrisponde ai filtri."
     }
   },
   "hardware": {
@@ -4082,7 +4494,13 @@
       "psus": "Alimentatori: {count}",
       "fans": "Ventole: {count}",
       "ups": "{count} UPS",
-      "interfaces": "Interfacce: {count}"
+      "interfaces": "Interfacce: {count}",
+      "installedOne": "Installati: {count}",
+      "sensorsOne": "Sensori: {count}",
+      "devicesOne": "Dispositivi: {count}",
+      "psusOne": "Alimentatori: {count}",
+      "fansOne": "Ventole: {count}",
+      "interfacesOne": "Interfacce: {count}"
     },
     "labels": {
       "model": "Modello",
@@ -4295,6 +4713,21 @@
       "switchModeDescription": "Passaggio GPU {slot} alla modalità {mode}...",
       "switchModeVm": "VM (passthrough VFIO)",
       "switchModeLxc": "LXC (driver nativo)"
+    },
+    "systemInfo": {
+      "socket": "{count} socket",
+      "sockets": "{count} socket",
+      "socketsLabel": "Socket",
+      "coresWord": "core",
+      "threads": "{count} thread",
+      "cache": "Cache",
+      "frequency": "Frequenza",
+      "board": "Scheda",
+      "biosDate": "Data del BIOS",
+      "biosVendor": "Produttore del BIOS",
+      "noBoardData": "Nessun dato dal produttore",
+      "memoryModules": "{count} moduli di memoria",
+      "schematic": "Schema della scheda madre"
     }
   },
   "backup": {
@@ -4417,7 +4850,7 @@
     },
     "deleteJob": {
       "attachedToStorage": "Associato allo storage PVE",
-      "attachedWarning": "Questa attività è associata a un hook dello storage PVE. Eliminandola si rimuove anche l’hook del Monitor da quello storage.",
+      "attachedWarning": "Questa attività viene eseguita al termine dell’attività di backup di Proxmox del suo storage. Eliminandola si interrompe questo backup dell’host; l’attività di Proxmox continua a eseguire il backup dei suoi guest.",
       "description": "Il timer e i metadati Monitor dell’attività verranno rimossi.",
       "timerWarning": "Il timer systemd verrà rimosso. I backup già creati rimangono nella loro destinazione.",
       "title": "Elimina attività di backup"
@@ -4998,7 +5431,7 @@
     "usb": {
       "description": "Monta le unità USB per usarle come destinazione locale o Borg. Quelle con filesystem si possono rimontare senza modifiche; quelle raw (senza tabella delle partizioni) si possono cancellare e formattare in",
       "drivesDetected": "{count} unità rilevate",
-      "empty": "Nessuna unità USB rilevata. Collegane una e aggiorna: Monitor le rileva automaticamente ogni 30 secondi.",
+      "empty": "Nessuna unità USB rilevata. Collegane una e premi Aggiorna.",
       "formatAndUse": "Formatta e usa",
       "formatDescription": "Cancellerà il disco selezionato e creerà una sola partizione ext4.",
       "formatDrive": "Formatta unità",
@@ -5383,6 +5816,8 @@
       "storageAvailable": "{type} disponibile",
       "storageUsage": "{percent}% utilizzato",
       "mountReachable": "Mount {type} raggiungibile",
+      "mountReachableReadOnly": "Mount {type} raggiungibile, in sola lettura",
+      "mountReadOnlyConfiguredRw": "Mount {type} in sola lettura, ma configurato in lettura e scrittura",
       "rootfsUsed": "Utilizzo rootfs: {percent}% ({size})",
       "runningCtsSafe": "CT in esecuzione con utilizzo rootfs sicuro: {count}",
       "pveStorageSafe": "Storage a blocchi PVE con utilizzo sicuro: {count}",
@@ -5516,6 +5951,7 @@
     "iosDescription": "Aggiungi il Monitor alla schermata iniziale per un accesso rapido.",
     "androidDescription": "Aggiungi il Monitor come app in modo che si apra come una normale applicazione.",
     "addToHomeScreen": "Aggiungi alla schermata Home",
+    "installApp": "Installa app",
     "ios": {
       "stepShareBefore": "Tocca il pulsante",
       "share": "Condividi",
@@ -5528,10 +5964,17 @@
     "android": {
       "stepOpenMenu": "Apri il menu del browser",
       "stepConfirm": "conferma toccando",
-      "install": "Installa"
+      "install": "Installa",
+      "or": "oppure"
     },
     "notNow": "Non adesso",
-    "neverAgain": "Non mostrare più"
+    "neverAgain": "Non mostrare più",
+    "insecure": {
+      "description": "Tramite HTTP non cifrato, Chrome può solo aggiungere una scorciatoia alla schermata Home.",
+      "howTo": "Per installare il Monitor come app, aprilo tramite HTTPS con un certificato valido: un certificato ACME di Proxmox in Amministratore → Sicurezza, un reverse proxy o Tailscale.",
+      "docs": "Come configurare HTTPS",
+      "shortcut": "Nel frattempo, puoi aggiungere una scorciatoia:"
+    }
   },
   "vmMetrics": {
     "title": "Metriche — {name}",
@@ -5681,6 +6124,7 @@
     }
   },
   "terminal": {
+    "rotateHint": "Ruota il telefono in orizzontale per vedere per intero i menu di ProxMenux.",
     "connected": "Collegato",
     "disconnected": "Disconnesso",
     "terminalCount": "{count} / 4 terminali",
@@ -5852,6 +6296,7 @@
       "databases": "Database",
       "documentsNotes": "Documenti e note",
       "filesDownloads": "File e download",
+      "downloads": "Download",
       "financeBudgeting": "Finanza e gestione del budget",
       "gamingLeisure": "Giochi e tempo libero",
       "hostManagement": "Gestione host",
@@ -5866,7 +6311,12 @@
       "productivityWorkflows": "Produttività e flussi di lavoro",
       "remoteAccessVpn": "Accesso remoto e VPN",
       "webserversProxies": "Server web e proxy",
-      "zigbeeZwaveMatter": "ZigBee, Z-Wave e Matter"
+      "zigbeeZwaveMatter": "ZigBee, Z-Wave e Matter",
+      "creativeDesign": "Creatività e design",
+      "filesSharing": "File e condivisione",
+      "browsersWebDesktops": "Browser e desktop web",
+      "tools": "Strumenti",
+      "messagingQueues": "Messaggistica e code"
     },
     "emptyTitle": "Ancora nessuna app con collegamento web.",
     "emptyHint": "Registra un collegamento web per un'app (scheda App di un CT) per visualizzarla qui.",
@@ -6936,7 +7386,8 @@
       "scriptLabel": {
         "install_proxmenux": "Installer di ProxMenux",
         "monitor": "Monitor di ProxMenux"
-      }
+      },
+      "countOne": "{count} modifica"
     },
     "comparison": {
       "loading": "Confronto con l'esecuzione di riferimento…",
@@ -6983,6 +7434,10 @@
   },
   "runtime": {
     "notifications": {
+      "cluster": {
+        "rejoinedBody": "Il nodo {node_name} ha perso il contatto con il cluster ed è rientrato dopo {seconds} s.",
+        "restartedBody": "Corosync, il servizio di comunicazione del cluster, è stato arrestato sul nodo {node_name} e avviato di nuovo. Il nodo è rientrato nel cluster dopo {seconds} s."
+      },
       "templates": {
         "state_change": {
           "title": "{hostname}: {category} cambiato in {current}{entity_suffix}",
@@ -7012,7 +7467,7 @@
         "lxc_updates_available": {
           "title": "{hostname}: {count} container LXC con aggiornamenti pacchetti disponibili",
           "body": "📊 {count} container LXC con aggiornamenti dei pacchetti in sospeso (📦 {total_packages} in totale, 🔒 {security_count} di sicurezza):\n\n{ct_list}",
-          "label": "Aggiornamenti LXC disponibili (sperimentali)"
+          "label": "Aggiornamenti LXC disponibili"
         },
         "lxc_update_applied": {
           "title": "{hostname}: aggiornamento LXC {ct_name} ({vmid}): {result}",
@@ -7364,6 +7819,11 @@
           "body": "Informazioni sul pacchetto upstream inoltrate da Proxmox VE tramite apt-listchanges. Il testo seguente proviene dal manutentore del pacchetto e non è una raccomandazione ProxMenux.\n\n{reason}",
           "label": "Avvisi pacchetti apt-listchanges"
         },
+        "custom": {
+          "title": "{title}",
+          "body": "{message}",
+          "label": "Notifiche da script e API"
+        },
         "webhook_test": {
           "title": "{hostname}: test webhook ricevuto",
           "body": "Test di connettività del webhook PVE riuscito.\n{reason}",
@@ -7505,8 +7965,8 @@
           "label": "Picco di problemi di sistema"
         },
         "burst_generic": {
-          "title": "{hostname}: +{count} altri eventi {event_type} in {window}",
-          "body": "+{count} eventi aggiuntivi di tipo {event_type} in {window} ({total_count} in totale).\n\nEventi aggiuntivi:\n{details}",
+          "title": "{hostname}: {event_type} (+{count} altri in {window})",
+          "body": "{event_type}: altri {count} in {window} ({total_count} in totale).\n\nEventi aggiuntivi:\n{details}",
           "label": "Picco di eventi"
         },
         "kernel_warning": {
@@ -7742,7 +8202,8 @@
             "kernelUpdates": "Aggiornamenti kernel",
             "importantPackages": "Pacchetti importanti",
             "currentVersion": "Versione corrente",
-            "newVersion": "Nuova versione"
+            "newVersion": "Nuova versione",
+            "channel": "Canale"
           },
           "status": {
             "failed": "Non riuscito",
@@ -7775,6 +8236,121 @@
         "quotaCheck": "Controlla la quota dello storage di backup {storage} prima di riprovare.",
         "causeMissing": "Backup {ids}: il riepilogo non indica la causa; controlla i log completi di queste attività."
       }
+    },
+    "consoleTui": {
+      "tabs": {
+        "node": "nodo",
+        "cluster": "cluster"
+      },
+      "panels": {
+        "cpu": "CPU",
+        "memory": "MEMORIA",
+        "network": "RETE",
+        "disk": "DISCO",
+        "cluster": "CLUSTER",
+        "topCpu": "TOP CPU (core host)",
+        "topCpuShort": "TOP CPU",
+        "topMemory": "TOP MEMORIA",
+        "nodes": "NODI",
+        "guests": "OSPITI",
+        "history": "STORICO"
+      },
+      "labels": {
+        "load": "carico",
+        "threads": "thr",
+        "temp": "temp",
+        "arc": "ARC",
+        "available": "disp",
+        "zram": "ZRAM",
+        "swap": "swap",
+        "rx": "RX",
+        "tx": "TX",
+        "read": "R",
+        "write": "W",
+        "used": "usato",
+        "uptime": "up",
+        "hostCores": "nuclei host",
+        "quorumOk": "QUORUM OK",
+        "noQuorum": "NESSUN QUORUM",
+        "standalone": "STANDALONE",
+        "coverage": "copertura",
+        "online": "online",
+        "offline": "offline",
+        "unknown": "ignoto",
+        "running": "attivi",
+        "stopped": "fermi",
+        "sort": "ordina",
+        "moreNodes": "+{count} nodi",
+        "moreGuests": "+{count} ospiti",
+        "hostOther": "host: altro",
+        "prev": "prec",
+        "peak": "picco",
+        "max": "max",
+        "window": "finestra {window} (w)",
+        "now": "adesso",
+        "last60": "ultimi 60 min",
+        "peakShort": "pk",
+        "noHistory": "nessun dato storico",
+        "minPerCol": "{minutes} min/col",
+        "colsPerMin": "1 min = {cols} col",
+        "secPerCol": "1 col = {seconds} s",
+        "live": "live {window}",
+        "minAgo": "min fa",
+        "other": "ALTRO",
+        "outsideTop": "fuori dalle classifiche",
+        "footprint": "impronta",
+        "shareOfVcpu": "quota di vCPU",
+        "guests": "ospiti",
+        "noCluster": "nessun cluster (corosync.conf assente)",
+        "kernel": "kernel"
+      },
+      "status": {
+        "data": "dati {age}",
+        "noData": "nessun dato",
+        "stale": "{age} fa",
+        "starting": "Monitoraggio in avvio...",
+        "waitingForData": "in attesa dei dati",
+        "monitorUnavailable": "MONITOR NON DISPONIBILE",
+        "terminalTooSmall": "Terminale troppo piccolo (80x24)"
+      },
+      "columns": {
+        "type": "TIPO",
+        "id": "ID",
+        "name": "NOME",
+        "node": "NODO",
+        "status": "STATO",
+        "cpu": "CPU",
+        "mem": "MEM",
+        "root": "ROOT",
+        "guests": "OSPITI",
+        "up": "UP",
+        "cores": "CORE",
+        "uptime": "UPTIME",
+        "ha": "HA",
+        "tags": "TAG",
+        "usedAssigned": "USATO/ASSEG.",
+        "cpuPercent": "CPU%",
+        "vcpu": "vCPU",
+        "hostCores": "HOST",
+        "memUsed": "MEM US.",
+        "load": "CARICO",
+        "guest": "OSPITE",
+        "usedTotal": "USATO/TOTALE",
+        "usedAssignedLong": "USATO/ASSEGNATO"
+      },
+      "footer": {
+        "quit": "q esci",
+        "switch": "Tab cluster",
+        "switchNode": "Tab nodo",
+        "refresh": "r aggiorna",
+        "glyphs": "a glifi",
+        "otherTty": "Ctrl+Alt+F2",
+        "sort": "c/m ordina",
+        "window": "w 1m/5m",
+        "zoom": "+/- testo ({position}/{count})",
+        "otherTtyHint": "altro TTY"
+      },
+      "title": "PROXMENUX MONITOR"
     }
   },
   "pbs": {
@@ -7985,6 +8561,269 @@
     "unexpectedContentType": "Era prevista una risposta JSON ma è stato ricevuto {contentType}",
     "unknownContentType": "tipo di contenuto sconosciuto",
     "invalidJson": "Risposta JSON non valida da {endpoint}",
-    "unauthorized": "Non autorizzato: {endpoint}"
+    "unauthorized": "Non autorizzato: {endpoint}",
+    "forbidden": "Il tuo profilo non consente questa azione."
+  },
+  "accessLog": {
+    "title": "Attività di accesso",
+    "description": "Accessi, modifiche ad account, profili e impostazioni di accesso, e ogni azione rifiutata da un profilo, con l'indicazione dell'autore. Password, codici e token non vengono mai registrati. I dati sono conservati per 90 giorni.",
+    "empty": "Nessuna attività registrata finora.",
+    "loadMore": "Carica altro",
+    "refused": "Rifiutata",
+    "failed": "Non riuscito",
+    "noAccount": "Senza account",
+    "secondFactor": "secondo fattore",
+    "missing": "manca: {permission}",
+    "on": "attivo",
+    "off": "disattivo",
+    "rules": "regole: {count}",
+    "subjects": "identificativi: {count}",
+    "events": {
+      "login": "Accesso",
+      "account": {
+        "created": "Account creato"
+      },
+      "access": {
+        "mode": "Modalità di accesso cambiata",
+        "refused": "Azione rifiutata"
+      },
+      "password": {
+        "changed": "Password cambiata"
+      },
+      "totp": {
+        "enabled": "Autenticazione a due fattori attivata",
+        "disabled": "Autenticazione a due fattori disattivata"
+      },
+      "api_token": {
+        "created": "Token API creato",
+        "revoked": "Token API revocato"
+      },
+      "user": {
+        "created": "Utente aggiunto",
+        "profile": "Profilo cambiato",
+        "password": "Password impostata da un amministratore",
+        "totp_reset": "Autenticazione a due fattori rimossa",
+        "deleted": "Utente rimosso",
+        "disabled": "Utente disattivato",
+        "enabled": "Utente attivato"
+      },
+      "pve": {
+        "accounts": "Account {product}",
+        "rules": "Regole dei profili {product}"
+      },
+      "oidc": {
+        "config": "Impostazioni OpenID Connect"
+      },
+      "app_watch": {
+        "adopted": "Registrazioni delle app riprese dal container"
+      }
+    },
+    "methods": {
+      "local": "account locale",
+      "pve": "{product}",
+      "oidc": "OpenID Connect"
+    },
+    "modes": {
+      "read_only": "sola lettura",
+      "open": "aperto",
+      "proxmox": "account {product}",
+      "password": "password"
+    },
+    "scopes": {
+      "read_only": "sola lettura",
+      "full_admin": "accesso completo"
+    },
+    "permissions": {
+      "admin": "amministrare",
+      "view": "vedere",
+      "self": "il proprio account",
+      "ticket": "ticket di terminale o download"
+    }
+  },
+  "oidc": {
+    "title": "OpenID Connect (OIDC)",
+    "description": "Accedi con un provider di identità esterno, come Authentik, Keycloak o Pocket ID.",
+    "localRequired": "Configura e abilita l'autenticazione locale tramite password prima di configurare OIDC.",
+    "enable": "Abilita OpenID Connect",
+    "provider_name": "Nome del provider",
+    "issuer": "URL dell'emittente (valore esatto dalla discovery)",
+    "public_url": "URL HTTPS pubblico di questa dashboard Monitor",
+    "client_id": "ID del client",
+    "secret": "Segreto del client",
+    "secretKept": "Il segreto salvato viene mantenuto se il campo rimane vuoto",
+    "authMethod": "Metodo di autenticazione del client",
+    "publicClient": "Client pubblico (PKCE, senza segreto)",
+    "urlHelp": "Usa l'URL esatto dell'emittente, inclusa l'eventuale barra finale. L'URL pubblico deve servire questa dashboard e le relative route /api tramite HTTPS, incluso l'eventuale prefisso di percorso del proxy.",
+    "subjects": "Identificatori soggetto degli amministratori autorizzati (sub), uno per riga",
+    "subjectHelp": "Solo questi ID utente immutabili del provider possono accedere a Monitor. Ciascuno riceve accesso amministrativo completo. Usa il claim sub emesso per questo client, non un indirizzo e-mail o un nome visualizzato.",
+    "callback": "Registra esattamente questo URI di reindirizzamento nel provider di identità:",
+    "mfaHelp": "OIDC usa la politica MFA del provider di identità. La password locale e la 2FA rimangono disponibili. Salvare le modifiche invalida le sessioni OIDC esistenti.",
+    "unavailable": "Questa versione di Monitor non include l'ambiente di esecuzione crittografico richiesto da OIDC.",
+    "save": "Salva e verifica il provider",
+    "saving": "Verifica del provider…",
+    "saved": "Impostazioni OIDC salvate. La discovery è stata verificata; prova l'accesso in un altro browser prima di terminare la sessione locale.",
+    "saveFailed": "Impossibile salvare le impostazioni OIDC.",
+    "login": "Continua con {provider}",
+    "loginFailed": "Accesso OIDC non riuscito o scaduto. Riprova, verifica che il tuo identificativo sia tra quelli consentiti oppure usa le credenziali locali.",
+    "disabledSaved": "Impostazioni OIDC salvate. L'accesso esterno è disabilitato.",
+    "saveDisabled": "Salva impostazioni",
+    "allowedSubjects": "Identificativi consentiti",
+    "allowedSubjectsHelp": "Solo questi identificativi utente immutabili del provider accedono al Monitor, ciascuno con il proprio profilo; uno senza profilo scelto è amministratore. Usa il valore sub emesso per questo client, non un indirizzo e-mail né un nome visualizzato.",
+    "subjectId": "Identificativo (sub)",
+    "subjectName": "Nome (facoltativo)",
+    "addSubject": "Aggiungi identificativo",
+    "removeSubject": "Rimuovi"
+  },
+  "plainLxc": {
+    "downloadStatus": {
+      "running": "Download del modello…",
+      "succeeded": "Modello scaricato.",
+      "partial": "Impossibile verificare il download.",
+      "awaiting": "Invio della richiesta a Proxmox…",
+      "unknown": "Il risultato non è ancora noto. Controllo dell'attività in Proxmox…",
+      "failed": "Non è stato possibile scaricare il modello.",
+      "not_submitted": "La richiesta non ha raggiunto Proxmox."
+    },
+    "status": {
+      "succeeded": "Contenitore creato.",
+      "awaiting": "Invio della richiesta a Proxmox…",
+      "running": "Creazione del contenitore…",
+      "unknown": "Il risultato non è ancora noto. Controllo dell'attività in Proxmox…",
+      "failed": "Non è stato possibile creare il contenitore.",
+      "partial": "Il contenitore è stato creato, ma non tutti i passaggi sono stati completati.",
+      "not_submitted": "La richiesta non ha raggiunto Proxmox."
+    },
+    "warning": {
+      "no_network": "Il contenitore non avrà un'interfaccia di rete.",
+      "nesting_enabled": "Il nesting consente di eseguire contenitori all'interno di questo LXC e riduce l'isolamento.",
+      "storage_overcommit": "La dimensione del disco logico supera lo spazio di archiviazione attualmente disponibile.",
+      "bind_mount": "I bind mount espongono i dati dell'host e non sono inclusi nei backup del contenitore. I permessi restano invariati; un contenitore non privilegiato potrebbe aver bisogno di permessi UID/GID già esistenti.",
+      "device_passthrough": "Il passthrough dei dispositivi utilizza i driver host esistenti e condivide i nodi di dispositivo selezionati. Il software richiesto all'interno del contenitore non viene installato automaticamente."
+    },
+    "error": {
+      "unavailable": "Il nodo non è riuscito a completare la richiesta. Se hai confermato un'operazione, verrà controllato il suo stato originale.",
+      "invalid_field": "Controlla i valori nel modulo e riprova.",
+      "invalid_ssh_key": "Inserisci una chiave pubblica SSH valida.",
+      "password_mismatch": "Le password di root devono corrispondere.",
+      "plan_changed": "La configurazione verificata non è più attuale. Controlla di nuovo la configurazione.",
+      "vmid_in_use": "Questo ID contenitore è già in uso.",
+      "template_unverified": "Questo modello ufficiale non è più disponibile.",
+      "template_already_present": "Questo modello esiste già sullo storage selezionato.",
+      "template_checksum_mismatch": "Non è stato possibile verificare il checksum del modello.",
+      "catalog_unavailable": "Il catalogo ufficiale dei modelli non è al momento disponibile.",
+      "storage_unavailable": "Lo storage selezionato non è più disponibile.",
+      "disk_space_insufficient": "Lo storage selezionato non ha spazio sufficiente.",
+      "bridge_unavailable": "Il bridge o la VLAN selezionati non sono disponibili.",
+      "storage_unavailable_browser": "Il browser non è riuscito a salvare l'operazione per il monitoraggio.",
+      "receipt_invalid": "Questo record dell'operazione è scaduto o appartiene a un altro account.",
+      "target_operation_pending": "È già in corso un'operazione per questo contenitore o modello.",
+      "resource_unavailable": "Un dispositivo selezionato o una directory selezionata non è più disponibile. Controlla la risorsa sull'host e riprova.",
+      "resource_unsupported": "Questo nodo non supporta un numero così elevato di punti di montaggio o dispositivi per un contenitore.",
+      "resource_in_use": "Un dispositivo selezionato è già assegnato a un altro contenitore o VM."
+    },
+    "create": "Crea LXC",
+    "description": "Crea un contenitore Linux non privilegiato da un modello Proxmox ufficiale.",
+    "steps": "Fasi di creazione",
+    "system": "Sistema",
+    "access": "Accesso",
+    "resources": "Risorse",
+    "network": "Rete e DNS",
+    "review": "Revisione",
+    "node": "Nodo",
+    "vmid": "ID contenitore (VMID)",
+    "template": "Modello di sistema",
+    "selectTemplate": "Seleziona un modello",
+    "noTemplates": "Su questo nodo non è disponibile alcun modello di sistema ufficiale scaricato.",
+    "downloadTemplate": "Scarica un modello ufficiale",
+    "searchTemplates": "Cerca modelli ufficiali",
+    "officialTemplate": "Modello ufficiale",
+    "noMatchingTemplates": "Nessun modello corrispondente",
+    "noTemplateStorage": "Nessuno storage su questo nodo accetta modelli di contenitore.",
+    "templateStorage": "Storage dei modelli",
+    "confirmDownload": "Conferma il download",
+    "useTemplate": "Utilizza questo modello",
+    "returnToSystem": "Torna alle impostazioni di sistema",
+    "hostname": "Nome host del contenitore",
+    "nesting": "Abilita il nesting",
+    "onboot": "Avvia all'avvio dell'host",
+    "access_password": "Password di root",
+    "access_ssh_key": "Chiave pubblica SSH",
+    "access_both": "Password di root e chiave pubblica SSH",
+    "password": "Password di root",
+    "confirmPassword": "Conferma la password di root",
+    "publicKeys": "Chiavi pubbliche SSH (una per riga)",
+    "keyFile": "Carica un file di chiave pubblica",
+    "storage": "Storage del contenitore",
+    "selectStorage": "Seleziona lo storage",
+    "disk": "Disco di root (GiB)",
+    "cores": "Core CPU",
+    "ram": "RAM (MiB)",
+    "swap": "Swap (MiB)",
+    "bridge": "Bridge di rete",
+    "noNetwork": "Nessuna interfaccia di rete",
+    "vlan": "Tag VLAN",
+    "staticIp": "Utilizza IPv4 statico anziché DHCP",
+    "cidr": "Indirizzo e prefisso IPv4",
+    "gateway": "Gateway IPv4",
+    "dns": "Server DNS IPv4",
+    "domains": "Domini di ricerca DNS",
+    "hostDns": "Utilizza le impostazioni dell'host",
+    "start": "Avvia dopo la creazione",
+    "prepare": "Prepara il sistema per il primo avvio",
+    "yes": "Sì",
+    "no": "No",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "back": "Indietro",
+    "next": "Avanti",
+    "edit": "Modifica",
+    "retry": "Riprova",
+    "check": "Controlla la configurazione",
+    "checking": "Controllo della configurazione…",
+    "confirmCreate": "Conferma la creazione",
+    "newDraft": "Nuovo contenitore",
+    "loading": "Caricamento di modelli e risorse del nodo…",
+    "partialHelp": "Controlla il contenitore e la sua attività in Proxmox prima di riprovare.",
+    "taskWarnings": "L'attività Proxmox è terminata con avvisi.",
+    "phase": {
+      "submit": "Invia la richiesta a Proxmox",
+      "create": "Crea il contenitore",
+      "prepare": "Prepara il contenitore per il suo primo avvio",
+      "start": "Avvia il contenitore",
+      "prepareStart": "Prepara e avvia il contenitore",
+      "download": "Scarica il modello"
+    },
+    "reason": {
+      "create_failed": "Proxmox non è riuscito a creare il contenitore.",
+      "start_failed": "Il contenitore è stato creato, ma non è stato avviato.",
+      "preparation_failed": "Il contenitore è stato creato, ma la sua preparazione non è riuscita.",
+      "start_not_submitted": "Il contenitore è stato creato, ma la richiesta di avvio non è stata inviata a Proxmox.",
+      "preparation_not_submitted": "Il contenitore è stato creato, ma la sua preparazione non è stata inviata a Proxmox.",
+      "download_failed": "Proxmox non è riuscito a scaricare il modello.",
+      "template_checksum_mismatch": "Il modello scaricato non corrisponde al checksum ufficiale."
+    },
+    "mounts": "Punti di montaggio",
+    "addMount": "Aggiungi punto di montaggio",
+    "mountType": "Tipo",
+    "mountVolume": "Nuovo volume di storage",
+    "mountBind": "Directory host esistente",
+    "mountStorage": "Storage del volume",
+    "mountSize": "Dimensione (GiB)",
+    "mountSource": "Directory host (percorso assoluto, nessun collegamento simbolico)",
+    "mountPath": "Percorso all'interno del contenitore",
+    "readOnly": "Sola lettura",
+    "backupVolume": "Includi nei backup del contenitore",
+    "remove": "Rimuovi",
+    "add": "Aggiungi",
+    "hardware": "Hardware",
+    "noHardware": "Nessun dispositivo supportato è disponibile su questo nodo. Sono richiesti i driver dell'host e il supporto nativo di Proxmox per i dispositivi.",
+    "hardwareErrors": "Non è stato possibile controllare alcuni componenti hardware. I dispositivi non verificati non vengono offerti.",
+    "nvidiaNote": "NVIDIA include tutte le GPU host e il relativo runtime del driver. Il driver host e NVIDIA Container Toolkit devono già funzionare.",
+    "usbNote": "I dispositivi USB vengono passati in base alla loro identità: il contenitore li conserva dopo un riavvio e si riavvia quando uno viene ricollegato.",
+    "openTerminal": "Apri il terminale",
+    "showLog": "Mostra il registro",
+    "hideLog": "Nascondi il registro",
+    "logUnavailable": "Il registro non è ancora disponibile.",
+    "prepareHelp": "Prima del primo avvio vengono modificate due unità systemd note del modello: il certificato viene rigenerato dopo ssl-cert e l'attesa della rete viene saltata quando il contenitore non ha rete. Nel contenitore non viene installato né eseguito nulla."
   }
 }

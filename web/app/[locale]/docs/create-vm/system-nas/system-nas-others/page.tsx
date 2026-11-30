@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
-import { getTranslations, getMessages, setRequestLocale } from "next-intl/server"
+import { getTranslations, getMessages } from "next-intl/server"
 import { Link } from "@/i18n/navigation"
-import Image from "next/image"
 import { ExternalLink, Database, Server, HardDrive, MonitorIcon } from "lucide-react"
 import { DocHeader } from "@/components/ui/doc-header"
 import { Callout } from "@/components/ui/callout"
+import { Screenshot } from "@/components/docs/Screenshot"
 
 export async function generateMetadata({
   params,
@@ -63,7 +63,6 @@ export default async function OtherNASSystemsPage({
   params: Promise<{ locale: string }>
 }) {
   const { locale } = await params
-  setRequestLocale(locale)
   const t = await getTranslations({ locale, namespace: "docs.createVm.systemNas.systemNasOthers" })
   const messages = (await getMessages({ locale })) as unknown as {
     docs: {
@@ -95,9 +94,9 @@ export default async function OtherNASSystemsPage({
   const em = (chunks: React.ReactNode) => <em>{chunks}</em>
   const note = (chunks: React.ReactNode) => <span className="text-xs text-gray-500">{chunks}</span>
   const gpuLink = (chunks: React.ReactNode) => (
-    <a href="/docs/hardware/gpu-vm-passthrough" className="text-blue-600 hover:underline">
+    <Link href="/docs/hardware/gpu-vm-passthrough" className="text-blue-600 hover:underline">
       {chunks}
-    </a>
+    </Link>
   )
 
   return (
@@ -318,17 +317,13 @@ function NASSection({
           {shellImg && (
             <div>
               <h4 className="text-sm font-medium text-gray-700 mb-2">{shellLabel}</h4>
-              <div className="overflow-hidden rounded-md border border-gray-200">
-                <Image src={shellImg} alt={shellAlt ?? `${title} shell interface`} width={600} height={400} className="w-full object-contain" />
-              </div>
+              <Screenshot src={shellImg} alt={shellAlt ?? `${title} shell interface`} className="rounded-md border border-gray-200" />
             </div>
           )}
           {webImg && (
             <div>
               <h4 className="text-sm font-medium text-gray-700 mb-2">{webLabel}</h4>
-              <div className="overflow-hidden rounded-md border border-gray-200">
-                <Image src={webImg} alt={webAlt ?? `${title} web interface`} width={600} height={400} className="w-full object-contain" />
-              </div>
+              <Screenshot src={webImg} alt={webAlt ?? `${title} web interface`} className="rounded-md border border-gray-200" />
             </div>
           )}
         </div>

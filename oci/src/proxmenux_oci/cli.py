@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import re
 import sys
 import textwrap
@@ -14,6 +15,7 @@ from typing import Any
 from . import console, images
 from .catalog import Catalog
 from .converter import ConversionError
+from .extra_devices import device_label
 from .github_source import SourceError
 from .i18n import N_, diagnostic, source_text, translate
 from .installer import (
@@ -34,7 +36,7 @@ from .ui import APP_TITLE, DETAIL_WINDOW_WIDTH, ReadableTags, UserCancelled, int
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DISPLAY_ARCHITECTURES = ("amd64", "arm64")
-PUBLISHERS = {"linuxserver.io": "LinuxServer", "official": N_("Official image")}
+PUBLISHERS = {"linuxserver.io": "LinuxServer.io", "official": N_("Official image")}
 STACK_LABELS = {
     "server": N_("Server"),
     "application": N_("Application"),
@@ -73,8 +75,16 @@ MULTI_LABEL = r"\Z4MULTI\Zn"
 TESTED_LABEL = r"\Z2✓\Zn"
 
 
+def _host_architecture() -> str:
+    return {"x86_64": "amd64", "aarch64": "arm64"}.get(os.uname().machine, "amd64")
+
+
 def _installable(applications: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [item for item in applications if not item.get("hidden") and item.get("automatic_install_candidate")]
+    # On an ARM host only the applications whose image has ARM are offered:
+    # any other would fail to install. An amd64 host keeps the whole catalog.
+    arm = _host_architecture() == "arm64"
+    return [item for item in applications if not item.get("hidden") and item.get("automatic_install_candidate")
+            and (not arm or "arm64" in (item.get("architectures") or []))]
 
 
 NAME_WIDTH, ARCH_WIDTH, SOURCE_WIDTH = 26, 12, 14
@@ -231,13 +241,42 @@ def _app_detail_text(catalog: Catalog, item: dict[str, Any], template: dict[str,
     return "\n".join(lines)
 
 
+# The text of the final summary fits the summary window of the installer.
+SUMMARY_TEXT_WIDTH = 72
+SUMMARY_RULE = 60
+
+
+def _columns(items: list[str], indent: str = "  ") -> list[str]:
+    """Items in two aligned columns when the widest pair fits, else one per line."""
+    width = max((len(item) for item in items), default=0) + 3
+    if len(indent) + 2 * width > SUMMARY_TEXT_WIDTH:
+        return [f"{indent}{item}" for item in items]
+    return [f"{indent}{items[i]:<{width}}{items[i + 1] if i + 1 < len(items) else ''}".rstrip()
+            for i in range(0, len(items), 2)]
+
+
 def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any]) -> str:
     plan = redacted(deployment)
     title = source_text(template["catalog_ui"]["title"]) or template["id"]
-    lines = [title, ""]
+    rule = "─" * max(len(title), SUMMARY_RULE)
+    lines = [rule, title, rule, ""]
 
     def row(label: str, value: Any) -> None:
-        lines.append(f"{label + ':':<16} {value}")
+        lines.append((label, value))
+
+    def gap() -> None:
+        """One blank line between groups of the summary."""
+        if lines and lines[-1] != "":
+            lines.append("")
+
+    def path_lines(indent: str, paths: list[tuple[str, str]]) -> None:
+        """Each path and where it goes, on one line when every pair fits and
+        otherwise with each target below its path, so the list reads alike."""
+        if all(len(f"{indent}{path} → {target}") <= SUMMARY_TEXT_WIDTH for path, target in paths):
+            lines.extend(f"{indent}{path} → {target}" for path, target in paths)
+        else:
+            for path, target in paths:
+                lines.extend([f"{indent}{path}", f"{indent}    → {target}"])
 
     on = translate("on")
     if plan.get("suite_arr"):
@@ -248,13 +287,16 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
     if plan.get("deployment_kind"):
         base_vmid = plan.get("base_vmid")
         row(translate("Stack"), plan.get("stack_name", title))
-        row(translate("Base VMID"), base_vmid if base_vmid is not None else translate("next free block"))
+        if not plan.get("service_vmids"):
+            row(translate("Base VMID"), base_vmid if base_vmid is not None else translate("next free block"))
         services = template.get("compose_stack", {}).get("services", [])
         if plan.get("deployment_kind") == "generic-multi-lxc-stack":
             services = [dict(s, vmid_offset=s["offset"]) for s in plan["services"]]
         for service in sorted(services, key=lambda item: item.get("vmid_offset", 0)):
             offset = service.get("vmid_offset", 0)
-            vmid = base_vmid + offset if base_vmid is not None else f"base+{offset}"
+            vmid = plan.get("service_vmids", {}).get(service["name"])
+            if vmid is None:
+                vmid = base_vmid + offset if base_vmid is not None else f"base+{offset}"
             lines.append(f"  - {service['name']}: CT {vmid}")
         lines.append("")
         row("Rootfs", plan.get("rootfs_storage", "-"))
@@ -265,19 +307,25 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
             child = service["deployment"]
             lines.append(f"  {service['name']}: {child['resources']['cores']} CPU, "
                          f"{child['resources']['memory_mb']} MB RAM")
+            for mount in child.get('tmpfs_mounts', []):
+                lines.append(f"    tmpfs {mount['container_path']} → {mount['size_mb']} MiB RAM")
             check = service.get('healthcheck', {}).get('type')
             if check:
                 label = {'running': translate('Process running only (no health check declared)'),
                          'completed': translate('Must finish successfully (exit code 0)'),
                          'exec': translate('Command'), 'http': 'HTTP', 'tcp': 'TCP'}.get(check, check)
                 lines.append(f"    {translate('Startup check')}: {label}")
+            service_paths = []
             for mount in child["mounts"]:
                 target = (f"{mount['size_gb']} GB {on} {mount['source']}"
                           if mount["type"] == "managed-volume" else
                           f"{translate('Host directory (not included in Proxmox backups)')}: {mount['source']}")
                 if mount['type'] == 'managed-volume' and mount.get('backup'):
                     target += f" ({translate('in backups')})"
-                lines.append(f"    {mount['container_path']} → {target}")
+                if mount.get('idmap'):
+                    target += f" · idmap={mount['idmap']}"
+                service_paths.append((mount['container_path'], target))
+            path_lines("    ", service_paths)
         for key, label in (("media", N_("Library")), ("application", N_("Application data")), ("transfer", N_("Consume/export"))):
             storage = plan.get(key)
             if isinstance(storage, dict) and "mode" in storage:
@@ -285,18 +333,20 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
                     row(translate(label), f"{translate('host directory')} {storage.get('host_path', '-')}")
                 else:
                     row(translate(label), f"{storage.get('size_gb', '-')} GB {on} {storage.get('storage', '-')}")
-        if isinstance(plan.get("resources"), dict):
-            row(translate("Resources"), f"{plan['resources']['cores']} CPU, {plan['resources']['memory_mb']} MB RAM")
         if plan.get("extra_mounts"):
-            lines.append(f"{translate('Extra paths') + ':':<16}")
+            lines.append(f"{translate('Extra paths')}:")
+            extra_paths = []
             for mount in plan["extra_mounts"]:
                 target = (f"{translate('host directory')} {mount['source']}" if mount["type"] == "host-bind"
                           else f"{translate('Container volume')} {mount.get('size_gb', '-')} GB {on} {mount['source']}")
                 if mount.get("read_only"):
                     target += f" ({translate('read-only')})"
-                lines.append(f"  {mount['container_path']} → {target}")
+                if mount.get('idmap'):
+                    target += f" · idmap={mount['idmap']}"
+                extra_paths.append((mount['container_path'], target))
+            path_lines("  ", extra_paths)
         if plan.get("extra_devices"):
-            row(translate("Devices"), ", ".join(device["host_path"] for device in plan["extra_devices"]))
+            row(translate("Devices"), ", ".join(device_label(device) for device in plan["extra_devices"]))
     else:
         row(translate("Container"), f"CT {plan.get('vmid') or translate('next free')} · {plan.get('hostname', '-')}")
 
@@ -309,8 +359,12 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
         row(translate("Storage"), f"rootfs {rootfs['size_gb']} GB {on} {rootfs['storage']} · "
                                   f"{translate('image cache on')} {plan.get('template_storage', '-')}")
     mounts = plan.get("mounts", [])
+    for mount in plan.get('tmpfs_mounts', []):
+        row('tmpfs', f"{mount['container_path']} → {mount['size_mb']} MiB RAM")
     if mounts:
-        lines.append(f"{translate('Data') + ':':<16}")
+        gap()
+        lines.append(f"{translate('Data')}:")
+        data_paths = []
         for mount in mounts:
             if mount["type"] == "host-bind":
                 target = f"{translate('host directory')} {mount['source']}"
@@ -320,8 +374,12 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
                     target += f" ({translate('in backups')})"
             if mount.get("read_only"):
                 target += f" ({translate('read-only')})"
-            lines.append(f"  {mount['container_path']} → {target}")
+            if mount.get('idmap'):
+                target += f" · idmap={mount['idmap']}"
+            data_paths.append((mount['container_path'], target))
+        path_lines("  ", data_paths)
     network = plan.get("network", {})
+    gap()
     if plan.get("host_monitor"):
         row(translate("Network"), translate("IP address and firewall of the host"))
         firewall = plan.get("host_firewall")
@@ -353,23 +411,26 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
         profile_label = (translate(selected["label"]).split("  ")[0] if selected
                          else plan.get("hardware_profile") or translate("custom"))
         row(translate("Acceleration"),
-            ", ".join([profile_label, *[d.get("host_path") or d.get("kind", "-") for d in devices]]))
+            ", ".join([profile_label, *[device_label(d) for d in devices]]))
     security = plan.get("security")
     if security:
         row(translate("Security"),
             translate("unprivileged LXC") if security.get("unprivileged") else translate("privileged LXC"))
     environment = plan.get("environment", [])
     if environment:
-        row(translate("Variables"), ", ".join(
-            f"{item['name']}={item['value'].replace(CONTAINER_ADDRESS, ADDRESS_SHOWN)}" for item in environment))
+        gap()
+        lines.append(f"{translate('Variables')}:")
+        lines += _columns([f"{item['name']}={item['value'].replace(CONTAINER_ADDRESS, ADDRESS_SHOWN)}"
+                           for item in environment])
     if plan.get("suite_arr"):
         lines += ["", *[translate(note) for note in plan.get("completion_notes", [])]]
-    lines.append("")
+    gap()
     row(translate("Start"), f"{translate('when finished')}: {_yes_no(plan.get('start_after_create'))} · "
                             f"{translate('with Proxmox')}: {_yes_no(plan.get('onboot'))}")
     if "watchdog" in plan:
         row(translate("Watchdog"), _yes_no(plan["watchdog"]))
-    return "\n".join(lines)
+    width = min(max((len(line[0]) for line in lines if isinstance(line, tuple)), default=0) + 1, 22)
+    return "\n".join(f"{line[0] + ':':<{width}}  {line[1]}" if isinstance(line, tuple) else line for line in lines)
 
 
 def _print_installation_summary(result: dict[str, Any], images_removed: str | None = None) -> None:
@@ -422,7 +483,8 @@ def _install(catalog: Catalog, ui, item: dict[str, Any], mode: str) -> None:
 
 def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -> dict[str, Any] | None:
     """Configures and installs one template, from the catalog or written from a
-    definition the user gave."""
+    definition the user gave. Returns None only when the user does not approve
+    the installation; a failed one returns an empty result."""
     from .ui import BacktrackUI, RestartWizard
     wizard = BacktrackUI(ui)
     try:
@@ -459,7 +521,7 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
     except InstallError as exc:
         console.msg_error(str(exc))
         console.wait_for_enter(translate("Press Enter to return to the menu..."))
-        return None
+        return {}
     if result:
         from .management import carry_records
         carry_records(PROJECT_ROOT, shown=True)
@@ -476,7 +538,7 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
             else:
                 console.msg_warn(translate("The watchdog could not be enabled. Turn it on from Manage installed OCI applications."))
     console.wait_for_enter(translate("Press Enter to return to the menu..."))
-    return result
+    return result or {}
 
 
 def _rclone_mount(catalog: Catalog, ui) -> None:
@@ -599,8 +661,8 @@ def _installed_count() -> int | None:
         return None
 
 
-def _catalog_options(catalog):
-    applications = _installable(catalog.load_index()["applications"])
+def _catalog_options(catalog, payload=None):
+    applications = _installable((catalog.load_index() if payload is None else payload)["applications"])
     categories: dict[str, list[dict[str, Any]]] = {}
     labels: dict[str, str] = {}
     for item in applications:
@@ -624,21 +686,23 @@ def _catalog_options(catalog):
 
 def interactive(catalog: Catalog) -> int:
     from .ui import MenuRefresh
-    from .catalog_refresh import CatalogRefresh, visible_recipes
+    from .catalog_refresh import CatalogRefresh, menu_catalog
     from .updates import UpdateCheck, select_updates
     ui = interactive_ui()
     if not catalog.index_path.exists():
         ui.message(translate("The OCI catalog is not installed. Update ProxMenux and try again."))
         return 1
-    applications, categories, labels, category_by_index, options = _catalog_options(catalog)
+    payload, recipes = menu_catalog(catalog)
+    applications, categories, labels, category_by_index, options = _catalog_options(catalog, payload)
     selection = "search"
     refresh_requested = False
-    with CatalogRefresh(PROJECT_ROOT, catalog) as catalog_refresh, UpdateCheck(PROJECT_ROOT) as updates:
+    with CatalogRefresh(PROJECT_ROOT, catalog, applications, recipes) as catalog_refresh, UpdateCheck(PROJECT_ROOT) as updates:
         while True:
             if catalog_refresh.consume():
                 catalog = Catalog(PROJECT_ROOT)
-                applications, categories, labels, category_by_index, options = _catalog_options(catalog)
-                catalog_refresh.recipes = visible_recipes(catalog)
+                payload, recipes = menu_catalog(catalog)
+                applications, categories, labels, category_by_index, options = _catalog_options(catalog, payload)
+                catalog_refresh.recipes = recipes
             if refresh_requested:
                 # Only a refresh the user asked for says that it failed.
                 refresh_requested = False
@@ -686,7 +750,7 @@ def interactive(catalog: Catalog) -> int:
                     if not new or _new_applications(catalog, ui, new, catalog_refresh):
                         # Asked for: wait for it and say if it could not be done.
                         catalog_refresh.start(force=True)
-                        ui.info(translate("Refreshing the application catalog..."))
+                        ui.gauge(catalog_refresh.progress, translate("Refresh catalog"))
                         catalog_refresh.wait()
                         refresh_requested = True
                 elif selection == "updates":
@@ -750,6 +814,8 @@ def build_parser() -> argparse.ArgumentParser:
     install_parser.add_argument("--host", default="auto", help=translate("'auto'/'local', or root@IP for development"))
     install_parser.add_argument("--advanced", action="store_true")
     install_parser.add_argument("--dry-run", action="store_true")
+    install_parser.add_argument("--menu", action="store_true",
+                                help=translate("Ask with the dialogs of the menu, as its page of the application does"))
     rclone_parser = subparsers.add_parser("rclone-mount", help=translate("Enable a mount on an installed Rclone OCI"))
     rclone_parser.add_argument("--host", default="auto")
     rclone_parser.add_argument("--dry-run", action="store_true")
@@ -802,6 +868,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "apply-icons":
             report = catalog.apply_icons()
             print(translate('Icons resolved: {resolved}; cleared: {cleared}; unchanged: {unchanged}; with a theme variant: {themed}').format(**report))
+            if report["dark"] < 0:
+                print(translate('Pillow is not installed: the dark theme icons were left as they were.'))
+            else:
+                print(translate('Black icons with a version for the dark theme: {dark}').format(**report))
             return 0
         if args.command == "show":
             print(_template_summary_text(catalog.compose(args.app)))
@@ -823,6 +893,16 @@ def main(argv: list[str] | None = None) -> int:
             if not template["compatibility"]["automatic_install_candidate"]:
                 raise InstallError(translate("Installation blocked:") + " " + ", ".join(template["compatibility"]["untranslated_blockers"]))
             notice = external_services_notice(template)
+            if args.menu:
+                # The same steps as the page of the application in the menu,
+                # which the Monitor's Catalog tab opens straight away.
+                ui = interactive_ui()
+                if notice and not ui.confirm(f"{notice}\n\n{translate('Continue?')}", False,
+                                             title=source_text(template["catalog_ui"]["title"]) or args.app):
+                    return 130
+                mode = ADVANCED_MODE if args.advanced else DEFAULT_MODE
+                result = install_template(ui, template, args.app, mode)
+                return 130 if result is None else 0 if result else 1
             if notice:
                 print(notice + "\n")
             deployment = build_deployment(template, None, ADVANCED_MODE if args.advanced else DEFAULT_MODE)

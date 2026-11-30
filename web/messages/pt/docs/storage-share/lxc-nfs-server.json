@@ -11,7 +11,7 @@
     "section": "Armazenamento e Compartilhamento · LXC"
   },
   "privReq": {
-    "title": "Recipiente privilegiado necessário",
+    "title": "Contêiner privilegiado necessário",
     "body": "<code>nfs-kernel-server</code> precisa montar o sistema de arquivos do kernel <code>nfsd</code> em <code>/proc/fs/nfsd</code>. Isso exige <code>CAP_SYS_ADMIN</code> no espaço de nomes do kernel do host, não apenas no espaço de usuários do contêiner. LXC sem privilégios não têm essa capacidade: <code>rpc.nfsd: Unable to access /proc/fs/nfsd errno 2 (No such file or directory)</code>; o systemd indica falha de dependência em <code>nfs-server.service</code>. O script exige um CT com privilégios e <strong>interrompe a execução se o CT não tiver privilégios</strong>. Outra opção é executar o servidor NFS em uma VM."
   },
   "what": {
@@ -25,7 +25,7 @@
   },
   "shared": {
     "heading": "O grupo comum « sharedfiles »",
-    "body": "Antes de exportar a pasta, ProxMenux cria um grupo chamado <code>sharedfiles</code> com <strong>GID 101000</strong> dentro do recipiente, adiciona cada usuário regular para ele, em seguida, define o diretório de exportação para <code>root:sharedfiles</code> com modo <code>2775</code>. O <code>2</code> na frente é o bit SGID — cada arquivo ou pasta criado dentro automaticamente herda o grupo <code>sharedfiles</code>.",
+    "body": "Antes de exportar a pasta, ProxMenux cria um grupo chamado <code>sharedfiles</code> com <strong>GID 101000</strong> dentro do contêiner, adiciona cada usuário regular para ele, em seguida, define o diretório de exportação para <code>root:sharedfiles</code> com modo <code>2775</code>. O <code>2</code> na frente é o bit SGID — cada arquivo ou pasta criado dentro automaticamente herda o grupo <code>sharedfiles</code>.",
     "gidTitle": "Por que GID 101000 especificamente",
     "gidBody": "Com o mapeamento padrão de IDs do LXC (+100000), o GID 101000 do host aparece como GID <strong>1000</strong> em um CT sem privilégios. Este fluxo de servidor usa um CT <strong>com privilégios</strong>, sem deslocamento. Dois CTs com privilégios que usem <code>sharedfiles</code> com GID 101000 compartilham o mesmo ID numérico de grupo.",
     "remapTitle": "A criação legada de usuários «remap_*» é ignorada em CTs com privilégios",
@@ -34,7 +34,7 @@
   "defaults": {
     "heading": "Opções de exportação padrão — leia isto primeiro",
     "warnTitle": "Opções padrão incluem no_root_squash",
-    "warnBody": "O ProxMenux usa por padrão <code>rw,sync,no_subtree_check,'<'strong'>'no_root_squash'<'/strong'>'</code>. <strong>Qualquer usuário root de um cliente pode gravar como root na exportação.</strong> Use isso apenas em uma LAN doméstica confiável. Se o CT for acessível por uma rede não confiável (VPS ou VLAN não confiável), <strong>troque a opção por <code>root_squash</code></strong> no diálogo de opções personalizadas."
+    "warnBody": "O ProxMenux usa por padrão <code>rw,sync,no_subtree_check,<strong>no_root_squash</strong></code>. <strong>Qualquer usuário root de um cliente pode gravar como root na exportação.</strong> Use isso apenas em uma LAN doméstica confiável. Se o CT for acessível por uma rede não confiável (VPS ou VLAN não confiável), <strong>troque a opção por <code>root_squash</code></strong> no diálogo de opções personalizadas."
   },
   "opening": {
     "heading": "Abrir a ferramenta",
@@ -45,7 +45,7 @@
     "heading": "Como o script é executado (Criar fluxo)"
   },
   "network": {
-    "heading": "Rede ACL — quem pode montar a partilha",
+    "heading": "Rede ACL — quem pode montar o compartilhamento",
     "intro": "<code>/etc/exports</code> define quais clientes podem montar a exportação. O diálogo oferece três modos:",
     "headerMode": "Modo",
     "headerValue": "Valor escrito em /etc/exports",
@@ -58,12 +58,12 @@
       },
       {
         "mode": "Sub- rede personalizada",
-        "value": "o seu CIDR (por ex. 10.0.0.0/24)",
+        "value": "seu CIDR (por ex. 10.0.0.0/24)",
         "when": "Quando sua LAN não está em 192.168.x.x ou você quer um escopo mais apertado."
       },
       {
         "mode": "Uma máquina",
-        "value": "o seu IP (por exemplo: 10.0.0.42)",
+        "value": "seu IP (por exemplo: 10.0.0.42)",
         "when": "Apenas uma máquina específica deve montar. Muito restritivo."
       }
     ]
@@ -109,7 +109,7 @@
   },
   "uninstall": {
     "heading": "Desinstalar servidor NFS",
-    "body": "Limpeza completa após confirmação: para e desativa <code>nfs-kernel-server</code> e <code>rpcbind</code>, esvazia <code>/etc/exports</code>, remove os pacotes NFS com <code>apt-get purge</code>, remove o grupo <code>sharedfiles</code> e os usuários <code>remap_*</code> e encerra processos restantes. As <strong>pastas exportadas não são apagadas</strong>; apenas a configuração NFS e os pacotes são removidos.",
+    "body": "Limpeza completa após confirmação: para e desativa <code>nfs-kernel-server</code> e <code>rpcbind</code>, esvazia <code>/etc/exports</code>, executa <code>apt-get purge</code> em <code>nfs-kernel-server</code> e <code>nfs-common</code>, remove os usuários <code>remap_*</code> e o grupo <code>sharedfiles</code> (apenas se nenhum usuário normal ainda for membro, o que normalmente não acontece) e encerra processos restantes. As <strong>pastas exportadas não são apagadas</strong>; apenas a configuração NFS e os pacotes são removidos.",
     "warnTitle": "O script pára na linha de exportação, não nos dados",
     "warnBody": "<em>Excluir exportação</em> e <em>Desinstalar servidor NFS</em> removem a configuração da exportação. Os dados da pasta são preservados. Para apagá-los também, use explicitamente <code>rm -rf</code> após o término do script e faça backup antes se alguém ainda puder precisar deles."
   },

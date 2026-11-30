@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { getTranslations, setRequestLocale } from "next-intl/server"
+import { getTranslations } from "next-intl/server"
 import fs from "fs"
 import path from "path"
 import { remark } from "remark"
@@ -64,7 +64,9 @@ function wrapCodeBlocksWithCopyable(content: string) {
         const codeElement = domNode.children.find((child: any) => child.name === "code")
         if (codeElement) {
           const codeContent = codeElement.children[0]?.data?.trim() || ""
-          return <CopyableCode code={codeContent} />
+          // mt-4 repeats the block's own top margin: in Tailwind 4 the typography rule that
+          // zeroes the margin after a heading comes later in the CSS than my-4 and would win.
+          return <CopyableCode code={codeContent} className="mt-4" />
         }
       }
     },
@@ -73,7 +75,6 @@ function wrapCodeBlocksWithCopyable(content: string) {
 
 export default async function CodeOfConductPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
-  setRequestLocale(locale)
   const t = await getTranslations({ locale, namespace: "docs.about.codeOfConduct" })
   const translatedMarkdown = t.has("contentMarkdown") ? t.raw("contentMarkdown") : undefined
   const codeOfConductContent = await getCodeOfConductContent(

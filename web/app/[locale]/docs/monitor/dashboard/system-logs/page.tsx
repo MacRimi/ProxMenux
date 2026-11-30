@@ -1,10 +1,11 @@
 import type { Metadata } from "next"
-import { getTranslations, getMessages, setRequestLocale } from "next-intl/server"
+import { getTranslations, getMessages } from "next-intl/server"
 import { Link } from "@/i18n/navigation"
 import { icuQuotesToHtml } from "@/i18n/loadMessages"
 import { DocHeader } from "@/components/ui/doc-header"
 import { Callout } from "@/components/ui/callout"
 import CopyableCode from "@/components/CopyableCode"
+import { Screenshot } from "@/components/docs/Screenshot"
 
 export async function generateMetadata({
   params,
@@ -25,7 +26,6 @@ export default async function SystemLogsTabPage({
   params: Promise<{ locale: string }>
 }) {
   const { locale } = await params
-  setRequestLocale(locale)
   const t = await getTranslations({ locale, namespace: "docs.monitor.dashboard.systemLogs" })
 
   const messages = (await getMessages({ locale })) as unknown as {
@@ -91,10 +91,9 @@ export default async function SystemLogsTabPage({
       </p>
 
       <figure className="my-6">
-        <img
+        <Screenshot
           src="/monitor/log-details-modal.png"
           alt={t("subtabs.logDetailsImageAlt")}
-          className="rounded-lg border border-gray-200 shadow-sm w-full"
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
           {t("subtabs.logDetailsImageCaption")}

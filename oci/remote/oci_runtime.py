@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -13,9 +14,10 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from oci_ui import translate
 
@@ -123,6 +125,114 @@ def missing_user_databases(archive_path: Path) -> list[str]:
         return ["/" + path for path, found in state.items() if not found]
 
 
+
+
+def image_start_command(archive_path: Path) -> list[str]:
+    """What the image runs by default: its Entrypoint followed by its Cmd."""
+    with tarfile.open(archive_path, mode="r:*") as archive:
+        index = _json_member(archive, "index.json")
+        manifests = index.get("manifests") or []
+        if len(manifests) != 1:
+            return []
+        manifest = _json_member(archive, _blob_name(str(manifests[0]["digest"])))
+        config = (_json_member(archive, _blob_name(str(manifest["config"]["digest"]))).get("config") or {})
+    words = []
+    for key in ("Entrypoint", "Cmd"):
+        value = config.get(key) or []
+        value = [value] if isinstance(value, str) else value
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            return []
+        words += value
+    return words
+
+def _image_tree(archive: tarfile.TarFile, manifest: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    """Every path of the image rootfs as the layers leave it, with whiteouts
+    applied: name -> (kind, link target)."""
+    tree: dict[str, tuple[str, str]] = {}
+    for descriptor in manifest.get("layers") or []:
+        added: dict[str, tuple[str, str]] = {}
+        removed: list[str] = []
+        opaque: list[str] = []
+        for item in _layer_entries(archive, descriptor):
+            name = "/".join(part for part in item.name.split("/") if part not in ("", "."))
+            folder, _, leaf = name.rpartition("/")
+            if leaf == ".wh..wh..opq":
+                opaque.append(folder)
+            elif leaf.startswith(".wh."):
+                removed.append(f"{folder}/{leaf[4:]}" if folder else leaf[4:])
+            elif name:
+                kind = "link" if item.issym() else "dir" if item.isdir() else "file"
+                added[name] = (kind, item.linkname if item.issym() else "")
+        for folder in opaque:
+            prefix = folder + "/" if folder else ""
+            for key in [key for key in tree if key.startswith(prefix)]:
+                del tree[key]
+        for path in removed:
+            for key in [key for key in tree if key == path or key.startswith(path + "/")]:
+                del tree[key]
+        tree.update(added)
+    return tree
+
+
+def image_has_file(tree: dict[str, tuple[str, str]], path: str) -> Optional[bool]:
+    """Whether an absolute path exists in the image, following its symlinks.
+    None when it cannot be decided, so that a doubt never blocks anything."""
+    if not path.startswith("/"):
+        return None
+    pending = [part for part in path.split("/") if part]
+    current: list[str] = []
+    hops = 0
+    while pending:
+        part = pending.pop(0)
+        if part == ".":
+            continue
+        if part == "..":
+            if current:
+                current.pop()
+            continue
+        name = "/".join(current + [part])
+        entry = tree.get(name)
+        if entry is None:
+            if any(key.startswith(name + "/") for key in tree):
+                current.append(part)
+                continue
+            return False
+        if entry[0] == "link":
+            hops += 1
+            if hops > 40:
+                return None
+            target = entry[1]
+            pending = [p for p in target.split("/") if p] + pending
+            if target.startswith("/"):
+                current = []
+            continue
+        current.append(part)
+    return True
+
+
+def missing_start_file(archive_path: Path, command: str) -> Optional[str]:
+    """The program a start command runs when the image does not contain it.
+
+    A start command changed in Proxmox is kept on the rebuilt container, but a
+    file added inside the old container is not: the new rootfs is the image.
+    Returns None when the program exists, the command is relative or nothing
+    can be decided."""
+    try:
+        words = shlex.split(command or "")
+    except ValueError:
+        return None
+    if not words or not words[0].startswith("/"):
+        return None
+    with tarfile.open(archive_path, mode="r:*") as archive:
+        index = _json_member(archive, "index.json")
+        manifests = index.get("manifests") or []
+        if len(manifests) != 1:
+            return None
+        manifest = _json_member(archive, _blob_name(str(manifests[0]["digest"])))
+        tree = _image_tree(archive, manifest)
+    return words[0] if image_has_file(tree, words[0]) is False else None
+
+
 USER_DATABASES = {
     "etc/passwd": b"root:x:0:0:root:/root:/sbin/nologin\n",
     "etc/group": b"root:x:0:\n",
@@ -199,6 +309,32 @@ def add_user_databases(source: Path, destination: Path) -> list[str]:
     return missing
 
 
+
+@contextlib.contextmanager
+def creatable_archive(archive: Path, *, paths_prepared: bool = False):
+    """The archive Proxmox VE can create a container from: the image itself,
+    or a temporary copy with the /etc/passwd and /etc/group it lacks, removed
+    afterwards. The image and its digest stay as they were downloaded."""
+    archive = Path(archive)
+    descriptor, name = tempfile.mkstemp(prefix=f".{archive.stem}.user-databases-", suffix=".tar",
+                                        dir=archive.parent)
+    os.close(descriptor)
+    copy = Path(name)
+    compatible = copy.with_name(copy.name + '.paths.tar')
+    try:
+        # Local import avoids a module cycle with the streaming tar helpers.
+        import oci_layer_paths
+        prepared = None if paths_prepared else oci_layer_paths.prepare(archive, compatible)
+        source = compatible if prepared else archive
+        if add_user_databases(source, copy):
+            copy.chmod(0o644)
+            yield copy
+        else:
+            yield source
+    finally:
+        compatible.unlink(missing_ok=True)
+        copy.unlink(missing_ok=True)
+
 def _arguments(value: Any, label: str) -> list[str]:
     if isinstance(value, str):
         return shlex.split(value)
@@ -228,7 +364,20 @@ def effective_entrypoint(
     process = entrypoint + arguments
     if not process:
         raise RuntimeResolutionError(translate("The Entrypoint/Cmd combination is empty"))
-    return " ".join(shlex.quote(item) for item in process)
+    return " ".join(lxc_init_word(item) for item in process)
+
+
+def lxc_init_word(item: str) -> str:
+    """One argument as LXC splits lxc.init.cmd: a word is either bare or
+    wrapped whole in one kind of quote, with no escapes and no joined parts."""
+    if item and shlex.quote(item) == item:
+        return item
+    if "'" not in item:
+        return f"'{item}'"
+    if '"' not in item:
+        return f'"{item}"'
+    raise RuntimeResolutionError(
+        f"{translate('An argument of the command uses both single and double quotes, which LXC cannot start:')} {item}")
 
 
 def home_directory(passwd_path: Path, uid: int) -> str | None:

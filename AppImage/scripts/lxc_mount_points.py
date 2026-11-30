@@ -33,8 +33,11 @@ import os
 import re
 import shlex
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Optional
+
+import guest_exec
 
 _LXC_CONF_DIR = Path("/etc/pve/lxc")
 _PCT = "/usr/sbin/pct"
@@ -142,10 +145,25 @@ def _mount_target_key(target: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+_STORAGES_TTL = 60.0
+_storages_cache: dict[str, Any] = {"at": 0.0, "value": None}
+
+
 def _list_pve_storages() -> dict[str, dict[str, Any]]:
     """Map storage_id → ``{type, content, total_kib, used_kib, avail_kib}``
     from ``pvesm status``. One subprocess call covers every classifier
-    decision below."""
+    decision below. ``pvesm status`` checks every storage, so its answer is
+    shared for a minute by all the containers read in that time."""
+    cached = _storages_cache["value"]
+    if cached is not None and time.monotonic() - _storages_cache["at"] < _STORAGES_TTL:
+        return cached
+    out = _read_pve_storages()
+    if out:
+        _storages_cache.update(at=time.monotonic(), value=out)
+    return out
+
+
+def _read_pve_storages() -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     try:
         proc = subprocess.run(
@@ -373,8 +391,7 @@ def _df_via_pct_exec(vmid: str, ct_target: str,
         return empty
     try:
         proc = subprocess.run(
-            [_PCT, "exec", vmid, "--", "df", "-B1",
-             "--output=size,used,avail", ct_target],
+            guest_exec.command(vmid, ["df", "-B1", "--output=size,used,avail", ct_target]),
             capture_output=True, text=True, timeout=timeout,
         )
         if proc.returncode != 0:
@@ -475,24 +492,7 @@ def _capacity_for(source: str, classification: dict[str, Any],
 
 def _ct_status(vmid: str) -> tuple[bool, str]:
     """Return (running, init_pid). pid is empty string when stopped."""
-    try:
-        proc = subprocess.run(
-            [_PCT, "status", vmid, "--verbose"],
-            capture_output=True, text=True, timeout=_EXEC_TIMEOUT,
-        )
-        if proc.returncode != 0:
-            return False, ""
-        running = False
-        pid = ""
-        for line in proc.stdout.splitlines():
-            low = line.strip().lower()
-            if low.startswith("status:"):
-                running = "running" in low
-            elif low.startswith("pid:"):
-                pid = line.split(":", 1)[1].strip()
-        return running, pid
-    except (subprocess.TimeoutExpired, OSError):
-        return False, ""
+    return guest_exec.status(vmid, timeout=_EXEC_TIMEOUT)
 
 
 def _read_ct_proc_mounts(host_pid: str) -> list[dict[str, Any]]:
@@ -520,6 +520,28 @@ def _read_ct_proc_mounts(host_pid: str) -> list[dict[str, Any]]:
     except OSError:
         pass
     return out
+
+
+def _readonly_expected(vmid: str, host_pid: str, rt: dict[str, Any],
+                       config_options: dict[str, Any]) -> bool:
+    """Whether a read-only mount inside a CT is read-only because it was asked to be.
+
+    A mount point with ``ro=1`` is. A remote (NFS/CIFS) mount follows the same
+    rule as the health monitor: it is unexpected only when the configuration
+    that mounts it asks for read-write. A local filesystem without ``ro=1``
+    that turned read-only is not expected (the kernel does that on errors)."""
+    if not rt.get("rt_readonly"):
+        return False
+    if str((config_options or {}).get("ro", "")).lower() in ("1", "yes", "true", "on"):
+        return True
+    try:
+        import mount_monitor
+    except Exception:
+        return False
+    if not mount_monitor._REMOTE_FS_RE.match(rt.get("rt_fstype", "")):
+        return False
+    return mount_monitor.configured_readonly(
+        rt.get("rt_target", ""), vmid, host_pid, mount_monitor._read_proc_mounts()) is not False
 
 
 def _host_source_state(source: str) -> dict[str, Any]:
@@ -747,6 +769,7 @@ def get_lxc_mount_points_runtime(vmid: str) -> dict[str, Any]:
                 "runtime_fstype": rt["rt_fstype"],
                 "runtime_options": rt["rt_options"],
                 "runtime_readonly": rt["rt_readonly"],
+                "runtime_readonly_expected": _readonly_expected(vmid, host_pid, rt, entry.get("config_options", {})),
                 "runtime_reachable": health["reachable"],
                 "runtime_error": health["error"],
             })
@@ -798,6 +821,7 @@ def get_lxc_mount_points_runtime(vmid: str) -> dict[str, Any]:
                     "runtime_fstype": rt["rt_fstype"],
                     "runtime_options": rt["rt_options"],
                     "runtime_readonly": rt["rt_readonly"],
+                    "runtime_readonly_expected": _readonly_expected(vmid, host_pid, rt, {}),
                     "runtime_reachable": health["reachable"],
                     "runtime_error": health["error"],
                 })
@@ -892,6 +916,7 @@ def get_lxc_mount_points(vmid: str) -> dict[str, Any]:
                 "runtime_fstype": rt["rt_fstype"],
                 "runtime_options": rt["rt_options"],
                 "runtime_readonly": rt["rt_readonly"],
+                "runtime_readonly_expected": _readonly_expected(vmid, host_pid, rt, entry.get("config_options", {})),
                 "runtime_reachable": health["reachable"],
                 "runtime_error": health["error"],
             })
@@ -961,6 +986,7 @@ def get_lxc_mount_points(vmid: str) -> dict[str, Any]:
                     "runtime_fstype": rt["rt_fstype"],
                     "runtime_options": rt["rt_options"],
                     "runtime_readonly": rt["rt_readonly"],
+                    "runtime_readonly_expected": _readonly_expected(vmid, host_pid, rt, {}),
                     "runtime_reachable": health["reachable"],
                     "runtime_error": health["error"],
                 })

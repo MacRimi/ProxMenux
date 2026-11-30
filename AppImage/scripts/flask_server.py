@@ -53,6 +53,8 @@ import threading
 import urllib.parse
 import uuid
 import disk_identity
+import ovs_topology
+import system_board_info
 import hardware_monitor
 from health_persistence import health_persistence
 import xml.etree.ElementTree as ET
@@ -65,13 +67,23 @@ import psutil
 from flask import Flask, jsonify, request, send_file, send_from_directory, Response, after_this_request
 from flask_cors import CORS
 
+# AppRun runs this file as __main__. Modules that `import flask_server`
+# must get this module, not a second copy with its own caches and threads.
+if __name__ == '__main__':
+    sys.modules.setdefault('flask_server', sys.modules[__name__])
+
 # Ensure local imports work even if working directory changes
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+import pve_mirror  # noqa: E402
+import guest_exec  # noqa: E402
+import vital_signs  # noqa: E402
+
 from smartctl_resolver import (  # noqa: E402
     is_usb_disk as resolver_is_usb_disk,
+    ata_endurance_used,
     probe_smartctl_json,
     resolve_smartctl_probe,
     smartctl_command,
@@ -90,6 +102,7 @@ from flask_terminal_routes import (  # noqa: E402
 )
 from flask_health_routes import health_bp  # noqa: E402
 from flask_auth_routes import auth_bp  # noqa: E402
+from flask_oidc_routes import oidc_bp  # noqa: E402
 from flask_proxmenux_routes import proxmenux_bp  # noqa: E402
 from flask_pbs_routes import pbs_bp  # noqa: E402
 from flask_monitor_links_routes import monitor_links_bp  # noqa: E402
@@ -99,12 +112,15 @@ from flask_notification_routes import notification_bp  # noqa: E402
 from flask_oci_routes import oci_bp  # noqa: E402
 from flask_audit_routes import audit_bp  # noqa: E402
 from flask_vm_backup_routes import vm_backup_bp  # noqa: E402
+from flask_plain_lxc_routes import plain_lxc_bp  # noqa: E402
+from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
 from guest_backup_archives import (BackupArchiveError, delete_guest_backups,
                                    guest_backup_deletion_status)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
+from notification_templates import health_linked_event  # noqa: E402
 import post_install_versions  # noqa: E402  — Sprint 12A: detect post-install function updates
-from jwt_middleware import require_auth, require_auth_or_ticket, require_admin_scope  # noqa: E402
+from jwt_middleware import require_auth, require_admin_or_ticket, require_admin_scope, has_full_access  # noqa: E402
 import auth_manager  # noqa: E402
 
 # -------------------------------------------------------------------
@@ -198,6 +214,7 @@ post_install_versions.scan_at_startup()
 
 # Register Blueprints
 app.register_blueprint(auth_bp)
+app.register_blueprint(oidc_bp)
 app.register_blueprint(health_bp)
 app.register_blueprint(proxmenux_bp)
 app.register_blueprint(pbs_bp)
@@ -207,6 +224,8 @@ app.register_blueprint(notification_bp)
 app.register_blueprint(oci_bp)
 app.register_blueprint(audit_bp)
 app.register_blueprint(vm_backup_bp)
+app.register_blueprint(plain_lxc_bp)
+app.register_blueprint(lxc_removal_bp)
 
 # Initialize terminal / WebSocket routes
 init_terminal_routes(app)
@@ -338,6 +357,35 @@ def check_fail2ban_ban():
             "success": False,
             "message": "Access denied. Your IP has been temporarily banned due to too many failed login attempts."
         }), 403
+
+
+# Until someone chooses how to reach the Monitor, only the first-run screen is
+# served: its static files and the routes that take that decision. The
+# internal routes keep their own loopback checks, so the scripts and Proxmox
+# itself reach them as before.
+_UNDECIDED_ROUTES = frozenset({
+    '/api/auth/status', '/api/auth/setup', '/api/auth/mode',
+    '/api/auth/skip', '/api/auth/decline',
+    '/api/notifications/webhook', '/api/updates/post-install/scan',
+})
+
+
+@app.before_request
+def require_access_decision():
+    path = request.path or '/'
+    if not (path.startswith('/api/') or path.startswith('/ws/')):
+        return None
+    if path in _UNDECIDED_ROUTES or path.startswith('/api/internal/'):
+        return None
+    try:
+        from auth_manager import access_mode
+        undecided = access_mode() == 'undecided'
+    except Exception:
+        undecided = True  # An unreadable state never opens the Monitor.
+    if undecided:
+        return jsonify({"error": "setup_required",
+                        "message": "Choose how to access ProxMenux Monitor first"}), 403
+    return None
 
 
 def identify_gpu_type(name, vendor=None, bus=None, driver=None):
@@ -559,7 +607,7 @@ def parse_lxc_hardware_config(vmid, node):
             devices.append('Coral TPU')
         
         # USB devices detection
-        if 'ttyUSB' in config_content or 'ttyACM' in config_content:
+        if 'ttyUSB' in config_content or 'ttyACM' in config_content or '/dev/serial/by-' in config_content:
             devices.append('USB Serial Devices')
         
         if '/dev/bus/usb' in config_content:
@@ -646,7 +694,7 @@ def _lxc_runtime_details(payload):
         os_info = {}
         try:
             probe = subprocess.run(
-                ['pct', 'exec', str(vmid), '--', 'cat', '/etc/os-release'],
+                guest_exec.command(vmid, ['cat', '/etc/os-release']),
                 capture_output=True, text=True, timeout=5)
             if probe.returncode == 0:
                 keys = {'ID': 'id', 'VERSION_ID': 'version_id',
@@ -872,36 +920,11 @@ def format_bytes(size_in_bytes):
 
 # Helper functions for system info
 def get_cpu_temperature():
-    """Get CPU temperature using psutil if available, otherwise return 0."""
-    temp = 0
+    """The CPU's temperature from the shared sensor reading, or 0."""
     try:
-        if hasattr(psutil, "sensors_temperatures"):
-            temps = psutil.sensors_temperatures()
-            if temps:
-                # Priority order for temperature sensors:
-                # - coretemp: Intel CPU sensor
-                # - k10temp: AMD CPU sensor (Ryzen, EPYC, etc.)
-                # - cpu_thermal: Generic CPU thermal sensor
-                # - zenpower: Alternative AMD sensor (if zenpower driver is used)
-                # - acpitz: ACPI thermal zone (fallback, usually motherboard)
-                sensor_priority = ['coretemp', 'k10temp', 'cpu_thermal', 'zenpower', 'acpitz']
-                for sensor_name in sensor_priority:
-                    if sensor_name in temps and temps[sensor_name]:
-                        temp = temps[sensor_name][0].current
-
-                        break
-                
-                # If no priority sensor found, use first available
-                if temp == 0:
-                    for name, entries in temps.items():
-                        if entries:
-                            temp = entries[0].current
-
-                            break
-    except Exception as e:
-        # print(f"Warning: Error reading temperature sensors: {e}")
-        pass
-    return temp
+        return vital_signs.cpu_temperature()
+    except Exception:
+        return 0
 
 # ── Temperature History (SQLite) ──────────────────────────────────────────────
 # Stores CPU temperature readings every 60s in a lightweight SQLite database.
@@ -944,7 +967,7 @@ def init_temperature_db():
 def _record_temperature():
     """Insert a single temperature reading into the DB."""
     try:
-        temp = get_cpu_temperature()
+        temp = vital_signs.cpu_temperature(vital_signs.temperatures(max_age=vital_signs.TEMPERATURE_INTERVAL))
         if temp and temp > 0:
             conn = _get_temp_db()
             conn.execute(
@@ -1502,35 +1525,10 @@ def _health_collector_loop():
             details = result.get('details', {})
             degraded = []
             
-            # Map health categories to specific event types for toggle checks.
-            # `_CATEGORY_EVENT_MAP` is keyword-based for sub-types (network_down vs
-            # network_latency). `_BROAD_CATEGORY_TO_EVENT` is the catch-all fallback
-            # used when no keyword matches: if the user has muted the direct
-            # Resources/Storage event for a category (e.g. ram_high, cpu_high), do
-            # not re-emit the same condition under the Health Monitor banner. This
-            # closes the "muted ram_high but still got health_degraded for memory"
-            # double-event reported by users.
-            _CATEGORY_EVENT_MAP = {
-                # (category, reason_contains) -> event_type to check
-                ('network', 'latency'): 'network_latency',
-                ('network', 'connectivity'): 'network_down',
-                ('network', 'unreachable'): 'network_down',
-            }
-            _BROAD_CATEGORY_TO_EVENT = {
-                'cpu': 'cpu_high',
-                'memory': 'ram_high',
-                'load': 'load_high',
-                'temperature': 'temp_high',
-                'disk': 'disk_space_low',
-                'disks': 'disk_io_error',
-                'smart': 'disk_io_error',
-                'zfs': 'disk_io_error',
-                'storage': 'storage_unavailable',
-                # 'network' intentionally not here — handled by the keyword map above.
-                'pve_services': 'service_fail',
-                'security': 'auth_fail',
-                'updates': 'update_summary',
-            }
+            # Each health category is linked to the direct event that reports
+            # the same condition (network latency, RAM, CPU...). When every
+            # channel has muted that event, the category is not re-sent under
+            # the Health Monitor banner; each channel filters it again.
 
             # Sub-categories already rolled up into details['storage']
             # by _check_proxmox_storage_status. Emitting them as their
@@ -1556,26 +1554,12 @@ def _health_collector_loop():
 
                 if cur_rank > prev_rank and cur_rank >= 2:  # WARNING or CRITICAL
                     reason = cat_data.get('reason', f'{cat_key} status changed to {cur_status}')
-                    reason_lower = reason.lower()
                     cat_name = _CAT_NAMES.get(cat_key, cat_key)
 
-                    # Check if this specific notification type is enabled.
-                    skip_notification = False
-                    keyword_matched = False
-                    for (map_cat, map_keyword), event_type in _CATEGORY_EVENT_MAP.items():
-                        if cat_key == map_cat and map_keyword in reason_lower:
-                            keyword_matched = True
-                            if not notification_manager.is_event_enabled(event_type):
-                                skip_notification = True
-                            break
-
-                    # Broad category fallback — only when no keyword sub-type matched.
-                    # If the user explicitly muted the linked Resources/Storage event,
-                    # don't surface the same condition through health_degraded.
-                    if not keyword_matched and not skip_notification:
-                        broad_event = _BROAD_CATEGORY_TO_EVENT.get(cat_key)
-                        if broad_event and not notification_manager.is_event_enabled(broad_event):
-                            skip_notification = True
+                    linked_event = health_linked_event(cat_key, reason)
+                    skip_notification = bool(
+                        linked_event and not notification_manager.is_event_enabled(linked_event)
+                    )
 
                     # Startup grace period: skip transient issues from categories
                     # that typically need time to stabilize after boot
@@ -1687,53 +1671,52 @@ def _health_collector_loop():
 
 
 def _vital_signs_sampler():
-    """Dedicated thread for rapid CPU, memory & temperature sampling.
+    """Dedicated thread that reads CPU, memory and temperature for the whole Monitor.
 
-    Runs independently of the 5-min health collector loop.
-    - CPU usage:   sampled every 5s   (matches dashboard refresh; also feeds /api/system + /api/prometheus
-                                       through state_history cache to avoid gevent races with psutil.cpu_percent)
-    - Memory:      sampled every 30s  (10 samples in 5 min for sustained detection)
-    - Temperature: sampled every 15s  (12 samples in 3 min for temporal logic)
-    Uses time.monotonic() to avoid drift.
+    Runs independently of the 5-min health collector loop. Its readings,
+    kept in vital_signs and in the health monitor's history, are the only
+    source of these values: the dashboard, the health checks and the
+    exporters read them instead of reading the host again. The intervals
+    live in vital_signs and can be updated at runtime through
+    health_thresholds. Uses time.monotonic() to avoid drift.
 
     Staggered intervals to avoid collision: CPU at 0, Temp at +7s, Mem at +15s.
     """
     from health_monitor import health_monitor
 
+    vital_signs.refresh_intervals()
+
     # Wait 15s after startup for sensors to be ready
     time.sleep(15)
 
-    TEMP_INTERVAL = 15   # seconds (was 10s - reduced frequency by 33%)
-    CPU_INTERVAL  = 5    # seconds — exclusive owner of psutil.cpu_percent baseline;
-                         # API handlers read the cached value to avoid 0% reads under gevent.
-    MEM_INTERVAL  = 30   # seconds (aligned with original CPU cadence for sustained-RAM detection)
+    cpu_interval, temp_interval, mem_interval = vital_signs.refresh_intervals()
 
     # Stagger: CPU starts immediately, Temp after 7s, Mem after 15s
-    next_cpu  = time.monotonic()
-    next_temp = time.monotonic() + 7
-    next_mem  = time.monotonic() + 15
+    start = time.monotonic()
+    samplers = [
+        [health_monitor._sample_cpu_usage, start],
+        [health_monitor._sample_cpu_temperature, start + 7],
+        [health_monitor._sample_memory_usage, start + 15],
+    ]
 
-    print("[ProxMenux] Vital signs sampler started (CPU: 5s, Mem: 30s, Temp: 15s)")
+    print(f"[ProxMenux] Vital signs sampler started (CPU: {cpu_interval}s, Mem: {mem_interval}s, Temp: {temp_interval}s)")
 
     while True:
         try:
+            vital_signs.wake_event.clear()
+            intervals = vital_signs.refresh_intervals()
             now = time.monotonic()
 
-            if now >= next_temp:
-                health_monitor._sample_cpu_temperature()
-                next_temp = now + TEMP_INTERVAL
-
-            if now >= next_cpu:
-                health_monitor._sample_cpu_usage()
-                next_cpu = now + CPU_INTERVAL
-
-            if now >= next_mem:
-                health_monitor._sample_memory_usage()
-                next_mem = now + MEM_INTERVAL
+            for entry, interval in zip(samplers, intervals):
+                if now >= entry[1]:
+                    entry[0]()
+                    entry[1] = now + interval
+                else:
+                    entry[1] = min(entry[1], now + interval)
 
             # Sleep until the next earliest event (with 0.5s min to avoid busy-loop)
-            sleep_until = min(next_temp, next_cpu, next_mem) - time.monotonic()
-            time.sleep(max(sleep_until, 0.5))
+            sleep_until = min(entry[1] for entry in samplers) - time.monotonic()
+            vital_signs.wake_event.wait(max(sleep_until, 0.5))
         except Exception as e:
             print(f"[ProxMenux] Vital signs sampler error: {e}")
             time.sleep(10)
@@ -1832,10 +1815,11 @@ _HARDWARE_CACHE_TTL = 300  # 5 minutes - hardware doesn't change
 # expensive dedup / filesystem-type filtering runs at most once per
 # refresh cycle per VM.
 _vm_disk_cache = {}           # vmid -> (fetched_at, (used, total) or None)
-_VM_DISK_REFRESH_PERIOD = 60  # seconds between full refresh cycles
-_VM_DISK_STALE_AFTER = 300    # readers ignore entries older than this
-_VM_DISK_GA_TIMEOUT = 3       # per-VM `qm guest cmd` timeout (seconds)
-_VM_DISK_REFRESH_WORKERS = 6  # parallelism cap for the fsinfo pass
+_VM_DISK_REFRESH_PERIOD = 300  # seconds between full refresh cycles
+_VM_DISK_STALE_AFTER = 900     # readers ignore entries older than this
+_VM_DISK_GA_TIMEOUT = 3        # per-VM `qm guest cmd` timeout (seconds)
+_VM_DISK_REFRESH_WORKERS = 6   # parallelism cap for the fsinfo pass
+_VM_DISK_PROBE_SPACING = 2.0   # seconds between two probe starts
 
 # ── Per-VM modal caches ────────────────────────────────────────────
 # The VM/LXC modal fires several pvesh-backed calls the moment a user
@@ -1978,7 +1962,7 @@ def _vm_conf_signature(vmid: int):
         except OSError:
             continue
         # Same-second, same-size changes must also invalidate the payload.
-        return (path, info.st_mtime_ns, info.st_size, digest)
+        return (path, info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size, digest)
     return None
 
 def _vm_conf_cache_get(cache: dict, name: str, vmid: int, ttl: int):
@@ -1994,6 +1978,36 @@ def _vm_conf_cache_put(cache: dict, name: str, vmid: int, value, signature) -> N
     with _vm_modal_cache_lock:
         cache[vmid] = (time.time(), value)
         _vm_conf_built[(name, vmid)] = signature
+
+def _app_suggestions_source(vmid: int):
+    import oci_instance_info
+    config = _vm_conf_signature(vmid)
+    return (config, oci_instance_info.record_signature(vmid)) if config else None
+
+
+def _cached_lxc_app_suggestions(vmid: int):
+    with _vm_modal_cache_lock:
+        hit = _vm_app_suggestions_cache.get(vmid)
+        built = _vm_conf_built.get(('app_suggestions', vmid))
+    return hit[1] if hit and built is not None and built == _app_suggestions_source(vmid) else None
+
+
+def _build_lxc_app_suggestions(vmid: int):
+    import lxc_apps
+    source = _app_suggestions_source(vmid)
+    if source is None:
+        return None
+    with _guest_lifecycle_lock:
+        revision = _guest_modal_cache_revision.get(vmid)
+    payload = dict(lxc_apps.get_suggestions(vmid, force=True), ready=True)
+    if source != _app_suggestions_source(vmid):
+        return None
+    with _guest_lifecycle_lock:
+        if revision != _guest_modal_cache_revision.get(vmid):
+            return None
+        _vm_conf_cache_put(_vm_app_suggestions_cache, 'app_suggestions', vmid, payload, source)
+    return payload
+
 
 def _vm_cache_invalidate(vmid: int, *caches) -> None:
     """Drop this vmid's entries from the given caches. With no argument
@@ -2016,6 +2030,7 @@ def _vm_cache_invalidate(vmid: int, *caches) -> None:
 _guest_lifecycle_lock = threading.RLock()
 _guest_refresh_inflight: set[int] = set()
 _guest_modal_cache_revision: dict[int, int] = {}
+_guest_app_sources: dict = {}
 _guest_modal_cache_epoch = int(time.time() * 1000)
 
 
@@ -2034,6 +2049,18 @@ def _publish_guest_modal_cache_revision(vmid: int) -> int:
         ) + 1
         _guest_modal_cache_revision[int(vmid)] = revision
         return revision
+
+
+def _observe_guest_app_source(vmid: int) -> None:
+    try:
+        source = _app_suggestions_source(vmid)
+    except OSError:
+        source = None
+    with _guest_lifecycle_lock:
+        previous = _guest_app_sources.setdefault(vmid, source)
+        if previous != source:
+            _guest_app_sources[vmid] = source
+            _publish_guest_modal_cache_revision(vmid)
 
 
 def _wait_for_started_guest(vmid: int, vm_type: str) -> bool:
@@ -2175,10 +2202,8 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
             # the UI while discovery continues. A second revision refreshes
             # only the App suggestions when this sweep eventually finishes.
             try:
-                suggestions = dict(lxc_apps.get_suggestions(vmid, force=True))
-                suggestions['ready'] = True
-                _vm_cache_put(_vm_app_suggestions_cache, vmid, suggestions)
-                _publish_guest_modal_cache_revision(vmid)
+                if _build_lxc_app_suggestions(vmid) is not None:
+                    _publish_guest_modal_cache_revision(vmid)
                 print(f'[ProxMenux] lifecycle refresh {vm_type} {vmid}: '
                       f'suggestions ready in '
                       f'{time.monotonic() - started_at:.1f}s', flush=True)
@@ -2282,9 +2307,13 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
     # it via `lxc-info`. QEMU guests do not touch this cache.
     if guest_type == 'lxc':
         import native_app_discovery
-        native_app_discovery.mark_stale(guest_id)
         import docker_app_discovery
-        docker_app_discovery.mark_stale(guest_id)
+        if action == 'destroy':
+            native_app_discovery.forget(guest_id)
+            docker_app_discovery.forget(guest_id)
+        else:
+            native_app_discovery.mark_stale(guest_id)
+            docker_app_discovery.mark_stale(guest_id)
         _invalidate_lxc_ip(guest_id)
     if action in ('start', 'reboot'):
         if guest_type == 'lxc':
@@ -2295,6 +2324,7 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
                 import lxc_apps
                 lxc_apps.clear_schedule_reboot_required(guest_id)
                 _vm_cache_invalidate(guest_id, _vm_schedule_cache)
+                lxc_apps.reconcile_after_start(guest_id)
             except Exception as exc:
                 print(
                     f'[ProxMenux] could not clear scheduled-update reboot state '
@@ -2315,6 +2345,10 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
             _vm_cache_invalidate(guest_id, _vm_schedule_cache)
         except Exception as exc:
             print(f'[ProxMenux] could not forget the applications of {guest_type} {guest_id}: {exc}', flush=True)
+        if guest_type == 'lxc':
+            with _guest_lifecycle_lock:
+                _guest_app_sources.pop(guest_id, None)
+            reconcile_link_detachments(guest_id)
         _publish_guest_modal_cache_revision(guest_id)
 
 
@@ -2450,6 +2484,19 @@ def get_cached_vm_disk(vmid):
     return value
 
 
+def _vm_guest_agent_enabled(vmid, node):
+    """Whether the VM's config enables the QEMU guest agent. A config
+    that can't be read keeps the probe, which then reports the error."""
+    try:
+        text = pve_mirror.read_guest_config(node, 'qemu', vmid)
+    except (OSError, ValueError):
+        return True
+    if text is None:
+        return True
+    value = pve_mirror.config_properties(text, ('agent',)).get('agent')
+    return pve_mirror.agent_enabled(value)
+
+
 def _vm_disk_refresh_one(vmid):
     """Refresh a single VMID's cache entry. Runs in a worker thread of
     the refresher pool — never on the request path."""
@@ -2495,16 +2542,26 @@ def _vm_disk_refresher_loop():
                 if vmid is None:
                     continue
                 live_vmids.add(vmid)
+                # Without the agent enabled `qm guest cmd` can only fail.
+                if not _vm_guest_agent_enabled(vmid, local_node):
+                    _vm_disk_cache[vmid] = (time.time(), None)
+                    continue
                 targets.append(vmid)
 
             if targets:
                 # Bounded parallelism — fsinfo calls per VM are IO-bound
                 # (waiting on the guest agent), so a small pool wins big
                 # over serial execution but doesn't stampede the host.
+                # Starts are spaced so the Perl processes don't all run
+                # in the same second.
                 try:
                     from concurrent.futures import ThreadPoolExecutor, wait
                     with ThreadPoolExecutor(max_workers=_VM_DISK_REFRESH_WORKERS) as ex:
-                        futures = [ex.submit(_vm_disk_refresh_one, v) for v in targets]
+                        futures = []
+                        for index, v in enumerate(targets):
+                            if index:
+                                time.sleep(_VM_DISK_PROBE_SPACING)
+                            futures.append(ex.submit(_vm_disk_refresh_one, v))
                         wait(futures, timeout=_VM_DISK_GA_TIMEOUT * 2)
                 except Exception:
                     # Fallback to serial if the executor itself fails
@@ -2820,6 +2877,14 @@ def get_cached_pvesh_cluster_resources_vm():
            now - _pvesh_cache['cluster_resources_vm_time'] < _PVESH_CACHE_TTL:
             return _pvesh_cache['cluster_resources_vm']
 
+        # pvestatd's own status in /etc/pve answers this without a Perl
+        # process; pvesh stays for hosts where that data is unavailable.
+        data = pve_mirror.cluster_resources_vm()
+        if data is not None:
+            _pvesh_cache['cluster_resources_vm'] = data
+            _pvesh_cache['cluster_resources_vm_time'] = now
+            return data
+
         try:
             result = subprocess.run(
                 ['pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'],
@@ -2847,8 +2912,9 @@ _PVESH_STORAGE_LIST_TTL = 30
 
 def get_cached_pvesh_storage_list():
     """Get the cluster-wide list of configured storages with 30s cache.
-    Returns the raw `pvesh get /storage` JSON (a list of dicts with
-    storage, type, content, etc.). Returns [] if pvesh is unavailable
+    Returns the `pvesh get /storage` rows (a list of dicts with storage,
+    type, content, etc.), read from storage.cfg when that answers them
+    exactly. Returns [] if pvesh is unavailable
     rather than raising — callers iterate the list and tolerate empty.
     """
     global _pvesh_cache
@@ -2857,6 +2923,12 @@ def get_cached_pvesh_storage_list():
     if _pvesh_cache['storage_list'] is not None and \
        now - _pvesh_cache['storage_list_time'] < _PVESH_STORAGE_LIST_TTL:
         return _pvesh_cache['storage_list']
+
+    data = pve_mirror.storage_list()
+    if data is not None:
+        _pvesh_cache['storage_list'] = data
+        _pvesh_cache['storage_list_time'] = now
+        return data
 
     try:
         result = subprocess.run(
@@ -3849,14 +3921,8 @@ def serve_next_static(filename):
                 appimage_root = os.path.dirname(base_dir)
         
         static_dir = os.path.join(appimage_root, 'web', '_next')
-        file_path = os.path.join(static_dir, filename)
-        
-        if os.path.exists(file_path):
-            return send_file(file_path)
-        
-        # print(f"[v0] ❌ Next.js static file not found: {file_path}")
-        pass
-        return '', 404
+        # send_from_directory refuses any path that leaves static_dir.
+        return send_from_directory(static_dir, filename)
     except Exception as e:
         # print(f"Error serving Next.js static file {filename}: {e}")
         pass
@@ -5350,9 +5416,8 @@ def _get_smart_data_uncached(disk_name):
     smart_data = _smart_default_payload()
     best_smart_data = dict(smart_data)
     best_score = -1
+    best_command = None
 
-
-    
     try:
         probes = smartctl_probe_types(disk_name)
         all_commands = [smartctl_command(disk_name, ('-a', '-j'), probe) for probe in probes]
@@ -5543,13 +5608,11 @@ def _get_smart_data_uncached(disk_name):
 
                                         # --- Wear / Life indicators ---
                                         if attr_id == 230 and ('wearout' in attr_name or 'media' in attr_name):
-                                            # WD/SanDisk Media_Wearout_Indicator: value = endurance used %
-                                            smart_data['media_wearout_indicator'] = normalized_value
-                                            smart_data['ssd_life_left'] = max(0, 100 - normalized_value)
+                                            # Attribute 230 can count either way depending on firmware.
+                                            smart_data['_needs_ata_endurance'] = True
 
                                         elif attr_id == 233 and ('wearout' in attr_name or 'media' in attr_name):
                                             # Intel/Samsung Media_Wearout_Indicator: value = life remaining %
-                                            # Skip if already set by ID 230 (prevents overwrite)
                                             if smart_data.get('media_wearout_indicator') is None:
                                                 smart_data['media_wearout_indicator'] = 100 - normalized_value
 
@@ -5715,9 +5778,7 @@ def _get_smart_data_uncached(disk_name):
                                             nv = int(parts[3]) if len(parts) > 3 else 100
 
                                             if attr_id == '230' and ('wearout' in a_name or 'media' in a_name):
-                                                # WD/SanDisk: value = endurance used %
-                                                smart_data['media_wearout_indicator'] = nv
-                                                smart_data['ssd_life_left'] = max(0, 100 - nv)
+                                                smart_data['_needs_ata_endurance'] = True
 
                                             elif attr_id == '233' and ('wearout' in a_name or 'media' in a_name):
                                                 # Intel/Samsung: value = life remaining %
@@ -5752,10 +5813,12 @@ def _get_smart_data_uncached(disk_name):
                     score = _smart_payload_score(smart_data)
                     if score > best_score:
                         best_score = score
+                        best_command = cmd
                         best_smart_data = dict(smart_data)
 
                     if _smart_probe_complete(disk_name, smart_data):
                         _smart_probe_cache[disk_name] = list(cmd)
+                        best_command = cmd
                         best_smart_data = dict(smart_data)
                         break
                 else:
@@ -5785,6 +5848,11 @@ def _get_smart_data_uncached(disk_name):
                         # print(f"[v0] Error killing process: {kill_err}")
                         pass
         smart_data = best_smart_data
+        if smart_data.pop('_needs_ata_endurance', False) and best_command:
+            used = ata_endurance_used(best_command)
+            if used is not None:
+                smart_data['media_wearout_indicator'] = used
+                smart_data['ssd_life_left'] = max(0, 100 - used)
 
         if smart_data['reallocated_sectors'] > 0 or smart_data['pending_sectors'] > 0:
             if smart_data['health'] == 'healthy':
@@ -5887,11 +5955,15 @@ def _get_proxmox_storage_uncached():
     try:
         # local_node = socket.gethostname()
         local_node = get_proxmox_node_name()
-        
-        result = subprocess.run(['pvesh', 'get', '/cluster/resources', '--type', 'storage', '--output-format', 'json'], 
-                              capture_output=True, text=True, timeout=10)
-        
-        if result.returncode != 0:
+
+        resources = pve_mirror.cluster_resources_storage()
+        if resources is None:
+            result = subprocess.run(['pvesh', 'get', '/cluster/resources', '--type', 'storage', '--output-format', 'json'],
+                                    capture_output=True, text=True, timeout=10)
+        else:
+            result = None
+
+        if result is not None and result.returncode != 0:
             # print(f"[v0] pvesh command failed with return code {result.returncode}")
             pass
             # print(f"[v0] stderr: {result.stderr}")
@@ -5902,8 +5974,9 @@ def _get_proxmox_storage_uncached():
             }
         
         storage_list = []
-        resources = json.loads(result.stdout)
-        
+        if result is not None:
+            resources = json.loads(result.stdout)
+
         for resource in resources:
             node = resource.get('node', '')
             
@@ -6155,6 +6228,29 @@ try:
 except Exception:
     pass
 
+# Console TUI snapshot publisher: one daemon thread that, only while a
+# console holds its lease, writes the snapshot from Proxmox's own status
+# files and rrdcached. Optional by design — the Monitor must start even if
+# the module fails. Proxmox Backup Server has no guests or cluster to show.
+def _console_read_language():
+    try:
+        with open('/usr/local/share/proxmenux/config.json', encoding='utf-8') as stream:
+            return json.load(stream).get('language')
+    except Exception:
+        return None
+
+
+try:
+    import console_snapshot
+    if not is_pbs_host():
+        console_snapshot.ensure_publisher(
+            get_proxmox_node_name, console_snapshot.mirror_resources,
+            console_snapshot.mirror_cluster_status, _console_read_language,
+            get_pve_version=get_proxmox_version, version=None,
+            get_history=console_snapshot.rrdcached_history)
+except Exception:
+    pass
+
 
 # ─── Per-NIC live rate (moving window) ──────────────────────────
 # Keep the last ~30s of byte counters and derive the rate from the
@@ -6258,20 +6354,39 @@ def _iface_master(iface_name):
 # Chain: veth/tap → fwbr (intermediate) → fwpr (peer) → vmbr (real).
 def _resolve_bridge_owner(iface_name):
     import re
+    ovs_owners = ovs_topology.get_topology().get('owners', {})
+    if iface_name in ovs_owners:
+        return ovs_owners[iface_name]
     master = _iface_master(iface_name)
     if not master:
         return None
     if master.startswith('fwbr'):
-        fwpr = re.sub(r'^fwbr', 'fwpr', master)
-        fwpr = re.sub(r'i(\d+)$', r'p\1', fwpr)
+        # A Linux bridge reaches the firewall bridge through fwprNpM; an OVS
+        # bridge through its own internal port fwlnNoM.
+        suffix = master[len('fwbr'):]
+        links = (re.sub(r'i(\d+)$', r'p\1', 'fwpr' + suffix),
+                 re.sub(r'i(\d+)$', r'o\1', 'fwln' + suffix))
         try:
-            if os.path.exists(f'/sys/class/net/{fwpr}'):
-                real = _iface_master(fwpr)
-                if real:
-                    return real
+            for link in links:
+                if os.path.exists(f'/sys/class/net/{link}'):
+                    real = ovs_owners.get(link) or _iface_master(link)
+                    if real:
+                        return real
         except Exception:
             pass
     return master
+
+
+# The OVS port a guest interface reaches. Behind the Proxmox firewall the
+# guest's veth/tap sits on fwbrNiM, and its VLAN tag and trunks are set on the
+# fwlnNoM port of the OVS bridge.
+def _ovs_port_detail(iface_name, ports):
+    if iface_name in ports:
+        return ports[iface_name]
+    master = _iface_master(iface_name)
+    if master and master.startswith('fwbr'):
+        return ports.get(re.sub(r'i(\d+)$', r'o\1', 'fwln' + master[len('fwbr'):]), {})
+    return {}
 
 
 # ─── ethtool: max link speed per NIC ────────────────────────────
@@ -6350,6 +6465,10 @@ def get_interface_type(interface_name):
         # Skip other virtual interfaces
         if interface_name.startswith(('tun', 'vnet', 'docker', 'virbr')):
             return 'skip'
+
+        ovs_type = ovs_topology.get_topology().get('types', {}).get(interface_name)
+        if ovs_type:
+            return ovs_type
 
         # Check if it's a bond — sysfs first (name-agnostic), then the
         # "bondN" convention as fallback when /sys isn't readable.
@@ -6590,6 +6709,7 @@ def get_network_info():
             pass
         
         vm_lxc_map = get_vm_lxc_names()
+        ovs = ovs_topology.get_topology()
         
         # Get network interfaces
         net_if_addrs = psutil.net_if_addrs()
@@ -6724,8 +6844,10 @@ def get_network_info():
             # vmbr so a guest behind the Proxmox firewall still lands
             # under its true bridge in the Network Flow diagram.
             master = _resolve_bridge_owner(interface_name)
+            master = ovs.get('owners', {}).get(interface_name) or master
             if master:
                 interface_info['bridge_owner'] = master
+            interface_info.update(_ovs_port_detail(interface_name, ovs.get('ports', {})))
 
             if interface_type == 'bond':
                 bond_info = get_bond_info(interface_name)
@@ -6738,6 +6860,12 @@ def get_network_info():
 
             if interface_type == 'bridge':
                 bridge_info = get_bridge_info(interface_name)
+                if interface_name in ovs.get('bridges', {}):
+                    bridge_info['members'] = ovs['bridges'][interface_name]
+                    bridge_info['physical_interface'] = next((member for member in bridge_info['members']
+                        if member in ovs.get('bonds', {}) or _is_physical_dev(member)), None)
+                    bridge_info['bond_slaves'] = ovs.get('bonds', {}).get(bridge_info['physical_interface'], {}).get('bond_slaves', [])
+                    interface_info['network_backend'] = 'ovs'
                 interface_info['bridge_members'] = bridge_info['members']
                 interface_info['bridge_physical_interface'] = bridge_info['physical_interface']
                 interface_info['bridge_physical_duplex'] = bridge_info['physical_duplex']
@@ -6757,6 +6885,22 @@ def get_network_info():
                 network_data['interfaces'].append(interface_info)
                 if interface_type == 'bond':
                     network_data['bond_interfaces'].append(interface_info)
+
+        # An OVS bond is an OVSDB port, not a kernel network interface.
+        for name, detail in ovs.get('bonds', {}).items():
+            slaves = [item for item in network_data['physical_interfaces']
+                      if item['name'] in detail['bond_slaves']]
+            network_data['bond_interfaces'] = [item for item in network_data['bond_interfaces'] if item['name'] != name]
+            bond_interface = {
+                'name': name, 'type': 'bond', 'addresses': [],
+                'status': 'up' if any(item['status'] == 'up' for item in slaves) else 'down',
+                # OVSDB membership does not reveal active-backup capacity.
+                'speed': 0, 'duplex': 'unknown', 'mtu': 0, 'mac_address': None,
+                'rx_Bps': sum(item.get('rx_Bps', 0) for item in slaves),
+                'tx_Bps': sum(item.get('tx_Bps', 0) for item in slaves), **detail}
+            network_data['bond_interfaces'].append(bond_interface)
+            network_data['interfaces'] = [item for item in network_data['interfaces'] if item['name'] != name]
+            network_data['interfaces'].append(bond_interface)
 
         network_data['physical_active_count'] = physical_active_count
         network_data['physical_total_count'] = physical_total_count
@@ -6808,6 +6952,11 @@ def get_network_info():
                     bridges_per_nic.setdefault(slave, []).append(bridge['name'])
             else:
                 bridges_per_nic.setdefault(phys, []).append(bridge['name'])
+        for name, members in ovs.get('bridges', {}).items():
+            for member in members:
+                for nic in ovs.get('bonds', {}).get(member, {}).get('bond_slaves', [member]):
+                    if name not in bridges_per_nic.setdefault(nic, []):
+                        bridges_per_nic[nic].append(name)
         for phy in network_data['physical_interfaces']:
             if phy['name'] in bridges_per_nic:
                 phy['used_by_bridges'] = bridges_per_nic[phy['name']]
@@ -7104,6 +7253,8 @@ def get_proxmox_vms():
                         revision_vmid = int(resource.get('vmid'))
                     except (TypeError, ValueError):
                         revision_vmid = 0
+                    if vm_type == 'lxc' and revision_vmid:
+                        _observe_guest_app_source(revision_vmid)
                     with _guest_lifecycle_lock:
                         vm_data['modal_cache_revision'] = (
                             _guest_modal_cache_revision.get(
@@ -8313,9 +8464,9 @@ def get_detailed_gpu_info(gpu):
                             temp_elem = gpu_elem.find('.//temperature/gpu_temp')
                             if temp_elem is not None and temp_elem.text:
                                 try:
-                                    # Remove ' C' suffix and convert to int
+                                    # Recent drivers report decimals, such as "70.57 C".
                                     temp_str = temp_elem.text.replace(' C', '').strip()
-                                    detailed_info['temperature'] = int(temp_str)
+                                    detailed_info['temperature'] = float(temp_str)
                                     # print(f"[v0] Temperature: {detailed_info['temperature']}°C", flush=True)
                                     pass
                                     data_retrieved = True
@@ -9117,6 +9268,10 @@ def _sriov_pci_render_node(bdf):
 
 def _sriov_guest_running(guest_type, gid):
     """Best-effort status check. Returns True if running, False otherwise."""
+    state = pve_mirror.local_guest_status(gid)
+    if state is not None:
+        wanted = 'qemu' if guest_type == 'vm' else 'lxc'
+        return state.get('type') == wanted and state.get('status') == 'running'
     try:
         cmd = ['qm' if guest_type == 'vm' else 'pct', 'status', str(gid)]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
@@ -9399,41 +9554,8 @@ def _get_hardware_info_uncached():
         try:
             result = subprocess.run(['lscpu'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
-                cpu_info = {}
-                for line in result.stdout.split('\n'):
-                    if ':' in line:
-                        key, value = line.split(':', 1)
-                        key = key.strip()
-                        value = value.strip()
-                        
-                        if key == 'Model name':
-                            cpu_info['model'] = value
-                        elif key == 'CPU(s)':
-                            cpu_info['total_threads'] = int(value)
-                        elif key == 'Core(s) per socket':
-                            cpu_info['cores_per_socket'] = int(value)
-                        elif key == 'Socket(s)':
-                            cpu_info['sockets'] = int(value)
-                        elif key == 'CPU MHz':
-                            cpu_info['current_mhz'] = float(value)
-                        elif key == 'CPU max MHz':
-                            cpu_info['max_mhz'] = float(value)
-                        elif key == 'CPU min MHz':
-                            cpu_info['min_mhz'] = float(value)
-                        elif key == 'Virtualization':
-                            cpu_info['virtualization'] = value
-                        elif key == 'L1d cache':
-                            cpu_info['l1d_cache'] = value
-                        elif key == 'L1i cache':
-                            cpu_info['l1i_cache'] = value
-                        elif key == 'L2 cache':
-                            cpu_info['l2_cache'] = value
-                        elif key == 'L3 cache':
-                            cpu_info['l3_cache'] = value
-                
-                hardware_data['cpu'] = cpu_info
-                # print(f"[v0] CPU: {cpu_info.get('model', 'Unknown')}")
-                pass
+                # Tolerant parsing: lscpu prints "-" for Socket(s) on ARM.
+                hardware_data['cpu'] = system_board_info.parse_lscpu(result.stdout)
         except Exception as e:
             # print(f"[v0] Error getting CPU info: {e}")
             pass
@@ -9460,6 +9582,10 @@ def _get_hardware_info_uncached():
         except Exception as e:
             # print(f"[v0] Error getting motherboard info: {e}")
             pass
+        
+        # Boards without DMI (Raspberry Pi, SBCs) describe themselves in the device tree
+        if not hardware_data['motherboard']:
+            hardware_data['motherboard'] = system_board_info.read_device_tree_board()
         
         # BIOS Information
         try:
@@ -9659,6 +9785,15 @@ def _get_hardware_info_uncached():
                         
                         if model_family:
                             storage_device['family'] = model_family
+
+                        # SD cards and eMMC: no SMART, so take what the
+                        # card itself reports to the kernel.
+                        card = disk_identity.mmc_card(disk_name)
+                        for key in ('model', 'serial'):
+                            if card.get(key) and storage_device.get(key) in (None, '', 'Unknown'):
+                                storage_device[key] = card[key]
+                        if card.get('interface'):
+                            storage_device['interface'] = card['interface']
                         
                         storage_devices.append(storage_device)
                 
@@ -9682,7 +9817,7 @@ def _get_hardware_info_uncached():
                             gpu_name = parts[0]
                             mem_total = parts[1]
                             mem_used = parts[2]
-                            temp = parts[3] if parts[3] != 'N/A' else None
+                            temp = parts[3].strip() if parts[3].strip() not in ('N/A', '[N/A]') else None
                             power = parts[4] if parts[4] != 'N/A' else None
                             gpu_util = parts[5] if parts[5] != 'N/A' else None
                             mem_util = parts[6] if parts[6] != 'N/A' else None
@@ -9710,7 +9845,7 @@ def _get_hardware_info_uncached():
                                 'slot': pci_slot,
                                 'memory_total': mem_total,
                                 'memory_used': mem_used,
-                                'temperature': int(temp) if temp else None,
+                                'temperature': float(temp) if temp else None,
                                 'power_draw': power,
                                 'utilization_gpu': gpu_util,
                                 'utilization_memory': mem_util,
@@ -9886,27 +10021,7 @@ def _get_hardware_info_uncached():
             # print(f"[v0] Error getting PCI devices: {e}")
             pass
         
-        # Sensors (Temperature and Fans)
-        try:
-            if hasattr(psutil, "sensors_temperatures"):
-                temps = psutil.sensors_temperatures()
-                if temps:
-                    for sensor_name, entries in temps.items():
-                        for entry in entries:
-                            # Use identify_temperature_sensor to make names more user-friendly
-                            identified_name = identify_temperature_sensor(entry.label if entry.label else sensor_name, sensor_name)
-                            
-                            hardware_data['sensors']['temperatures'].append({
-                                'name': identified_name,
-                                'original_name': entry.label if entry.label else sensor_name,
-                                'current': entry.current,
-                                'high': entry.high if entry.high else 0,
-                                'critical': entry.critical if entry.critical else 0
-                            })
-        except Exception as e:
-            # print(f"[v0] Error getting temperature sensors: {e}")
-            pass
-        
+        # Fans; the temperatures come from get_temperature_info() below.
         try:
             hardware_data['sensors']['fans'] = _parse_sensor_fans(get_cached_sensors_output())
         except Exception:
@@ -9997,30 +10112,13 @@ def _get_hardware_info_uncached():
 def api_system():
     """Get system information including CPU, memory, and temperature"""
     try:
-        # Read from the vital-signs sampler cache. The sampler is the *only*
-        # consumer of psutil.cpu_percent under gevent, so the API handler never
-        # races against it (calling psutil.cpu_percent here under monkey-patched
-        # gevent would return 0% whenever a concurrent greenlet had primed the
-        # baseline less than one /proc/stat tick ago — typical for the dashboard's
-        # parallel system+vms+storage+network requests every 5s).
-        try:
-            from health_monitor import health_monitor
-            _hist = health_monitor.state_history.get('cpu_usage') or []
-            if _hist:
-                _last = _hist[-1]
-                cpu_usage = _last['value']
-                cpu_user_pct = _last.get('user', 0)
-                cpu_system_pct = _last.get('system', 0)
-            else:
-                cpu_usage = psutil.cpu_percent(interval=0.1)
-                cpu_user_pct = 0
-                cpu_system_pct = 0
-        except Exception:
-            cpu_usage = psutil.cpu_percent(interval=0.1)
-            cpu_user_pct = 0
-            cpu_system_pct = 0
+        # The vital-signs sampler's readings, shared by the whole Monitor.
+        cpu = vital_signs.cpu()
+        cpu_usage = cpu['value']
+        cpu_user_pct = cpu['user']
+        cpu_system_pct = cpu['system']
 
-        memory = psutil.virtual_memory()
+        memory, _swap = vital_signs.memory()
         memory_used_gb = memory.used / (1024 ** 3)
         memory_total_gb = memory.total / (1024 ** 3)
         memory_usage_percent = memory.percent
@@ -10319,9 +10417,12 @@ def api_processes():
                     'command': comm,
                     'cmdline': cmdline or comm,
                 })
-            results.sort(key=lambda r: r['mem'], reverse=True)
+            results.sort(key=lambda r: r['rss_kb'], reverse=True)
             processes = results[:limit]
 
+        if not has_full_access():
+            # A command line can carry a password: read-only access sees the name.
+            processes = [dict(p, cmdline=p.get('command') or '') for p in processes]
         return jsonify({
             'processes': processes,
             'sort': sort,
@@ -10494,6 +10595,8 @@ def api_process_detail(pid):
             info['fd_count'] = None
 
         info['captured_at'] = int(time.time())
+        if not has_full_access():
+            info['cmdline'] = None  # It can carry a password.
         return jsonify(info)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -12404,6 +12507,10 @@ _NODE_METRICS_LOCKS = {
     timeframe: threading.Lock()
     for timeframe in ('hour', 'day', 'week', 'month', 'year')
 }
+# After its first pass the prewarmer only runs while the dashboard has
+# asked for metrics recently; an unattended host queries no RRD data.
+_NODE_METRICS_ACTIVE_WINDOW = 600.0
+_NODE_METRICS_LAST_REQUEST = {'ts': None}
 
 
 class _NodeMetricsError(Exception):
@@ -12631,11 +12738,16 @@ def _compute_node_metrics_payload(timeframe: str) -> dict:
 def _node_metrics_prewarmer_loop():
     """Prewarm the Overview's default range using the same single-flight cache."""
     time.sleep(3)
+    first_pass = True
     while True:
-        try:
-            _get_node_metrics_payload('day', max_age=90.0)
-        except _NodeMetricsError:
-            pass  # The shared fetch path already records the failure.
+        last_request = _NODE_METRICS_LAST_REQUEST['ts']
+        if first_pass or (last_request is not None
+                          and time.monotonic() - last_request < _NODE_METRICS_ACTIVE_WINDOW):
+            try:
+                _get_node_metrics_payload('day', max_age=90.0)
+            except _NodeMetricsError:
+                pass  # The shared fetch path already records the failure.
+        first_pass = False
         time.sleep(90)
 
 
@@ -12658,6 +12770,17 @@ def _vm_modal_prewarmer_pass():
     except Exception as exc:
         print(f'[ProxMenux] could not check the applications of removed guests: {exc}', flush=True)
     resources = get_cached_pvesh_cluster_resources_vm() or []
+    # One read of each backup storage fills the backups of every guest.
+    missing = [r['vmid'] for r in resources if r.get('vmid') is not None
+               and _vm_cache_get(_vm_backups_cache, r['vmid'], _VM_BACKUPS_TTL) is None]
+    if missing:
+        try:
+            found = _scan_backup_storages()
+            for vmid in missing:
+                _vm_cache_put(_vm_backups_cache, vmid,
+                              _guest_backups_payload(vmid, found.get(int(vmid), [])))
+        except Exception as e:
+            print(f"[ProxMenux] vm-modal prewarmer backups: {e}", file=sys.stderr, flush=True)
     for r in resources:
         vmid = r.get('vmid')
         vm_type = r.get('type')  # 'qemu' or 'lxc'
@@ -12747,6 +12870,7 @@ def api_node_metrics():
     timeframe = request.args.get('timeframe', 'week')
     if timeframe not in _NODE_METRICS_LOCKS:
         return jsonify({'error': 'Invalid timeframe. Must be one of: hour, day, week, month, year'}), 400
+    _NODE_METRICS_LAST_REQUEST['ts'] = time.monotonic()
     try:
         return jsonify(_get_node_metrics_payload(timeframe))
     except _NodeMetricsError as exc:
@@ -13560,6 +13684,83 @@ def api_vm_backup_deletion_status(vmid):
         return jsonify({'error': str(error)}), error.code
 
 
+def _backup_entry(item, storage_id):
+    """One backup of `pvesh get .../content`, as the backups tab shows it."""
+    backup_type = item.get('subtype', '')
+    if not backup_type:
+        volid = item.get('volid', '')
+        if 'vzdump-qemu-' in volid:
+            backup_type = 'qemu'
+        elif 'vzdump-lxc-' in volid:
+            backup_type = 'lxc'
+    size = item.get('size', 0)
+    ctime = item.get('ctime', 0)
+    return {
+        'volid': item.get('volid', ''),
+        'storage': storage_id,
+        'type': backup_type,
+        'size': size,
+        'size_human': format_bytes(size),
+        'timestamp': ctime,
+        'date': datetime.fromtimestamp(ctime).strftime('%Y-%m-%d %H:%M') if ctime else '',
+        'notes': item.get('notes', ''),
+        'protected': item.get('protected', False) not in (False, 0, '0', '', None),
+    }
+
+
+def _scan_backup_storages(vmid=None):
+    """Backups on every storage that can hold them, grouped by guest ID.
+
+    With a VMID each storage is asked only for that guest; without one, each
+    storage is read once for every guest. Every `pvesh` call starts a Perl
+    client, so warming all guests reads each storage once, not once per guest.
+    """
+    node = get_proxmox_node_name() or 'localhost'
+    candidate_storages = [
+        s for s in (get_cached_pvesh_storage_list() or [])
+        if 'backup' in s.get('content', '') or s.get('type') == 'pbs'
+    ]
+
+    def _scan_storage(storage):
+        storage_id = storage.get('storage')
+        command = ['pvesh', 'get', f'/nodes/{node}/storage/{storage_id}/content', '--content', 'backup']
+        if vmid is not None:
+            command += ['--vmid', str(vmid)]
+        found = []
+        try:
+            result = subprocess.run(command + ['--output-format', 'json'],
+                                    capture_output=True, text=True, timeout=15)
+            if result.returncode != 0:
+                return found
+            for item in json.loads(result.stdout):
+                if item.get('content') != 'backup':
+                    continue
+                try:
+                    owner = int(item.get('vmid') if vmid is None else vmid)
+                except (TypeError, ValueError):
+                    continue
+                found.append((owner, _backup_entry(item, storage_id)))
+        except Exception:
+            pass
+        return found
+
+    grouped = {}
+    if candidate_storages:
+        from concurrent.futures import ThreadPoolExecutor
+        # Backup scans wait on disks and the network; at most 8 at once.
+        workers = min(8, len(candidate_storages))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='vmbkp') as pool:
+            for result in pool.map(_scan_storage, candidate_storages):
+                for owner, entry in result:
+                    grouped.setdefault(owner, []).append(entry)
+    return grouped
+
+
+def _guest_backups_payload(vmid, backups):
+    backups = sorted(backups, key=lambda x: x['timestamp'], reverse=True)
+    return {'backups': backups, 'vmid': vmid, 'total': len(backups)}
+
+
 @app.route('/api/vms/<int:vmid>/backups', methods=['GET'])
 @require_auth
 def api_vm_backups(vmid):
@@ -13584,87 +13785,7 @@ def api_vm_backups(vmid):
             if cached is not None:
                 return jsonify(cached)
 
-        backups = []
-
-        # Get current node name
-        node_result = subprocess.run(['hostname'], capture_output=True, text=True, timeout=5)
-        node = node_result.stdout.strip() if node_result.returncode == 0 else 'localhost'
-
-        # Get list of storage locations (shared 30s cache)
-        storages = get_cached_pvesh_storage_list()
-        if storages:
-            # Only scan storages that can hold backups.
-            candidate_storages = [
-                s for s in storages
-                if 'backup' in s.get('content', '') or s.get('type') == 'pbs'
-            ]
-
-            def _scan_storage(storage: dict) -> list:
-                storage_id = storage.get('storage')
-                out: list = []
-                try:
-                    # `pvesh get storage/content --vmid X` still forks
-                    # a Perl client per call. Individually each is
-                    # ~0.7-2 s, so scanning 5+ storages sequentially
-                    # made the Backups tab spin 5-10 s. We keep the
-                    # command (its shape includes `notes` and `subtype`
-                    # that `pvesm list` drops) but fan them out in
-                    # parallel — tab load time collapses to the
-                    # slowest single storage.
-                    content_result = subprocess.run(
-                        ['pvesh', 'get', f'/nodes/{node}/storage/{storage_id}/content',
-                         '--vmid', str(vmid), '--output-format', 'json'],
-                        capture_output=True, text=True, timeout=15,
-                    )
-                    if content_result.returncode != 0:
-                        return out
-                    contents = json.loads(content_result.stdout)
-                    for item in contents:
-                        if item.get('content') != 'backup':
-                            continue
-                        backup_type = item.get('subtype', '')
-                        if not backup_type:
-                            volid = item.get('volid', '')
-                            if 'vzdump-qemu-' in volid:
-                                backup_type = 'qemu'
-                            elif 'vzdump-lxc-' in volid:
-                                backup_type = 'lxc'
-                        size = item.get('size', 0)
-                        ctime = item.get('ctime', 0)
-                        out.append({
-                            'volid': item.get('volid', ''),
-                            'storage': storage_id,
-                            'type': backup_type,
-                            'size': size,
-                            'size_human': format_bytes(size),
-                            'timestamp': ctime,
-                            'date': datetime.fromtimestamp(ctime).strftime('%Y-%m-%d %H:%M') if ctime else '',
-                            'notes': item.get('notes', ''),
-                            'protected': item.get('protected', False) not in (False, 0, '0', '', None),
-                        })
-                except Exception:
-                    pass
-                return out
-
-            if candidate_storages:
-                from concurrent.futures import ThreadPoolExecutor
-                # `min(8, N)` — capped so a wildly misconfigured host
-                # with 20 backup storages doesn't spawn 20 threads.
-                # PVE backup scans are IO/network-bound, so the GIL
-                # isn't a factor.
-                workers = min(8, len(candidate_storages))
-                with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='vmbkp') as pool:
-                    for result in pool.map(_scan_storage, candidate_storages):
-                        backups.extend(result)
-        
-        # Sort by timestamp (newest first)
-        backups.sort(key=lambda x: x['timestamp'], reverse=True)
-
-        payload = {
-            'backups': backups,
-            'vmid': vmid,
-            'total': len(backups)
-        }
+        payload = _guest_backups_payload(vmid, _scan_backup_storages(vmid).get(int(vmid), []))
         _vm_cache_put(_vm_backups_cache, vmid, payload)
         return jsonify(payload)
 
@@ -14143,6 +14264,9 @@ def api_vm_apps_delete_one(vmid, app_id):
     try:
         import lxc_apps
         ok = lxc_apps.delete_app(vmid, app_id)
+        if ok:
+            _vm_cache_invalidate(vmid, _vm_app_suggestions_cache)
+            _publish_guest_modal_cache_revision(vmid)
         sidecar = lxc_apps.load_sidecar(vmid) or {'vmid': vmid, 'apps': []}
         return jsonify({**sidecar, 'success': ok, 'app_id': app_id}), 200
     except Exception as e:
@@ -14155,6 +14279,9 @@ def api_vm_apps_delete_all(vmid):
     try:
         import lxc_apps
         ok = lxc_apps.delete_all(vmid)
+        if ok:
+            _vm_cache_invalidate(vmid, _vm_app_suggestions_cache)
+            _publish_guest_modal_cache_revision(vmid)
         sidecar = {'vmid': vmid, 'apps': []}
         return jsonify({**sidecar, 'success': ok}), 200
     except Exception as e:
@@ -14323,33 +14450,28 @@ def api_vm_bulk_update_plan(vmid):
 @require_auth
 def api_vm_apps_suggestions(vmid):
     try:
-        import lxc_apps
-        cached = _vm_cache_get(
-            _vm_app_suggestions_cache, vmid, _VM_APP_SUGGESTIONS_TTL,
-        )
+        cached = _cached_lxc_app_suggestions(vmid)
         if request.method == 'GET' and cached is not None:
             return jsonify(cached)
 
         from flask import g as _flask_g
         internal_warmup = bool(getattr(_flask_g, '_internal_call', False))
-        if request.method == 'GET' and not internal_warmup:
-            return jsonify({
-                'ready': False,
-                'name_suggestion': None,
-                'helper_slug': None,
-                'port_suggestions': [],
-                'web_path_hint': None,
-                'tracking_suggestion': None,
-                'default_ports': [],
-                'logo_url': None,
-                'extras': [],
-                'docker_web_links': [],
-            })
-
-        payload = dict(lxc_apps.get_suggestions(vmid, force=True))
-        payload['ready'] = True
-        _vm_cache_put(_vm_app_suggestions_cache, vmid, payload)
-        return jsonify(payload)
+        if request.method == 'POST' or internal_warmup:
+            payload = _build_lxc_app_suggestions(vmid)
+            if payload is not None:
+                return jsonify(payload)
+        return jsonify({
+            'ready': False,
+            'name_suggestion': None,
+            'helper_slug': None,
+            'port_suggestions': [],
+            'web_path_hint': None,
+            'tracking_suggestion': None,
+            'default_ports': [],
+            'logo_url': None,
+            'extras': [],
+            'docker_web_links': [],
+        })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -14362,7 +14484,7 @@ def api_vm_apps_native_discovery(vmid):
     import lxc_apps
     result = (native_app_discovery.discover(vmid) if request.method == 'POST'
               else native_app_discovery.cached(vmid))
-    suggestions = _vm_cache_get(_vm_app_suggestions_cache, vmid, _VM_APP_SUGGESTIONS_TTL) or {}
+    suggestions = _cached_lxc_app_suggestions(vmid) or {}
     sidecar = lxc_apps.load_sidecar(vmid) or {}
     return jsonify(native_app_discovery.filter_candidates(
         result, suggestions, sidecar.get('apps') or []))
@@ -14405,7 +14527,7 @@ def api_vm_apps_docker_discovery(vmid):
     import lxc_apps
     result = (docker_app_discovery.discover(vmid) if request.method == 'POST'
               else docker_app_discovery.cached(vmid))
-    suggestions = _vm_cache_get(_vm_app_suggestions_cache, vmid, _VM_APP_SUGGESTIONS_TTL) or {}
+    suggestions = _cached_lxc_app_suggestions(vmid) or {}
     sidecar = lxc_apps.load_sidecar(vmid) or {}
     return jsonify(docker_app_discovery.filter_candidates(
         result, suggestions, sidecar.get('apps') or []))
@@ -14445,6 +14567,43 @@ def api_apps_catalog():
     try:
         import lxc_apps
         return jsonify(lxc_apps.get_catalog())
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/apps/icon-themes', methods=['GET'])
+@require_auth
+def api_apps_icon_themes():
+    """Catalog icons that need another version on the dark theme:
+    {icon_url: light_version_url | "invert"}."""
+    try:
+        import lxc_apps
+        return jsonify(lxc_apps.oci_icon_themes())
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/catalog/items', methods=['GET'])
+@require_auth
+def api_catalog_items():
+    """Every item of the Catalog tab: OCI applications and Community Scripts."""
+    try:
+        import catalog_tab
+        return jsonify(catalog_tab.list_items(request.args.get('lang', 'en'), request.args.get('known')))
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/catalog/items/<kind>/<item_id>', methods=['GET'])
+@require_auth
+def api_catalog_item(kind, item_id):
+    """The sheet of one item of the Catalog tab."""
+    try:
+        import catalog_tab
+        detail = catalog_tab.item_detail(kind, item_id, request.args.get('lang', 'en'))
+        if detail is None:
+            return jsonify({'error': 'not found'}), 404
+        return jsonify(detail)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -14525,6 +14684,7 @@ def api_lxc_apps_dockerhub_tag_preview():
 def api_custom_links_list():
     try:
         import custom_links
+        reconcile_link_detachments()
         return jsonify(custom_links.load_all())
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -15197,6 +15357,7 @@ def api_health_thresholds_put():
             effective = ht.save(payload)
         except ht.ThresholdValidationError as e:
             return jsonify({'success': False, 'message': str(e)}), 400
+        vital_signs.refresh_intervals(ht)
         return jsonify({'success': True, 'thresholds': effective})
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)}), 500
@@ -15217,6 +15378,7 @@ def api_health_thresholds_reset():
                 effective = ht.reset_all()
         except ht.ThresholdValidationError as e:
             return jsonify({'success': False, 'message': str(e)}), 400
+        vital_signs.refresh_intervals(ht)
         return jsonify({'success': True, 'thresholds': effective})
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)}), 500
@@ -15289,16 +15451,9 @@ def api_prometheus():
         timestamp = int(datetime.now().timestamp() * 1000)
         node = socket.gethostname()
 
-        # Read from the vital-signs sampler cache to avoid the gevent race
-        # that turns concurrent psutil.cpu_percent(interval=0) calls into 0%.
-        # Falls back to a 100ms sample only if the cache is empty (cold start).
-        try:
-            from health_monitor import health_monitor
-            _hist = health_monitor.state_history.get('cpu_usage') or []
-            cpu_usage = _hist[-1]['value'] if _hist else psutil.cpu_percent(interval=0.1)
-        except Exception:
-            cpu_usage = psutil.cpu_percent(interval=0.1)
-        memory = psutil.virtual_memory()
+        # The vital-signs sampler's readings, shared by the whole Monitor.
+        cpu_usage = vital_signs.cpu()['value']
+        memory, _swap = vital_signs.memory()
         load_avg = os.getloadavg()
         uptime_seconds = time.time() - psutil.boot_time()
         
@@ -15767,10 +15922,7 @@ def api_vms_modal_cache_all():
             if vm_type == 'lxc':
                 import lxc_apps
                 entry['apps'] = lxc_apps.load_sidecar(vmid) or {'vmid': vmid, 'apps': []}
-                entry['suggestions'] = _vm_cache_get(
-                    _vm_app_suggestions_cache, vmid,
-                    _VM_APP_SUGGESTIONS_TTL,
-                )
+                entry['suggestions'] = _cached_lxc_app_suggestions(vmid)
                 entry['schedule'] = _vm_cache_get(_vm_schedule_cache, vmid, _VM_SCHEDULE_TTL)
                 entry['mount_points'] = _vm_conf_cache_get(_vm_mounts_cache, 'mounts', vmid, _VM_MOUNTS_TTL)
             guests.append(entry)
@@ -15780,6 +15932,17 @@ def api_vms_modal_cache_all():
 
 
 # The endpoint returns the complete IP information.
+# Guest settings that hold credentials: left out for read-only access.
+_GUEST_SECRET_KEYS = ('cipassword', 'sshkeys')
+
+
+def _guest_details_for_reader(details):
+    if has_full_access() or not isinstance(details.get('config'), dict):
+        return details
+    config = {key: value for key, value in details['config'].items() if key not in _GUEST_SECRET_KEYS}
+    return dict(details, config=config)
+
+
 @app.route('/api/vms/<int:vmid>', methods=['GET'])
 @require_auth
 def get_vm_config(vmid):
@@ -15787,7 +15950,7 @@ def get_vm_config(vmid):
     try:
         cached = _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL)
         if cached is not None:
-            return jsonify(_lxc_runtime_details(cached))
+            return jsonify(_guest_details_for_reader(_lxc_runtime_details(cached)))
 
         # Taken before reading the .conf, so an edit during the build is seen next time.
         signature = _vm_conf_signature(vmid)
@@ -15827,7 +15990,7 @@ def get_vm_config(vmid):
             response_data['hardware_info'] = hardware_info
 
         _vm_conf_cache_put(_vm_details_cache, 'details', vmid, response_data, signature)
-        return jsonify(_lxc_runtime_details(response_data))
+        return jsonify(_guest_details_for_reader(_lxc_runtime_details(response_data)))
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -16399,8 +16562,11 @@ def api_vm_control_task(vmid, task):
         status = json.loads(result.stdout)
         if not isinstance(status, dict) or status.get('status') not in ('running', 'stopped'):
             return jsonify({'error': 'Invalid control task status'}), 502
-        payload = {'status': status['status'], 'exitstatus': status.get('exitstatus')}
-        if status['status'] == 'stopped' and status.get('exitstatus') == 'OK':
+        exitstatus = status.get('exitstatus')
+        payload = {'status': status['status'], 'exitstatus': exitstatus}
+        # Proxmox considers both OK and WARNINGS: <count> non-error results.
+        warnings = re.fullmatch(r'WARNINGS: ([0-9]+)', exitstatus) if isinstance(exitstatus, str) else None
+        if status['status'] == 'stopped' and (exitstatus == 'OK' or warnings):
             current = subprocess.run(['pvesh', 'get', f'/nodes/{node}/{vm_type}/{vmid}/status/current',
                                       '--output-format', 'json'],
                                      capture_output=True, text=True, timeout=5)
@@ -16410,6 +16576,8 @@ def api_vm_control_task(vmid, task):
             if not isinstance(guest, dict) or guest.get('status') not in ('running', 'stopped'):
                 return jsonify({'error': 'Invalid guest status'}), 502
             payload['guest_status'] = guest['status']
+            if warnings:
+                payload['warning_count'] = int(warnings.group(1))
             _pvesh_cache['cluster_resources_vm_time'] = 0
             _vm_cache_invalidate(vmid)
         return jsonify(payload)
@@ -16495,8 +16663,10 @@ def execute_script():
         script_path = os.path.join(BASE_SCRIPTS_DIR, script_relative_path)
 
 
-        script_path = os.path.abspath(script_path)
-        if not script_path.startswith(BASE_SCRIPTS_DIR):
+        # Inside the scripts folder only: a sibling such as `scripts-other`
+        # shares the prefix, and a symlink could point anywhere.
+        script_path = os.path.realpath(script_path)
+        if os.path.commonpath([script_path, os.path.realpath(BASE_SCRIPTS_DIR)]) != os.path.realpath(BASE_SCRIPTS_DIR):
             return jsonify({'error': 'Invalid script path'}), 403
 
         
@@ -18567,7 +18737,7 @@ def api_pbs_encryption_import():
 
 
 @app.route('/api/host-backups/pbs-encryption/download-keyfile', methods=['GET'])
-@require_auth
+@require_admin_or_ticket
 def api_pbs_encryption_download_keyfile():
     """Send the installed PBS keyfile as a downloadable attachment.
     This is how the operator gets an offsite copy without exposing
@@ -21502,7 +21672,7 @@ def api_host_backups_remote_archive_export_status(task_id):
 
 
 @app.route('/api/host-backups/remote-archives/export/<task_id>/download', methods=['GET'])
-@require_auth_or_ticket
+@require_admin_or_ticket
 def api_host_backups_remote_archive_export_download(task_id):
     """Stream the packed export to the browser. Same auth + send_file
     pattern as the local archive download. Cleans up the tarball after
@@ -22302,7 +22472,7 @@ def api_host_backups_archive_prepare_restore(archive_id):
 
 
 @app.route('/api/host-backups/archives/<path:archive_id>/download', methods=['GET'])
-@require_auth_or_ticket
+@require_admin_or_ticket
 def api_host_backups_archive_download(archive_id):
     """Stream the .tar.zst archive back to the operator with a sane
     Content-Disposition. send_file handles range requests + streaming
@@ -23170,6 +23340,11 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
                         and app.get('helper_slug') != 'docker']
             if eligible:
                 filtered_targets.extend(eligible)
+            elif any(other != 'apps' for other in targets):
+                # "apps" stands for every application with an update method.
+                # With none, the other targets are the whole run; only an
+                # application chosen by name reports its missing method.
+                continue
             else:
                 deferred_targets.append(value)
                 reasons.append('no application update method has been selected or is available')
@@ -23692,9 +23867,17 @@ if __name__ == '__main__':
     try:
         metrics_thread = threading.Thread(target=_node_metrics_prewarmer_loop, daemon=True, name='node-metrics-prewarmer')
         metrics_thread.start()
-        print("[ProxMenux] Node-metrics prewarmer started (day range, 90s interval)")
+        print("[ProxMenux] Node-metrics prewarmer started (day range, 90s interval while the dashboard is in use)")
     except Exception as e:
         print(f"[ProxMenux] Node-metrics prewarmer failed to start: {e}")
+
+    # The Catalog tab opens with its list already prepared.
+    try:
+        import catalog_tab
+        if hasattr(catalog_tab, 'warm'):
+            threading.Thread(target=catalog_tab.warm, daemon=True, name='catalog-prewarm').start()
+    except Exception as e:
+        print(f"[ProxMenux] Catalog prewarm failed to start: {e}")
 
     # Linked Monitors for the header node selector, renewed every 5 minutes.
     try:
@@ -23742,6 +23925,15 @@ if __name__ == '__main__':
             scheduler_thread.start()
     except Exception as e:
         print(f"[ProxMenux] LXC update scheduler failed to start: {e}")
+
+    # App registrations travel with their container: a copy inside it and one
+    # in the cluster, checked every few minutes (lxc_apps.reconcile_copies).
+    try:
+        if pve_host:
+            import lxc_apps
+            lxc_apps.start_copy_reconciler()
+    except Exception as e:
+        print(f"[ProxMenux] App registration copies failed to start: {e}")
 
     # Check for SSL configuration
     ssl_ctx = None

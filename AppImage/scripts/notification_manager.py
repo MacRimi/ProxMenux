@@ -43,6 +43,7 @@ from notification_templates import (
     render_template, format_with_ai, format_with_ai_full, enrich_with_emojis, TEMPLATES,
     EVENT_GROUPS, CATEGORY_EMOJI, EVENT_EMOJI, get_event_types_by_group,
     get_default_enabled_events, runtime_message, format_backup_diagnostics_with_ai,
+    health_linked_event,
 )
 from notification_events import (
     JournalWatcher, TaskWatcher, PollingCollector, NotificationEvent,
@@ -62,7 +63,7 @@ except ImportError:
 DB_PATH = Path('/usr/local/share/proxmenux/health_monitor.db')
 SETTINGS_PREFIX = 'notification.'
 ENCRYPTION_KEY_FILE = Path('/usr/local/share/proxmenux/.notification_key')
-RUNTIME_NOTIFICATION_LANGUAGES = ('en', 'de', 'es', 'fr', 'it', 'pt', 'sk', 'sv')
+RUNTIME_NOTIFICATION_LANGUAGES = ('en', 'de', 'es', 'fr', 'it', 'pt', 'sk', 'sv', 'ru')
 ALLOWED_AI_LANGUAGES = (
     'en', 'sk', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'sv', 'no',
     'ja', 'zh', 'ko', 'pl', 'nl', 'tr', 'ar',
@@ -768,34 +769,45 @@ class BurstAggregator:
     
     @staticmethod
     def _summarize_event(event: NotificationEvent) -> str:
-        """Extract a concise one-line summary from an event's data."""
+        """Extract a concise one-line summary from an event's data.
+
+        The summary names what the event is about. The burst title already
+        names the kind of event, so the line never repeats its internal type.
+        """
         d = event.data
         etype = event.event_type
-        
+
         # Service failures: show service name
         if etype in ('service_fail', 'service_fail_batch'):
             return d.get('service_name', d.get('display_name', etype))
-        
-        # System problems: first 120 chars of reason
-        if 'reason' in d:
-            reason = d['reason'].split('\n')[0][:120]
-            return reason
-        
+
+        # OCI operations: the application and its container
+        app_name = str(d.get('app_name') or '').strip()
+        vmid = str(d.get('vmid') or '').strip()
+        if app_name:
+            return f"{app_name} (CT {vmid})" if vmid and app_name != f'CT {vmid}' else app_name
+
+        # System problems and jobs: the meaningful lines of the reason,
+        # without headings such as "VM/CT:" whose values follow on the
+        # next lines. An empty reason falls through to the fields below.
+        lines = [line.strip() for line in str(d.get('reason') or '').splitlines()]
+        lines = [line for line in lines if line and not line.endswith(':')]
+        if lines:
+            return ' · '.join(lines[:3])[:120]
+
         # Auth / IP: show username or IP
-        if 'username' in d:
-            return f"{etype}: {d['username']}"
-        if 'ip' in d:
-            return f"{etype}: {d['ip']}"
-        
+        if d.get('username'):
+            return str(d['username'])
+        if d.get('ip'):
+            return str(d['ip'])
+
         # VM/CT events: show vmid + name
-        if 'vmid' in d:
+        if vmid:
             name = d.get('vmname', '')
-            return f"{etype}: {name} ({d['vmid']})" if name else f"{etype}: {d['vmid']}"
-        
-        # Fallback: event type + entity_id
-        if event.entity_id:
-            return f"{etype}: {event.entity_id}"
-        return etype
+            return f"{name} ({vmid})" if name else vmid
+
+        # Fallback: entity_id
+        return event.entity_id or ''
 
 
 # ─── AI rewrite timeout ────────────────────────────────────────────
@@ -805,6 +817,18 @@ class BurstAggregator:
 # on the rewrite at AI_REWRITE_TIMEOUT_SECONDS and ship the non-AI version.
 # Audit Tier 3.2 #2.
 AI_REWRITE_TIMEOUT_SECONDS = 25
+# A model on the user's own hardware (Ollama, or an OpenAI-compatible server
+# at their own address) is much slower than a cloud API. A notification that
+# arrives a little later but translated is worth more than one in English.
+LOCAL_AI_REWRITE_TIMEOUT_SECONDS = 60
+
+
+def _ai_rewrite_timeout(ai_config):
+    provider = str((ai_config or {}).get('ai_provider') or '')
+    base_url = str((ai_config or {}).get('ai_openai_base_url') or '').strip()
+    if provider == 'ollama' or (provider == 'openai' and base_url and 'api.openai.com' not in base_url):
+        return LOCAL_AI_REWRITE_TIMEOUT_SECONDS
+    return AI_REWRITE_TIMEOUT_SECONDS
 
 # A small dedicated pool so an in-flight AI call never starves the dispatch
 # thread itself. One worker is enough — events serialize through the dispatch
@@ -814,7 +838,7 @@ _ai_rewrite_pool = concurrent.futures.ThreadPoolExecutor(
 )
 
 
-def _format_with_ai_bounded(format_fn, *args, timeout=AI_REWRITE_TIMEOUT_SECONDS, **kwargs):
+def _format_with_ai_bounded(format_fn, *args, timeout=None, **kwargs):
     """Run an AI rewrite with a hard wall-clock timeout.
 
     Returns the rewriter's result on success, or `None` on timeout / exception.
@@ -822,6 +846,10 @@ def _format_with_ai_bounded(format_fn, *args, timeout=AI_REWRITE_TIMEOUT_SECONDS
     is not cancelled — Python can't cancel an in-flight HTTP call cleanly —
     but its result is discarded and the dispatch thread proceeds.
     """
+    if timeout is None:
+        # Both rewriters take the AI configuration as their fourth argument.
+        ai_config = args[3] if len(args) > 3 and isinstance(args[3], dict) else {}
+        timeout = _ai_rewrite_timeout(ai_config)
     future = _ai_rewrite_pool.submit(format_fn, *args, **kwargs)
     try:
         return future.result(timeout=timeout)
@@ -1033,6 +1061,17 @@ class NotificationManager:
             'ai_allow_suggestions': self._config.get('ai_allow_suggestions', 'false'),
         }
     
+    def _telegram_category_topics(self) -> Dict[str, str]:
+        """Return configured per-category Telegram topic IDs ({group: topic_id})."""
+        topics: Dict[str, str] = {}
+        for group_key in EVENT_GROUPS:
+            if group_key == 'other':
+                continue
+            val = str(self._config.get(f'telegram.topic_id.{group_key}', '') or '').strip()
+            if val:
+                topics[group_key] = val
+        return topics
+
     def _rebuild_channels(self):
         """Rebuild channel instances from current config.
 
@@ -1050,10 +1089,14 @@ class NotificationManager:
                 continue
 
             # Gather config keys for this channel
-            ch_config = {}
+            ch_config: Dict[str, Any] = {}
             for config_key in CHANNEL_TYPES[ch_type]['config_keys']:
                 full_key = f'{ch_type}.{config_key}'
                 ch_config[config_key] = self._config.get(full_key, '')
+            ch_config['rich_format'] = self._config.get(f'{ch_type}.rich_format', 'true')
+            ch_config['rich_cards'] = self._config.get(f'{ch_type}.rich_cards', 'false')
+            if ch_type == 'telegram':
+                ch_config['category_topics'] = self._telegram_category_topics()
 
             channel = create_channel(ch_type, ch_config)
             if channel:
@@ -1279,6 +1322,10 @@ class NotificationManager:
     
     def _dispatch_event(self, event: NotificationEvent):
         """Shared dispatch pipeline: cooldown -> rate limit -> render -> send."""
+        # Every route, including the direct shutdown/reboot notice, stops here
+        # when the user has turned notifications off.
+        if not self._enabled:
+            return
         # Event sources may supply the local kernel hostname themselves.
         # Normalize it here so every delivery path honours the configured
         # notification display name, including newly added event producers.
@@ -1308,10 +1355,21 @@ class NotificationManager:
 
         # Check storage exclusions for storage-related events.
         # If the storage is excluded from notifications, suppress the event entirely.
+        # A remote mount of an excluded storage is silenced the same way, and
+        # so is the recovery of any of these alerts.
         _STORAGE_EVENTS = {'storage_unavailable', 'storage_low_space', 'storage_warning', 'storage_error',
-                           'pve_storage_full'}
-        if event.event_type in _STORAGE_EVENTS:
+                           'pve_storage_full', 'mount_stale', 'mount_readonly'}
+        alert_type = (event.data.get('alert_event_type') if event.event_type == 'error_resolved'
+                      else event.event_type)
+        if alert_type in _STORAGE_EVENTS:
             storage_name = event.data.get('storage_name') or event.data.get('name')
+            if not storage_name and event.data.get('mount_target'):
+                try:
+                    import mount_monitor
+                    storage_name = mount_monitor.storage_for_mount(
+                        event.data.get('mount_target', ''), event.data.get('mount_source', ''))
+                except Exception:
+                    storage_name = None
             if storage_name:
                 try:
                     from health_persistence import health_persistence
@@ -1358,6 +1416,70 @@ class NotificationManager:
                 event.fingerprint, claim_token, delivered=delivered,
             )
     
+    def _filter_event(self, event_type: str, data: Optional[Dict] = None) -> tuple:
+        """The event type and category whose switches decide a delivery.
+
+        A hidden burst summary stands for its originating event. A type with
+        no template (scripts, API) uses the visible ``custom`` switch.
+        """
+        template = TEMPLATES.get(event_type)
+        if template is None or event_type == 'other':
+            return 'custom', TEMPLATES['custom']['group']
+        if template.get('hidden', False):
+            source_event_type = str((data or {}).get('event_type', '') or '')
+            if source_event_type in TEMPLATES:
+                return source_event_type, TEMPLATES[source_event_type].get('group', 'other')
+        return event_type, template.get('group', 'other')
+
+    def _channel_allows(self, ch_name: str, event_type: str,
+                        data: Optional[Dict] = None, group: Optional[str] = None) -> bool:
+        """Whether this channel's category and event switches accept the event.
+
+        A recovery reaches only the channels that accept the original alert.
+        """
+        filter_event_type, event_group = self._filter_event(event_type, data)
+        for category in {event_group, group or event_group}:
+            if self._config.get(f'{ch_name}.events.{category}', 'true') == 'false':
+                return False
+        default = 'true' if TEMPLATES.get(filter_event_type, {}).get('default_enabled', True) else 'false'
+        if self._config.get(f'{ch_name}.event.{filter_event_type}', default) == 'false':
+            return False
+        alert_event_type = str((data or {}).get('alert_event_type', '') or '')
+        if event_type == 'error_resolved' and alert_event_type in TEMPLATES and alert_event_type != event_type:
+            return self._channel_allows(ch_name, alert_event_type)
+        return True
+
+    def _health_degraded_for_channel(self, ch_name: str, data: Dict):
+        """The categories of a health degradation that this channel accepts.
+
+        Returns False when none remain, None when all of them do, and the
+        title, body and severity rendered for the remaining ones otherwise.
+        """
+        payload = data.get('health_degraded')
+        categories = payload.get('categories') if isinstance(payload, dict) else None
+        if not isinstance(categories, list) or not categories:
+            return None
+        kept = []
+        for item in categories:
+            if not isinstance(item, dict):
+                continue
+            linked = health_linked_event(str(item.get('cat_key') or item.get('key') or ''),
+                                         str(item.get('reason') or ''))
+            if not linked or self._channel_allows(ch_name, linked):
+                kept.append(item)
+        if not kept:
+            return False
+        if len(kept) == len(categories):
+            return None
+        rank = {'INFO': 0, 'WARNING': 1, 'CRITICAL': 2}
+        severity = max((str(item.get('status') or 'WARNING') for item in kept),
+                       key=lambda value: rank.get(value, 1))
+        narrowed = dict(data, health_degraded=dict(payload, categories=kept), severity=severity)
+        narrowed.pop('title', None)
+        rendered = render_template('health_degraded', narrowed,
+                                   language=data.get('_notification_language') or self._notification_language())
+        return rendered['title'], rendered['body'], severity
+
     def _dispatch_to_channels(self, title: str, body: str, severity: str,
                                event_type: str, data: Dict, source: str) -> bool:
         """Send notification through configured channels, respecting per-channel filters.
@@ -1378,20 +1500,8 @@ class NotificationManager:
         with self._lock:
             channels = dict(self._channels)
         
-        template = TEMPLATES.get(event_type, {})
-        # Hidden burst templates represent their originating event; they must
-        # inherit both its category and its per-event toggle. Otherwise turning
-        # off an individual alert suppresses the first message but the hidden
-        # "+N more" summary still arrives later.
-        filter_event_type = event_type
-        if template.get('hidden', False):
-            source_event_type = str(data.get('event_type', '') or '')
-            if source_event_type in TEMPLATES:
-                filter_event_type = source_event_type
-        filter_template = TEMPLATES.get(filter_event_type, template)
-        event_group = filter_template.get('group', template.get('group', 'other'))
-        default_event_enabled = 'true' if filter_template.get('default_enabled', True) else 'false'
-        
+        _, event_group = self._filter_event(event_type, data)
+
         # Build AI config once (shared across channels, detail_level varies)
         ai_config = self._build_ai_config()
         
@@ -1404,18 +1514,18 @@ class NotificationManager:
         if event_type in ('backup_complete', 'backup_fail'):
             buffer_title, _ = enrich_with_emojis(event_type, title, '', data)
         
+        base_title, base_body, base_severity = title, body, severity
         for ch_name, channel in channels.items():
-            # ── Per-channel category check ──
-            # Default: category enabled (true) unless explicitly disabled.
-            ch_group_key = f'{ch_name}.events.{event_group}'
-            if self._config.get(ch_group_key, 'true') == 'false':
-                continue  # Channel has this category disabled
-
-            # ── Per-channel event check ──
-            # Default: from template default_enabled, unless explicitly set.
-            ch_event_key = f'{ch_name}.event.{filter_event_type}'
-            if self._config.get(ch_event_key, default_event_enabled) == 'false':
-                continue  # Channel has this specific event disabled
+            title, body, severity = base_title, base_body, base_severity
+            if not self._channel_allows(ch_name, event_type, data):
+                continue
+            if event_type == 'health_degraded':
+                narrowed = self._health_degraded_for_channel(ch_name, data)
+                if narrowed is False:
+                    continue
+                if narrowed:
+                    title, body, severity = narrowed
+            channel_buffer_title = buffer_title if title == base_title else title
 
             # ── Per-channel quiet hours ──
             # The user marks a window (e.g. 22:00 → 06:00) during which only
@@ -1432,7 +1542,7 @@ class NotificationManager:
             # delivered after Quiet Hours + Daily Digest were merged.
             if severity != 'CRITICAL' and self._in_quiet_hours(ch_name):
                 self._buffer_quiet_event(ch_name, event_type, event_group,
-                                          severity, buffer_title, body)
+                                          severity, channel_buffer_title, body)
                 continue
 
             # ── Per-channel daily digest ──
@@ -1445,7 +1555,7 @@ class NotificationManager:
             # excluded from the digest by `_DIGEST_EXEMPT_EVENTS`.
             if self._should_buffer_for_digest(ch_name, severity, event_type):
                 self._buffer_digest_event(ch_name, event_type, event_group,
-                                          severity, buffer_title, body)
+                                          severity, channel_buffer_title, body)
                 continue
             
             try:
@@ -1460,6 +1570,8 @@ class NotificationManager:
                 # Rich format (emojis) is a user preference per channel
                 rich_key = f'{ch_name}.rich_format'
                 use_rich_format = self._config.get(rich_key, 'false') == 'true'
+                rich_cards_key = f'{ch_name}.rich_cards'
+                use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
                 
                 # ── Per-channel AI enhancement ──
                 # Apply AI with channel-specific detail level and emoji setting
@@ -1529,7 +1641,11 @@ class NotificationManager:
                         event_type, ch_title, ch_body, data
                     )
                 
-                result = channel.send(ch_title, ch_body, severity, data)
+                ch_data = dict(data) if data else {}
+                ch_data['_topic_group'] = event_group
+                ch_data['_use_rich_format'] = use_rich_format
+                ch_data['_use_rich_cards'] = use_rich_cards
+                result = channel.send(ch_title, ch_body, severity, ch_data)
                 self._record_history(
                     event_type, ch_name, ch_title, ch_body, severity,
                     result.get('success', False),
@@ -1798,6 +1914,8 @@ class NotificationManager:
             self._stats['total_errors'] += 1
             return
 
+        rows = self._drop_unwanted_rows('digest_pending', ch_name, rows)
+
         # Mark `last_at` even if there's nothing to send — otherwise an
         # empty buffer keeps re-triggering the 5-minute window for hours.
         self._save_setting(f'{ch_name}.digest_last_at', now.isoformat())
@@ -1817,11 +1935,16 @@ class NotificationManager:
 
         summary_body = self._compose_digest_body(rows, use_icons=rich_format)
 
+        rich_cards_key = f'{ch_name}.rich_cards'
+        use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+
         result: dict = {'success': False, 'error': ''}
         try:
             result = channel.send(summary_title, summary_body, severity='INFO',
-                                  data={'_digest': True, '_count': len(rows),
-                                        '_notification_language': language}) or result
+                                  data={'_digest': True, '_count': len(rows), '_rows': rows,
+                                        '_notification_language': language,
+                                        '_use_rich_format': rich_format,
+                                        '_use_rich_cards': use_rich_cards}) or result
         except Exception as e:
             print(f"[NotificationManager] digest send failed for "
                   f"{ch_name}: {e}")
@@ -1858,6 +1981,25 @@ class NotificationManager:
         except Exception as e:
             print(f"[NotificationManager] digest cleanup failed for "
                   f"{ch_name}: {e}")
+
+    def _drop_unwanted_rows(self, table: str, ch_name: str, rows: list) -> list:
+        """Buffered rows whose category or event this channel has turned off
+        since they were stored are deleted instead of sent."""
+        kept = [row for row in rows if self._channel_allows(ch_name, row[1], group=row[2])]
+        dropped = [row[0] for row in rows if row not in kept]
+        if dropped:
+            try:
+                conn = sqlite3.connect(str(DB_PATH), timeout=10)
+                conn.execute('PRAGMA journal_mode=WAL')
+                conn.execute(
+                    f'DELETE FROM {table} WHERE id IN ({",".join("?" * len(dropped))})',
+                    dropped,
+                )
+                conn.commit()
+                conn.close()
+            except Exception as e:
+                print(f"[NotificationManager] {table} cleanup failed for {ch_name}: {e}")
+        return kept
 
     def _compose_digest_body(self, rows: list, use_icons: bool = False,
                              quiet_release: bool = False) -> str:
@@ -2035,6 +2177,7 @@ class NotificationManager:
             print(f"[NotificationManager] quiet read failed for {ch_name}: {e}")
             return
 
+        rows = self._drop_unwanted_rows('quiet_pending', ch_name, rows)
         if not rows:
             return
 
@@ -2048,14 +2191,19 @@ class NotificationManager:
                             for row in rows)
         summary_body = self._compose_digest_body(rows, use_icons=use_icons, quiet_release=quiet_details)
 
+        rich_cards_key = f'{ch_name}.rich_cards'
+        use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+
         result: dict = {'success': False, 'error': ''}
         try:
             result = channel.send(
                 summary_title, summary_body, severity='INFO',
-                data={'_quiet_hours_summary': True, '_count': len(rows),
+                data={'_quiet_hours_summary': True, '_count': len(rows), '_rows': rows,
                       '_restore_summary': any(row[1] == 'system_restore_completed' for row in rows),
                       '_backup_summary': any(row[1] in ('backup_complete', 'backup_fail') for row in rows),
-                      '_notification_language': language},
+                      '_notification_language': language,
+                      '_use_rich_format': use_icons,
+                      '_use_rich_cards': use_rich_cards},
             ) or result
         except Exception as e:
             print(f"[NotificationManager] quiet send failed for "
@@ -2477,7 +2625,11 @@ class NotificationManager:
             entity_id: Entity identifier
         """
         from notification_events import NotificationEvent
-        
+
+        if not self._enabled:
+            return {'success': False, 'event_type': event_type, 'skipped': True,
+                    'error': 'Notifications are disabled'}
+
         event = NotificationEvent(
             event_type=event_type,
             severity=severity,
@@ -2527,9 +2679,17 @@ class NotificationManager:
                 'channels_sent': [],
             }
         
-        # Check if this event type is enabled (unless explicitly skipped)
-        # 'custom' and 'other' events always send (used for manual/script notifications)
-        if not skip_toggle_check and event_type not in ('custom', 'other'):
+        if not self._enabled:
+            return {
+                'success': False,
+                'error': 'Notifications are disabled',
+                'channels_sent': [],
+                'skipped': True,
+            }
+
+        # Scripts and the API obey the same per-channel switches as events;
+        # a type without a template uses the "Script and API notifications" one.
+        if not skip_toggle_check:
             if not self.is_event_enabled(event_type):
                 return {
                     'success': False,
@@ -2562,6 +2722,7 @@ class NotificationManager:
                 runtime_data['_backup_analysis'] = rendered['backup_analysis']
 
         data = runtime_data
+        _, event_group = self._filter_event(event_type, data)
         
         # AI config for enhancement
         ai_config = self._build_ai_config()
@@ -2574,6 +2735,8 @@ class NotificationManager:
             channels = dict(self._channels)
         
         for ch_name, channel in channels.items():
+            if not skip_toggle_check and not self._channel_allows(ch_name, event_type, data):
+                continue
             try:
                 # Apply AI enhancement per channel with its detail level and emoji setting
                 detail_level_key = f'{ch_name}.ai_detail_level'
@@ -2603,7 +2766,13 @@ class NotificationManager:
                     ch_title = ai_result.get('title', title)
                     ch_message = ai_result.get('body', message)
                 
-                result = channel.send(ch_title, ch_message, severity, data)
+                rich_cards_key = f'{ch_name}.rich_cards'
+                use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+                ch_data = dict(data) if data else {}
+                ch_data['_topic_group'] = event_group
+                ch_data['_use_rich_format'] = use_rich_format
+                ch_data['_use_rich_cards'] = use_rich_cards
+                result = channel.send(ch_title, ch_message, severity, ch_data)
                 results[ch_name] = result
                 
                 self._record_history(
@@ -2677,9 +2846,13 @@ class NotificationManager:
             targets = {channel_name: self._channels[channel_name]}
         else:
             # Try to create channel from config even if not enabled
-            ch_config = {}
+            ch_config: Dict[str, Any] = {}
             for config_key in CHANNEL_TYPES.get(channel_name, {}).get('config_keys', []):
                 ch_config[config_key] = self._config.get(f'{channel_name}.{config_key}', '')
+            ch_config['rich_format'] = self._config.get(f'{channel_name}.rich_format', 'true')
+            ch_config['rich_cards'] = self._config.get(f'{channel_name}.rich_cards', 'false')
+            if channel_name == 'telegram':
+                ch_config['category_topics'] = self._telegram_category_topics()
             
             channel = create_channel(channel_name, ch_config)
             if channel:
@@ -2730,11 +2903,16 @@ class NotificationManager:
                 enhanced_title = ai_result.get('title', base_title)
                 enhanced_message = ai_result.get('body', base_message)
                 
+                rich_cards_key = f'{ch_name}.rich_cards'
+                use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+                
                 # Send message
                 send_result = channel.send(
                     enhanced_title, enhanced_message, 'INFO',
                     data={'_notification_language': self._notification_language(),
-                          '_event_type': 'test', '_group': 'other'},
+                          '_event_type': 'test', '_group': 'other',
+                          '_use_rich_format': use_rich_format,
+                          '_use_rich_cards': use_rich_cards},
                 )
                 success = send_result.get('success', False)
                 error = send_result.get('error', '')
@@ -2847,10 +3025,6 @@ class NotificationManager:
         if not self._config:
             self._load_config()
         
-        # Get template info for default state
-        tmpl = TEMPLATES.get(event_type, {})
-        default_enabled = 'true' if tmpl.get('default_enabled', True) else 'false'
-        event_group = tmpl.get('group', 'other')
         
         # Check each configured channel. The list MUST come from CHANNEL_TYPES
         # (the canonical registry of channel implementations) — a hardcoded
@@ -2869,20 +3043,7 @@ class NotificationManager:
         if not active_channels:
             return False
         
-        # Check if ANY active channel has this event enabled
-        for ch_name in active_channels:
-            # First check category toggle for this channel
-            ch_group_key = f'{ch_name}.events.{event_group}'
-            if self._config.get(ch_group_key, 'true') == 'false':
-                continue  # Category disabled for this channel
-            
-            # Then check event-specific toggle
-            ch_event_key = f'{ch_name}.event.{event_type}'
-            if self._config.get(ch_event_key, default_enabled) == 'true':
-                return True  # At least one channel has it enabled
-        
-        # All active channels have this event disabled
-        return False
+        return any(self._channel_allows(ch_name, event_type) for ch_name in active_channels)
     
     def list_channels(self) -> Dict[str, Any]:
         """List all channel types with their configuration status."""
@@ -2989,6 +3150,7 @@ class NotificationManager:
             ch_cfg: Dict[str, Any] = {
                 'enabled': self._config.get(f'{ch_type}.enabled', 'false') == 'true',
                 'rich_format': self._config.get(f'{ch_type}.rich_format', 'false') == 'true',
+                'rich_cards': self._config.get(f'{ch_type}.rich_cards', 'false') == 'true',
                 # Quiet Hours + Daily Digest live in the same per-channel
                 # namespace but weren't being projected back to the UI —
                 # the toggles round-tripped through POST but the GET only
@@ -3020,7 +3182,7 @@ class NotificationManager:
         # Defaults: categories default to true, events default to template default_enabled.
         channel_overrides = {}
         for ch_type in CHANNEL_TYPES:
-            ch_overrides = {'categories': {}, 'events': {}}
+            ch_overrides: Dict[str, Any] = {'categories': {}, 'events': {}}
             for group_key in EVENT_GROUPS:
                 saved = self._config.get(f'{ch_type}.events.{group_key}')
                 ch_overrides['categories'][group_key] = (saved or 'true') == 'true'
@@ -3028,6 +3190,12 @@ class NotificationManager:
                 default = 'true' if tmpl.get('default_enabled', True) else 'false'
                 saved = self._config.get(f'{ch_type}.event.{event_type_key}')
                 ch_overrides['events'][event_type_key] = (saved or default) == 'true'
+            if ch_type == 'telegram':
+                ch_overrides['topics'] = {
+                    group_key: self._config.get(f'telegram.topic_id.{group_key}', '')
+                    for group_key in EVENT_GROUPS
+                    if group_key != 'other'
+                }
             channel_overrides[ch_type] = ch_overrides
         
         # Build AI detail levels per channel
@@ -3132,8 +3300,9 @@ class NotificationManager:
     
     def save_settings(self, settings: Dict[str, str]) -> Dict[str, Any]:
         """Save multiple notification settings at once."""
+        previous_config = dict(self._config)
+        conn = None
         try:
-            previous_config = dict(self._config)
             conn = sqlite3.connect(str(DB_PATH), timeout=10)
             conn.execute('PRAGMA journal_mode=WAL')
             conn.execute('PRAGMA busy_timeout=5000')
@@ -3198,6 +3367,18 @@ class NotificationManager:
                         raise ValueError(
                             f"Invalid notification_language: must be one of {RUNTIME_NOTIFICATION_LANGUAGES}"
                         )
+
+                # Validate Telegram topic IDs (default and per-category):
+                # empty string clears the topic; otherwise require a positive integer.
+                if short_key == 'telegram.topic_id' or short_key.startswith('telegram.topic_id.'):
+                    if short_key.startswith('telegram.topic_id.'):
+                        topic_group = short_key[len('telegram.topic_id.'):]
+                        if topic_group not in EVENT_GROUPS or topic_group == 'other':
+                            raise ValueError(f"Invalid Telegram topic category: {topic_group}")
+                    raw_topic = str(value).strip() if value is not None else ''
+                    if raw_topic and (not raw_topic.isdigit() or int(raw_topic) <= 0):
+                        raise ValueError("Invalid Telegram topic ID: must be a positive integer")
+                    value = raw_topic
 
                 # Encrypt sensitive values before storing. Skip if the value is
                 # already in either encrypted form — `encrypt_sensitive_value`
@@ -3300,6 +3481,13 @@ class NotificationManager:
                 result['pve_webhook'] = pve_webhook_result
             return result
         except Exception as e:
+            self._config = previous_config
+            if conn is not None:
+                try:
+                    conn.rollback()
+                    conn.close()
+                except Exception:
+                    pass
             return {'success': False, 'error': str(e)}
 
 

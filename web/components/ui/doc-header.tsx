@@ -5,8 +5,8 @@ import { ScriptViewer } from "./script-viewer"
 import { cn } from "@/lib/utils"
 
 interface DocHeaderProps {
-  title: string
-  description?: string
+  title: React.ReactNode
+  description?: React.ReactNode
   section?: string
   estimatedMinutes?: number
   scriptPath?: string

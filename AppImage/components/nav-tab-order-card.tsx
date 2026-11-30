@@ -9,6 +9,7 @@ import {
   DatabaseBackup,
   GripVertical,
   Grid3x3,
+  Rocket,
   LayoutDashboard,
   Layers,
   RotateCcw,
@@ -17,6 +18,7 @@ import {
   Terminal,
 } from "lucide-react"
 import { useT } from "../lib/i18n/provider"
+import { MenuxMark } from "./menux-mark"
 import {
   DEFAULT_TAB_ORDER,
   useTabOrder,
@@ -39,6 +41,7 @@ type TabMeta = {
 const META: Record<TabId, TabMeta> = {
   overview: { id: "overview", Icon: LayoutDashboard, labelKey: "navigation.overview",        hasDropdown: false },
   apps:     { id: "apps",     Icon: Grid3x3,         labelKey: "navigation.apps",            hasDropdown: false },
+  catalog:  { id: "catalog",  Icon: Rocket,          labelKey: "navigation.catalog",         hasDropdown: false },
   vms:      { id: "vms",      Icon: Boxes,           labelKey: "navigation.virtualMachines", hasDropdown: false },
   node:     { id: "node",     Icon: Server,          labelKey: "navigation.node",            hasDropdown: true  },
   backup:   { id: "backup",   Icon: DatabaseBackup,  labelKey: "navigation.backup",          hasDropdown: false },
@@ -236,7 +239,7 @@ function SortableList({
             id={id}
             idx={idx}
             meta={meta}
-            label={t(meta.labelKey)}
+            label={meta.id === "catalog" ? <MenuxMark /> : t(meta.labelKey)}
             editable={editable}
             isDragging={!!isDragging}
             hoverIdx={hoverIdx}
@@ -266,7 +269,7 @@ function SortableRow({
   id: TabId
   idx: number
   meta: TabMeta
-  label: string
+  label: React.ReactNode
   editable: boolean
   isDragging: boolean
   hoverIdx: number | null
@@ -362,7 +365,7 @@ function SortableRow({
         />
         <RowIcon className="h-4 w-4 flex-shrink-0 text-blue-500" />
         <div className="flex-1 min-w-0 flex items-center gap-2">
-          <span className="text-sm font-medium text-foreground">{label}</span>
+          <span className="inline-flex items-center text-sm font-medium text-foreground">{label}</span>
           {meta.hasDropdown && (
             <ChevronDown className="h-3 w-3 text-muted-foreground/70" />
           )}

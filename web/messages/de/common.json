@@ -33,7 +33,8 @@
     "fr": "Français",
     "it": "Italiano",
     "pt": "Português",
-    "sv": "Svenska"
+    "sv": "Svenska",
+    "ru": "Русский"
   },
   "resources": {
     "documentation": {
@@ -65,12 +66,14 @@
       "dashboard": "Dashboard",
       "dashboardSystemOverview": "Registerkarte Systemübersicht",
       "dashboardApps": "Registerkarte Apps",
+      "dashboardCatalog": "Registerkarte Menux",
       "dashboardStorage": "Registerkarte Speicher",
       "dashboardNetwork": "Registerkarte Netzwerk",
       "dashboardVmsLxcs": "Registerkarte VMs und LXCs",
       "dashboardVmsLxcsApp": "App",
       "dashboardVmsLxcsUpdates": "Aktualisierungen",
       "dashboardHardware": "Registerkarte Hardware",
+      "dashboardBackup": "Registerkarte Backup",
       "dashboardSystemLogs": "Registerkarte Systemprotokolle",
       "dashboardTerminal": "Registerkarte Terminal",
       "dashboardSecurity": "Registerkarte Sicherheit",
@@ -95,6 +98,7 @@
       "ociHardware": "Geräte und Beschleunigung",
       "ociStacks": "Anwendungen mit mehreren Containern",
       "ociContributeApp": "Eine App installieren und zum Katalog beitragen",
+      "ociMigrateLxc": "Einen LXC-Dienst umziehen",
       "ociLifecycle": "Installieren, aktualisieren und ändern",
       "ociMonitor": "In ProxMenux Monitor",
       "proxmenuxScripts": "ProxMenux Scripts",
@@ -121,13 +125,14 @@
       "addCoralLxc": "Coral TPU für einen LXC freigeben",
       "addGpuVm": "GPU einer VM zuweisen (Passthrough)",
       "switchGpuMode": "GPU-Modus wechseln (VM ↔ LXC)",
-      "createVm": "VM erstellen",
+      "createVm": "VM und LXC erstellen",
       "createVmOverview": "Übersicht",
       "createVmSystemNas": "NAS-Systeme",
       "createVmSynology": "Synology-VM",
       "createVmNasOthers": "Weitere NAS-Systeme",
       "createVmSystemWindows": "Windows-Systeme",
       "createVmSystemLinux": "Linux-Systeme",
+      "createVmLxc": "LXC aus einer Vorlage erstellen",
       "diskManager": "Datenträgerverwaltung",
       "diskManagerOverview": "Übersicht",
       "diskImportVm": "Datenträger in eine VM importieren",
@@ -208,7 +213,10 @@
       "backupRestoreJobs": "Geplante Aufträge",
       "backupRestoreRestoring": "Wiederherstellen",
       "backupRestoreCrossKernel": "Wiederherstellung mit anderer Kernel-Version",
-      "backupRestoreGlossary": "Glossar"
+      "backupRestoreGlossary": "Glossar",
+      "pbs": "Proxmox Backup Server",
+      "pbsOverview": "Übersicht",
+      "pbsMonitor": "ProxMenux Monitor"
     }
   },
   "hero": {

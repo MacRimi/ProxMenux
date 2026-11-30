@@ -120,10 +120,10 @@
       "Aggiungi il bot al gruppo; rendilo amministratore solo se necessario per inviare messaggi.",
       "Invia qualsiasi messaggio nel gruppo.",
       "Aprire <code>https://api.telegram.org/bot&lt;YOUR_TOKEN&gt;/getUpdates</code> in un browser. Cercare <code>chat.id</code> nella risposta JSON — per i gruppi è un numero negativo, per i supergruppi inizia con <code>-100</code>.",
-      "Nei supergruppi con <em>Argomenti</em>, annota anche il <code>message_thread_id</code> della destinazione e inseriscilo nel campo facoltativo <em>ID argomento</em>."
+      "Nei supergruppi con <em>Argomenti</em> attivi, annota anche il <code>message_thread_id</code> dell’argomento a cui vuoi inviare le notifiche. Usa il campo <em>ID argomento predefinito (facoltativo)</em> oppure, in modalità modifica, assegna un ID argomento specifico a ciascuna categoria, ad esempio Backup, Sicurezza o Storage."
     ],
-    "groupAlt": "Modulo Telegram per un supergruppo: token nascosto, ID chat negativo con prefisso -100 e ID argomento 3",
-    "groupCaption": "Supergruppo: l’ID chat inizia con <code>-100…</code>; <em>ID argomento</em> seleziona una conversazione specifica.",
+    "groupAlt": "Modulo Telegram per un supergruppo: token nascosto, ID chat negativo con prefisso -100 e ID argomento predefinito impostato su 3",
+    "groupCaption": "Supergruppo: l’ID chat inizia con <code>-100…</code>. Il campo <em>ID argomento predefinito</em> indica dove inviare le notifiche delle categorie che non hanno un ID argomento specifico.",
     "step3Title": "3 · Salva e prova",
     "step3Body": "Inserisci token e ID chat, salva e premi <em>Invia prova</em>. Se non arriva, consulta la cronologia per l’errore: token non valido, bot assente dal gruppo o bloccato, ecc."
   },
@@ -214,9 +214,9 @@
   },
   "rich": {
     "heading": "Messaggi formattati, categorie e filtri per canale",
-    "intro": "Ogni canale offre <em>Messaggi formattati</em>, undici <em>Categorie di notifica</em> espandibili con interruttori per evento e <em>Invia prova</em> in fondo.",
-    "imageAlt": "Categorie di notifica con formattazione, gruppi VM/CT, backup, risorse, archiviazione, rete, sicurezza, cluster, servizi, Health Monitor e aggiornamenti, contatori e pulsante di prova",
-    "imageCaption": "La freccia indica <em>Messaggi formattati</em> del canale. Sotto ci sono undici categorie con opzioni per evento e <em>Invia prova</em>.",
+    "intro": "Ogni canale offre <em>Messaggi formattati</em>, le <em>Categorie di notifica</em> espandibili con interruttori per evento e <em>Invia prova</em> in fondo.",
+    "imageAlt": "Categorie di notifica con formattazione, gruppi VM/CT, backup, risorse, archiviazione, rete, sicurezza, cluster, servizi, monitoraggio integrità, aggiornamenti, hardware e sistema, contatori, Hardware espanso con i suoi eventi, ore silenziose e riepilogo giornaliero sotto, e pulsante di prova",
+    "imageCaption": "La freccia indica <em>Messaggi formattati</em> del canale. Sotto ci sono le categorie con opzioni per evento e <em>Invia prova</em>.",
     "richTitle": "Messaggi formattati",
     "richIntro": "Con <em>Messaggi formattati</em>, il titolo include l’emoji della categoria e il testo usa la formattazione del canale, come HTML Telegram o riquadro Discord con colore di gravità. Disattivandolo si invia lo stesso contenuto come testo semplice.",
     "plainHeader": "Testo semplice: formattazione disattivata",
@@ -226,7 +226,8 @@
     "togglesIntro": "Ogni canale controlla indipendentemente categorie e singoli eventi. Disattivare una categoria sopprime i suoi eventi in quel canale; le opzioni individuali valgono nelle categorie attive. Non esiste un filtro globale principale degli eventi nel processo di invio.",
     "togglesItems": [
       "<strong>Categoria per canale.</strong> Disattivare VM/CT sopprime <code>vm_start</code> e gli eventi correlati del canale. Le preferenze sono in <code>&lt;channel&gt;.events.&lt;group&gt;</code>.",
-      "<strong>Evento per canale.</strong> In una categoria attiva puoi <em>inviare <code>backup_complete</code> a Discord ma non a Telegram</em>. La preferenza è in <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>."
+      "<strong>Evento per canale.</strong> In una categoria attiva puoi <em>inviare <code>backup_complete</code> a Discord ma non a Telegram</em>. La preferenza è in <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>.",
+      "<strong>ID argomento Telegram per categoria.</strong> Per ogni categoria attiva puoi impostare un ID argomento specifico (<code>telegram.topic_id.&lt;group&gt;</code>). Le notifiche della categoria verranno inviate a quell’argomento del supergruppo. Se lasci il campo vuoto, si usa l’<em>ID argomento predefinito</em> del canale."
     ],
     "togglesOutro": "Ogni categoria mostra eventi <em>attivi</em>/<em>totali</em> e un interruttore per attivarli o disattivarli insieme, per esempio backup <code>info</code> o aggiornamenti, senza aprire la sezione."
   },
@@ -351,17 +352,17 @@
   },
   "catalogue": {
     "heading": "Catalogo eventi",
-    "intro": "Circa settanta tipi di eventi sono raggruppati in undici categorie UI. Il pannello Notifiche rende una sezione pieghevole per gruppo con una toggle per ogni evento al suo interno. Ogni evento è attivato per impostazione predefinita se non esplicitamente contrassegnato altrimenti.",
+    "intro": "I tipi di eventi sono raggruppati nelle categorie del pannello Notifiche, che rende una sezione pieghevole per gruppo con una toggle per ogni evento al suo interno. Ogni evento è attivato per impostazione predefinita, salvo quelli contrassegnati (disattivato per impostazione predefinita). Il Monitor di un host Proxmox Backup Server non ha il pannello Notifiche: vedi <pbsMonitorLink>ProxMenux Monitor su Proxmox Backup Server</pbsMonitorLink>.",
     "headerGroup": "Gruppo",
     "headerEvents": "Eventi",
     "rows": [
       {
         "group": "VM/CT",
-        "events": "<code>vm_start</code>, <code>vm_start_warning</code>, <code>vm_stop</code>, <code>vm_shutdown</code>, <code>vm_fail</code>, <code>vm_restart</code>, oltre agli equivalenti <code>ct_*</code>, <code>migration_start</code>, <code>migration_complete</code>, <code>migration_warning</code>, <code>migration_fail</code>, <code>replication_complete</code>, <code>replication_fail</code>."
+        "events": "<code>vm_start</code>, <code>vm_start_warning</code>, <code>vm_stop</code> (disattivato per impostazione predefinita), <code>vm_shutdown</code> (disattivato per impostazione predefinita), <code>vm_fail</code>, <code>vm_restart</code> (disattivato per impostazione predefinita), <code>ct_start</code>, <code>ct_start_warning</code>, <code>ct_stop</code> (disattivato per impostazione predefinita), <code>ct_shutdown</code> (disattivato per impostazione predefinita), <code>ct_fail</code>, <code>ct_restart</code> (disattivato per impostazione predefinita), <code>migration_start</code>, <code>migration_complete</code>, <code>migration_warning</code>, <code>migration_fail</code>, <code>replication_complete</code> (disattivato per impostazione predefinita), <code>replication_fail</code>, <code>lxc_updates_available</code> (disattivato per impostazione predefinita), <code>lxc_update_applied</code>, <code>oci_update_completed</code>, <code>oci_update_failed</code>, <code>oci_recreate_completed</code>, <code>oci_recreate_failed</code>, <code>oci_modify_completed</code>, <code>oci_modify_failed</code>, <code>oci_watchdog_restarted</code>, <code>oci_watchdog_failed</code>."
       },
       {
         "group": "Backup",
-        "events": "<code>backup_start</code>, <code>backup_complete</code>, <code>backup_warning</code>, <code>backup_fail</code>, <code>snapshot_complete</code>, <code>snapshot_fail</code>."
+        "events": "<code>backup_start</code> (disattivato per impostazione predefinita), <code>backup_complete</code>, <code>backup_warning</code>, <code>backup_fail</code>, <code>snapshot_complete</code> (disattivato per impostazione predefinita), <code>snapshot_fail</code>, <code>host_backup_start</code> (disattivato per impostazione predefinita), <code>host_backup_complete</code>, <code>host_backup_fail</code>."
       },
       {
         "group": "Risorse",
@@ -369,11 +370,11 @@
       },
       {
         "group": "Archiviazione",
-        "events": "<code>disk_space_low</code>, <code>disk_io_error</code>, <code>storage_unavailable</code>, <code>smart_test_complete</code>, <code>smart_test_failed</code>."
+        "events": "<code>disk_space_low</code>, <code>disk_io_error</code>, <code>storage_unavailable</code>, <code>smart_test_complete</code>, <code>smart_test_failed</code>, <code>mount_stale</code>, <code>mount_readonly</code>, <code>lxc_disk_low</code>, <code>vm_disk_low</code>, <code>lxc_mount_low</code>, <code>pve_storage_full</code>, <code>zfs_pool_full</code>."
       },
       {
         "group": "Rete",
-        "events": "<code>network_down</code>, <code>network_latency</code>."
+        "events": "<code>network_down</code>, <code>network_latency</code> (disattivato per impostazione predefinita)."
       },
       {
         "group": "Sicurezza",
@@ -385,19 +386,23 @@
       },
       {
         "group": "Servizi",
-        "events": "<code>system_startup</code>, <code>system_shutdown</code>, <code>system_reboot</code>, <code>system_problem</code>, <code>service_fail</code>, <code>oom_kill</code>, <code>system_mail</code>."
+        "events": "<code>system_startup</code>, <code>system_shutdown</code>, <code>system_reboot</code>, <code>system_problem</code>, <code>service_fail</code>, <code>oom_kill</code>, <code>system_mail</code>, <code>system_restore_completed</code>, <code>kernel_warning</code>, <code>cron_output</code> (disattivato per impostazione predefinita)."
       },
       {
         "group": "Monitoraggio integrità",
-        "events": "<code>new_error</code>, <code>error_resolved</code>, <code>error_escalated</code>, <code>health_degraded</code>, <code>health_persistent</code>, <code>health_issue_new</code>, <code>health_issue_resolved</code>."
+        "events": "<code>new_error</code>, <code>error_resolved</code>, <code>error_escalated</code>, <code>health_degraded</code>, <code>health_persistent</code>, <code>health_issue_new</code>, <code>state_change</code> (disattivato per impostazione predefinita)."
       },
       {
         "group": "Aggiornamenti",
-        "events": "<code>update_summary</code>, <code>update_available</code>, <code>pve_update</code>, <code>update_complete</code>, <code>proxmenux_update</code>."
+        "events": "<code>update_summary</code>, <code>pve_update</code>, <code>update_complete</code> (disattivato per impostazione predefinita), <code>proxmenux_update</code>, <code>app_update_available</code>, <code>docker_stack_update_available</code>, <code>apt_listchanges</code>, <code>post_install_update</code>, <code>secure_gateway_update_available</code>, <code>nvidia_driver_update_available</code>, <code>coral_driver_update_available</code>."
       },
       {
-        "group": "Hardware / GPU",
-        "events": "<code>gpu_mode_switch</code>, <code>gpu_passthrough_blocked</code>, <code>pci_passthrough_conflict</code>, <code>ai_model_migrated</code>."
+        "group": "Hardware",
+        "events": "<code>gpu_mode_switch</code>, <code>gpu_passthrough_blocked</code>, <code>pci_passthrough_conflict</code>."
+      },
+      {
+        "group": "Sistema",
+        "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
     "burstNote": "Gli eventi aggregati <code>burst_*</code>, come <code>burst_auth_fail</code>, <code>burst_ip_block</code> e <code>burst_disk_io</code>, sostituiscono più eventi con un riepilogo. Non hanno interruttori propri: ereditano lo stato dell’evento di origine.",

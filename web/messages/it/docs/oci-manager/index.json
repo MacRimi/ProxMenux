@@ -42,7 +42,7 @@
     {
       "id": "where",
       "title": "Dove si trova",
-      "intro": "Sul nodo Proxmox, come root, apri <strong>OCI manager Apps (Technology Preview)</strong> dal menu principale di ProxMenux. La prima schermata offre:",
+      "intro": "Sul nodo Proxmox, come root, apri <strong>OCI manager Apps (Technology Preview)</strong> dal menu principale di ProxMenux. La <catalogLink>scheda Menux</catalogLink> di ProxMenux Monitor installa le stesse applicazioni. Nella console, la prima schermata di OCI manager Apps offre:",
       "blocks": [
         {
           "list": {
@@ -198,6 +198,11 @@
                 "label": "Installare un’app e proporla al catalogo",
                 "href": "/docs/oci-manager/contribute-app",
                 "tail": "Istruzioni per l’agente, verifiche dell’installazione e pull request per il catalogo."
+              },
+              {
+                "label": "Spostare un servizio LXC in OCI manager Apps",
+                "href": "/docs/oci-manager/migrate-lxc",
+                "tail": "installarlo dal catalogo, spostarne i dati e tenere il vecchio LXC fino alla conferma."
               },
               {
                 "label": "Installazione, aggiornamento e modifica",

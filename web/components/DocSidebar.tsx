@@ -8,6 +8,7 @@ import { Link, usePathname } from "@/i18n/navigation"
 import { useState, useEffect } from "react"
 import { ChevronDown, ChevronRight, Menu, X } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { withMenuxMark } from "@/components/menux-mark"
 
 interface SubMenuItem {
   title: string
@@ -61,6 +62,7 @@ export const sidebarItems: MenuItem[] = [
         submenu: [
           { title: "System Overview tab", i18nKey: "dashboardSystemOverview", href: "/docs/monitor/dashboard/system-overview" },
           { title: "Apps tab", i18nKey: "dashboardApps", href: "/docs/monitor/dashboard/apps" },
+          { title: "Menux tab", i18nKey: "dashboardCatalog", href: "/docs/monitor/dashboard/catalog" },
           { title: "Storage tab", i18nKey: "dashboardStorage", href: "/docs/monitor/dashboard/storage" },
           { title: "Network tab", i18nKey: "dashboardNetwork", href: "/docs/monitor/dashboard/network" },
           {
@@ -73,6 +75,7 @@ export const sidebarItems: MenuItem[] = [
             ],
           },
           { title: "Hardware tab", i18nKey: "dashboardHardware", href: "/docs/monitor/dashboard/hardware" },
+          { title: "Backup tab", i18nKey: "dashboardBackup", href: "/docs/monitor/dashboard/backup" },
           { title: "System Logs tab", i18nKey: "dashboardSystemLogs", href: "/docs/monitor/dashboard/system-logs" },
           { title: "Terminal tab", i18nKey: "dashboardTerminal", href: "/docs/monitor/dashboard/terminal" },
           { title: "Security tab", i18nKey: "dashboardSecurity", href: "/docs/monitor/dashboard/security" },
@@ -112,6 +115,7 @@ export const sidebarItems: MenuItem[] = [
       { title: "Devices and acceleration", i18nKey: "ociHardware", href: "/docs/oci-manager/hardware" },
       { title: "Multi-container applications", i18nKey: "ociStacks", href: "/docs/oci-manager/stacks" },
       { title: "Install an app and contribute it", i18nKey: "ociContributeApp", href: "/docs/oci-manager/contribute-app" },
+      { title: "Move an LXC service", i18nKey: "ociMigrateLxc", href: "/docs/oci-manager/migrate-lxc" },
       { title: "Install, update and recreate", i18nKey: "ociLifecycle", href: "/docs/oci-manager/lifecycle" },
       { title: "In ProxMenux Monitor", i18nKey: "ociMonitor", href: "/docs/oci-manager/monitor" },
     ],
@@ -165,7 +169,7 @@ export const sidebarItems: MenuItem[] = [
       },
 
       {
-        title: "Create VM",
+        title: "Create VM and LXC",
         i18nKey: "createVm",
         href: "/docs/create-vm",
         submenu: [
@@ -175,6 +179,7 @@ export const sidebarItems: MenuItem[] = [
           { title: "Others System NAS", i18nKey: "createVmNasOthers", href: "/docs/create-vm/system-nas/system-nas-others" },
           { title: "System Windows", i18nKey: "createVmSystemWindows", href: "/docs/create-vm/system-windows" },
           { title: "System Linux", i18nKey: "createVmSystemLinux", href: "/docs/create-vm/system-linux" },
+          { title: "Create LXC from template", i18nKey: "createVmLxc", href: "/docs/create-vm/lxc" },
         ],
       },
 
@@ -310,6 +315,16 @@ export const sidebarItems: MenuItem[] = [
   },
 
   {
+    title: "Proxmox Backup Server",
+    i18nKey: "pbs",
+    href: "/docs/pbs",
+    submenu: [
+      { title: "Overview", i18nKey: "pbsOverview", href: "/docs/pbs" },
+      { title: "ProxMenux Monitor", i18nKey: "pbsMonitor", href: "/docs/pbs/monitor" },
+    ],
+  },
+
+  {
     title: "Commands Reference",
     i18nKey: "commandsReference",
     submenu: [
@@ -364,8 +379,10 @@ export default function DocSidebar() {
     }
   }
 
-  const toggleSection = (title: string) => {
-    setOpenSections((prev) => ({ ...prev, [title]: !prev[title] }))
+  // A section opens on its own when it holds the current page, so toggle from
+  // what is shown, not from what was clicked before.
+  const toggleSection = (title: string, isOpen: boolean) => {
+    setOpenSections((prev) => ({ ...prev, [title]: !isOpen }))
   }
 
   const toggleMobileMenu = () => {
@@ -406,12 +423,12 @@ export default function DocSidebar() {
                     : "text-gray-700 hover:bg-gray-200 hover:text-gray-900"
               }`}
             >
-              {tItem(subItem)}
+              {withMenuxMark(tItem(subItem))}
             </Link>
             <button
               type="button"
               aria-label={isOpen ? "Collapse" : "Expand"}
-              onClick={() => toggleSection(sectionKey)}
+              onClick={() => toggleSection(sectionKey, isOpen)}
               className={`px-2 flex items-center rounded-r ${
                 containsActivePage && currentPath !== subItemPath
                   ? "bg-blue-50 text-blue-900 hover:bg-blue-100"
@@ -441,7 +458,7 @@ export default function DocSidebar() {
           }`}
           onClick={() => setIsMobileMenuOpen(false)}
         >
-          {tItem(subItem)}
+          {withMenuxMark(tItem(subItem))}
         </Link>
       </li>
     )
@@ -454,14 +471,14 @@ export default function DocSidebar() {
       return (
         <li key={item.title} className="mb-2">
           <button
-            onClick={() => toggleSection(item.title)}
+            onClick={() => toggleSection(item.title, isOpen)}
             className={`flex items-center justify-between w-full text-left p-2 rounded transition-colors ${
               containsActivePage
                 ? "bg-blue-100 text-blue-900 font-semibold hover:bg-blue-200"
                 : "hover:bg-gray-200"
             }`}
           >
-            <span>{tItem(item)}</span>
+            <span>{withMenuxMark(tItem(item))}</span>
             {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </button>
           {isOpen && (
@@ -481,7 +498,7 @@ export default function DocSidebar() {
             }`}
             onClick={() => setIsMobileMenuOpen(false)}
           >
-            {tItem(item)}
+            {withMenuxMark(tItem(item))}
           </Link>
         </li>
       )

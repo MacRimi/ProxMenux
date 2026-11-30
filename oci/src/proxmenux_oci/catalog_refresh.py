@@ -25,7 +25,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from .i18n import translate
+from .i18n import N_, translate
 
 REPOSITORY = "MacRimi/ProxMenux"
 CATALOG_API = 1
@@ -34,6 +34,12 @@ MAX_TOTAL = 40 * 1024 * 1024
 SHA = re.compile(r"[0-9a-f]{40}")
 ROOT_FILES = {"index.json", "categories.json", "volume-policy.json",
               "exclusions.json", "verification.json", "compatibility.json"}
+# The translations of the catalog texts travel with each snapshot, taken from
+# the lang/<language>.json files of the same commit. Raising the version
+# downloads them once on installations whose catalog did not change.
+TRANSLATIONS = 1
+LANGUAGE_FILE = re.compile(r"lang/([a-z]{2}(?:_[A-Z]{2})?)\.json")
+MAX_LANGUAGES = 16
 
 
 def source_settings(root):
@@ -225,6 +231,34 @@ def current_catalog(root, channel=None):
     return root / "catalog"
 
 
+def catalog_texts(directory):
+    """Every text of a catalog snapshot, the keys its translations need."""
+    texts = set()
+
+    def walk(value):
+        if isinstance(value, str):
+            texts.add(value)
+        elif isinstance(value, dict):
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    for path in Path(directory).rglob("*.json"):
+        if path.parent.name != "lang":
+            walk(json.loads(path.read_text()))
+    return texts
+
+
+def catalog_translations(directory, language):
+    """The translations of the catalog texts a snapshot carries, or {}."""
+    if not re.fullmatch(r"[a-z]{2}(?:_[A-Z]{2})?", str(language or "")):
+        return {}
+    value = read_json(Path(directory) / "lang" / f"{language}.json")
+    return {key: item for key, item in value.items() if isinstance(key, str) and isinstance(item, str) and item}
+
+
 def git_blob(data):
     return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
 
@@ -290,8 +324,26 @@ def validate_snapshot(root, directory, *, allow_empty=False):
             validator.validate(catalog._compose_item(item))
 
 
-def synchronize(root, channel, fetch=request, force=False):
+def progress_path(root, channel):
+    return cache_root(root) / f"{channel}-progress.json"
+
+
+def read_progress(root, channel):
+    """The step the refresh worker last reported, as (percent, translated text)."""
+    state = read_json(progress_path(root, channel))
+    percent = state.get("percent")
+    if type(percent) is not int or not 0 <= percent <= 100 or not isinstance(state.get("message"), str):
+        return 0, translate("Refreshing the application catalog...")
+    values = state.get("values") if isinstance(state.get("values"), dict) else {}
+    try:
+        return percent, translate(state["message"]).format(**values)
+    except (KeyError, IndexError, ValueError):
+        return percent, translate(state["message"])
+
+
+def synchronize(root, channel, fetch=request, force=False, progress=None):
     """Download changed JSON files into a private snapshot, then publish once."""
+    report = progress or (lambda percent, message, **values: None)
     root = Path(root)
     cache = cache_root(root)
     cache.mkdir(parents=True, exist_ok=True)
@@ -299,9 +351,11 @@ def synchronize(root, channel, fetch=request, force=False):
     previous = read_json(pointer)
     active = current_catalog(root, channel)
     capabilities = hashlib.sha256(json.dumps(sorted(supported_profile_keys(root))).encode()).hexdigest()
-    force = force or previous.get("profile_capabilities") != capabilities
+    force = (force or previous.get("profile_capabilities") != capabilities
+             or previous.get("translations") != TRANSLATIONS)
     etag = previous.get("etag") if active != root / "catalog" and not force else None
     url = f"https://api.github.com/repos/{REPOSITORY}/commits?sha={channel}&path=oci/catalog&per_page=1"
+    report(5, N_("Checking the catalog version..."))
     body, etag = fetch(url, etag)
     if body is None:
         return False
@@ -312,16 +366,24 @@ def synchronize(root, channel, fetch=request, force=False):
     if previous.get("revision") == revision and active != root / "catalog" and not force:
         write_json(pointer, {**previous, "etag": etag})
         return False
+    report(15, N_("Reading the list of catalog files..."))
     body, _ = fetch(f"https://api.github.com/repos/{REPOSITORY}/git/trees/{revision}?recursive=1")
     tree = json.loads(body)
     if tree.get("truncated"):
         raise ValueError("GitHub returned an incomplete catalog manifest")
     entries = {}
+    languages = {}
     schema = None
     for entry in tree["tree"]:
         name = entry["path"]
         if name == "oci/schemas/oci-template.schema.json":
             schema = entry["sha"]
+        language = LANGUAGE_FILE.fullmatch(name)
+        if language and entry.get("type") == "blob":
+            if (entry.get("mode") != "100644" or not SHA.fullmatch(entry.get("sha", ""))
+                    or type(entry.get("size")) is not int or not 0 <= entry["size"] <= MAX_FILE):
+                raise ValueError("Invalid translation manifest entry")
+            languages[language[1]] = entry
         if not name.startswith("oci/catalog/") or entry.get("type") != "blob":
             continue
         relative = name.removeprefix("oci/catalog/")
@@ -341,11 +403,17 @@ def synchronize(root, channel, fetch=request, force=False):
         raise ValueError("Catalog exceeds the size limit")
     if not {"index.json", "categories.json", "volume-policy.json", "verification.json"} <= entries.keys():
         raise ValueError("Catalog manifest is incomplete")
+    if len(languages) > MAX_LANGUAGES:
+        raise ValueError("Too many translation files")
     snapshots = cache / "snapshots"
     snapshots.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".download-", dir=snapshots) as name:
         staging = Path(name)
         deadline = time.monotonic() + 90
+        total = len(entries)
+        downloaded = [0]
+        counter = threading.Lock()
+        report(20, N_("Downloading the catalog files ({done}/{total})..."), done=0, total=total)
 
         def download(pair):
             if time.monotonic() > deadline:
@@ -361,15 +429,22 @@ def synchronize(root, channel, fetch=request, force=False):
             target = staging / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+            with counter:
+                downloaded[0] += 1
+                report(20 + 65 * downloaded[0] // total, N_("Downloading the catalog files ({done}/{total})..."),
+                       done=downloaded[0], total=total)
 
         pool = ThreadPoolExecutor(max_workers=4)
         try:
             list(pool.map(download, entries.items()))
         finally:
             pool.shutdown(wait=True, cancel_futures=True)
+        report(88, N_("Checking the downloaded applications..."))
         validate_snapshot(root, staging)
         filter_compatible_recipes(root, staging, active)
         validate_snapshot(root, staging, allow_empty=True)
+        report(90, N_("Updating the translations of the catalog..."))
+        raw_languages = translations(cache, revision, languages, staging, fetch, deadline)
         destination = (active if previous.get("revision") == revision and active != root / "catalog"
                        else snapshots / revision)
         if destination.exists():
@@ -382,25 +457,71 @@ def synchronize(root, channel, fetch=request, force=False):
             if not intact or existing != staged_files:
                 # Repair without removing a snapshot another wizard may still hold.
                 destination = snapshots / (revision + "-" + uuid.uuid4().hex[:12])
+        report(95, N_("Applying the new catalog..."))
         with snapshot_lock(root):
             if not destination.exists():
                 os.replace(staging, destination)
             write_json(pointer, {"revision": revision, "snapshot": destination.name, "etag": etag,
                        "schema_hash": schema_hash(root), "engine_api": CATALOG_API,
-                       "bundle_hash": bundle_hash(root), "profile_capabilities": capabilities})
+                       "bundle_hash": bundle_hash(root), "profile_capabilities": capabilities,
+                       "translations": TRANSLATIONS})
+        # The full language files stay in the cache only to download the
+        # changed ones next time; the snapshot keeps the catalog texts.
+        for language, data in raw_languages.items():
+            target = cache / "lang" / f"{language}.json"
+            target.parent.mkdir(exist_ok=True)
+            temporary = target.with_name(f".{language}.json.tmp")
+            temporary.write_bytes(data)
+            os.replace(temporary, target)
     return destination != active
+
+
+def translations(cache, revision, languages, staging, fetch, deadline):
+    """Write the translations of the staged catalog texts into the snapshot.
+    Returns the full language files that were downloaded."""
+    texts = catalog_texts(staging)
+    downloaded = {}
+    for language, entry in sorted(languages.items()):
+        if time.monotonic() > deadline:
+            raise TimeoutError("Catalog download exceeded its time limit")
+        cached = cache / "lang" / f"{language}.json"
+        data = cached.read_bytes() if cached.is_file() and not cached.is_symlink() else b""
+        if git_blob(data) != entry["sha"]:
+            data, _ = fetch(f"https://raw.githubusercontent.com/{REPOSITORY}/{revision}/lang/{language}.json")
+            if data is None or len(data) != entry["size"] or git_blob(data) != entry["sha"]:
+                raise ValueError("Translation file failed its integrity check")
+            downloaded[language] = data
+        table = json.loads(data)
+        if not isinstance(table, dict):
+            raise ValueError("Invalid translation file")
+        write_json(staging / "lang" / f"{language}.json",
+                   {key: value for key, value in table.items()
+                    if key in texts and isinstance(value, str) and value})
+    return downloaded
 
 
 def worker(root, channel, force=False):
     cache = cache_root(root)
     cache.mkdir(parents=True, exist_ok=True)
+    last = {"percent": -1, "time": 0.0}
+
+    def report(percent, message, **values):
+        # Every new percent is written; the same one at most a few times a second.
+        now = time.monotonic()
+        if percent == last["percent"] and now - last["time"] < 0.25:
+            return
+        last.update(percent=percent, time=now)
+        try:
+            write_json(progress_path(root, channel), {"percent": percent, "message": message, "values": values})
+        except OSError:
+            pass
     with (cache / "refresh.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             for partial in (cache / "snapshots").glob(".download-*"):
                 if partial.is_dir() and not partial.is_symlink():
                     shutil.rmtree(partial)
-            changed = synchronize(root, channel, force=force)
+            changed = synchronize(root, channel, force=force, progress=report)
             write_json(cache / f"{channel}-result.json", {"ok": True, "changed": changed})
         except Exception as error:
             write_json(cache / f"{channel}-result.json", {"ok": False, "error": str(error)[:400]})
@@ -408,11 +529,13 @@ def worker(root, channel, force=False):
             prune_snapshots(root)
 
 
-def visible_recipes(catalog):
+def visible_recipes(catalog, applications=None):
     """Same availability rule as the menu; count new IDs, not net growth."""
     result = {}
     policies = {}
-    for item in catalog.load_index()["applications"]:
+    if applications is None:
+        applications = catalog.load_index()["applications"]
+    for item in applications:
         if item.get("hidden") or not item.get("automatic_install_candidate"):
             continue
         if item.get("_retained_recipe") and item.get("_retained_recipe_hash"):
@@ -442,12 +565,64 @@ def visible_recipes(catalog):
     return result
 
 
+def menu_catalog(catalog):
+    """Reuse menu metadata while every recipe and policy input is unchanged.
+
+    This caches display data only. Installation still reads and validates the
+    selected recipe normally. No TTL can hide a newly published local file.
+    """
+    def signature():
+        directories = {catalog.catalog_dir}
+        if catalog._include_local and source_settings(catalog.root).get('local_apps'):
+            directories.add(catalog.root / 'catalog')
+        paths = {Path(__file__), Path(__file__).with_name('catalog.py'),
+                 catalog.schema_path, catalog.root.parent / 'catalog-source.json'}
+        for directory in directories:
+            paths.update(directory / name for name in ROOT_FILES)
+            for folder in ('apps', 'curated', 'overlays'):
+                paths.update((directory / folder).glob('*.json'))
+        rows = []
+        for path in sorted(paths):
+            try:
+                s = path.stat()
+                rows.append((str(path), s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns))
+            except FileNotFoundError:
+                rows.append((str(path), None))
+        return hashlib.sha256(json.dumps([str(catalog.catalog_dir), rows]).encode()).hexdigest()
+
+    cache = cache_root(catalog.root) / ('menu-' + channel_for(catalog.root) + '.json')
+    before = None
+    try:
+        before = signature()
+        value = read_json(cache)
+        if value.get('version') == 1 and value.get('signature') == before:
+            payload, recipes = value['index'], value['recipes']
+            apps = payload['applications']
+            local = value['local_app_ids']
+            if (isinstance(apps, list) and all(isinstance(app, dict) and isinstance(app.get('id'), str) for app in apps)
+                    and isinstance(recipes, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in recipes.items())
+                    and isinstance(local, list) and all(isinstance(v, str) for v in local)):
+                catalog.local_app_ids = set(local)
+                return payload, recipes
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    payload = catalog.load_index()
+    recipes = visible_recipes(catalog, payload['applications'])
+    try:
+        if before is not None and signature() == before:
+            write_json(cache, {'version': 1, 'signature': before, 'index': payload,
+                               'recipes': recipes, 'local_app_ids': sorted(catalog.local_app_ids)})
+    except OSError:
+        pass  # A read-only cache must never prevent opening OCI.
+    return payload, recipes
+
+
 class CatalogRefresh:
-    def __init__(self, root, catalog):
+    def __init__(self, root, catalog, applications=None, recipes=None):
         self.root = Path(root)
         self.channel = channel_for(root)
         self.seen_path = cache_root(root) / f"{self.channel}-seen.json"
-        self.recipes = visible_recipes(catalog)
+        self.recipes = visible_recipes(catalog, applications) if recipes is None else recipes
         self.displayed_directory = catalog.catalog_dir
         baseline = read_json(self.seen_path).get("recipes")
         self.process = None
@@ -466,10 +641,21 @@ class CatalogRefresh:
 
     def start(self, force=False):
         if self.active:
-            return False
+            if not force:
+                return False
+            # A manual refresh must not be swallowed by the automatic one,
+            # including a child that exited while its menu was still open.
+            # Keep that worker intact; refresh.lock serializes publication.
+            threading.Thread(target=self.process.wait, daemon=True).start()
         self._finished = False
         self.failed = False
         environment = dict(os.environ, PYTHONPATH=str(self.root / "src"))
+        try:
+            # A new refresh starts from zero, never from the last one's steps.
+            write_json(progress_path(self.root, self.channel),
+                       {"percent": 0, "message": N_("Refreshing the application catalog..."), "values": {}})
+        except OSError:
+            pass
         try:
             command = [sys.executable, "-m", __name__, str(self.root), self.channel]
             if force:
@@ -523,6 +709,12 @@ class CatalogRefresh:
     def wait(self):
         if self.process is not None and not self._finished:
             self.process.wait()
+
+    def progress(self):
+        """(percent, text) while the worker runs, None once it has finished."""
+        if self.process is None or self._finished or self.process.poll() is not None:
+            return None
+        return read_progress(self.root, self.channel)
 
     def mark_seen(self):
         """Opening the list of new applications makes them known."""

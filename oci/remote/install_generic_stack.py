@@ -14,11 +14,13 @@ import os
 from pathlib import Path
 import re
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
+import urllib.error
 import urllib.parse
 import uuid
 import xml.etree.ElementTree as ET
@@ -28,6 +30,8 @@ import oci_instances
 import oci_nested_mounts
 import oci_stack_public_routes
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, stop_spinner, log
+import oci_mount_lock
+import oci_stack_vmids
 
 HERE = Path(__file__).resolve().parent
 LOG_DIR = Path(os.environ.get('OCI_LOG_DIR', '/var/log/proxmenux/oci'))
@@ -245,12 +249,19 @@ def relay_child_output(stream):
     return result
 
 
+def http_url(scheme, host, port, path):
+    """Without the default port of its scheme: an application that records its
+    first request, like Nextcloud's trusted domain, sees the host a browser sends."""
+    default = (scheme, int(port)) in (('https', 443), ('http', 80))
+    return f"{scheme}://{host}{'' if default else f':{port}'}{path}"
+
+
 def assign_health_address(service):
     """Bind a generated dependency probe to its allocated private address."""
     check = service['healthcheck']
     if check['type'] == 'http':
         endpoint = check['endpoint']
-        check['url'] = f"{endpoint['scheme']}://{service['ip']}:{endpoint['port']}{endpoint['path']}"
+        check['url'] = http_url(endpoint['scheme'], service['ip'], endpoint['port'], endpoint['path'])
     elif check['type'] == 'tcp':
         check['host'] = service['ip']
 
@@ -292,6 +303,18 @@ def _set_public_value(service, key, value):
             entry['value'] = value
             return
     raise RuntimeError(translate('Invalid stack contract'))
+
+
+def apply_frontend_environment(service, config, address):
+    """Keep the post-start LAN value in the runtime configuration and saved plan."""
+    for key, value in service['public_environment'].items():
+        if '\n' in value or '\r' in value:
+            raise RuntimeError(translate('Multi-line variables are not supported'))
+        resolved = value.replace('@STACK_LAN_IP@', address)
+        config = re.sub(r'^lxc\.environment\.runtime: '+re.escape(key)+r'=.*\n','',config,flags=re.M)
+        config += 'lxc.environment.runtime: '+key+'='+resolved+'\n'
+        _set_public_value(service, key, resolved)
+    return config
 
 
 def prepare_public_environment(services):
@@ -381,7 +404,7 @@ def lan_access_urls(services, subnet, strict=True):
             if not candidates:
                 raise RuntimeError(f"{translate('No LAN address was obtained for the service:')} {service['name']}")
             urls.append({'label':service['name'],
-                         'url':f"{endpoint['scheme']}://{candidates[0]}:{endpoint['port']}{endpoint['path']}"})
+                         'url':http_url(endpoint['scheme'], candidates[0], endpoint['port'], endpoint['path'])})
         except Exception:
             if strict:
                 raise
@@ -612,7 +635,7 @@ def attach_mounts(service, temporary):
                     # Nothing was moved; the image keeps its files as before.
                     print(f'Image defaults left in place for {mount["container_path"]}: {error}', file=sys.stderr)
         finally:
-            run('pct','unmount',vmid)
+            oci_mount_lock.release(vmid, run)
         if mount['type']=='managed-volume':
             value=f"{mount['source']}:{mount['size_gb']},mp={mount['container_path']},backup=1"
         else:
@@ -652,7 +675,7 @@ def attach_mounts(service, temporary):
                 if applied:
                     os.chown(target, *declared_owner)
             finally:
-                run('pct','unmount',vmid)
+                oci_mount_lock.release(vmid, run)
 
         if mount.get('read_only'):
             config = run('pct', 'config', vmid)
@@ -662,24 +685,35 @@ def attach_mounts(service, temporary):
     oci_nested_mounts.follow(vmid)
 
 
-def web_answers(vmid, url, opener):
+def web_answers(vmid, url, opener, verify_tls=False):
     from oci_installation_state import container_curl
     curl = container_curl(vmid, lambda *args: run(*args).encode())
     if curl != ['curl']:
-        run(*curl, '-fsS', '--noproxy', '*', '-o', '/dev/null', '--max-time', '4', url)
+        tls_args = [] if verify_tls else ['--insecure']
+        run(*curl, '-fsS', '--noproxy', '*', '-o', '/dev/null', '--max-time', '4', *tls_args, url)
         return True
-    with opener.open(url,timeout=4) as response:
-        return response.status<400
+    try:
+        with opener.open(url,timeout=4) as response:
+            return response.status<400
+    except urllib.error.HTTPError as error:
+        error.close()
+        raise
 
 
 def wait_web(primary, url):
     deadline = time.monotonic()+primary['healthcheck']['timeout_seconds']
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    # Match the single-container installer and recovery probes: image-generated
+    # certificates are valid for local readiness, with strict TLS available.
+    verify_tls = primary['healthcheck'].get('verify_tls', False)
+    handlers = [urllib.request.ProxyHandler({})]
+    if not verify_tls:
+        handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
+    opener = urllib.request.build_opener(*handlers)
     while True:
         if run('pct','status',primary['vmid']).strip()!='status: running':
             raise RuntimeError(f"{translate('The container stopped:')} {primary['name']} (CT {primary['vmid']})")
         try:
-            if web_answers(primary['vmid'], url, opener):
+            if web_answers(primary['vmid'], url, opener, verify_tls=verify_tls):
                 check = primary['healthcheck']
                 if check.get('type') == 'exec':
                     remaining = max(1, deadline-time.monotonic())
@@ -730,7 +764,7 @@ def seed_qbittorrent(service):
             config.write(output,space_around_delimiters=False)
         os.chown(target,owner,owner)
     finally:
-        run('pct','unmount',vmid)
+        oci_mount_lock.release(vmid, run)
 
 
 def same_download_path(actual, expected):
@@ -904,7 +938,7 @@ def prepare_suite_config(service):
                 output.write('[misc]\ndownload_dir = /data/downloads/usenet-incomplete\ncomplete_dir = /data/downloads/usenet\n')
             os.chown(target,101000,101000)
     finally:
-        run('pct','unmount',vmid)
+        oci_mount_lock.release(vmid, run)
 
 
 def configure_unpackerr(services, keys):
@@ -991,21 +1025,17 @@ def main():
     msg_info(translate('Reserving a private network...'))
     with open('/run/lock/proxmenux-private-network.lock','w') as lock, tempfile.TemporaryDirectory(prefix='proxmenux-stack-') as tmp:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        base = deployment.get('base_vmid') or int(run('pvesh','get','/cluster/nextid').strip())
-        while any(exists(base+s['offset']) for s in services):
-            if deployment.get('base_vmid'):
-                raise RuntimeError(translate('The requested VMID block is already in use'))
-            base += 1
+        chosen_vmids = oci_stack_vmids.allocate(deployment, services)
         selection = allocate_network(deployment,existing_bridges(),existing_networks())
         if selection is None:
             raise RuntimeError(translate('The private network must be assigned automatically'))
         bridge, subnet = selection
         deployment['network'].update(private_bridge=bridge, private_subnet=str(subnet),
                                      private_host_address=str(subnet.network_address+1)+'/24')
-        primary_id = base
+        primary_id = chosen_vmids[primary['name']] if primary else None
         aliases = []
         for s in services:
-            s['vmid'] = base+s['offset']
+            s['vmid'] = chosen_vmids[s['name']]
             s['ip'] = str(subnet.network_address+30+s['offset'])
             for alias in s['aliases']:
                 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,252}',alias):
@@ -1015,7 +1045,7 @@ def main():
             lifecycle = Path(f'/etc/pve/priv/proxmenux-stack-{primary_id}.json')
             retire_stale_contract(lifecycle,primary_id)
         try:
-            log(LOG, f"Stack {deployment['stack_name']}: CT {base}-{base+len(services)-1}; network {subnet} on {bridge}")
+            log(LOG, f"Stack {deployment['stack_name']}: CT {', '.join(str(s['vmid']) for s in services)}; network {subnet} on {bridge}")
             run('pvesh','create',f'/nodes/{node}/network','--iface',bridge,'--type','bridge','--autostart','1','--cidr',str(subnet.network_address+1)+'/24')
             bridge_created = True
             run('ip','link','add','name',bridge,'type','bridge')
@@ -1039,7 +1069,10 @@ def main():
                     e['value'] = e['value'].replace('@STACK_LAN_IP@',s['ip'])
                 plan['vmid'] = s['vmid']
                 plan['extra_hosts'] = aliases
-                plan['network'].update(bridge=bridge,ipv4=s['ip']+'/24',gateway=None)
+                # A member without its own LAN leg goes out through the main
+                # container; its start hook enables that route.
+                router = primary['ip'] if primary and not (s['main'] or s.get('frontend')) else None
+                plan['network'].update(bridge=bridge,ipv4=s['ip']+'/24',gateway=router)
                 if exists(s['vmid']):
                     raise RuntimeError(f"{translate('The VMID was taken during the installation:')} {s['vmid']}")
                 msg_info2(f"{translate('Service:')} {s['name']}")
@@ -1096,13 +1129,7 @@ def main():
                 msg_info(translate('Applying the LAN address to the application URLs...'))
                 run('pct','shutdown',primary_id,'--timeout','180',timeout=200)
                 config=Path(f'/etc/pve/lxc/{primary_id}.conf')
-                text=config.read_text()
-                for key,value in primary['public_environment'].items():
-                    if '\n' in value or '\r' in value:
-                        raise RuntimeError(translate('Multi-line variables are not supported'))
-                    text=re.sub(r'^lxc\.environment\.runtime: '+re.escape(key)+r'=.*\n','',text,flags=re.M)
-                    text+='lxc.environment.runtime: '+key+'='+value.replace('@STACK_LAN_IP@',lan)+'\n'
-                config.write_text(text)
+                config.write_text(apply_frontend_environment(primary, config.read_text(), lan))
                 run('pct','start',primary_id,capture=False,timeout=600)
                 wait_web(primary,url)
                 msg_ok(translate('LAN address applied to the application URLs'))
