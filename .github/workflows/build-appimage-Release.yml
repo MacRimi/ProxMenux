@@ -146,6 +146,8 @@ jobs:
         cp AppImage/dist/*.AppImage AppImage/
         cp AppImage/dist/*.sha256 AppImage/
 
-        git add AppImage/*.AppImage AppImage/*.sha256
+        # -A with quoted pathspecs also records the AppImages deleted above;
+        # a plain glob only matches files that still exist.
+        git add -A -- 'AppImage/*.AppImage' 'AppImage/*.sha256'
         git commit -m "Update AppImage release build ($(date +'%Y-%m-%d %H:%M:%S'))" || echo "No changes to commit"
         git push origin main
