@@ -159,6 +159,17 @@
       "As notificações habilitadas são emitidas a partir da execução finalizada, incluindo falhas parciais e resultados agrupados de imagem Docker."
     ]
   },
+  "freshness": {
+    "heading": "Como as informações de atualização se mantêm atuais",
+    "lead": "Três mecanismos mantêm atuais os contadores e crachás da lista:",
+    "items": [
+      "<strong>A verificação automática</strong> é executada a cada 24 horas por padrão. Lista os pacotes pendentes de cada LXC ativo, renovando antes o índice de pacotes mais antigo que o intervalo da verificação, compara cada aplicação registrada com seu lançamento upstream e atualiza o inventário de imagens Docker. O intervalo e um horário de início opcional se definem em <strong>Configurações → Detecção de atualização LXC</strong>.",
+      "<strong>As alterações feitas fora do ProxMenux</strong> são detectadas a cada 15 minutos. Em cada LXC ativo, o ProxMenux verifica se o banco de dados de pacotes, ou o arquivo de uma aplicação registrada com <strong>arquivo + regex</strong> ou <strong>Binário</strong>, mudou após a última verificação. Se sim, lista de novo os pacotes pendentes com base no índice que o contêiner já tem e lê de novo as versões instaladas dessas aplicações. As aplicações registradas como <strong>Pacote dpkg</strong> ou <strong>pacote apk</strong> acompanham o banco de dados de pacotes. Um <code>apt upgrade</code> dentro do contêiner, ou uma atualização executada por um script a partir do host, limpa portanto seus crachás em até 15 minutos. Esse passo nunca executa <code>apt-get update</code>, consulta um upstream nem envia notificações.",
+      "As aplicações registradas com qualquer outro método, como distribuição python, docker, comando, manual ou Imagem OCI, não são cobertas por esse passo. Mantêm o último resultado até a próxima verificação automática ou até <strong>Verificar agora</strong>.",
+      "<strong>Verificar agora</strong>, ao lado do título da lista, inicia a verificação automática em até um minuto e renova todos os índices de pacotes, seja qual for a idade. Envia as mesmas notificações que a verificação automática, que não repete atualizações já informadas. Depois de uma verificação, o botão volta a ficar disponível 5 minutos depois.",
+      "A linha ao lado do botão mostra quando a última verificação terminou e quando a próxima verificação automática está prevista."
+    ]
+  },
   "troubleshooting": {
     "heading": "Situações comuns",
     "colProblem": "Situação",
