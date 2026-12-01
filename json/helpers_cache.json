@@ -638,8 +638,8 @@
       "Keep SECRET_KEY in /opt/aiostreams_data/.env: changing it after the first run invalidates all saved encrypted configs. Back up the .env file."
     ],
     "port": 3000,
-    "website": "https://github.com/Viren070/AIOStreams",
-    "documentation": "https://docs.aiostreams.viren070.me/",
+    "website": "https://aiostreams.org",
+    "documentation": "https://aiostreams.org/getting-started",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/aiostreams.webp",
     "updateable": true,
     "privileged": false,
