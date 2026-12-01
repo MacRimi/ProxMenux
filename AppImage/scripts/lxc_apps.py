@@ -55,17 +55,8 @@ _PVE_NODES = "/etc/pve/nodes"
 _PCT_BIN = "/usr/sbin/pct"
 _PROBE_TIMEOUT_SEC = 15
 _GITHUB_TIMEOUT_SEC = 15
-# Aligned with the master LXC update cycle in
-# notification_events.PollingCollector (UPDATE_CHECK_INTERVAL = 24 h).
-# Previously this was 6 h — half a day out of sync with the apt/apk
-# scan — so `refresh_all_apps` inside the 24 h collector would still
-# hit GitHub for apps whose upstream TTL had elapsed, doubling
-# checks. Unifying both to 24 h means one poll per day drives every
-# update flavour (OS packages + community-scripts app upstream).
-# Manual "Check" button + post-apply hook still pass force=True and
-# ignore this TTL, so the user never has to wait for the timer to
-# see a fresh result they explicitly asked for. The daily pass forces
-# its check too, so this TTL only applies to force=False callers.
+# Upstream result cache for check_app(force=False). The scheduled pass,
+# the manual "Check" button and the post-apply hook pass force=True.
 _UPSTREAM_CACHE_TTL_SEC = 24 * 3600
 
 _VALID_METHODS = ("dpkg", "apk", "file", "binary",
