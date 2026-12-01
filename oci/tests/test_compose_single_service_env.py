@@ -62,7 +62,11 @@ class SingleServiceEnv(unittest.TestCase):
       PASSWORD: abc$def
 '''
         template = _compose_definition(NoPrompt(compose=False), text)[0]
-        self.assertEqual(template, template_from_compose(text))
+        expected = template_from_compose(text)
+        # Each template records the second it was generated.
+        for value in (template, expected):
+            value['source'].pop('generated_at', None)
+        self.assertEqual(template, expected)
 
 
 if __name__ == '__main__':
