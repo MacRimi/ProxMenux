@@ -84,8 +84,10 @@ class RecoveryCallersTests(unittest.TestCase):
                 patch.object(transaction, "remove_empty_format_directories"), \
                 patch.object(transaction, "restore_volume_owners") as owners:
             transaction.cleanup_restored_format_dirs(1000, DEPLOYMENT, "identity", TEMPLATE)
-        rootfs, deployment, template, config = owners.call_args.args
+        rootfs, deployment, template, config, archived = owners.call_args.args
         self.assertEqual((deployment, template, config), (DEPLOYMENT, TEMPLATE, CONFIG))
+        # Without the backup of the operation there is nothing read from it.
+        self.assertEqual(archived, {})
         self.assertEqual(Path(rootfs).parts[-2:], ("1000", "rootfs"))
 
     def test_a_backup_adopted_in_oci_manage_uses_the_carried_recipe(self):

@@ -637,7 +637,8 @@ class NativeAdapter:
                 if sha(member_tx.owned(vmid, original['installation_id'])) != child['restore_config_sha256']:
                     raise ValueError(translate('A member was modified after it was recovered'))
                 member_tx.cleanup_restored_format_dirs(vmid, original['deployment'], original['installation_id'],
-                                                       original.get('template'))
+                                                       original.get('template'), child.get('backup'),
+                                                       child.get('backup_compression', 'zstd'))
                 return
         else:
             directory = self.journal.parent / ('recovery-%s' % vmid)
