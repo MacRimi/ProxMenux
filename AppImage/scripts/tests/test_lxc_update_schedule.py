@@ -95,6 +95,12 @@ class NextCheckTests(unittest.TestCase):
         self.assertLessEqual(schedule.next_check_at(last, 24, "15:00", restart), restart)
         self.assertEqual(schedule.next_check_at(restart, 24, "15:00", restart), local(2026, 11, 26, 15, 0))
 
+    def test_a_check_started_less_than_5_minutes_before_a_start_time_counts_for_it(self):
+        check_now = local(2026, 11, 26, 14, 58)
+        self.assertEqual(schedule.next_check_at(check_now, 6, "15:00", check_now), local(2026, 11, 26, 21, 0))
+        earlier = local(2026, 11, 26, 14, 50)
+        self.assertEqual(schedule.next_check_at(earlier, 6, "15:00", earlier), local(2026, 11, 26, 15, 0))
+
 
 class DaylightSavingTests(unittest.TestCase):
     def setUp(self):

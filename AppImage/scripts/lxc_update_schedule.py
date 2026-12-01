@@ -74,7 +74,9 @@ def next_check_at(last_start, hours, anchor_hhmm, now):
 
     Anchored checks use the host's local time of each day (time.mktime), so
     they follow daylight-saving changes: a time skipped by the change runs
-    once the clock passes it, and a repeated one runs once.
+    once the clock passes it, and a repeated one runs once. A check that
+    started less than CHECK_NOW_COOLDOWN_SEC before a slot counts for it, so
+    "Check now" or a catch-up run never starts a second check minutes later.
     """
     if last_start is None or last_start > now:
         return now
@@ -88,7 +90,7 @@ def next_check_at(last_start, hours, anchor_hhmm, now):
         for minutes in times:
             slot = time.mktime((date.year, date.month, date.day,
                                 minutes // 60, minutes % 60, 0, 0, 0, -1))
-            if slot > last_start:
+            if slot >= last_start + CHECK_NOW_COOLDOWN_SEC:
                 return slot
     return last_start + hours * 3600
 
