@@ -2047,6 +2047,13 @@
       "unverifiedTargetsHelp": "La disponibilità di aggiornamenti per alcuni elementi selezionati non è verificata. L'avvio eseguirà i metodi di aggiornamento scelti anche senza una nuova versione confermata.",
       "dockerImageMethod": "Immagine Docker"
     },
+    "checkNow": {
+      "button": "Controlla ora",
+      "checking": "Controllo in corso…",
+      "busy": "Un controllo è già in corso.",
+      "cooldown": "Un controllo è stato eseguito meno di 5 minuti fa. Riprova più tardi.",
+      "failed": "Impossibile avviare il controllo."
+    },
     "appEditor": {
       "methodOciImage": "Immagine OCI (installata da ProxMenux)",
       "ociImageHelp": "La versione e i suoi aggiornamenti vengono letti dall'immagine da cui è stato creato questo container. ProxMenux lo ha installato, quindi non c'è nulla da configurare: l'immagine installata viene confrontata con quella che il suo registro pubblica oggi.",
@@ -2655,7 +2662,17 @@
       "enableLabel": "Rileva aggiornamenti LXC",
       "loadFailed": "Impossibile caricare l'impostazione di rilevamento degli aggiornamenti LXC.",
       "saveFailed": "Impossibile salvare l'impostazione di rilevamento degli aggiornamenti LXC.",
-      "purgedMessage": "Voci LXC rimosse dal registro: {count}. La riattivazione del rilevamento le ripristinerà al ciclo di scansione successivo."
+      "purgedMessage": "Voci LXC rimosse dal registro: {count}. La riattivazione del rilevamento le ripristinerà al ciclo di scansione successivo.",
+      "intervalLabel": "Intervallo del controllo automatico",
+      "everyHours": "Ogni {hours} ore",
+      "anchorLabel": "Ora di inizio (facoltativa)",
+      "anchorHelp": "Ora locale dell'host. Lascia vuoto per contare ogni controllo dal precedente.",
+      "lastCheck": "Ultimo controllo: {time}",
+      "nextCheck": "Prossimo controllo automatico: {time}",
+      "never": "mai",
+      "soon": "a breve",
+      "probeInfo": "Gli aggiornamenti applicati fuori da ProxMenux, come apt upgrade in un container, vengono rilevati entro 15 minuti.",
+      "scheduleSaveFailed": "Impossibile salvare la pianificazione del controllo."
     },
     "githubApi": {
       "title": "API GitHub",
