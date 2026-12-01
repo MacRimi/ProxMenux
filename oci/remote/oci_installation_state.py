@@ -285,6 +285,25 @@ def same_image(candidate, image):
                 and candidate['layers'] == image.get('layers') and candidate['created'] == image.get('created'))
 
 
+def unmounted_image_volumes(declared, targets, environment=(), image_env=()):
+    """The volumes an image declares whose content would stay in the rootfs:
+    those outside every mount. PostgreSQL keeps all its data in PGDATA, so a
+    volume that holds the mount PGDATA points into is covered: some
+    applications mount /var/lib/postgresql/data below the /var/lib/postgresql
+    that PostgreSQL 18 images declare."""
+    def inside(path, parent):
+        return path == parent or path.startswith(parent.rstrip('/') + '/')
+
+    values = dict(item.split('=', 1) for item in image_env or () if isinstance(item, str) and '=' in item)
+    values.update({item['name']: str(item.get('value', '')) for item in environment or ()
+                   if isinstance(item, dict) and isinstance(item.get('name'), str)})
+    pgdata = values.get('PGDATA', '')
+    pgdata = os.path.normpath(pgdata) if pgdata.startswith('/') else None
+    return sorted(path for path in declared
+                  if not any(inside(path, target) for target in targets)
+                  and not (pgdata and any(inside(target, path) and inside(pgdata, target) for target in targets)))
+
+
 def compare(record, current, candidate=None):
     blockers = []
     cfg = parse_config(current)
