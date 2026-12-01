@@ -10,6 +10,7 @@ import os
 import oci_console
 import oci_gpu_devices
 import oci_nested_mounts
+from oci_installation_state import unmounted_image_volumes
 import oci_usb_passthrough
 from oci_ui import translate
 
@@ -137,8 +138,8 @@ def captured_menu_ready(primary, adapter, convert, expected_roles):
             declared = set(member['observed']['image']['defaults'].get('Volumes') or {})
             declared -= set(member.get('template', {}).get('proxmox', {}).get('installer_profile', {})
                             .get('non_persistent_image_volumes', []))
-            if any(not any(p == target or p.startswith(target.rstrip('/') + '/') for target in targets)
-                   for p in declared):
+            if unmounted_image_volumes(declared, targets, member['deployment'].get('environment'),
+                                       member['observed']['image']['defaults'].get('Env')):
                 return False
     except (ValueError, KeyError, TypeError):
         return False

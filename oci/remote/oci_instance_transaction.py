@@ -29,7 +29,8 @@ from urllib.parse import unquote
 
 import oci_instances as instances
 import oci_native_reads as native_reads
-from oci_installation_state import container_curl, image_from_archive, parse_config, private_directory, sha, without_guest_identity
+from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
+                                    unmounted_image_volumes, without_guest_identity)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -1061,7 +1062,8 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
             raise ValueError(translate('Required persistent paths cannot be removed'))
     image_paths = set(record['observed']['image']['defaults'].get('Volumes') or {})
     image_paths -= non_persistent_image_volumes(record['template'])
-    in_rootfs = sorted(p for p in image_paths if not any(p == target or p.startswith(target.rstrip('/') + '/') for target in old))
+    in_rootfs = unmounted_image_volumes(image_paths, old, deployment.get('environment'),
+                                        record['observed']['image']['defaults'].get('Env'))
     if in_rootfs:
         raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: {', '.join(in_rootfs)}")
     check = effective_healthcheck(candidate['template'])
@@ -1595,8 +1597,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
         msg_ok(translate('The image is already up to date; nothing was changed.'))
         return None
     required = {m['container_path'] for m in candidate['deployment'].get('mounts', [])}
-    if any(not any(p == target or p.startswith(target.rstrip('/') + '/') for target in required)
-           for p in set(image['defaults'].get('Volumes') or {}) - non_persistent_image_volumes(candidate['template'])):
+    if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {}) - non_persistent_image_volumes(candidate['template']),
+                               required, candidate['deployment'].get('environment'), image['defaults'].get('Env')):
         raise ValueError(translate('The new image requires additional persistent paths; use Modify'))
     if not coordinated:
         refuse_missing_start_file(vmid, archive, candidate, kept_settings(record, candidate, cfg).get('entrypoint'))

@@ -26,7 +26,8 @@ import oci_stack_adapters as adapters
 import oci_stack_replay as replay
 import oci_work_backup as work_backup
 import oci_zfs_recovery as zfs_recovery
-from oci_installation_state import container_curl, image_from_archive, parse_config, private_directory, sha
+from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
+                                    unmounted_image_volumes)
 from oci_update_current import resolve_archive
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error
 import oci_mount_lock
@@ -296,8 +297,8 @@ class NativeAdapter:
         paths = [m['container_path'] for m in record['deployment'].get('mounts', [])]
         transient = set(record.get('template', {}).get('proxmox', {}).get('installer_profile', {})
                         .get('non_persistent_image_volumes', []))
-        if any(not any(p == target or p.startswith(target.rstrip('/') + '/') for target in paths)
-               for p in set(image['defaults'].get('Volumes') or {}) - transient):
+        if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {}) - transient, paths,
+                                   record['deployment'].get('environment'), image['defaults'].get('Env')):
             raise ValueError(translate('The new image requires additional persistent paths'))
         import_image = member_tx.layer_paths.prepare(archive, self.journal.parent / 'image-imports' / f'pve-import-{record["vmid"]}.tar')
         profile = record['deployment'].get('replay_profile', {})
