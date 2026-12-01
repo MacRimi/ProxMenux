@@ -209,6 +209,10 @@
     ],
     "opencloud": [
       "/mnt/opencloud-users"
+    ],
+    "calibre-web-nextgen": [
+      "/calibre-library",
+      "/cwa-book-ingest"
     ]
   },
   "sizes": {
@@ -226,6 +230,12 @@
     },
     "papyra": {
       "/data": 8
+    },
+    "joulenap": {
+      "/app/data": 4
+    },
+    "calibre-web-nextgen": {
+      "/config": 4
     }
   }
 }
