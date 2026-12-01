@@ -2284,6 +2284,12 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
                     if not re.fullmatch(r"[0-9]+", str(uid)) or int(uid) >= 4294967295:
                         raise InstallError(f"{name}: {translate('must contain a valid numeric UID for the GPU')}")
                     device["uid"] = int(uid)
+                elif "uid" in item:
+                    # An image whose application runs as one fixed user.
+                    uid = item["uid"]
+                    if isinstance(uid, bool) or not isinstance(uid, int) or not 0 <= uid < 4294967295:
+                        raise InstallError(f"{item['id']}: {translate('must contain a valid numeric UID for the GPU')}")
+                    device["uid"] = uid
                 try:
                     device = by_identity(device)
                 except ValueError as error:
