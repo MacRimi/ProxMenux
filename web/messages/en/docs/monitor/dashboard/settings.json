@@ -216,10 +216,10 @@
     "refreshTitle": "Why the metadata is refreshed automatically",
     "refreshBody": "Long-running CTs can have stale apt metadata if nobody runs <code>apt update</code>. Then <code>apt list --upgradable</code> can miss newer updates. ProxMenux attempts a refresh when the metadata is older than one check interval and skips it when the cache was refreshed more recently. The Check now button in VMs & LXCs refreshes it whatever its age.",
     "scheduleTitle": "When the check runs",
-    "scheduleIntro": "Two fields below the switch set when the automatic check runs. They are disabled while detection is off.",
+    "scheduleIntro": "Two fields below the switch set when the automatic check runs. They are disabled while detection is off, but the check keeps running on the saved schedule for everything except the LXC package scan.",
     "scheduleItems": [
-      "<strong>Automatic check interval</strong>: every 6, 12 or 24 hours (24 by default). The same check compares registered applications with their upstream release and refreshes the Docker image inventory, and the package metadata of each CT is refreshed at most once per interval.",
-      "<strong>Start time (optional)</strong>: a time of day in the host's local time. Checks then run at that time and every interval after it: with a 6-hour interval and a 15:00 start, at 15:00, 21:00, 03:00 and 09:00. Left empty, each check runs one interval after the previous one started.",
+      "<strong>Automatic check interval</strong>: every 6, 12 or 24 hours (24 by default). The same check compares registered applications with their upstream release, refreshes the Docker image inventory and looks for updates of the NVIDIA driver, the Coral TPU on the host and OCI apps such as Secure Gateway. The package metadata of each CT is refreshed at most once per interval.",
+      "<strong>Start time (optional)</strong>: a time of day in the host's local time. Checks then run at that time and every interval after it: with a 6-hour interval and a 15:00 start, at 15:00, 21:00, 03:00 and 09:00. A check that started less than 5 minutes before one of those times, such as one run with Check now, counts for it. Left empty, each check runs one interval after the previous one started.",
       "The start of the last check is stored, so restarting the Monitor does not move the schedule. A check missed while the Monitor was stopped runs once when it starts again.",
       "Below the fields, the card shows when the last check finished and when the next automatic check is due."
     ],
