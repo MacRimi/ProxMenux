@@ -2047,6 +2047,13 @@
       "unverifiedTargetsHelp": "För vissa valda objekt är det inte verifierat om en uppdatering finns. Vid start körs de valda uppdateringsmetoderna även utan en bekräftad ny version.",
       "dockerImageMethod": "Docker-avbildning"
     },
+    "checkNow": {
+      "button": "Kontrollera nu",
+      "checking": "Kontrollerar…",
+      "busy": "En kontroll pågår redan.",
+      "cooldown": "En kontroll kördes för mindre än 5 minuter sedan. Försök igen senare.",
+      "failed": "Det gick inte att starta kontrollen."
+    },
     "appEditor": {
       "methodOciImage": "OCI-avbild (installerad av ProxMenux)",
       "ociImageHelp": "Versionen och dess uppdateringar läses från avbilden som containern skapades från. ProxMenux installerade den, så det finns inget att konfigurera: den installerade avbilden jämförs med den som registret publicerar i dag.",
@@ -2655,7 +2662,17 @@
       "enableLabel": "Aktivera LXC-uppdateringsdetektering",
       "loadFailed": "Det gick inte att ladda inställningen för LXC-uppdateringsdetektering.",
       "saveFailed": "Det gick inte att spara inställningen för upptäckt av LXC-uppdatering.",
-      "purgedMessage": "{count} LXC-poster har tagits bort från registret. Om detektering återaktiveras kommer de att fyllas på igen vid nästa skanningscykel."
+      "purgedMessage": "{count} LXC-poster har tagits bort från registret. Om detektering återaktiveras kommer de att fyllas på igen vid nästa skanningscykel.",
+      "intervalLabel": "Automatiskt kontrollintervall",
+      "everyHours": "Var {hours}:e timme",
+      "anchorLabel": "Starttid (valfritt)",
+      "anchorHelp": "Värdens lokala tid. Lämna tomt för att räkna varje kontroll från den föregående.",
+      "lastCheck": "Senaste kontroll: {time}",
+      "nextCheck": "Nästa automatiska kontroll: {time}",
+      "never": "aldrig",
+      "soon": "snart",
+      "probeInfo": "Uppdateringar som tillämpas utanför ProxMenux, som apt upgrade i en container, upptäcks inom 15 minuter.",
+      "scheduleSaveFailed": "Det gick inte att spara kontrollschemat."
     },
     "githubApi": {
       "title": "GitHub API",
