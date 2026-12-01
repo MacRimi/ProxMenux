@@ -2333,6 +2333,13 @@
       "planFailed": "Hromadnú aktualizáciu sa nepodarilo pripraviť. Skontrolujte nedostupné metódy.",
       "loadFailed": "Konfiguráciu hromadnej aktualizácie sa nepodarilo načítať."
     },
+    "checkNow": {
+      "button": "Skontrolovať teraz",
+      "checking": "Kontroluje sa…",
+      "busy": "Kontrola už prebieha.",
+      "cooldown": "Kontrola prebehla pred menej než 5 minútami. Skúste to neskôr.",
+      "failed": "Kontrolu sa nepodarilo spustiť."
+    },
     "appEditor": {
       "confirmRemove": "Odobrať záznam aplikácie zo záložky Aplikácie? Samotná aplikácia zostane nainštalovaná.",
       "packageExample": "napr. {package}",
@@ -2806,7 +2813,17 @@
       "enableLabel": "Zapnúť kontrolu aktualizácií v LXC",
       "loadFailed": "Nastavenie kontroly aktualizácií LXC sa nepodarilo načítať.",
       "saveFailed": "Nastavenie kontroly aktualizácií LXC sa nepodarilo uložiť.",
-      "purgedMessage": "Z registra bolo odstránených {count} LXC záznamov. Po opätovnom zapnutí kontroly sa doplnia pri ďalšom skenovaní."
+      "purgedMessage": "Z registra bolo odstránených {count} LXC záznamov. Po opätovnom zapnutí kontroly sa doplnia pri ďalšom skenovaní.",
+      "intervalLabel": "Interval automatickej kontroly",
+      "everyHours": "Každých {hours} hodín",
+      "anchorLabel": "Čas začiatku (voliteľné)",
+      "anchorHelp": "Miestny čas hostiteľa. Ak pole nevyplníte, každá kontrola sa počíta od predchádzajúcej.",
+      "lastCheck": "Posledná kontrola: {time}",
+      "nextCheck": "Ďalšia automatická kontrola: {time}",
+      "never": "nikdy",
+      "soon": "čoskoro",
+      "probeInfo": "Aktualizácie použité mimo ProxMenux, napríklad apt upgrade v kontajneri, sa zistia do 15 minút.",
+      "scheduleSaveFailed": "Plán kontroly sa nepodarilo uložiť."
     },
     "githubApi": {
       "title": "GitHub API",
