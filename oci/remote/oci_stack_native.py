@@ -27,7 +27,7 @@ import oci_stack_replay as replay
 import oci_work_backup as work_backup
 import oci_zfs_recovery as zfs_recovery
 from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
-                                    unmounted_image_volumes)
+                                    transient_image_volumes, unmounted_image_volumes)
 from oci_update_current import resolve_archive
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error
 import oci_mount_lock
@@ -295,8 +295,7 @@ class NativeAdapter:
         if image['architecture'] != old['architecture'] or image['os'] != 'linux':
             raise ValueError(translate('Incompatible image platform'))
         paths = [m['container_path'] for m in record['deployment'].get('mounts', [])]
-        transient = set(record.get('template', {}).get('proxmox', {}).get('installer_profile', {})
-                        .get('non_persistent_image_volumes', []))
+        transient = transient_image_volumes(record.get('template'))
         if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {}) - transient, paths,
                                    record['deployment'].get('environment'), image['defaults'].get('Env')):
             raise ValueError(translate('The new image requires additional persistent paths'))
@@ -637,7 +636,8 @@ class NativeAdapter:
                 if sha(member_tx.owned(vmid, original['installation_id'])) != child['restore_config_sha256']:
                     raise ValueError(translate('A member was modified after it was recovered'))
                 member_tx.cleanup_restored_format_dirs(vmid, original['deployment'], original['installation_id'],
-                                                       original.get('template'))
+                                                       original.get('template'), child.get('backup'),
+                                                       child.get('backup_compression', 'zstd'))
                 return
         else:
             directory = self.journal.parent / ('recovery-%s' % vmid)

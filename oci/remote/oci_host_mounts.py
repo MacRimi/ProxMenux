@@ -12,6 +12,10 @@ from oci_ui import translate
 
 
 def valid_path(value):
+    """An absolute path, as written. A trailing slash names the same directory
+    and is dropped: ProxMenux 1.2.8 accepted and saved host directories so."""
+    if isinstance(value, str) and len(value) > 1 and value.endswith('/'):
+        value = value.rstrip('/') or '/'
     if (not isinstance(value, str) or not value.startswith('/') or value == '/'
             or any(c.isspace() or ord(c) < 32 or c == ',' for c in value)
             or any(p in ('.', '..') for p in value.split('/'))

@@ -30,7 +30,7 @@ from urllib.parse import unquote
 import oci_instances as instances
 import oci_native_reads as native_reads
 from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
-                                    unmounted_image_volumes, without_guest_identity)
+                                    transient_image_volumes, unmounted_image_volumes, without_guest_identity)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -75,8 +75,8 @@ _run = {'log': None, 'pending': [], 'journal': None, 'failed_log': None, 'failed
 
 
 def non_persistent_image_volumes(template):
-    """Image volumes the template states hold no data, which stay in the rootfs."""
-    return set(template.get('proxmox', {}).get('installer_profile', {}).get('non_persistent_image_volumes', []))
+    """Image volumes that hold no data, which stay in the rootfs."""
+    return transient_image_volumes(template)
 
 
 def screen_text(line):
@@ -375,6 +375,12 @@ def checkpoint(path, state, phase):
     state['phase'] = phase
     instances.write(path, state)
     log(f'phase: {phase}')
+
+
+def same_directory(first, second):
+    """Two host directories as written in a record and a container: a trailing
+    slash, which ProxMenux 1.2.8 saved, names the same directory."""
+    return str(first).rstrip('/') == str(second).rstrip('/') and bool(str(first).strip('/'))
 
 
 def mounts(config):
@@ -1042,7 +1048,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('The container disks do not match the saved record'))
     for target, mount in actual.items():
         host_bind = old[target]['type'] == 'host-bind'
-        if ((host_bind and (mount['volume'] != old[target]['source'] or mount.get('backup', '0') != '0'))
+        if ((host_bind and (not same_directory(mount['volume'], old[target]['source']) or mount.get('backup', '0') != '0'))
                 or (not host_bind and (mount.get('backup') != '1' or not mount['volume'].startswith(old[target]['source'] + ':')))
                 or mount.get('ro', '0') != ('1' if old[target].get('read_only') else '0')
                 or not mount_idmap.same_mapping(mount, old[target])):
@@ -1118,7 +1124,8 @@ def check_runtime_mounts(config, deployment):
         raise ValueError(translate('The mounts of the new container do not match the proposal'))
     for target, value in actual.items():
         expected = declared[target]
-        source_ok = value['volume'] == expected['source'] if expected['type'] == 'host-bind' else value['volume'].startswith(expected['source'] + ':')
+        source_ok = (same_directory(value['volume'], expected['source']) if expected['type'] == 'host-bind'
+                     else value['volume'].startswith(expected['source'] + ':'))
         if (not source_ok or value.get('backup', '0') != ('1' if expected['backup'] else '0')
                 or value.get('ro', '0') != ('1' if expected.get('read_only') else '0')
                 or not mount_idmap.same_mapping(value, expected)):
@@ -1798,13 +1805,44 @@ def remove_empty_format_directories(rootfs, deployment):
     from oci_managed_volumes import remove_empty_format_directories as clean
     return clean(rootfs, deployment)
 
-def restore_volume_owners(rootfs, deployment, template, config):
+def archived_volume_owners(archive, compression, deployment):
+    """The owner and mode the backup kept for the root of each managed volume.
+
+    vzdump stores those roots as directories of the container, with the IDs
+    seen inside it; a restore formats each volume again and gives its root to
+    the root of the container, so the archive is what still holds them."""
+    wanted = {m['container_path'].strip('/'): m['container_path'] for m in deployment.get('mounts', [])
+              if m.get('type') == 'managed-volume' and not m.get('idmap') and m.get('container_path')}
+    if not archive or not wanted or zfs_recovery.is_fast(archive):
+        return {}
+    found = {}
+    process = subprocess.Popen(['gzip' if compression == 'gzip' else 'zstd', '-dc', str(archive)],
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        with tarfile.open(fileobj=process.stdout, mode='r|') as content:
+            for member in content:
+                target = wanted.get(member.name.removeprefix('./').strip('/'))
+                if target and member.isdir() and target not in found:
+                    found[target] = (member.uid, member.gid, stat.S_IMODE(member.mode))
+                    if len(found) == len(wanted):
+                        break
+    except (tarfile.TarError, OSError) as error:
+        log(f'volume owners not read from the backup: {error}')
+        return {}
+    finally:
+        process.kill()
+        process.wait()
+    return found
+
+
+def restore_volume_owners(rootfs, deployment, template, config, archived=None):
     """A restore formats the managed volumes again: Proxmox gives the root of
     each one to the root of the container and keeps the owner of everything
     inside. The roots the recipe prepares get back the owner and mode the
-    installation gave them, so an application that does not run as root can
-    still write there. Host directories, read-only volumes and volumes with
-    their own ID mapping are left as they are."""
+    installation gave them, and every root the backup recorded gets back the
+    owner and mode it had then, so an application that does not run as root
+    can still write there. Host directories, read-only volumes and volumes
+    with their own ID mapping are left as they are."""
     preparations = ((template or {}).get('proxmox', {}).get('installer_profile', {})
                     .get('volume_preparations') or [])
     mounts = deployment.get('mounts', [])
@@ -1836,16 +1874,29 @@ def restore_volume_owners(rootfs, deployment, template, config):
         mode = str(item.get('mode') or '')
         if re.fullmatch(r'[0-7]{3,4}', mode):
             os.chmod(path, int(mode, 8))
+    # What the backup recorded is how the volume was before the operation.
+    for target, (uid, gid, mode) in (archived or {}).items():
+        volume = next((m for m in mounts if m.get('container_path') == target), None)
+        if volume is None or volume.get('type') != 'managed-volume' or volume.get('idmap') \
+                or volume.get('read_only') or (offset and not (0 <= uid < 65536 and 0 <= gid < 65536)):
+            continue
+        path = root / target.lstrip('/')
+        if path.is_symlink() or not path.is_dir() or not path.resolve().is_relative_to(root):
+            continue
+        os.chown(path, uid + offset, gid + offset, follow_symlinks=False)
+        os.chmod(path, mode)
 
 
-def cleanup_restored_format_dirs(vmid, deployment, installation_id, template=None):
+def cleanup_restored_format_dirs(vmid, deployment, installation_id, template=None, archive=None,
+                                 compression='zstd'):
     config = owned(vmid, installation_id)
+    archived = archived_volume_owners(archive, compression, deployment)
     run('pct', 'mount', str(vmid))
     try:
         rootfs = Path('/var/lib/lxc') / str(vmid) / 'rootfs'
         remove_empty_format_directories(rootfs, deployment)
-        if template is not None:
-            restore_volume_owners(rootfs, deployment, template, config)
+        if template is not None or archived:
+            restore_volume_owners(rootfs, deployment, template, config, archived)
     finally:
         oci_mount_lock.release(vmid, run)
 
@@ -1862,7 +1913,8 @@ def complete_recovery(root, journal, state):
     if sha(config) != expected:
         raise ValueError(translate('The configuration changed after the backup was restored; the recovery is not confirmed'))
     cleanup_restored_format_dirs(vmid, state['record']['deployment'], state['record']['installation_id'],
-                                 state['record'].get('template'))
+                                 state['record'].get('template'), state.get('backup'),
+                                 state.get('backup_compression', 'zstd'))
     runtime_settings.restore(state['record']['deployment'], vmid)
     public_routes.restore(state['record']['deployment'], vmid, state['record']['installation_id'])
     # The udev rule lives on the host: it goes back to the USB devices of the
