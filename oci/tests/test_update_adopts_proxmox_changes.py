@@ -69,6 +69,17 @@ class ReconcileCarriesWhatTheUserChanged(unittest.TestCase):
         self.assertFalse(proposal["review"])
         self.assertEqual(proposal["candidate"]["observed"]["config"], detached.decode())
 
+    def test_a_host_directory_removed_in_proxmox_leaves_the_record_and_is_listed(self):
+        saved = record()
+        saved["deployment"]["mounts"].append({"type": "host-bind", "container_path": "/extra", "source": "/mnt/extra",
+                                              "size_gb": None, "backup": False, "read_only": False})
+        with_bind = SAVED + b"mp1: /mnt/extra,mp=/extra,backup=0\n"
+        saved["observed"].update(config=with_bind.decode(), config_sha256=sha(with_bind))
+        proposal = propose(saved, SAVED)
+        self.assertEqual(proposal["details"], ["mp1: /mnt/extra (removed from the container in Proxmox)"])
+        self.assertEqual([m["container_path"] for m in proposal["candidate"]["deployment"]["mounts"]],
+                         ["/home/node/.n8n"])
+
     def test_a_data_volume_removed_in_proxmox_is_still_refused(self):
         removed = b"".join(line for line in SAVED.splitlines(keepends=True) if not line.startswith(b"mp0"))
         with self.assertRaisesRegex(ValueError, "mp0"):

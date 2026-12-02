@@ -1901,6 +1901,31 @@ def cleanup_restored_format_dirs(vmid, deployment, installation_id, template=Non
         oci_mount_lock.release(vmid, run)
 
 
+def restored_record(state, config):
+    """The record of the restored installation as the container is now. Changed
+    in Proxmox after the restore (disks moved, variables rewritten by an
+    upgrade), it takes what OCI Manage would adopt; what Manage would refuse
+    still stops the recovery, and says why."""
+    record = state['record']
+    if sha(config) == state['restore_config_sha256']:
+        return record
+    import oci_instance_reconcile as reconcile
+    refused = translate('The configuration changed after the backup was restored; the recovery is not confirmed')
+    if state.get('coordinated'):
+        raise ValueError(refused)
+    try:
+        proposal = reconcile.propose(record, config)
+    except ValueError as error:
+        raise ValueError(f'{refused}: {error}') from None
+    if proposal is None:
+        return record
+    msg_ok(translate('Changes made in Proxmox kept in the application record'))
+    for line in proposal['details']:
+        msg_info2(line)
+        log(f'adopted from Proxmox: {line}')
+    return proposal['candidate']
+
+
 def complete_recovery(root, journal, state):
     vmid = state['vmid']
     show = not state.get('coordinated')
@@ -1909,19 +1934,17 @@ def complete_recovery(root, journal, state):
     host_mounts.verify_sources(state.get('original_host_sources', {}))
     gpu_devices.verify(state.get('original_gpu_devices', {}))
     config = owned(vmid, state['record']['installation_id'])
-    expected = state['restore_config_sha256']
-    if sha(config) != expected:
-        raise ValueError(translate('The configuration changed after the backup was restored; the recovery is not confirmed'))
-    cleanup_restored_format_dirs(vmid, state['record']['deployment'], state['record']['installation_id'],
-                                 state['record'].get('template'), state.get('backup'),
+    record = restored_record(state, config)
+    cleanup_restored_format_dirs(vmid, record['deployment'], record['installation_id'],
+                                 record.get('template'), state.get('backup'),
                                  state.get('backup_compression', 'zstd'))
-    runtime_settings.restore(state['record']['deployment'], vmid)
-    public_routes.restore(state['record']['deployment'], vmid, state['record']['installation_id'])
+    runtime_settings.restore(record['deployment'], vmid)
+    public_routes.restore(record['deployment'], vmid, record['installation_id'])
     # The udev rule lives on the host: it goes back to the USB devices of the
     # restored installation, whatever the failed one had written.
-    usb_passthrough.write_rules(vmid, state['record']['deployment'])
-    check_runtime_mounts(config, state['record']['deployment'])
-    gpu_devices.check(config, state['record']['deployment'])
+    usb_passthrough.write_rules(vmid, record['deployment'])
+    check_runtime_mounts(config, record['deployment'])
+    gpu_devices.check(config, record['deployment'])
     if show:
         msg_ok(translate('Restored installation checked'))
     if not state.get('coordinated') and run('pct', 'status', str(vmid)).strip() == b'status: stopped':
@@ -1930,12 +1953,12 @@ def complete_recovery(root, journal, state):
         msg_ok(translate('Container started'))
     if not state.get('coordinated'):
         msg_info(translate('Waiting for the application to respond...'))
-        url = healthcheck(vmid, state['record']['template'])
-        gpu_devices.validate_runtime(vmid, state['record']['deployment'])
+        url = healthcheck(vmid, record['template'])
+        gpu_devices.validate_runtime(vmid, record['deployment'])
         msg_ok(f"{translate('Application responding:')} {url}")
     if not state['was_running']:
-        stop(vmid, state['record']['deployment'].get('shutdown_timeout_seconds', 60))
-    restored = copy.deepcopy(state['record'])
+        stop(vmid, record['deployment'].get('shutdown_timeout_seconds', 60))
+    restored = copy.deepcopy(record)
     restored['observed'] = instances.observe(vmid, restored['installation_id'],
         restored['observed']['archive_path'], restored['observed']['resolved_registry_digest'],
         restored['observed']['image'])

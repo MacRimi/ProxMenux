@@ -10766,6 +10766,7 @@
   "digiKam: Professional Photo Management with the Power of Open Source": "digiKam: profesionálna správa fotografií so silou otvoreného zdrojového kódu",
   "disabled": "zakázané",
   "disk detached in Proxmox": "disk odpojený v Proxmoxe",
+  "removed from the container in Proxmox": "odstránené z kontajnera v Proxmoxe",
   "disk(s) added to CT": "diskov pridaných do CT",
   "disk(s) added to VM": "diskov pridaných do VM",
   "diskover is an open source file system indexer that uses Elasticsearch to index and manage data across heterogeneous storage systems.": "diskover je indexátor open source súborového systému, ktorý používa Elasticsearch na indexovanie a správu dát v rámci heterogénnych pamäťových systémov.",

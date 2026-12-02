@@ -247,6 +247,7 @@ def propose(record, config, member=False):
             path = fields.get('path') or before[key].split(',', 1)[0]
             deployment['devices'] = [device for device in deployment.get('devices', [])
                                      if device.get('host_path') != path]
+        details.append(f"{key}: {before[key].split(',', 1)[0]} ({translate('removed from the container in Proxmox')})")
     for key in unused:
         if key in current:
             details.append(f"{key}: {current[key].split(',', 1)[0]} ({translate('disk detached in Proxmox')})")
