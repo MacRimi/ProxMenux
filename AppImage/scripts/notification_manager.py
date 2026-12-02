@@ -118,6 +118,17 @@ SENSITIVE_KEYS = {
 # the placeholder over the real key. See audit Tier 2 #17c.
 SENSITIVE_PLACEHOLDER = '************'
 
+# The address each saved AI key is bound to, with its default: Ollama and a
+# custom OpenAI endpoint are the providers whose server the user chooses.
+AI_KEY_ADDRESSES = (
+    ('ai_ollama_url', 'http://localhost:11434', 'ai_api_key_ollama'),
+    ('ai_openai_base_url', '', 'ai_api_key_openai'),
+)
+
+
+class KeyAddressChanged(ValueError):
+    """A saved key would go to an address it was not saved with."""
+
 
 def _mask_if_set(value):
     """Return the placeholder when `value` looks populated, else empty string."""
@@ -3303,6 +3314,18 @@ class NotificationManager:
         previous_config = dict(self._config)
         conn = None
         try:
+            # A saved AI key goes only to the address it was saved with: a new
+            # address needs the key written again, or the masked key would
+            # take the saved one to a server of the caller's choosing.
+            short = {(key[len(SETTINGS_PREFIX):] if key.startswith(SETTINGS_PREFIX) else key): value
+                     for key, value in settings.items()}
+            for address, default, key_name in AI_KEY_ADDRESSES:
+                if address not in short or not self._config.get(key_name):
+                    continue
+                before = str(self._config.get(address) or default).strip().rstrip('/')
+                after = str(short[address] or default).strip().rstrip('/')
+                if before != after and str(short.get(key_name, SENSITIVE_PLACEHOLDER)) == SENSITIVE_PLACEHOLDER:
+                    raise KeyAddressChanged('Enter the API key again to use it with the new address')
             conn = sqlite3.connect(str(DB_PATH), timeout=10)
             conn.execute('PRAGMA journal_mode=WAL')
             conn.execute('PRAGMA busy_timeout=5000')
@@ -3488,7 +3511,10 @@ class NotificationManager:
                     conn.close()
                 except Exception:
                     pass
-            return {'success': False, 'error': str(e)}
+            result = {'success': False, 'error': str(e)}
+            if isinstance(e, KeyAddressChanged):
+                result['key_address_changed'] = True
+            return result
 
 
     def verify_and_update_ai_model(self) -> Dict[str, Any]:

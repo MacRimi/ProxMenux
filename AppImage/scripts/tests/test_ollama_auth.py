@@ -127,6 +127,45 @@ class OllamaAuthenticationTests(unittest.TestCase):
         self.assertTrue(result["success"], result)
         self.assertTrue(all(r.get_header("Authorization") == "Bearer " + TOKEN for r in self.requests))
 
+    def test_a_saved_key_is_never_sent_to_an_address_the_request_chooses(self):
+        # The report: an unauthenticated request named its own server and
+        # received the saved key in the Authorization header.
+        for route in ("get_provider_models", "test_ai_connection"):
+            with self.subTest(route=route):
+                handlers = routes(SimpleNamespace(_config={"ai_api_key_ollama": TOKEN,
+                                                           "ai_ollama_url": "http://localhost:11434"}), {
+                    "provider": "ollama", "model": MODEL, "api_key": manager_module.SENSITIVE_PLACEHOLDER,
+                    "ollama_url": "https://attacker.example"})
+                result, status = handlers[route]()
+                self.assertEqual(status, 400)
+                self.assertFalse(result["success"])
+                self.assertNotIn(TOKEN, json.dumps(result))
+        self.assertEqual(self.requests, [])
+
+    def test_the_saved_address_with_or_without_a_trailing_slash_still_gets_its_key(self):
+        handlers = routes(SimpleNamespace(_config={"ai_api_key_ollama": TOKEN,
+                                                   "ai_ollama_url": "http://192.168.1.20:11434/"}), {
+            "provider": "ollama", "api_key": manager_module.SENSITIVE_PLACEHOLDER,
+            "ollama_url": "http://192.168.1.20:11434"})
+        self.assertTrue(handlers["get_provider_models"]()["success"])
+        self.assertEqual(self.requests[0].get_header("Authorization"), "Bearer " + TOKEN)
+
+    def test_a_custom_openai_endpoint_keeps_its_key_to_itself(self):
+        handlers = routes(SimpleNamespace(_config={"ai_api_key_openai": "test-only-openai-key",
+                                                   "ai_openai_base_url": "http://litellm.lan:4000/v1"}), {
+            "provider": "openai", "model": "gpt-test", "api_key": manager_module.SENSITIVE_PLACEHOLDER,
+            "openai_base_url": "https://attacker.example/v1"})
+        result, status = handlers["test_ai_connection"]()
+        self.assertEqual(status, 400)
+        self.assertNotIn("test-only-openai-key", json.dumps(result))
+        self.assertEqual(self.requests, [])
+
+    def test_a_key_typed_again_can_be_tested_against_a_new_address(self):
+        handlers = routes(SimpleNamespace(_config={"ai_api_key_ollama": "old-saved-key"}), {
+            "provider": "ollama", "api_key": TOKEN, "ollama_url": "http://192.168.1.30:11434"})
+        self.assertTrue(handlers["get_provider_models"]()["success"])
+        self.assertEqual(self.requests[0].get_header("Authorization"), "Bearer " + TOKEN)
+
     def test_reveal_endpoint_recognizes_the_ollama_secret(self):
         handlers = routes(SimpleNamespace(_config={"ai_api_key_ollama": TOKEN}), {"ai_provider": "ollama"})
         self.assertEqual(handlers["reveal_notification_secret"](), ({"value": TOKEN}, 200))
@@ -183,6 +222,27 @@ class OllamaKeyStorageTests(unittest.TestCase):
         self.assertTrue(self.manager.save_settings({"ai_api_key_ollama": ""})["success"])
         self.assertEqual(self.stored_value(), "")
         self.assertEqual(self.manager.get_settings()["config"]["ai_api_keys"]["ollama"], "")
+
+    def test_a_new_address_needs_the_key_written_again(self):
+        self.assertTrue(self.manager.save_settings({"ai_api_key_ollama": TOKEN,
+                                                    "ai_ollama_url": "http://localhost:11434"})["success"])
+        stored = self.stored_value()
+        result = self.manager.save_settings({"ai_ollama_url": "https://attacker.example",
+                                             "ai_api_key_ollama": manager_module.SENSITIVE_PLACEHOLDER})
+        self.assertFalse(result["success"])
+        self.assertTrue(result["key_address_changed"])
+        self.assertEqual(self.manager._config["ai_ollama_url"], "http://localhost:11434")
+        self.assertEqual(self.stored_value(), stored)
+        # Leaving the key out of the save is the same as sending the mask.
+        self.assertFalse(self.manager.save_settings({"ai_ollama_url": "https://attacker.example"})["success"])
+        # Writing the key again, or keeping the address, saves as before.
+        self.assertTrue(self.manager.save_settings({"ai_ollama_url": "http://192.168.1.30:11434",
+                                                    "ai_api_key_ollama": TOKEN})["success"])
+        self.assertTrue(self.manager.save_settings({"ai_ollama_url": "http://192.168.1.30:11434/",
+                                                    "ai_api_key_ollama": manager_module.SENSITIVE_PLACEHOLDER})["success"])
+
+    def test_without_a_saved_key_the_address_changes_freely(self):
+        self.assertTrue(self.manager.save_settings({"ai_ollama_url": "http://192.168.1.30:11434"})["success"])
 
 
 if __name__ == "__main__":
