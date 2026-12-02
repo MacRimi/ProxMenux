@@ -6737,7 +6737,7 @@
     "updateable": true,
     "privileged": false,
     "has_arm": false,
-    "is_dev": true,
+    "is_dev": false,
     "execute_in": [
       "lxc"
     ],
@@ -12330,6 +12330,41 @@
     "logo_dark": ""
   },
   {
+    "name": "Horilla HR",
+    "slug": "horilla-hr",
+    "desc": "Horilla HR is an open source human resource management system. It covers employee records, attendance and leave, recruitment, payroll, performance, helpdesk tickets, and role-based dashboards with reports.",
+    "script": "ct/horilla-hr.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/horilla-hr.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/horilla-hr.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00025"
+    ],
+    "category_names": [
+      "Business & ERP"
+    ],
+    "notes": [
+      "On first visit choose \"Initialize Database\" and enter DB_INIT_PASSWORD from /opt/horilla/.env to create the admin account."
+    ],
+    "warnings": [
+      "Served by gunicorn with DEBUG=False; put a reverse proxy with HTTPS in front before exposing it."
+    ],
+    "port": 8000,
+    "website": "https://www.horilla.com/",
+    "documentation": "https://docs.horilla.com/",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/horilla.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "os": "debian"
+  },
+  {
     "name": "HortusFox",
     "slug": "hortusfox",
     "desc": "HortusFox is a collaborative plant management system for plant enthusiasts. Manage, document and track your entire plant collection – self-hosted and privacy-friendly.",
@@ -14458,7 +14493,7 @@
     "updateable": true,
     "privileged": false,
     "has_arm": false,
-    "is_dev": true,
+    "is_dev": false,
     "execute_in": [
       "lxc"
     ],
