@@ -166,13 +166,10 @@ class DetachedPreflightTests(unittest.TestCase):
         cfg,_,_=transaction.preflight(candidate,copy.deepcopy(candidate),detached)
         self.assertIn('unused0',cfg)
 
-    def test_a_disk_detached_in_proxmox_is_carried_as_it_is(self):
-        # Proxmox lists only this container's own disks as unused, and the
-        # update parks them aside and gives them back, so one the user
-        # detached after the last operation is kept, not refused.
+    def test_unrecorded_detached_disks_are_not_adopted_silently(self):
         saved,config=installation()
-        cfg,_,_=transaction.preflight(saved,copy.deepcopy(saved),config+b'unused0: local-zfs:subvol-115-disk-1\n')
-        self.assertIn('unused0',cfg)
+        with self.assertRaisesRegex(ValueError,'disks do not match|discard those changes'):
+            transaction.preflight(saved,copy.deepcopy(saved),config+b'unused0: local-zfs:subvol-115-disk-1\n')
 
     def test_invalid_duplicate_or_mounted_unused_disks_are_rejected(self):
         for extra in (b'unused0: /etc/passwd\n',b'unused0: local-zfs:subvol-115-disk-0\n',

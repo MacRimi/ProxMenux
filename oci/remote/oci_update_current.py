@@ -18,7 +18,7 @@ import oci_native_reads as native_reads
 import oci_instance_transaction as transaction
 import oci_work_backup as work_backup
 import oci_layer_cache as layer_cache
-from oci_installation_state import image_from_archive, same_image
+from oci_installation_state import image_from_archive, same_image, sha
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, msg_progress
 
 # A registry login saved by ProxMenux lets skopeo read private images.
@@ -319,6 +319,29 @@ def backup_native_settings(vmid, storage):
                         'ProxMenux OCI: before modifying container settings')
 
 
+def adopt_proxmox_changes(record, config, vmid):
+    """Take into the record what the user changed in Proxmox since the last
+    operation, as OCI Manage does before it acts: disks moved or grown, host
+    directories, mounts and devices added or taken away, variables, detached
+    disks and raw lxc.* lines. The update then keeps them in the new container
+    instead of refusing them. A change that cannot be kept safely, such as a
+    data volume removed, still stops here and says which one."""
+    if (record.get('stack') or record.get('stack_member') or record.get('native_stack_intent')
+            or record.get('deployment', {}).get('stack_managed')
+            or sha(config) == record.get('observed', {}).get('config_sha256')):
+        return record, config
+    import oci_instance_reconcile as reconcile
+    adoption = reconcile.propose(record, config)
+    if not adoption:
+        return record, config
+    record = reconcile.commit_locked(instances.ROOT, vmid, adoption)
+    msg_ok(translate('Changes made in Proxmox kept in the application record'))
+    for line in adoption['details']:
+        msg_info2(line)
+        transaction.log(f'adopted from Proxmox: {line}')
+    return record, instances.command('pct', 'config', str(vmid))
+
+
 def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None):
     operation = 'recreate' if proposal is not None else 'update'
     msg_info(translate('Checking the container before the update...') if operation == 'update'
@@ -328,6 +351,10 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         if record['status'] != 'installed' or record.get('pending_transaction') or record.get('pending_stack_transaction'):
             raise ValueError(translate('The instance is not ready to be updated'))
         config = instances.command('pct', 'config', str(vmid))
+        if operation == 'update':
+            # A Modify proposal was prepared on the record as it is; it is not
+            # changed under it.
+            record, config = adopt_proxmox_changes(record, config, vmid)
         desired = transaction.candidate_contract(record, operation, proposal)
         changes = transaction.external_changes(record, config)
         resource_changes = None

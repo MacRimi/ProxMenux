@@ -156,7 +156,8 @@ def adopt_settings(record, config, deployment, owned=()):
     before, current = transaction.settings(record['observed']['config'].encode()), transaction.settings(config)
     changed = sorted(key for key in before.keys() | current.keys() if before.get(key) != current.get(key))
     details = []
-    skipped = [key for key in changed if key in owned]
+    # Detached disks are carried as they are (see propose).
+    skipped = [key for key in changed if key in owned or re.fullmatch(r'unused[0-9]+', key)]
     if any(key in ENVIRONMENT_KEYS for key in changed):
         details += _adopt_environment(deployment, *_environment(record, config))
         skipped += ENVIRONMENT_KEYS
@@ -210,6 +211,10 @@ def propose(record, config, member=False):
     custom_keys = {line.split(': ', 1)[0] for line in (*custom, *record['deployment'].get('custom_lxc', []))}
     custom_changed = sorted(custom) != sorted(record['deployment'].get('custom_lxc', []))
     changed = [key for key in changed if key not in custom_keys]
+    # A disk detached in Proxmox is one of the container's own: Proxmox lists
+    # no other as unused, and an update parks it aside and gives it back.
+    unused = [key for key in changed if re.fullmatch(r'unused[0-9]+', key)]
+    changed = [key for key in changed if key not in unused]
     new_keys = [key for key in changed if key not in before and re.fullmatch(r'(mp|dev)[0-9]+', key)]
     storage = [key for key in changed if key in current and key in before and re.fullmatch(r'rootfs|mp[0-9]+', key)]
     detached = [key for key in changed if key not in current and (
@@ -219,7 +224,7 @@ def propose(record, config, member=False):
                    and key not in transaction.ADOPTABLE and key not in transaction.KEPT_AS_IS]
     if unsupported:
         raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unsupported)}")
-    if not member and not (new_keys or storage or detached or custom_changed or environment is not None
+    if not member and not (new_keys or storage or detached or unused or custom_changed or environment is not None
                            or {'net0', 'hostname', 'entrypoint'} & set(changed)):
         return None
     candidate = copy.deepcopy(record)
@@ -229,6 +234,9 @@ def propose(record, config, member=False):
     for key in storage:
         if key != 'rootfs':
             _storage_change(key, current[key], deployment, record['vmid'])
+        # Where the disk or directory is now, and its size: never a secret.
+        size = dict(part.split('=', 1) for part in current[key].split(',')[1:] if '=' in part).get('size')
+        details.append(f"{key}: {current[key].split(',', 1)[0]}" + (f" ({size})" if size else ''))
     # A host directory or a device taken away in Proxmox holds no data of the container.
     for key in detached:
         fields = dict(part.split('=', 1) for part in before[key].split(',') if '=' in part)
@@ -239,6 +247,9 @@ def propose(record, config, member=False):
             path = fields.get('path') or before[key].split(',', 1)[0]
             deployment['devices'] = [device for device in deployment.get('devices', [])
                                      if device.get('host_path') != path]
+    for key in unused:
+        if key in current:
+            details.append(f"{key}: {current[key].split(',', 1)[0]} ({translate('disk detached in Proxmox')})")
     for key in new_keys:
         if key.startswith('mp'):
             mount = _mount(key, current[key], record['vmid'])

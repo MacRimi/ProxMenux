@@ -13,7 +13,6 @@ import copy
 import hashlib
 import io
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -376,92 +375,6 @@ def checkpoint(path, state, phase):
     state['phase'] = phase
     instances.write(path, state)
     log(f'phase: {phase}')
-
-
-DISK_KEY = re.compile(r'rootfs|mp[0-9]+|unused[0-9]+')
-
-
-def disk_size_gb(options):
-    """The size of a Proxmox disk option (8G, 512M, 1T), in whole GiB."""
-    found = re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)([KMGT]?)', str(options.get('size') or ''))
-    if not found:
-        return None
-    factor = {'K': 1 / 1024 ** 2, 'M': 1 / 1024, 'G': 1, 'T': 1024, '': 1 / 1024 ** 3}[found.group(2)]
-    # A part of a GiB counts as a whole one, so a disk is never recorded smaller.
-    return max(1, math.ceil(float(found.group(1)) * factor))
-
-
-def adopt_container_disks(record, candidate, config):
-    """How the disks of the container are now is how the new one keeps them.
-
-    The user may move a disk to another storage, grow it, mount another host
-    directory, make a mount read-only, add a mount point or remove an extra
-    one in Proxmox. The update carries that into the new container and the
-    record instead of refusing it: the data volumes themselves are reused as
-    they are, and the rootfs holds no data of the application. Where Modify
-    changed the same field, what Modify asks for is kept. A volume the recipe
-    requires that is missing, or a data disk without backup, is still left to
-    the checks that follow."""
-    deployment, desired = record['deployment'], candidate['deployment']
-    cfg = parse_config(config)
-    volume, _, options = cfg.get('rootfs', '').partition(',')
-    if ':' in volume and not volume.startswith('/'):
-        now = {'storage': volume.split(':', 1)[0]}
-        size = disk_size_gb(dict(item.split('=', 1) for item in options.split(',') if '=' in item))
-        if size:
-            now['size_gb'] = size
-        before = dict(deployment.get('rootfs') or {})
-        if desired.get('rootfs') == before:
-            desired['rootfs'] = {**before, **now}
-        deployment['rootfs'] = {**before, **now}
-    files = runtime_settings.file_binds(config)
-    actual = mounts(config)
-    recorded = {m['container_path']: m for m in deployment.get('mounts', []) if not is_file_bind(m, files)}
-    wanted = {m['container_path']: m for m in desired.get('mounts', []) if not is_file_bind(m, files)}
-    template = record.get('template') or {}
-    required = {v.get('container_path') for v in template.get('container_contract', {}).get('volumes', [])
-                if v.get('required', True)}
-    for target, mount in actual.items():
-        source = mount['volume']
-        if source.startswith('/'):
-            now = {'type': 'host-bind', 'source': source}
-        elif ':' in source:
-            now = {'type': 'managed-volume', 'source': source.split(':', 1)[0]}
-            size = disk_size_gb(mount)
-            if size:
-                now['size_gb'] = size
-        else:
-            continue
-        now['read_only'] = mount.get('ro', '0') == '1'
-        previous = recorded.get(target)
-        if previous is None:
-            # A mount point added in Proxmox: an extra path of the user.
-            added = {'container_path': target, **now, 'custom': True, 'create_if_missing': False,
-                     'backup': now['type'] == 'managed-volume' and mount.get('backup', '0') == '1'}
-            if now['type'] == 'host-bind':
-                added['size_gb'] = None
-            deployment.setdefault('mounts', []).append(added)
-            if target not in wanted:
-                desired.setdefault('mounts', []).append(dict(added))
-            continue
-        if previous['type'] != now['type']:
-            continue
-        if now['type'] == 'host-bind' and same_directory(previous['source'], now['source']):
-            now['source'] = previous['source']
-        want = wanted.get(target)
-        if want is not None:
-            for field, value in now.items():
-                if want.get(field) == previous.get(field):
-                    want[field] = value
-        previous.update(now)
-    for target, previous in list(recorded.items()):
-        # An extra path removed in Proxmox stays removed; a required one is
-        # missing data, which the checks refuse.
-        if target in actual or target in required:
-            continue
-        deployment['mounts'] = [m for m in deployment.get('mounts', []) if m.get('container_path') != target]
-        if wanted.get(target) == previous:
-            desired['mounts'] = [m for m in desired.get('mounts', []) if m.get('container_path') != target]
 
 
 def same_directory(first, second):
@@ -950,9 +863,7 @@ def external_changes(record, config, adopt=True):
     if sha(config) == record['observed']['config_sha256']:
         return {}
     before, now = settings(record['observed']['config'].encode()), settings(config)
-    # The disks are read from the container by adopt_container_disks.
-    changed = sorted(key for key in before.keys() | now.keys()
-                     if before.get(key) != now.get(key) and not DISK_KEY.fullmatch(key))
+    changed = sorted(key for key in before.keys() | now.keys() if before.get(key) != now.get(key))
     if ('description' in changed
             and instances.identity(record['observed']['config'].encode()) == record['installation_id']
             and instances.identity(config) == record['installation_id']):
@@ -1019,8 +930,6 @@ def check_runtime(template):
 
 def preflight(record, candidate, config, coordinated=None, in_place=False, baseline=True):
     check_runtime(candidate.get('template'))
-    if baseline and not coordinated:
-        adopt_container_disks(record, candidate, config)
     deployment = record['deployment']
     desired = candidate['deployment']
     standalone = not coordinated and not any(key in record for key in ('stack', 'stack_member', 'native_stack_intent'))
@@ -1076,9 +985,9 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     runtime_settings.check(without_public_routes(config, record['vmid']), deployment, record['vmid'])
     coordinated_keys = {'hookscript', *KEPT_AS_IS} if coordinated else set(KEPT_AS_IS)
     preserved_keys = {'nameserver', 'searchdomain', 'timezone', 'protection'} if in_place else set()
-    # Detached disks are parked aside during the update and given back, so
-    # one the user detached or attached in Proxmox is carried as it is.
     detached = unused_volumes(config)
+    if baseline and detached != unused_volumes(record['observed'].get('config', '').encode()):
+        raise ValueError(translate('The container disks do not match the saved record'))
     used_volumes = {value.split(',', 1)[0] for key, value in cfg.items()
                     if key == 'rootfs' or re.fullmatch(r'mp[0-9]+', key)}
     if (len(set(detached.values())) != len(detached)
