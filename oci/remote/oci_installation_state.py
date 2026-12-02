@@ -285,6 +285,17 @@ def same_image(candidate, image):
                 and candidate['layers'] == image.get('layers') and candidate['created'] == image.get('created'))
 
 
+def transient_image_volumes(template):
+    """Image volumes that do not block an update when they are not mounted:
+    those the recipe states hold no data, and those it lets the installation
+    leave out, a choice the user made then (Plex's /transcode, for one)."""
+    template = template or {}
+    stated = template.get('proxmox', {}).get('installer_profile', {}).get('non_persistent_image_volumes', [])
+    optional = [volume.get('container_path') for volume in template.get('container_contract', {}).get('volumes', [])
+                if 'skip' in (volume.get('installation_choice') or [])]
+    return set(stated) | {path for path in optional if isinstance(path, str)}
+
+
 def unmounted_image_volumes(declared, targets, environment=(), image_env=()):
     """The volumes an image declares whose content would stay in the rootfs:
     those outside every mount. PostgreSQL keeps all its data in PGDATA, so a

@@ -30,7 +30,7 @@ from urllib.parse import unquote
 import oci_instances as instances
 import oci_native_reads as native_reads
 from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
-                                    unmounted_image_volumes, without_guest_identity)
+                                    transient_image_volumes, unmounted_image_volumes, without_guest_identity)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -75,8 +75,8 @@ _run = {'log': None, 'pending': [], 'journal': None, 'failed_log': None, 'failed
 
 
 def non_persistent_image_volumes(template):
-    """Image volumes the template states hold no data, which stay in the rootfs."""
-    return set(template.get('proxmox', {}).get('installer_profile', {}).get('non_persistent_image_volumes', []))
+    """Image volumes that hold no data, which stay in the rootfs."""
+    return transient_image_volumes(template)
 
 
 def screen_text(line):
@@ -375,6 +375,12 @@ def checkpoint(path, state, phase):
     state['phase'] = phase
     instances.write(path, state)
     log(f'phase: {phase}')
+
+
+def same_directory(first, second):
+    """Two host directories as written in a record and a container: a trailing
+    slash, which ProxMenux 1.2.8 saved, names the same directory."""
+    return str(first).rstrip('/') == str(second).rstrip('/') and bool(str(first).strip('/'))
 
 
 def mounts(config):
@@ -1042,7 +1048,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('The container disks do not match the saved record'))
     for target, mount in actual.items():
         host_bind = old[target]['type'] == 'host-bind'
-        if ((host_bind and (mount['volume'] != old[target]['source'] or mount.get('backup', '0') != '0'))
+        if ((host_bind and (not same_directory(mount['volume'], old[target]['source']) or mount.get('backup', '0') != '0'))
                 or (not host_bind and (mount.get('backup') != '1' or not mount['volume'].startswith(old[target]['source'] + ':')))
                 or mount.get('ro', '0') != ('1' if old[target].get('read_only') else '0')
                 or not mount_idmap.same_mapping(mount, old[target])):
@@ -1118,7 +1124,8 @@ def check_runtime_mounts(config, deployment):
         raise ValueError(translate('The mounts of the new container do not match the proposal'))
     for target, value in actual.items():
         expected = declared[target]
-        source_ok = value['volume'] == expected['source'] if expected['type'] == 'host-bind' else value['volume'].startswith(expected['source'] + ':')
+        source_ok = (same_directory(value['volume'], expected['source']) if expected['type'] == 'host-bind'
+                     else value['volume'].startswith(expected['source'] + ':'))
         if (not source_ok or value.get('backup', '0') != ('1' if expected['backup'] else '0')
                 or value.get('ro', '0') != ('1' if expected.get('read_only') else '0')
                 or not mount_idmap.same_mapping(value, expected)):
