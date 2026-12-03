@@ -11,6 +11,7 @@ import stat
 import subprocess
 import time
 import tempfile
+import urllib.parse
 import uuid
 
 import oci_image_cache as image_cache
@@ -42,6 +43,27 @@ def tcp_target(check):
         return str(ipaddress.IPv4Address(host)), port
     except ValueError as error:
         raise ValueError(translate('Invalid service check arguments')) from error
+
+
+def current_web_url(vmid, url):
+    """The web address saved at install names the LAN address the member had
+    then; DHCP may have given it another since. The check asks the address it
+    has now. Private stack addresses are fixed and kept as saved."""
+    import oci_native_stack
+    parts = urllib.parse.urlsplit(url)
+    try:
+        saved = ipaddress.IPv4Address(parts.hostname or '')
+    except ValueError:
+        return url
+    if saved in oci_native_stack.PRIVATE_STACK_NETWORK or saved.is_loopback or saved.is_link_local:
+        return url
+    try:
+        now = oci_native_stack.access_address(vmid, wait=0)
+        if not now or ipaddress.IPv4Address(now) in oci_native_stack.PRIVATE_STACK_NETWORK:
+            return url
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return url
+    return urllib.parse.urlunsplit(parts._replace(netloc=now + (f':{parts.port}' if parts.port else '')))
 
 
 def validate_database_transition(previous, candidate):
@@ -500,9 +522,11 @@ class NativeAdapter:
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
-                        member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5', check['url'])
+                        member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5',
+                                      current_web_url(vmid, check['url']))
                 elif check['type'] == 'http':
-                    member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5', check['url'])
+                    member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5',
+                                  current_web_url(vmid, check['url']))
                 elif check['type'] == 'tcp':
                     with socket.create_connection(tcp_target(check), timeout=5):
                         pass
