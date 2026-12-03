@@ -917,6 +917,84 @@ def refuse_high_availability(vmid):
         ).replace('{vmid}', str(vmid)))
 
 
+REPLICATION_KEYS = ('id', 'target', 'schedule', 'rate', 'comment', 'disable')
+
+
+def replication_jobs(vmid):
+    """The storage replication jobs of the container, as Proxmox keeps them."""
+    try:
+        answer = run('pvesh', 'get', '/cluster/replication', '--output-format', 'json')
+    except FileNotFoundError:
+        return []
+    return [{key: job[key] for key in REPLICATION_KEYS if key in job} | {'remove_job': job.get('remove_job')}
+            for job in json.loads(answer) if isinstance(job, dict) and str(job.get('guest')) == str(vmid)]
+
+
+def check_replication_targets(jobs):
+    """Proxmox refuses to remove a container with storage replication, and a
+    rebuilt container has new disks: the job is removed with the copies on its
+    target and created again at the end. A target that is offline keeps its
+    copies, and the job created again would not start."""
+    if not jobs:
+        return
+    status = json.loads(run('pvesh', 'get', '/cluster/status', '--output-format', 'json'))
+    online = {node.get('name') for node in status if node.get('type') == 'node' and node.get('online')}
+    offline = sorted({job['target'] for job in jobs} - online)
+    if offline:
+        raise ValueError(f"{translate('The storage replication target of the container is offline; its copies could not be removed:')} "
+                         f"{', '.join(offline)}")
+
+
+def remove_replication(vmid, jobs):
+    for job in jobs:
+        run('pvesr', 'delete', job['id'])
+        # Runs the removal now: the copies on the target go with the job.
+        run('pvesr', 'run', '--id', job['id'])
+    if replication_jobs(vmid):
+        raise RuntimeError(translate('The storage replication of the container could not be removed; the container is not replaced'))
+
+
+def restore_replication(state):
+    """Create again the replication jobs the operation removed, as they were.
+    A job still there is kept; one left half removed is replaced."""
+    jobs = state.get('replication_jobs') or []
+    if not jobs:
+        return []
+    current = {job['id']: job for job in replication_jobs(state['vmid'])}
+    created = []
+    for job in jobs:
+        now = current.get(job['id'])
+        if now and not now.get('remove_job'):
+            continue
+        if now:
+            run('pvesr', 'delete', job['id'], '--force', '1')
+        args = ['pvesr', 'create-local-job', job['id'], job['target'], '--schedule', str(job.get('schedule') or '*/15')]
+        for key in ('rate', 'comment'):
+            if job.get(key) not in (None, ''):
+                args += [f'--{key}', str(job[key])]
+        if job.get('disable'):
+            args += ['--disable', '1']
+        run(*args)
+        log(f'storage replication created again: {job["id"]} -> {job["target"]}')
+        created.append(job['id'])
+    return created
+
+
+def report_replication(state):
+    """Create the replication again and say so; an operation that is done is
+    not undone because of it."""
+    try:
+        created = restore_replication(state)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        log(f'storage replication not created again: {error}')
+        msg_warn(f"{translate('The storage replication could not be created again; create it in Proxmox:')} "
+                 f"{', '.join(job['id'] for job in state.get('replication_jobs') or [])}")
+        return
+    if created:
+        msg_ok(f"{translate('Storage replication created again; its first sync copies the whole container:')} "
+               f"{', '.join(created)}")
+
+
 def check_runtime(template):
     """The installer refuses a relative entrypoint or working directory only
     after the old container is gone; refuse them before anything is touched."""
@@ -1671,6 +1749,10 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
              'was_running': run('pct', 'status', str(vmid)).strip() == b'status: running'}
     state['kept_config'] = kept_settings(record, candidate, cfg)
     state['protected'] = cfg.get('protection') == '1'
+    # Read before anything is stopped: a target that is offline stops it here.
+    state['replication_jobs'] = [{key: value for key, value in job.items() if key != 'remove_job'}
+                                 for job in replication_jobs(vmid) if not job.get('remove_job')]
+    check_replication_targets(state['replication_jobs'])
     # The installer adds default tags. Preserve an explicit absence too, so
     # deleting all tags in Proxmox does not bring them back on the next update.
     state['kept_config']['tags'] = cfg.get('tags', '')
@@ -1772,6 +1854,12 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     gpu_devices.verify(desired_gpu)
     firewall = Path(f'/etc/pve/firewall/{vmid}.fw')
     state['firewall_config'] = firewall.read_text() if firewall.exists() else None
+    if state.get('replication_jobs'):
+        if show:
+            msg_info(translate('Removing the storage replication until the new container is ready...'))
+        remove_replication(vmid, state['replication_jobs'])
+        if show:
+            msg_ok(translate('Storage replication removed until the new container is ready'))
     checkpoint(journal, state, 'replacing-root')
     if state.get('protected'):
         run('pct', 'set', str(vmid), '--delete', 'protection')
@@ -1809,6 +1897,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     state['validated_config_sha256'] = sha(owned(vmid, record['installation_id']))
     checkpoint(journal, state, 'health-passed')
     commit(root, journal, state)
+    report_replication(state)
     cleanup_error = None
     freed = 0
     try:
@@ -2012,6 +2101,7 @@ def complete_recovery(root, journal, state):
     restored['recovered_transaction'] = state['id']
     instances.write(instances.location(root, vmid), restored)
     checkpoint(journal, state, 'rolled-back')
+    report_replication(state)
     if show:
         # A member of a stack is released when the whole stack is back.
         if discard_stage(state):
@@ -2121,6 +2211,7 @@ def recover(root, journal):
             run('pct', 'start', str(vmid))
         instances.write(instances.location(root, vmid), state['record'])
         checkpoint(journal, state, 'rolled-back')
+        report_replication(state)
         if show:
             msg_ok(translate('Recovery completed. The container had not been modified yet.'))
         return

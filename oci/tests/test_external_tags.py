@@ -152,7 +152,7 @@ class TagReplayTests(unittest.TestCase):
         def command(*args):
             if args[:2] == ('pct', 'config'):
                 return current
-            if args[:3] == ('pvesh', 'get', '/cluster/ha/resources'):
+            if args[:3] in (('pvesh', 'get', '/cluster/ha/resources'), ('pvesh', 'get', '/cluster/replication')):
                 return b'[]'
             if args[:2] == ('pct', 'status'):
                 return b'status: running'

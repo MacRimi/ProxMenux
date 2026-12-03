@@ -628,6 +628,7 @@ class NativeAdapter:
             child['validated_config_sha256'] = sha(after)
             member_tx.checkpoint(journal, child, 'health-passed')
             member_tx.commit(self.root, journal, child)
+            member_tx.report_replication(child)
         primary_id = self.plan['primary_vmid']
         primary = instances.read(self.root, primary_id)
         primary['stack']['members'] = []
