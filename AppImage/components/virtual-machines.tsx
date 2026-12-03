@@ -25,6 +25,7 @@ import { LxcTerminalModal } from "./lxc-terminal-modal"
 import { LxcRemoveDialog } from "./lxc-remove-dialog"
 import lxcFooterStyles from "./lxc-footer.module.css"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { CloudVmCreate } from "./cloud-vm-wizard"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { LxcUpdateJobs } from "./lxc-update-jobs"
 import { sortVmRows, useVmListLayout, VmCardTooltip, VmListActions, VmListColumnPicker, VmListGrid, VmListMetric, VmListRow, VmListToolbar, VmListTransfer } from "./vm-list-layout"
@@ -3492,8 +3493,11 @@ export function VirtualMachines() {
               <Server className="h-6 w-6" />
               {t("vmLxc.listTitle")}
             </CardTitle>
-            {capabilities.admin && !isPbs && <PlainLxcCreate onCreated={() => void mutate()}
-              onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />}
+            {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              <CloudVmCreate onCreated={() => void mutate()} />
+              <PlainLxcCreate onCreated={() => void mutate()}
+                onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />
+            </div>}
           </div>
           <VmListToolbar
             actions={

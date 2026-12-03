@@ -21,6 +21,7 @@ import { Button } from "./ui/button"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { CloudVmCreate } from "./cloud-vm-wizard"
 
 type Kind = "oci" | "cs" | "pmx"
 type Group = "app" | "tool"
@@ -54,7 +55,7 @@ interface CatalogItem {
   third_party?: Maintainer | null
   // Opened at once instead of its sheet: in the terminal, or with the LXC
   // wizard of VMs & LXCs.
-  opens?: "terminal" | "plain-lxc" | ""
+  opens?: "terminal" | "plain-lxc" | "cloud-vm" | ""
   // A symbol of the Catalog that says what a tool of the menu is.
   symbol?: string
   // The first screenshot of an application, for the featured banner.
@@ -972,6 +973,7 @@ export function CatalogTab() {
   const [open, setOpen] = useState<CatalogItem | null>(null)
   const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
+  const [vmWizard, setVmWizard] = useState(false)
   const { capabilities } = useAccess()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [showSettings, setShowSettings] = useState(false)
@@ -982,6 +984,7 @@ export function CatalogTab() {
   // its sheet still describes it.
   function openItem(item: CatalogItem) {
     if (item.opens === "plain-lxc" && capabilities.admin) setLxcWizard(true)
+    else if (item.opens === "cloud-vm" && capabilities.admin) setVmWizard(true)
     else if (item.opens === "terminal" && capabilities.execute) setRun({ item, advanced: false })
     else setOpen(item)
   }
@@ -1253,6 +1256,7 @@ export function CatalogTab() {
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
 
       {lxcWizard && <PlainLxcCreate open onOpenChange={setLxcWizard} onCreated={() => {}} />}
+      {vmWizard && <CloudVmCreate open onOpenChange={setVmWizard} />}
 
       {run && (
         <ScriptTerminalModal

@@ -21,6 +21,7 @@
 #   Pop!_OS, Zorin OS, openSUSE, Alpine, Kali, Manjaro, CachyOS,
 #   NixOS) with
 #   direct download URLs.
+# - Virtual machines and templates from official cloud images.
 # - Cloud-Init automated installers (community scripts).
 # - Pick an existing ISO from any Proxmox ISO storage.
 # - Separate "Others Prebuilt VMs" selector (HAOS, Docker, Nextcloud)
@@ -97,14 +98,16 @@ function select_linux_iso() {
                   --menu "\nSeleccione el tipo de instalación de Linux:\n\n$header" \
                   20 70 10 \
                   1 "$(printf '%-35s│ %s' 'Instalar con metodo tradicional' 'Desde ISO oficial')" \
-                  2 "$(printf '%-35s│ %s' 'Instalar con script Cloud-Init' 'Community Scripts')" \
-                  3 "$(printf '%-35s│ %s' 'Instalar con ISO personal' 'Almacenamiento ISO')" \
-                  4 "Volver al menú principal" \
+                  2 "$(printf '%-35s│ %s' 'Crear desde imagen cloud' 'Imagen oficial (cloud-init)')" \
+                  3 "$(printf '%-35s│ %s' 'Instalar con script Cloud-Init' 'Community Scripts')" \
+                  4 "$(printf '%-35s│ %s' 'Instalar con ISO personal' 'Almacenamiento ISO')" \
+                  5 "Volver al menú principal" \
                   3>&1 1>&2 2>&3)
                         else
  
-                local desc1 desc2 desc3 back
+                local desc1 desc_cloud desc2 desc3 back
                 desc1="$(translate "Install with traditional method")"
+                desc_cloud="$(translate "Create from cloud image")"
                 desc2="$(translate "Install with Cloud-Init script")"
                 desc3="$(translate "Install with personal ISO")"
                 back="$(translate "Return to main menu")"
@@ -114,21 +117,23 @@ function select_linux_iso() {
         --menu "\n$(translate "Select the type of Linux installation:")\n\n$header" \
         18 70 10 \
         1 "$(printf '%-35s│ %s' "$desc1" "From official ISO")" \
-        2 "$(printf '%-35s│ %s' "$desc2" "Community Scripts")" \
-        3 "$(printf '%-35s│ %s' "$desc3" "ISO Storage")" \
-        4 "$back" \
+        2 "$(printf '%-35s│ %s' "$desc_cloud" "Official image (cloud-init)")" \
+        3 "$(printf '%-35s│ %s' "$desc2" "Community Scripts")" \
+        4 "$(printf '%-35s│ %s' "$desc3" "ISO Storage")" \
+        5 "$back" \
         3>&1 1>&2 2>&3)
     fi
 
-    if [[ $? -ne 0 || "$CHOICE" == "4" ]]; then
+    if [[ $? -ne 0 || "$CHOICE" == "5" ]]; then
       unset ISO_NAME ISO_TYPE ISO_URL ISO_FILE ISO_PATH ISO_VOLID HN
       return 1
     fi
 
     case "$CHOICE" in
       1) select_linux_iso_official && EXIT_FLAG="yes" ;;
-      2) select_linux_cloudinit ;;
-      3) select_linux_custom_iso && EXIT_FLAG="yes" ;;
+      2) bash "$LOCAL_SCRIPTS/vm/cloud_image_vm.sh" ;;
+      3) select_linux_cloudinit ;;
+      4) select_linux_custom_iso && EXIT_FLAG="yes" ;;
     esac
   done
 }

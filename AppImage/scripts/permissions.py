@@ -111,6 +111,9 @@ _READING = {
     "/api/plain-lxc/v1/context": "admin",
     "/api/plain-lxc/v1/status": "admin",
     "/api/plain-lxc/v1/log": "admin",
+    "/api/cloud-vm/v1/context": "admin",
+    "/api/cloud-vm/v1/status": "admin",
+    "/api/cloud-vm/v1/log": "admin",
     "/api/vms/<int:vmid>/remove-preview": "admin",
     "/api/vms/<int:vmid>/remove-operation": "admin",
     "/api/vms/<int:vmid>/backups/delete-status": "backup",
@@ -207,6 +210,7 @@ _ACTION = {
     "/api/proxmenux/snippets-storage": "admin",
     "/api/system/power/": "admin",
     "/api/plain-lxc/v1/": "admin",
+    "/api/cloud-vm/v1/": "admin",
     # Scripts and tools.
     "/api/scripts/": "execute",
     "/api/storage/smart/": "execute",

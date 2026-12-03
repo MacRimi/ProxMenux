@@ -808,7 +808,7 @@ def _option_item(option: dict, language: str = "en") -> dict:
         "terms": option.get("terms") or "",
         # Opened at once instead of its sheet: in the terminal, or with the
         # Monitor's own LXC wizard.
-        "opens": option.get("catalog_opens") if option.get("catalog_opens") in ("terminal", "plain-lxc") else "",
+        "opens": option.get("catalog_opens") if option.get("catalog_opens") in ("terminal", "plain-lxc", "cloud-vm") else "",
         # A symbol of the Catalog that says what a tool is, beside the mark of ProxMenux.
         "symbol": symbol if re.fullmatch(r"[a-z][a-z-]{0,31}", symbol := str(option.get("symbol") or "")) else "",
     }
