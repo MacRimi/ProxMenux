@@ -11882,12 +11882,14 @@ def api_smart_run_test(disk_name):
             # Start background monitor to save JSON when test completes
             sleep_interval = 10 if test_type == 'short' else 60
             smart_check_cmd = shlex.join(['smartctl', '-c', *smart_type_args, device])
+            # SCSI/SAS drives tell a running test only in the first row of their log.
+            smart_log_cmd = shlex.join(['smartctl', '-l', 'selftest', *smart_type_args, device])
             smart_report_cmd = shlex.join(['smartctl', '-a', '--json=c', *smart_type_args, device])
             json_path_quoted = shlex.quote(json_path)
             subprocess.Popen(
                 f'''
                 sleep 5
-                while {smart_check_cmd} 2>/dev/null | grep -qiE 'Self-test routine in progress|[1-9][0-9]?% of test remaining'; do
+                while {{ {smart_check_cmd} 2>/dev/null; {smart_log_cmd} 2>/dev/null | grep -E '^# ?1[^0-9]'; }} | grep -qiE 'Self-test routine in progress|[1-9][0-9]?% of test remaining|Self test in progress'; do
                     sleep {sleep_interval}
                 done
                 {smart_report_cmd} > {json_path_quoted} 2>/dev/null
