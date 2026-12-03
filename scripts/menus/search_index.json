@@ -1634,7 +1634,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "1",
-    "docs": "help-info/system-commands"
+    "docs": "help-info/system-commands",
+    "catalog_opens": "terminal",
+    "symbol": "terminal-window"
   },
   {
     "title": "VM and CT Management Commands",
@@ -1642,7 +1644,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "2",
-    "docs": "help-info/vm-ct-commands"
+    "docs": "help-info/vm-ct-commands",
+    "catalog_opens": "terminal",
+    "symbol": "cube"
   },
   {
     "title": "Storage and Disks Commands",
@@ -1650,7 +1654,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "3",
-    "docs": "help-info/storage-commands"
+    "docs": "help-info/storage-commands",
+    "catalog_opens": "terminal",
+    "symbol": "hard-drives"
   },
   {
     "title": "Network Commands",
@@ -1658,7 +1664,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "4",
-    "docs": "help-info/network-commands"
+    "docs": "help-info/network-commands",
+    "catalog_opens": "terminal",
+    "symbol": "network"
   },
   {
     "title": "Updates and Packages Commands",
@@ -1666,7 +1674,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "5",
-    "docs": "help-info/update-commands"
+    "docs": "help-info/update-commands",
+    "catalog_opens": "terminal",
+    "symbol": "package"
   },
   {
     "title": "GPU Passthrough Commands",
@@ -1674,7 +1684,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "6",
-    "docs": "help-info/gpu-commands"
+    "docs": "help-info/gpu-commands",
+    "catalog_opens": "terminal",
+    "symbol": "cpu"
   },
   {
     "title": "ZFS Management Commands",
@@ -1682,7 +1694,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "7",
-    "docs": "help-info/zfs-commands"
+    "docs": "help-info/zfs-commands",
+    "catalog_opens": "terminal",
+    "symbol": "database"
   },
   {
     "title": "Backup and Restore Commands",
@@ -1690,7 +1704,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "8",
-    "docs": "help-info/backup-commands"
+    "docs": "help-info/backup-commands",
+    "catalog_opens": "terminal",
+    "symbol": "archive"
   },
   {
     "title": "System CLI Tools",
@@ -1698,7 +1714,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "9",
-    "docs": "help-info/tools-commands"
+    "docs": "help-info/tools-commands",
+    "catalog_opens": "terminal",
+    "symbol": "wrench"
   },
   {
     "title": "Change Language",

@@ -116,9 +116,10 @@ def returns_to_a_menu(script):
 # What the Monitor's Catalog tab shows of an option: a VM it creates is an
 # application, with its logo and category.
 # What the Catalog tab opens for an option, when not its sheet: "terminal"
-# runs it at once, "plain-lxc" opens the Monitor's own LXC wizard.
+# runs it at once, "plain-lxc" opens the Monitor's own LXC wizard. A tool
+# can name a symbol of the Catalog that says what it is.
 CATALOG_FIELDS = ('name', 'group', 'type', 'icon', 'category', 'via', 'resources', 'links', 'screenshots',
-                  'catalog_opens')
+                  'catalog_opens', 'symbol')
 # Scripts that are not in the ProxMenux repository and that the menus run,
 # whole or in one of their steps: who maintains each and where its scripts
 # are downloaded from. An option of the index names the one it is

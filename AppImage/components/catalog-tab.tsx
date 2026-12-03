@@ -15,7 +15,7 @@ import { useAccess } from "../lib/access"
 import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/category-color"
 import { getCategoryLabel } from "../lib/category-label"
 import { ThemeAwareLogo } from "./lxc-app-panel"
-import { CategoryIcon, CategoryTile } from "./category-icons"
+import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
 import { Button } from "./ui/button"
 import { Switch } from "./ui/switch"
@@ -55,6 +55,8 @@ interface CatalogItem {
   // Opened at once instead of its sheet: in the terminal, or with the LXC
   // wizard of VMs & LXCs.
   opens?: "terminal" | "plain-lxc" | ""
+  // A symbol of the Catalog that says what a tool of the menu is.
+  symbol?: string
   // The first screenshot of an application, for the featured banner.
   shot?: string
   // Who publishes the image of an OCI application, and how many LXC its
@@ -250,6 +252,9 @@ function SourceMark({ item }: { item: CatalogItem }) {
   if (kind === "cs") {
     return <img src={CS_LOGO} alt={t("catalog.sourceCs")} title={t("catalog.sourceCs")} className="h-6 w-6 flex-shrink-0 rounded-md" />
   }
+  if (kind === "pmx" && item.group === "tool" && !item.icon && hasSymbol(item.symbol)) {
+    return <img src={PMX_LOGO} alt="ProxMenux" title="ProxMenux" className="h-6 w-6 flex-shrink-0 object-contain" />
+  }
   if (kind === "oci") {
     return (
       <span title={t("catalog.sourceOci")}
@@ -335,6 +340,13 @@ function ItemIcon({ item, size }: { item: CatalogItem; size: "card" | "sheet" })
   const own = item.kind === "pmx" && !item.icon
   const src = own ? (item.group === "tool" ? PMX_LOGO : "") : item.icon
   const scale = useIconScale(src)
+  const isLight = useIsLightTheme()
+  // A tool that says what it is shows that, in the colour of its section;
+  // the mark of ProxMenux goes beside its name.
+  if (own && item.group === "tool" && hasSymbol(item.symbol)) {
+    return <SymbolIcon name={item.symbol!} className={size === "card" ? "h-9 w-9" : "h-10 w-10"}
+      color={categoryChipStyle(chipKey(item), isLight).color} />
+  }
   if (own && item.group === "app") return <CategoryIcon category={item.category} className={size === "card" ? "h-8 w-8" : "h-9 w-9"} />
   if (!src) return <span className="text-[10px] font-mono text-muted-foreground uppercase">{item.name.slice(0, 2)}</span>
   return (

@@ -100,6 +100,25 @@ const ICON_BY_CATEGORY: Record<string, string> = {
   "ZigBee, Z-Wave & Matter": "broadcast"
 }
 
+// One of these icons by its name, for a tool that says what it is.
+export function hasSymbol(name: string | undefined): boolean {
+  return !!name && Object.prototype.hasOwnProperty.call(ICONS, name)
+}
+
+export function SymbolIcon({ name, className = "h-7 w-7", color }: { name: string; className?: string; color?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 256 256"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+      style={color ? { color } : undefined}
+      dangerouslySetInnerHTML={{ __html: ICONS[name] }}
+    />
+  )
+}
+
 export function CategoryIcon({ category, className = "h-7 w-7" }: { category: string; className?: string }) {
   // A section of Community Scripts tools: the scripts run on the host's console.
   const name = ICON_BY_CATEGORY[category] || (category.startsWith("__section_cs:") ? "terminal-window" : "squares-four")
