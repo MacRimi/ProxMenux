@@ -1579,14 +1579,16 @@
     "menu": "Security",
     "script": "security/fail2ban_installer.sh",
     "keywords": "fail2ban security seguridad ssh",
-    "docs": "security/fail2ban"
+    "docs": "security/fail2ban",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/fail2ban.webp"
   },
   {
     "title": "Lynis - Security Audit",
     "menu": "Security",
     "script": "security/lynis_installer.sh",
     "keywords": "lynis audit auditoria security seguridad",
-    "docs": "security/lynis"
+    "docs": "security/lynis",
+    "symbol": "shield-check"
   },
   {
     "title": "UUp Dump ISO creator Custom",
