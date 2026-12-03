@@ -4653,6 +4653,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
                 "registry_retry": bool(result.get("registry_retry")),
                 "latest_digest": result.get("latest_digest"),
                 "latest_layers": result.get("latest_layers"),
+                "latest_reference": result.get("latest_reference"),
                 "image_created": result.get("image_created"),
                 "latest_image_created": result.get("latest_image_created"),
                 "image_reference": result.get("image_reference"),
@@ -6480,6 +6481,24 @@ def _oci_resolve(module, reference: str, architecture: str, known=None) -> dict:
         return resolve()
 
 
+def _oci_same_major(module, reference: str, installed_image, latest: dict, architecture: str):
+    """The tag the updater installs when the moving tag of a PostgreSQL image
+    went to another major version than its data, and what it serves: the
+    engine decides it, so the panel and the update agree."""
+    same_major = getattr(module, "same_major_reference", None)
+    major = getattr(module, "postgres_major", None)
+    if not callable(same_major) or not callable(major) or not installed_image:
+        return None
+    kept = same_major(reference, installed_image, latest)
+    if not kept:
+        return None
+    try:
+        candidate = _oci_resolve(module, kept, architecture)
+    except Exception:
+        return None
+    return (kept, candidate) if major(candidate) == major(installed_image) else None
+
+
 # What the panel shows, translated, when the registry of an image did not answer.
 _OCI_REGISTRY_UNREACHABLE = "registry unreachable"
 _OCI_REGISTRY_RETRY_WAITS = (120, 600, 1800)
@@ -6559,9 +6578,13 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     if not with_latest:
         return result
     current_digest = result.get("installed_registry_digest") or installed_digest
+    # The tag the update follows, decided once for the installed image: the
+    # reference, or the one of the PostgreSQL major version of its data.
+    same_check = (known.get("installed_digest") == installed_digest
+                  and known.get("image_reference") == reference and bool(known.get("latest_reference")))
+    track = known["latest_reference"] if same_check else reference
     cached_metadata = None
-    if (known.get("installed_digest") == installed_digest
-            and known.get("image_reference") == reference and known.get("latest_digest")
+    if (same_check and known.get("latest_digest")
             and (known["latest_digest"] == current_digest
                  or isinstance(known.get("latest_layers"), list))):
         # A previously different digest needs its layers for the updater's
@@ -6572,13 +6595,17 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                            "layers": known.get("latest_layers"),
                            "architecture": architecture}
     try:
-        latest = _oci_resolve(module, reference, architecture, known=cached_metadata)
+        latest = _oci_resolve(module, track, architecture, known=cached_metadata)
+        if not same_check:
+            kept = _oci_same_major(module, reference, meta.get("installed_image"), latest, architecture)
+            if kept:
+                track, latest = kept
     except Exception:
         # A registry that does not answer says nothing new about the image:
         # what the last check found for this same image still stands.
         if known.get("installed_digest") == installed_digest and known.get("latest_digest"):
             result.update(latest_digest=known.get("latest_digest"), latest_version=known.get("latest_version"),
-                          latest_layers=known.get("latest_layers"),
+                          latest_layers=known.get("latest_layers"), latest_reference=known.get("latest_reference"),
                           latest_image_created=known.get("latest_image_created"),
                           update_available=known.get("update_available"), registry_retry=True)
             return result
@@ -6593,7 +6620,7 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         replaced = not module.same_image(latest, meta["installed_image"])
     result.update(latest_digest=latest_digest, latest_version=latest.get("version"),
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
-                  update_available=replaced)
+                  latest_reference=track, update_available=replaced)
     return result
 
 

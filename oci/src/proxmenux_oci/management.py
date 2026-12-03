@@ -802,7 +802,7 @@ def _image_too_recent(project, vmid, min_age_days):
     import datetime
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
-    from oci_installation_state import parse_config, resolve_candidate
+    from oci_installation_state import parse_config, postgres_major, resolve_candidate, same_major_reference
     record = instances.read(instances.ROOT, vmid)
     primary_id = record.get('stack_member', {}).get('primary_vmid', vmid)
     primary = instances.read(instances.ROOT, primary_id) if primary_id != vmid else record
@@ -813,7 +813,18 @@ def _image_too_recent(project, vmid, min_age_days):
         reference = member_record['template']['container_contract']['image']['reference']
         arch = parse_config(instances.command('pct', 'config', str(member)))['arch']
         candidate = resolve_candidate(reference, arch)
-        installed = (member_record.get('observed', {}).get('image') or {}).get('manifest_digest')
+        installed_image = member_record.get('observed', {}).get('image') or {}
+        # What the update installs: the major version of the data, when the
+        # tag followed moved to the next one.
+        kept = same_major_reference(reference, installed_image, candidate)
+        if kept:
+            try:
+                same = resolve_candidate(kept, arch)
+            except (RuntimeError, ValueError, OSError):
+                same = None
+            if same and postgres_major(same) == postgres_major(installed_image):
+                candidate = same
+        installed = installed_image.get('manifest_digest')
         if candidate.get('manifest_digest') == installed or not candidate.get('created'):
             continue
         created = datetime.datetime.fromisoformat(str(candidate['created']).replace('Z', '+00:00'))

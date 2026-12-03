@@ -18,7 +18,7 @@ import oci_native_reads as native_reads
 import oci_instance_transaction as transaction
 import oci_work_backup as work_backup
 import oci_layer_cache as layer_cache
-from oci_installation_state import image_from_archive, same_image, sha
+from oci_installation_state import image_from_archive, postgres_major, same_image, same_major_reference, sha
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, msg_progress
 
 # A registry login saved by ProxMenux lets skopeo read private images.
@@ -160,26 +160,6 @@ def verify_shown(verifier, path, error):
                                              f"{(total + 1048575) >> 20} MiB ({checked * 100 // total}%), {seconds}s"))
         with showing(show, {'OCI_VERIFY_STATUS': str(status)}):
             run_quiet([sys.executable, str(verifier), str(path)], error)
-
-
-def postgres_major(image):
-    return next((value.split('=', 1)[1] for value in (image or {}).get('defaults', {}).get('Env') or []
-                 if isinstance(value, str) and value.startswith('PG_MAJOR=')), None)
-
-
-def same_major_reference(reference, current, candidate):
-    """The tag that keeps a PostgreSQL image on the major version its data
-    has, when the moving tag it follows (latest, alpine) moved to the next
-    one: the data of one major version does not start on another. None when
-    the tag names its version already or nothing changed."""
-    old, new = postgres_major(current), postgres_major(candidate)
-    if not old or not new or old == new or '@' in reference or not re.fullmatch(r'[0-9]+', old):
-        return None
-    name = reference.rsplit('/', 1)[-1]
-    tag = name.split(':', 1)[1] if ':' in name else 'latest'
-    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.-]*', tag):
-        return None
-    return f"{repository(reference)}:{old if tag == 'latest' else f'{old}-{tag}'}"
 
 
 def resolve_archive(desired, config, current=None, check=None, required_digest=None, local_archives=()):

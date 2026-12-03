@@ -268,6 +268,33 @@ def resolve_candidate(reference, architecture, *, _known_metadata=None):
             'defaults': defaults, 'version': version, 'created': config.get('created')}
 
 
+def image_repository(reference):
+    repo = reference.split('@', 1)[0]
+    if ':' in repo.rsplit('/', 1)[-1]:
+        repo = repo.rsplit(':', 1)[0]
+    return repo
+
+
+def postgres_major(image):
+    return next((value.split('=', 1)[1] for value in (image or {}).get('defaults', {}).get('Env') or []
+                 if isinstance(value, str) and value.startswith('PG_MAJOR=')), None)
+
+
+def same_major_reference(reference, current, candidate):
+    """The tag that keeps a PostgreSQL image on the major version its data
+    has, when the moving tag it follows (latest, alpine) moved to the next
+    one: the data of one major version does not start on another. None when
+    the tag names its version already or nothing changed."""
+    old, new = postgres_major(current), postgres_major(candidate)
+    if not old or not new or old == new or '@' in reference or not re.fullmatch(r'[0-9]+', old):
+        return None
+    name = reference.rsplit('/', 1)[-1]
+    tag = name.split(':', 1)[1] if ':' in name else 'latest'
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.-]*', tag):
+        return None
+    return f"{image_repository(reference)}:{old if tag == 'latest' else f'{old}-{tag}'}"
+
+
 def resolve_candidate_metadata(reference, architecture, known=None):
     """Monitor-only metadata fast path through the normal native resolver."""
     return resolve_candidate(reference, architecture, _known_metadata=known)
