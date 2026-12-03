@@ -42,6 +42,7 @@ import oci_stack_public_routes as public_routes
 import oci_image_cache as image_cache
 import oci_work_backup as work_backup
 import oci_layer_paths as layer_paths
+import oci_rootfs_carry as rootfs_carry
 import oci_zfs_recovery as zfs_recovery
 import oci_runtime
 from oci_runtime import creatable_archive, USER_DATABASES
@@ -1066,12 +1067,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         required = {v['container_path'] for v in template['container_contract'].get('volumes', []) if v.get('required', True)}
         if not required <= {m['container_path'] for m in plan.get('mounts', [])}:
             raise ValueError(translate('Required persistent paths cannot be removed'))
-    image_paths = set(record['observed']['image']['defaults'].get('Volumes') or {})
-    image_paths -= non_persistent_image_volumes(record['template'])
-    in_rootfs = unmounted_image_volumes(image_paths, old, deployment.get('environment'),
-                                        record['observed']['image']['defaults'].get('Env'))
-    if in_rootfs:
-        raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: {', '.join(in_rootfs)}")
+    carried_rootfs_paths(record, desired, coordinated)
     check = effective_healthcheck(candidate['template'])
     if not check and not coordinated:
         raise ValueError(translate('Updates are not available yet for this application in this beta'))
@@ -1081,6 +1077,33 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     if not mac:
         raise ValueError(translate('The MAC address of the container cannot be kept'))
     return cfg, actual, mac
+
+
+def carried_rootfs_paths(record, desired, coordinated=None):
+    """The data paths the image of the container declares that no mount
+    holds: their content lives in the rootfs and the new container takes it.
+    A stack is rebuilt by its own steps, and a new mount on one of them would
+    hide what is taken, so both keep the refusal."""
+    defaults = record['observed']['image']['defaults']
+    declared = set(defaults.get('Volumes') or {}) - non_persistent_image_volumes(record['template'])
+    in_rootfs = unmounted_image_volumes(declared, [m['container_path'] for m in record['deployment'].get('mounts', [])],
+                                        record['deployment'].get('environment'), defaults.get('Env'))
+    covered = sorted(set(in_rootfs) - set(unmounted_image_volumes(
+        in_rootfs, [m['container_path'] for m in desired.get('mounts', [])])))
+    if covered or in_rootfs and coordinated:
+        raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: "
+                         f"{', '.join(covered or in_rootfs)}")
+    return in_rootfs
+
+
+def keep_rootfs_content(vmid, paths, archive):
+    """Archive what the stopped container keeps in those paths of its rootfs,
+    for the installer to put it in the new one. Returns the paths archived."""
+    import oci_carried_record
+    with oci_carried_record.container_root(vmid) as rootfs:
+        if rootfs is None:
+            raise RuntimeError(translate('The data of the rootfs could not be kept for the new container'))
+        return rootfs_carry.save(rootfs, paths, archive)
 
 
 def freeze_host_sources(record, candidate, acknowledge_external_data, files=()):
@@ -1603,8 +1626,10 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if not coordinated and operation == 'update' and image['manifest_digest'] == previous['manifest_digest']:
         msg_ok(translate('The image is already up to date; nothing was changed.'))
         return None
+    carried = [] if coordinated else carried_rootfs_paths(record, candidate['deployment'])
     required = {m['container_path'] for m in candidate['deployment'].get('mounts', [])}
-    if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {}) - non_persistent_image_volumes(candidate['template']),
+    if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {})
+                               - non_persistent_image_volumes(candidate['template']) - set(carried),
                                required, candidate['deployment'].get('environment'), image['defaults'].get('Env')):
         raise ValueError(translate('The new image requires additional persistent paths; use Modify'))
     if not coordinated:
@@ -1725,6 +1750,15 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
         msg_ok(translate('Data volumes protected'))
     if interrupt_after == 'data-parked':
         raise RuntimeError(translate('Lab interruption after protecting the data'))
+    if carried:
+        kept_paths = keep_rootfs_content(vmid, carried, work / 'rootfs-carry.tar')
+        if kept_paths:
+            state['runtime_deployment']['transaction_rootfs_carry'] = {
+                'archive': str(work / 'rootfs-carry.tar'), 'paths': kept_paths}
+            instances.write(journal, state)
+            log(f'rootfs content kept for the new container: {", ".join(kept_paths)}')
+            if show:
+                msg_ok(f"{translate('Data of the rootfs kept for the new container:')} {', '.join(kept_paths)}")
     if show:
         msg_info(translate('Installing the new image...') if update else translate('Recreating the container...'))
     current = owned(vmid, record['installation_id'])

@@ -7587,6 +7587,8 @@
   "Secondary upstream DNS server": "Вторичный вышестоящий DNS-сервер",
   "Seconds between checks, or a suffixed duration up to 15 minutes": "Секунды между проверками или длительность с суффиксом до 15 минут",
   "Secret of the application kept for the new container:": "Секрет приложения сохранен для нового контейнера:",
+  "Data of the rootfs kept for the new container:": "Данные rootfs сохранены для нового контейнера:",
+  "The data of the rootfs could not be kept for the new container": "Не удалось сохранить данные rootfs для нового контейнера",
   "Secure Boot Enabled": "Secure Boot включён",
   "Secure Boot is enabled on this host.": "На этом хосте включён Secure Boot.",
   "Secure Disk Formatter": "Безопасное форматирование дисков",

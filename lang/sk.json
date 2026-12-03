@@ -7607,6 +7607,8 @@
   "Secondary upstream DNS server": "Sekundárny nadradený server DNS",
   "Seconds between checks, or a suffixed duration up to 15 minutes": "Sekundy medzi kontrolami alebo trvanie s príponou do 15 minút",
   "Secret of the application kept for the new container:": "Tajný kľúč aplikácie zachovaný pre nový kontajner:",
+  "Data of the rootfs kept for the new container:": "Údaje koreňového súborového systému zachované pre nový kontajner:",
+  "The data of the rootfs could not be kept for the new container": "Údaje koreňového súborového systému sa nepodarilo zachovať pre nový kontajner",
   "Secure Boot Enabled": "Secure Boot je zapnutý",
   "Secure Boot is enabled on this host.": "Secure Boot je na tomto hostovi zapnutý.",
   "Secure Disk Formatter": "Bezpečné formátovanie disku",

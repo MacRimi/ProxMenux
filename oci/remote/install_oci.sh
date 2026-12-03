@@ -2216,6 +2216,20 @@ prepare_managed_format_directories() {
     || die "$(translate "Could not add the mount point:") CT $VMID"
 }
 
+# An update puts back what the old container kept in the rootfs for the data
+# paths its image declares, before anything else is prepared or started.
+restore_carried_rootfs() {
+  local carry_failed=0
+  jq -e '.transaction_rootfs_carry != null' "$DEPLOYMENT_FILE" >/dev/null || return 0
+  mount_ct_rootfs
+  oci_quiet python3 "${SCRIPT_DIR}/oci_rootfs_carry.py" restore "/var/lib/lxc/${VMID}/rootfs" "$DEPLOYMENT_FILE" \
+    || carry_failed=1
+  oci_quiet pct unmount "$VMID" || carry_failed=1
+  (( carry_failed == 0 )) \
+    || die "$(translate "The data of the rootfs could not be kept for the new container")"
+}
+
+restore_carried_rootfs
 prepare_managed_format_directories "/var/lib/lxc/${VMID}/rootfs"
 prepare_unmanaged_network_files
 apply_extra_hosts

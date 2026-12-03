@@ -7605,6 +7605,8 @@
   "Secondary upstream DNS server": "Sekundär uppströms DNS-server",
   "Seconds between checks, or a suffixed duration up to 15 minutes": "Sekunder mellan kontroller, eller en varaktighet med suffix upp till 15 minuter",
   "Secret of the application kept for the new container:": "Hemligheten bakom applikationen för den nya behållaren:",
+  "Data of the rootfs kept for the new container:": "Data i rootfs behållna för den nya behållaren:",
+  "The data of the rootfs could not be kept for the new container": "Data i rootfs kunde inte behållas för den nya behållaren",
   "Secure Boot Enabled": "Secure Boot är aktiverat",
   "Secure Boot is enabled on this host.": "Secure Boot är aktiverat på denna värd.",
   "Secure Disk Formatter": "Säker diskformaterare",

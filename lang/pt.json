@@ -7605,6 +7605,8 @@
   "Secondary upstream DNS server": "Servidor DNS a montante secundário",
   "Seconds between checks, or a suffixed duration up to 15 minutes": "Segundos entre verificações, ou uma duração com sufixo até 15 minutos",
   "Secret of the application kept for the new container:": "Segredo da aplicação mantido para o novo container:",
+  "Data of the rootfs kept for the new container:": "Dados do rootfs mantidos para o novo container:",
+  "The data of the rootfs could not be kept for the new container": "Não foi possível manter os dados do rootfs para o novo container",
   "Secure Boot Enabled": "Secure Boot ativado",
   "Secure Boot is enabled on this host.": "O Secure Boot está ativado neste host.",
   "Secure Disk Formatter": "Formatador de disco seguro",
