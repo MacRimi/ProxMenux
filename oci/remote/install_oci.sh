@@ -1275,7 +1275,7 @@ apply_installer_profile() {
   # again each time the container is created.
   if (( failed == 0 )) && [[ $nut_configuration == true ]]; then
     if oci_quiet python3 "${SCRIPT_DIR}/oci_nut_config.py" write "$rootfs" "$DEPLOYMENT_FILE" \
-        "$HOST_ROOT_UID" "$HOST_ROOT_GID"; then
+        "$HOST_ROOT_UID"; then
       oci_log "NUT configuration written for the UPS of the container"
     else
       oci_log "Cannot write the NUT configuration"
