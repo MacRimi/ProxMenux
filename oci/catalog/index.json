@@ -19046,7 +19046,7 @@
       "title": "Vaultwarden",
       "repository": "https://hub.docker.com/r/vaultwarden/server",
       "description": "Alternative implementation of the Bitwarden server API written in Rust and compatible with upstream Bitwarden clients*, perfect for self-hosted deployment where running the official resource-heavy service might not be ideal.",
-      "website": "https://vaultwarden.net",
+      "website": "",
       "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/vaultwarden.webp",
       "architectures": [
         "amd64",
