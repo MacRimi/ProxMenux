@@ -22884,7 +22884,7 @@
     ],
     "notes": [
       "Set a password after installation for postgres user by running `echo \"ALTER USER postgres with encrypted password 'your_password';\" | sudo -u postgres psql`",
-      "Debian script offers versions `15, 16, 17, 18`, while Alpine script offers versions `15, 16, 17`."
+      "Debian script offers versions `15, 16, 17, 18`, while Alpine script offers versions `15, 16, 17, 18`."
     ],
     "warnings": [],
     "port": 5432,
@@ -22919,7 +22919,7 @@
     ],
     "notes": [
       "Set a password after installation for postgres user by running `echo \"ALTER USER postgres with encrypted password 'your_password';\" | sudo -u postgres psql`",
-      "Debian script offers versions `15, 16, 17, 18`, while Alpine script offers versions `15, 16, 17`."
+      "Debian script offers versions `15, 16, 17, 18`, while Alpine script offers versions `15, 16, 17, 18`."
     ],
     "warnings": [],
     "port": 5432,
