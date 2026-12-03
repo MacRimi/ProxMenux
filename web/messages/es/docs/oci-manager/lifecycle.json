@@ -466,6 +466,10 @@
                 "Proxmox los mueve con el contenedor. HA necesita sus datos disponibles en el nodo de destino, mediante almacenamiento compartido o una configuración de replicación compatible."
               ],
               [
+                "Replicación del almacenamiento",
+                "Una actualización reconstruye el contenedor con discos nuevos. ProxMenux elimina el job de replicación, con sus copias en el nodo de destino, antes de reconstruir el contenedor, y lo vuelve a crear con la misma configuración al terminar la actualización o su recuperación; su primera sincronización copia el contenedor completo. Si el nodo de destino está apagado, la actualización se detiene antes de cambiar nada."
+              ],
+              [
                 "Directorios del host y dispositivos",
                 "Las mismas reglas que cualquier LXC: un directorio del host tiene que existir en el nodo de destino y estar marcado como compartido, y una GPU, un Coral o una NPU tienen que estar presentes allí."
               ],

@@ -466,6 +466,10 @@
                 "Proxmox moves them with the container. HA needs their data available on the target node, through shared storage or a supported replication setup."
               ],
               [
+                "Storage replication",
+                "An update rebuilds the container on new disks. ProxMenux removes the replication job, with its copies on the target node, before the container is rebuilt, and creates it again with the same settings when the update or its recovery ends; its first sync copies the whole container. When the target node is offline, the update stops before anything is changed."
+              ],
+              [
                 "Host directories and devices",
                 "The same rules as any LXC: a host directory must exist on the target node and be marked as shared, and a GPU, Coral or NPU must be present there."
               ],
