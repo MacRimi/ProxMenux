@@ -63,8 +63,8 @@
     "volumes": [
       {
         "id": "volume-0",
-        "container_path": "/var/lib/pyroscope",
-        "compose_source_example": "./pyroscope:/var/lib/pyroscope",
+        "container_path": "/data",
+        "compose_source_example": "./data:/data",
         "read_only": false,
         "required": true,
         "installation_choice": [
@@ -115,7 +115,7 @@
             "4040:4040/tcp"
           ],
           "volumes": [
-            "./pyroscope:/var/lib/pyroscope"
+            "./data:/data"
           ]
         }
       }
@@ -136,7 +136,7 @@
       {
         "id": "pyroscope-volume-0",
         "service": "pyroscope",
-        "container_path": "/var/lib/pyroscope",
+        "container_path": "/data",
         "mode": "managed-volume",
         "user_selectable": true,
         "backup": true,
