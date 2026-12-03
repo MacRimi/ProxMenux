@@ -13,7 +13,7 @@ import {
   FileText, Printer, Play, BarChart3, TriangleAlert, ChevronDown, ArrowDownLeft, ArrowUpRight,
   ChevronRight, Network, Zap, Pencil, Check, X, ExternalLink,
 } from "lucide-react"
-import { getApiUrl, fetchApi } from "../lib/api-config"
+import { getApiUrl, fetchApi, getAuthToken } from "../lib/api-config"
 import { TwoFactorSetup } from "./two-factor-setup"
 import { OIDCSettings } from "./oidc-settings"
 import { PveAccountsSettings } from "./pve-accounts-settings"
@@ -885,7 +885,12 @@ export function Security({ hostType = "pve" }: { hostType?: "pve" | "pbs" } = {}
 
   const checkAuthStatus = async () => {
     try {
-      const response = await fetch(getApiUrl("/api/auth/status"))
+      // The state of the account (2FA among it) is told only to its session.
+      const token = getAuthToken()
+      const response = await fetch(getApiUrl("/api/auth/status"), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        cache: "no-store",
+      })
       
       // Check if response is valid JSON before parsing
       if (!response.ok) return
