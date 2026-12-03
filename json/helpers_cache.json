@@ -20826,6 +20826,39 @@
     "logo_dark": ""
   },
   {
+    "name": "OrangeHRM",
+    "slug": "orangehrm",
+    "desc": "OrangeHRM is an open source human resource management system covering employee records, leave, time and attendance, recruitment, performance and reporting. Each module can be used on its own or with the others.",
+    "script": "ct/orangehrm.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/orangehrm.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/orangehrm.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00025"
+    ],
+    "category_names": [
+      "Business & ERP"
+    ],
+    "notes": [
+      "Open the container IP to finish setup in the web installer, using the database details in /opt/orangehrm.env."
+    ],
+    "warnings": [],
+    "port": 80,
+    "website": "https://www.orangehrm.com/",
+    "documentation": "https://starterhelp.orangehrm.com/",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/orangehrm.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "os": "debian"
+  },
+  {
     "name": "Orb",
     "slug": "orb",
     "desc": "Orb continuously measures internet quality rather than just speed, scoring responsiveness, reliability and bandwidth into a single Orb Score. The sensor is a headless agent that runs 24/7, uploads its measurements to your Orb account, and is viewed from the Orb mobile or desktop app. Orb is free for up to five sensors.",
@@ -28199,7 +28232,7 @@
     "port": 3773,
     "website": "https://t3.codes",
     "documentation": "https://github.com/pingdotgg/t3code/tree/main/docs",
-    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/t3code.webp",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/t3-code.webp",
     "updateable": true,
     "privileged": false,
     "has_arm": false,
@@ -28208,7 +28241,8 @@
       "lxc"
     ],
     "config_path": "",
-    "os": "debian"
+    "os": "debian",
+    "logo_dark": ""
   },
   {
     "name": "Tandoor Recipes",
