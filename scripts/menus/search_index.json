@@ -264,7 +264,8 @@
     "keywords": "vm virtual nas omv fygonas fnos",
     "argument": "1",
     "docs": "create-vm/system-nas/index",
-    "catalog_opens": "terminal"
+    "catalog_opens": "terminal",
+    "symbol": "hard-drives"
   },
   {
     "title": "TrueNAS SCALE",
@@ -467,7 +468,8 @@
     "keywords": "vm virtual windows windows win10 win11 10 11 server",
     "argument": "2",
     "docs": "create-vm/system-windows",
-    "catalog_opens": "terminal"
+    "catalog_opens": "terminal",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/microsoft-windows.webp"
   },
   {
     "title": "Windows (UUP Dump)",
@@ -538,7 +540,8 @@
     "keywords": "vm virtual linux linux cloud-init iso popos",
     "argument": "3",
     "docs": "create-vm/system-linux",
-    "catalog_opens": "terminal"
+    "catalog_opens": "terminal",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/linux.webp"
   },
   {
     "title": "Create LXC from template",
@@ -547,6 +550,7 @@
     "keywords": "lxc ct container contenedor plantilla template debian ubuntu alpine",
     "argument": "plain-lxc",
     "catalog_opens": "plain-lxc",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/linux-containers-lxc-dark.webp",
     "summary": "Creates an LXC container in Proxmox VE from an official template: system, access, resources and network, with a review of the whole plan before it is created."
   },
   {

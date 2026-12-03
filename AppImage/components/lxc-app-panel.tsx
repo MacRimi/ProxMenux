@@ -407,6 +407,10 @@ const SELFHST_THEME_LOGOS: Record<string, { lightTheme: string; darkTheme: strin
     lightTheme: `${SELFHST_WEBP_BASE}/hermes-agent.webp`,
     darkTheme: `${SELFHST_WEBP_BASE}/hermes-agent-light.webp`,
   },
+  "linux-containers-lxc": {
+    lightTheme: `${SELFHST_WEBP_BASE}/linux-containers-lxc-dark.webp`,
+    darkTheme: `${SELFHST_WEBP_BASE}/linux-containers-lxc-light.webp`,
+  },
   "llama-cpp": {
     lightTheme: `${SELFHST_WEBP_BASE}/llama-cpp.webp`,
     darkTheme: `${SELFHST_WEBP_BASE}/llama-cpp-light.webp`,
@@ -434,7 +438,7 @@ function selfhstThemeLogos(src: string) {
   const alias = THEMED_LOGO_ALIASES[src.toLowerCase()]
   if (alias) return SELFHST_THEME_LOGOS[alias]
   if (!src.toLowerCase().includes("cdn.jsdelivr.net/gh/selfhst/icons")) return null
-  const match = src.toLowerCase().match(/\/(frigate|github|hermes-agent|llama-cpp|portainer|tailscale|vaultwarden)(?:-(?:dark|light))?\.webp(?:[?#].*)?$/)
+  const match = src.toLowerCase().match(/\/(frigate|github|hermes-agent|linux-containers-lxc|llama-cpp|portainer|tailscale|vaultwarden)(?:-(?:dark|light))?\.webp(?:[?#].*)?$/)
   return match ? SELFHST_THEME_LOGOS[match[1]] : null
 }
 

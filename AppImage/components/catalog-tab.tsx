@@ -252,7 +252,8 @@ function SourceMark({ item }: { item: CatalogItem }) {
   if (kind === "cs") {
     return <img src={CS_LOGO} alt={t("catalog.sourceCs")} title={t("catalog.sourceCs")} className="h-6 w-6 flex-shrink-0 rounded-md" />
   }
-  if (kind === "pmx" && item.group === "tool" && !item.icon && hasSymbol(item.symbol)) {
+  // A tool of the menu that shows what it is carries the mark of ProxMenux.
+  if (kind === "pmx" && item.group === "tool" && (item.icon || hasSymbol(item.symbol))) {
     return <img src={PMX_LOGO} alt="ProxMenux" title="ProxMenux" className="h-6 w-6 flex-shrink-0 object-contain" />
   }
   if (kind === "oci") {
