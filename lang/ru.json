@@ -658,6 +658,7 @@
   "Application data": "Данные приложения",
   "Application registered on this host:": "Приложение зарегистрировано на этом хосте:",
   "Application responding:": "Приложение отвечает:",
+  "The previous installation was restored as it was, but the application does not respond:": "Предыдущая установка восстановлена в прежнем виде, но приложение не отвечает:",
   "Application responding; checking its stability...": "Приложение отвечает; проверяется стабильность его работы...",
   "Application suite: one independent LXC per selected application": "Набор приложений: отдельный LXC для каждого выбранного приложения",
   "Application:": "Приложение:",

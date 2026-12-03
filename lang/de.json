@@ -661,6 +661,7 @@
   "Application data": "Anwendungsdaten",
   "Application registered on this host:": "Auf diesem Host registrierte Anwendung:",
   "Application responding:": "Antragsantwort:",
+  "The previous installation was restored as it was, but the application does not respond:": "Die vorherige Installation wurde unverändert wiederhergestellt, aber die Anwendung antwortet nicht:",
   "Application responding; checking its stability...": "Anwendung reagiert; Überprüfung seiner Stabilität...",
   "Application suite: one independent LXC per selected application": "Anwendungssuite: eine unabhängige LXC pro ausgewählter Anwendung",
   "Application:": "Anwendung:",

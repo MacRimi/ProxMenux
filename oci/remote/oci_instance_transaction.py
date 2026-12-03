@@ -42,6 +42,7 @@ import oci_stack_public_routes as public_routes
 import oci_image_cache as image_cache
 import oci_work_backup as work_backup
 import oci_layer_paths as layer_paths
+import oci_console
 import oci_rootfs_carry as rootfs_carry
 import oci_zfs_recovery as zfs_recovery
 import oci_runtime
@@ -694,8 +695,8 @@ def drop_backup_snapshot(vmid):
 def settings(config):
     """The settings of a configuration to compare with those saved: without
     that mark, and without the lines that follow the mount points."""
-    return parse_config(usb_passthrough.without(nested_mounts.without(
-        without_guest_identity(without_backup_snapshot(config)))))
+    return parse_config(oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(
+        without_guest_identity(without_backup_snapshot(config))))))
 
 
 def custom_lxc(record, config):
@@ -967,8 +968,8 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     nested_mounts.check(config)
     # So do the lines of the USB devices passed by their identity.
     usb_passthrough.check(config, deployment)
-    keys = {line.split(': ', 1)[0] for line in usb_passthrough.without(nested_mounts.without(config)).decode().splitlines()
-            if ': ' in line}
+    keys = {line.split(': ', 1)[0] for line in oci_console.without_dhcp_hook(
+        usb_passthrough.without(nested_mounts.without(config))).decode().splitlines() if ': ' in line}
     runtime_keys = {'lxc.mount.entry'} if gpu_devices.nvidia.enabled(deployment) else set()
     if gpu_devices.dynamic_mode(deployment):
         runtime_keys = {'lxc.hook.mount', 'lxc.environment'}
@@ -1987,9 +1988,18 @@ def complete_recovery(root, journal, state):
         msg_ok(translate('Container started'))
     if not state.get('coordinated'):
         msg_info(translate('Waiting for the application to respond...'))
-        url = healthcheck(vmid, record['template'])
-        gpu_devices.validate_runtime(vmid, record['deployment'])
-        msg_ok(f"{translate('Application responding:')} {url}")
+        try:
+            url = healthcheck(vmid, record['template'])
+        except ValueError as error:
+            # The verified backup brought the installation back as it was
+            # before the operation, with its disks in place: nothing is left
+            # to restore, and a recovery left pending would only block it.
+            log(f'restored application not responding: {error}')
+            msg_warn(f"{translate('The previous installation was restored as it was, but the application does not respond:')} "
+                     f"{error}")
+        else:
+            gpu_devices.validate_runtime(vmid, record['deployment'])
+            msg_ok(f"{translate('Application responding:')} {url}")
     if not state['was_running']:
         stop(vmid, record['deployment'].get('shutdown_timeout_seconds', 60))
     restored = copy.deepcopy(record)

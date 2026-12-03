@@ -15,6 +15,11 @@ fi
 printf '\n=== ProxMenux: container started %s ===\n' "$(date '+%Y-%m-%d %H:%M:%S')" \
   >> "/var/log/proxmenux/oci/$1.console.log" 2>/dev/null
 lease="${0%/*}/oci_dhcp_lease.py"
+# The DHCP interfaces of this start, for the hook that gives the application
+# its address before it starts.
+if [ -r "$lease" ] && command -v timeout >/dev/null 2>&1; then
+  timeout --signal=TERM --kill-after=2 10 python3 "$lease" --before-start "$1" >/dev/null 2>&1 || :
+fi
 if [ -r "$lease" ] && command -v systemd-run >/dev/null 2>&1; then
   systemd-run --quiet --collect --on-active=20 /usr/bin/python3 "$lease" "$1" >/dev/null 2>&1
 fi

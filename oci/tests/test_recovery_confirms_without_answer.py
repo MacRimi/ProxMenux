@@ -1,0 +1,63 @@
+"""A recovery that brought the installation back from its verified backup is
+confirmed even when the application does not answer: it is as it was before
+the operation, and a recovery left pending would only block the container."""
+
+from contextlib import ExitStack
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "remote"), str(ROOT / "src")]
+
+import oci_instance_transaction as transaction  # noqa: E402
+
+RECORD = {"vmid": 135, "installation_id": "x", "template": {}, "deployment": {},
+          "observed": {"archive_path": "/a.tar", "resolved_registry_digest": "sha256:a", "image": {}}}
+
+
+def recover(check):
+    state = {"vmid": 135, "id": "op", "record": RECORD, "was_running": True, "backup": "/b.tar.zst"}
+    with ExitStack() as stack:
+        mocks = {name: stack.enter_context(patch.object(transaction, name, **options)) for name, options in {
+            "msg_info": {}, "msg_ok": {}, "msg_warn": {}, "log": {}, "checkpoint": {},
+            "translate": {"side_effect": lambda text: text},
+            "owned": {"return_value": b""}, "restored_record": {"return_value": RECORD},
+            "cleanup_restored_format_dirs": {}, "check_runtime_mounts": {},
+            "run": {"return_value": b"status: running"}, "healthcheck": check, "stop": {},
+            "discard_stage": {"return_value": True}, "release_local_recovery": {}}.items()}
+        for module, names in ((transaction.host_mounts, ("verify_sources", "verify_observation")),
+                              (transaction.gpu_devices, ("verify", "check", "validate_runtime", "verify_observation")),
+                              (transaction.runtime_settings, ("restore",)), (transaction.public_routes, ("restore",)),
+                              (transaction.usb_passthrough, ("write_rules",))):
+            for name in names:
+                mocks[name] = stack.enter_context(patch.object(module, name))
+        mocks["observe"] = stack.enter_context(patch.object(transaction.instances, "observe", return_value={}))
+        mocks["write"] = stack.enter_context(patch.object(transaction.instances, "write"))
+        stack.enter_context(patch.object(transaction.instances, "location", return_value=Path("/r/135/x.json")))
+        stack.enter_context(patch.object(transaction.zfs_recovery, "is_fast", return_value=False))
+        transaction.complete_recovery(Path("/r"), Path("/r/135/transactions/op/transaction.json"), state)
+    return mocks
+
+
+class RecoveryWithoutAnswer(unittest.TestCase):
+    def test_an_application_that_does_not_answer_is_confirmed_with_a_warning(self):
+        mocks = recover({"side_effect": ValueError("The restored service stopped; the recovery is not confirmed")})
+        mocks["msg_warn"].assert_called_once()
+        self.assertIn("does not respond", mocks["msg_warn"].call_args.args[0])
+        mocks["validate_runtime"].assert_not_called()
+        written = mocks["write"].call_args.args[1]
+        self.assertEqual(written["recovered_transaction"], "op")
+        mocks["checkpoint"].assert_called_with(Path("/r/135/transactions/op/transaction.json"),
+                                               unittest.mock.ANY, "rolled-back")
+
+    def test_an_application_that_answers_is_confirmed_as_before(self):
+        mocks = recover({"return_value": "http://192.168.0.99:4040/"})
+        mocks["msg_warn"].assert_not_called()
+        mocks["validate_runtime"].assert_called_once()
+        mocks["checkpoint"].assert_called_with(unittest.mock.ANY, unittest.mock.ANY, "rolled-back")
+
+
+if __name__ == "__main__":
+    unittest.main()

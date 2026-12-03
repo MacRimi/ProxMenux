@@ -46,6 +46,25 @@ def start_mark_hook(vmid: int) -> str:
             f"test -x {script} && {script} {int(vmid)}; exit 0'")
 
 
+DHCP_HOOK_SCRIPT = Path('/usr/local/share/proxmenux/oci/engine/remote/oci_dhcp_before_start.sh')
+# Gives the application its DHCP address before it starts. The same line on
+# every container: the script reads the interfaces of each start, and does
+# nothing where it is missing, as on a node without ProxMenux.
+DHCP_HOOK = (f"lxc.hook.mount: /bin/sh -c 'test -x {DHCP_HOOK_SCRIPT} && exec {DHCP_HOOK_SCRIPT} "
+             f"\"$@\"; exit 0' hook")
+
+
+def is_dhcp_hook(line) -> bool:
+    if isinstance(line, bytes):
+        line = line.decode(errors='replace')
+    return line.rstrip('\n') == DHCP_HOOK
+
+
+def without_dhcp_hook(config: bytes) -> bytes:
+    """The configuration without that line, which is not a setting."""
+    return b''.join(line for line in config.splitlines(keepends=True) if not is_dhcp_hook(line))
+
+
 def is_start_mark_hook(line: str) -> bool:
     """Whether a configuration line is exactly the start hook written here."""
     vmid = re.search(r" (\d+); exit 0'$", line)
@@ -191,8 +210,12 @@ def enable_log(vmid: int) -> Path:
     current, _, snapshots = text.partition('\n[')
     wanted = f'lxc.console.logfile: {path}'
     kept = [line for line in current.splitlines()
-            if not line.startswith('lxc.console.logfile:') and START_MARK_SCRIPT.name not in line]
+            if not line.startswith('lxc.console.logfile:') and START_MARK_SCRIPT.name not in line
+            and not is_dhcp_hook(line)]
     kept += [wanted, start_mark_hook(vmid)]
+    # A host monitor has no network of its own.
+    if any(re.match(r'net\d+: ', line) for line in kept):
+        kept.append(DHCP_HOOK)
     rebuilt = '\n'.join(kept) + '\n'
     if snapshots:
         rebuilt += '\n[' + snapshots

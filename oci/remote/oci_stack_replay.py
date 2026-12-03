@@ -641,6 +641,7 @@ def normalize(record):
                                                        'lxc.signal.halt', 'lxc.console.logfile')
                    and not oci_nested_mounts.own(line)
                    and not oci_usb_passthrough.own(line)
+                   and not oci_console.is_dhcp_hook(line)
                    and not oci_console.is_start_mark_hook(line)]
     return {'schema_version': 1, 'deployment': plan, 'runtime': runtime,
             'preserved_native': preserved, 'generated_files': copy.deepcopy(files),

@@ -661,6 +661,7 @@
   "Application data": "Údaje aplikácie",
   "Application registered on this host:": "Aplikácia registrovaná na tomto hostiteľovi:",
   "Application responding:": "Aplikácia odpovedá:",
+  "The previous installation was restored as it was, but the application does not respond:": "Predchádzajúca inštalácia bola obnovená v pôvodnom stave, ale aplikácia neodpovedá:",
   "Application responding; checking its stability...": "Aplikácia reaguje; kontrola jej stability...",
   "Application suite: one independent LXC per selected application": "Zostava aplikácií: samostatný kontajner LXC pre každú vybranú aplikáciu",
   "Application:": "Aplikácia:",
