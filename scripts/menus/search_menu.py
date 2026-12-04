@@ -247,6 +247,13 @@ def catalog_placement(entries):
         heading = re.search(r'translate ["\']External Scripts["\']', text)
         item['apart'] = bool(heading) and position > heading.start()
         item['browse'] = position >= 0 and menu == section and english != section and item.get('via') != 'community-scripts'
+    # An option that lives in a sub-menu can still be listed in its section,
+    # right after the option of the section that opens that sub-menu.
+    for item in entries:
+        after = next((other for other in entries if item.get('catalog_after') and other.get('english') == item['catalog_after']
+                      and other['section'] == item['section'] and other['browse']), None)
+        if after:
+            item['browse'], item['order'], item['apart'] = True, after['order'] + 1, after['apart']
     # A section whose menu is a single script lists that script.
     for section in scripts:
         members = [item for item in entries if item['section'] == section]
@@ -293,6 +300,7 @@ def own_entries():
                             includes=post_install_includes(item.get('docs', '')),
                             third_party=(third_party([item['third_party']]) or [None])[0] if item.get('third_party') else None,
                             uses=third_party(item.get('uses') or []), cs=item.get('cs', ''),
+                            catalog_after=item.get('catalog_after', ''),
                             **{key: item.get(key, '') for key in CATALOG_FIELDS}))
     return entries
 

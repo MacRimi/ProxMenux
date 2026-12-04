@@ -49,13 +49,6 @@ initialize_cache
 function select_linux_iso() {
 
 	local EXIT_FLAG="no"
-	local header
-	if [[ "$LANGUAGE" == "es" ]]; then
-	  header=$(printf "%-43s│ %s" "       Descripción" "Fuente")
-	else
-	  header=$(printf "%-42s│ %s" "       $(translate "Description")" "$(translate "Source")")
-	fi
-
 
   # A distribution named by the caller opens its official ISOs directly.
   local preset="${VM_PRESET:-}" family=""
@@ -90,39 +83,38 @@ function select_linux_iso() {
 
   while [[ "$EXIT_FLAG" != "yes" ]]; do
 
-    if [[ "$LANGUAGE" == "es" ]]; then
-
-                CHOICE=$(dialog --clear \
-                  --backtitle "ProxMenux" \
-                  --title "Opciones de instalación de Linux" \
-                  --menu "\nSeleccione el tipo de instalación de Linux:\n\n$header" \
-                  20 70 10 \
-                  1 "$(printf '%-35s│ %s' 'Instalar con metodo tradicional' 'Desde ISO oficial')" \
-                  2 "$(printf '%-35s│ %s' 'Crear desde imagen cloud' 'Imagen oficial (cloud-init)')" \
-                  3 "$(printf '%-35s│ %s' 'Instalar con script Cloud-Init' 'Community Scripts')" \
-                  4 "$(printf '%-35s│ %s' 'Instalar con ISO personal' 'Almacenamiento ISO')" \
-                  5 "Volver al menú principal" \
-                  3>&1 1>&2 2>&3)
-                        else
- 
-                local desc1 desc_cloud desc2 desc3 back
-                desc1="$(translate "Install with traditional method")"
-                desc_cloud="$(translate "Create from cloud image")"
-                desc2="$(translate "Install with Cloud-Init script")"
-                desc3="$(translate "Install with personal ISO")"
-                back="$(translate "Return to main menu")"
-                          CHOICE=$(dialog --clear \
-        --backtitle "ProxMenux" \
-        --title "$(translate "Linux Installation Options")" \
-        --menu "\n$(translate "Select the type of Linux installation:")\n\n$header" \
-        18 70 10 \
-        1 "$(printf '%-35s│ %s' "$desc1" "From official ISO")" \
-        2 "$(printf '%-35s│ %s' "$desc_cloud" "Official image (cloud-init)")" \
-        3 "$(printf '%-35s│ %s' "$desc2" "Community Scripts")" \
-        4 "$(printf '%-35s│ %s' "$desc3" "ISO Storage")" \
-        5 "$back" \
-        3>&1 1>&2 2>&3)
-    fi
+    # Both columns are as wide as their longest text in this language, and the
+    # dialog only as wide as the rows: dialog then draws every row from the same
+    # column, and the heading lines up with the bar of each row.
+    local what=("$(translate "Install with traditional method")" "$(translate "Create from cloud image")"
+                "$(translate "Install with personal ISO")" "$(translate "Install with Cloud-Init script")")
+    local from=("$(translate "From official ISO")" "$(translate "Official image (cloud-init)")"
+                "$(translate "ISO Storage")" "Community Scripts")
+    local c1=0 c2=0 w i header rows=()
+    for i in 0 1 2 3; do
+      w=$(_cell_width "${what[$i]}"); (( w > c1 )) && c1=$w
+      w=$(_cell_width "${from[$i]}"); (( w > c2 )) && c2=$w
+    done
+    for i in 0 1 2 3; do
+      rows+=("$(_pad_cell "${what[$i]}" $((c1 + 1)))│ $(_pad_cell "${from[$i]}" "$c2")")
+    done
+    header="$(_pad_cell "$(printf '%*s' "$LINUX_MENU_INDENT" '')$(translate "Description")" $((LINUX_MENU_INDENT + c1)))│ $(translate "Source")"
+    local options=(
+      1 "${rows[0]}"
+      2 "${rows[1]}"
+      3 "${rows[2]}"
+      "" ""
+      "" "\Z4── $(translate "External Scripts") ──\Zn"
+      "" ""
+      4 "${rows[3]}"
+      5 "$(translate "Return to main menu")"
+    )
+    CHOICE=$(dialog --clear --colors \
+      --backtitle "ProxMenux" \
+      --title "$(translate "Linux Installation Options")" \
+      --menu "\n$(translate "Select the type of Linux installation:")\n\n$header" \
+      20 $((c1 + c2 + 3 + LINUX_MENU_MARGIN)) 9 "${options[@]}" \
+      3>&1 1>&2 2>&3)
 
     if [[ $? -ne 0 || "$CHOICE" == "5" ]]; then
       unset ISO_NAME ISO_TYPE ISO_URL ISO_FILE ISO_PATH ISO_VOLID HN
@@ -132,14 +124,28 @@ function select_linux_iso() {
     case "$CHOICE" in
       1) select_linux_iso_official && EXIT_FLAG="yes" ;;
       2) bash "$LOCAL_SCRIPTS/vm/cloud_image_vm.sh" ;;
-      3) select_linux_cloudinit ;;
-      4) select_linux_custom_iso && EXIT_FLAG="yes" ;;
+      3) select_linux_custom_iso && EXIT_FLAG="yes" ;;
+      4) select_linux_cloudinit ;;
     esac
   done
 }
 
 
 
+
+# The menu of Linux installations: where its heading starts, counted from the
+# text above it, and what the dialog adds around its rows.
+LINUX_MENU_INDENT=6
+LINUX_MENU_MARGIN=12
+
+# The number of columns a text takes on screen.
+function _cell_width() {
+  python3 - "$1" 2>/dev/null <<'PY' || printf '%s' "${#1}"
+import sys
+import unicodedata
+sys.stdout.write(str(sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in sys.argv[1])))
+PY
+}
 
 # A text padded to a number of columns on screen. printf pads by bytes when the
 # terminal does not use a UTF-8 locale, which leaves accented headings short.

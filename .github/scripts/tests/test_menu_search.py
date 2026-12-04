@@ -370,8 +370,16 @@ class CatalogTabTests(unittest.TestCase):
             actual = snapshot(current)
             self.assertEqual(actual, expected)
             vm = [item for item in actual[1] if item["section"] == "Create VM and LXC from template or script" and item["browse"]]
-            self.assertEqual(len(vm), 6)
-            self.assertTrue(all(item["action"][1].endswith("/menus/create_vm_menu.sh") for item in vm))
+            listed = [item for item in vm if not item.get("catalog_after")]
+            self.assertEqual(len(listed), 6)
+            self.assertTrue(all(item["action"][1].endswith("/menus/create_vm_menu.sh") for item in listed))
+            # The cloud images live in the Linux sub-menu and follow its option.
+            cloud = [item for item in vm if item.get("catalog_after")]
+            self.assertEqual([item["english"] for item in cloud], ["Create VM from cloud image"])
+            self.assertTrue(cloud[0]["action"][1].endswith("/vm/cloud_image_vm.sh"))
+            linux = next(item for item in vm if item["english"] == "Create VM System Linux")
+            self.assertEqual(sorted(vm, key=lambda item: item["order"]).index(cloud[0]),
+                             sorted(vm, key=lambda item: item["order"]).index(linux) + 1)
             self.assertFalse(any("plain_lxc" in str(item["action"]) for item in actual[1]))
             for effect in (run, popen, execute, download):
                 effect.assert_not_called()
