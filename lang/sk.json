@@ -3476,6 +3476,7 @@
   "Frigate uses the AMD GPU for detection once /config/config.yaml defines a detector with type: onnx.": "Frigate používa GPU AMD na detekciu, keď /config/config.yaml definuje detektor s type: onnx.",
   "Frigate uses the Coral once /config/config.yaml defines a detector with type: edgetpu and device: pci.": "Frigate používa Coral, keď /config/config.yaml definuje detektor s type: edgetpu a device: pci.",
   "Frigate uses the Intel NPU once /config/config.yaml defines a detector with type: openvino and device: NPU.": "Frigate používa Intel NPU, keď /config/config.yaml definuje detektor s type: openvino a device: NPU.",
+  "From official ISO": "Z oficiálneho ISO",
   "Full SMART Report": "Úplná SMART správa",
   "Full SMART info and attributes": "Úplné SMART informácie a atribúty",
   "Full format       — new GPT partition + filesystem": "Úplné formátovanie       - nový GPT oddiel + súborový systém",
@@ -3984,6 +3985,7 @@
   "IPv4 gateway (empty = no outbound route)": "Brána IPv4 (prázdne = bez odchádzajúcej trasy)",
   "IPv4 gateway (optional)": "Brána IPv4 (voliteľné)",
   "ISO": "ISO",
+  "ISO Storage": "Úložisko ISO",
   "ISO created successfully:": "ISO bolo úspešne vytvorené:",
   "ISO image         — installation images": "ISO obraz         — inštalačné obrazy",
   "ISO image downloaded": "ISO obraz bol stiahnutý",
@@ -6021,6 +6023,7 @@
   "Official StopLiga image. This catalog profile configures the UniFi backend; a local API key and an existing VPN Client network are required. It runs in the background without a web interface.": "Oficiálny obraz StopLiga. Tento profil nastavuje UniFi; vyžaduje lokálny kľúč API a už vytvorenú sieť VPN Client. Služba beží na pozadí bez webového rozhrania.",
   "Official Tandoor Recipes deployment with its integrated web server and an isolated PostgreSQL dependency.": "Oficiálne nasadenie Tandoor Recipes s integrovaným webovým serverom a izolovanou závislosťou PostgreSQL.",
   "Official image": "Oficiálny obraz",
+  "Official image (cloud-init)": "Oficiálny obraz (cloud-init)",
   "Official image with managed persistent configuration and selectable content storage. Validated on amd64: clean install, authenticated login, same-digest recreation and interrupted-candidate recovery. Cross-release migration and arm64 runtime not tested.": "Oficiálny obraz so spravovanou perzistentnou konfiguráciou a voliteľným úložiskom obsahu. Overené na amd64: čistá inštalácia, autentifikované prihlásenie, opätovné vytvorenie s rovnakým digestom a obnova prerušeného kandidáta. Migrácia medzi verziami a beh na arm64 neboli testované.",
   "Official latest CPU image with persistent settings and modules. Initial CPU and Coral PCIe inference passed on Intel amd64. Coral module uses its persistent upstream EdgeTPU runtime via module-scoped LD_PRELOAD; missing JSON defaults preserve existing user settings. The TPU needs exclusive access. ARM and NVIDIA channels are not offered by this template; Failures observed on the AMD lab host remain unexplained; no blanket AMD incompatibility is inferred.": "Oficiálny najnovší obraz CPU s perzistentnými nastaveniami a modulmi. Počiatočná inferencia na CPU a Coral PCIe úspešne prebehla na Intel amd64. Modul Coral používa svoj perzistentný upstream runtime EdgeTPU cez LD_PRELOAD s rozsahom modulu; chýbajúce predvolené hodnoty JSON zachovávajú existujúce používateľské nastavenia. TPU vyžaduje výhradný prístup. Kanály ARM a NVIDIA táto šablóna neponúka; zlyhania pozorované na testovacom AMD hostiteľovi zostávajú nevysvetlené; paušálna nekompatibilita s AMD sa z toho nevyvodzuje.",
   "Official screenshots of Jellyfin Web 10.8: Jellyfin Project — https://jellyfin.org/. CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/). Original images, unchanged.": "Oficiálne snímky obrazovky Jellyfin Web 10.8: Jellyfin Project — https://jellyfin.org/. CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/). Pôvodné obrázky, nezmenené.",
@@ -11432,8 +11435,5 @@
   "⚠ Disk data will NOT be erased.": "⚠ Dáta na disku sa NEVYMAŽÚ.",
   "⚠ Disk will be unmounted and removed from /etc/fstab.": "⚠ Disk sa odpojí a odstráni z /etc/fstab.",
   "⚠ The /etc/fstab entry will be removed.": "⚠ Záznam v /etc/fstab bude odstránený.",
-  "⚠ The disk will be unmounted.": "⚠ Disk bude odpojený.",
-  "From official ISO": "Z oficiálneho ISO",
-  "Official image (cloud-init)": "Oficiálny obraz (cloud-init)",
-  "ISO Storage": "Úložisko ISO"
+  "⚠ The disk will be unmounted.": "⚠ Disk bude odpojený."
 }

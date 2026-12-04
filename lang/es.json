@@ -3476,6 +3476,7 @@
   "Frigate uses the AMD GPU for detection once /config/config.yaml defines a detector with type: onnx.": "Frigate usa la GPU AMD para la detección cuando /config/config.yaml define un detector con type: onnx.",
   "Frigate uses the Coral once /config/config.yaml defines a detector with type: edgetpu and device: pci.": "Frigate usa el Coral cuando /config/config.yaml define un detector con type: edgetpu y device: pci.",
   "Frigate uses the Intel NPU once /config/config.yaml defines a detector with type: openvino and device: NPU.": "Frigate usa la NPU de Intel cuando /config/config.yaml define un detector con type: openvino y device: NPU.",
+  "From official ISO": "Desde ISO oficial",
   "Full SMART Report": "Informe SMART completo",
   "Full SMART info and attributes": "Información y atributos SMART completos",
   "Full format       — new GPT partition + filesystem": "Formato completo  — nueva partición GPT y formateo",
@@ -3984,6 +3985,7 @@
   "IPv4 gateway (empty = no outbound route)": "Puerta de enlace IPv4 (vacío = sin ruta de salida)",
   "IPv4 gateway (optional)": "Puerta de enlace IPv4 (opcional)",
   "ISO": "ISO",
+  "ISO Storage": "Almacenamiento ISO",
   "ISO created successfully:": "ISO creada con éxito:",
   "ISO image         — installation images": "Imagen ISO      — imágenes de instalación",
   "ISO image downloaded": "Imagen ISO descargada",
@@ -6014,6 +6016,7 @@
   "Official StopLiga image. This catalog profile configures the UniFi backend; a local API key and an existing VPN Client network are required. It runs in the background without a web interface.": "Imagen oficial de StopLiga. Este perfil configura UniFi; requiere una API key local y una red VPN Client ya creada. Se ejecuta en segundo plano y no tiene interfaz web.",
   "Official Tandoor Recipes deployment with its integrated web server and an isolated PostgreSQL dependency.": "Despliegue oficial de Tandoor Recipes con su servidor web integrado y una dependencia aislada de PostgreSQL.",
   "Official image": "Imagen oficial",
+  "Official image (cloud-init)": "Imagen oficial (cloud-init)",
   "Official image with managed persistent configuration and selectable content storage. Validated on amd64: clean install, authenticated login, same-digest recreation and interrupted-candidate recovery. Cross-release migration and arm64 runtime not tested.": "Imagen oficial con configuración persistente gestionada y almacenamiento de contenido seleccionable. Validada en amd64: instalación limpia, inicio de sesión autenticado, recreación con el mismo digest y recuperación tras interrupción. No se han probado la migración entre versiones ni la ejecución en arm64.",
   "Official latest CPU image with persistent settings and modules. Initial CPU and Coral PCIe inference passed on Intel amd64. Coral module uses its persistent upstream EdgeTPU runtime via module-scoped LD_PRELOAD; missing JSON defaults preserve existing user settings. The TPU needs exclusive access. ARM and NVIDIA channels are not offered by this template; Failures observed on the AMD lab host remain unexplained; no blanket AMD incompatibility is inferred.": "Imagen oficial más reciente para CPU con ajustes y módulos persistentes. Inferencia inicial por CPU y Coral PCIe superada en Intel amd64. El módulo Coral utiliza su runtime EdgeTPU persistente de upstream mediante LD_PRELOAD con ámbito de módulo; los valores predeterminados de JSON ausentes conservan la configuración existente del usuario. La TPU requiere acceso exclusivo. Esta plantilla no ofrece canales para ARM ni NVIDIA; los fallos observados en el host de laboratorio con AMD siguen sin explicación, no se deduce una incompatibilidad generalizada con AMD.",
   "Official screenshots of Jellyfin Web 10.8: Jellyfin Project — https://jellyfin.org/. CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/). Original images, unchanged.": "Capturas de pantalla oficiales de Jellyfin Web 10.8: Jellyfin Project — https://jellyfin.org/. CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/). Imágenes originales, sin modificaciones.",
@@ -11407,8 +11410,5 @@
   "⚠ Disk data will NOT be erased.": "⚠ Los datos del disco NO se borrarán.",
   "⚠ Disk will be unmounted and removed from /etc/fstab.": "⚠ El disco se desmontará y se eliminará de /etc/fstab.",
   "⚠ The /etc/fstab entry will be removed.": "⚠ Se eliminará la entrada /etc/fstab.",
-  "⚠ The disk will be unmounted.": "⚠ El disco se desmontará.",
-  "From official ISO": "Desde ISO oficial",
-  "Official image (cloud-init)": "Imagen oficial (cloud-init)",
-  "ISO Storage": "Almacenamiento ISO"
+  "⚠ The disk will be unmounted.": "⚠ El disco se desmontará."
 }

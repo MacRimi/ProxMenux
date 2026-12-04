@@ -3477,6 +3477,7 @@
   "Frigate uses the AMD GPU for detection once /config/config.yaml defines a detector with type: onnx.": "Frigate använder AMD-GPU:n för detektering när /config/config.yaml definierar en detektor med type: onnx.",
   "Frigate uses the Coral once /config/config.yaml defines a detector with type: edgetpu and device: pci.": "Frigate använder Coral när /config/config.yaml definierar en detektor med type: edgetpu och device: pci.",
   "Frigate uses the Intel NPU once /config/config.yaml defines a detector with type: openvino and device: NPU.": "Frigate använder Intel NPU när /config/config.yaml definierar en detektor med type: openvino och device: NPU.",
+  "From official ISO": "Från officiell ISO",
   "Full SMART Report": "Fullständig SMART-rapport",
   "Full SMART info and attributes": "Fullständig SMART-information och attribut",
   "Full format       — new GPT partition + filesystem": "Fullformat — ny GPT-partition + filsystem",
@@ -3985,6 +3986,7 @@
   "IPv4 gateway (empty = no outbound route)": "IPv4 gateway (tom = ingen utgående väg)",
   "IPv4 gateway (optional)": "IPv4-gateway (valfri)",
   "ISO": "ISO",
+  "ISO Storage": "ISO-lagring",
   "ISO created successfully:": "ISO skapades framgångsrikt:",
   "ISO image         — installation images": "ISO-bild — installationsbilder",
   "ISO image downloaded": "ISO-bild nedladdad",
@@ -6019,6 +6021,7 @@
   "Official StopLiga image. This catalog profile configures the UniFi backend; a local API key and an existing VPN Client network are required. It runs in the background without a web interface.": "Officiell StopLiga-avbildning. Den här profilen konfigurerar UniFi och kräver en lokal API-nyckel och ett befintligt VPN Client-nätverk. Tjänsten körs i bakgrunden utan webbgränssnitt.",
   "Official Tandoor Recipes deployment with its integrated web server and an isolated PostgreSQL dependency.": "Officiell Tandoor Recipes-driftsättning med dess integrerade webbserver och ett isolerat PostgreSQL-beroende.",
   "Official image": "Officiell bild",
+  "Official image (cloud-init)": "Officiell avbildning (cloud-init)",
   "Official image with managed persistent configuration and selectable content storage. Validated on amd64: clean install, authenticated login, same-digest recreation and interrupted-candidate recovery. Cross-release migration and arm64 runtime not tested.": "Officiell avbildning med hanterad persistent konfiguration och valbar innehållslagring. Validerad på amd64: ren installation, autentiserad inloggning, återskapande med samma digest och återställning av avbruten kandidat. Migrering över versioner och arm64-körtid har inte testats.",
   "Official latest CPU image with persistent settings and modules. Initial CPU and Coral PCIe inference passed on Intel amd64. Coral module uses its persistent upstream EdgeTPU runtime via module-scoped LD_PRELOAD; missing JSON defaults preserve existing user settings. The TPU needs exclusive access. ARM and NVIDIA channels are not offered by this template; Failures observed on the AMD lab host remain unexplained; no blanket AMD incompatibility is inferred.": "Officiell senaste CPU-avbildning med persistenta inställningar och moduler. Initial CPU- och Coral PCIe-inferens godkänd på Intel amd64. Coral-modulen använder sin persistenta uppströms EdgeTPU-körtid via LD_PRELOAD på modulnivå; saknade JSON-standardvärden bevarar befintliga användarinställningar. TPU:n kräver exklusiv åtkomst. ARM- och NVIDIA-kanaler erbjuds inte av denna mall; fel som observerats på AMD-labbvärden förblir oförklarade; ingen generell inkompatibilitet med AMD kan härledas.",
   "Official screenshots of Jellyfin Web 10.8: Jellyfin Project — https://jellyfin.org/. CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/). Original images, unchanged.": "Officiella skärmdumpar av Jellyfin Web 10.8: Jellyfin Project — https://jellyfin.org/. CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/). Ursprungliga bilder, oförändrade.",
@@ -11432,8 +11435,5 @@
   "⚠ Disk data will NOT be erased.": "⚠ Diskdata kommer INTE att raderas.",
   "⚠ Disk will be unmounted and removed from /etc/fstab.": "⚠ Disken kommer att avmonteras och tas bort från /etc/fstab.",
   "⚠ The /etc/fstab entry will be removed.": "⚠ /etc/fstab-posten kommer att tas bort.",
-  "⚠ The disk will be unmounted.": "⚠ Disken kommer att avmonteras.",
-  "From official ISO": "Från officiell ISO",
-  "Official image (cloud-init)": "Officiell avbildning (cloud-init)",
-  "ISO Storage": "ISO-lagring"
+  "⚠ The disk will be unmounted.": "⚠ Disken kommer att avmonteras."
 }
