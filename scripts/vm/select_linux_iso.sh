@@ -104,7 +104,7 @@ function select_linux_iso() {
       2 "${rows[1]}"
       3 "${rows[2]}"
       "" ""
-      "" "\Z4── $(translate "External Scripts") ──\Zn"
+      "" "\Z4───────────────── $(translate "External Scripts") ─────────────────\Zn"
       "" ""
       4 "${rows[3]}"
       5 "$(translate "Return to main menu")"
