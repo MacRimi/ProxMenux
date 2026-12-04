@@ -6264,6 +6264,8 @@
       "startupStorageNotFound": "Checking Proxmox storage after startup: {storage} is not yet visible on the server",
       "startupStorageUnavailable": "Checking Proxmox storage after startup: {storage} is not ready yet",
       "startupStorageStatus": "Checking Proxmox storage after startup: {storage} (current status: {status})",
+      "storageUnconfirmed": "Checking Proxmox storage {storage}: its status is not confirmed yet",
+      "storageUnconfirmedLasting": "Proxmox storage {storage} has not answered its status check for {minutes} minutes",
       "storageAvailable": "{type} storage is available",
       "storageUsage": "{percent}% used",
       "mountReachable": "{type} mount is reachable",

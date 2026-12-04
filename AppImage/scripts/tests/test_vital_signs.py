@@ -90,13 +90,11 @@ class VitalSignsTests(unittest.TestCase):
                                'coretemp': [Sensor('Package id 0', 48.0, 0, 0)]}
         readings = vital_signs.temperatures()
         self.assertEqual(vital_signs.cpu_temperature(readings), 48.0)
-        self.assertEqual(vital_signs.highest_temperature(readings), 61.0)
         vital_signs.cpu_temperature()
         self.assertEqual(self.psutil.sensor_reads, 1)
 
     def test_a_host_without_sensors(self):
         self.assertEqual(vital_signs.cpu_temperature(), 0)
-        self.assertIsNone(vital_signs.highest_temperature())
 
     def test_readings_needed_to_cover_a_time(self):
         self.assertEqual(vital_signs.samples_for(125, 5), 25)
@@ -144,6 +142,23 @@ class ChecksFollowTheSamplerTests(unittest.TestCase):
 
     def test_the_warning_follows_a_longer_interval(self):
         self.assertEqual(self.temperature(60, 180)['status'], 'WARNING')
+
+    def test_a_reading_below_the_limit_breaks_a_hot_spell(self):
+        # Hot readings for three minutes but the latest one is back to normal:
+        # not a sustained high temperature, and nothing says 55°C is above 80.
+        self.monitor.state_history = {'cpu_temp_history': self.history('cpu_temp_history', 85.0, 15, 180)}
+        self.monitor.state_history['cpu_temp_history'][-1]['value'] = 55.0
+        with mock.patch.object(self.hm.vital_signs, 'TEMPERATURE_INTERVAL', 15):
+            result = self.monitor._check_cpu_temperature()
+        self.assertEqual(result['status'], 'OK')
+        self.hm.health_persistence.record_error.assert_not_called()
+
+    def test_the_sampler_records_the_cpu_sensor_the_widget_shows(self):
+        hot_nic = {'bnxt_en': [mock.Mock(current=84.0)], 'coretemp': [mock.Mock(current=48.0)]}
+        self.monitor.state_history = {'cpu_temp_history': []}
+        with mock.patch.object(self.hm.vital_signs, 'temperatures', return_value=hot_nic):
+            self.monitor._sample_cpu_temperature()
+        self.assertEqual([e['value'] for e in self.monitor.state_history['cpu_temp_history']], [48.0])
 
     def test_no_sensor_reading_means_no_temperature_check(self):
         self.assertIsNone(self.temperature(15, -1))

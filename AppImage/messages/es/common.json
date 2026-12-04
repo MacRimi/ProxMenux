@@ -5942,6 +5942,8 @@
       "startupStorageNotFound": "Comprobando el almacenamiento Proxmox después del inicio: {storage} aún no está visible en el servidor",
       "startupStorageUnavailable": "Comprobando el almacenamiento Proxmox después del inicio: {storage} aún no está listo",
       "startupStorageStatus": "Comprobando el almacenamiento Proxmox después del inicio: {storage} (estado actual: {status})",
+      "storageUnconfirmed": "Comprobando el almacenamiento Proxmox {storage}: su estado aún no está confirmado",
+      "storageUnconfirmedLasting": "El almacenamiento Proxmox {storage} lleva {minutes} minutos sin responder a la comprobación de estado",
       "noTemperatureSensor": "No se detectó ningún sensor de temperatura: instala lm-sensors si el hardware lo admite",
       "cpuHighSustained": "Uso elevado y sostenido de CPU",
       "temperatureElevated": "Temperatura elevada",

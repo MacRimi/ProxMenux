@@ -205,6 +205,8 @@ class HealthMonitor:
     MEMORY_WARNING = 85
     MEMORY_CRITICAL = 95
     MEMORY_DURATION = 300  # 5 minutes sustained (aligned with CPU)
+    # A storage whose status the node cannot confirm is reported after this long.
+    STORAGE_UNCONFIRMED_GRACE = 900
     SWAP_WARNING_DURATION = 300
     # Swap CRITICAL now requires BOTH: swap file nearly full AND RAM
     # genuinely tight. Alerting on just one of them fired constantly on
@@ -634,10 +636,12 @@ class HealthMonitor:
             pass  # Sampling must never crash the thread
 
     def _sample_cpu_temperature(self):
-        """Temperature sample: the highest sensor reading, shared through vital_signs."""
+        """Temperature sample: the CPU sensor the temperature widget and its
+        history show, so a warning speaks of the temperature on screen. Disks
+        and NVMe drives have checks of their own, with their own limits."""
         try:
-            max_temp = vital_signs.highest_temperature(vital_signs.temperatures(max_age=0))
-            if max_temp is None:
+            max_temp = vital_signs.cpu_temperature(vital_signs.temperatures(max_age=0))
+            if not max_temp:
                 return
             current_time = time.time()
             state_key = 'cpu_temp_history'
@@ -1445,7 +1449,7 @@ class HealthMonitor:
     
     def _check_cpu_temperature(self) -> Optional[Dict[str, Any]]:
         """
-        Check the maximum reported sensor temperature with temporal logic:
+        Check the CPU sensor temperature with temporal logic:
         - WARNING if temp >80°C sustained for >3 minutes
         - Auto-clears if temp ≤80°C for 30 seconds
         - Recorded errors retain their current dismissable flag
@@ -1459,7 +1463,7 @@ class HealthMonitor:
                 return self.cached_results.get(cache_key)
         
         try:
-            # The readings of the vital-signs sampler, the highest sensor each time.
+            # The readings of the vital-signs sampler, the CPU sensor each time.
             temp_snapshot = list(self.state_history['cpu_temp_history'])
             recent = [entry for entry in temp_snapshot if current_time - entry['time'] <= 180]
             
@@ -1476,9 +1480,12 @@ class HealthMonitor:
                 ]
                 
                 # The readings above 80°C must cover the 3 minutes, give or take
-                # the reading on its edge.
+                # the reading on its edge, with none below it in between: a
+                # few hot readings now and then are not a sustained high
+                # temperature.
                 interval = vital_signs.TEMPERATURE_INTERVAL
-                if len(high_temp_samples) >= vital_signs.samples_for(180 - interval, interval):
+                sustained = len(high_temp_samples) == len(recent)
+                if sustained and len(high_temp_samples) >= vital_signs.samples_for(180 - interval, interval):
                     # Temperature has been >80°C for >3 minutes - calculate actual duration
                     oldest = min(s['time'] for s in high_temp_samples)
                     actual_duration = int(current_time - oldest)
@@ -1516,7 +1523,7 @@ class HealthMonitor:
                     if health_persistence.is_error_active('cpu_temperature', category='temperature'):
                         # Keep the warning active
                         status = 'WARNING'
-                        reason = f'Sensor temperature {max_temp}°C still elevated'
+                        reason = f'Sensor temperature {round(max(e["value"] for e in recent), 1)}°C still elevated'
                     else:
                         # No active warning yet
                         status = 'OK'
@@ -5789,7 +5796,18 @@ class HealthMonitor:
             # Separate excluded storages from real issues
             excluded_unavailable = [s for s in unavailable_storages if s.get('name', '') in excluded_names]
             real_unavailable = [s for s in unavailable_storages if s.get('name', '') not in excluded_names]
-            
+
+            # A storage whose status the node could not confirm (its services
+            # restarting, a slow answer) is only reported once that lasts.
+            now = time.time()
+            since = getattr(self, '_storage_unconfirmed_since', {})
+            unconfirmed = {s['name'] for s in real_unavailable if s.get('status_detail') == 'unconfirmed'}
+            self._storage_unconfirmed_since = since = {name: since.get(name, now) for name in unconfirmed}
+            pending = [s for s in real_unavailable
+                       if s['name'] in unconfirmed and now - since[s['name']] < self.STORAGE_UNCONFIRMED_GRACE]
+            real_unavailable = [s for s in real_unavailable if s not in pending]
+            pending_names = {s['name'] for s in pending}
+
             if not real_unavailable:
                 # All non-excluded storages are available. Clear any previously recorded storage errors.
                 active_errors = health_persistence.get_active_errors()
@@ -5797,7 +5815,8 @@ class HealthMonitor:
                     if error.get('category') == 'storage' and error.get('error_key', '').startswith('storage_unavailable_'):
                         # Only clear if not an excluded storage
                         storage_name = error.get('error_key', '').replace('storage_unavailable_', '')
-                        if storage_name not in excluded_names:
+                        # Still unconfirmed is not recovered: its alert stays as it was.
+                        if storage_name not in excluded_names and storage_name not in pending_names:
                             health_persistence.clear_error(error['error_key'])
                 
                 # Build checks from all configured storages for descriptive display
@@ -5830,6 +5849,12 @@ class HealthMonitor:
                         'excluded': True
                     }
                 
+                for st in pending:
+                    checks[st['name']] = {
+                        'status': 'INFO',
+                        'detail': f"Storage '{st['name']}' status not confirmed yet (checking...)",
+                    }
+
                 if not checks:
                     checks['proxmox_storages'] = {'status': 'OK', 'detail': 'All storages available'}
                 return {'status': 'OK', 'checks': checks}
@@ -5846,6 +5871,9 @@ class HealthMonitor:
                     reason = f"Storage '{storage_name}' is configured but not found on the server."
                 elif status_detail == 'unavailable':
                     reason = f"Storage '{storage_name}' is not available (connection error or backend issue)."
+                elif status_detail == 'unconfirmed':
+                    minutes = self.STORAGE_UNCONFIRMED_GRACE // 60
+                    reason = f"Storage '{storage_name}' has not answered its status check for {minutes} minutes."
                 else:
                     reason = f"Storage '{storage_name}' has status: {status_detail}."
                 
@@ -5904,6 +5932,12 @@ class HealthMonitor:
                     'excluded': True
                 }
             
+            for st in pending:
+                checks[st['name']] = {
+                    'status': 'INFO',
+                    'detail': f"Storage '{st['name']}' status not confirmed yet (checking...)",
+                }
+
             # Also add available storages
             available_list = storage_status.get('available', [])
             unavail_names = {s['name'] for s in unavailable_storages}

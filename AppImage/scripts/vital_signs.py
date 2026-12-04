@@ -153,11 +153,3 @@ def cpu_temperature(readings=None):
         if entries:
             return entries[0].current
     return 0
-
-
-def highest_temperature(readings=None):
-    """The highest temperature any sensor reports, or None."""
-    readings = temperatures() if readings is None else readings
-    values = [float(entry.current) for entries in readings.values() for entry in entries
-              if isinstance(entry.current, (int, float)) and 0 < entry.current < 150]
-    return max(values) if values else None

@@ -3393,7 +3393,10 @@ class PollingCollector:
                         device_line = line.strip()
                         break
             
-            if reason_summary and device_line:
+            if key.startswith('storage_unavailable_'):
+                # What is known now, not the status it had while it was down.
+                clean_reason = f"Storage '{key[len('storage_unavailable_'):]}' is available again"
+            elif reason_summary and device_line:
                 clean_reason = f'{reason_summary}\n{device_line} (recovered)'
             elif reason_summary:
                 clean_reason = f'{reason_summary} (recovered)'
