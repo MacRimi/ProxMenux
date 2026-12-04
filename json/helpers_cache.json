@@ -21249,6 +21249,41 @@
     "logo_dark": ""
   },
   {
+    "name": "PancakeSlicer",
+    "slug": "pancakeslicer",
+    "desc": "PancakeSlicer is a self-hostable, web-based slicer for non-planar 3D printing, built on the OrcaSlicer engine. One central instance gives a whole household or makerspace a single shared set of printers, filaments and profiles reachable from any browser, with dynamic profiles that adapt to nozzle size and layer height instead of a profile per combination.",
+    "script": "ct/pancakeslicer.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/pancakeslicer.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/pancakeslicer.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00000"
+    ],
+    "category_names": [
+      "Miscellaneous"
+    ],
+    "notes": [],
+    "warnings": [
+      "Non-planar slicing is experimental and can damage a printer. Review the G-code preview before every print and supervise non-planar jobs.",
+      "The service has no authentication by default and printer connections default to LAN. Anyone who can reach http://<IP>:6868 can add printers and start prints. Before exposing this somewhere where that might be a problem, either: uncomment and give a value to ORCA_WEB_BEARER_TOKEN in /opt/pancakeslicer_data/pancakeslicer.env for the built-in auth then restart the service, or put it behind an authed reverse proxy."
+    ],
+    "port": 6868,
+    "website": "https://pancake.cooking/",
+    "documentation": "https://github.com/ZimengXiong/PancakeSlicer/blob/main/README.md",
+    "logo": "https://raw.githubusercontent.com/ZimengXiong/PancakeSlicer/main/web/public/logo.svg",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "os": "debian",
+    "logo_dark": ""
+  },
+  {
     "name": "Pangolin",
     "slug": "pangolin",
     "desc": "Pangolin securely routes traffic over WireGuard tunnels to any private network. It works like a reverse proxy that spans multiple networks — no public IPs, DNS setup, or certificates required.",
