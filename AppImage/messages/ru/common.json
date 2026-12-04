@@ -6021,7 +6021,9 @@
       "rootfsUsed": "Использование rootfs: {percent}% ({size})",
       "runningCtsSafe": "Использование rootfs в пределах безопасного уровня у {count} работающих контейнеров",
       "pveStorageSafe": "Использование {count} целевых блочных хранилищ PVE находится в пределах безопасного уровня",
-      "remoteMountsHealthy": "Все удалённые точки монтирования ({count}) в порядке"
+      "remoteMountsHealthy": "Все удалённые точки монтирования ({count}) в порядке",
+      "storageUnconfirmed": "Проверка хранилища Proxmox {storage}: его статус еще не подтвержден",
+      "storageUnconfirmedLasting": "хранилище Proxmox {storage} не ответило на проверку состояния в течение {minutes} минуты."
     },
     "time": {
       "justNow": "только что",

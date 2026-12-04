@@ -5827,7 +5827,9 @@
       "certificateExpired": "Certificat expiré",
       "certificateExpiresDays": "Expiration du certificat (jours) : {days}",
       "certificateInconclusive": "Vérification du certificat non concluante",
-      "noPendingUpdates": "Aucune mise à jour en attente"
+      "noPendingUpdates": "Aucune mise à jour en attente",
+      "storageUnconfirmed": "Vérification du stockage Proxmox {storage} : son statut n'est pas encore confirmé",
+      "storageUnconfirmedLasting": "Le stockage Proxmox {storage} n'a pas répondu à sa vérification d'état depuis {minutes} minutes."
     },
     "time": {
       "justNow": "à l'instant",

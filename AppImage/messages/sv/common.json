@@ -5827,7 +5827,9 @@
       "certificateExpired": "Certifikatet har gått ut",
       "certificateExpiresDays": "Certifikats utgång (dagar): {days}",
       "certificateInconclusive": "Certifikatkontrollen gav inget säkert resultat",
-      "noPendingUpdates": "Inga väntande uppdateringar"
+      "noPendingUpdates": "Inga väntande uppdateringar",
+      "storageUnconfirmed": "Kontrollerar Proxmox-lagring {storage}: dess status är inte bekräftad ännu",
+      "storageUnconfirmedLasting": "Proxmox lagring {storage} har inte svarat på sin statuskontroll på {minutes} minuter"
     },
     "time": {
       "justNow": "just nu",

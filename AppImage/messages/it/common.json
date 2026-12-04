@@ -5827,7 +5827,9 @@
       "startupStorageNotFound": "Controllo storage Proxmox dopo l’avvio: {storage} non è ancora visibile sul server",
       "startupStorageUnavailable": "Controllo storage Proxmox dopo l’avvio: {storage} non è ancora pronto",
       "startupStorageStatus": "Controllo storage Proxmox dopo l’avvio: {storage} (stato corrente: {status})",
-      "noPendingUpdates": "Nessun aggiornamento in sospeso"
+      "noPendingUpdates": "Nessun aggiornamento in sospeso",
+      "storageUnconfirmed": "Controllo dello storage Proxmox {storage}: il suo stato non è ancora confermato",
+      "storageUnconfirmedLasting": "testo tecnico dell'interfaccia utente per una dashboard di gestione Proxmox.Traduzione: lo storage Proxmox {storage} non ha risposto al controllo dello stato per {minutes} minuti"
     },
     "time": {
       "justNow": "proprio adesso",

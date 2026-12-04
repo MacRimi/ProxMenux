@@ -6020,7 +6020,9 @@
       "securityCheckUnavailable": "Bezpečnostná kontrola nie je k dispozícii: {error}",
       "certificateExpired": "Platnosť certifikátu vypršala",
       "certificateExpiresDays": "Platnosť certifikátu (dni): {days}",
-      "certificateInconclusive": "Kontrola certifikátu nebola jednoznačná"
+      "certificateInconclusive": "Kontrola certifikátu nebola jednoznačná",
+      "storageUnconfirmed": "Kontrola úložiska Proxmox {storage}: jeho stav ešte nie je potvrdený",
+      "storageUnconfirmedLasting": "Úložisko Proxmox {storage} neodpovedal na kontrolu stavu {minutes} minút"
     },
     "time": {
       "justNow": "práve teraz",
