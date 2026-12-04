@@ -12472,6 +12472,39 @@
     "logo_dark": ""
   },
   {
+    "name": "PVE Host Hardening",
+    "slug": "host-hardening",
+    "desc": "A guided security check for a Proxmox VE host and its guests, run once on demand. It reports what is open: missing updates, a release without support, CPU flaws, who gets in as root (SSH keys, accounts, sudo), a missing second factor, API tokens with full rights, a public address, a web interface reachable from everywhere, the firewall off, port forwards and open NFS or Samba shares. Inside containers and VMs with a guest agent it looks for empty passwords, root login with a password, waiting security updates and risky mounts. Selected findings are closed one by one with Proxmox's own settings: keys-only SSH for root on the host and in guests, fail2ban, an address limit for the web interface, the datacenter firewall and its extras, a notification address, rpcbind off, automatic security updates in Debian and Ubuntu guests, and empty root passwords. Every change asks first and can be undone.",
+    "script": "tools/pve/host-hardening.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/host-hardening.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/tools/pve/host-hardening.sh",
+    "type": "pve",
+    "type_id": "1uyjfno0fpf5buh",
+    "categories": [],
+    "category_names": [],
+    "notes": [
+      "Run it in the Proxmox VE host shell as root. \"Check only\" changes nothing.",
+      "VMs are looked into only when a QEMU guest agent runs inside. In a cluster, run it on every node; the firewall setting applies to all nodes at once."
+    ],
+    "warnings": [
+      "Limiting the web interface and switching on the firewall take themselves back unless you confirm within 3 minutes that the host is still reachable."
+    ],
+    "port": 0,
+    "website": "https://community-scripts.org",
+    "documentation": "https://pve.proxmox.com/pve-docs/chapter-pve-firewall.html",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/proxmox.webp",
+    "updateable": false,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "pve"
+    ],
+    "config_path": "",
+    "os": "",
+    "logo_dark": ""
+  },
+  {
     "name": "HyperHDR",
     "slug": "hyperhdr",
     "desc": "HyperHDR is a highly optimized open source ambient lighting implementation based on modern digital video and audio stream analysis.",
