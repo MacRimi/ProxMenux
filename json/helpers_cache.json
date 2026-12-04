@@ -9553,6 +9553,44 @@
     "logo_dark": ""
   },
   {
+    "name": "Frappe HRMS",
+    "slug": "frappe-hrms",
+    "desc": "Frappe HRMS is an open source HR and payroll system built on the Frappe framework. It covers employee management, onboarding, leave, attendance, recruitment, payroll, taxation and expense claims, with a mobile app.",
+    "script": "ct/frappe-hrms.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/frappe-hrms.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/frappe-hrms.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00025"
+    ],
+    "category_names": [
+      "Business & ERP"
+    ],
+    "notes": [
+      "The site name defaults to site1.local; set var_hrms_site (e.g. the public hostname) before running the script to change it. The site answers on any host, so the container IP works too.",
+      "The admin password is in /opt/frappe-bench/.env inside the container."
+    ],
+    "warnings": [],
+    "port": 80,
+    "website": "https://frappe.io/hr",
+    "documentation": "https://docs.frappe.io/hr/introduction",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/frappe.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "default_credentials": {
+      "username": "Administrator",
+      "password": ""
+    },
+    "os": "debian"
+  },
+  {
     "name": "FreeBSD",
     "slug": "freebsd-vm",
     "desc": "FreeBSD is an open-source Unix-like operating system with its own kernel, base system and ports collection. This creates a FreeBSD 15.1 VM on an Incus host.",
