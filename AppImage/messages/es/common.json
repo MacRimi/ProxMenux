@@ -1144,6 +1144,79 @@
       "slowIos": "E/S lentas",
       "via": "a través de {name}"
     },
+    "zfsBoot": {
+      "title": "Discos de arranque",
+      "description": "Cada disco del pool raíz ZFS del host lleva su propia partición de arranque, así que el host arranca desde cualquiera de ellos.",
+      "legacyBios": "BIOS heredada (GRUB)",
+      "boots": "Arranca · {mode}",
+      "notBootable": "Sin partición de arranque",
+      "missingDisk": "Disco ausente",
+      "resilvering": "Resilver en curso.",
+      "canGrow": "Los discos son más grandes que el pool: puede crecer {size}.",
+      "growsBy": "El pool crece {size}.",
+      "replaces": "Sustituye a",
+      "newDisk": "Disco nuevo",
+      "copiedFrom": "Particiones copiadas de",
+      "stepsTitle": "Pasos",
+      "chooseDisk": "Selecciona el disco nuevo. Todo su contenido se sustituye:",
+      "noCandidates": "No hay ningún disco vacío que usar. Se ofrece un disco cuando no tiene particiones, ni sistema de ficheros, ni uso en Proxmox.",
+      "confirm": "Introduce el número de serie del disco nuevo para confirmar:",
+      "review": "Revisar",
+      "back": "Atrás",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "keepsRunning": "La operación se ejecuta en el host: cerrar esta ventana no la detiene.",
+      "done": "Hecho: cualquier disco del pool puede arrancar el host.",
+      "leftAsIs": "El pool y sus discos se quedan como están ahora; revísalos antes de volver a intentarlo.",
+      "titles": {
+        "replace": "Reemplazar un disco del pool",
+        "attach": "Añadir un disco espejo",
+        "grow": "Ampliar el pool al tamaño de sus discos"
+      },
+      "actions": {
+        "replace": "Reemplazar",
+        "attach": "Añadir espejo",
+        "grow": "Ampliar el pool"
+      },
+      "steps": {
+        "partition": "Copiar la tabla de particiones",
+        "stretch": "y ampliar la partición ZFS hasta el final del disco",
+        "replace": "Reemplazar el disco en el pool (zpool replace)",
+        "attach": "Añadir el disco al pool como espejo (zpool attach)",
+        "boot": "Preparar su partición de arranque (proxmox-boot-tool)",
+        "resilver": "Copiar el pool al disco nuevo (resilver)",
+        "clean": "Eliminar las entradas de arranque de los discos que ya no están en el pool",
+        "grow": "Ampliar el pool al tamaño de sus discos"
+      },
+      "phases": {
+        "partition": "Copiando la tabla de particiones...",
+        "replace": "Reemplazando el disco en el pool...",
+        "attach": "Añadiendo el disco como espejo...",
+        "boot": "Preparando la partición de arranque...",
+        "resilver": "Copiando el pool al disco nuevo (resilver)...",
+        "clean": "Limpiando las entradas de arranque...",
+        "grow": "Ampliando el pool..."
+      },
+      "warnings": {
+        "content_replaced": "Todo el contenido del disco nuevo se sustituye.",
+        "old_disk_stays_readable": "El disco sustituido conserva sus datos hasta que se borre.",
+        "sector_size_slow": "El disco nuevo tiene sectores físicos más grandes de los que usa el pool: funciona, con menor rendimiento de escritura."
+      },
+      "errors": {
+        "boot_mode_unknown": "Las particiones de arranque del pool no están configuradas todas igual.",
+        "confirmation_required": "El número de serie introducido no coincide con el del disco nuevo.",
+        "disk_too_small": "El disco nuevo es más pequeño que el disco del que copia sus particiones.",
+        "disk_unavailable": "Ese disco ya no está libre.",
+        "no_healthy_disk": "Ningún disco sano del pool puede prestar sus particiones.",
+        "operation_running": "Hay otra operación de discos de arranque en curso.",
+        "operation_unavailable": "Esa operación no está disponible ahora para este pool.",
+        "plan_changed": "El pool ha cambiado desde la revisión. Compruébalo de nuevo.",
+        "pool_busy": "El pool está haciendo un resilver. Espera a que termine.",
+        "sector_size_unsupported": "Los sectores del disco nuevo son más grandes de lo que admite el pool (ashift).",
+        "runner_stopped": "La operación se detuvo en el host antes de terminar.",
+        "generic": "No se pudo completar la operación ({code})."
+      }
+    },
     "storageController": "Controlador de almacenamiento",
     "noController": "No se detectó ningún controlador",
     "diskCountOne": "disco {count}",

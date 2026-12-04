@@ -17,6 +17,7 @@ import { APP_VERSION } from "../lib/version"
 import { useT } from "@/lib/i18n/provider"
 import { useGroupDisksByController } from "../lib/storage-display"
 import { useAccess } from "../lib/access"
+import { ZfsBootDisks } from "./zfs-boot-disks"
 import {
   useDiskTempThresholds,
   loadDiskTempThresholds,
@@ -327,6 +328,7 @@ const zfsFragmentationColor = (pct: number) => (pct > 80 ? "#ef4444" : pct > 50 
 
 export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } = {}) {
   const t = useT()
+  const { capabilities } = useAccess()
 
   // User-configurable disk temperature thresholds (Settings → Health
   // Monitor Thresholds). Until the API responds the hook returns
@@ -2190,6 +2192,8 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                       </div>
                     </>
                   )}
+
+                  {capabilities.admin && <ZfsBootDisks pool={pool.name} />}
                 </div>
               </>
             )

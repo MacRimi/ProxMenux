@@ -114,6 +114,7 @@ from flask_audit_routes import audit_bp  # noqa: E402
 from flask_vm_backup_routes import vm_backup_bp  # noqa: E402
 from flask_plain_lxc_routes import plain_lxc_bp  # noqa: E402
 from flask_cloud_vm_routes import cloud_vm_bp  # noqa: E402
+from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
 from guest_backup_archives import (BackupArchiveError, delete_guest_backups,
@@ -227,6 +228,7 @@ app.register_blueprint(audit_bp)
 app.register_blueprint(vm_backup_bp)
 app.register_blueprint(plain_lxc_bp)
 app.register_blueprint(cloud_vm_bp)
+app.register_blueprint(zfs_boot_bp)
 app.register_blueprint(lxc_removal_bp)
 
 # Initialize terminal / WebSocket routes

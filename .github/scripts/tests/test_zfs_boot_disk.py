@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "storage"))
 import zfs_boot_disk as zbd  # noqa: E402
@@ -183,6 +184,16 @@ class Journal:
     def save(self, operation):
         self.saved.append(copy.deepcopy(operation))
 
+    def load(self, operation_id):
+        found = [op for op in self.saved if op['id'] == operation_id]
+        if not found:
+            raise zbd.BootDiskError('operation_not_found')
+        return copy.deepcopy(found[-1])
+
+    def pending(self):
+        latest = {op['id']: op for op in self.saved}
+        return [op for op in latest.values() if op['status'] in ('queued', 'running')]
+
 
 def execute(host, action, **body):
     return zbd.execute({"schema_version": 1, "action": action, **body}, host, Journal())
@@ -340,7 +351,7 @@ class Runs(unittest.TestCase):
         checked = execute(host, "plan", spec=spec)
         host.status = MIRROR
         with self.assertRaises(zbd.BootDiskError) as refused:
-            zbd.run(host, {"plan": checked["plan"], "plan_hash": checked["plan_hash"], "confirm": "SPARE16"}, Journal())
+            zbd.admit(host, {"plan": checked["plan"], "plan_hash": checked["plan_hash"], "confirm": "SPARE16"}, Journal())
         self.assertEqual(refused.exception.code, "plan_changed")
         self.assertNotIn("sgdisk", [c[0] for c in host.commands])
 
@@ -359,6 +370,33 @@ class Runs(unittest.TestCase):
                                     "new": "scsi-0QEMU_QEMU_HARDDISK_drive-scsi2"}, "SPARE16", journal)
         self.assertEqual((result["status"], result["phase"], result["detail"]), ("failed", "replace", "zpool replace -f"))
         self.assertEqual(journal.saved[-1]["done"], ["partition"])
+
+
+    def test_a_detached_operation_is_queued_and_followed_by_its_status(self):
+        host, journal = FakeHost(), Journal()
+        checked = execute(host, "plan", spec={"operation": "replace", "old": "12395882788995983759",
+                                              "new": "scsi-0QEMU_QEMU_HARDDISK_drive-scsi2"})
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(zbd, "LOCK", Path(folder) / "lock"), \
+                unittest.mock.patch.object(zbd.subprocess, "run") as started:
+            started.return_value.returncode = 0
+            queued = zbd.execute({"schema_version": 1, "action": "run", "plan": checked["plan"],
+                                  "plan_hash": checked["plan_hash"], "confirm": "SPARE16", "detach": True}, host, journal)
+            self.assertEqual((queued["status"], queued["operation_type"], queued["new"]),
+                             ("queued", "replace", "scsi-0QEMU_QEMU_HARDDISK_drive-scsi2"))
+            self.assertIn("--run", started.call_args_list[0][0][0])
+            self.assertNotIn("sgdisk", [c[0] for c in host.commands])
+            done = zbd.run_admitted(queued["id"], host, journal)
+        self.assertEqual(done["status"], "succeeded")
+        with unittest.mock.patch.object(zbd, "runner_active", return_value=False):
+            self.assertEqual(zbd.status(journal, queued["id"])["status"], "succeeded")
+
+    def test_a_runner_that_died_leaves_the_operation_unknown(self):
+        journal = Journal()
+        journal.save({"id": "a" * 32, "status": "running", "detached": True, "plan": {"operation": "grow"}, "done": []})
+        with unittest.mock.patch.object(zbd, "runner_active", return_value=False), \
+                unittest.mock.patch.object(zbd.time, "sleep"):
+            self.assertEqual(zbd.status(journal, "a" * 32)["status"], "unknown")
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ import time
 
 STATE = Path('/usr/local/share/proxmenux/state/zfs-boot-disk')
 LOCK = Path('/run/proxmenux-zfs-boot-disk.lock')
+ENGINE = Path(__file__).resolve()
 MAX_BODY = 65536
 BOOT_UUIDS = '/etc/kernel/proxmox-boot-uuids'
 ESP_TYPE = 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b'
@@ -427,6 +428,25 @@ class Journal:
         os.chmod(temporary, 0o600)
         temporary.replace(path)
 
+    def load(self, operation_id):
+        if not re.fullmatch(r'[a-f0-9]{32}', str(operation_id)):
+            raise BootDiskError('invalid_field', 'id')
+        try:
+            return json.loads((self.directory / f'{operation_id}.json').read_text())
+        except (OSError, ValueError):
+            raise BootDiskError('operation_not_found') from None
+
+    def pending(self):
+        found = []
+        for path in sorted(self.directory.glob('*.json')) if self.directory.is_dir() else []:
+            try:
+                operation = json.loads(path.read_text())
+            except (OSError, ValueError):
+                continue
+            if operation.get('status') in ('queued', 'running'):
+                found.append(operation)
+        return found
+
 
 def by_id_partition(host, name, number):
     path = f'{BY_ID}/{name}-part{number}'
@@ -448,7 +468,9 @@ def wait_resilver(host, pool, emit):
         host.sleep(5)
 
 
-def run(host, request, journal=None, emit=None):
+def admit(host, request, journal):
+    """A plan confirmed for the pool as it is now, recorded before anything
+    is written. Only one operation at a time."""
     checked = request.get('plan')
     if type(checked) is not dict or digest(checked) != request.get('plan_hash'):
         raise BootDiskError('plan_changed')
@@ -462,10 +484,29 @@ def run(host, request, journal=None, emit=None):
     new = checked.get('new')
     if new is not None and request.get('confirm') not in (new['serial'] or new['name'],):
         raise BootDiskError('confirmation_required', 'confirm')
-    journal = journal or Journal()
-    operation = {'id': secrets.token_hex(16), 'plan': checked, 'status': 'running', 'phase': None,
-                 'started_at': time.time(), 'done': []}
+    # Admission holds the lock a running operation holds, so only an operation
+    # queued for a runner that is still starting can be in the way.
+    if any(op.get('status') == 'queued' and op.get('detached') and runner_active(op['id'])
+           for op in journal.pending()):
+        raise BootDiskError('operation_running')
+    operation = {'id': secrets.token_hex(16), 'plan': checked, 'status': 'queued', 'phase': None,
+                 'progress': None, 'admitted_at': time.time(), 'done': []}
     journal.save(operation)
+    return operation
+
+
+def perform(host, operation, journal, emit=None):
+    """Runs the phases of an admitted operation, recording each one."""
+    checked = operation['plan']
+    operation.update(status='running', started_at=time.time())
+    journal.save(operation)
+
+    def progress(event):
+        if event.get('event') == 'progress' and event.get('value') != operation.get('progress'):
+            operation['progress'] = event.get('value')
+            journal.save(operation)
+        if emit:
+            emit(event)
 
     def phase(name):
         operation['phase'] = name
@@ -520,7 +561,8 @@ def run(host, request, journal=None, emit=None):
                     host.sleep(3)
             operation['done'].append('boot')
             phase('resilver')
-            final = wait_resilver(host, pool, emit)
+            final = wait_resilver(host, pool, progress)
+            operation['progress'] = None
             operation['pool_state'] = final['state']
             operation['done'].append('resilver')
             phase('clean')
@@ -542,7 +584,49 @@ def run(host, request, journal=None, emit=None):
     except BootDiskError as error:
         operation.update(status='failed', reason=error.code, detail=error.field, finished_at=time.time())
     journal.save(operation)
-    return {key: operation[key] for key in ('id', 'status', 'phase', 'done', 'reason', 'detail') if key in operation}
+    return public(operation)
+
+
+PUBLIC = ('id', 'status', 'phase', 'progress', 'done', 'reason', 'detail', 'admitted_at', 'started_at', 'finished_at')
+
+
+def public(operation):
+    result = {key: operation[key] for key in PUBLIC if key in operation}
+    checked = operation.get('plan') or {}
+    result.update(operation_type=checked.get('operation'), pool=checked.get('pool'), steps=checked.get('steps', []),
+                  new=(checked.get('new') or {}).get('name'), old=(checked.get('old') or {}).get('name')
+                  or (checked.get('old') or {}).get('id'))
+    return result
+
+
+def runner_active(operation_id):
+    result = subprocess.run(['/usr/bin/systemctl', 'is-active', '--quiet', f'proxmenux-zfs-boot-{operation_id}'],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return result.returncode == 0
+
+
+def status(journal, operation_id):
+    """The operation as its runner records it. A detached operation whose
+    runner is gone before it finished is reported as unknown."""
+    operation = journal.load(operation_id)
+    if operation.get('detached') and operation.get('status') in ('queued', 'running') \
+            and not runner_active(operation_id):
+        time.sleep(0.5)
+        operation = journal.load(operation_id)
+        if operation.get('status') in ('queued', 'running'):
+            operation.update(status='unknown', reason='runner_stopped')
+            journal.save(operation)
+    return public(operation)
+
+
+def run_admitted(operation_id, host=None, journal=None):
+    """The detached runner: it runs an admitted operation once."""
+    journal = journal or Journal()
+    with exclusive():
+        operation = journal.load(operation_id)
+        if operation.get('status') != 'queued':
+            raise BootDiskError('operation_not_runnable')
+        return perform(host or Host(), operation, journal)
 
 
 # ==========================================================
@@ -557,9 +641,24 @@ def execute(request, host, journal=None, emit=None):
     if action == 'plan':
         checked = plan(host, request.get('spec'))
         return {'plan': checked, 'plan_hash': digest(checked)}
+    journal = journal or Journal()
+    if action == 'status':
+        return status(journal, request.get('id'))
     if action == 'run':
         with exclusive():
-            return run(host, request, journal, emit)
+            operation = admit(host, request, journal)
+            if request.get('detach') is True:
+                operation['detached'] = True
+                journal.save(operation)
+                started = subprocess.run(
+                    ['/usr/bin/systemd-run', '--quiet', '--collect', f"--unit=proxmenux-zfs-boot-{operation['id']}",
+                     '--property=KillMode=process', '/usr/bin/python3', '-I', '-B', str(ENGINE),
+                     '--run', operation['id']], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+                if started.returncode:
+                    operation.update(status='failed', reason='runner_not_started')
+                    journal.save(operation)
+                return public(operation)
+            return perform(host, operation, journal, emit)
     raise BootDiskError('invalid_action')
 
 
@@ -575,14 +674,17 @@ def main():
     try:
         if os.geteuid() != 0:
             raise BootDiskError('root_required')
-        raw = sys.stdin.buffer.read(MAX_BODY + 1)
-        if len(raw) > MAX_BODY:
-            raise BootDiskError('body_too_large')
-        try:
-            request = json.loads(raw)
-        except ValueError:
-            raise BootDiskError('invalid_json') from None
-        result = execute(request, Host(), emit=emit if progress else None)
+        if len(sys.argv) == 3 and sys.argv[1] == '--run':
+            result = run_admitted(sys.argv[2])
+        else:
+            raw = sys.stdin.buffer.read(MAX_BODY + 1)
+            if len(raw) > MAX_BODY:
+                raise BootDiskError('body_too_large')
+            try:
+                request = json.loads(raw)
+            except ValueError:
+                raise BootDiskError('invalid_json') from None
+            result = execute(request, Host(), emit=emit if progress else None)
         print(json.dumps({'ok': True, 'data': result}))
     except BootDiskError as error:
         print(json.dumps({'ok': False, 'error': error.code, 'field': error.field}))

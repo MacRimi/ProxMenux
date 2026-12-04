@@ -753,6 +753,79 @@
         "spare": "Spare"
       }
     },
+    "zfsBoot": {
+      "title": "Boot disks",
+      "description": "Every disk of the host's ZFS root pool carries its own boot partition, so the host starts from any of them.",
+      "legacyBios": "Legacy BIOS (GRUB)",
+      "boots": "Boots · {mode}",
+      "notBootable": "No boot partition",
+      "missingDisk": "Missing disk",
+      "resilvering": "Resilver in progress.",
+      "canGrow": "The disks are larger than the pool: it can grow by {size}.",
+      "growsBy": "The pool grows by {size}.",
+      "replaces": "Replaces",
+      "newDisk": "New disk",
+      "copiedFrom": "Partitions copied from",
+      "stepsTitle": "Steps",
+      "chooseDisk": "Select the new disk. All its content is replaced:",
+      "noCandidates": "There is no empty disk to use. A disk is offered when it has no partitions, no file system and no use in Proxmox.",
+      "confirm": "Type the serial number of the new disk to confirm:",
+      "review": "Review",
+      "back": "Back",
+      "cancel": "Cancel",
+      "close": "Close",
+      "keepsRunning": "The operation runs on the host: closing this window does not stop it.",
+      "done": "Done: every disk of the pool can boot the host.",
+      "leftAsIs": "The pool and its disks are left as they are now; review them before trying again.",
+      "titles": {
+        "replace": "Replace a disk of the pool",
+        "attach": "Add a mirror disk",
+        "grow": "Grow the pool to the size of its disks"
+      },
+      "actions": {
+        "replace": "Replace",
+        "attach": "Add mirror",
+        "grow": "Grow pool"
+      },
+      "steps": {
+        "partition": "Copy the partition table",
+        "stretch": "and stretch the ZFS partition to the end of the disk",
+        "replace": "Replace the disk in the pool (zpool replace)",
+        "attach": "Add the disk to the pool as a mirror (zpool attach)",
+        "boot": "Prepare its boot partition (proxmox-boot-tool)",
+        "resilver": "Copy the pool to the new disk (resilver)",
+        "clean": "Remove the boot entries of disks no longer in the pool",
+        "grow": "Grow the pool to the size of its disks"
+      },
+      "phases": {
+        "partition": "Copying the partition table...",
+        "replace": "Replacing the disk in the pool...",
+        "attach": "Adding the disk as a mirror...",
+        "boot": "Preparing the boot partition...",
+        "resilver": "Copying the pool to the new disk (resilver)...",
+        "clean": "Cleaning the boot entries...",
+        "grow": "Growing the pool..."
+      },
+      "warnings": {
+        "content_replaced": "All the content of the new disk is replaced.",
+        "old_disk_stays_readable": "The replaced disk keeps its data until it is wiped.",
+        "sector_size_slow": "The new disk has larger physical sectors than the pool uses: it works, with lower write performance."
+      },
+      "errors": {
+        "boot_mode_unknown": "The boot partitions of the pool are not all configured the same way.",
+        "confirmation_required": "The serial number typed does not match the new disk.",
+        "disk_too_small": "The new disk is smaller than the disk it copies its partitions from.",
+        "disk_unavailable": "That disk is no longer free.",
+        "no_healthy_disk": "No healthy disk of the pool can lend its partitions.",
+        "operation_running": "Another boot disk operation is running.",
+        "operation_unavailable": "That operation is not available for this pool now.",
+        "plan_changed": "The pool changed since the review. Check it again.",
+        "pool_busy": "The pool is resilvering. Wait until it finishes.",
+        "sector_size_unsupported": "The sectors of the new disk are larger than the pool allows (ashift).",
+        "runner_stopped": "The operation stopped on the host before finishing.",
+        "generic": "The operation could not be completed ({code})."
+      }
+    },
     "local": "Local",
     "remote": "Remote",
     "free": "Free",
