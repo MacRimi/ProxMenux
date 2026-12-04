@@ -1145,7 +1145,80 @@
     "storageController": "Radič úložiska",
     "noController": "Radič sa nezistil",
     "diskCountOne": "{count} disk",
-    "diskCountMany": "Disky: {count}"
+    "diskCountMany": "Disky: {count}",
+    "zfsBoot": {
+      "titles": {
+        "replace": "Vymeňte disk fondu",
+        "attach": "Pridajte zrkadlový disk",
+        "grow": "Zväčšite fond na veľkosť jeho diskov"
+      },
+      "actions": {
+        "replace": "Nahradiť",
+        "attach": "Pridať zrkadlo",
+        "grow": "Grow pool"
+      },
+      "steps": {
+        "partition": "Skopírujte tabuľku oddielov",
+        "stretch": "Technický text používateľského rozhrania pre riadiaci panel Proxmox.Preložte: a roztiahnite partíciu ZFS na koniec disku",
+        "replace": "Vymeňte disk v oblasti (výmena zpoolu)",
+        "attach": "Pridajte disk do oblasti ako zrkadlo (pripojenie zpool)",
+        "boot": "Pripravte jeho zavádzaciu oblasť (proxmox-boot-tool)",
+        "resilver": "Skopírujte fond na nový disk (resilver)",
+        "clean": "Odstráňte spúšťacie položky diskov, ktoré už nie sú v oblasti",
+        "grow": "Zväčšite fond na veľkosť jeho diskov"
+      },
+      "phases": {
+        "partition": "Kopíruje sa tabuľka oddielov...",
+        "replace": "Výmena disku v zásobníku...",
+        "attach": "Pridanie disku ako zrkadla...",
+        "boot": "Príprava zavádzacej oblasti...",
+        "resilver": "Kopírovanie fondu na nový disk (resilver)...",
+        "clean": "Čistenie zavádzacích vstupov...",
+        "grow": "Pestovanie bazéna..."
+      },
+      "warnings": {
+        "content_replaced": "Všetok obsah nového disku je nahradený.",
+        "old_disk_stays_readable": "Nahradený disk uchováva svoje údaje, kým sa nevymaže.",
+        "sector_size_slow": "Nový disk má väčšie fyzické sektory, než používa fond: funguje s nižším výkonom zápisu."
+      },
+      "errors": {
+        "boot_mode_unknown": "Zavádzacie oddiely fondu nie sú všetky nakonfigurované rovnakým spôsobom.",
+        "confirmation_required": "Zadané sériové číslo sa nezhoduje s novým diskom.",
+        "disk_too_small": "Nový disk je menší ako disk, z ktorého kopíruje oddiely.",
+        "disk_unavailable": "Ten disk už nie je zadarmo.",
+        "no_healthy_disk": "Žiadny zdravý disk fondu nemôže prepožičať svoje oddiely.",
+        "operation_running": "Prebieha iná operácia spúšťacieho disku.",
+        "operation_unavailable": "Táto operácia teraz nie je pre tento fond k dispozícii.",
+        "plan_changed": "Bazén sa od recenzie zmenil.Skontrolujte to znova.",
+        "pool_busy": "Bazén sa restriebruje.Počkajte, kým sa to neskončí.",
+        "sector_size_unsupported": "Sektory nového disku sú väčšie, ako umožňuje fond (posunutie).",
+        "runner_stopped": "Operácia sa zastavila na hostiteľovi pred dokončením.",
+        "generic": "Operáciu nebolo možné dokončiť ({code})."
+      },
+      "title": "Zavádzacie disky",
+      "description": "Každý disk hostiteľského koreňového fondu ZFS nesie svoj vlastný bootovací oddiel, takže hostiteľ začína z ktoréhokoľvek z nich.",
+      "legacyBios": "Legacy BIOS (GRUB)",
+      "boots": "Čižmy · {mode}",
+      "notBootable": "Žiadna zavádzacia oblasť",
+      "missingDisk": "Chýba disk",
+      "resilvering": "Resilver prebieha.",
+      "canGrow": "Disky sú väčšie ako skupina: môže narásť o {size}.",
+      "growsBy": "Bazén rastie o {size}.",
+      "replaces": "Nahrádza",
+      "newDisk": "Nový disk",
+      "copiedFrom": "Oddiely skopírované z",
+      "stepsTitle": "Kroky",
+      "chooseDisk": "Vyberte nový disk.Celý jeho obsah je nahradený:",
+      "noCandidates": "Neexistuje žiadny prázdny disk na použitie.Disk sa ponúka, keď nemá žiadne oddiely, systém súborov a nepoužíva sa v Proxmox.",
+      "confirm": "Zadajte sériové číslo nového disku na potvrdenie:",
+      "review": "Recenzia",
+      "back": "Späť",
+      "cancel": "Zrušiť",
+      "close": "Zavrieť",
+      "keepsRunning": "Operácia beží na hostiteľovi: zatvorenie tohto okna ju nezastaví.",
+      "done": "Hotovo: každý disk fondu môže spustiť hostiteľa.",
+      "leftAsIs": "Fond a jeho disky sú ponechané tak, ako sú teraz;skontrolujte ich pred ďalším pokusom."
+    }
   },
   "details": {
     "temperature": {

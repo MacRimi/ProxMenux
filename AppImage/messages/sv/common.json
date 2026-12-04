@@ -994,7 +994,80 @@
     "storageController": "Storage Controller",
     "noController": "Ingen kontroller upptäckt",
     "diskCountOne": "{count} disk",
-    "diskCountMany": "{count} diskar"
+    "diskCountMany": "{count} diskar",
+    "zfsBoot": {
+      "titles": {
+        "replace": "Byt ut en disk i poolen",
+        "attach": "Lägg till en spegeldisk",
+        "grow": "Växa poolen till storleken på dess diskar"
+      },
+      "actions": {
+        "replace": "Byt ut",
+        "attach": "Lägg till spegel",
+        "grow": "Odla pool"
+      },
+      "steps": {
+        "partition": "Kopiera partitionstabellen",
+        "stretch": "och sträck ut ZFS-partitionen till slutet av disken",
+        "replace": "Byt ut disken i poolen (zpool replace)",
+        "attach": "Lägg till disken i poolen som en spegel (zpool attach)",
+        "boot": "Förbered dess startpartition (proxmox-boot-tool)",
+        "resilver": "Kopiera poolen till den nya disken (resilver)",
+        "clean": "Ta bort startposterna för diskar som inte längre finns i poolen",
+        "grow": "Växa poolen till storleken på dess diskar"
+      },
+      "phases": {
+        "partition": "Kopierar partitionstabellen...",
+        "replace": "Byta ut disken i poolen...",
+        "attach": "Lägger till disken som en spegel...",
+        "boot": "Förbereder startpartitionen...",
+        "resilver": "Kopierar poolen till den nya disken (resilver)...",
+        "clean": "Rengör startposterna...",
+        "grow": "Att odla poolen..."
+      },
+      "warnings": {
+        "content_replaced": "Allt innehåll på den nya disken ersätts.",
+        "old_disk_stays_readable": "Den ersatta disken behåller sina data tills den raderas.",
+        "sector_size_slow": "Den nya disken har större fysiska sektorer än poolen använder: den fungerar, med lägre skrivprestanda."
+      },
+      "errors": {
+        "boot_mode_unknown": "Poolens startpartitioner är inte alla konfigurerade på samma sätt.",
+        "confirmation_required": "Det angivna serienumret matchar inte den nya disken.",
+        "disk_too_small": "Den nya disken är mindre än disken den kopierar sina partitioner från.",
+        "disk_unavailable": "Den disken är inte längre ledig.",
+        "no_healthy_disk": "Ingen frisk disk i poolen kan låna ut dess partitioner.",
+        "operation_running": "En annan startdiskoperation körs.",
+        "operation_unavailable": "Den operationen är inte tillgänglig för den här poolen nu.",
+        "plan_changed": "Poolen har förändrats sedan recensionen.Kontrollera det igen.",
+        "pool_busy": "Poolen försilvrar.Vänta tills det är klart.",
+        "sector_size_unsupported": "Sektorerna på den nya disken är större än vad poolen tillåter (ashift).",
+        "runner_stopped": "Operationen stoppades på värden innan den avslutades.",
+        "generic": "Operationen kunde inte slutföras ({code})."
+      },
+      "title": "Startskivor",
+      "description": "Varje disk i värdens ZFS rotpool har sin egen startpartition, så värden startar från vilken som helst av dem.",
+      "legacyBios": "Legacy BIOS (GRUB)",
+      "boots": "Stövlar · {mode}",
+      "notBootable": "Ingen startpartition",
+      "missingDisk": "Saknar disk",
+      "resilvering": "Resilver pågår.",
+      "canGrow": "Diskarna är större än poolen: den kan växa med {size}.",
+      "growsBy": "Poolen växer med {size}.",
+      "replaces": "Ersätter",
+      "newDisk": "Ny disk",
+      "copiedFrom": "Partitioner kopierade från",
+      "stepsTitle": "Steg",
+      "chooseDisk": "Välj den nya disken.Allt dess innehåll ersätts:",
+      "noCandidates": "Det finns ingen tom disk att använda.En disk erbjuds när den inte har några partitioner, inget filsystem och ingen användning i Proxmox.",
+      "confirm": "Skriv in serienumret på den nya disken för att bekräfta:",
+      "review": "Recension",
+      "back": "Tillbaka",
+      "cancel": "Avbryt",
+      "close": "Stäng",
+      "keepsRunning": "Åtgärden körs på värden: att stänga det här fönstret stoppar det inte.",
+      "done": "Klart: varje disk i poolen kan starta värden.",
+      "leftAsIs": "Poolen och dess skivor lämnas som de är nu;granska dem innan du försöker igen."
+    }
   },
   "details": {
     "temperature": {

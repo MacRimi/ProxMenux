@@ -994,7 +994,80 @@
     "storageController": "Controller storage",
     "noController": "Nessun controller rilevato",
     "diskCountOne": "{count} disco",
-    "diskCountMany": "{count} dischi"
+    "diskCountMany": "{count} dischi",
+    "zfsBoot": {
+      "titles": {
+        "replace": "sostituisci un disco del pool",
+        "attach": "aggiungi un disco mirror",
+        "grow": "aumenta il pool fino alla dimensione dei suoi dischi"
+      },
+      "actions": {
+        "replace": "Sostituisci",
+        "attach": "aggiungi specchio",
+        "grow": "coltiva la piscina"
+      },
+      "steps": {
+        "partition": "copia la tabella delle partizioni",
+        "stretch": "ed estendi la partizione ZFS fino alla fine del disco",
+        "replace": "sostituisci il disco nel pool (sostituzione zpool)",
+        "attach": "aggiungi il disco al pool come mirror (zpool attach)",
+        "boot": "prepara la partizione di avvio (proxmox-boot-tool)",
+        "resilver": "copia il pool sul nuovo disco (resilver)",
+        "clean": "rimuovi le voci di avvio dei dischi non più nel pool",
+        "grow": "aumenta il pool fino alla dimensione dei suoi dischi"
+      },
+      "phases": {
+        "partition": "copia della tabella delle partizioni...",
+        "replace": "Sostituzione del disco nel pool...",
+        "attach": "Aggiunta del disco come mirror...",
+        "boot": "preparazione della partizione di avvio...",
+        "resilver": "Copia del pool sul nuovo disco (resilver)...",
+        "clean": "pulizia delle voci di avvio...",
+        "grow": "Far crescere la piscina..."
+      },
+      "warnings": {
+        "content_replaced": "tutto il contenuto del nuovo disco viene sostituito.",
+        "old_disk_stays_readable": "il disco sostituito conserva i dati finché non viene cancellato.",
+        "sector_size_slow": "il nuovo disco ha settori fisici più grandi di quelli utilizzati dal pool: funziona, con prestazioni di scrittura inferiori."
+      },
+      "errors": {
+        "boot_mode_unknown": "le partizioni di avvio del pool non sono tutte configurate allo stesso modo.",
+        "confirmation_required": "il numero di serie digitato non corrisponde al nuovo disco.",
+        "disk_too_small": "il nuovo disco è più piccolo del disco da cui copia le sue partizioni.",
+        "disk_unavailable": "quel disco non è più libero.",
+        "no_healthy_disk": "Nessun disco sano del pool può prestare le sue partizioni.",
+        "operation_running": "è in esecuzione un'altra operazione del disco di avvio.",
+        "operation_unavailable": "l'operazione non è ora disponibile per questo pool.",
+        "plan_changed": "La piscina è cambiata dopo la revisione.Controlla di nuovo.",
+        "pool_busy": "La piscina si sta argentando.Aspetta finché non finisce.",
+        "sector_size_unsupported": "i settori del nuovo disco sono più grandi di quanto consentito dal pool (ashift).",
+        "runner_stopped": "l'operazione è stata interrotta sull'host prima del completamento.",
+        "generic": "impossibile completare l'operazione ({code})."
+      },
+      "title": "dischi di avvio",
+      "description": "ogni disco del pool root ZFS dell'host contiene la propria partizione di avvio, quindi l'host si avvia da una qualsiasi di esse.",
+      "legacyBios": "BIOS legacy (GRUB)",
+      "boots": "Stivali · {mode}",
+      "notBootable": "nessuna partizione di avvio",
+      "missingDisk": "Disco mancante",
+      "resilvering": "Resilver in corso.",
+      "canGrow": "i dischi sono più grandi del pool: può crescere di {size}.",
+      "growsBy": "il pool cresce di {size}.",
+      "replaces": "sostituisce",
+      "newDisk": "Nuovo disco",
+      "copiedFrom": "partizioni copiate da",
+      "stepsTitle": "Passi",
+      "chooseDisk": "seleziona il nuovo disco.Tutto il suo contenuto è sostituito:",
+      "noCandidates": "non esiste un disco vuoto da utilizzare.Un disco viene offerto quando non ha partizioni, file system e nessun utilizzo in Proxmox.",
+      "confirm": "digita il numero di serie del nuovo disco per confermare:",
+      "review": "revisione",
+      "back": "Indietro",
+      "cancel": "Annulla",
+      "close": "chiudi",
+      "keepsRunning": "L'operazione viene eseguita sull'host: la chiusura di questa finestra non la interrompe.",
+      "done": "Fatto: ogni disco del pool può avviare l'host.",
+      "leftAsIs": "il pool e i suoi dischi vengono lasciati come sono adesso;rivederli prima di riprovare."
+    }
   },
   "details": {
     "temperature": {
