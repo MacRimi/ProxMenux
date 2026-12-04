@@ -8856,7 +8856,7 @@
     "warning": {
       "agent_not_installed": "QEMU-gästagenten kommer inte att installeras: ingen lagring har snippets.",
       "storage_space_low": "Lagringen har mindre ledigt utrymme än maskinens disk.",
-      "ssh_password_off": "SSH-inloggning med lösenordet förblir avstängd: inget lagringsutrymme lagrar utdrag.Lösenordet fungerar på maskinens konsol."
+      "ssh_password_off": "SSH-inloggning med lösenordet förblir avstängd: ingen lagring innehåller snippets. Lösenordet fungerar i maskinens konsol."
     },
     "error": {
       "unavailable": "Operationen är inte tillgänglig just nu. Försök igen.",

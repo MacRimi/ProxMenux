@@ -8856,7 +8856,7 @@
     "warning": {
       "agent_not_installed": "O agente convidado QEMU não será instalado: nenhum armazenamento mantém snippets.",
       "storage_space_low": "O armazenamento possui menos espaço livre que o disco da máquina.",
-      "ssh_password_off": "o login do SSH com a senha permanecerá desativado: nenhum armazenamento mantém os snippets.A senha funciona no console da máquina."
+      "ssh_password_off": "O login por SSH com a senha permanecerá desativado: nenhum armazenamento guarda snippets. A senha funciona no console da máquina."
     },
     "error": {
       "unavailable": "A operação não está disponível no momento. Tente novamente.",

@@ -246,8 +246,12 @@ def capture_journal_context(keywords: list, lines: int = 30,
         
         # Use journalctl with grep to filter relevant lines
         # Use -b 0 to only include logs from the current boot (not previous boots)
+        # smartd logs every change of a normalized attribute value ("SMART
+        # Usage Attribute: 194 Temperature_Celsius changed from 61 to 62"):
+        # routine readings, not evidence of a fault.
         cmd = (
             f"journalctl -b 0 --since='{since}' --no-pager -n 500 2>/dev/null | "
+            f"grep -vE 'SMART (Usage|Prefailure) Attribute: .* changed from' | "
             f"grep -iE '{pattern}' | tail -n {lines}"
         )
         

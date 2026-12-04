@@ -8856,7 +8856,7 @@
     "warning": {
       "agent_not_installed": "Der QEMU-Gastagent wird nicht installiert: Kein Speicher speichert Snippets.",
       "storage_space_low": "Der Speicher hat weniger freien Platz als der Datenträger der Maschine.",
-      "ssh_password_off": "SSH-Anmeldung mit dem Passwort bleibt deaktiviert: Kein Speicher speichert Snippets.Das Passwort funktioniert auf der Konsole der Maschine."
+      "ssh_password_off": "Die SSH-Anmeldung mit dem Passwort bleibt deaktiviert: Kein Speicher enthält Snippets. Das Passwort funktioniert in der Konsole der Maschine."
     },
     "error": {
       "unavailable": "Der Vorgang ist derzeit nicht verfügbar. Versuchen Sie es erneut.",

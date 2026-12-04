@@ -1448,7 +1448,7 @@ def _capture_health_journal_context(categories: list, reason: str = '') -> str:
         # would paste it under the unrelated event as "📝 Log: …".
         cmd = (
             f"journalctl -b 0 --since='10 minutes ago' --no-pager -n 500 2>/dev/null | "
-            f"grep -vE 'AppRun\\[|proxmenux-auth|\\[HealthPersistence\\]|\\[ProxMenux\\]|\\[NotificationManager\\]|\\[AIEnhancer\\]|proxmenux-monitor\\.service' | "
+            f"grep -vE 'AppRun\\[|proxmenux-auth|\\[HealthPersistence\\]|\\[ProxMenux\\]|\\[NotificationManager\\]|\\[AIEnhancer\\]|proxmenux-monitor\\.service|SMART (Usage|Prefailure) Attribute: .* changed from' | "
             f"grep -iE '{pattern}' | tail -n 30"
         )
         

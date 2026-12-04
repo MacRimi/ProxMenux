@@ -1694,7 +1694,7 @@ class HealthMonitor:
                 )
                 
                 if result.returncode != 0:
-                    issues.append(f'{mount_point}: Not mounted')
+                    issues.append(f'{self._filesystem_name(mount_point)}: Not mounted')
                     storage_details[mount_point] = {
                         'status': 'CRITICAL',
                         'reason': 'Not mounted'
@@ -1708,7 +1708,7 @@ class HealthMonitor:
                         if len(parts) >= 4 and parts[1] == mount_point:
                             options = parts[3].split(',')
                             if 'ro' in options:
-                                issues.append(f'{mount_point}: Mounted read-only')
+                                issues.append(f'{self._filesystem_name(mount_point)}: Mounted read-only')
                                 storage_details[mount_point] = {
                                     'status': 'CRITICAL',
                                     'reason': 'Mounted read-only'
@@ -1720,7 +1720,13 @@ class HealthMonitor:
                     fs_status = self._check_filesystem(mount_point)
                     error_key = f'disk_space_{mount_point}'
                     if fs_status['status'] != 'OK':
-                        issues.append(f"{mount_point}: {fs_status['reason']}")
+                        usage = psutil.disk_usage(mount_point)
+                        avail_gb = usage.free / (1024**3)
+                        if avail_gb >= 1:
+                            avail_str = f"{avail_gb:.1f} GiB"
+                        else:
+                            avail_str = f"{usage.free / (1024**2):.0f} MiB"
+                        issues.append(f"{self._filesystem_name(mount_point)}: {fs_status['reason']}, {avail_str} free")
                         # Carry error_key + dismissable into the check
                         # dict — the frontend gates the Dismiss dropdown
                         # on `dismissable === true` strictly, and the
@@ -1734,17 +1740,11 @@ class HealthMonitor:
                         fs_status['dismissable'] = True
                         storage_details[mount_point] = fs_status
                         # Record persistent error for notifications
-                        usage = psutil.disk_usage(mount_point)
-                        avail_gb = usage.free / (1024**3)
-                        if avail_gb >= 1:
-                            avail_str = f"{avail_gb:.1f} GiB"
-                        else:
-                            avail_str = f"{usage.free / (1024**2):.0f} MiB"
                         health_persistence.record_error(
                             error_key=error_key,
                             category='disk',
                             severity=fs_status['status'],
-                            reason=f'{mount_point}: {fs_status["reason"]}',
+                            reason=f'{self._filesystem_name(mount_point)}: {fs_status["reason"]}, {avail_str} free',
                             details={
                                 'mount': mount_point,
                                 'used': str(round(usage.percent, 1)),
@@ -2169,6 +2169,23 @@ class HealthMonitor:
             'checks': checks
         }
     
+    @staticmethod
+    def _filesystem_name(mount_point: str) -> str:
+        """A mount point as the reader knows it: the root of the host, or a
+        file system with the device or dataset it is mounted from."""
+        source = ''
+        try:
+            with open('/proc/mounts') as mounts:
+                for line in mounts:
+                    parts = line.split()
+                    if len(parts) > 1 and parts[1] == mount_point:
+                        source = parts[0]
+        except OSError:
+            pass
+        name = 'Host root filesystem (/)' if mount_point == '/' else f'Filesystem {mount_point}'
+        # A device or a dataset (/dev/mapper/pve-root, rpool/ROOT/pve-1), not tmpfs.
+        return f'{name} on {source}' if '/' in source else name
+
     def _check_filesystem(self, mount_point: str) -> Dict[str, Any]:
         """Check individual filesystem for space and mount status"""
         try:
