@@ -242,6 +242,15 @@
     },
     "nextdash": {
       "/app/data": 4
+    },
+    "wealthfolio": {
+      "/data": 4
+    },
+    "sitewatcher": {
+      "/data": 4
+    },
+    "homelable": {
+      "/app/data": 4
     }
   }
 }

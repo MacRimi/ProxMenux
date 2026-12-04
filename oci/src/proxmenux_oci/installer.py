@@ -17,6 +17,7 @@ from typing import Any
 
 from . import host
 from . import network as access
+from . import password_hash
 from .i18n import source_text, translate
 from .ui import DialogUI, ReadableTags, TerminalUI, UserCancelled
 from .custom_mounts import ask_custom_mounts
@@ -43,6 +44,31 @@ def own_address_value(pattern: str, ipv4: str) -> str:
     if ipv4 in ("dhcp", "host"):
         return pattern
     return pattern.replace(CONTAINER_ADDRESS, ipv4.split("/", 1)[0])
+
+
+def generated_secret(name: str, generated: dict[str, Any]) -> str:
+    """A random secret: hexadecimal, or base64 for an application that wants
+    a key of an exact number of bytes in that form."""
+    size = int(generated.get("bytes", 16))
+    if generated.get("strategy") == "token-hex":
+        return secrets.token_hex(size)
+    if generated.get("strategy") == "token-base64":
+        return base64.b64encode(secrets.token_bytes(size)).decode()
+    raise InstallError(f"{name}: {translate('unsupported credential generator')}")
+
+
+def hashed_password(name: str, spec: dict[str, Any], environment: list[dict[str, Any]]) -> str:
+    """The hash of a password set before it, for an application that takes
+    only the hash of its login password: the password is the one the
+    installation shows. Its own key in the profile keeps it from an engine
+    that cannot make it (see catalog_refresh.filter_compatible_recipes)."""
+    password = next((item["value"] for item in environment if item["name"] == spec.get("of")), "")
+    if not password or spec.get("algorithm") != "argon2id":
+        raise InstallError(f"{name}: {translate('unsupported credential generator')}")
+    try:
+        return password_hash.argon2id(password)
+    except RuntimeError as error:
+        raise InstallError(f"{name}: {error}") from None
 
 
 def _example_default(name: str, example: str | None, timezone: str | None = None) -> str | None:
@@ -789,6 +815,11 @@ def build_deployment(
             memory_dependent.append((item, label, default))
             continue
         generated = installer_profile.get("generated_sensitive_environment", {}).get(name)
+        hashed = installer_profile.get("generated_password_hashes", {}).get(name)
+        if hashed:
+            environment.append({"name": name, "value": hashed_password(name, hashed, environment),
+                                "sensitive": True})
+            continue
         if "choices" in item:
             value = choose_environment_value(item, ui, default)
             selected_choice = next(choice for choice in item["choices"] if choice["value"] == value)
@@ -847,9 +878,7 @@ def build_deployment(
                 prompt = f"{label} ({translate('empty = generate')})" if generated else label
                 value = ui.password(prompt, required=item["required"] and not generated)
             if not value and generated:
-                if generated.get("strategy") != "token-hex":
-                    raise InstallError(f"{name}: {translate('unsupported credential generator')}")
-                value = secrets.token_hex(int(generated.get("bytes", 16)))
+                value = generated_secret(name, generated)
             if not value and item["required"]:
                 raise InstallError(f"{name}: {translate('a value is required')}")
             minimum = installer_profile.get("minimum_secret_length", {}).get(name)
