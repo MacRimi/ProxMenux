@@ -151,6 +151,11 @@
         "tail": " — cria um contêiner LXC não privilegiado a partir de um modelo oficial do Proxmox."
       },
       {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM a partir de imagem cloud",
+        "tail": " — máquinas virtuais e modelos a partir da imagem cloud oficial de uma distribuição Linux, configurados pelo cloud-init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Gerenciador de disco",
         "tail": " — anexar discos físicos existentes ou importar imagens de disco em VMs."

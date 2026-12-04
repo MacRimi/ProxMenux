@@ -132,6 +132,7 @@
       "createVmNasOthers": "Ďalšie NAS systémy",
       "createVmSystemWindows": "Systém Windows",
       "createVmSystemLinux": "Systém Linux",
+      "createVmCloudImage": "VM z cloudového obrazu",
       "createVmLxc": "Vytvoriť LXC zo šablóny",
       "diskManager": "Správca diskov",
       "diskManagerOverview": "Prehľad",

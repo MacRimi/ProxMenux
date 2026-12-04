@@ -151,6 +151,11 @@
         "tail": " — crea un container LXC non privilegiato da un modello ufficiale di Proxmox."
       },
       {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM da immagine cloud",
+        "tail": " — macchine virtuali e modelli dall’immagine cloud ufficiale di una distribuzione Linux, configurati da cloud-init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Gestione disco",
         "tail": "— allegare dischi fisici esistenti o importare immagini disco nelle VM."

@@ -151,6 +151,11 @@
         "tail": " — skapar en oprivilegierad LXC-container från en officiell Proxmox-mall."
       },
       {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM från molnavbildning",
+        "tail": " — virtuella maskiner och mallar från den officiella molnavbildningen av en Linux-distribution, som ställs in av cloud-init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Diskhanteraren",
         "tail": " - bifoga befintliga fysiska diskar eller importera diskbilder till VM."

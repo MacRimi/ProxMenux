@@ -135,7 +135,7 @@ def plan(actor):
         summary = {**{key: value for key, value in normalized.items() if key != "ssh_keys"},
                    "ssh_keys": len(normalized["ssh_keys"]), "image_name": canonical["image"]["name"],
                    "image_file": canonical["image"]["file"], "import_storage": canonical["import_storage"],
-                   "agent_installed": canonical["snippet_storage"] is not None,
+                   "agent_installed": normalized["agent"] and canonical["snippet_storage"] is not None,
                    "added_content": canonical["add_content"]}
         return jsonify(
             summary=summary, warnings=canonical["warnings"],

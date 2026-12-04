@@ -8928,6 +8928,7 @@
     },
     "warning": {
       "agent_not_installed": "No se instalará el agente QEMU: ningún almacenamiento guarda snippets.",
+      "ssh_password_off": "El acceso por SSH con contraseña seguirá desactivado: ningún almacenamiento guarda snippets. La contraseña sirve en la consola de la máquina.",
       "storage_space_low": "El almacenamiento tiene menos espacio libre que el disco de la máquina."
     },
     "error": {

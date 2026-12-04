@@ -206,5 +206,36 @@ class Engine(unittest.TestCase):
         self.assertNotIn("PmxTest-0123", str(self.store.get("a" * 32)))
 
 
+    def test_a_password_also_allows_ssh_sign_in_with_it(self):
+        # Cloud images keep SSH password sign-in off; the vendor file turns it
+        # on only when the user has a password.
+        api = self.api()
+        self.create(api, self.plan(api, access="both"), secret={"password": "PmxTest-0123"})
+        name = "proxmenux-qemu-guest-agent-ssh-password.yaml"
+        self.assertEqual(dict(api.calls)["create"]["cicustom"], f"vendor=local:snippets/{name}")
+        written = (self.folder / "snippets" / name).read_text()
+        self.assertIn("ssh_pwauth: true", written)
+        self.assertIn("qemu-guest-agent", written)
+        api = self.api()
+        self.create(api, self.plan(api, vmid=125, agent=False, access="password", ssh_keys=[]),
+                    request_id="c" * 32, secret={"password": "PmxTest-0123"})
+        self.assertEqual(dict(api.calls)["create"]["cicustom"], "vendor=local:snippets/proxmenux-ssh-password.yaml")
+        self.assertNotIn("qemu-guest-agent", (self.folder / "snippets" / "proxmenux-ssh-password.yaml").read_text())
+
+    def test_a_key_only_machine_keeps_password_sign_in_off(self):
+        api = self.api()
+        self.create(api, self.plan(api))
+        self.assertEqual(dict(api.calls)["create"]["cicustom"], f"vendor=local:snippets/{cloud_vm.SNIPPET_NAME}")
+        self.assertNotIn("ssh_pwauth", (self.folder / "snippets" / cloud_vm.SNIPPET_NAME).read_text())
+        api = self.api()
+        self.create(api, self.plan(api, vmid=126, agent=False), request_id="d" * 32)
+        self.assertNotIn("cicustom", dict(api.calls)["create"])
+
+    def test_without_snippets_the_plan_says_what_stays_off(self):
+        bare = [{"storage": "local", "type": "dir", "content": "iso,import", "active": 1, "enabled": 1, "avail": 10 ** 12},
+                {"storage": "local-lvm", "type": "lvmthin", "content": "images", "active": 1, "enabled": 1, "avail": 10 ** 12}]
+        checked = self.plan(self.api(storages=bare), access="both")
+        self.assertEqual(checked["plan"]["warnings"], ["agent_not_installed", "ssh_password_off"])
+
 if __name__ == "__main__":
     unittest.main()

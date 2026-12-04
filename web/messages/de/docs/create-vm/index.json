@@ -151,6 +151,11 @@
         "tail": " — erstellt einen unprivilegierten LXC-Container aus einer offiziellen Proxmox-Vorlage."
       },
       {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM aus Cloud-Image",
+        "tail": " — virtuelle Maschinen und Vorlagen aus dem offiziellen Cloud-Image einer Linux-Distribution, eingerichtet von cloud-init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Festplattenmanager",
         "tail": "Anfügen vorhandener physischer Festplatten oder Importieren von Festplattenabbildern in VMs."

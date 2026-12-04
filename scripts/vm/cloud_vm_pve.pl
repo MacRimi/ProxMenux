@@ -114,7 +114,7 @@ sub dispatch {
             && ($params->{scsi0} // '') =~ m{\A$storage_id:0,import-from=$storage_id:import/$import_file,discard=on,iothread=1\z}
             && ($params->{name} // '') =~ /\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\z/
             && ($params->{tags} // '') =~ /\A[a-z0-9][a-z0-9_.+-]{0,63}(?:;[a-z0-9][a-z0-9_.+-]{0,63}){0,7}\z/
-            && (!exists($params->{cicustom}) || $params->{cicustom} =~ m{\Avendor=$storage_id:snippets/proxmenux-qemu-guest-agent\.yaml\z})
+            && (!exists($params->{cicustom}) || $params->{cicustom} =~ m{\Avendor=$storage_id:snippets/proxmenux-(?:qemu-guest-agent(?:-ssh-password)?|ssh-password)\.yaml\z})
             && (!exists($params->{cipassword}) || $params->{cipassword} =~ m{\A\$6\$[A-Za-z0-9./]{1,16}\$[A-Za-z0-9./]{86}\z});
         require PVE::Cluster;
         die if PVE::Cluster::get_vmlist()->{ids}->{$vmid};

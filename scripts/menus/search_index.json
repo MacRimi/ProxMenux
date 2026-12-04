@@ -549,7 +549,7 @@
     "script": "vm/cloud_image_vm.sh",
     "keywords": "vm cloud image imagen cloud-init template plantilla clone clonar debian ubuntu fedora rocky alma opensuse alpine arch qcow2",
     "summary": "Creates a virtual machine, or a template to clone them from, out of the official cloud image of a Linux distribution: Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch. The image is checked against the checksum its distribution publishes, and cloud-init sets the user, the SSH key or password and the network at the first boot, along with the QEMU guest agent.",
-    "docs": "create-vm/system-linux",
+    "docs": "create-vm/cloud-image",
     "catalog_opens": "cloud-vm",
     "catalog_after": "Create VM System Linux",
     "symbol": "cloud-arrow-down"

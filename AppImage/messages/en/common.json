@@ -251,6 +251,7 @@
     },
     "warning": {
       "agent_not_installed": "The QEMU guest agent will not be installed: no storage keeps snippets.",
+      "ssh_password_off": "SSH sign-in with the password will stay off: no storage keeps snippets. The password works on the console of the machine.",
       "storage_space_low": "The storage has less free space than the disk of the machine."
     },
     "error": {

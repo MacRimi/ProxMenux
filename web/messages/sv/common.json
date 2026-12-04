@@ -132,6 +132,7 @@
       "createVmNasOthers": "Andra NAS-system",
       "createVmSystemWindows": "Windows-system",
       "createVmSystemLinux": "Linux-system",
+      "createVmCloudImage": "VM från molnavbildning",
       "createVmLxc": "Skapa LXC från mall",
       "diskManager": "Diskhantering",
       "diskManagerOverview": "Översikt",

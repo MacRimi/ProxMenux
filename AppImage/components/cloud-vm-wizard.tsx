@@ -109,7 +109,7 @@ function initialDraft(context: Context): Draft {
 function specFor(context: Context, draft: Draft) {
   const add: string[] = []
   if (!context.import_storage) add.push("import")
-  if (draft.agent && !context.snippet_storage && context.can_add_content) add.push("snippets")
+  if ((draft.agent || draft.access !== "ssh_key") && !context.snippet_storage && context.can_add_content) add.push("snippets")
   const servers = draft.dns.split(/[\s,]+/).map(value => value.trim()).filter(Boolean)
   return {
     node: context.node, vmid: Number(draft.vmid), image: draft.image, mode: draft.mode, name: draft.name.trim(),

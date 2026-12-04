@@ -132,6 +132,7 @@
       "createVmNasOthers": "Weitere NAS-Systeme",
       "createVmSystemWindows": "Windows-Systeme",
       "createVmSystemLinux": "Linux-Systeme",
+      "createVmCloudImage": "VM aus Cloud-Image",
       "createVmLxc": "LXC aus einer Vorlage erstellen",
       "diskManager": "Datenträgerverwaltung",
       "diskManagerOverview": "Übersicht",

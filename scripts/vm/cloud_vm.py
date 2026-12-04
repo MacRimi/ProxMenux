@@ -43,13 +43,13 @@ RUNTIME = Path('/run/proxmenux-cloud-vm')
 BRIDGE = Path(__file__).with_name('cloud_vm_pve.pl')
 ENGINE = Path(__file__).resolve()
 SNIPPET_NAME = 'proxmenux-qemu-guest-agent.yaml'
-SNIPPET = """#cloud-config
-# Written by ProxMenux: installs the QEMU guest agent at the first boot.
-packages:
+AGENT_CONFIG = """packages:
   - qemu-guest-agent
 runcmd:
   - [sh, -c, "systemctl enable --now qemu-guest-agent 2>/dev/null || { rc-update add qemu-guest-agent default && rc-service qemu-guest-agent start; }"]
 """
+SNIPPET = ("#cloud-config\n# Written by ProxMenux: installs the QEMU guest agent at the first boot.\n"
+           + AGENT_CONFIG)
 MAX_BODY = 65536
 PENDING = ('running', 'unknown')
 PHASE_SECONDS = {'download': 3600, 'create': 1800, 'resize': 600, 'template': 600, 'start': 600, 'remove': 120}
@@ -267,6 +267,20 @@ def snippet_storage(context):
     return candidates[0]['id'] if candidates else None
 
 
+def vendor_snippet(spec):
+    """The cloud-init file ProxMenux adds to a machine, as (name, content):
+    the QEMU guest agent, and SSH sign-in with the password when the user has
+    one, which cloud images keep off. None when neither is asked for."""
+    agent, password = spec['agent'], spec['access'] != 'ssh_key'
+    if not password:
+        return (SNIPPET_NAME, SNIPPET) if agent else None
+    content = ('#cloud-config\n# Written by ProxMenux: allows SSH sign-in with the password of the user'
+               + (' and installs the QEMU guest agent at the first boot.\n' if agent else '.\n')
+               + 'ssh_pwauth: true\n' + (AGENT_CONFIG if agent else ''))
+    name = 'proxmenux-qemu-guest-agent-ssh-password.yaml' if agent else 'proxmenux-ssh-password.yaml'
+    return name, content
+
+
 def next_vmid(api):
     raw = api.read('/cluster/nextid')
     if type(raw) is str and raw.isdigit():
@@ -300,12 +314,14 @@ def checked_plan(api, spec, arch):
         if 'import' not in spec['add_content'] or not context['local_dir']:
             raise CloudError('import_storage_unavailable', 'spec.add_content')
         imports, add = 'local', add + ['import']
-    snippets = snippet_storage(context) if spec['agent'] else None
-    if spec['agent'] and snippets is None:
+    vendor = vendor_snippet(spec)
+    snippets = snippet_storage(context) if vendor else None
+    if vendor and snippets is None:
         if 'snippets' in spec['add_content'] and context['local_dir']:
             snippets, add = 'local', add + ['snippets']
         else:
-            warnings.append('agent_not_installed')
+            warnings += (['agent_not_installed'] if spec['agent'] else []) + (
+                ['ssh_password_off'] if spec['access'] != 'ssh_key' else [])
     if storage['avail'] and storage['avail'] < spec['disk_gib'] * 1024 ** 3:
         warnings.append('storage_space_low')
     try:
@@ -329,16 +345,17 @@ def hashed_password(password):
 def notes_html(plan):
     spec, esc = plan['spec'], html.escape
     access = {'ssh_key': 'SSH key', 'password': 'password', 'both': 'SSH key &middot; password'}[spec['access']]
-    agent = 'installed at the first boot' if plan['snippet_storage'] else 'not installed'
+    agent = 'installed at the first boot' if plan['snippet_storage'] and spec['agent'] else 'not installed'
     kind = 'Template' if spec['mode'] == 'template' else 'VM'
     rows_html = ''.join(f'<p>{line}</p>' for line in (
         f'Cloud image: {esc(plan["image"]["name"])} &middot; <code>{esc(plan["image"]["file"])}</code>',
-        f'Cloud-init: user <code>{esc(spec["user"])}</code> &middot; {access}',
+        f'Cloud-init: user <code>{esc(spec["user"])}</code> &middot; {access}'
+        + (' &middot; SSH with password' if plan['snippet_storage'] and spec['access'] != 'ssh_key' else ''),
         f'QEMU guest agent: {agent}'))
     badges = ' '.join(
         f'<a href="{url}" target="_blank" rel="noopener noreferrer"><img src="{badge}" alt="{label}"></a>'
         for label, url, badge in (
-            ('Docs', 'https://macrimi.github.io/ProxMenux/docs/create-vm/system-linux',
+            ('Docs', 'https://macrimi.github.io/ProxMenux/docs/create-vm/cloud-image',
              'https://img.shields.io/badge/%F0%9F%93%9A_Docs-blue'),
             ('Code', 'https://github.com/MacRimi/ProxMenux/tree/main/scripts/vm',
              'https://img.shields.io/badge/%F0%9F%92%BB_Code-green'),
@@ -378,7 +395,7 @@ def create_params(plan, request_id, import_volume, password_hash):
     if password_hash:
         params['cipassword'] = password_hash
     if plan['snippet_storage']:
-        params['cicustom'] = f"vendor={plan['snippet_storage']}:snippets/{SNIPPET_NAME}"
+        params['cicustom'] = f"vendor={plan['snippet_storage']}:snippets/{vendor_snippet(spec)[0]}"
     return params
 
 
@@ -556,10 +573,11 @@ def run_phases(api, store, operation, emit=None):
         for content in plan['add_content']:
             api.dispatch('content', node, {'storage': 'local', 'content': content})
         if plan['snippet_storage']:
-            target = api.path(f"{plan['snippet_storage']}:snippets/{SNIPPET_NAME}")
+            name, content = vendor_snippet(plan['spec'])
+            target = api.path(f"{plan['snippet_storage']}:snippets/{name}")
             target.parent.mkdir(parents=True, exist_ok=True)
-            if not target.exists() or target.read_text() != SNIPPET:
-                target.write_text(SNIPPET)
+            if not target.exists() or target.read_text() != content:
+                target.write_text(content)
                 os.chmod(target, 0o644)
         phase('download')
         image = plan['image']

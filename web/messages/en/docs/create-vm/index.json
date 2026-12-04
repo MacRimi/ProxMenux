@@ -151,6 +151,11 @@
         "tail": " — create an unprivileged LXC container from an official Proxmox template."
       },
       {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM from cloud image",
+        "tail": " — virtual machines and templates from the official cloud image of a Linux distribution, set up by cloud-init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Disk Manager",
         "tail": " — attach existing physical disks or import disk images into VMs."

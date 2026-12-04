@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Čo tento skript robí",
-    "body": "Výber Linuxu ponúka tri možnosti: oficiálne ISO zo zoznamu (automaticky stiahnuté), lokálne ISO, ktoré ste nahrali sami, alebo skript Cloud-Init z komunitných Helper-Scripts (Arch, Debian, Ubuntu). Pri prvých dvoch je zvyšok postupu spoločný sprievodca: CPU, RAM a BIOS, plán úložiska, voliteľný GPU passthrough a vytvorenie VM."
+    "body": "Výber Linuxu ponúka štyri možnosti: oficiálne ISO zo zoznamu (automaticky stiahnuté), virtuálny stroj alebo šablónu z oficiálneho cloudového obrazu distribúcie, opísané v časti <cloudLink>VM z cloudového obrazu</cloudLink>, lokálne ISO, ktoré ste nahrali sami, alebo skript Cloud-Init z komunitných Helper-Scripts (Arch, Debian, Ubuntu). Pri dvoch možnostiach s ISO je zvyšok postupu spoločný sprievodca: CPU, RAM a BIOS, plán úložiska, voliteľný GPU passthrough a vytvorenie VM."
   },
   "image": {
     "alt": "Možnosti inštalácie ProxMenux Linux",

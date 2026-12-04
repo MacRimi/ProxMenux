@@ -1,0 +1,417 @@
+{
+  "meta": {
+    "title": "VM från molnavbildning | ProxMenux-dokumentation",
+    "description": "Skapa en virtuell maskin eller en mall i Proxmox VE från den officiella molnavbildningen av en Linux-distribution, som ställs in av cloud-init: användare, lösenord, SSH-nycklar och nätverk, från ProxMenux Monitor eller konsolmenyn."
+  },
+  "header": {
+    "title": "VM från molnavbildning",
+    "description": "En guide som skapar en virtuell maskin, eller en mall att klona dem från, utifrån den officiella molnavbildningen av en Linux-distribution. Avbildningen kontrolleras mot den kontrollsumma som distributionen publicerar, och cloud-init ställer in användare, åtkomst och nätverk vid första uppstarten.",
+    "section": "Virtuella maskiner"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "Guiden skapar en vanlig virtuell Proxmox-maskin med Proxmox API och dess uppgifter. Den går igenom fem steg, <strong>System</strong>, <strong>Access</strong>, <strong>Resurser</strong>, <strong>Nätverk</strong> och <strong>Granskning</strong>, och ingenting skapas förrän planen har bekräftats i det sista. Den finns på tre ställen:"
+        },
+        {
+          "table": {
+            "headers": ["Var", "Hur den öppnas"],
+            "rows": [
+              [
+                "ProxMenux Monitor",
+                "<strong>Skapa VM från molnavbildning</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>."
+              ],
+              [
+                "Fliken Menux i Monitor",
+                "Posten <strong>Skapa VM från molnavbildning</strong> på fliken <catalogLink>Menux</catalogLink> öppnar samma guide."
+              ],
+              [
+                "Konsolmeny",
+                "Huvudmeny → <strong>Skapa VM och LXC från mall eller skript</strong> → <strong>Skapa VM System Linux</strong> → <strong>Skapa från molnavbild</strong>. Frågorna är desamma, som dialogrutor, och beskrivs i <strong>Konsolguiden</strong> nedan."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Vem som kan använda den",
+            "body": "I Monitor kräver guiden profilen <strong>Administratör</strong>, och knappen visas inte för andra profiler. På fliken Menux får en profil med <strong>Köra skript och verktyg</strong> som inte är Administratör en knapp <strong>Öppna</strong> i posten, som kör konsolguiden i en terminal; utan den åtgärden visar posten bara sin beskrivning. Profiler beskrivs i <accessLink>Användare och profiler</accessLink>. Konsolguiden körs som root. Ingen av dem är tillgänglig på en värd med Proxmox Backup Server."
+          }
+        }
+      ]
+    },
+    {
+      "id": "what",
+      "title": "Molnavbildningar och cloud-init",
+      "blocks": [
+        {
+          "p": "En <strong>molnavbildning</strong> är disken till ett redan installerat Linux-system, som distributionen publicerar för molnplattformar. Den har ingen installationsprogram och inget skrivbord: det är ett serversystem på några hundra megabyte, utan egen användare och eget lösenord, som väntar på sin konfiguration vid första uppstarten."
+        },
+        {
+          "p": "Den konfigurationen kommer från <strong>cloud-init</strong>, ett program som ingår i avbildningen. Proxmox kopplar en liten <strong>Cloud-Init-disk</strong> till den virtuella maskinen med värdena som angavs i guiden, och vid första uppstarten läser cloud-init den: den skapar användaren med dess lösenord och SSH-nycklar, anger värdnamnet utifrån maskinens namn, konfigurerar nätverk och DNS, utökar systempartitionen till diskens storlek och uppgraderar de installerade paketen."
+        },
+        {
+          "table": {
+            "headers": ["", "Molnavbildning", "Installation från en ISO"],
+            "rows": [
+              ["Installation", "Ingen: systemet är redan installerat i avbildningen.", "Distributionens installationsprogram, som körs från maskinens konsol."],
+              ["Tid till ett körande system", "Cirka en minut för nedladdning och skapande, plus första uppstarten.", "Installationsprogrammets tid."],
+              ["Skrivbord", "Inget: serversystem, som används över SSH eller konsolen.", "Beror på ISO:n: server eller skrivbord."],
+              ["Första konfigurationen", "Användare, lösenord, SSH-nycklar, värdnamn och nätverk, angivna i guiden och tillämpade av cloud-init.", "Efterfrågas av installationsprogrammet."],
+              ["Fler maskiner med samma system", "En mall, som klonas på några sekunder.", "En ny installation, eller en klon av en redan installerad maskin."]
+            ]
+          }
+        },
+        {
+          "p": "Installationer från en ISO beskrivs i <systemLinuxLink>System Linux</systemLinuxLink>."
+        }
+      ]
+    },
+    {
+      "id": "images",
+      "title": "Tillgängliga system",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["System", "Standardanvändare", "Arkitekturer"],
+            "rows": [
+              ["Debian 13 (Trixie) och Debian 12 (Bookworm)", "<code>debian</code>", "amd64, arm64"],
+              ["Ubuntu 26.04 LTS, 24.04 LTS och 22.04 LTS", "<code>ubuntu</code>", "amd64, arm64"],
+              ["Fedora 45", "<code>fedora</code>", "amd64, arm64"],
+              ["Rocky Linux 10 och 9", "<code>rocky</code>", "amd64, arm64"],
+              ["AlmaLinux 10 och 9", "<code>almalinux</code>", "amd64, arm64"],
+              ["openSUSE Leap 16.0", "<code>opensuse</code>", "amd64, arm64"],
+              ["Alpine Linux 3.23", "<code>alpine</code>", "amd64, arm64"],
+              ["Arch Linux", "<code>arch</code>", "amd64"]
+            ]
+          }
+        },
+        {
+          "p": "Listan visar bara de system som publiceras för värdens arkitektur. Avbildningen laddas ner från varje distributions servrar varje gång en maskin skapas, så det är den senaste som distributionen publicerar för den utgåvan. Proxmox kontrollerar den mot den SHA-256- eller SHA-512-kontrollsumma som publiceras bredvid den, och den nedladdade filen tas bort när skapandet är klart."
+        },
+        {
+          "p": "På amd64 startar maskinen med SeaBIOS, och på arm64 med UEFI. Rocky Linux 10 och AlmaLinux 10 kräver en CPU-modell på nivån <code>x86-64-v3</code> eller <code>host</code>, och guiden erbjuder bara dessa för dem."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Fält", "Vad det anger"],
+            "rows": [
+              ["Nod", "Noden där maskinen skapas: Monitors egen nod, som inte kan ändras."],
+              ["VM ID", "Börjar med nästa lediga ID i klustret."],
+              ["Molnavbildning", "Maskinens system, från listan ovan."],
+              ["Skapa", "<strong>En virtuell maskin</strong> eller <strong>En mall att klona virtuella maskiner från</strong>, beskrivet i <strong>Mallar</strong> nedan."],
+              ["Namn", "Maskinens namn i Proxmox, som cloud-init också anger som dess värdnamn. Det föreslås utifrån systemet, till exempel <code>debian-13</code>, med <code>tpl-</code> framför för en mall."],
+              ["Starta efter skapandet", "På som standard. Erbjuds inte för en mall, som aldrig startas."],
+              ["Starta vid uppstart", "Av som standard. Startar maskinen när värden startar."],
+              ["Installera QEMU-gästagenten vid första uppstarten", "På som standard. Beskrivs i <strong>QEMU-gästagenten</strong> nedan."]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-system.png",
+            "alt": "Steget System i guiden Skapa VM från molnavbildning med noden, VM-ID:t, Debian 13 (Trixie) som molnavbildning, En virtuell maskin, namnet debian-13 och de tre reglagen",
+            "caption": "Steget System, med en virtuell Debian 13-maskin."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Access: användare, lösenord och SSH-nycklar",
+      "blocks": [
+        {
+          "p": "<strong>Användare</strong> är kontot som cloud-init skapar i maskinen. Det börjar med systemets standardanvändare, till exempel <code>debian</code> eller <code>ubuntu</code>, och kan ändras: gemener, siffror, <code>_</code> och <code>-</code>, upp till 32 tecken. <code>root</code> accepteras inte. Användaren kan använda <code>sudo</code> utan lösenord."
+        },
+        {
+          "table": {
+            "headers": ["Access", "Vad användaren får"],
+            "rows": [
+              ["SSH-nyckel", "Loggar in över SSH med de angivna nycklarna. Användaren har inget lösenord och kan därför inte logga in på konsolen."],
+              ["Lösenord", "Loggar in med lösenordet över SSH och på maskinens konsol."],
+              ["SSH-nyckel och lösenord", "Loggar in över SSH med nycklarna eller med lösenordet, och på konsolen med lösenordet."]
+            ]
+          }
+        },
+        {
+          "p": "Lösenordet har mellan 5 och 256 tecken och skrivs två gånger. Det når aldrig Proxmox som det skrevs: det görs först om till en SHA-512-hash, och det är den hashen som lagras i maskinens konfiguration. Offentliga nycklar klistras in en per rad eller laddas från en <code>.pub</code>-fil, upp till 10; typerna ed25519, RSA, ECDSA och säkerhetsnycklar accepteras, och en privat nyckel avvisas."
+        },
+        {
+          "calloutInfo": {
+            "title": "Inloggning med lösenord över SSH",
+            "body": "Molnavbildningar har SSH-inloggning med lösenord avstängd. När accessen omfattar ett lösenord slår ProxMenux på den med samma cloud-init-fil som installerar QEMU-gästagenten, som lagras på en lagring med snippets. Utan en sådan lagring visar granskningen att SSH-inloggning med lösenord förblir avstängd: lösenordet fungerar då bara på konsolen."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-access.png",
+            "alt": "Steget Access med användaren debian, SSH-nyckel och lösenord som access, de två lösenordsfälten och en offentlig ed25519-nyckel",
+            "caption": "Access med en SSH-nyckel och ett lösenord."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Resurser",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Fält", "Standard", "Gränser"],
+            "rows": [
+              ["Lagring", "Den första lagringen som accepterar diskar för virtuella maskiner", "Bara aktiva lagringar med innehåll av typen diskavbildning."],
+              ["Disk (GiB)", "16", "4 till 65536. Avbildningens disk utökas till denna storlek."],
+              ["Kärnor", "2", "1 till 512."],
+              ["RAM (MiB)", "2048", "256 till 4194304."],
+              ["CPU-modell", "<code>x86-64-v2-AES</code>", "Bara på amd64. <code>x86-64-v2-AES</code> fungerar på varje nod i ett kluster, <code>x86-64-v3</code> på Haswell-processorer och nyare, och <code>host</code> för vidare varje funktion i den här värdens CPU, vilket kan hindra migrering av maskinen till en nod med en annan CPU."]
+            ]
+          }
+        },
+        {
+          "p": "En disk som är större än lagringens lediga utrymme tillåts, med en varning i granskningen."
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "title": "Nätverk",
+      "blocks": [
+        {
+          "p": "<strong>Bridge</strong> står från början på <code>vmbr0</code> när värden har den. <strong>VLAN-tagg</strong> (1 till 4094) visas för bryggor som bär VLAN. Maskinen får sin IPv4-adress via DHCP, eller en fast med <strong>Fast adress</strong>: adressen med dess prefix, till exempel <code>192.168.1.50/24</code>, gatewayen och upp till tre DNS-servrar. Med tomt DNS-fält använder maskinen värdens DNS-servrar. Guiden konfigurerar bara IPv4."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Granskning",
+      "blocks": [
+        {
+          "p": "Innan granskningen visas kontrolleras planen mot Proxmox: noden, VM-ID:t, lagringen, bryggan och VLAN, samt avbildningen med dess publicerade kontrollsumma. Granskningen visar varje steg med en knapp <strong>Redigera</strong> för att gå tillbaka till det, avbildningsfilen som kommer att laddas ner och planens varningar. <strong>Skapa den virtuella maskinen</strong>, eller <strong>Skapa mallen</strong>, startar skapandet."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-review.png",
+            "alt": "Steget Granskning med avsnitten System, Access, Resurser och Nätverk, vart och ett med en knapp Redigera, avbildningen debian-13-genericcloud-amd64.qcow2 och knappen Skapa den virtuella maskinen",
+            "caption": "Granskningen av planen, med avbildningsfilen som kommer att laddas ner."
+          }
+        },
+        {
+          "p": "Proxmox laddar ner avbildningen till en lagring med innehållet <strong>Import</strong> och lagrar ProxMenux cloud-init-fil på en lagring med innehållet <strong>Snippets</strong>. När ingen lagring på värden har dem anger granskningen att den lokala lagringen också kommer att behålla det innehållet, och skapandet lägger till det i <code>local</code>. När den lokala lagringen inte kan ta emot det avvisas planen för importen, och agenten och SSH-inloggning med lösenord utelämnas för snippets, med en varning."
+        },
+        {
+          "calloutInfo": {
+            "title": "En kontrollerad plan upphör att gälla",
+            "body": "Kontrollen gäller i fem minuter. Om granskningen förblir öppen längre svarar skapandet att något har ändrats sedan granskningen, och planen måste kontrolleras igen."
+          }
+        }
+      ]
+    },
+    {
+      "id": "creation",
+      "title": "Skapande",
+      "blocks": [
+        {
+          "p": "Skapandet körs som inbyggda Proxmox-uppgifter, en efter en:"
+        },
+        {
+          "flow": {
+            "nodes": [
+              { "label": "Ladda ner och kontrollera avbildningen", "detail": "Till lagringen med innehållet Import, med dess publicerade kontrollsumma" },
+              { "label": "Skapa den virtuella maskinen", "detail": "Dess disk importeras från avbildningen, tillsammans med Cloud-Init-disken och en seriell port" },
+              { "label": "Utöka disken", "detail": "Till storleken som anges i Resurser" },
+              { "label": "Starta den, eller gör den till en mall", "detail": "Den nedladdade avbildningen tas bort och anteckningarna skrivs" }
+            ]
+          }
+        },
+        {
+          "p": "Dialogrutan visar varje steg med dess tid och nedladdningens förlopp, och <strong>Visa loggen</strong> öppnar loggen för Proxmox-uppgiften för det steget. Att stänga dialogrutan stoppar inte skapandet: när den öppnas igen i samma webbläsarflik visar den operationen där den befinner sig."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-progress.png",
+            "alt": "Skapandet av VM 181 debian-13 är klart, med de fyra stegen markerade och deras tider, och meddelandet Klart",
+            "caption": "Skapandet är klart: avbildningen laddades ner och kontrollerades på 10 sekunder, och maskinen startades."
+          }
+        },
+        {
+          "p": "När ett steg misslyckas anger dialogrutan om maskinen finns. Om den skapades men ett senare steg, till exempel starten, inte avslutades finns maskinen kvar i Proxmox för att granskas där med loggen för det steget. Den tas aldrig bort av sig själv. Den nedladdade avbildningen tas bort i alla fall."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "Konsolguiden",
+      "blocks": [
+        {
+          "p": "Konsolen ställer samma frågor som dialogrutor, i den här ordningen: systemet, <strong>En virtuell maskin</strong> eller <strong>En mall</strong>, och <strong>Standardinställningar</strong> eller <strong>Avancerade inställningar</strong>. Med standardinställningarna används nästa lediga VM-ID, 2 kärnor, 2048 MiB RAM, en disk på 16 GB, bryggan <code>vmbr0</code> och CPU-modellen <code>x86-64-v2-AES</code>; de avancerade inställningarna frågar efter vart och ett av dem, VLAN och om maskinen ska startas. Därefter frågar den efter lagringen, användaren, SSH-nyckeln, lösenordet och nätverket."
+        },
+        {
+          "table": {
+            "headers": ["Alternativ för SSH-nyckel", "Vad det använder"],
+            "rows": [
+              ["Den här värdens nycklar", "Nycklarna i värdens <code>/root/.ssh/authorized_keys</code>, upp till 10. Erbjuds när den filen har nycklar."],
+              ["Klistra in en publik nyckel", "En publik nyckel, skriven eller inklistrad på en rad."],
+              ["Ingen SSH-nyckel, bara lösenord", "Ingen nyckel: lösenordet krävs då."]
+            ]
+          }
+        },
+        {
+          "p": "När ingen lagring har innehållet Import eller Snippets frågar konsolen om det ska läggas till i den lokala lagringen. En sammanfattning visar hela planen innan den skapas, och stegen visas medan de körs. Till slut visar konsolen kommandot <code>ssh</code> för att logga in på en virtuell maskin, eller kommandot <code>qm clone</code> för att klona en mall. Konsolen frågar inte efter DNS-servrar, som är värdens, eller om maskinen ska startas vid uppstart."
+        }
+      ]
+    },
+    {
+      "id": "signin",
+      "title": "Inloggning på maskinen",
+      "blocks": [
+        {
+          "p": "Första uppstarten tar några minuter längre än de följande: cloud-init uppgraderar de installerade paketen och installerar QEMU-gästagenten. Att köra <code>cloud-init status --wait</code> i maskinen väntar tills den har avslutats."
+        },
+        {
+          "table": {
+            "headers": ["Sätt", "Hur"],
+            "rows": [
+              ["SSH", "<code>ssh debian@192.168.1.50</code>, med maskinens användare och adress. Med DHCP visas adressen i maskinens <strong>Summary</strong> i Proxmox, under <strong>IPs</strong>, när gästagenten körs."],
+              ["xterm.js-konsol", "Menyn <strong>Console</strong> högst upp för maskinen i Proxmox erbjuder <strong>xterm.js</strong>, en textkonsol på maskinens seriella port där text kan kopieras och klistras in. Den frågar efter användare och lösenord."],
+              ["Fliken Console", "Visar maskinens skärm, också med inloggning med användare och lösenord."]
+            ]
+          }
+        },
+        {
+          "p": "Med bara SSH-nyckel som access har användaren inget lösenord, så konsolen kan inte användas för att logga in: maskinen nås över SSH. Ett lösenord som läggs till senare i dess flik <strong>Cloud-Init</strong> gör det möjligt att logga in på konsolen. Administrationsuppgifter körs med <code>sudo</code>, som inte frågar efter något lösenord."
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "title": "Ändra konfigurationen senare",
+      "blocks": [
+        {
+          "p": "Det som cloud-init tillämpar finns kvar i fliken <strong>Cloud-Init</strong> för maskinen i Proxmox: användaren, lösenordet, DNS-domänen och DNS-servrarna, SSH-nycklarna, paketuppgraderingen och IP-konfigurationen. För att ändra något av dem redigeras det där, klicka på <strong>Regenerate Image</strong> och starta om maskinen: cloud-init tillämpar de nya värdena vid nästa uppstart."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-pve-cloudinit.png",
+            "alt": "Fliken Cloud-Init för den virtuella maskinen 181 i Proxmox med användaren debian, lösenordet, DNS med värdens inställningar, den offentliga SSH-nyckeln, Upgrade packages Yes och IP Config ip=dhcp",
+            "caption": "Fliken Cloud-Init för maskinen, med värdena som angavs i guiden."
+          }
+        },
+        {
+          "p": "Disken kan utökas i <strong>Hardware</strong> → disken → <strong>Disk Action</strong> → <strong>Resize</strong>; cloud-init utökar systempartitionen vid nästa uppstart. Allt annat för maskinen konfigureras i Proxmox som för vilken annan virtuell maskin som helst."
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Mallar",
+      "blocks": [
+        {
+          "p": "Med <strong>En mall att klona virtuella maskiner från</strong> skapas maskinen och görs om till en Proxmox-mall utan att startas. Eftersom den aldrig har startats behåller den avbildningen som distributionen publicerar den, med sin cloud-init-konfiguration redo för klonerna. En mall kan inte startas: den används för att klona maskiner från den."
+        },
+        {
+          "p": "I Proxmox klonas en mall med <strong>More</strong> → <strong>Clone</strong>, eller från konsolen med <code>qm clone</code>:"
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-pve-clone.png",
+            "alt": "Dialogrutan Clone VM Template 9000 tpl-debian-13 i Proxmox med målnoden, VM-ID:t 182, namnet web-03 och Linked Clone som läge",
+            "caption": "Kloning av mallen tpl-debian-13 som web-03."
+          }
+        },
+        {
+          "code": {
+            "code": "qm clone 9000 201 --name web-01\nqm clone 9000 202 --name web-02 --full"
+          }
+        },
+        {
+          "table": {
+            "headers": ["Läge", "Vad det skapar"],
+            "rows": [
+              ["Linked Clone", "En disk som bara behåller ändringarna som gjorts från mallen. Den skapas på några sekunder, och den kräver att mallen finns kvar."],
+              ["Full Clone", "En oberoende kopia av disken, som inte beror på mallen, på den valda lagringen."]
+            ]
+          }
+        },
+        {
+          "p": "Varje klon tar sitt värdnamn från sitt eget namn och får sitt eget maskin-ID och egna SSH-värdnycklar vid sin första uppstart. Innan en klon startas kan dess flik <strong>Cloud-Init</strong> ge den en fast adress eller andra inloggningsuppgifter, och dess <strong>Hardware</strong> egna resurser. En klon startar med paketen från avbildningen som mallen skapades från och uppgraderar dem vid sin första uppstart."
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "QEMU-gästagenten",
+      "blocks": [
+        {
+          "p": "Molnavbildningar innehåller inte QEMU-gästagenten. Med <strong>Installera QEMU-gästagenten vid första uppstarten</strong> lägger ProxMenux till en cloud-init-fil till maskinen, lagrad i mappen <code>snippets</code> på lagringen med innehållet Snippets (<code>proxmenux-qemu-guest-agent.yaml</code>, eller <code>proxmenux-qemu-guest-agent-ssh-password.yaml</code> när den också slår på SSH-inloggning med lösenord), som installerar paketet <code>qemu-guest-agent</code> vid första uppstarten och startar det. Agenten gör att Proxmox kan visa maskinens IP-adresser, stänga av den på ett rent sätt och frysa dess filsystem under säkerhetskopiering."
+        },
+        {
+          "p": "När agenten inte är installerad, eftersom den stängdes av eller ingen lagring behåller snippets, kan den installeras inuti maskinen med systemets pakethanterare, till exempel <code>sudo apt install qemu-guest-agent</code>, och startas med <code>sudo systemctl enable --now qemu-guest-agent</code>."
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "Maskinen i Proxmox",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Inställning", "Värde"],
+            "rows": [
+              ["Disk", "<code>scsi0</code> på en VirtIO SCSI single-styrenhet, med discard och en I/O-tråd."],
+              ["Cloud-Init-disk", "<code>ide2</code> på amd64, <code>scsi1</code> på arm64."],
+              ["Seriell port", "<code>serial0</code>, som används av xterm.js-konsolen."],
+              ["QEMU-gästagent", "Aktiverad i konfigurationen, med trim av klonade diskar."],
+              ["Nätverk", "VirtIO på den valda bryggan, med VLAN-taggen om en angavs."],
+              ["Taggar", "<code>proxmenux</code>, <code>linux</code> och systemets familj, till exempel <code>debian</code>."],
+              ["Anteckningar", "Avbildningen och dess fil, användaren och accessen, och om gästagenten är installerad, med ett Docs-märke som länkar till den här sidan."]
+            ]
+          }
+        },
+        {
+          "p": "Från och med då är den en vanlig virtuell Proxmox-maskin: den säkerhetskopieras, ändras, migreras eller tas bort från Proxmox som vilken annan som helst, och ProxMenux håller den inte under någon egen hantering."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Vad guiden inte gör",
+      "blocks": [
+        {
+          "list": {
+            "items": [
+              "System som inte är de Linux-distributioner som anges ovan, till exempel Windows eller FreeBSD.",
+              "IPv6-adresser.",
+              "Mer än en disk eller ett nätverkskort: de läggs till i Proxmox efteråt.",
+              "Egna cloud-init-inställningar utöver användaren, accessen, nätverket och gästagenten. Proxmox accepterar andra cloud-init-filer med sitt alternativ <code>cicustom</code>.",
+              "GPU-passthrough: den läggs till efteråt med <gpuLink>Lägg till GPU till VM (Passthrough)</gpuLink>."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Relaterade sidor",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              { "href": "/docs/create-vm/system-linux", "label": "Linux-system", "tail": "virtuella Linux-maskiner installerade från en officiell eller lokal ISO." },
+              { "href": "/docs/create-vm/lxc", "label": "Skapa LXC från mall", "tail": "oprivilegierade Linux-containrar från en officiell Proxmox-mall." },
+              { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Fliken VM och LXC", "tail": "fliken i Monitor där maskinen listas och hanteras." },
+              { "href": "/docs/create-vm", "label": "Skapa en VM", "tail": "guiderna för virtuella maskiner i samma meny." }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
