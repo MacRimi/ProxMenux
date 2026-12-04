@@ -5829,7 +5829,7 @@
       "certificateInconclusive": "Vérification du certificat non concluante",
       "noPendingUpdates": "Aucune mise à jour en attente",
       "storageUnconfirmed": "Vérification du stockage Proxmox {storage} : son statut n'est pas encore confirmé",
-      "storageUnconfirmedLasting": "Le stockage Proxmox {storage} n'a pas répondu à sa vérification d'état depuis {minutes} minutes."
+      "storageUnconfirmedLasting": "Le stockage Proxmox {storage} n'a pas répondu à sa vérification d'état depuis {minutes} minutes"
     },
     "time": {
       "justNow": "à l'instant",

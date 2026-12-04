@@ -32,8 +32,15 @@ def _mount(key, value, vmid):
     if not source or not parts or any('=' not in part for part in parts):
         raise ValueError(f'{key}: {translate("Incomplete mount configuration")}')
     options = dict(part.split('=', 1) for part in parts)
-    if len(options) != len(parts) or set(options) - {'mp', 'size', 'backup', 'ro', 'idmap'}:
+    if len(options) != len(parts) or set(options) - {'mp', 'size', 'backup', 'ro', 'idmap', 'shared', 'replicate'}:
         raise ValueError(f'{key}: {translate("Unsupported mount options")}')
+    # Two flags for Proxmox alone, kept so a new container gets them back:
+    # shared marks a directory every node of the cluster has, replicate=0
+    # leaves the mount out of storage replication.
+    proxmox = {name: options[name] for name in ('shared', 'replicate') if name in options}
+    if any(value not in ('0', '1') for value in proxmox.values()):
+        raise ValueError(f'{key}: {translate("Unsupported mount options")}')
+    kept = {'proxmox_options': proxmox} if proxmox else {}
     target = host_mounts.valid_path(options.get('mp'))
     read_only = options.get('ro', '0') == '1'
     if options.get('ro', '0') not in ('0', '1'):
@@ -44,7 +51,7 @@ def _mount(key, value, vmid):
         host_mounts.validate_source(source)
         return {'type': 'host-bind', 'container_path': target, 'source': source,
                 'size_gb': None, 'backup': False, 'read_only': read_only,
-                'create_if_missing': False,
+                'create_if_missing': False, **kept,
                 **({'idmap': mount_idmap.normalize_idmap(options['idmap'])} if options.get('idmap') else {})}
     if options.get('idmap'):
         raise ValueError(translate('Mount ID mapping currently supports host directory mounts only'))
@@ -57,7 +64,7 @@ def _mount(key, value, vmid):
         raise ValueError(f'{key}: {translate("The volume ID does not contain a disk name for this CT; automatic adoption is unsafe")}')
     return {'type': 'managed-volume', 'container_path': target, 'source': storage,
             'size_gb': _managed_size(options.get('size')), 'backup': True,
-            'read_only': read_only}
+            'read_only': read_only, **kept}
 
 
 def _device(key, value):
@@ -128,19 +135,28 @@ def _adopt_environment(deployment, values, removed):
 
 
 def _storage_change(key, value, deployment, vmid):
-    """A disk resized or moved in Proxmox: the record follows it."""
+    """A disk resized or moved in Proxmox: the record follows it. A volume the
+    user replaced with a host directory, or the other way round, becomes the
+    new mount; the replaced disk stays in Proxmox as unused. Returns that
+    new mount, or None."""
     if key == 'rootfs':
         storage = value.split(':', 1)[0]
         size = dict(part.split('=', 1) for part in value.split(',')[1:] if '=' in part).get('size')
         deployment['rootfs'].update(storage=storage, size_gb=_managed_size(size))
-        return
+        return None
     current = _mount(key, value, vmid)
-    for mount in deployment.get('mounts', []):
+    mounts = deployment.get('mounts', [])
+    for index, mount in enumerate(mounts):
         if mount.get('container_path') == current['container_path']:
+            if mount.get('type') != current['type']:
+                mounts[index] = current
+                return current
             mount.update({field: current[field] for field in ('source', 'size_gb', 'read_only')})
-            mount.pop('idmap', None)
-            if current.get('idmap'):
-                mount['idmap'] = current['idmap']
+            for field in ('idmap', 'proxmox_options'):
+                mount.pop(field, None)
+                if current.get(field):
+                    mount[field] = current[field]
+    return None
 
 
 MOUNT_OR_DEVICE = re.compile(r'(mp|dev)[0-9]+')
@@ -231,9 +247,15 @@ def propose(record, config, member=False):
     deployment = candidate['deployment']
     owned = [key for key in changed if MOUNT_OR_DEVICE.fullmatch(key)]
     details = adopt_settings(record, config, deployment, owned=owned)
+    replaced = False
     for key in storage:
-        if key != 'rootfs':
-            _storage_change(key, current[key], deployment, record['vmid'])
+        mount = _storage_change(key, current[key], deployment, record['vmid']) if key != 'rootfs' else None
+        if mount:
+            # Reviewed like a new mount: a host directory is not in the backup.
+            replaced = True
+            details.append(f"{key}: {mount['container_path']} <- {current[key].split(',', 1)[0]} "
+                           f"({mount['type']}, backup={int(mount['backup'])})")
+            continue
         # Where the disk or directory is now, and its size: never a secret.
         size = dict(part.split('=', 1) for part in current[key].split(',')[1:] if '=' in part).get('size')
         details.append(f"{key}: {current[key].split(',', 1)[0]}" + (f" ({size})" if size else ''))
@@ -268,7 +290,7 @@ def propose(record, config, member=False):
     candidate['observed']['host_bind_sources'] = host_mounts.capture_sources(config)
     transaction.preflight(candidate, copy.deepcopy(candidate), config, coordinated=member)
     # A disk or a device is reviewed; the rest is what the user already decided.
-    return {'candidate': candidate, 'details': details, 'review': bool(new_keys),
+    return {'candidate': candidate, 'details': details, 'review': bool(new_keys) or replaced,
             'previous_record_hash': sha(instances.location(instances.ROOT, record['vmid']).read_bytes()),
             'config_sha256': sha(config)}
 

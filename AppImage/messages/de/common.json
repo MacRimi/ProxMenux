@@ -5828,8 +5828,8 @@
       "certificateExpiresDays": "Zertifikatsablauf (Tage): {days}",
       "certificateInconclusive": "Zertifikatsprüfung nicht schlüssig",
       "noPendingUpdates": "Keine ausstehenden Aktualisierungen",
-      "storageUnconfirmed": "Proxmox-Speicher wird überprüft. {storage}: Sein Status ist noch nicht bestätigt",
-      "storageUnconfirmedLasting": "Proxmox-Speicher {storage} hat seine Statusprüfung seit {minutes} Minuten nicht beantwortet"
+      "storageUnconfirmed": "Proxmox-Speicher {storage} wird überprüft: Sein Status ist noch nicht bestätigt",
+      "storageUnconfirmedLasting": "Der Proxmox-Speicher {storage} hat seit {minutes} Minuten nicht auf die Statusprüfung geantwortet"
     },
     "time": {
       "justNow": "soeben",

@@ -6023,7 +6023,7 @@
       "pveStorageSafe": "Использование {count} целевых блочных хранилищ PVE находится в пределах безопасного уровня",
       "remoteMountsHealthy": "Все удалённые точки монтирования ({count}) в порядке",
       "storageUnconfirmed": "Проверка хранилища Proxmox {storage}: его статус еще не подтвержден",
-      "storageUnconfirmedLasting": "хранилище Proxmox {storage} не ответило на проверку состояния в течение {minutes} минуты."
+      "storageUnconfirmedLasting": "Хранилище Proxmox {storage} не отвечает на проверку состояния уже {minutes} мин."
     },
     "time": {
       "justNow": "только что",

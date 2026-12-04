@@ -2036,6 +2036,11 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
   IDMAP=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target) | .idmap] | first // empty' "$DEPLOYMENT_FILE")
   IDMAP_OPT=""
   [[ -z $IDMAP ]] || IDMAP_OPT=",idmap=${IDMAP}"
+  # shared and replicate, as the user set them in Proxmox.
+  PROXMOX_OPT=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target)
+    | .proxmox_options // {} | to_entries[]
+    | select((.key == "shared" or .key == "replicate") and (.value == "0" or .value == "1"))
+    | ",\(.key)=\(.value)"] | join("")' "$DEPLOYMENT_FILE")
   MOUNT_BIND_UID=$HOST_BIND_UID
   MOUNT_BIND_GID=$HOST_BIND_GID
   if [[ -n $IDMAP && ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
@@ -2060,7 +2065,7 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         REUSED_VOLUME=${MP_VALUE%%,*}
         [[ -n $REUSED_VOLUME ]] || die "$(translate "Cannot verify the reused disk:") $TARGET"
         oci_quiet pct set "$VMID" "--mp${MOUNT_INDEX}" \
-          "${REUSED_VOLUME},mp=${TARGET},backup=${BACKUP}${RO_OPT}" \
+          "${REUSED_VOLUME},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}" \
           || die "$(translate "Could not add the mount point:") $TARGET"
         oci_log "Persistent disk reused: $TARGET"
         MOUNT_NOTES+=("$(translate "Persistent disk reused:") $TARGET")
@@ -2068,7 +2073,7 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         continue
       fi
     fi
-    MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}"
+    MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}"
   elif [[ $TYPE == host-bind ]]; then
     [[ $SOURCE == /* && $SOURCE != *","* ]] || die "$(translate "Invalid host path:") $SOURCE"
     if [[ ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
@@ -2091,7 +2096,7 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         python3 "${SCRIPT_DIR}/oci_instance_transaction.py" --root "$INSTANCE_ROOT" \
           pin-host-source "$VMID" --journal "$PROXMENUX_OCI_TRANSACTION" --source "$SOURCE"
       fi
-      MP_VALUE="${SOURCE},mp=${TARGET},backup=0${RO_OPT}${IDMAP_OPT}"
+      MP_VALUE="${SOURCE},mp=${TARGET},backup=0${RO_OPT}${IDMAP_OPT}${PROXMOX_OPT}"
     elif [[ -f $SOURCE ]]; then
       [[ $SOURCE != *[[:space:]]* && $TARGET != *[[:space:]]* ]] \
         || die "$(translate "File bind mounts do not support spaces:") $SOURCE -> $TARGET"

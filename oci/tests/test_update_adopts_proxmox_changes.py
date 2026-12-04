@@ -5,6 +5,7 @@ Monitor or a scheduled update."""
 import copy
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -79,6 +80,40 @@ class ReconcileCarriesWhatTheUserChanged(unittest.TestCase):
         self.assertEqual(proposal["details"], ["mp1: /mnt/extra (removed from the container in Proxmox)"])
         self.assertEqual([m["container_path"] for m in proposal["candidate"]["deployment"]["mounts"]],
                          ["/home/node/.n8n"])
+
+    def test_a_volume_replaced_with_a_host_directory_becomes_that_directory(self):
+        # The volume moved to a folder of a NAS mounted on the host, with the
+        # flags Proxmox needs for it in a cluster; the old disk stays unused.
+        with tempfile.TemporaryDirectory() as nas:
+            replaced = SAVED.replace(b"local-lvm:vm-106-disk-1,mp=/home/node/.n8n,backup=1,size=16G",
+                                     f"{nas},mp=/home/node/.n8n,replicate=0,shared=1".encode())
+            replaced += b"unused0: local-lvm:vm-106-disk-1\n"
+            proposal = propose(record(), replaced)
+        self.assertTrue(proposal["review"])
+        self.assertEqual(proposal["candidate"]["deployment"]["mounts"], [{
+            "type": "host-bind", "container_path": "/home/node/.n8n", "source": nas, "size_gb": None,
+            "backup": False, "read_only": False, "create_if_missing": False,
+            "proxmox_options": {"replicate": "0", "shared": "1"}}])
+        self.assertEqual(proposal["details"], [
+            f"mp0: /home/node/.n8n <- {nas} (host-bind, backup=0)",
+            "unused0: local-lvm:vm-106-disk-1 (disk detached in Proxmox)"])
+
+    def test_the_flags_of_a_moved_host_directory_follow_it(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            saved = record()
+            saved["deployment"]["mounts"].append({"type": "host-bind", "container_path": "/extra", "source": first,
+                                                  "size_gb": None, "backup": False, "read_only": False,
+                                                  "proxmox_options": {"shared": "1"}})
+            with_bind = SAVED + f"mp1: {first},mp=/extra,shared=1\n".encode()
+            saved["observed"].update(config=with_bind.decode(), config_sha256=sha(with_bind))
+            proposal = propose(saved, SAVED + f"mp1: {second},mp=/extra,replicate=0\n".encode())
+        moved = proposal["candidate"]["deployment"]["mounts"][1]
+        self.assertEqual((moved["source"], moved["proxmox_options"]), (second, {"replicate": "0"}))
+        self.assertFalse(proposal["review"])
+
+    def test_other_values_of_those_flags_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported mount options"):
+            reconcile._mount("mp1", "/srv,mp=/extra,shared=yes", 106)
 
     def test_a_data_volume_removed_in_proxmox_is_still_refused(self):
         removed = b"".join(line for line in SAVED.splitlines(keepends=True) if not line.startswith(b"mp0"))
