@@ -1147,77 +1147,77 @@
     "diskCountOne": "{count} disk",
     "diskCountMany": "Disky: {count}",
     "zfsBoot": {
-      "titles": {
-        "replace": "Vymeňte disk fondu",
-        "attach": "Pridajte zrkadlový disk",
-        "grow": "Zväčšite fond na veľkosť jeho diskov"
-      },
-      "actions": {
-        "replace": "Nahradiť",
-        "attach": "Pridať zrkadlo",
-        "grow": "Grow pool"
-      },
-      "steps": {
-        "partition": "Skopírujte tabuľku oddielov",
-        "stretch": "Technický text používateľského rozhrania pre riadiaci panel Proxmox.Preložte: a roztiahnite partíciu ZFS na koniec disku",
-        "replace": "Vymeňte disk v oblasti (výmena zpoolu)",
-        "attach": "Pridajte disk do oblasti ako zrkadlo (pripojenie zpool)",
-        "boot": "Pripravte jeho zavádzaciu oblasť (proxmox-boot-tool)",
-        "resilver": "Skopírujte fond na nový disk (resilver)",
-        "clean": "Odstráňte spúšťacie položky diskov, ktoré už nie sú v oblasti",
-        "grow": "Zväčšite fond na veľkosť jeho diskov"
-      },
-      "phases": {
-        "partition": "Kopíruje sa tabuľka oddielov...",
-        "replace": "Výmena disku v zásobníku...",
-        "attach": "Pridanie disku ako zrkadla...",
-        "boot": "Príprava zavádzacej oblasti...",
-        "resilver": "Kopírovanie fondu na nový disk (resilver)...",
-        "clean": "Čistenie zavádzacích vstupov...",
-        "grow": "Pestovanie bazéna..."
-      },
-      "warnings": {
-        "content_replaced": "Všetok obsah nového disku je nahradený.",
-        "old_disk_stays_readable": "Nahradený disk uchováva svoje údaje, kým sa nevymaže.",
-        "sector_size_slow": "Nový disk má väčšie fyzické sektory, než používa fond: funguje s nižším výkonom zápisu."
-      },
-      "errors": {
-        "boot_mode_unknown": "Zavádzacie oddiely fondu nie sú všetky nakonfigurované rovnakým spôsobom.",
-        "confirmation_required": "Zadané sériové číslo sa nezhoduje s novým diskom.",
-        "disk_too_small": "Nový disk je menší ako disk, z ktorého kopíruje oddiely.",
-        "disk_unavailable": "Ten disk už nie je zadarmo.",
-        "no_healthy_disk": "Žiadny zdravý disk fondu nemôže prepožičať svoje oddiely.",
-        "operation_running": "Prebieha iná operácia spúšťacieho disku.",
-        "operation_unavailable": "Táto operácia teraz nie je pre tento fond k dispozícii.",
-        "plan_changed": "Bazén sa od recenzie zmenil.Skontrolujte to znova.",
-        "pool_busy": "Bazén sa restriebruje.Počkajte, kým sa to neskončí.",
-        "sector_size_unsupported": "Sektory nového disku sú väčšie, ako umožňuje fond (posunutie).",
-        "runner_stopped": "Operácia sa zastavila na hostiteľovi pred dokončením.",
-        "generic": "Operáciu nebolo možné dokončiť ({code})."
-      },
       "title": "Zavádzacie disky",
-      "description": "Každý disk hostiteľského koreňového fondu ZFS nesie svoj vlastný bootovací oddiel, takže hostiteľ začína z ktoréhokoľvek z nich.",
+      "description": "Každý disk koreňového ZFS poolu hostiteľa má vlastný zavádzací oddiel, takže hostiteľ sa spustí z ktoréhokoľvek z nich.",
       "legacyBios": "Legacy BIOS (GRUB)",
-      "boots": "Čižmy · {mode}",
-      "notBootable": "Žiadna zavádzacia oblasť",
-      "missingDisk": "Chýba disk",
-      "resilvering": "Resilver prebieha.",
-      "canGrow": "Disky sú väčšie ako skupina: môže narásť o {size}.",
-      "growsBy": "Bazén rastie o {size}.",
+      "boots": "Zavádzací · {mode}",
+      "notBootable": "Bez zavádzacieho oddielu",
+      "missingDisk": "Chýbajúci disk",
+      "resilvering": "Prebieha obnova redundancie (resilver).",
+      "canGrow": "Disky sú väčšie ako pool: môže sa zväčšiť o {size}.",
+      "growsBy": "Pool sa zväčší o {size}.",
       "replaces": "Nahrádza",
       "newDisk": "Nový disk",
       "copiedFrom": "Oddiely skopírované z",
       "stepsTitle": "Kroky",
-      "chooseDisk": "Vyberte nový disk.Celý jeho obsah je nahradený:",
-      "noCandidates": "Neexistuje žiadny prázdny disk na použitie.Disk sa ponúka, keď nemá žiadne oddiely, systém súborov a nepoužíva sa v Proxmox.",
-      "confirm": "Zadajte sériové číslo nového disku na potvrdenie:",
-      "review": "Recenzia",
+      "chooseDisk": "Vyberte nový disk. Celý jeho obsah sa nahradí:",
+      "noCandidates": "Nie je k dispozícii žiadny prázdny disk. Disk sa ponúkne, keď nemá oddiely, súborový systém ani využitie v Proxmoxe.",
+      "confirm": "Na potvrdenie zadajte sériové číslo nového disku:",
+      "review": "Skontrolovať",
       "back": "Späť",
       "cancel": "Zrušiť",
       "close": "Zavrieť",
       "keepsRunning": "Operácia beží na hostiteľovi: zatvorenie tohto okna ju nezastaví.",
-      "done": "Hotovo: každý disk fondu môže spustiť hostiteľa.",
-      "leftAsIs": "Fond a jeho disky sú ponechané tak, ako sú teraz;skontrolujte ich pred ďalším pokusom."
+      "done": "Hotovo: hostiteľ sa môže spustiť z ktoréhokoľvek disku poolu.",
+      "leftAsIs": "Pool a jeho disky zostávajú v súčasnom stave; pred ďalším pokusom ich skontrolujte.",
+      "titles": {
+        "replace": "Nahradiť disk poolu",
+        "attach": "Pridať zrkadlový disk",
+        "grow": "Zväčšiť pool na veľkosť jeho diskov"
+      },
+      "actions": {
+        "replace": "Nahradiť",
+        "attach": "Pridať zrkadlo",
+        "grow": "Zväčšiť pool"
+      },
+      "steps": {
+        "partition": "Skopírovať tabuľku oddielov",
+        "stretch": "a roztiahnuť ZFS oddiel až po koniec disku",
+        "replace": "Nahradiť disk v poole (zpool replace)",
+        "attach": "Pridať disk do poolu ako zrkadlo (zpool attach)",
+        "boot": "Pripraviť jeho zavádzací oddiel (proxmox-boot-tool)",
+        "resilver": "Skopírovať pool na nový disk (resilver)",
+        "clean": "Odstrániť zavádzacie záznamy diskov, ktoré už nie sú v poole",
+        "grow": "Zväčšiť pool na veľkosť jeho diskov"
+      },
+      "phases": {
+        "partition": "Kopíruje sa tabuľka oddielov...",
+        "replace": "Nahrádza sa disk v poole...",
+        "attach": "Pridáva sa disk ako zrkadlo...",
+        "boot": "Pripravuje sa zavádzací oddiel...",
+        "resilver": "Pool sa kopíruje na nový disk (resilver)...",
+        "clean": "Čistia sa zavádzacie záznamy...",
+        "grow": "Pool sa zväčšuje..."
+      },
+      "warnings": {
+        "content_replaced": "Celý obsah nového disku sa nahradí.",
+        "old_disk_stays_readable": "Nahradený disk si ponechá svoje dáta, kým sa nevymaže.",
+        "sector_size_slow": "Nový disk má väčšie fyzické sektory, než používa pool: funguje, ale s nižším výkonom zápisu."
+      },
+      "errors": {
+        "boot_mode_unknown": "Zavádzacie oddiely poolu nie sú všetky nastavené rovnako.",
+        "confirmation_required": "Zadané sériové číslo sa nezhoduje s novým diskom.",
+        "disk_too_small": "Nový disk je menší ako disk, z ktorého kopíruje oddiely.",
+        "disk_unavailable": "Tento disk už nie je voľný.",
+        "no_healthy_disk": "Žiadny zdravý disk poolu nemôže poskytnúť svoje oddiely.",
+        "operation_running": "Prebieha iná operácia so zavádzacími diskami.",
+        "operation_unavailable": "Táto operácia teraz nie je pre tento pool dostupná.",
+        "plan_changed": "Pool sa od kontroly zmenil. Skontrolujte ho znova.",
+        "pool_busy": "V poole prebieha obnova redundancie (resilver). Počkajte, kým sa dokončí.",
+        "sector_size_unsupported": "Sektory nového disku sú väčšie, než pool povoľuje (ashift).",
+        "runner_stopped": "Operácia sa na hostiteľovi zastavila pred dokončením.",
+        "generic": "Operáciu sa nepodarilo dokončiť ({code})."
+      }
     }
   },
   "details": {

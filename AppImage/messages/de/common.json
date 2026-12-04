@@ -996,77 +996,77 @@
     "diskCountOne": "{count}-Datenträger",
     "diskCountMany": "{count}-Festplatten",
     "zfsBoot": {
-      "titles": {
-        "replace": "Ersetzen Sie eine Festplatte des Pools",
-        "attach": "Fügen Sie eine Spiegelfestplatte hinzu",
-        "grow": "Erweitern Sie den Pool auf die Größe seiner Festplatten"
-      },
-      "actions": {
-        "replace": "Ersetzen",
-        "attach": "Spiegel hinzufügen",
-        "grow": "Pool wachsen lassen"
-      },
-      "steps": {
-        "partition": "Kopieren Sie die Partitionstabelle",
-        "stretch": "und erweitern Sie die ZFS-Partition bis zum Ende der Festplatte",
-        "replace": "Ersetzen Sie die Festplatte im Pool (zpool replace)",
-        "attach": "Fügen Sie die Festplatte als Spiegel zum Pool hinzu (zpool attachment)",
-        "boot": "Bereiten Sie die Boot-Partition vor (proxmox-boot-tool)",
-        "resilver": "Kopieren Sie den Pool auf die neue Festplatte (Resilver).",
-        "clean": "Entfernen Sie die Boot-Einträge von Festplatten, die sich nicht mehr im Pool befinden",
-        "grow": "Erweitern Sie den Pool auf die Größe seiner Festplatten"
-      },
-      "phases": {
-        "partition": "Partitionstabelle kopieren...",
-        "replace": "Ersetzen der Festplatte im Pool...",
-        "attach": "Die Festplatte als Spiegel hinzufügen...",
-        "boot": "Boot-Partition vorbereiten...",
-        "resilver": "Kopieren des Pools auf die neue Festplatte (Resilver) ...",
-        "clean": "Bereinigen der Boot-Einträge...",
-        "grow": "Den Pool vergrößern..."
-      },
-      "warnings": {
-        "content_replaced": "Der gesamte Inhalt der neuen Festplatte wird ersetzt.",
-        "old_disk_stays_readable": "Die Daten der ersetzten Festplatte bleiben erhalten, bis sie gelöscht werden.",
-        "sector_size_slow": "Die neue Festplatte verfügt über größere physische Sektoren, als der Pool verwendet: Es funktioniert, mit geringerer Schreibleistung."
-      },
-      "errors": {
-        "boot_mode_unknown": "Die Boot-Partitionen des Pools sind nicht alle gleich konfiguriert.",
-        "confirmation_required": "Die eingegebene Seriennummer stimmt nicht mit der neuen Festplatte überein.",
-        "disk_too_small": "Die neue Festplatte ist kleiner als die Festplatte, von der sie ihre Partitionen kopiert.",
-        "disk_unavailable": "Diese Festplatte ist nicht mehr frei.",
-        "no_healthy_disk": "Keine fehlerfreie Festplatte des Pools kann ihre Partitionen verleihen.",
-        "operation_running": "Es wird ein weiterer Boot-Disk-Vorgang ausgeführt.",
-        "operation_unavailable": "Dieser Vorgang ist für diesen Pool derzeit nicht verfügbar.",
-        "plan_changed": "Der Pool hat sich seit der Überprüfung geändert.Überprüfen Sie es noch einmal.",
-        "pool_busy": "Der Pool versilbert sich.Warten Sie, bis es fertig ist.",
-        "sector_size_unsupported": "Die Sektoren der neuen Festplatte sind größer, als der Pool zulässt (ashift).",
-        "runner_stopped": "Der Vorgang wurde auf dem Host gestoppt, bevor er abgeschlossen wurde.",
-        "generic": "Der Vorgang konnte nicht abgeschlossen werden ({code})."
-      },
-      "title": "Bootdisketten",
-      "description": "Jede Festplatte des ZFS-Root-Pools des Hosts verfügt über eine eigene Boot-Partition, sodass der Host von jeder dieser Partitionen aus startet.",
+      "title": "Boot-Festplatten",
+      "description": "Jede Festplatte des ZFS-Root-Pools des Hosts hat eine eigene Boot-Partition, sodass der Host von jeder von ihnen starten kann.",
       "legacyBios": "Legacy-BIOS (GRUB)",
-      "boots": "Stiefel · {mode}",
-      "notBootable": "Keine Bootpartition",
-      "missingDisk": "Fehlender Datenträger",
-      "resilvering": "Resilver in Bearbeitung.",
+      "boots": "Bootfähig · {mode}",
+      "notBootable": "Keine Boot-Partition",
+      "missingDisk": "Fehlende Festplatte",
+      "resilvering": "Resilver läuft.",
       "canGrow": "Die Festplatten sind größer als der Pool: Er kann um {size} wachsen.",
       "growsBy": "Der Pool wächst um {size}.",
       "replaces": "Ersetzt",
       "newDisk": "Neue Festplatte",
       "copiedFrom": "Partitionen kopiert von",
       "stepsTitle": "Schritte",
-      "chooseDisk": "Wählen Sie die neue Festplatte aus.Der gesamte Inhalt wird ersetzt:",
-      "noCandidates": "Es ist keine leere Festplatte vorhanden.Eine Festplatte wird angeboten, wenn sie keine Partitionen, kein Dateisystem und keine Verwendung in Proxmox hat.",
-      "confirm": "Geben Sie zur Bestätigung die Seriennummer des neuen Datenträgers ein:",
-      "review": "Rezension",
+      "chooseDisk": "Wählen Sie die neue Festplatte aus. Ihr gesamter Inhalt wird ersetzt:",
+      "noCandidates": "Es gibt keine leere Festplatte. Eine Festplatte wird angeboten, wenn sie keine Partitionen, kein Dateisystem und keine Verwendung in Proxmox hat.",
+      "confirm": "Geben Sie zur Bestätigung die Seriennummer der neuen Festplatte ein:",
+      "review": "Prüfen",
       "back": "Zurück",
       "cancel": "Abbrechen",
       "close": "Schließen",
-      "keepsRunning": "Der Vorgang wird auf dem Host ausgeführt: Durch das Schließen dieses Fensters wird er nicht gestoppt.",
+      "keepsRunning": "Der Vorgang läuft auf dem Host: Das Schließen dieses Fensters hält ihn nicht an.",
       "done": "Fertig: Jede Festplatte des Pools kann den Host starten.",
-      "leftAsIs": "Der Pool und seine Festplatten bleiben unverändert;Überprüfen Sie sie, bevor Sie es erneut versuchen."
+      "leftAsIs": "Der Pool und seine Festplatten bleiben im aktuellen Zustand; prüfen Sie sie, bevor Sie es erneut versuchen.",
+      "titles": {
+        "replace": "Eine Festplatte des Pools ersetzen",
+        "attach": "Eine Spiegel-Festplatte hinzufügen",
+        "grow": "Den Pool auf die Größe seiner Festplatten erweitern"
+      },
+      "actions": {
+        "replace": "Ersetzen",
+        "attach": "Spiegel hinzufügen",
+        "grow": "Pool erweitern"
+      },
+      "steps": {
+        "partition": "Partitionstabelle kopieren",
+        "stretch": "und die ZFS-Partition bis zum Ende der Festplatte erweitern",
+        "replace": "Festplatte im Pool ersetzen (zpool replace)",
+        "attach": "Festplatte als Spiegel zum Pool hinzufügen (zpool attach)",
+        "boot": "Ihre Boot-Partition vorbereiten (proxmox-boot-tool)",
+        "resilver": "Pool auf die neue Festplatte kopieren (Resilver)",
+        "clean": "Boot-Einträge von Festplatten entfernen, die nicht mehr im Pool sind",
+        "grow": "Pool auf die Größe seiner Festplatten erweitern"
+      },
+      "phases": {
+        "partition": "Partitionstabelle wird kopiert...",
+        "replace": "Festplatte im Pool wird ersetzt...",
+        "attach": "Festplatte wird als Spiegel hinzugefügt...",
+        "boot": "Boot-Partition wird vorbereitet...",
+        "resilver": "Pool wird auf die neue Festplatte kopiert (Resilver)...",
+        "clean": "Boot-Einträge werden bereinigt...",
+        "grow": "Pool wird erweitert..."
+      },
+      "warnings": {
+        "content_replaced": "Der gesamte Inhalt der neuen Festplatte wird ersetzt.",
+        "old_disk_stays_readable": "Die ersetzte Festplatte behält ihre Daten, bis sie gelöscht wird.",
+        "sector_size_slow": "Die neue Festplatte hat größere physische Sektoren, als der Pool verwendet: Sie funktioniert, mit geringerer Schreibleistung."
+      },
+      "errors": {
+        "boot_mode_unknown": "Die Boot-Partitionen des Pools sind nicht alle gleich konfiguriert.",
+        "confirmation_required": "Die eingegebene Seriennummer stimmt nicht mit der neuen Festplatte überein.",
+        "disk_too_small": "Die neue Festplatte ist kleiner als die Festplatte, von der sie ihre Partitionen kopiert.",
+        "disk_unavailable": "Diese Festplatte ist nicht mehr frei.",
+        "no_healthy_disk": "Keine fehlerfreie Festplatte des Pools kann ihre Partitionen bereitstellen.",
+        "operation_running": "Ein anderer Vorgang an den Boot-Festplatten läuft bereits.",
+        "operation_unavailable": "Dieser Vorgang ist für diesen Pool derzeit nicht verfügbar.",
+        "plan_changed": "Der Pool hat sich seit der Prüfung geändert. Prüfen Sie ihn erneut.",
+        "pool_busy": "Der Pool führt einen Resilver durch. Warten Sie, bis er abgeschlossen ist.",
+        "sector_size_unsupported": "Die Sektoren der neuen Festplatte sind größer, als der Pool zulässt (ashift).",
+        "runner_stopped": "Der Vorgang wurde auf dem Host vor seinem Abschluss beendet.",
+        "generic": "Der Vorgang konnte nicht abgeschlossen werden ({code})."
+      }
     }
   },
   "details": {
