@@ -8855,7 +8855,8 @@
     },
     "warning": {
       "agent_not_installed": "L'agent invité QEMU ne sera pas installé : aucun stockage ne conserve les snippets.",
-      "storage_space_low": "Le stockage a moins d’espace libre que le disque de la machine."
+      "storage_space_low": "Le stockage a moins d’espace libre que le disque de la machine.",
+      "ssh_password_off": "la connexion SSH avec le mot de passe restera désactivée : aucun stockage ne conserve les extraits de code.Le mot de passe fonctionne sur la console de la machine."
     },
     "error": {
       "unavailable": "L'opération n'est pas disponible pour le moment. Réessayez.",

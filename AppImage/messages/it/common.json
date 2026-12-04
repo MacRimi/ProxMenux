@@ -8855,7 +8855,8 @@
     },
     "warning": {
       "agent_not_installed": "L'agente guest QEMU non verrà installato: nessuno spazio di archiviazione conserva gli snippet.",
-      "storage_space_low": "Lo storage ha meno spazio libero del disco della macchina."
+      "storage_space_low": "Lo storage ha meno spazio libero del disco della macchina.",
+      "ssh_password_off": "l'accesso SSH con la password rimarrà disattivato: nessuno spazio di archiviazione conserva gli snippet.La password funziona sulla console della macchina."
     },
     "error": {
       "unavailable": "L'operazione non è disponibile al momento. Riprova.",

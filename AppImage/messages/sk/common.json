@@ -8854,7 +8854,8 @@
     },
     "warning": {
       "agent_not_installed": "Hosťovský agent QEMU nebude nainštalovaný: žiadne úložisko neuchováva snippety.",
-      "storage_space_low": "Úložisko má menej voľného miesta ako disk počítača."
+      "storage_space_low": "Úložisko má menej voľného miesta ako disk počítača.",
+      "ssh_password_off": "Prihlásenie pomocou hesla SSH zostane vypnuté: žiadne úložisko neuchováva úryvky.Heslo funguje na konzole stroja."
     },
     "error": {
       "unavailable": "Operácia nie je momentálne k dispozícii. Skúste to znova.",
