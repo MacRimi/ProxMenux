@@ -1388,6 +1388,13 @@
     "docs": "disk-manager/smart-disk-test"
   },
   {
+    "title": "Proxmox boot disks (ZFS)",
+    "menu": "Disk Manager",
+    "script": "storage/zfs_boot_disk.sh",
+    "keywords": "zfs rpool boot disk mirror replace grow resilver proxmox-boot-tool arranque disco espejo reemplazar ampliar",
+    "summary": "Keeps the ZFS root pool of the host bootable from every disk: replaces a failed disk or a disk with a larger one, adds a mirror to a single-disk pool and grows the pool after larger disks, copying the partitions and the boot partition with proxmox-boot-tool as the Proxmox VE documentation describes."
+  },
+  {
     "title": "Manual CLI Guide (Disk and Storage Manager)",
     "menu": "Disk Manager",
     "script": "storage/disk-storage-manual-guide.sh",

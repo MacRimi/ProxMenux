@@ -43,7 +43,8 @@ while true; do
             ""  "\Z4────────────────────── $(translate "Utilities") ───────────────────────\Zn" \
             "5" "$(translate "Format / Wipe Physical Disk (Safe)")" \
             "6" "$(translate "SMART Disk Health & Test")" \
-            "7" "$(translate "Manual CLI Guide (Disk and Storage Manager)")" \
+            "7" "$(translate "Proxmox boot disks (ZFS)")" \
+            "8" "$(translate "Manual CLI Guide (Disk and Storage Manager)")" \
             ""  "" \
             "0" "$(translate "Return to Main Menu")" \
             2>&1 >/dev/tty
@@ -69,6 +70,9 @@ while true; do
             bash "$LOCAL_SCRIPTS/storage/smart-disk-test.sh"
             ;;
         7)
+            bash "$LOCAL_SCRIPTS/storage/zfs_boot_disk.sh"
+            ;;
+        8)
             bash "$LOCAL_SCRIPTS/storage/disk-storage-manual-guide.sh"
             ;;
         0)
