@@ -5980,7 +5980,8 @@
       "noReboot": "Kein Neustart erforderlich",
       "rebootMarker": "Das Betriebssystem erfordert einen Neustart.",
       "rebootUnknown": "Es konnte nicht festgestellt werden, ob ein Neustart erforderlich ist.",
-      "rebootKernel": "Zum Aktivieren von {installed} ist ein Neustart erforderlich. Derzeit läuft: {running}."
+      "rebootKernel": "Zum Aktivieren von {installed} ist ein Neustart erforderlich. Derzeit läuft: {running}.",
+      "rebootProxmenux": "ProxMenux-Änderungen werden nach dem nächsten Neustart wirksam: {changes}."
     },
     "updateSystem": "System aktualisieren",
     "packagePlanNote": "Der Plan umfasst auch neue Pakete, etwa einen neuen Kernel. Die Übersicht zählt nur Aktualisierungen bestehender Pakete.",

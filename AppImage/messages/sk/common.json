@@ -5948,7 +5948,8 @@
       "noReboot": "Reštart nie je potrebný",
       "rebootMarker": "Operačný systém vyžaduje reštart.",
       "rebootUnknown": "Nepodarilo sa zistiť, či je potrebný reštart.",
-      "rebootKernel": "Na aktiváciu jadra {installed} je potrebný reštart. Teraz beží: {running}."
+      "rebootKernel": "Na aktiváciu jadra {installed} je potrebný reštart. Teraz beží: {running}.",
+      "rebootProxmenux": "Zmeny ProxMenux sa prejavia po ďalšom reštarte: {changes}."
     },
     "title": "Stav systému",
     "description": "Podrobná kontrola všetkých častí systému",

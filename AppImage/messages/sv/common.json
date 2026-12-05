@@ -5980,7 +5980,8 @@
       "noReboot": "Ingen omstart krävs",
       "rebootMarker": "Operativsystemet kräver en omstart.",
       "rebootUnknown": "Kunde inte avgöra om en omstart krävs.",
-      "rebootKernel": "En omstart krävs för att aktivera {installed}. Körs för närvarande: {running}."
+      "rebootKernel": "En omstart krävs för att aktivera {installed}. Körs för närvarande: {running}.",
+      "rebootProxmenux": "ProxMenux ändringar träder i kraft efter nästa omstart: {changes}."
     },
     "updateSystem": "Uppdatera systemet",
     "packagePlanNote": "Planen innehåller också nya paket, till exempel en ny kärna. Översikten räknar endast uppdateringar av befintliga paket.",

@@ -5980,7 +5980,8 @@
       "noReboot": "Nessun riavvio necessario",
       "rebootMarker": "Il sistema operativo richiede un riavvio.",
       "rebootUnknown": "Impossibile determinare se è necessario un riavvio.",
-      "rebootKernel": "È necessario un riavvio per attivare {installed}. Attualmente in esecuzione: {running}."
+      "rebootKernel": "È necessario un riavvio per attivare {installed}. Attualmente in esecuzione: {running}.",
+      "rebootProxmenux": "le modifiche ProxMenux diventano effettive dopo il prossimo riavvio: {changes}."
     },
     "updateSystem": "Aggiorna sistema",
     "packagePlanNote": "Il piano include anche nuovi pacchetti, come un nuovo kernel. La panoramica conta solo gli aggiornamenti ai pacchetti esistenti.",

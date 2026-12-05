@@ -5980,7 +5980,8 @@
       "noReboot": "Aucun redémarrage requis",
       "rebootMarker": "Le système d’exploitation nécessite un redémarrage.",
       "rebootUnknown": "Impossible de déterminer si un redémarrage est requis.",
-      "rebootKernel": "Un redémarrage est nécessaire pour activer {installed}. En cours d'exécution : {running}."
+      "rebootKernel": "Un redémarrage est nécessaire pour activer {installed}. En cours d'exécution : {running}.",
+      "rebootProxmenux": "Les modifications ProxMenux prennent effet après le prochain redémarrage : {changes}."
     },
     "updateSystem": "Mettre à jour le système",
     "packagePlanNote": "Le plan inclut également de nouveaux paquets, comme un nouveau noyau. L'aperçu ne compte que les mises à jour des paquets existants.",
