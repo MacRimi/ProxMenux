@@ -133,6 +133,7 @@
       "createVmSystemWindows": "Системы Windows",
       "createVmSystemLinux": "Системы Linux",
       "createVmCloudImage": "ВМ из облачного образа",
+      "createVmFromTemplate": "ВМ из шаблона",
       "createVmLxc": "Создать LXC из шаблона",
       "diskManager": "Диспетчер дисков",
       "diskManagerOverview": "Обзор",

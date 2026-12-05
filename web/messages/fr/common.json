@@ -133,6 +133,7 @@
       "createVmSystemWindows": "Systèmes Windows",
       "createVmSystemLinux": "Systèmes Linux",
       "createVmCloudImage": "VM à partir d’une image cloud",
+      "createVmFromTemplate": "VM à partir d’un modèle",
       "createVmLxc": "Créer un LXC à partir d'un modèle",
       "diskManager": "Gestionnaire de disques",
       "diskManagerOverview": "Vue d’ensemble",

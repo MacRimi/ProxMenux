@@ -180,6 +180,7 @@ export const sidebarItems: MenuItem[] = [
           { title: "System Windows", i18nKey: "createVmSystemWindows", href: "/docs/create-vm/system-windows" },
           { title: "System Linux", i18nKey: "createVmSystemLinux", href: "/docs/create-vm/system-linux" },
           { title: "VM from cloud image", i18nKey: "createVmCloudImage", href: "/docs/create-vm/cloud-image" },
+          { title: "VM from template", i18nKey: "createVmFromTemplate", href: "/docs/create-vm/vm-from-template" },
           { title: "Create LXC from template", i18nKey: "createVmLxc", href: "/docs/create-vm/lxc" },
         ],
       },

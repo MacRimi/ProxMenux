@@ -156,6 +156,11 @@
         "tail": " — máquinas virtuais e modelos a partir da imagem cloud oficial de uma distribuição Linux, configurados pelo cloud-init."
       },
       {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM a partir de modelo",
+        "tail": " — máquinas virtuais clonadas de um modelo Linux ou Windows com unidade Cloud-Init, e modelos Windows preparados com o Cloudbase-Init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Gerenciador de disco",
         "tail": " — anexar discos físicos existentes ou importar imagens de disco em VMs."

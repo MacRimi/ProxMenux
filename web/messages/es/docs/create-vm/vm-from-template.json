@@ -1,0 +1,289 @@
+{
+  "meta": {
+    "title": "VM desde plantilla | Documentación de ProxMenux",
+    "description": "Crea máquinas virtuales en Proxmox VE como clones de una plantilla Linux o Windows con unidad Cloud-Init, y prepara plantillas de Windows con Cloudbase-Init: nombre, usuario, contraseña, claves SSH y red para cada clon, desde ProxMenux Monitor o el menú de consola."
+  },
+  "header": {
+    "title": "VM desde plantilla",
+    "description": "Un asistente que crea una máquina virtual como clon completo de una plantilla con unidad Cloud-Init, Linux o Windows, y le da su nombre, usuario, contraseña o claves SSH y red. Las plantillas de Windows se preparan con Cloudbase-Init desde el asistente de VMs Windows.",
+    "section": "Máquinas virtuales"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "Una plantilla es una máquina virtual convertida en un modelo que no se arranca: se copia, y cada copia es una máquina virtual nueva. Cuando la plantilla tiene una <strong>unidad Cloud-Init</strong>, cada copia puede arrancar con su propio nombre, usuario, contraseña, claves SSH y red, que Proxmox escribe en esa unidad y el sistema aplica en su primer arranque. El asistente hace esa copia y esa configuración en un solo paso."
+        },
+        {
+          "table": {
+            "headers": ["Dónde", "Cómo abrirlo"],
+            "rows": [
+              ["ProxMenux Monitor", "<strong>Crear VM</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>. En su primer paso se elige entre <strong>Imagen cloud (Linux)</strong> y <strong>Plantilla (Linux o Windows)</strong>."],
+              ["Pestaña Menux del Monitor", "La entrada <strong>Crear VM desde plantilla</strong> de la pestaña <catalogLink>Menux</catalogLink> abre el mismo asistente."],
+              ["Menú de consola", "Menú principal → <strong>Crear VM y LXC a partir de una plantilla o script</strong> → <strong>Crear VM con Linux</strong> o <strong>Crear VM con Windows</strong> → <strong>Crear VM desde plantilla</strong>. La consola lista las plantillas de ese sistema."]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Quién puede usarlo",
+            "body": "En el Monitor el asistente requiere el perfil <strong>Administrador</strong>, y el botón no aparece para otros perfiles. Los perfiles se describen en <accessLink>Usuarios y perfiles</accessLink>. La consola se ejecuta como root. Ninguno de los dos está disponible en un host con Proxmox Backup Server."
+          }
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Plantillas con unidad Cloud-Init",
+      "blocks": [
+        {
+          "p": "El asistente lista las plantillas del nodo que tienen unidad Cloud-Init. Linux y Windows leen esa unidad con programas distintos:"
+        },
+        {
+          "table": {
+            "headers": ["", "Linux", "Windows"],
+            "rows": [
+              ["Programa en el sistema", "<strong>cloud-init</strong>, incluido en las imágenes cloud de las distribuciones.", "<strong>Cloudbase-Init</strong>, instalado al preparar la plantilla."],
+              ["De dónde sale la plantilla", "<cloudImageLink>VM desde imagen cloud</cloudImageLink> con <strong>Una plantilla para clonar máquinas virtuales</strong>, o cualquier plantilla Linux con cloud-init y unidad Cloud-Init.", "Una VM Windows preparada como plantilla por ProxMenux, como se describe más abajo."],
+              ["Usuario", "Se elige para cada clon.", "Se fija al preparar la plantilla: todos los clones tienen el mismo usuario administrador, con la contraseña que se le dé a cada uno."],
+              ["Lo que se aplica en el primer arranque", "Usuario, contraseña, claves SSH, nombre, red y DNS.", "Nombre, contraseña, red y DNS, claves SSH cuando OpenSSH está instalado en Windows, y el tamaño de la partición del sistema."]
+            ]
+          }
+        },
+        {
+          "p": "Windows necesita Cloudbase-Init porque cloud-init solo existe para Linux. Proxmox VE escribe la unidad Cloud-Init en el formato que lee Cloudbase-Init cuando el sistema operativo de la VM es una versión de Windows, como describe la sección Cloud-Init on Windows de la documentación de Proxmox VE."
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Preparar una plantilla de Windows",
+      "blocks": [
+        {
+          "p": "No se distribuyen imágenes de Windows listas para usar: una plantilla de Windows parte de una instalación normal, que se prepara una vez. El asistente <windowsLink>Sistema Windows</windowsLink> de la consola hace esa preparación cuando se le pide:"
+        },
+        {
+          "steps": {
+            "items": [
+              { "title": "Crear la VM", "body": "Crea la VM desde <strong>Crear VM con Windows</strong>, con una ISO de UUP Dump o una propia, y la ISO de drivers VirtIO. Después de la pregunta de VirtIO, responde <strong>Sí</strong> a <strong>¿Preparar esta VM como plantilla con cloud-init (Cloudbase-Init)?</strong> e indica el usuario administrador de los clones, <code>Admin</code> por defecto." },
+              { "title": "Instalar Windows", "body": "Instala Windows desde la consola de la VM, cargando los drivers VirtIO cuando el instalador pida un disco." },
+              { "title": "Dejarlo a punto", "body": "Deja Windows como debe arrancar cada clon: actualizaciones, programas y ajustes." },
+              { "title": "Ejecutar el script de ProxMenux", "body": "Abre el disco <strong>PROXMENUX</strong> en Windows y ejecuta <strong>ProxMenux-Template.cmd</strong>, aceptando la petición de permisos de administrador. Windows se apaga al terminar." },
+              { "title": "Convertirla", "body": "Convierte la VM apagada en plantilla, desde el Monitor o la consola, como se describe en la sección siguiente." }
+            ]
+          }
+        },
+        {
+          "p": "En el paso 1, ProxMenux crea el disco <strong>PROXMENUX</strong>, una ISO pequeña llamada <code>proxmenux-windows-template-&lt;ID&gt;.iso</code> en el almacenamiento local de ISOs, con el instalador estable actual de Cloudbase-Init descargado de su editor, el script de preparación y el usuario elegido. La VM recibe la etiqueta <code>cloudbase-init</code>, que la marca como preparada hasta que se convierte en plantilla."
+        },
+        {
+          "p": "<strong>ProxMenux-Template.cmd</strong> pide permisos de administrador y ejecuta <code>prepare-template.ps1</code>, que hace esto dentro de Windows:"
+        },
+        {
+          "table": {
+            "headers": ["Paso", "Qué hace"],
+            "rows": [
+              ["Drivers VirtIO y agente QEMU", "Ejecuta el instalador de las herramientas VirtIO del disco VirtIO: los drivers de almacenamiento, red y pantalla y el agente del invitado."],
+              ["Cloudbase-Init", "Comprueba que su instalador está firmado por Cloudbase Solutions, lo instala como servicio de la cuenta del sistema y escribe su configuración: el usuario y el grupo Administradores en el idioma de Windows, la contraseña desde Proxmox, la unidad Cloud-Init como única fuente y los pasos que ejecuta para cada clon."],
+              ["Primer arranque de los clones", "Hace que el servicio arranque desde <code>SetupComplete.cmd</code>, que Windows ejecuta cuando termina su primer arranque tras Sysprep, de modo que el usuario y la contraseña se aplican después de los reinicios de ese arranque."],
+              ["Windows que no son Server", "Activa el administrador integrado en el primer arranque de cada clon, que esas ediciones necesitan, y quita el paquete Microsoft.OneDriveSync, que detiene Sysprep en Windows 11."],
+              ["Contraseña del administrador", "Sustituye la contraseña con la que se instaló Windows por una aleatoria, que no se muestra: cada clon pone la suya."],
+              ["Sysprep", "Generaliza Windows con el archivo de respuestas de Cloudbase-Init y apaga la máquina. Cuando Sysprep se detiene porque una app se actualizó solo para un usuario, como suele pasar con Microsoft Edge, el script quita esa app y vuelve a ejecutar Sysprep, hasta tres veces."]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Cuando Sysprep no apaga Windows",
+            "body": "El script muestra los últimos errores de Sysprep y guarda su propio registro en <code>C:\\Windows\\Temp\\proxmenux-template.log</code>; Sysprep guarda los suyos en <code>C:\\Windows\\System32\\Sysprep\\Panther</code>. Una vez resuelta la causa, el script se puede volver a ejecutar: lo que ya está instalado se conserva."
+          }
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Convertir la VM preparada en plantilla",
+      "blocks": [
+        {
+          "p": "Una VM preparada aparece, cuando está apagada, en <strong>VMs Windows preparadas como plantilla</strong> en el primer paso del asistente del Monitor, con un botón <strong>Convertir en plantilla</strong> que pide un segundo clic para confirmar. En la consola es <strong>Crear VM con Windows</strong> → <strong>Convertir VM preparada en plantilla</strong>. Una VM que sigue encendida aparece en la lista, pero no se puede convertir hasta que Sysprep la apague."
+        },
+        {
+          "table": {
+            "headers": ["Cambio", "Detalle"],
+            "rows": [
+              ["Discos", "Se quitan de la VM los discos de instalación, VirtIO y PROXMENUX, y la ISO PROXMENUX se elimina del almacenamiento."],
+              ["Unidad Cloud-Init", "Se añade en <code>ide2</code>, en el almacenamiento del disco del sistema; si la VM ya tiene una, se conserva."],
+              ["Arranque", "Solo desde el disco del sistema."],
+              ["Plantilla", "Proxmox convierte la VM en plantilla y se quita la etiqueta <code>cloudbase-init</code>."]
+            ]
+          }
+        },
+        {
+          "p": "La conversión se rechaza si la VM ha cambiado después de comprobarla, así que una VM arrancada o modificada mientras tanto no se toca."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "Sistema",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Campo", "Qué define"],
+            "rows": [
+              ["Nodo", "El nodo en el que se crea el clon: el nodo del Monitor."],
+              ["ID de VM", "Empieza con el siguiente ID libre del clúster."],
+              ["Plantilla", "Las plantillas del nodo con unidad Cloud-Init, con su ID, nombre y sistema. Al elegir una se rellenan los recursos y la red de la plantilla."],
+              ["Nombre", "El nombre de la VM, que también es el nombre que toma el sistema. Empieza con el nombre de la plantilla sin <code>tpl-</code>, seguido de <code>-1</code>."],
+              ["Arrancar al crearla", "Arranca el clon cuando está listo."],
+              ["Arrancar con el host", "Arranca el clon con el nodo."]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-system.png",
+            "alt": "Paso Sistema del asistente Crear VM desde plantilla con el nodo, el ID de VM 120, la plantilla 231 tpl-win2022 Windows, el nombre win2022-1, Arrancar al crearla activado y una VM preparada 239 win11-prep con su botón Convertir en plantilla",
+            "caption": "Una plantilla de Windows elegida y una VM preparada esperando su conversión."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Acceso",
+      "blocks": [
+        {
+          "p": "Con una plantilla Linux, <strong>Usuario</strong> empieza con el usuario de la plantilla y se puede cambiar, y el acceso es una clave SSH, una contraseña o las dos, como en <cloudImageLink>VM desde imagen cloud</cloudImageLink>. La contraseña llega a Proxmox como un hash SHA-512."
+        },
+        {
+          "p": "Con una plantilla de Windows, el usuario es el que se fijó al preparar la plantilla y no se puede cambiar. Windows exige que la contraseña tenga al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos; el asistente lo comprueba antes de crear el clon. Las claves SSH se dan al usuario solo cuando OpenSSH Server está instalado en la plantilla."
+        },
+        {
+          "calloutWarning": {
+            "title": "La contraseña de un clon de Windows",
+            "body": "Cloudbase-Init necesita la propia contraseña, no un hash, así que Proxmox la guarda tal cual se escribió en la configuración de la VM, legible por los administradores de Proxmox. La revisión lo muestra como aviso antes de crear el clon."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-access.png",
+            "alt": "Paso Acceso de una plantilla de Windows con el usuario Admin fijo, Contraseña como acceso, la regla de Windows para las contraseñas y los dos campos de contraseña",
+            "caption": "Acceso de un clon de Windows: el usuario de la plantilla y su contraseña."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Recursos y red",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Campo", "Por defecto", "Límites"],
+            "rows": [
+              ["Almacenamiento", "El almacenamiento del disco de la plantilla", "Almacenamientos activos que guardan discos de máquinas virtuales. El clon es una copia completa, independiente de la plantilla."],
+              ["Disco (GiB)", "El tamaño del disco de la plantilla", "No más pequeño que el disco de la plantilla. Un disco mayor se amplía después del clon, y el sistema extiende su partición en el primer arranque."],
+              ["Núcleos y RAM (MiB)", "Los de la plantilla", "De 1 a 512 núcleos, desde 256 MiB."]
+            ]
+          }
+        },
+        {
+          "p": "<strong>Puente</strong> y <strong>Etiqueta VLAN</strong> empiezan con los de la plantilla. El clon obtiene su dirección IPv4 por DHCP, o una fija con <strong>Dirección fija</strong>: la dirección con su prefijo, la puerta de enlace y hasta tres servidores DNS. Sin servidores DNS, el clon usa los del host."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Revisión y creación",
+      "blocks": [
+        {
+          "p": "Antes de mostrar la revisión, el plan se comprueba con Proxmox: el nodo, el ID de VM, la plantilla y su disco, el almacenamiento, el puente y la VLAN. Cada sección de la revisión tiene un botón <strong>Editar</strong> que vuelve a su paso."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-review.png",
+            "alt": "Paso Revisión con las secciones Sistema, Acceso, Recursos y Red, el aviso sobre la contraseña de un clon de Windows y el botón Crear la máquina virtual",
+            "caption": "La revisión de un clon de Windows, con el aviso sobre su contraseña."
+          }
+        },
+        {
+          "flow": {
+            "nodes": [
+              { "label": "Clonar la plantilla", "detail": "Un clon completo, como tarea nativa de Proxmox" },
+              { "label": "Aplicar los ajustes", "detail": "Núcleos, RAM, puente, VLAN, usuario, contraseña, claves SSH, dirección y DNS" },
+              { "label": "Ampliar el disco", "detail": "Solo cuando se pidió un disco mayor" },
+              { "label": "Arrancar la máquina virtual", "detail": "Cuando Arrancar al crearla está activado" }
+            ]
+          }
+        },
+        {
+          "p": "El diálogo muestra cada paso con su tiempo, y <strong>Mostrar el registro</strong> abre el registro de las tareas de Proxmox del clon y del arranque. Cerrar el diálogo no detiene la creación. Cuando falla un paso posterior al clon, la VM se queda en Proxmox para revisarla; nunca se elimina sola."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-progress.png",
+            "alt": "Creación terminada de la VM 120 win2022-1 desde la plantilla tpl-win2022, con los cuatro pasos marcados con sus tiempos y el mensaje Hecho",
+            "caption": "Un clon de Windows creado y arrancado."
+          }
+        }
+      ]
+    },
+    {
+      "id": "firstboot",
+      "title": "El primer arranque de un clon",
+      "blocks": [
+        {
+          "p": "Un clon Linux se usa como se describe en <cloudImageLink>VM desde imagen cloud</cloudImageLink>: cloud-init aplica el usuario, el acceso y la red en su primer arranque."
+        },
+        {
+          "p": "Un clon de Windows completa el primer arranque tras Sysprep; después Cloudbase-Init le da su nombre, red, contraseña y tamaño de disco, y Windows se reinicia una vez para aplicar el nombre. Unos minutos después del arranque se inicia sesión con el usuario de la plantilla y la contraseña indicada, en la consola de la VM o por Escritorio remoto cuando está activado en la plantilla. La dirección aparece en el <strong>Resumen</strong> de la VM en Proxmox en cuanto funciona el agente del invitado."
+        },
+        {
+          "p": "Los valores quedan en la pestaña <strong>Cloud-Init</strong> de la VM en Proxmox. Una contraseña, dirección o clave SSH cambiada ahí se aplica en el siguiente arranque de la VM."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "La consola",
+      "blocks": [
+        {
+          "p": "<strong>Crear VM desde plantilla</strong> pregunta, en forma de diálogos, la plantilla, el ID de VM, el nombre, los núcleos, la RAM, el disco, el puente, la VLAN, si arrancar la VM, el almacenamiento, el acceso y la red; muestra un resumen y ejecuta los mismos pasos que el Monitor. <strong>Convertir VM preparada en plantilla</strong> lista las VMs preparadas, indica cuáles siguen encendidas y convierte la elegida tras confirmarlo."
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Solución de problemas",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Qué pasa", "Qué revisar"],
+            "rows": [
+              ["El asistente no lista ninguna plantilla", "La plantilla necesita una unidad Cloud-Init en su <strong>Hardware</strong>. Las plantillas de <cloudImageLink>VM desde imagen cloud</cloudImageLink> y las de Windows convertidas por ProxMenux la tienen."],
+              ["Un clon de Windows no acepta la contraseña", "Cloudbase-Init guarda su registro en <code>C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\log</code>. Una contraseña nueva puesta en la pestaña Cloud-Init se aplica en el siguiente arranque."],
+              ["Un clon de Windows no responde al ping", "Windows Server bloquea el ping en su cortafuegos por defecto; a la VM se sigue llegando por Escritorio remoto o por la consola."],
+              ["Sysprep se detiene en la plantilla", "Sus errores están en <code>C:\\Windows\\System32\\Sysprep\\Panther\\setuperr.log</code>. Una vez resuelta la causa, vuelve a ejecutar ProxMenux-Template.cmd."]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Relacionado",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              { "href": "/docs/create-vm/cloud-image", "label": "VM desde imagen cloud", "tail": "Máquinas virtuales y plantillas Linux a partir de la imagen cloud oficial de una distribución." },
+              { "href": "/docs/create-vm/system-windows", "label": "Sistema Windows", "tail": "Máquinas virtuales Windows desde una ISO, y su preparación como plantillas." }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

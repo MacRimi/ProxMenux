@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Criar VM a partir de imagem cloud</strong>, no cabeçalho do cartão <strong>Máquinas Virtuais e Contêineres</strong> da aba <vmsLxcsLink>VMs e LXCs</vmsLxcsLink>."
+                "<strong>Criar VM</strong>, no cabeçalho do cartão <strong>Máquinas Virtuais e Contêineres</strong> da aba <vmsLxcsLink>VMs e LXCs</vmsLxcsLink>. O primeiro passo permite escolher entre <strong>Imagem cloud (Linux)</strong> e <strong>Modelo (Linux ou Windows)</strong>."
               ],
               [
                 "Aba Menux do Monitor",
@@ -404,6 +404,7 @@
         {
           "next": {
             "items": [
+              { "href": "/docs/create-vm/vm-from-template", "label": "VM a partir de modelo", "tail": "máquinas virtuais clonadas de um modelo, cada uma com seu próprio nome, usuário, senha ou chaves SSH e rede." },
               { "href": "/docs/create-vm/system-linux", "label": "Sistemas Linux", "tail": "máquinas virtuais Linux instaladas a partir de uma ISO oficial ou local." },
               { "href": "/docs/create-vm/lxc", "label": "Criar LXC a partir de modelo", "tail": "contêineres Linux não privilegiados a partir de um modelo oficial do Proxmox." },
               { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Aba VM e LXC", "tail": "a aba do Monitor onde a máquina é listada e gerenciada." },

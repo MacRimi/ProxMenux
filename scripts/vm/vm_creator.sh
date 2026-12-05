@@ -98,6 +98,67 @@ function mount_iso_to_vm() {
 
 
 # ==========================================================
+# Windows template with Cloudbase-Init
+# ==========================================================
+# A Windows VM can be prepared as a template: a ProxMenux disc carries the
+# script that installs Cloudbase-Init and runs Sysprep, and the VM is tagged
+# so ProxMenux can turn it into a template once it has shut down.
+function prepare_windows_template() {
+  WINDOWS_TEMPLATE="no"
+  WINDOWS_TEMPLATE_USER=""
+  whiptail --backtitle "ProxMenux" --title "$(translate "Windows template")" --defaultno \
+    --yes-button "$(translate "Yes")" --no-button "$(translate "No")" \
+    --yesno "$(translate "Prepare this VM as a template with cloud-init (Cloudbase-Init)?")\n\n$(translate "After installing Windows, run one script from a ProxMenux disc: the VM shuts down ready to become a template. Each clone then takes its name, password and network from Proxmox.")" 14 78 || return 0
+
+  local user
+  while true; do
+    user=$(whiptail --backtitle "ProxMenux" --title "$(translate "Windows template")" \
+      --inputbox "$(translate "Administrator user of the clones (up to 20 letters, digits, dot, dash or underscore):")" 10 78 "Admin" \
+      3>&1 1>&2 2>&3) || return 0
+    [[ "$user" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$ ]] && break
+    whiptail --backtitle "ProxMenux" --title "$(translate "Windows template")" \
+      --msgbox "$(translate "Invalid user name.")" 8 60
+  done
+
+  # shellcheck source=/dev/null
+  source "$LOCAL_SCRIPTS/vm/windows_template_tools.sh"
+  local slot volid
+  slot=$(windows_template_free_slot "$VMID") || {
+    msg_error "$(translate "There is no free CD slot for the ProxMenux disc.")"
+    return 1
+  }
+  msg_info "$(translate "Building the ProxMenux disc with Cloudbase-Init...")"
+  if ! volid=$(build_windows_template_iso "$VMID" "$user"); then
+    msg_error "$(translate "The ProxMenux disc could not be built (download of Cloudbase-Init or genisoimage).")"
+    return 1
+  fi
+  msg_ok "$(translate "ProxMenux disc built")"
+  mount_iso_to_vm "$VMID" "" "$slot" "$volid" || return 1
+  if qm set "$VMID" -ciuser "$user" -tags "proxmenux;windows;cloudbase-init" >/dev/null 2>&1; then
+    WINDOWS_TEMPLATE="yes"
+    WINDOWS_TEMPLATE_USER="$user"
+    msg_ok "$(translate "VM prepared to become a Windows template")"
+  else
+    msg_error "$(translate "The VM could not be marked as a Windows template.")"
+    return 1
+  fi
+  if [[ -z "${VIRTIO_VOLID:-}" && ! -f "${VIRTIO_SELECTED:-}" ]]; then
+    msg_warn "$(translate "No VirtIO disc is mounted: install the VirtIO drivers and the QEMU guest agent by hand before running the script.")"
+  fi
+}
+
+function print_windows_template_steps() {
+  echo -e "${TAB}$(translate "Next Steps:")"
+  echo -e "${TAB}1. $(translate "Start the VM to begin Windows installation from the mounted ISO.")"
+  echo -e "${TAB}2. $(translate "When asked to select a disk, click Load Driver and load the VirtIO drivers.")"
+  echo -e "${TAB}3. $(translate "Finish installing Windows and set it up as every clone should start.")"
+  echo -e "${TAB}4. $(translate "Open the PROXMENUX disc and run ProxMenux-Template.cmd as administrator. Windows shuts down when it ends.")"
+  echo -e "${TAB}5. $(translate "Turn the stopped VM into a template: Create VM > Windows > Convert prepared VM into template.")"
+  echo -e "${TAB}   $(translate "Each clone gets its name, the password of user") ${WINDOWS_TEMPLATE_USER} $(translate "and its network from its Cloud-Init settings.")"
+  echo -e
+}
+
+# ==========================================================
 # Select Interface Type
 # ==========================================================
 function select_interface_type() {
@@ -718,6 +779,7 @@ fi
 
       break
     done
+    prepare_windows_template || msg_warn "$(translate "The VM was created without the Windows template preparation.")"
   fi
 
 
@@ -814,7 +876,9 @@ if [[ "${WIZARD_ADD_GPU:-no}" == "yes" ]]; then
   else
     msg_success "$(translate "VM creation completed. GPU passthrough was not applied.")"
   fi
-  if [[ "$OS_TYPE" == "2" ]]; then
+  if [[ "$OS_TYPE" == "2" && "${WINDOWS_TEMPLATE:-no}" == "yes" ]]; then
+    print_windows_template_steps
+  elif [[ "$OS_TYPE" == "2" ]]; then
     echo -e "${TAB}$(translate "Next Steps:")"
     echo -e "${TAB}1. $(translate "Start the VM to begin Windows installation from the mounted ISO.")"
     echo -e "${TAB}2. $(translate "When asked to select a disk, click Load Driver and load the VirtIO drivers.")"
@@ -871,7 +935,9 @@ if [[ "${WIZARD_ADD_GPU:-no}" == "yes" ]]; then
 fi
 
 msg_success "$(translate "VM creation completed")"
-if [[ "$OS_TYPE" == "2" ]]; then
+if [[ "$OS_TYPE" == "2" && "${WINDOWS_TEMPLATE:-no}" == "yes" ]]; then
+  print_windows_template_steps
+elif [[ "$OS_TYPE" == "2" ]]; then
   echo -e "${TAB}$(translate "Next Steps:")"
   echo -e "${TAB}1. $(translate "Start the VM to begin Windows installation from the mounted ISO.")"
   echo -e "${TAB}2. $(translate "When asked to select a disk, click Load Driver and load the VirtIO drivers.")"

@@ -33,6 +33,10 @@ my $storage_id = qr/[A-Za-z][A-Za-z0-9_.-]{0,63}/;
 my $marker = qr/\AProxMenux request [a-f0-9]{32}\z/;
 my $vmid_re = qr/\A[1-9][0-9]{2,8}\z/;
 my $import_file = qr/proxmenux-[a-f0-9]{12}-[a-z0-9][a-z0-9.-]{0,40}\.qcow2/;
+my $disk_key = qr/(?:scsi(?:[0-9]|[12][0-9]|30)|virtio(?:[0-9]|1[0-5])|sata[0-5]|ide[0-3])/;
+my $hostname = qr/[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?/;
+my $ipv4 = qr/(?:(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})\.){3}(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})/;
+my $prepared_tag = 'cloudbase-init';
 
 sub handle {
     my ($method, $path, $params) = @_;
@@ -56,6 +60,22 @@ sub owned_config {
     my $current = $config->{description} // '';
     die unless $current eq $description || $current eq "$description\n";
     die if $config->{lock};
+    return $config;
+}
+
+sub tags_of {
+    my ($config) = @_;
+    return grep { length } split(/[;, ]+/, $config->{tags} // '');
+}
+
+# A Windows machine prepared as a template: Windows, tagged, not a template
+# yet and not held by another operation.
+sub prepared_config {
+    my ($vmid) = @_;
+    require PVE::QemuConfig;
+    my $config = PVE::QemuConfig->load_config($vmid);
+    die if PVE::QemuConfig->is_template($config) || $config->{lock};
+    die unless ($config->{ostype} // '') =~ /\Awin/ && grep { $_ eq $prepared_tag } tags_of($config);
     return $config;
 }
 
@@ -121,10 +141,112 @@ sub dispatch {
         return handle('POST', "$prefix/qemu", $params);
     }
     if ($action eq 'resize') {
-        die unless keys_are($params, qw(vmid description size))
-            && $vmid =~ $vmid_re && $params->{description} =~ $marker && $params->{size} =~ /\A[1-9][0-9]{0,4}G\z/;
+        die unless (keys_are($params, qw(vmid description size)) || keys_are($params, qw(vmid description size disk)))
+            && $vmid =~ $vmid_re && $params->{description} =~ $marker && $params->{size} =~ /\A[1-9][0-9]{0,4}G\z/
+            && ($params->{disk} // 'scsi0') =~ /\A$disk_key\z/;
         owned_config($vmid, $params->{description});
-        return handle('PUT', "$prefix/qemu/$vmid/resize", { disk => 'scsi0', size => $params->{size} });
+        return handle('PUT', "$prefix/qemu/$vmid/resize", { disk => $params->{disk} // 'scsi0', size => $params->{size} });
+    }
+    if ($action eq 'clone') {
+        # A full clone of a template into a new machine named by the request.
+        die unless keys_are($params, qw(template vmid name storage description))
+            && $vmid =~ $vmid_re && ($params->{template} // '') =~ $vmid_re && $params->{description} =~ $marker
+            && $params->{name} =~ /\A$hostname\z/ && $params->{storage} =~ /\A$storage_id\z/;
+        require PVE::Cluster;
+        require PVE::QemuConfig;
+        die if PVE::Cluster::get_vmlist()->{ids}->{$vmid};
+        die unless PVE::QemuConfig->is_template(PVE::QemuConfig->load_config($params->{template}));
+        return handle('POST', "$prefix/qemu/$params->{template}/clone", { newid => $vmid, name => $params->{name},
+            full => 1, storage => $params->{storage}, description => $params->{description} });
+    }
+    if ($action eq 'configure') {
+        # The clone this request made takes its resources, network and cloud-init settings.
+        my @names = qw(vmid description cores memory onboot bridge vlan ipconfig0 ciuser nameserver sshkeys);
+        die unless keys_are($params, @names) || keys_are($params, @names, 'cipassword');
+        die unless $vmid =~ $vmid_re && $params->{description} =~ $marker
+            && $params->{cores} =~ /\A[1-9][0-9]{0,2}\z/ && $params->{memory} =~ /\A[1-9][0-9]{2,6}\z/
+            && $params->{onboot} =~ /\A[01]\z/ && $params->{bridge} =~ /\A[A-Za-z][A-Za-z0-9_.-]{0,14}\z/
+            && $params->{vlan} =~ /\A(?:0|[1-9][0-9]{0,3})\z/ && $params->{vlan} <= 4094
+            && $params->{ipconfig0} =~ m{\Aip=(?:dhcp|$ipv4/(?:[0-9]|[12][0-9]|3[0-2]),gw=$ipv4)\z}
+            && $params->{ciuser} =~ /\A[A-Za-z0-9_][A-Za-z0-9._-]{0,31}\z/
+            && $params->{nameserver} =~ /\A(?:$ipv4(?: $ipv4){0,2})?\z/
+            && $params->{sshkeys} =~ /\A[A-Za-z0-9%._~+-]{0,40000}\z/;
+        my $config = owned_config($vmid, $params->{description});
+        my $windows = ($config->{ostype} // '') =~ /\Awin/;
+        if (exists $params->{cipassword}) {
+            # Cloud-init takes a hash; Cloudbase-Init the password itself.
+            die unless $windows ? ($params->{cipassword} =~ /\A[^\x00-\x1f\x7f]{8,256}\z/)
+                : ($params->{cipassword} =~ m{\A\$6\$[A-Za-z0-9./]{1,16}\$[A-Za-z0-9./]{86}\z});
+        }
+        my $net = $config->{net0} // die;
+        $net =~ s/(\A|,)bridge=[^,]*/$1bridge=$params->{bridge}/ or die;
+        $net =~ s/,tag=[0-9]+//g;
+        $net .= ",tag=$params->{vlan}" if $params->{vlan};
+        my %update = (cores => $params->{cores}, memory => $params->{memory}, onboot => $params->{onboot},
+            net0 => $net, ipconfig0 => $params->{ipconfig0}, ciuser => $params->{ciuser}, digest => $config->{digest});
+        my @delete;
+        foreach my $name (qw(nameserver sshkeys cipassword)) {
+            if (defined($params->{$name}) && length($params->{$name})) {
+                $update{$name} = $params->{$name};
+            } elsif (exists $config->{$name}) {
+                push @delete, $name;
+            }
+        }
+        $update{delete} = join(',', @delete) if @delete;
+        handle('PUT', "$prefix/qemu/$vmid/config", \%update);
+        return 1;
+    }
+    if ($action eq 'prepare_template') {
+        # A prepared Windows machine, stopped after Sysprep: its discs go, a
+        # cloud-init drive takes their place, and it boots from its disk.
+        die unless keys_are($params, qw(vmid digest remove cloudinit storage disk)) && $vmid =~ $vmid_re
+            && $params->{digest} =~ /\A[a-f0-9]{40}\z/ && ref($params->{remove}) eq 'ARRAY'
+            && !grep({ !defined($_) || ref($_) || $_ !~ /\A$disk_key\z/ } @{ $params->{remove} })
+            && $params->{cloudinit} =~ /\A(?:ide[0-3]|sata5)\z/ && $params->{storage} =~ /\A$storage_id\z/
+            && $params->{disk} =~ /\A$disk_key\z/;
+        require PVE::QemuConfig;
+        return PVE::QemuConfig->lock_config($vmid, sub {
+            my $config = prepared_config($vmid);
+            die unless ($config->{digest} // '') eq $params->{digest};
+            die unless (handle('GET', "$prefix/qemu/$vmid/status/current", {})->{status} // '') eq 'stopped';
+            die if grep { ($config->{$_} // '') !~ /media=cdrom/ } @{ $params->{remove} };
+            die unless ($config->{$params->{disk}} // '') =~ /\A\Q$params->{storage}\E:/
+                && $config->{$params->{disk}} !~ /media=cdrom/;
+            my @delete = grep { $_ ne $params->{cloudinit} } @{ $params->{remove} };
+            # A Cloud-Init drive already in that slot stays as it is.
+            my $present = ($config->{$params->{cloudinit}} // '') =~ /(?:^|[:\/])(?:vm|base)-[0-9]+-cloudinit/;
+            handle('PUT', "$prefix/qemu/$vmid/config", { (@delete ? (delete => join(',', @delete)) : ()),
+                ($present ? () : ($params->{cloudinit} => "$params->{storage}:cloudinit")),
+                boot => "order=$params->{disk}", digest => $config->{digest} });
+            return 1;
+        });
+    }
+    if ($action eq 'template_prepared') {
+        die unless keys_are($params, qw(vmid)) && $vmid =~ $vmid_re;
+        my $config = prepared_config($vmid);
+        die unless grep { ($config->{$_} // '') =~ /cloudinit/ && $_ =~ /\A$disk_key\z/ } keys %$config;
+        return handle('POST', "$prefix/qemu/$vmid/template", {});
+    }
+    if ($action eq 'remove_tools_iso') {
+        # The disc ProxMenux built to prepare this machine, once no machine uses it.
+        die unless keys_are($params, qw(vmid volume)) && $vmid =~ $vmid_re
+            && $params->{volume} eq "local:iso/proxmenux-windows-template-$vmid.iso";
+        require PVE::QemuConfig;
+        my $config = PVE::QemuConfig->load_config($vmid);
+        die if grep { ($config->{$_} // '') =~ /\Q$params->{volume}\E/ } keys %$config;
+        return handle('DELETE', "$prefix/storage/local/content/$params->{volume}", {});
+    }
+    if ($action eq 'untag_prepared') {
+        die unless keys_are($params, qw(vmid)) && $vmid =~ $vmid_re;
+        require PVE::QemuConfig;
+        return PVE::QemuConfig->lock_config($vmid, sub {
+            my $config = PVE::QemuConfig->load_config($vmid);
+            die unless PVE::QemuConfig->is_template($config);
+            my @tags = grep { $_ ne $prepared_tag } tags_of($config);
+            handle('PUT', "$prefix/qemu/$vmid/config", { (@tags ? (tags => join(';', @tags)) : (delete => 'tags')),
+                digest => $config->{digest} });
+            return 1;
+        });
     }
     if ($action eq 'template' || $action eq 'start') {
         die unless keys_are($params, qw(vmid description)) && $vmid =~ $vmid_re && $params->{description} =~ $marker;

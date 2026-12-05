@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Skapa VM från molnavbildning</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>."
+                "<strong>Skapa VM</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>. I första steget väljs <strong>Molnavbildning (Linux)</strong> eller <strong>Mall (Linux eller Windows)</strong>."
               ],
               [
                 "Fliken Menux i Monitor",
@@ -404,6 +404,7 @@
         {
           "next": {
             "items": [
+              { "href": "/docs/create-vm/vm-from-template", "label": "VM från mall", "tail": "virtuella maskiner klonade från en mall, var och en med eget namn, egen användare, eget lösenord eller egna SSH-nycklar och eget nätverk." },
               { "href": "/docs/create-vm/system-linux", "label": "Linux-system", "tail": "virtuella Linux-maskiner installerade från en officiell eller lokal ISO." },
               { "href": "/docs/create-vm/lxc", "label": "Skapa LXC från mall", "tail": "oprivilegierade Linux-containrar från en officiell Proxmox-mall." },
               { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Fliken VM och LXC", "tail": "fliken i Monitor där maskinen listas och hanteras." },

@@ -386,7 +386,7 @@ print(json.dumps(request))' "$WORK_DIR/plan.json")
     msg_ok "$(phase_text "$phase" | sed 's/\.\.\.$//')"
     if [[ "$MODE" == "template" ]]; then
       msg_ok "$(translate "Template created:") $VMID ($HN)"
-      msg_info2 "$(translate "Clone it to create virtual machines:") qm clone $VMID <ID> --name <name>"
+      msg_info2 "$(translate "Create VMs from it, each with its own name, user and network: Create VM > Linux > Create VM from template.")"
     else
       msg_ok "$(translate "Virtual machine created:") $VMID ($HN)"
       msg_info2 "$(translate "Sign in:") ssh ${CI_USER}@<IP>  ·  $(translate "or the console of the virtual machine in Proxmox")"

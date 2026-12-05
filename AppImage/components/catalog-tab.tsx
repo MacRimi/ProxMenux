@@ -55,7 +55,7 @@ interface CatalogItem {
   third_party?: Maintainer | null
   // Opened at once instead of its sheet: in the terminal, or with the LXC
   // wizard of VMs & LXCs.
-  opens?: "terminal" | "plain-lxc" | "cloud-vm" | ""
+  opens?: "terminal" | "plain-lxc" | "cloud-vm" | "cloud-vm-template" | ""
   // A symbol of the Catalog that says what a tool of the menu is.
   symbol?: string
   // The first screenshot of an application, for the featured banner.
@@ -973,7 +973,7 @@ export function CatalogTab() {
   const [open, setOpen] = useState<CatalogItem | null>(null)
   const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
-  const [vmWizard, setVmWizard] = useState(false)
+  const [vmWizard, setVmWizard] = useState<"image" | "template" | null>(null)
   const { capabilities } = useAccess()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [showSettings, setShowSettings] = useState(false)
@@ -984,7 +984,8 @@ export function CatalogTab() {
   // its sheet still describes it.
   function openItem(item: CatalogItem) {
     if (item.opens === "plain-lxc" && capabilities.admin) setLxcWizard(true)
-    else if (item.opens === "cloud-vm" && capabilities.admin) setVmWizard(true)
+    else if (item.opens === "cloud-vm" && capabilities.admin) setVmWizard("image")
+    else if (item.opens === "cloud-vm-template" && capabilities.admin) setVmWizard("template")
     else if (item.opens === "terminal" && capabilities.execute) setRun({ item, advanced: false })
     else setOpen(item)
   }
@@ -1256,7 +1257,7 @@ export function CatalogTab() {
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
 
       {lxcWizard && <PlainLxcCreate open onOpenChange={setLxcWizard} onCreated={() => {}} />}
-      {vmWizard && <CloudVmCreate open onOpenChange={setVmWizard} />}
+      {vmWizard && <CloudVmCreate open source={vmWizard} onOpenChange={next => { if (!next) setVmWizard(null) }} />}
 
       {run && (
         <ScriptTerminalModal

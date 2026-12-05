@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Create VM from cloud image</strong>, in the header of the <strong>Virtual Machines & Containers</strong> card of the <vmsLxcsLink>VMs & LXCs</vmsLxcsLink> tab."
+                "<strong>Create VM</strong>, in the header of the <strong>Virtual Machines & Containers</strong> card of the <vmsLxcsLink>VMs & LXCs</vmsLxcsLink> tab. Its first step chooses between <strong>Cloud image (Linux)</strong> and <strong>Template (Linux or Windows)</strong>."
               ],
               [
                 "Menux tab of the Monitor",
@@ -404,6 +404,7 @@
         {
           "next": {
             "items": [
+              { "href": "/docs/create-vm/vm-from-template", "label": "VM from template", "tail": "virtual machines cloned from a template, each with its own name, user, password or SSH keys and network." },
               { "href": "/docs/create-vm/system-linux", "label": "System Linux", "tail": "Linux virtual machines installed from an official or local ISO." },
               { "href": "/docs/create-vm/lxc", "label": "Create LXC from template", "tail": "unprivileged Linux containers from an official Proxmox template." },
               { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "VMs & LXCs", "tail": "the tab of the Monitor where the machine is listed and managed." },

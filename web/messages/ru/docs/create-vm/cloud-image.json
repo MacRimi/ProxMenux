@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Создать VM из облачного образа</strong> в заголовке карточки <strong>Виртуальные машины и контейнеры</strong> на вкладке <vmsLxcsLink>Виртуальные машины и контейнеры LXC</vmsLxcsLink>."
+                "<strong>Создать VM</strong> в заголовке карточки <strong>Виртуальные машины и контейнеры</strong> на вкладке <vmsLxcsLink>Виртуальные машины и контейнеры LXC</vmsLxcsLink>. На первом шаге выбирается <strong>Облачный образ (Linux)</strong> или <strong>Шаблон (Linux или Windows)</strong>."
               ],
               [
                 "Вкладка «Menux» в Monitor",
@@ -404,6 +404,7 @@
         {
           "next": {
             "items": [
+              { "href": "/docs/create-vm/vm-from-template", "label": "ВМ из шаблона", "tail": "виртуальные машины, клонированные из шаблона, каждая со своим именем, пользователем, паролем или ключами SSH и сетью." },
               { "href": "/docs/create-vm/system-linux", "label": "Системы Linux", "tail": "виртуальные машины Linux, устанавливаемые из официального или локального ISO." },
               { "href": "/docs/create-vm/lxc", "label": "Создать LXC из шаблона", "tail": "непривилегированные контейнеры Linux из официального шаблона Proxmox." },
               { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Вкладка «Виртуальные машины и контейнеры LXC»", "tail": "вкладка Monitor, где машина отображается в списке и управляется." },

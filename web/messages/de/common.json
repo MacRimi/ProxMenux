@@ -133,6 +133,7 @@
       "createVmSystemWindows": "Windows-Systeme",
       "createVmSystemLinux": "Linux-Systeme",
       "createVmCloudImage": "VM aus Cloud-Image",
+      "createVmFromTemplate": "VM aus Vorlage",
       "createVmLxc": "LXC aus einer Vorlage erstellen",
       "diskManager": "Datenträgerverwaltung",
       "diskManagerOverview": "Übersicht",

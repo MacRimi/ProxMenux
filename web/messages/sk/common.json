@@ -133,6 +133,7 @@
       "createVmSystemWindows": "Systém Windows",
       "createVmSystemLinux": "Systém Linux",
       "createVmCloudImage": "VM z cloudového obrazu",
+      "createVmFromTemplate": "VM zo šablóny",
       "createVmLxc": "Vytvoriť LXC zo šablóny",
       "diskManager": "Správca diskov",
       "diskManagerOverview": "Prehľad",

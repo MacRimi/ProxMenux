@@ -23,6 +23,7 @@ import fcntl
 import hashlib
 import html
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -52,9 +53,15 @@ SNIPPET = ("#cloud-config\n# Written by ProxMenux: installs the QEMU guest agent
            + AGENT_CONFIG)
 MAX_BODY = 65536
 PENDING = ('running', 'unknown')
-PHASE_SECONDS = {'download': 3600, 'create': 1800, 'resize': 600, 'template': 600, 'start': 600, 'remove': 120}
+PHASE_SECONDS = {'download': 3600, 'create': 1800, 'resize': 600, 'template': 600, 'start': 600, 'remove': 120,
+                 'clone': 3600}
 TASK_KINDS = {'download': 'download', 'create': 'qmcreate', 'resize': 'resize', 'template': 'qmtemplate',
-              'start': 'qmstart'}
+              'start': 'qmstart', 'clone': 'qmclone'}
+# A Windows virtual machine being prepared as a template carries this tag
+# until it becomes one.
+PREPARED_TAG = 'cloudbase-init'
+DISK_KEY = r'(?:scsi(?:[0-9]|[12][0-9]|30)|virtio(?:[0-9]|1[0-5])|sata[0-5]|ide[0-3])'
+WINDOWS_USER = r'[A-Za-z0-9][A-Za-z0-9._-]{0,19}'
 LOG_PAGE = 50
 
 NODE = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
@@ -129,20 +136,7 @@ def host_arch():
     return {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(platform.machine(), platform.machine())
 
 
-def normalize(spec, arch):
-    fields(spec, 'node vmid image mode name cores memory_mib disk_gib cpu storage bridge vlan network user '
-                 'access ssh_keys agent start onboot add_content', field='spec')
-    images = {image['id']: image for image in cloud_images.images() if arch in image['arch']}
-    image = text(spec['image'], r'[a-z0-9][a-z0-9.-]{0,40}', 'spec.image', 41)
-    if image not in images:
-        raise CloudError('image_unavailable', 'spec.image')
-    mode = text(spec['mode'], r'vm|template', 'spec.mode')
-    cpu = spec['cpu']
-    if cpu not in CPUS or (arch != 'amd64' and cpu) or (arch == 'amd64' and not cpu):
-        raise CloudError('invalid_field', 'spec.cpu')
-    if images[image].get('cpu') == 'x86-64-v3' and cpu == 'x86-64-v2-AES':
-        raise CloudError('cpu_too_old_for_image', 'spec.cpu')
-    network = spec['network']
+def checked_network(network):
     if type(network) is dict and network.get('mode') == 'static':
         fields(network, 'mode cidr gateway', 'nameservers', field='spec.network')
         text(network['cidr'], IPV4 + r'/(?:[0-9]|[12][0-9]|3[0-2])', 'spec.network.cidr', 18)
@@ -156,12 +150,33 @@ def normalize(spec, arch):
         fields(network, 'mode', field='spec.network')
         if network['mode'] != 'dhcp':
             raise CloudError('invalid_field', 'spec.network')
+    return network
+
+
+def checked_access(spec):
     access = text(spec['access'], r'ssh_key|password|both', 'spec.access')
     keys = spec['ssh_keys']
     if type(keys) is not list or len(keys) > 10 or (access != 'password') != bool(keys):
         raise CloudError('invalid_field', 'spec.ssh_keys')
     for key in keys:
         text(key, SSH_KEY, 'spec.ssh_keys', 16384)
+    return access, keys
+
+
+def normalize(spec, arch):
+    fields(spec, 'node vmid image mode name cores memory_mib disk_gib cpu storage bridge vlan network user '
+                 'access ssh_keys agent start onboot add_content', field='spec')
+    images = {image['id']: image for image in cloud_images.images() if arch in image['arch']}
+    image = text(spec['image'], r'[a-z0-9][a-z0-9.-]{0,40}', 'spec.image', 41)
+    if image not in images:
+        raise CloudError('image_unavailable', 'spec.image')
+    mode = text(spec['mode'], r'vm|template', 'spec.mode')
+    cpu = spec['cpu']
+    if cpu not in CPUS or (arch != 'amd64' and cpu) or (arch == 'amd64' and not cpu):
+        raise CloudError('invalid_field', 'spec.cpu')
+    if images[image].get('cpu') == 'x86-64-v3' and cpu == 'x86-64-v2-AES':
+        raise CloudError('cpu_too_old_for_image', 'spec.cpu')
+    network, access, keys = checked_network(spec['network']), *checked_access(spec)
     add = spec['add_content']
     if type(add) is not list or len(set(add)) != len(add) or not set(add) <= {'import', 'snippets'}:
         raise CloudError('invalid_field', 'spec.add_content')
@@ -400,6 +415,223 @@ def create_params(plan, request_id, import_volume, password_hash):
 
 
 # ==========================================================
+# Templates and clones
+# ==========================================================
+def config_number(value, default):
+    try:
+        return int(str(value))
+    except ValueError:
+        return default
+
+
+def size_gib(value):
+    """The size of a disk line ("...,size=16G"), in whole GiB rounded up."""
+    found = re.search(r'(?:^|,)size=([0-9]+(?:\.[0-9]+)?)([KMGT]?)(?:,|$)', value)
+    if not found:
+        return 0
+    factor = {'': 1 / 1024 ** 3, 'K': 1 / 1024 ** 2, 'M': 1 / 1024, 'G': 1, 'T': 1024}[found.group(2)]
+    return math.ceil(float(found.group(1)) * factor)
+
+
+def cdrom(value):
+    return type(value) is str and 'media=cdrom' in value
+
+
+def cloudinit_drive(config):
+    return next((key for key, value in sorted(config.items()) if re.fullmatch(DISK_KEY, key)
+                 and cdrom(value) and re.search(r'(?:^|[:/])(?:vm|base)-[0-9]+-cloudinit', value)), None)
+
+
+def boot_disk(config):
+    """The disk the machine boots from: the first disk of its boot order, or
+    its first disk when the order names none."""
+    disks = [key for key, value in config.items() if re.fullmatch(DISK_KEY, key) and type(value) is str
+             and not cdrom(value)]
+    order = re.search(r'order=([^,]+)', str(config.get('boot', '')))
+    for key in (order.group(1).split(';') if order else []):
+        if key in disks:
+            return key
+    rank = ('scsi', 'virtio', 'sata', 'ide')
+    disks.sort(key=lambda key: (rank.index(re.sub(r'[0-9]+', '', key)), int(re.sub(r'[^0-9]', '', key))))
+    return disks[0] if disks else None
+
+
+def config_tags(value):
+    return [tag for tag in re.split(r'[;, ]+', str(value or '')) if tag]
+
+
+def vm_config(api, node, vmid):
+    config = api.read(f'/nodes/{node}/qemu/{vmid}/config')
+    if type(config) is not dict:
+        raise CloudError('pve_output_invalid')
+    return config
+
+
+def node_guests(api, node):
+    return [row for row in rows(api.read('/cluster/resources', type='vm'))
+            if row.get('node') == node and row.get('type') == 'qemu' and type(row.get('vmid')) is int]
+
+
+def templates(api, node):
+    """The templates of this node with a cloud-init drive: a clone of one of
+    them takes its user, password, keys and network from Proxmox."""
+    found = []
+    for row in node_guests(api, node):
+        if not row.get('template'):
+            continue
+        config = vm_config(api, node, row['vmid'])
+        disk = boot_disk(config)
+        if not disk or not cloudinit_drive(config):
+            continue
+        net = str(config.get('net0', ''))
+        bridge, vlan = re.search(r'(?:^|,)bridge=([^,]+)', net), re.search(r'(?:^|,)tag=([0-9]+)', net)
+        found.append({'vmid': row['vmid'], 'name': str(config.get('name') or f"VM{row['vmid']}"),
+                      'os': 'windows' if str(config.get('ostype', '')).startswith('win') else 'linux',
+                      'user': str(config.get('ciuser', '')), 'disk': disk, 'disk_gib': size_gib(str(config[disk])),
+                      'storage': str(config[disk]).split(':', 1)[0],
+                      'cores': config_number(config.get('cores'), 1),
+                      'memory_mib': config_number(config.get('memory'), 512),
+                      'bridge': bridge.group(1) if bridge else None, 'vlan': int(vlan.group(1)) if vlan else None})
+    return sorted(found, key=lambda item: item['vmid'])
+
+
+def prepared(api, node):
+    """Windows machines prepared as templates with Cloudbase-Init that are not
+    templates yet; they carry the tag until they become one."""
+    return sorted(({'vmid': row['vmid'], 'name': str(row.get('name') or ''), 'status': str(row.get('status') or '')}
+                   for row in node_guests(api, node)
+                   if not row.get('template') and PREPARED_TAG in config_tags(row.get('tags'))),
+                  key=lambda item: item['vmid'])
+
+
+def ipconfig(network):
+    return ('ip=dhcp' if network['mode'] == 'dhcp'
+            else f"ip={network['cidr']},gw={network['gateway']}")
+
+
+def normalize_clone(spec):
+    fields(spec, 'node vmid template name cores memory_mib disk_gib storage bridge vlan network user access ssh_keys '
+                 'start onboot', field='spec')
+    network, (access, keys) = checked_network(spec['network']), checked_access(spec)
+    vlan = spec['vlan']
+    if vlan is not None:
+        number(vlan, 1, 4094, 'spec.vlan')
+    return {
+        'node': text(spec['node'], NODE, 'spec.node', 63), 'vmid': number(spec['vmid'], 100, 999999999, 'spec.vmid'),
+        'template': number(spec['template'], 100, 999999999, 'spec.template'),
+        'name': text(spec['name'], HOSTNAME, 'spec.name', 63), 'cores': number(spec['cores'], 1, 512, 'spec.cores'),
+        'memory_mib': number(spec['memory_mib'], 256, 4194304, 'spec.memory_mib'),
+        'disk_gib': number(spec['disk_gib'], 1, 65536, 'spec.disk_gib'),
+        'storage': text(spec['storage'], STORAGE, 'spec.storage', 64),
+        'bridge': text(spec['bridge'], BRIDGE_NAME, 'spec.bridge', 15), 'vlan': vlan, 'network': network,
+        'user': text(spec['user'], r'[A-Za-z0-9_][A-Za-z0-9._-]{0,31}', 'spec.user', 32), 'access': access,
+        'ssh_keys': keys, 'start': boolean(spec['start'], 'spec.start'),
+        'onboot': boolean(spec['onboot'], 'spec.onboot'),
+    }
+
+
+def checked_clone_plan(api, spec):
+    node = local_node(api)
+    if spec['node'] != node:
+        raise CloudError('node_not_local', 'spec.node')
+    context = inventory(api, node)
+    if spec['vmid'] in context['guests']:
+        raise CloudError('vmid_in_use', 'spec.vmid')
+    template = next((item for item in templates(api, node) if item['vmid'] == spec['template']), None)
+    if template is None:
+        raise CloudError('template_unavailable', 'spec.template')
+    storage = context['storages'].get(spec['storage'])
+    if not storage or not storage['active'] or 'images' not in storage['content']:
+        raise CloudError('storage_unavailable', 'spec.storage')
+    bridge = context['bridges'].get(spec['bridge'])
+    if not bridge:
+        raise CloudError('bridge_unavailable', 'spec.bridge')
+    if spec['vlan'] is not None and not bridge['vlan_supported']:
+        raise CloudError('vlan_unsupported', 'spec.vlan')
+    if template['os'] == 'linux':
+        text(spec['user'], USER, 'spec.user', 32)
+        if spec['user'] == 'root':
+            raise CloudError('invalid_field', 'spec.user')
+    elif spec['user'] != template['user']:
+        # Cloudbase-Init creates the user the template was prepared with.
+        raise CloudError('invalid_field', 'spec.user')
+    if spec['disk_gib'] < template['disk_gib']:
+        raise CloudError('disk_too_small', 'spec.disk_gib')
+    warnings = []
+    if storage['avail'] and storage['avail'] < spec['disk_gib'] * 1024 ** 3:
+        warnings.append('storage_space_low')
+    if template['os'] == 'windows' and spec['access'] != 'ssh_key':
+        warnings.append('password_kept_in_config')
+    return {'kind': 'clone', 'spec': spec, 'warnings': warnings,
+            'template': {key: template[key] for key in ('vmid', 'name', 'os', 'user', 'disk', 'disk_gib')}}
+
+
+def windows_password(password):
+    """Windows refuses a password below its default complexity, and the clone
+    would start without its user: at least 8 characters of 3 kinds."""
+    kinds = sum(bool(re.search(pattern, password)) for pattern in (r'[a-z]', r'[A-Z]', r'[0-9]', r'[^A-Za-z0-9]'))
+    if len(password) < 8 or kinds < 3:
+        raise CloudError('password_too_weak', 'secret.password')
+    return password
+
+
+def clone_steps(plan):
+    spec = plan['spec']
+    return (['clone', 'configure'] + (['resize'] if spec['disk_gib'] > plan['template']['disk_gib'] else [])
+            + (['start'] if spec['start'] else []))
+
+
+def clone_notes(plan):
+    spec, template, esc = plan['spec'], plan['template'], html.escape
+    access = {'ssh_key': 'SSH key', 'password': 'password', 'both': 'SSH key &middot; password'}[spec['access']]
+    tool = 'Cloudbase-Init' if template['os'] == 'windows' else 'Cloud-init'
+    return f"""<div align="center">
+<table style="width: 100%; border-collapse: collapse;"><tr>
+<td style="width: 100px; vertical-align: middle;"><img src="https://raw.githubusercontent.com/MacRimi/ProxMenux/main/images/logo_desc.png" alt="ProxMenux Logo" style="height: 100px;"></td>
+<td style="vertical-align: middle;"><h1 style="margin: 0;">{esc(spec["name"])} VM</h1><p style="margin: 0;">Created with ProxMenux</p></td>
+</tr></table>
+<p>Clone of template {template["vmid"]} &middot; {esc(template["name"])}</p>
+<p>{tool}: user <code>{esc(spec["user"])}</code> &middot; {access}</p>
+</div>"""
+
+
+def normalize_convert(spec):
+    fields(spec, 'node vmid', field='spec')
+    return {'node': text(spec['node'], NODE, 'spec.node', 63), 'vmid': number(spec['vmid'], 100, 999999999, 'spec.vmid')}
+
+
+def checked_convert_plan(api, spec):
+    """A prepared Windows machine, stopped after Sysprep, becomes a template:
+    its installation and driver discs go, a cloud-init drive takes their
+    place on the storage of its disk, and it boots from that disk."""
+    node = local_node(api)
+    if spec['node'] != node:
+        raise CloudError('node_not_local', 'spec.node')
+    machine = next((item for item in prepared(api, node) if item['vmid'] == spec['vmid']), None)
+    if machine is None:
+        raise CloudError('vm_not_prepared', 'spec.vmid')
+    if machine['status'] != 'stopped':
+        raise CloudError('vm_running', 'spec.vmid')
+    config = vm_config(api, node, spec['vmid'])
+    disk = boot_disk(config)
+    if not str(config.get('ostype', '')).startswith('win') or not disk:
+        raise CloudError('vm_not_prepared', 'spec.vmid')
+    # A Cloud-Init drive already there is kept; the other discs go.
+    existing = cloudinit_drive(config)
+    discs = sorted(key for key, value in config.items() if re.fullmatch(DISK_KEY, key) and cdrom(value)
+                   and key != existing)
+    slot = existing or next(key for key in ('ide2', 'ide0', 'ide1', 'ide3', 'sata5')
+                            if key in discs or key not in config)
+    # The disc ProxMenux built for this machine goes with it, also when an
+    # earlier attempt already took it out of the machine.
+    tools = f"local:iso/proxmenux-windows-template-{spec['vmid']}.iso"
+    return {'kind': 'convert', 'spec': spec, 'name': str(config.get('name') or ''), 'disk': disk,
+            'storage': str(config[disk]).split(':', 1)[0], 'remove': discs, 'cloudinit': slot,
+            'user': str(config.get('ciuser', '')), 'digest': str(config.get('digest', '')), 'tools_iso': tools,
+            'warnings': []}
+
+
+# ==========================================================
 # Operations journal
 # ==========================================================
 def private_directory(path):
@@ -470,7 +702,7 @@ def controller(request_id):
         os.close(fd)
 
 
-PRIVATE = ('plan', 'password_hash', 'fingerprint', 'upids', 'import_volume')
+PRIVATE = ('plan', 'password_hash', 'password', 'fingerprint', 'upids', 'import_volume')
 
 
 def reply(operation, **changes):
@@ -622,6 +854,117 @@ def run_phases(api, store, operation, emit=None):
     return reply(operation)
 
 
+def native_phase(api, store, operation, name, action, params):
+    """Runs one native task of an operation and records its UPID and result."""
+    node = operation['node']
+    upid = task_id(api.dispatch(action, node, params), node, TASK_KINDS[name])
+    operation.setdefault('upids', {})[name] = upid
+    store.save(operation)
+    result = wait_task(api, node, upid, PHASE_SECONDS[name])
+    if result is None:
+        raise CloudError(f'{name}_timeout')
+    if result != 'OK' and not re.fullmatch(r'WARNINGS: [0-9]+', result):
+        raise CloudError(f'{name}_failed')
+    if result != 'OK':
+        operation.setdefault('task_warnings', []).append(name)
+
+
+def enter_phase(store, operation, name, emit):
+    operation.update(phase=name, progress=None)
+    store.save(operation)
+    if emit:
+        emit(name)
+
+
+def finish_operation(store, operation, status, reason=None):
+    operation.update(status=status, reason=reason, progress=None, finished_at=time.time())
+    store.save(operation)
+
+
+def run_clone(api, store, operation, emit=None):
+    plan, node, vmid = operation['plan'], operation['node'], operation['vmid']
+    spec, template = plan['spec'], plan['template']
+    marker = 'ProxMenux request ' + operation['request_id']
+    try:
+        enter_phase(store, operation, 'clone', emit)
+        try:
+            native_phase(api, store, operation, 'clone', 'clone', {
+                'template': template['vmid'], 'vmid': vmid, 'name': spec['name'], 'storage': spec['storage'],
+                'description': marker})
+        except CloudError:
+            operation['created'] = vmid in inventory(api, node)['guests']
+            raise
+        operation['created'] = True
+        enter_phase(store, operation, 'configure', emit)
+        settings = {'vmid': vmid, 'description': marker, 'cores': spec['cores'], 'memory': spec['memory_mib'],
+                    'onboot': int(spec['onboot']), 'bridge': spec['bridge'], 'vlan': spec['vlan'] or 0,
+                    'ipconfig0': ipconfig(spec['network']), 'ciuser': spec['user'],
+                    'nameserver': ' '.join(spec['network'].get('nameservers', [])),
+                    'sshkeys': quote('\n'.join(spec['ssh_keys']) + '\n', safe='') if spec['ssh_keys'] else ''}
+        if operation.get('password'):
+            settings['cipassword'] = operation['password']
+        try:
+            api.dispatch('configure', node, settings)
+        except CloudError:
+            raise CloudError('configure_failed') from None
+        operation.pop('password', None)
+        store.save(operation)
+        if 'resize' in operation['steps']:
+            enter_phase(store, operation, 'resize', emit)
+            try:
+                raw = api.dispatch('resize', node, {'vmid': vmid, 'description': marker, 'disk': template['disk'],
+                                                    'size': f"{spec['disk_gib']}G"})
+                if type(raw) is str and raw.startswith('UPID:'):
+                    if wait_task(api, node, raw, PHASE_SECONDS['resize']) not in ('OK', None):
+                        operation.setdefault('task_warnings', []).append('resize')
+            except CloudError:
+                operation.setdefault('task_warnings', []).append('resize')
+        if spec['start']:
+            enter_phase(store, operation, 'start', emit)
+            native_phase(api, store, operation, 'start', 'start', {'vmid': vmid, 'description': marker})
+        finish_operation(store, operation, 'succeeded')
+    except CloudError as error:
+        finish_operation(store, operation, 'partial' if operation.get('created') else 'failed', error.code)
+    finally:
+        # The password reached Proxmox or was never used: it is not kept.
+        operation.pop('password', None)
+        store.save(operation)
+        if operation.get('created'):
+            try:
+                api.dispatch('notes', node, {'vmid': vmid, 'description': marker, 'notes': clone_notes(plan)})
+            except CloudError:
+                pass
+    return reply(operation)
+
+
+def run_convert(api, store, operation, emit=None):
+    plan, node, vmid = operation['plan'], operation['node'], operation['vmid']
+    try:
+        enter_phase(store, operation, 'configure', emit)
+        try:
+            api.dispatch('prepare_template', node, {'vmid': vmid, 'digest': plan['digest'], 'remove': plan['remove'],
+                                                    'cloudinit': plan['cloudinit'], 'storage': plan['storage'],
+                                                    'disk': plan['disk']})
+        except CloudError:
+            raise CloudError('configure_failed') from None
+        operation['created'] = True
+        enter_phase(store, operation, 'template', emit)
+        native_phase(api, store, operation, 'template', 'template_prepared', {'vmid': vmid})
+        try:
+            api.dispatch('untag_prepared', node, {'vmid': vmid})
+        except CloudError:
+            operation.setdefault('task_warnings', []).append('template')
+        if plan['tools_iso']:
+            try:
+                api.dispatch('remove_tools_iso', node, {'vmid': vmid, 'volume': plan['tools_iso']})
+            except CloudError:
+                pass
+        finish_operation(store, operation, 'succeeded')
+    except CloudError as error:
+        finish_operation(store, operation, 'partial' if operation.get('created') else 'failed', error.code)
+    return reply(operation)
+
+
 def runner_active(request_id):
     result = subprocess.run(['/usr/bin/systemctl', 'is-active', '--quiet', f'proxmenux-cloud-vm-{request_id}'],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -659,10 +1002,16 @@ def execute(request, api, store, emit=None):
                 'storages': [s for s in context['storages'].values() if s['active'] and 'images' in s['content']],
                 'import_storage': import_storage(context), 'snippet_storage': snippet_storage(context),
                 'can_add_content': context['local_dir'], 'bridges': context['bridges'],
+                'templates': templates(api, node), 'prepared': prepared(api, node),
                 'operations': [reply(o) for o in store.pending()]}
-    if action == 'plan':
+    if action in ('plan', 'clone_plan', 'convert_plan'):
         fields(request, 'schema_version action spec')
-        plan = checked_plan(api, normalize(request['spec'], arch), arch)
+        if action == 'clone_plan':
+            plan = checked_clone_plan(api, normalize_clone(request['spec']))
+        elif action == 'convert_plan':
+            plan = checked_convert_plan(api, normalize_convert(request['spec']))
+        else:
+            plan = checked_plan(api, normalize(request['spec'], arch), arch)
         return {'plan': plan, 'plan_hash': digest(plan)}
     if action in ('status', 'task_log'):
         fields(request, 'schema_version action request_id', 'phase offset')
@@ -670,9 +1019,11 @@ def execute(request, api, store, emit=None):
         if operation is None:
             raise CloudError('request_not_found')
         if action == 'task_log':
-            phase = text(request.get('phase', ''), r'download|create|template|start', 'phase')
+            phase = text(request.get('phase', ''), r'download|create|clone|template|start', 'phase')
             return task_log(api, operation, phase, number(request.get('offset', 0), 0, 1000000, 'offset'))
         return observe(api, store, operation)
+    if action in ('clone', 'convert'):
+        return admit_template_operation(request, api, store, action, emit)
     if action != 'create':
         raise CloudError('invalid_action')
 
@@ -722,6 +1073,69 @@ def execute(request, api, store, emit=None):
     return reply(operation)
 
 
+def admit_template_operation(request, api, store, action, emit=None):
+    """A clone of a template, or a prepared Windows machine made a template:
+    the confirmed plan is checked again against Proxmox and recorded before
+    anything changes, as a creation from an image is."""
+    fields(request, 'schema_version action request_id plan plan_hash accepted_warnings confirmed', 'secret detach')
+    if request['confirmed'] is not True:
+        raise CloudError('confirmation_required')
+    request_id = text(request['request_id'], REQUEST_ID, 'request_id', 32)
+    previous = store.get(request_id)
+    if previous is not None:
+        if previous.get('fingerprint') != request['plan_hash']:
+            raise CloudError('request_conflict')
+        return observe(api, store, previous)
+    plan = request['plan']
+    if type(plan) is not dict or plan.get('kind') != action:
+        raise CloudError('invalid_field', 'plan')
+    if digest(plan) != request['plan_hash']:
+        raise CloudError('plan_changed')
+    if request['accepted_warnings'] != plan.get('warnings'):
+        raise CloudError('warnings_unaccepted')
+    if action == 'clone':
+        fields(plan, 'kind spec warnings template', field='plan')
+        fresh = checked_clone_plan(api, normalize_clone(plan['spec']))
+    else:
+        fields(plan, 'kind spec name disk storage remove cloudinit user digest tools_iso warnings', field='plan')
+        fresh = checked_convert_plan(api, normalize_convert(plan['spec']))
+    if digest(fresh) != request['plan_hash']:
+        raise CloudError('plan_changed')
+    spec, password = fresh['spec'], None
+    if action == 'clone' and spec['access'] in ('password', 'both'):
+        secret = request.get('secret')
+        fields(secret, 'password', field='secret')
+        password = text(secret['password'], r'[^\x00-\x1f\x7f]{5,256}', 'secret.password', 256)
+        # Cloudbase-Init needs the password itself; cloud-init takes its hash.
+        password = windows_password(password) if fresh['template']['os'] == 'windows' else hashed_password(password)
+    elif 'secret' in request:
+        raise CloudError('invalid_field', 'secret')
+    detach = request.get('detach', False) is True
+    operation = {'request_id': request_id, 'action': action, 'node': spec['node'], 'vmid': spec['vmid'],
+                 'name': spec['name'] if action == 'clone' else fresh['name'],
+                 'mode': 'vm' if action == 'clone' else 'template',
+                 'image': fresh['template']['name'] if action == 'clone' else fresh['name'], 'status': 'running',
+                 'phase': 'queued', 'steps': clone_steps(fresh) if action == 'clone' else ['configure', 'template'],
+                 'progress': None, 'created': False, 'detached': detach, 'admitted_at': time.time(),
+                 'fingerprint': request['plan_hash'], 'plan': fresh, 'upids': {}}
+    if password:
+        operation['password'] = password
+    if not store.admit(operation):
+        raise CloudError('target_operation_pending', 'spec.vmid')
+    runner = run_clone if action == 'clone' else run_convert
+    if not detach:
+        with controller(request_id):
+            return runner(api, store, operation, emit)
+    started = subprocess.run(['/usr/bin/systemd-run', '--quiet', '--collect', f'--unit=proxmenux-cloud-vm-{request_id}',
+                              '--property=KillMode=process', '/usr/bin/python3', '-I', '-B', str(ENGINE),
+                              '--run', request_id], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+    if started.returncode:
+        operation.pop('password', None)
+        operation.update(status='failed', reason='runner_not_started')
+        store.save(operation)
+    return reply(operation)
+
+
 def run_admitted(request_id):
     """The detached runner of an admitted operation: it runs once, under
     the operation's lock, and only an operation that has not started."""
@@ -731,7 +1145,8 @@ def run_admitted(request_id):
         operation = store.get(request_id)
         if operation is None or operation['status'] != 'running' or operation['phase'] != 'queued':
             raise CloudError('request_not_runnable')
-        return run_phases(api, store, operation)
+        runner = {'clone': run_clone, 'convert': run_convert}.get(operation.get('action'), run_phases)
+        return runner(api, store, operation)
 
 
 def main():

@@ -13,8 +13,9 @@ import { Progress } from "./ui/progress"
 import { Textarea } from "./ui/textarea"
 
 // A virtual machine, or a template, from the official cloud image of a Linux
-// distribution. The installed engine (scripts/vm/cloud_vm.py) checks the plan,
-// pins it to the image's published checksum and runs it as native tasks.
+// distribution, or a clone of a template with a Cloud-Init drive. The
+// installed engine (scripts/vm/cloud_vm.py) checks the plan, pins it to the
+// image's published checksum and runs it as native tasks.
 const API = "/api/cloud-vm/v1"
 const RECEIPT = "proxmenux.cloudVm.operation.v1"
 const HEADER = "X-ProxMenux-Cloud-VM-Receipt"
@@ -30,20 +31,26 @@ const switchClass = "data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-
 const finalStates = new Set(["succeeded", "failed", "partial", "not_submitted"])
 const rejected = new Set(["confirmation_required", "plan_changed", "warnings_unaccepted", "invalid_field",
   "bridge_unavailable", "cpu_too_old_for_image", "image_unavailable", "import_storage_unavailable",
-  "node_not_local", "request_conflict", "storage_unavailable", "target_operation_pending", "vlan_unsupported", "vmid_in_use"])
+  "node_not_local", "request_conflict", "storage_unavailable", "target_operation_pending", "vlan_unsupported", "vmid_in_use",
+  "template_unavailable", "disk_too_small", "password_too_weak", "vm_running", "vm_not_prepared"])
 const knownErrors = new Set([...rejected, "password_mismatch", "invalid_ssh_key", "receipt_invalid", "storage_unavailable_browser"])
 
 type Access = "password" | "ssh_key" | "both"
+type Source = "image" | "template"
 type Image = { id: string; name: string; user: string; cpu: string; icon: string }
+type Template = { vmid: number; name: string; os: "linux" | "windows"; user: string; disk_gib: number; cores: number
+  memory_mib: number; bridge: string | null; vlan: number | null; storage: string }
+type Prepared = { vmid: number; name: string; status: string }
 type Context = {
   node: string; architecture: string; next_vmid: number
   defaults: { cores: number; memory_mib: number; disk_gib: number; bridge: string }
   images: Image[]; storages: { id: string; type: string; avail: number }[]
   import_storage: string | null; snippet_storage: string | null; can_add_content: boolean
   bridges: Record<string, { vlan_supported: boolean }>
+  templates: Template[]; prepared: Prepared[]
 }
 type Draft = {
-  vmid: string; image: string; mode: "vm" | "template"; name: string; start: boolean; onboot: boolean; agent: boolean
+  vmid: string; image: string; template: string; mode: "vm" | "template"; name: string; start: boolean; onboot: boolean; agent: boolean
   user: string; access: Access; keys: string
   storage: string; disk: string; cores: string; ram: string; cpu: string
   bridge: string; vlan: string; staticIp: boolean; cidr: string; gateway: string; dns: string
@@ -53,6 +60,7 @@ type Summary = {
   user: string; access: Access; ssh_keys: number; storage: string; disk_gib: number; cores: number; memory_mib: number
   cpu: string; bridge: string; vlan: number | null; network: { mode: string; cidr?: string; gateway?: string; nameservers?: string[] }
   start: boolean; onboot: boolean; agent_installed: boolean; added_content: string[]; import_storage: string
+  template_name?: string; template_os?: "linux" | "windows"; template_disk_gib?: number
 }
 type Plan = { check: string; receipt: string; summary: Summary; warnings: string[] }
 type Receipt = { ticket: string; title?: string; detail?: string }
@@ -97,12 +105,48 @@ function forImage(draft: Draft, context: Context, id: string): Draft {
 function initialDraft(context: Context): Draft {
   const d = context.defaults
   return {
-    vmid: String(context.next_vmid), image: "", mode: "vm", name: "", start: true, onboot: false, agent: true,
+    vmid: String(context.next_vmid), image: "", template: "", mode: "vm", name: "", start: true, onboot: false, agent: true,
     user: "", access: "ssh_key", keys: "",
     storage: context.storages[0]?.id ?? "", disk: String(d.disk_gib), cores: String(d.cores), ram: String(d.memory_mib),
     cpu: context.architecture === "amd64" ? "x86-64-v2-AES" : "",
     bridge: context.bridges[d.bridge] ? d.bridge : Object.keys(context.bridges)[0] ?? "", vlan: "",
     staticIp: false, cidr: "", gateway: "", dns: "",
+  }
+}
+
+function forTemplate(draft: Draft, context: Context, vmid: string): Draft {
+  const template = context.templates.find(item => String(item.vmid) === vmid)
+  if (!template) return draft
+  const base = template.name.replace(/^tpl-/, "").slice(0, 60)
+  const storage = context.storages.some(item => item.id === template.storage) ? template.storage : draft.storage
+  const bridge = template.bridge && context.bridges[template.bridge] ? template.bridge : draft.bridge
+  return { ...draft, template: vmid, name: `${base}-1`, user: template.user, cores: String(template.cores),
+    ram: String(template.memory_mib), disk: String(template.disk_gib), storage, bridge,
+    vlan: template.vlan ? String(template.vlan) : "", access: template.os === "windows" ? "password" : draft.access }
+}
+
+// Windows refuses a password below its default complexity, and the clone
+// would start without its user: 8 characters of three kinds at least.
+function windowsPassword(value: string) {
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(pattern => pattern.test(value)).length
+  return value.length >= 8 && kinds >= 3
+}
+
+function networkFor(draft: Draft) {
+  const servers = draft.dns.split(/[\s,]+/).map(value => value.trim()).filter(Boolean)
+  return draft.staticIp
+    ? { mode: "static", cidr: draft.cidr.trim(), gateway: draft.gateway.trim(), ...(servers.length && { nameservers: servers }) }
+    : { mode: "dhcp" }
+}
+
+function cloneSpecFor(context: Context, draft: Draft) {
+  return {
+    node: context.node, vmid: Number(draft.vmid), template: Number(draft.template), name: draft.name.trim(),
+    cores: Number(draft.cores), memory_mib: Number(draft.ram), disk_gib: Number(draft.disk), storage: draft.storage,
+    bridge: draft.bridge, vlan: draft.vlan ? Number(draft.vlan) : null, network: networkFor(draft),
+    user: draft.user.trim(), access: draft.access,
+    ssh_keys: draft.access === "password" ? [] : draft.keys.split(/\r?\n/).map(key => key.trim()).filter(Boolean),
+    start: draft.start, onboot: draft.onboot,
   }
 }
 
@@ -215,7 +259,8 @@ function OperationProgress({ receipt, operation, t }: { receipt: Receipt; operat
     {steps.map(({ phase, state }) => {
       const time = times.current[phase]
       const elapsed = time?.from !== undefined ? clock((time.to ?? now) - time.from) : ""
-      const logged = phase !== "submit" && state !== "pending"
+      // Settings and disk growth are not Proxmox tasks: they have no task log.
+      const logged = !["submit", "configure", "resize"].includes(phase) && state !== "pending"
       const shown = open[phase] ?? state === "failed"
       return <li key={phase} className="rounded-md px-2 py-1.5">
         <div className="flex items-center gap-3">
@@ -249,13 +294,18 @@ function OperationProgress({ receipt, operation, t }: { receipt: Receipt; operat
 }
 
 // Opened by its own button, or by a caller that holds `open` (the Catalog tab).
-export function CloudVmCreate({ open: held, onOpenChange, onCreated }: {
-  open?: boolean; onOpenChange?: (open: boolean) => void; onCreated?: () => void
+// One button for every virtual machine ProxMenux creates; the wizard asks
+// whether it comes from a cloud image or from a template. A caller such as the
+// Catalog can open it with the origin already chosen.
+export function CloudVmCreate({ open: held, onOpenChange, onCreated, source: initial = "image" }: {
+  open?: boolean; onOpenChange?: (open: boolean) => void; onCreated?: () => void; source?: Source
 }) {
   const t = useT()
   const [own, setOwn] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [source, setSource] = useState<Source>(initial)
   const open = held ?? own
+  useEffect(() => { if (open) setSource(initial) }, [open, initial])
   function changeOpen(next: boolean) {
     if (held === undefined) setOwn(next)
     onOpenChange?.(next)
@@ -263,23 +313,26 @@ export function CloudVmCreate({ open: held, onOpenChange, onCreated }: {
   return <Dialog open={open} onOpenChange={changeOpen}>
     {held === undefined && <DialogTrigger asChild>
       <Button className="w-full shrink-0 sm:w-auto" size="sm" variant="secondary">
-        <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("cloudVm.create")}
+        <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("cloudVm.createVm")}
       </Button>
     </DialogTrigger>}
     <DialogContent className={`max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto p-4 sm:p-6 ${editing
       ? "bg-accent [&_input:not([readonly])]:bg-background [&_textarea]:bg-background [&_[role=combobox]]:bg-background" : ""}`}>
       <DialogHeader className="pr-6">
         <DialogTitle className="flex items-center gap-2">
-          <Server className="h-5 w-5 shrink-0 text-blue-500" aria-hidden="true" />{t("cloudVm.create")}
+          <Server className="h-5 w-5 shrink-0 text-blue-500" aria-hidden="true" />
+          {t(source === "template" ? "cloudVm.createFromTemplate" : "cloudVm.create")}
         </DialogTitle>
-        <DialogDescription>{t("cloudVm.description")}</DialogDescription>
+        <DialogDescription>{t(source === "template" ? "cloudVm.templateDescription" : "cloudVm.description")}</DialogDescription>
       </DialogHeader>
-      {open && <CloudVmWizard onEditing={setEditing} onCreated={onCreated} />}
+      {open && <CloudVmWizard source={source} onSource={setSource} onEditing={setEditing} onCreated={onCreated} />}
     </DialogContent>
   </Dialog>
 }
 
-function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean) => void; onCreated?: () => void }) {
+function CloudVmWizard({ source, onSource, onEditing, onCreated }: {
+  source: Source; onSource: (source: Source) => void; onEditing: (editing: boolean) => void; onCreated?: () => void
+}) {
   const translate = useT()
   const t = (key: string) => translate("cloudVm." + key)
   const [context, setContext] = useState<Context | null>(null)
@@ -293,12 +346,15 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [refresh, setRefresh] = useState(0)
+  const [converting, setConverting] = useState<number | null>(null)
   const revision = useRef(0)
   const submitting = useRef(false)
   const notified = useRef(false)
   const lastPlan = useRef<Plan | null>(null)
   if (plan) lastPlan.current = plan
   const state = operation?.status
+  const chosen = source === "template" ? context?.templates.find(item => String(item.vmid) === draft?.template) : undefined
+  const windows = chosen?.os === "windows"
 
   useEffect(() => {
     const controller = new AbortController()
@@ -369,10 +425,14 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
   async function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !context || !draft) return
-    if (step === 0 && !draft.image) return setError("invalid_field")
+    if (step === 0 && !(source === "template" ? draft.template : draft.image)) return setError("invalid_field")
     if (draft.access !== "ssh_key" && (step === 1 || step === 4) && (password.length < 5 || password !== confirmation)) {
       setStep(1)
       return setError(password.length < 5 ? "invalid_field" : "password_mismatch")
+    }
+    if (draft.access !== "ssh_key" && (step === 1 || step === 4) && windows && !windowsPassword(password)) {
+      setStep(1)
+      return setError("password_too_weak")
     }
     if (step === 1 && draft.access !== "password" && (/PRIVATE KEY/.test(draft.keys) || !draft.keys.trim())) {
       return setError("invalid_ssh_key")
@@ -391,7 +451,9 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
     const current = revision.current
     setBusy(true)
     try {
-      const result = await fetchApi<Plan>(API + "/plan", { method: "POST", body: JSON.stringify({ spec: specFor(context, draft) }) })
+      const result = source === "template"
+        ? await fetchApi<Plan>(API + "/template/plan", { method: "POST", body: JSON.stringify({ spec: cloneSpecFor(context, draft) }) })
+        : await fetchApi<Plan>(API + "/plan", { method: "POST", body: JSON.stringify({ spec: specFor(context, draft) }) })
       if (current === revision.current) setPlan(result)
     } catch (error) {
       setError(errorCode(error))
@@ -409,7 +471,8 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
     const pending: Receipt = {
       ticket: plan.receipt,
       title: `${summary.mode === "template" ? t("template") : "VM"} ${summary.vmid} · ${summary.name}`,
-      detail: [summary.image_name, `${summary.storage} · ${summary.disk_gib} GiB`, `${summary.cores} CPU · ${summary.memory_mib} MiB`].join(" · "),
+      detail: [source === "template" ? `${t("template")} ${summary.template_name}` : summary.image_name,
+        `${summary.storage} · ${summary.disk_gib} GiB`, `${summary.cores} CPU · ${summary.memory_mib} MiB`].join(" · "),
     }
     try {
       try {
@@ -419,7 +482,7 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
         return
       }
       setReceipt(pending)
-      setOperation(await fetchApi<Operation>(API + "/create", {
+      setOperation(await fetchApi<Operation>(API + (source === "template" ? "/template/create" : "/create"), {
         method: "POST",
         body: JSON.stringify({ check: plan.check, confirmed: true, accepted_warnings: plan.warnings,
           ...(summary.access !== "ssh_key" && { password }) }),
@@ -450,6 +513,50 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
       setDraft(current => current && { ...current, keys: [current.keys.trim(), key].filter(Boolean).join("\n") })
     } catch {
       setError("invalid_ssh_key")
+    }
+  }
+
+  function chooseSource(next: Source) {
+    if (next === source || !context) return
+    invalidate()
+    setPassword("")
+    setConfirmation("")
+    setDraft(initialDraft(context))
+    setStep(0)
+    onSource(next)
+  }
+
+  // A prepared Windows machine, stopped after Sysprep, becomes a template.
+  async function convert(machine: Prepared) {
+    if (!context || busy || submitting.current) return
+    submitting.current = true
+    setBusy(true)
+    setError("")
+    try {
+      const checked = await fetchApi<{ check: string; receipt: string; warnings: string[] }>(API + "/convert/plan", {
+        method: "POST", body: JSON.stringify({ spec: { node: context.node, vmid: machine.vmid } }) })
+      const pending: Receipt = { ticket: checked.receipt, title: `${t("template")} ${machine.vmid} · ${machine.name}`,
+        detail: t("convertDetail") }
+      try {
+        sessionStorage.setItem(RECEIPT, JSON.stringify(pending))
+      } catch {
+        setError("storage_unavailable_browser")
+        return
+      }
+      setReceipt(pending)
+      setOperation(await fetchApi<Operation>(API + "/convert/run", { method: "POST",
+        body: JSON.stringify({ check: checked.check, confirmed: true, accepted_warnings: checked.warnings }) }))
+    } catch (error) {
+      const code = errorCode(error)
+      if (rejected.has(code)) {
+        sessionStorage.removeItem(RECEIPT)
+        setReceipt(null)
+      }
+      setError(code)
+    } finally {
+      setConverting(null)
+      setBusy(false)
+      submitting.current = false
     }
   }
 
@@ -517,10 +624,14 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
   const summary = shown?.summary
   const yesNo = (value: boolean) => t(value ? "yes" : "no")
   const rows = summary ? [
-    [t("system"), `${summary.node} · ${summary.mode === "template" ? t("template") : "VM"} ${summary.vmid} · ${summary.name}`,
-      `${summary.image_name} · ${summary.image_file}`,
-      summary.mode === "vm" ? `${t("start")} · ${yesNo(summary.start)} / ${t("onboot")} · ${yesNo(summary.onboot)}` : "",
-      `${t("agent")} · ${t(summary.agent_installed ? "agentInstalled" : "agentNotInstalled")}`],
+    source === "template"
+      ? [t("system"), `${summary.node} · VM ${summary.vmid} · ${summary.name}`,
+        `${t("templateSource")} · ${summary.template_name} (${summary.template_os === "windows" ? "Windows" : "Linux"})`,
+        `${t("start")} · ${yesNo(summary.start)} / ${t("onboot")} · ${yesNo(summary.onboot)}`]
+      : [t("system"), `${summary.node} · ${summary.mode === "template" ? t("template") : "VM"} ${summary.vmid} · ${summary.name}`,
+        `${summary.image_name} · ${summary.image_file}`,
+        summary.mode === "vm" ? `${t("start")} · ${yesNo(summary.start)} / ${t("onboot")} · ${yesNo(summary.onboot)}` : "",
+        `${t("agent")} · ${t(summary.agent_installed ? "agentInstalled" : "agentNotInstalled")}`],
     [t("access"), `${t("user")} · ${summary.user}`, t("access_" + summary.access) + (summary.ssh_keys ? ` · ${summary.ssh_keys} ${t("keys")}` : "")],
     [t("resources"), `${summary.storage} · ${summary.disk_gib} GiB`,
       `${t("cores")} · ${summary.cores} / RAM · ${summary.memory_mib} MiB${summary.cpu ? ` / CPU · ${summary.cpu}` : ""}`],
@@ -537,7 +648,43 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
     </ol>
     <form className="space-y-3" onSubmit={next}>
       <fieldset disabled={busy} className="space-y-3">
-        {step === 0 && <>
+        {step === 0 && <div role="radiogroup" aria-label={t("sourceLabel")} className="grid grid-cols-2 gap-2">
+          {(["image", "template"] as const).map(option => <button key={option} type="button" role="radio" aria-checked={source === option}
+            onClick={() => chooseSource(option)}
+            className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${source === option
+              ? "border-blue-500 bg-blue-500/10 font-medium text-blue-600 dark:text-blue-400" : "border-border hover:bg-muted"}`}>
+            {t(option === "image" ? "sourceImage" : "sourceTemplate")}
+          </button>)}
+        </div>}
+        {step === 0 && source === "template" && <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {field("node", <Input readOnly value={context.node} />)}
+            {input("vmid", "vmid", number(100, 999999999))}
+          </div>
+          {context.templates.length
+            ? field("templateSource", <Choice value={draft.template} label={t("templateSource")} placeholder={t("selectTemplate")}
+              onChange={value => { invalidate(); setDraft(current => current && forTemplate(current, context, value)) }}
+              options={context.templates.map(item => ({ value: String(item.vmid),
+                label: `${item.vmid} · ${item.name} · ${item.os === "windows" ? "Windows" : "Linux"}` }))} />, t("templateSourceHelp"))
+            : <p role="note" className="rounded-md border p-2 text-sm text-muted-foreground">{t("noTemplates")}</p>}
+          {input("name", "name", { required: true, maxLength: 63, pattern: "[A-Za-z0-9]([A-Za-z0-9\\-]{0,61}[A-Za-z0-9])?" })}
+          <div className="space-y-2">
+            {check("start", "start")}
+            {check("onboot", "onboot")}
+          </div>
+          {context.prepared.length > 0 && <section className="space-y-2 rounded-md border p-2">
+            <h3 className="text-sm font-semibold">{t("preparedTitle")}</h3>
+            <p className="text-xs text-muted-foreground">{t("preparedHelp")}</p>
+            {context.prepared.map(machine => <div key={machine.vmid} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{machine.vmid} · {machine.name}
+                {machine.status !== "stopped" && <span className="block text-xs text-muted-foreground">{t("preparedRunning")}</span>}</span>
+              {machine.status === "stopped" && (converting === machine.vmid
+                ? <Button type="button" size="sm" className={primary} disabled={busy} onClick={() => void convert(machine)}>{t("confirmConvert")}</Button>
+                : <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setConverting(machine.vmid)}>{t("convert")}</Button>)}
+            </div>)}
+          </section>}
+        </>}
+        {step === 0 && source === "image" && <>
           <div className="grid gap-3 sm:grid-cols-2">
             {field("node", <Input readOnly value={context.node} />)}
             {input("vmid", "vmid", number(100, 999999999))}
@@ -566,12 +713,15 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
           </div>
         </>}
         {step === 1 && <>
-          {input("user", "user", { required: true, maxLength: 32, pattern: "[a-z_][a-z0-9_\\-]{0,31}" })}
+          {windows
+            ? field("user", <Input readOnly value={draft.user} />, t("windowsUserHelp"))
+            : input("user", "user", { required: true, maxLength: 32, pattern: "[a-z_][a-z0-9_\\-]{0,31}" })}
           {field("access", <Choice value={draft.access} label={t("access")} onChange={value => {
             setPassword("")
             setConfirmation("")
             update({ access: value as Access })
           }} options={(["ssh_key", "password", "both"] as const).map(mode => ({ value: mode, label: t("access_" + mode) }))} />)}
+          {windows && draft.access !== "ssh_key" && <p className="text-xs text-muted-foreground">{t("windowsPasswordHelp")}</p>}
           {draft.access !== "ssh_key" && <div className="grid gap-3 sm:grid-cols-2">
             {field("password", <Input type="password" autoComplete="new-password" required minLength={5} maxLength={256}
               value={password} onChange={event => { invalidate(); setPassword(event.target.value) }} />)}
@@ -589,10 +739,10 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
         {step === 2 && <div className="grid gap-3 sm:grid-cols-2">
           {field("storage", <Choice value={draft.storage} onChange={value => update({ storage: value })} label={t("storage")}
             placeholder={t("selectStorage")} options={context.storages.map(storage => ({ value: storage.id, label: `${storage.id} · ${gib(storage.avail)}` }))} />)}
-          {input("disk", "disk", number(4, 65536))}
+          {input("disk", "disk", number(chosen?.disk_gib ?? 4, 65536))}
           {input("cores", "cores", number(1, 512))}
           {input("ram", "ram", number(256, 4194304))}
-          {context.architecture === "amd64" && field("cpu", <Choice value={draft.cpu} label={t("cpu")} onChange={value => update({ cpu: value })}
+          {source === "image" && context.architecture === "amd64" && field("cpu", <Choice value={draft.cpu} label={t("cpu")} onChange={value => update({ cpu: value })}
             options={cpuChoices(image).map(value => ({ value, label: t("cpu_" + value) }))} />)}
         </div>}
         {step === 3 && <>
@@ -618,7 +768,7 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
               </div>
               {values.filter(Boolean).map((value, valueIndex) => <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" key={valueIndex}>{value}</p>)}
             </section>)}
-            {summary.added_content.map(content => <p key={content} role="note"
+            {(summary.added_content ?? []).map(content => <p key={content} role="note"
               className="flex items-start gap-2 rounded-md border border-blue-500/40 bg-blue-500/10 p-2 text-sm text-blue-700 dark:text-blue-300">
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{t("contentAdded_" + content)}
             </p>)}
@@ -626,7 +776,7 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
               className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-700 dark:text-amber-300">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{t("warning." + warning)}
             </p>)}
-            <p className="text-xs text-muted-foreground">{t("checksumNote")}</p>
+            <p className="text-xs text-muted-foreground">{t(source === "template" ? "cloneNote" : "checksumNote")}</p>
           </div>}
         </>}
       </fieldset>
@@ -636,7 +786,8 @@ function CloudVmWizard({ onEditing, onCreated }: { onEditing: (editing: boolean)
         <div className="flex flex-wrap justify-end gap-2">
           {step > 0 && <Button type="button" variant="outline" disabled={busy}
             onClick={() => { invalidate(); setStep(step - 1) }}><ArrowLeft className="mr-1 h-4 w-4" />{t("back")}</Button>}
-          {step < 4 && <Button type="submit" className={primary} disabled={busy || (step === 0 && !draft.image)}>
+          {step < 4 && <Button type="submit" className={primary}
+            disabled={busy || (step === 0 && !(source === "template" ? draft.template : draft.image))}>
             {t("next")}<ArrowRight className="ml-1 h-4 w-4" />
           </Button>}
           {step === 4 && !plan && <Button type="submit" className={primary} disabled={busy}>{t(busy ? "checking" : "check")}</Button>}

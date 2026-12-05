@@ -80,6 +80,10 @@ function select_linux_iso() {
     select_linux_custom_iso
     return
   fi
+  if [[ "$preset" == "template" ]]; then
+    bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os linux
+    return 1
+  fi
 
   while [[ "$EXIT_FLAG" != "yes" ]]; do
 
@@ -87,15 +91,16 @@ function select_linux_iso() {
     # dialog only as wide as the rows: dialog then draws every row from the same
     # column, and the heading lines up with the bar of each row.
     local what=("$(translate "Install with traditional method")" "$(translate "Create from cloud image")"
-                "$(translate "Install with personal ISO")" "$(translate "Install with Cloud-Init script")")
+                "$(translate "Install with personal ISO")" "$(translate "Install with Cloud-Init script")"
+                "$(translate "Create VM from template")")
     local from=("$(translate "From official ISO")" "$(translate "Official image (cloud-init)")"
-                "$(translate "ISO Storage")" "Community Scripts")
+                "$(translate "ISO Storage")" "Community Scripts" "$(translate "Template (cloud-init)")")
     local c1=0 c2=0 w i header rows=()
-    for i in 0 1 2 3; do
+    for i in 0 1 2 3 4; do
       w=$(_cell_width "${what[$i]}"); (( w > c1 )) && c1=$w
       w=$(_cell_width "${from[$i]}"); (( w > c2 )) && c2=$w
     done
-    for i in 0 1 2 3; do
+    for i in 0 1 2 3 4; do
       rows+=("$(_pad_cell "${what[$i]}" $((c1 + 1)))│ $(_pad_cell "${from[$i]}" "$c2")")
     done
     header="$(_pad_cell "$(printf '%*s' "$LINUX_MENU_INDENT" '')$(translate "Description")" $((LINUX_MENU_INDENT + c1)))│ $(translate "Source")"
@@ -103,6 +108,7 @@ function select_linux_iso() {
       1 "${rows[0]}"
       2 "${rows[1]}"
       3 "${rows[2]}"
+      6 "${rows[4]}"
       "" ""
       "" "\Z4───────────────── $(translate "External Scripts") ─────────────────\Zn"
       "" ""
@@ -113,7 +119,7 @@ function select_linux_iso() {
       --backtitle "ProxMenux" \
       --title "$(translate "Linux Installation Options")" \
       --menu "\n$(translate "Select the type of Linux installation:")\n\n$header" \
-      20 $((c1 + c2 + 3 + LINUX_MENU_MARGIN)) 9 "${options[@]}" \
+      21 $((c1 + c2 + 3 + LINUX_MENU_MARGIN)) 10 "${options[@]}" \
       3>&1 1>&2 2>&3)
 
     if [[ $? -ne 0 || "$CHOICE" == "5" ]]; then
@@ -126,6 +132,7 @@ function select_linux_iso() {
       2) bash "$LOCAL_SCRIPTS/vm/cloud_image_vm.sh" ;;
       3) select_linux_custom_iso && EXIT_FLAG="yes" ;;
       4) select_linux_cloudinit ;;
+      6) bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os linux ;;
     esac
   done
 }
@@ -137,27 +144,6 @@ function select_linux_iso() {
 # text above it, and what the dialog adds around its rows.
 LINUX_MENU_INDENT=6
 LINUX_MENU_MARGIN=12
-
-# The number of columns a text takes on screen.
-function _cell_width() {
-  python3 - "$1" 2>/dev/null <<'PY' || printf '%s' "${#1}"
-import sys
-import unicodedata
-sys.stdout.write(str(sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in sys.argv[1])))
-PY
-}
-
-# A text padded to a number of columns on screen. printf pads by bytes when the
-# terminal does not use a UTF-8 locale, which leaves accented headings short.
-function _pad_cell() {
-  python3 - "$1" "$2" 2>/dev/null <<'PY' || printf '%-*s' "$2" "$1"
-import sys
-import unicodedata
-text, width = sys.argv[1], int(sys.argv[2])
-used = sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in text)
-sys.stdout.write(text + " " * max(0, width - used))
-PY
-}
 
 
 function select_linux_iso_official() {

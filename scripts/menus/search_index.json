@@ -555,6 +555,17 @@
     "symbol": "cloud-arrow-down"
   },
   {
+    "title": "Create VM from template",
+    "menu": "Create VM and LXC from template or script",
+    "script": "vm/cloud_template_vm.sh",
+    "keywords": "vm template plantilla clone clonar cloud-init cloudbase-init windows linux sysprep",
+    "summary": "Creates a virtual machine as a full clone of a template with a Cloud-Init drive, Linux or Windows, and gives it its name, resources, user, password or SSH keys and network from Proxmox. Windows templates are prepared with Cloudbase-Init from the Windows VM wizard.",
+    "docs": "create-vm/vm-from-template",
+    "catalog_opens": "cloud-vm-template",
+    "catalog_after": "Create VM from cloud image",
+    "symbol": "copy"
+  },
+  {
     "title": "Create LXC from template",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",

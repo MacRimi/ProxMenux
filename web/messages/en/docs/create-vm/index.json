@@ -156,6 +156,11 @@
         "tail": " — virtual machines and templates from the official cloud image of a Linux distribution, set up by cloud-init."
       },
       {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM from template",
+        "tail": " — virtual machines cloned from a Linux or Windows template with a Cloud-Init drive, and Windows templates prepared with Cloudbase-Init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Disk Manager",
         "tail": " — attach existing physical disks or import disk images into VMs."

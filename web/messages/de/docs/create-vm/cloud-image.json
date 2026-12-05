@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>VM aus Cloud-Image erstellen</strong> im Kopf der Karte <strong>Virtuelle Maschinen und Container</strong> auf der Registerkarte <vmsLxcsLink>VMs und LXCs</vmsLxcsLink>."
+                "<strong>VM erstellen</strong> im Kopf der Karte <strong>Virtuelle Maschinen und Container</strong> auf der Registerkarte <vmsLxcsLink>VMs und LXCs</vmsLxcsLink>. Im ersten Schritt wird zwischen <strong>Cloud-Image (Linux)</strong> und <strong>Vorlage (Linux oder Windows)</strong> gewählt."
               ],
               [
                 "Registerkarte Menux des Monitors",
@@ -404,6 +404,7 @@
         {
           "next": {
             "items": [
+              { "href": "/docs/create-vm/vm-from-template", "label": "VM aus Vorlage", "tail": "virtuelle Maschinen, aus einer Vorlage geklont, jede mit eigenem Namen, Benutzer, Passwort oder SSH-Schlüsseln und Netzwerk." },
               { "href": "/docs/create-vm/system-linux", "label": "Linux-Systeme", "tail": "Linux-VMs, installiert von einer offiziellen oder lokalen ISO." },
               { "href": "/docs/create-vm/lxc", "label": "LXC aus einer Vorlage erstellen", "tail": "unprivilegierte Linux-Container aus einer offiziellen Proxmox-Vorlage." },
               { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Registerkarte VMs und LXCs", "tail": "die Registerkarte des Monitors, in der die Maschine aufgelistet und verwaltet wird." },

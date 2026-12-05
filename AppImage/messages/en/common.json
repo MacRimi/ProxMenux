@@ -231,7 +231,10 @@
       "create": "Create the virtual machine",
       "createTemplate": "Create the machine of the template",
       "template": "Turn it into a template",
-      "start": "Start the virtual machine"
+      "start": "Start the virtual machine",
+      "clone": "Clone the template",
+      "configure": "Apply the settings",
+      "resize": "Grow the disk"
     },
     "status": {
       "awaiting": "Sending the request to Proxmox…",
@@ -247,12 +250,15 @@
       "create_failed": "Proxmox could not create the virtual machine.",
       "template_failed": "The machine was created, but it could not be turned into a template.",
       "start_failed": "The machine was created, but it did not start.",
-      "other": "The operation stopped before it finished. Review the task log in Proxmox."
+      "other": "The operation stopped before it finished. Review the task log in Proxmox.",
+      "clone_failed": "The template could not be cloned.",
+      "configure_failed": "The clone was created, but its settings could not be applied."
     },
     "warning": {
       "agent_not_installed": "The QEMU guest agent will not be installed: no storage keeps snippets.",
       "ssh_password_off": "SSH sign-in with the password will stay off: no storage keeps snippets. The password works on the console of the machine.",
-      "storage_space_low": "The storage has less free space than the disk of the machine."
+      "storage_space_low": "The storage has less free space than the disk of the machine.",
+      "password_kept_in_config": "Proxmox keeps the password of a Windows clone as it is in the configuration of the VM: Cloudbase-Init needs it that way."
     },
     "error": {
       "unavailable": "The operation is not available right now. Try again.",
@@ -273,8 +279,32 @@
       "vlan_unsupported": "This bridge does not carry VLANs.",
       "vmid_in_use": "This VM ID is already in use.",
       "receipt_invalid": "This operation can no longer be followed here.",
-      "storage_unavailable_browser": "The browser does not keep the progress of this operation; allow site storage."
-    }
+      "storage_unavailable_browser": "The browser does not keep the progress of this operation; allow site storage.",
+      "template_unavailable": "That template is no longer available.",
+      "disk_too_small": "The disk cannot be smaller than the disk of the template.",
+      "password_too_weak": "Windows asks for at least 8 characters with three of: lowercase, uppercase, digits and symbols.",
+      "vm_running": "The VM is still running: let Sysprep shut it down first.",
+      "vm_not_prepared": "The VM is not a Windows VM prepared as a template."
+    },
+    "createVm": "Create VM",
+    "sourceLabel": "Create from",
+    "sourceImage": "Cloud image (Linux)",
+    "sourceTemplate": "Template (Linux or Windows)",
+    "createFromTemplate": "Create VM from template",
+    "templateDescription": "A full clone of a template with a Cloud-Init drive, Linux or Windows, that starts with its own name, user, password or SSH keys and network.",
+    "templateSource": "Template",
+    "selectTemplate": "Select a template",
+    "templateSourceHelp": "Templates of this node with a Cloud-Init drive. The clone is a full copy on the storage you choose.",
+    "noTemplates": "This node has no template with a Cloud-Init drive. Create one from a cloud image, or prepare a Windows VM as a template from the menu: Create VM > Windows.",
+    "preparedTitle": "Windows VMs prepared as templates",
+    "preparedHelp": "Once the ProxMenux script inside Windows has run Sysprep, the VM shuts down and can become a template.",
+    "preparedRunning": "Running: run ProxMenux-Template.cmd inside Windows; it shuts down when it ends.",
+    "convert": "Convert to template",
+    "confirmConvert": "Confirm: convert",
+    "convertDetail": "Installation, VirtIO and ProxMenux discs removed · Cloud-Init drive added",
+    "windowsUserHelp": "Set when the template was prepared: Cloudbase-Init gives this user the password below.",
+    "windowsPasswordHelp": "Windows asks for at least 8 characters with three of: lowercase, uppercase, digits and symbols.",
+    "cloneNote": "The clone is a full copy of the template; Cloud-Init applies its name, user, password, keys and network at its first boot."
   },
   "catalog": {
     "searchPlaceholder": "Search apps and tools…",

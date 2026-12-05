@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Crear VM desde imagen cloud</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>."
+                "<strong>Crear VM</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>. En su primer paso se elige entre <strong>Imagen cloud (Linux)</strong> y <strong>Plantilla (Linux o Windows)</strong>."
               ],
               [
                 "Pestaña Menux del Monitor",
@@ -404,6 +404,7 @@
         {
           "next": {
             "items": [
+              { "href": "/docs/create-vm/vm-from-template", "label": "VM desde plantilla", "tail": "máquinas virtuales clonadas de una plantilla, cada una con su propio nombre, usuario, contraseña o claves SSH y red." },
               { "href": "/docs/create-vm/system-linux", "label": "Sistema Linux", "tail": "máquinas virtuales Linux instaladas desde una ISO oficial o local." },
               { "href": "/docs/create-vm/lxc", "label": "Crear LXC a partir de una plantilla", "tail": "contenedores Linux sin privilegios a partir de una plantilla oficial de Proxmox." },
               { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Pestaña VMs y LXCs", "tail": "la pestaña del Monitor donde se lista y gestiona la máquina." },

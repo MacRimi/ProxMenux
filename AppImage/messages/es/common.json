@@ -8982,7 +8982,10 @@
       "create": "Crear la máquina virtual",
       "createTemplate": "Crear la máquina de la plantilla",
       "template": "Convertirla en plantilla",
-      "start": "Arrancar la máquina virtual"
+      "start": "Arrancar la máquina virtual",
+      "clone": "Clonar la plantilla",
+      "configure": "Aplicar los ajustes",
+      "resize": "Ampliar el disco"
     },
     "status": {
       "awaiting": "Enviando la petición a Proxmox…",
@@ -8998,12 +9001,15 @@
       "create_failed": "Proxmox no ha podido crear la máquina virtual.",
       "template_failed": "La máquina se ha creado, pero no se ha podido convertir en plantilla.",
       "start_failed": "La máquina se ha creado, pero no ha arrancado.",
-      "other": "La operación se ha detenido antes de terminar. Revisa el registro de la tarea en Proxmox."
+      "other": "La operación se ha detenido antes de terminar. Revisa el registro de la tarea en Proxmox.",
+      "clone_failed": "No se pudo clonar la plantilla.",
+      "configure_failed": "El clon se creó, pero no se pudieron aplicar sus ajustes."
     },
     "warning": {
       "agent_not_installed": "No se instalará el agente QEMU: ningún almacenamiento guarda snippets.",
       "ssh_password_off": "El acceso por SSH con contraseña seguirá desactivado: ningún almacenamiento guarda snippets. La contraseña sirve en la consola de la máquina.",
-      "storage_space_low": "El almacenamiento tiene menos espacio libre que el disco de la máquina."
+      "storage_space_low": "El almacenamiento tiene menos espacio libre que el disco de la máquina.",
+      "password_kept_in_config": "Proxmox guarda la contraseña de un clon de Windows tal cual en la configuración de la VM: Cloudbase-Init la necesita así."
     },
     "error": {
       "unavailable": "La operación no está disponible ahora. Inténtalo de nuevo.",
@@ -9024,7 +9030,31 @@
       "vlan_unsupported": "Este puente no admite VLAN.",
       "vmid_in_use": "Este ID de VM ya está en uso.",
       "receipt_invalid": "Esta operación ya no se puede seguir aquí.",
-      "storage_unavailable_browser": "El navegador no guarda el progreso de esta operación; permite el almacenamiento del sitio."
-    }
+      "storage_unavailable_browser": "El navegador no guarda el progreso de esta operación; permite el almacenamiento del sitio.",
+      "template_unavailable": "Esa plantilla ya no está disponible.",
+      "disk_too_small": "El disco no puede ser más pequeño que el de la plantilla.",
+      "password_too_weak": "Windows pide al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos.",
+      "vm_running": "La VM sigue encendida: deja que Sysprep la apague primero.",
+      "vm_not_prepared": "La VM no es una VM Windows preparada como plantilla."
+    },
+    "createVm": "Crear VM",
+    "sourceLabel": "Crear desde",
+    "sourceImage": "Imagen cloud (Linux)",
+    "sourceTemplate": "Plantilla (Linux o Windows)",
+    "createFromTemplate": "Crear VM desde plantilla",
+    "templateDescription": "Un clon completo de una plantilla con unidad Cloud-Init, Linux o Windows, que arranca con su propio nombre, usuario, contraseña o claves SSH y red.",
+    "templateSource": "Plantilla",
+    "selectTemplate": "Selecciona una plantilla",
+    "templateSourceHelp": "Plantillas de este nodo con unidad Cloud-Init. El clon es una copia completa en el almacenamiento que elijas.",
+    "noTemplates": "Este nodo no tiene ninguna plantilla con unidad Cloud-Init. Crea una desde una imagen cloud, o prepara una VM Windows como plantilla desde el menú: Crear VM > Windows.",
+    "preparedTitle": "VMs Windows preparadas como plantilla",
+    "preparedHelp": "Cuando el script de ProxMenux ha pasado Sysprep dentro de Windows, la VM se apaga y puede convertirse en plantilla.",
+    "preparedRunning": "En marcha: ejecuta ProxMenux-Template.cmd dentro de Windows; se apaga al terminar.",
+    "convert": "Convertir en plantilla",
+    "confirmConvert": "Confirmar: convertir",
+    "convertDetail": "Se quitan los discos de instalación, VirtIO y ProxMenux · se añade la unidad Cloud-Init",
+    "windowsUserHelp": "Se fijó al preparar la plantilla: Cloudbase-Init le pone a este usuario la contraseña de abajo.",
+    "windowsPasswordHelp": "Windows pide al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos.",
+    "cloneNote": "El clon es una copia completa de la plantilla; Cloud-Init aplica su nombre, usuario, contraseña, claves y red en el primer arranque."
   }
 }

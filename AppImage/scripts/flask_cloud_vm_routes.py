@@ -26,11 +26,18 @@ SPEC_FIELDS = {
     "node", "vmid", "image", "mode", "name", "cores", "memory_mib", "disk_gib", "cpu", "storage",
     "bridge", "vlan", "network", "user", "access", "ssh_keys", "agent", "start", "onboot", "add_content",
 }
-PHASES = ("queued", "download", "create", "template", "start")
+CLONE_FIELDS = {
+    "node", "vmid", "template", "name", "cores", "memory_mib", "disk_gib", "storage", "bridge", "vlan", "network",
+    "user", "access", "ssh_keys", "start", "onboot",
+}
+PHASES = ("queued", "download", "create", "clone", "configure", "resize", "template", "start")
+# Phases that run as a native Proxmox task, with a task log.
+LOGGED = ("download", "create", "clone", "template", "start")
 REJECTED = {
     "bridge_unavailable", "cpu_too_old_for_image", "image_unavailable", "import_storage_unavailable",
     "invalid_field", "node_not_local", "plan_changed", "request_conflict", "storage_unavailable",
     "target_operation_pending", "vlan_unsupported", "vmid_in_use", "warnings_unaccepted",
+    "template_unavailable", "disk_too_small", "password_too_weak", "vm_running", "vm_not_prepared",
 }
 
 
@@ -112,6 +119,10 @@ def context(_actor):
             storages=[{"id": s["id"], "type": s["type"], "avail": s["avail"]} for s in data["storages"]],
             import_storage=data["import_storage"], snippet_storage=data["snippet_storage"],
             can_add_content=data["can_add_content"], bridges=data["bridges"],
+            # An engine older than the Monitor lists no templates.
+            templates=[{key: item[key] for key in ("vmid", "name", "os", "user", "disk_gib", "cores", "memory_mib",
+                                                    "bridge", "vlan", "storage")} for item in data.get("templates", [])],
+            prepared=[{key: item[key] for key in ("vmid", "name", "status")} for item in data.get("prepared", [])],
         )
     except EngineError as error:
         return _engine_failure(error)
@@ -131,7 +142,8 @@ def plan(actor):
         checked = _engine("plan", spec=spec)
         canonical = checked["plan"]
         normalized = canonical["spec"]
-        operation = {"actor": actor, "node": normalized["node"], "vmid": normalized["vmid"], "id": uuid4().hex}
+        operation = {"actor": actor, "node": normalized["node"], "vmid": normalized["vmid"], "id": uuid4().hex,
+                     "action": "create"}
         summary = {**{key: value for key, value in normalized.items() if key != "ssh_keys"},
                    "ssh_keys": len(normalized["ssh_keys"]), "image_name": canonical["image"]["name"],
                    "image_file": canonical["image"]["file"], "import_storage": canonical["import_storage"],
@@ -179,6 +191,8 @@ def create(actor):
         operation = _decode("plan", body.get("check"), actor, PLAN_AGE)
     except BadData:
         return _error("plan_changed", 409)
+    if operation.get("action", "create") != "create":
+        return _error("plan_changed", 409)
     canonical = operation["plan"]
     if body.get("accepted_warnings") != canonical["warnings"]:
         return _error("warnings_unaccepted", 422)
@@ -215,7 +229,9 @@ def status(actor):
         if str(error) == "request_not_found":
             age = datetime.now(timezone.utc) - issued
             state = "awaiting" if age.total_seconds() <= PLAN_AGE + ENGINE_TIMEOUT else "not_submitted"
-            return jsonify(vmid=operation["vmid"], status=state, phase="queued", steps=["download", "create"],
+            steps = {"clone": ["clone", "configure"], "convert": ["configure", "template"]}.get(
+                operation.get("action"), ["download", "create"])
+            return jsonify(vmid=operation["vmid"], status=state, phase="queued", steps=steps,
                            progress=None, reason=None, created=False, mode=None, name=None, warned=[])
         return _engine_failure(error)
     except (KeyError, TypeError, AttributeError):
@@ -231,7 +247,7 @@ def log(actor):
     except BadData:
         return _error("receipt_invalid", 403)
     phase, offset = request.args.get("phase"), request.args.get("offset", "0")
-    if phase not in PHASES[1:] or re.fullmatch(r"[0-9]{1,7}", offset or "") is None:
+    if phase not in LOGGED or re.fullmatch(r"[0-9]{1,7}", offset or "") is None:
         return _error("invalid_field", 422)
     try:
         result = _engine("task_log", request_id=operation["id"], phase=phase, offset=int(offset))
@@ -246,3 +262,108 @@ def log(actor):
         return _engine_failure(error)
     except (KeyError, TypeError):
         return _error("engine_unavailable", 503)
+
+
+# ==========================================================
+# Templates: clones, and prepared Windows machines made templates
+# ==========================================================
+def _ticketed_plan(actor, action, spec, summary_of):
+    checked = _engine(action + "_plan", spec=spec)
+    canonical = checked["plan"]
+    normalized = canonical["spec"]
+    operation = {"actor": actor, "node": normalized["node"], "vmid": normalized["vmid"], "id": uuid4().hex,
+                 "action": action}
+    return jsonify(
+        summary=summary_of(canonical), warnings=canonical["warnings"],
+        check=_ticket("plan").dumps({**operation, "plan": canonical, "hash": checked["plan_hash"]}),
+        receipt=_ticket("operation").dumps(operation),
+    )
+
+
+def _clone_summary(canonical):
+    spec, template = canonical["spec"], canonical["template"]
+    return {**{key: value for key, value in spec.items() if key != "ssh_keys"}, "ssh_keys": len(spec["ssh_keys"]),
+            "template_name": template["name"], "template_os": template["os"], "template_disk_gib": template["disk_gib"]}
+
+
+def _convert_summary(canonical):
+    return {"node": canonical["spec"]["node"], "vmid": canonical["spec"]["vmid"], "name": canonical["name"],
+            "user": canonical["user"], "disk": canonical["disk"], "storage": canonical["storage"],
+            "remove": canonical["remove"]}
+
+
+@cloud_vm_bp.post("/template/plan")
+@require_admin_scope
+@_admin
+def template_plan(actor):
+    body = request.get_json(silent=True)
+    spec = body.get("spec") if type(body) is dict and set(body) == {"spec"} else None
+    if type(spec) is not dict or set(spec) != CLONE_FIELDS:
+        return _error("invalid_field", 422)
+    try:
+        return _ticketed_plan(actor, "clone", spec, _clone_summary)
+    except EngineError as error:
+        return _engine_failure(error)
+    except (KeyError, TypeError, AttributeError):
+        return _error("engine_unavailable", 503)
+
+
+@cloud_vm_bp.post("/convert/plan")
+@require_admin_scope
+@_admin
+def convert_plan(actor):
+    body = request.get_json(silent=True)
+    spec = body.get("spec") if type(body) is dict and set(body) == {"spec"} else None
+    if type(spec) is not dict or set(spec) != {"node", "vmid"}:
+        return _error("invalid_field", 422)
+    try:
+        return _ticketed_plan(actor, "convert", spec, _convert_summary)
+    except EngineError as error:
+        return _engine_failure(error)
+    except (KeyError, TypeError, AttributeError):
+        return _error("engine_unavailable", 503)
+
+
+def _run_ticketed(actor, action, body):
+    if (type(body) is not dict or set(body) - {"check", "confirmed", "accepted_warnings", "password"}
+            or body.get("confirmed") is not True):
+        return _error("confirmation_required", 422)
+    try:
+        operation = _decode("plan", body.get("check"), actor, PLAN_AGE)
+    except BadData:
+        return _error("plan_changed", 409)
+    if operation.get("action") != action:
+        return _error("plan_changed", 409)
+    canonical = operation["plan"]
+    if body.get("accepted_warnings") != canonical["warnings"]:
+        return _error("warnings_unaccepted", 422)
+    arguments = {}
+    if action == "clone" and canonical["spec"]["access"] in ("password", "both"):
+        password = body.get("password")
+        if not isinstance(password, str):
+            return _error("invalid_field", 422, "secret.password")
+        arguments["secret"] = {"password": password}
+    elif "password" in body:
+        return _error("invalid_field", 422, "secret.password")
+    try:
+        result = _engine(action, request_id=operation["id"], plan=canonical, plan_hash=operation["hash"],
+                         confirmed=True, accepted_warnings=canonical["warnings"], detach=True, **arguments)
+        return _operation_status(result, operation)
+    except EngineError as error:
+        return _engine_failure(error)
+    except (KeyError, TypeError, AttributeError):
+        return _error("engine_unavailable", 503)
+
+
+@cloud_vm_bp.post("/template/create")
+@require_admin_scope
+@_admin
+def template_create(actor):
+    return _run_ticketed(actor, "clone", request.get_json(silent=True))
+
+
+@cloud_vm_bp.post("/convert/run")
+@require_admin_scope
+@_admin
+def convert_run(actor):
+    return _run_ticketed(actor, "convert", request.get_json(silent=True))

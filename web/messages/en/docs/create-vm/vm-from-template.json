@@ -1,0 +1,444 @@
+{
+  "meta": {
+    "title": "VM from template | ProxMenux Documentation",
+    "description": "Create virtual machines in Proxmox VE as clones of a Linux or Windows template with a Cloud-Init drive, and prepare Windows templates with Cloudbase-Init: name, user, password, SSH keys and network for each clone, from ProxMenux Monitor or the console menu."
+  },
+  "header": {
+    "title": "VM from template",
+    "description": "A wizard that creates a virtual machine as a full clone of a template with a Cloud-Init drive, Linux or Windows, and gives it its name, user, password or SSH keys and network. Windows templates are prepared with Cloudbase-Init from the Windows VM wizard.",
+    "section": "Virtual Machines"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "A template is a virtual machine turned into a model that is not started: it is copied, and each copy is a new virtual machine. When the template has a <strong>Cloud-Init drive</strong>, every copy can start with its own name, user, password, SSH keys and network, which Proxmox writes to that drive and the system applies at its first boot. The wizard does that copy and that configuration in one step."
+        },
+        {
+          "table": {
+            "headers": [
+              "Where",
+              "How to open it"
+            ],
+            "rows": [
+              [
+                "ProxMenux Monitor",
+                "<strong>Create VM</strong>, in the header of the <strong>Virtual Machines & Containers</strong> card of the <vmsLxcsLink>VMs & LXCs</vmsLxcsLink> tab. Its first step chooses between <strong>Cloud image (Linux)</strong> and <strong>Template (Linux or Windows)</strong>."
+              ],
+              [
+                "Menux tab of the Monitor",
+                "The <strong>Create VM from template</strong> entry of the <catalogLink>Menux</catalogLink> tab opens the same wizard."
+              ],
+              [
+                "Console menu",
+                "Main menu → <strong>Create VM and LXC from template or script</strong> → <strong>Create VM System Linux</strong> or <strong>Create VM System Windows</strong> → <strong>Create VM from template</strong>. The console lists the templates of that system."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Who can use it",
+            "body": "In the Monitor the wizard needs the <strong>Administrator</strong> profile, and the button does not appear for other profiles. Profiles are described in <accessLink>Users and profiles</accessLink>. The console runs as root. Neither is available on a Proxmox Backup Server host."
+          }
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Templates with a Cloud-Init drive",
+      "blocks": [
+        {
+          "p": "The wizard lists the templates of the node that have a Cloud-Init drive. Linux and Windows read that drive with different programs:"
+        },
+        {
+          "table": {
+            "headers": [
+              "",
+              "Linux",
+              "Windows"
+            ],
+            "rows": [
+              [
+                "Program in the system",
+                "<strong>cloud-init</strong>, included in the cloud images of the distributions.",
+                "<strong>Cloudbase-Init</strong>, installed while the template is prepared."
+              ],
+              [
+                "Where the template comes from",
+                "<cloudImageLink>VM from cloud image</cloudImageLink> with <strong>A template to clone virtual machines from</strong>, or any Linux template with cloud-init and a Cloud-Init drive.",
+                "A Windows VM prepared as a template by ProxMenux, as described below."
+              ],
+              [
+                "User",
+                "Chosen for each clone.",
+                "Set when the template is prepared: every clone has the same administrator user, with the password given to each one."
+              ],
+              [
+                "Applied at the first boot",
+                "User, password, SSH keys, name, network and DNS.",
+                "Name, password, network and DNS, SSH keys when OpenSSH is installed in Windows, and the size of the system partition."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Windows needs Cloudbase-Init because cloud-init only exists for Linux. Proxmox VE writes the Cloud-Init drive in the format Cloudbase-Init reads when the operating system of the VM is a Windows version, as described in the Cloud-Init on Windows section of the Proxmox VE documentation."
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Preparing a Windows template",
+      "blocks": [
+        {
+          "p": "No ready-made Windows images are distributed: a Windows template starts as an ordinary installation, prepared once. The <windowsLink>System Windows</windowsLink> wizard of the console does that preparation when it is asked to:"
+        },
+        {
+          "steps": {
+            "items": [
+              {
+                "title": "Create the VM",
+                "body": "Create the VM from <strong>Create VM System Windows</strong>, with an ISO from UUP Dump or one of your own, and the VirtIO driver ISO. After the VirtIO question, answer <strong>Yes</strong> to <strong>Prepare this VM as a template with cloud-init (Cloudbase-Init)?</strong> and give the administrator user of the clones, <code>Admin</code> by default."
+              },
+              {
+                "title": "Install Windows",
+                "body": "Install Windows from the console of the VM, loading the VirtIO drivers when the installer asks for a disk."
+              },
+              {
+                "title": "Set it up",
+                "body": "Set up Windows as every clone should start: updates, programs and settings."
+              },
+              {
+                "title": "Run the ProxMenux script",
+                "body": "Open the <strong>PROXMENUX</strong> disc in Windows and run <strong>ProxMenux-Template.cmd</strong>, accepting the administrator prompt. Windows shuts down when it ends."
+              },
+              {
+                "title": "Convert it",
+                "body": "Turn the stopped VM into a template, from the Monitor or the console, as described in the next section."
+              }
+            ]
+          }
+        },
+        {
+          "p": "In step 1 ProxMenux builds the <strong>PROXMENUX</strong> disc, a small ISO named <code>proxmenux-windows-template-&lt;ID&gt;.iso</code> in the local ISO storage, with the current stable installer of Cloudbase-Init downloaded from its publisher, the preparation script and the user chosen. The VM gets the tag <code>cloudbase-init</code>, which marks it as prepared until it becomes a template."
+        },
+        {
+          "p": "<strong>ProxMenux-Template.cmd</strong> asks for administrator rights and runs <code>prepare-template.ps1</code>, which does this inside Windows:"
+        },
+        {
+          "table": {
+            "headers": [
+              "Step",
+              "What it does"
+            ],
+            "rows": [
+              [
+                "VirtIO drivers and QEMU guest agent",
+                "Runs the VirtIO guest tools installer of the VirtIO disc: the storage, network and display drivers and the guest agent."
+              ],
+              [
+                "Cloudbase-Init",
+                "Checks that its installer is signed by Cloudbase Solutions, installs it as a service of the system account, and writes its configuration: the user and the Administrators group in the language of Windows, the password from Proxmox, the Cloud-Init drive as its only source, and the steps it runs for each clone."
+              ],
+              [
+                "First boot of the clones",
+                "Sets the service to start from <code>SetupComplete.cmd</code>, which Windows runs once its first boot after Sysprep has ended, so the user and the password are applied after the restarts of that boot."
+              ],
+              [
+                "Windows other than Server",
+                "Enables the built-in administrator at the first boot of each clone, which those editions need, and removes the Microsoft.OneDriveSync package that stops Sysprep in Windows 11."
+              ],
+              [
+                "Administrator password",
+                "Replaces the password Windows was installed with by a random one, not shown: each clone sets its own."
+              ],
+              [
+                "Sysprep",
+                "Generalizes Windows with the answer file of Cloudbase-Init and shuts the machine down. When Sysprep stops because an app was updated for one user only, as Microsoft Edge often is, the script removes that app and runs Sysprep again, up to three times."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "When Sysprep does not shut Windows down",
+            "body": "The script shows the last errors of Sysprep and keeps its own log in <code>C:\\Windows\\Temp\\proxmenux-template.log</code>; Sysprep keeps its logs in <code>C:\\Windows\\System32\\Sysprep\\Panther</code>. Once the cause is fixed, the script can be run again: what is already installed is kept."
+          }
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Turning the prepared VM into a template",
+      "blocks": [
+        {
+          "p": "A prepared VM appears, once it is stopped, under <strong>Windows VMs prepared as templates</strong> in the first step of the Monitor wizard, with a <strong>Convert to template</strong> button that asks for a second click to confirm. In the console it is <strong>Create VM System Windows</strong> → <strong>Convert prepared VM into template</strong>. A VM still running is listed but cannot be converted until Sysprep has shut it down."
+        },
+        {
+          "table": {
+            "headers": [
+              "Change",
+              "Detail"
+            ],
+            "rows": [
+              [
+                "Discs",
+                "The installation, VirtIO and PROXMENUX discs are removed from the VM, and the PROXMENUX ISO is deleted from the storage."
+              ],
+              [
+                "Cloud-Init drive",
+                "Added in <code>ide2</code> on the storage of the system disk; one already in the VM is kept."
+              ],
+              [
+                "Boot",
+                "From the system disk only."
+              ],
+              [
+                "Template",
+                "Proxmox turns the VM into a template, and the <code>cloudbase-init</code> tag is removed."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "The conversion is refused when the VM changed after it was checked, so a VM started or edited in the meantime is not touched."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Field",
+              "What it sets"
+            ],
+            "rows": [
+              [
+                "Node",
+                "The node the clone is created on: the node of the Monitor."
+              ],
+              [
+                "VM ID",
+                "Starts with the next free ID of the cluster."
+              ],
+              [
+                "Template",
+                "The templates of the node with a Cloud-Init drive, with their ID, name and system. Choosing one fills in the resources and the network of the template."
+              ],
+              [
+                "Name",
+                "The name of the VM, which is also the name the system takes. It starts with the name of the template without <code>tpl-</code>, followed by <code>-1</code>."
+              ],
+              [
+                "Start after creation",
+                "Starts the clone when it is ready."
+              ],
+              [
+                "Start at boot",
+                "Starts the clone with the node."
+              ]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-system.png",
+            "alt": "System step of the Create VM from template wizard with the node, VM ID 120, the template 231 tpl-win2022 Windows, the name win2022-1, Start after creation on and a prepared VM 239 win11-prep with its Convert to template button",
+            "caption": "A Windows template chosen, and a prepared VM waiting to be converted."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Access",
+      "blocks": [
+        {
+          "p": "With a Linux template, <strong>User</strong> starts with the user of the template and can be changed, and the access is an SSH key, a password or both, as in <cloudImageLink>VM from cloud image</cloudImageLink>. The password reaches Proxmox as a SHA-512 hash."
+        },
+        {
+          "p": "With a Windows template the user is the one the template was prepared with and cannot be changed. The password is required by Windows to have at least 8 characters with three of these kinds: lowercase, uppercase, digits and symbols; the wizard checks it before the clone is created. SSH keys are given to the user only when OpenSSH Server is installed in the template."
+        },
+        {
+          "calloutWarning": {
+            "title": "The password of a Windows clone",
+            "body": "Cloudbase-Init needs the password itself, not a hash, so Proxmox keeps it as typed in the configuration of the VM, readable by the administrators of Proxmox. The review shows this as a warning before the clone is created."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-access.png",
+            "alt": "Access step for a Windows template with the user Admin fixed, Password as access, the rule of Windows for passwords and the two password fields",
+            "caption": "Access for a Windows clone: the user of the template and its password."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Resources and network",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Field",
+              "Default",
+              "Limits"
+            ],
+            "rows": [
+              [
+                "Storage",
+                "The storage of the disk of the template",
+                "Active storages that keep disks of virtual machines. The clone is a full copy, independent of the template."
+              ],
+              [
+                "Disk (GiB)",
+                "The size of the disk of the template",
+                "Not smaller than the disk of the template. A larger disk is grown after the clone, and the system extends its partition at the first boot."
+              ],
+              [
+                "Cores and RAM (MiB)",
+                "Those of the template",
+                "1 to 512 cores, from 256 MiB."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "<strong>Bridge</strong> and <strong>VLAN tag</strong> start with those of the template. The clone gets its IPv4 address by DHCP, or a fixed one with <strong>Fixed address</strong>: the address with its prefix, the gateway and up to three DNS servers. Without DNS servers, the clone uses those of the host."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Review and creation",
+      "blocks": [
+        {
+          "p": "Before the review is shown, the plan is checked with Proxmox: the node, the VM ID, the template and its disk, the storage, the bridge and the VLAN. Each section of the review has an <strong>Edit</strong> button that goes back to its step."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-review.png",
+            "alt": "Review step with the System, Access, Resources and Network sections, the warning about the password of a Windows clone and the Create the virtual machine button",
+            "caption": "The review of a Windows clone, with the warning about its password."
+          }
+        },
+        {
+          "flow": {
+            "nodes": [
+              {
+                "label": "Clone the template",
+                "detail": "A full clone, as a native Proxmox task"
+              },
+              {
+                "label": "Apply the settings",
+                "detail": "Cores, RAM, bridge, VLAN, user, password, SSH keys, address and DNS"
+              },
+              {
+                "label": "Grow the disk",
+                "detail": "Only when a larger disk was asked for"
+              },
+              {
+                "label": "Start the virtual machine",
+                "detail": "When Start after creation is on"
+              }
+            ]
+          }
+        },
+        {
+          "p": "The dialog shows each step with its time, and <strong>Show the log</strong> opens the log of the Proxmox tasks of the clone and the start. Closing the dialog does not stop the creation. When a step after the clone fails, the VM stays in Proxmox to be reviewed; it is never removed on its own."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-progress.png",
+            "alt": "Creation finished of VM 120 win2022-1 from the template tpl-win2022 with the four steps checked and their times, and the Done message",
+            "caption": "A Windows clone created and started."
+          }
+        }
+      ]
+    },
+    {
+      "id": "firstboot",
+      "title": "The first boot of a clone",
+      "blocks": [
+        {
+          "p": "A Linux clone signs in as described in <cloudImageLink>VM from cloud image</cloudImageLink>: cloud-init applies the user, the access and the network at its first boot."
+        },
+        {
+          "p": "A Windows clone completes the first boot after Sysprep, then Cloudbase-Init gives it its name, network, password and disk size, and Windows restarts once to apply the name. A few minutes after the start, it signs in with the user of the template and the password given, on the console of the VM or by Remote Desktop when it is enabled in the template. The address appears in the <strong>Summary</strong> of the VM in Proxmox once the guest agent runs."
+        },
+        {
+          "p": "The values stay in the <strong>Cloud-Init</strong> tab of the VM in Proxmox. A password, address or SSH key changed there is applied at the next start of the VM."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "The console",
+      "blocks": [
+        {
+          "p": "<strong>Create VM from template</strong> asks, as dialogs, for the template, the VM ID, the name, the cores, the RAM, the disk, the bridge, the VLAN, whether to start the VM, the storage, the access and the network, shows a summary and runs the same steps as the Monitor. <strong>Convert prepared VM into template</strong> lists the prepared VMs, says which ones are still running, and converts the chosen one after confirming it."
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "What happens",
+              "What to check"
+            ],
+            "rows": [
+              [
+                "The wizard lists no template",
+                "The template needs a Cloud-Init drive in its <strong>Hardware</strong>. Templates from <cloudImageLink>VM from cloud image</cloudImageLink> and Windows templates converted by ProxMenux have one."
+              ],
+              [
+                "A Windows clone does not accept the password",
+                "Cloudbase-Init keeps its log in <code>C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\log</code>. A new password set in the Cloud-Init tab is applied at the next start."
+              ],
+              [
+                "A Windows clone does not answer to ping",
+                "Windows Server blocks ping in its firewall by default; the VM can still be reached by Remote Desktop or the console."
+              ],
+              [
+                "Sysprep stops in the template",
+                "Its errors are in <code>C:\\Windows\\System32\\Sysprep\\Panther\\setuperr.log</code>. Once the cause is fixed, run ProxMenux-Template.cmd again."
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Related",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              {
+                "href": "/docs/create-vm/cloud-image",
+                "label": "VM from cloud image",
+                "tail": "Linux virtual machines and templates from the official cloud image of a distribution."
+              },
+              {
+                "href": "/docs/create-vm/system-windows",
+                "label": "System Windows",
+                "tail": "Windows virtual machines from an ISO, and their preparation as templates."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

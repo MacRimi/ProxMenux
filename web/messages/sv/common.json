@@ -133,6 +133,7 @@
       "createVmSystemWindows": "Windows-system",
       "createVmSystemLinux": "Linux-system",
       "createVmCloudImage": "VM från molnavbildning",
+      "createVmFromTemplate": "VM från mall",
       "createVmLxc": "Skapa LXC från mall",
       "diskManager": "Diskhantering",
       "diskManagerOverview": "Översikt",
