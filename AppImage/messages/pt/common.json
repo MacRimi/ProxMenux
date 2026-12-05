@@ -8910,9 +8910,9 @@
       "createTemplate": "Criar a máquina do modelo",
       "template": "Transformá-la em modelo",
       "start": "Iniciar a máquina virtual",
-      "clone": "clonar o modelo",
-      "configure": "aplique as configurações",
-      "resize": "Aumente o disco"
+      "clone": "Clonar o modelo",
+      "configure": "Aplicar as configurações",
+      "resize": "Aumentar o disco"
     },
     "status": {
       "awaiting": "Enviando a solicitação para Proxmox…",
@@ -8929,14 +8929,14 @@
       "template_failed": "A máquina foi criada, mas não pôde ser transformada em modelo.",
       "start_failed": "A máquina foi criada, mas não iniciou.",
       "other": "A operação foi interrompida antes de terminar. Revise o log de tarefas em Proxmox.",
-      "clone_failed": "O modelo não pôde ser clonado.",
-      "configure_failed": "O clone foi criado, mas suas configurações não puderam ser aplicadas."
+      "clone_failed": "Não foi possível clonar o modelo.",
+      "configure_failed": "O clone foi criado, mas não foi possível aplicar suas configurações."
     },
     "warning": {
       "agent_not_installed": "O agente convidado QEMU não será instalado: nenhum armazenamento mantém snippets.",
       "storage_space_low": "O armazenamento possui menos espaço livre que o disco da máquina.",
       "ssh_password_off": "O login por SSH com a senha permanecerá desativado: nenhum armazenamento guarda snippets. A senha funciona no console da máquina.",
-      "password_kept_in_config": "Proxmox mantém a senha de um clone do Windows como está na configuração do VM: Cloudbase-Init precisa dessa forma."
+      "password_kept_in_config": "O Proxmox guarda a senha de um clone Windows como está na configuração da VM: o Cloudbase-Init precisa dela assim."
     },
     "error": {
       "unavailable": "A operação não está disponível no momento. Tente novamente.",
@@ -8958,11 +8958,11 @@
       "vmid_in_use": "Este ID VM já está em uso.",
       "receipt_invalid": "Esta operação não pode mais ser seguida aqui.",
       "storage_unavailable_browser": "O navegador não guarda o andamento desta operação; permita o armazenamento do site.",
-      "template_unavailable": "esse modelo não está mais disponível.",
-      "disk_too_small": "O disco não pode ser menor que o disco do modelo.",
-      "password_too_weak": "O Windows pede pelo menos 8 caracteres com três deles: minúsculas, maiúsculas, dígitos e símbolos.",
-      "vm_running": "O VM ainda está em execução: deixe o Sysprep desligá-lo primeiro.",
-      "vm_not_prepared": "O VM não é um Windows VM preparado como modelo."
+      "template_unavailable": "Esse modelo não está mais disponível.",
+      "disk_too_small": "O disco não pode ser menor que o do modelo.",
+      "password_too_weak": "O Windows pede pelo menos 8 caracteres com três tipos entre: minúsculas, maiúsculas, dígitos e símbolos.",
+      "vm_running": "A VM ainda está em execução: deixe o Sysprep desligá-la primeiro.",
+      "vm_not_prepared": "A VM não é uma VM Windows preparada como modelo."
     },
     "create": "Criar VM a partir de imagem cloud",
     "description": "Uma máquina virtual, ou um modelo para cloná-los, pronta em um minuto: a imagem cloud oficial de uma distribuição Linux, verificada em relação à soma de verificação que ela publica e configurada pelo cloud-init em sua primeira inicialização.",
@@ -9037,24 +9037,27 @@
     "showLog": "Mostrar o log",
     "hideLog": "Ocultar o log",
     "logUnavailable": "Nenhum registro ainda.",
-    "createVm": "Criar VM",
+    "createVm": "Criar VM a partir de imagem ou modelo",
     "sourceLabel": "Criar a partir de",
-    "sourceImage": "imagem da nuvem (Linux)",
+    "sourceImage": "Imagem cloud (Linux)",
     "sourceTemplate": "Modelo (Linux ou Windows)",
-    "createFromTemplate": "Criar VM a partir do modelo",
+    "createFromTemplate": "Criar VM a partir de modelo",
     "templateDescription": "Um clone completo de um modelo com unidade Cloud-Init, Linux ou Windows, que inicia com seu próprio nome, usuário, senha ou chaves SSH e rede.",
     "templateSource": "Modelo",
-    "selectTemplate": "selecione um modelo",
-    "templateSourceHelp": "Modelos deste nó com uma unidade Cloud-Init.O clone é uma cópia completa no armazenamento que você escolher.",
-    "noTemplates": "Este nó não possui modelo com uma unidade Cloud-Init.Crie um a partir de uma imagem de nuvem ou prepare um VM do Windows como modelo no menu: Criar VM > Windows.",
-    "preparedTitle": "VMs do Windows preparadas como modelos",
-    "preparedHelp": "Depois que o script ProxMenux dentro do Windows executar o Sysprep, o VM será encerrado e poderá se tornar um modelo.",
-    "preparedRunning": "Executando: execute ProxMenux-Template.cmd dentro do Windows;ele desliga quando termina.",
+    "selectTemplate": "Selecione um modelo",
+    "templateSourceHelp": "Modelos deste nó com unidade Cloud-Init. O clone é uma cópia completa no armazenamento escolhido.",
+    "noTemplates": "Este nó ainda não tem nenhum modelo com unidade Cloud-Init.",
+    "noTemplatesLinux": "Linux: crie um a partir de uma imagem cloud.",
+    "templateFromImage": "Criar um modelo a partir de uma imagem cloud",
+    "noTemplatesWindows": "Windows: no menu do ProxMenux, Criar VM > Windows > Preparar VM como modelo instala o Windows com o disco do ProxMenux. Depois que o script terminar dentro do Windows, a VM aparece aqui para ser convertida.",
+    "preparedTitle": "VMs Windows preparadas como modelos",
+    "preparedHelp": "Quando o script do ProxMenux executa o Sysprep dentro do Windows, a VM desliga e pode se tornar um modelo.",
+    "preparedRunning": "Em execução: execute ProxMenux-Template.cmd dentro do Windows; ela desliga ao terminar.",
     "convert": "Converter em modelo",
     "confirmConvert": "Confirmar: converter",
     "convertDetail": "Discos de instalação, VirtIO e ProxMenux removidos · Unidade Cloud-Init adicionada",
-    "windowsUserHelp": "Defina quando o template foi preparado: Cloudbase-Init fornece a este usuário a senha abaixo.",
-    "windowsPasswordHelp": "O Windows pede pelo menos 8 caracteres com três deles: minúsculas, maiúsculas, dígitos e símbolos.",
-    "cloneNote": "O clone é uma cópia completa do modelo;Cloud-Init aplica seu nome, usuário, senha, chaves e rede na primeira inicialização."
+    "windowsUserHelp": "Definido ao preparar o modelo: o Cloudbase-Init dá a este usuário a senha abaixo.",
+    "windowsPasswordHelp": "O Windows pede pelo menos 8 caracteres com três tipos entre: minúsculas, maiúsculas, dígitos e símbolos.",
+    "cloneNote": "O clone é uma cópia completa do modelo; o Cloud-Init aplica nome, usuário, senha, chaves e rede na primeira inicialização."
   }
 }

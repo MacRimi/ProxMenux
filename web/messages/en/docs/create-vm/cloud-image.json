@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Create VM</strong>, in the header of the <strong>Virtual Machines & Containers</strong> card of the <vmsLxcsLink>VMs & LXCs</vmsLxcsLink> tab. Its first step chooses between <strong>Cloud image (Linux)</strong> and <strong>Template (Linux or Windows)</strong>."
+                "<strong>Create VM from image or template</strong>, in the header of the <strong>Virtual Machines & Containers</strong> card of the <vmsLxcsLink>VMs & LXCs</vmsLxcsLink> tab. Its first step chooses between <strong>Cloud image (Linux)</strong> and <strong>Template (Linux or Windows)</strong>."
               ],
               [
                 "Menux tab of the Monitor",

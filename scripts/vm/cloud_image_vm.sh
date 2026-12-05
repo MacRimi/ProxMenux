@@ -85,7 +85,7 @@ choose_image() {
 }
 
 choose_mode() {
-  MODE=$(dialog --backtitle "ProxMenux" --title "$IMAGE_NAME" \
+  MODE=$(dialog --backtitle "ProxMenux" --title "$IMAGE_NAME" --default-item "${CLOUD_IMAGE_MODE:-vm}" \
     --menu "\n$(translate "What do you want to create?")" 13 76 2 \
     "vm" "$(translate "A virtual machine")" \
     "template" "$(translate "A template to clone virtual machines from")" \

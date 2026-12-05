@@ -21,7 +21,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Создать VM</strong> в заголовке карточки <strong>Виртуальные машины и контейнеры</strong> на вкладке <vmsLxcsLink>Виртуальные машины и контейнеры LXC</vmsLxcsLink>. На первом шаге выбирается <strong>Облачный образ (Linux)</strong> или <strong>Шаблон (Linux или Windows)</strong>."
+                "<strong>Создать VM из образа или шаблона</strong> в заголовке карточки <strong>Виртуальные машины и контейнеры</strong> на вкладке <vmsLxcsLink>Виртуальные машины и контейнеры LXC</vmsLxcsLink>. На первом шаге выбирается <strong>Облачный образ (Linux)</strong> или <strong>Шаблон (Linux или Windows)</strong>."
               ],
               [
                 "Вкладка «Menux» в Monitor",

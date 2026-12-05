@@ -45,7 +45,19 @@ ask() {
 }
 
 notice() {
-  dialog --backtitle "ProxMenux" --title "$1" --msgbox "\n$2" 10 74
+  dialog --backtitle "ProxMenux" --title "$1" --msgbox "\n$2" 12 78
+}
+
+# offer TITLE TEXT -> success when the user wants to start what TEXT explains
+offer() {
+  dialog --backtitle "ProxMenux" --title "$1" --yes-label "$(translate "Yes")" --no-label "$(translate "No")" \
+    --yesno "\n$2" 17 78
+}
+
+windows_template_steps() {
+  # dialog reads "\n" as a line break; a real newline would become a space.
+  printf '%s\\n%s' "1. $(translate "Prepare VM as template: Windows is installed from an ISO with the ProxMenux disc attached.")" \
+    "2. $(translate "Inside Windows, run ProxMenux-Template.cmd from that disc. Windows shuts down when it ends.")"
 }
 
 engine() {
@@ -91,7 +103,18 @@ for t in json.load(sys.stdin)["data"]["templates"]:
     print("\t".join(str(t[k]) if t[k] not in (None, "") else "-" for k in
           ("vmid", "name", "os", "user", "disk_gib", "cores", "memory_mib", "bridge", "vlan", "storage")))' <<<"$CONTEXT")
   if [[ ${#items[@]} -eq 0 ]]; then
-    notice "$(translate "Templates")" "$(translate "This host has no template with a Cloud-Init drive. Create one from a cloud image, or prepare a Windows VM as a template.")"
+    if [[ "$OS_FILTER" == "windows" ]]; then
+      offer "$(translate "Windows template")" \
+        "$(translate "This host has no Windows template yet. Making one takes three steps:")\n\n$(windows_template_steps)\n3. $(translate "Convert prepared VM into template").\n\n$(translate "Prepare a Windows VM now?")" \
+        && return 10
+    elif [[ -z "$OS_FILTER" ]]; then
+      notice "$(translate "Templates")" \
+        "$(translate "This host has no template with a Cloud-Init drive yet.")\n\nLinux: $(translate "Create VM > Linux > Create from cloud image, choosing a template.")\nWindows: $(translate "Create VM > Windows > Prepare VM as template.")"
+    else
+      offer "$(translate "Templates")" \
+        "$(translate "This host has no Linux template with a Cloud-Init drive. Create from cloud image makes one: choose a template instead of a virtual machine.")\n\n$(translate "Create a template from a cloud image now?")" \
+        && return 10
+    fi
     return 1
   fi
   TEMPLATE=$(dialog --backtitle "ProxMenux" --title "$(translate "Templates")" \
@@ -377,7 +400,9 @@ convert() {
 for v in json.load(sys.stdin)["data"]["prepared"]:
     print("\t".join(str(v[k]) or "-" for k in ("vmid", "name", "status")))' <<<"$CONTEXT")
   if [[ ${#items[@]} -eq 0 ]]; then
-    notice "$(translate "Windows template")" "$(translate "No Windows VM is prepared as a template. Create one from Create VM > Windows and answer yes to preparing it as a template.")"
+    offer "$(translate "Windows template")" \
+      "$(translate "No Windows VM is prepared as a template yet. Preparing one takes two steps:")\n\n$(windows_template_steps)\n\n$(translate "Prepare a Windows VM now?")" \
+      && return 10
     return 1
   fi
   vmid=$(dialog --backtitle "ProxMenux" --title "$(translate "Windows template")" \
@@ -409,10 +434,11 @@ case "${1:-}" in
 esac
 
 load_context || exit 0
+# 10: nothing to convert or clone yet, and the user wants to make it now.
 if [[ "$MODE" == "convert" ]]; then
-  convert || exit 0
+  convert || exit $(( $? == 10 ? 10 : 0 ))
 else
-  choose_template || exit 0
+  choose_template || exit $(( $? == 10 ? 10 : 0 ))
   choose_settings || exit 0
   choose_storage || exit 0
   choose_access || exit 0

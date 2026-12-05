@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Vytvoriť VM</strong> v hlavičke karty <strong>Virtuálne stroje a kontajnery</strong> na karte <vmsLxcsLink>VM a LXC</vmsLxcsLink>. V prvom kroku sa vyberá <strong>Cloudový obraz (Linux)</strong> alebo <strong>Šablóna (Linux alebo Windows)</strong>."
+                "<strong>Vytvoriť VM z obrazu alebo šablóny</strong> v hlavičke karty <strong>Virtuálne stroje a kontajnery</strong> na karte <vmsLxcsLink>VM a LXC</vmsLxcsLink>. V prvom kroku sa vyberá <strong>Cloudový obraz (Linux)</strong> alebo <strong>Šablóna (Linux alebo Windows)</strong>."
               ],
               [
                 "Karta Menux v Monitore",
@@ -100,7 +100,7 @@
             "items": [
               {
                 "title": "Vytvoriť VM",
-                "body": "VM sa vytvorí cez <strong>Vytvoriť VM s Windows</strong> s ISO z UUP Dump alebo s vlastným ISO a s ISO ovládačov VirtIO. Po otázke na VirtIO sa na otázku <strong>Pripraviť túto VM ako šablónu s cloud-init (Cloudbase-Init)?</strong> odpovie <strong>Áno</strong> a zadá sa používateľ správca klonov, predvolene <code>Admin</code>."
+                "body": "V <strong>Vytvoriť VM s Windows</strong> sa zvolí <strong>Pripraviť VM ako šablónu</strong> a pôvod ISO Windows: UUP Dump alebo vlastné ISO. VM sa vytvorí s ISO ovládačov VirtIO a zadá sa používateľ správca klonov, predvolene <code>Admin</code>. <strong>Inštalovať z ISO cez UUP Dump</strong> a <strong>Inštalovať z vlastného ISO</strong> ponúkajú rovnakú prípravu ako otázku po otázke na VirtIO."
               },
               {
                 "title": "Nainštalovať Windows",

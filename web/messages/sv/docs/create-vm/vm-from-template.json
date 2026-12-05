@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Skapa VM</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>. I första steget väljs <strong>Molnavbildning (Linux)</strong> eller <strong>Mall (Linux eller Windows)</strong>."
+                "<strong>Skapa VM från avbildning eller mall</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>. I första steget väljs <strong>Molnavbildning (Linux)</strong> eller <strong>Mall (Linux eller Windows)</strong>."
               ],
               [
                 "Fliken Menux i Monitor",
@@ -100,7 +100,7 @@
             "items": [
               {
                 "title": "Skapa VM:en",
-                "body": "Skapa VM:en från <strong>Skapa VM System Windows</strong>, med en ISO från UUP Dump eller en egen, och ISO:n med VirtIO-drivrutinerna. Efter frågan om VirtIO svarar du <strong>Ja</strong> på <strong>Förbereda den här VM:en som mall med cloud-init (Cloudbase-Init)?</strong> och anger klonernas administratörsanvändare, <code>Admin</code> som standard."
+                "body": "I <strong>Skapa VM System Windows</strong> väljer du <strong>Förbered VM som mall</strong> och var Windows-ISO:n kommer ifrån: UUP Dump eller en egen. Skapa VM:en med ISO:n med VirtIO-drivrutinerna och ange klonernas administratörsanvändare, <code>Admin</code> som standard. <strong>Installera med ISO från UUP Dump</strong> och <strong>Installera med personlig ISO</strong> erbjuder samma förberedelse som en fråga efter frågan om VirtIO."
               },
               {
                 "title": "Installera Windows",

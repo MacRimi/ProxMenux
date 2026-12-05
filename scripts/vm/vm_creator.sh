@@ -106,9 +106,12 @@ function mount_iso_to_vm() {
 function prepare_windows_template() {
   WINDOWS_TEMPLATE="no"
   WINDOWS_TEMPLATE_USER=""
-  whiptail --backtitle "ProxMenux" --title "$(translate "Windows template")" --defaultno \
-    --yes-button "$(translate "Yes")" --no-button "$(translate "No")" \
-    --yesno "$(translate "Prepare this VM as a template with cloud-init (Cloudbase-Init)?")\n\n$(translate "After installing Windows, run one script from a ProxMenux disc: the VM shuts down ready to become a template. Each clone then takes its name, password and network from Proxmox.")" 14 78 || return 0
+  # "Prepare VM as template" in the Windows menu has already answered this.
+  if [[ "${WINDOWS_TEMPLATE_REQUESTED:-no}" != "yes" ]]; then
+    whiptail --backtitle "ProxMenux" --title "$(translate "Windows template")" --defaultno \
+      --yes-button "$(translate "Yes")" --no-button "$(translate "No")" \
+      --yesno "$(translate "Prepare this VM as a template with cloud-init (Cloudbase-Init)?")\n\n$(translate "After installing Windows, run one script from a ProxMenux disc: the VM shuts down ready to become a template. Each clone then takes its name, password and network from Proxmox.")" 14 78 || return 0
+  fi
 
   local user
   while true; do

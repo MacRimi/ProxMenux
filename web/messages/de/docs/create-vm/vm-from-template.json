@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>VM erstellen</strong> im Kopf der Karte <strong>Virtuelle Maschinen und Container</strong> auf der Registerkarte <vmsLxcsLink>VMs und LXCs</vmsLxcsLink>. Im ersten Schritt wird zwischen <strong>Cloud-Image (Linux)</strong> und <strong>Vorlage (Linux oder Windows)</strong> gewählt."
+                "<strong>VM aus Image oder Vorlage erstellen</strong> im Kopf der Karte <strong>Virtuelle Maschinen und Container</strong> auf der Registerkarte <vmsLxcsLink>VMs und LXCs</vmsLxcsLink>. Im ersten Schritt wird zwischen <strong>Cloud-Image (Linux)</strong> und <strong>Vorlage (Linux oder Windows)</strong> gewählt."
               ],
               [
                 "Registerkarte Menux des Monitors",
@@ -100,7 +100,7 @@
             "items": [
               {
                 "title": "Die VM erstellen",
-                "body": "Die VM wird über <strong>Windows-VM erstellen</strong> erstellt, mit einer ISO von UUP Dump oder einer eigenen sowie der ISO mit den VirtIO-Treibern. Nach der Frage zu VirtIO wird <strong>Diese VM als Vorlage mit cloud-init (Cloudbase-Init) vorbereiten?</strong> mit <strong>Ja</strong> beantwortet und der Administratorbenutzer der Klone angegeben, standardmäßig <code>Admin</code>."
+                "body": "In <strong>Windows-VM erstellen</strong> wird <strong>VM als Vorlage vorbereiten</strong> gewählt und die Herkunft der Windows-ISO: UUP Dump oder eine eigene. Die VM wird mit der ISO der VirtIO-Treiber erstellt und der Administratorbenutzer der Klone angegeben, standardmäßig <code>Admin</code>. <strong>Mit ISO von UUP Dump installieren</strong> und <strong>Mit persönlicher ISO installieren</strong> bieten dieselbe Vorbereitung als Frage nach der zu VirtIO an."
               },
               {
                 "title": "Windows installieren",

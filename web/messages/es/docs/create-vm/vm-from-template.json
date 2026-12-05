@@ -19,7 +19,7 @@
           "table": {
             "headers": ["Dónde", "Cómo abrirlo"],
             "rows": [
-              ["ProxMenux Monitor", "<strong>Crear VM</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>. En su primer paso se elige entre <strong>Imagen cloud (Linux)</strong> y <strong>Plantilla (Linux o Windows)</strong>."],
+              ["ProxMenux Monitor", "<strong>Crear VM desde imagen o plantilla</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>. En su primer paso se elige entre <strong>Imagen cloud (Linux)</strong> y <strong>Plantilla (Linux o Windows)</strong>."],
               ["Pestaña Menux del Monitor", "La entrada <strong>Crear VM desde plantilla</strong> de la pestaña <catalogLink>Menux</catalogLink> abre el mismo asistente."],
               ["Menú de consola", "Menú principal → <strong>Crear VM y LXC a partir de una plantilla o script</strong> → <strong>Crear VM con Linux</strong> o <strong>Crear VM con Windows</strong> → <strong>Crear VM desde plantilla</strong>. La consola lista las plantillas de ese sistema."]
             ]
@@ -66,7 +66,7 @@
         {
           "steps": {
             "items": [
-              { "title": "Crear la VM", "body": "Crea la VM desde <strong>Crear VM con Windows</strong>, con una ISO de UUP Dump o una propia, y la ISO de drivers VirtIO. Después de la pregunta de VirtIO, responde <strong>Sí</strong> a <strong>¿Preparar esta VM como plantilla con cloud-init (Cloudbase-Init)?</strong> e indica el usuario administrador de los clones, <code>Admin</code> por defecto." },
+              { "title": "Crear la VM", "body": "En <strong>Crear VM con Windows</strong>, elige <strong>Preparar VM como plantilla</strong> y el origen de la ISO de Windows: UUP Dump o una propia. Crea la VM con la ISO de drivers VirtIO e indica el usuario administrador de los clones, <code>Admin</code> por defecto. <strong>Instalar con ISO desde UUP Dump</strong> e <strong>Instalar con ISO personal</strong> ofrecen la misma preparación como pregunta, después de la de VirtIO." },
               { "title": "Instalar Windows", "body": "Instala Windows desde la consola de la VM, cargando los drivers VirtIO cuando el instalador pida un disco." },
               { "title": "Dejarlo a punto", "body": "Deja Windows como debe arrancar cada clon: actualizaciones, programas y ajustes." },
               { "title": "Ejecutar el script de ProxMenux", "body": "Abre el disco <strong>PROXMENUX</strong> en Windows y ejecuta <strong>ProxMenux-Template.cmd</strong>, aceptando la petición de permisos de administrador. Windows se apaga al terminar." },

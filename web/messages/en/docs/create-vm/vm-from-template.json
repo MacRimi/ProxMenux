@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Create VM</strong>, in the header of the <strong>Virtual Machines & Containers</strong> card of the <vmsLxcsLink>VMs & LXCs</vmsLxcsLink> tab. Its first step chooses between <strong>Cloud image (Linux)</strong> and <strong>Template (Linux or Windows)</strong>."
+                "<strong>Create VM from image or template</strong>, in the header of the <strong>Virtual Machines & Containers</strong> card of the <vmsLxcsLink>VMs & LXCs</vmsLxcsLink> tab. Its first step chooses between <strong>Cloud image (Linux)</strong> and <strong>Template (Linux or Windows)</strong>."
               ],
               [
                 "Menux tab of the Monitor",
@@ -100,7 +100,7 @@
             "items": [
               {
                 "title": "Create the VM",
-                "body": "Create the VM from <strong>Create VM System Windows</strong>, with an ISO from UUP Dump or one of your own, and the VirtIO driver ISO. After the VirtIO question, answer <strong>Yes</strong> to <strong>Prepare this VM as a template with cloud-init (Cloudbase-Init)?</strong> and give the administrator user of the clones, <code>Admin</code> by default."
+                "body": "In <strong>Create VM System Windows</strong>, choose <strong>Prepare VM as template</strong> and where the Windows ISO comes from: UUP Dump or one of your own. Create the VM with the VirtIO driver ISO and give the administrator user of the clones, <code>Admin</code> by default. <strong>Install with ISO from UUP Dump</strong> and <strong>Install with personal ISO</strong> offer the same preparation as a question after the VirtIO one."
               },
               {
                 "title": "Install Windows",

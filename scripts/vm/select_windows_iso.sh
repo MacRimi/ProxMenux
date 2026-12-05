@@ -49,51 +49,91 @@ function select_windows_iso() {
   case "${VM_PRESET:-}" in
     uupdump) preset="1" ;;
     iso) preset="2" ;;
-    template) preset="3" ;;
+    prepare) preset="3" ;;
     convert) preset="4" ;;
+    template) preset="5" ;;
   esac
   VM_PRESET=""
+  WINDOWS_TEMPLATE_REQUESTED="no"
 
   # Both columns are as wide as their longest text in this language, so the
-  # heading lines up with the bar of each row, as in the Linux menu.
+  # heading lines up with the bar of each row, as in the Linux menu. The three
+  # template options follow the order they are used in.
   local what=("$(translate "Install with ISO from UUP Dump")" "$(translate "Install with personal ISO")"
-              "$(translate "Create VM from template")" "$(translate "Convert prepared VM into template")")
-  local from=("UUP Dump ISO creator" "$(translate "ISO Storage")" "$(translate "Template (cloud-init)")" "Cloudbase-Init")
+              "$(translate "Prepare VM as template")" "$(translate "Convert prepared VM into template")"
+              "$(translate "Create VM from template")")
+  local from=("UUP Dump ISO creator" "$(translate "ISO Storage")" "ISO + Cloudbase-Init" "Sysprep"
+              "$(translate "Template (cloud-init)")")
   local c1=0 c2=0 w i header rows=()
-  for i in 0 1 2 3; do
+  for i in 0 1 2 3 4; do
     w=$(_cell_width "${what[$i]}"); (( w > c1 )) && c1=$w
     w=$(_cell_width "${from[$i]}"); (( w > c2 )) && c2=$w
   done
-  for i in 0 1 2 3; do
+  for i in 0 1 2 3 4; do
     rows+=("$(_pad_cell "${what[$i]}" $((c1 + 1)))│ $(_pad_cell "${from[$i]}" "$c2")")
   done
   header="$(_pad_cell "$(printf '%*s' "$WINDOWS_MENU_INDENT" '')$(translate "Description")" $((WINDOWS_MENU_INDENT + c1)))│ $(translate "Source")"
 
+  local install rc
   while [[ "$EXIT_FLAG" != "yes" ]]; do
     if [[ -n "$preset" ]]; then
       CHOICE="$preset"
       preset=""
     else
-      CHOICE=$(dialog --clear \
+      CHOICE=$(dialog --clear --colors \
         --backtitle "ProxMenux" \
         --title "$(translate "Windows Installation Options")" \
         --menu "\n$(translate "Select the type of Windows installation:")\n\n$header" \
-        18 $((c1 + c2 + 3 + WINDOWS_MENU_MARGIN)) 10 \
+        22 $((c1 + c2 + 3 + WINDOWS_MENU_MARGIN)) 11 \
         1 "${rows[0]}" \
         2 "${rows[1]}" \
+        "" "" \
+        "" "\Z4──────── $(translate "Windows templates with Cloudbase-Init") ────────\Zn" \
+        "" "" \
         3 "${rows[2]}" \
         4 "${rows[3]}" \
-        5 "$(translate "Return to main menu")" \
+        5 "${rows[4]}" \
+        "" "" \
+        6 "$(translate "Return to main menu")" \
         3>&1 1>&2 2>&3)
     fi
 
-    if [[ $? -ne 0 || "$CHOICE" == "5" ]]; then
+    if [[ $? -ne 0 || "$CHOICE" == "6" ]]; then
       unset ISO_NAME ISO_TYPE ISO_URL ISO_FILE ISO_PATH ISO_VOLID HN
       return 1
     fi
 
+    install=""
+    WINDOWS_TEMPLATE_REQUESTED="no"
     case "$CHOICE" in
-      1)
+      1) install="uupdump" ;;
+      2) install="iso" ;;
+      3)
+        install=$(dialog --backtitle "ProxMenux" --no-tags --title "$(translate "Prepare VM as template")" \
+          --menu "\n$(translate "Windows is installed as usual, with the ProxMenux disc attached. Once it is installed, run ProxMenux-Template.cmd from that disc: Windows shuts down ready to become a template.")\n\n$(translate "Where does the Windows ISO come from?")" \
+          16 78 2 \
+          "uupdump" "$(translate "Install with ISO from UUP Dump")" \
+          "iso" "$(translate "Install with personal ISO")" \
+          3>&1 1>&2 2>&3) || continue
+        WINDOWS_TEMPLATE_REQUESTED="yes"
+        ;;
+      4|5)
+        # Ends with 10 when there is nothing to convert or clone yet and the
+        # user asks to prepare a Windows VM.
+        if [[ "$CHOICE" == "4" ]]; then
+          bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --convert
+        else
+          bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os windows
+        fi
+        rc=$?
+        [[ $rc -eq 10 ]] && preset="3"
+        continue
+        ;;
+      *) continue ;;
+    esac
+
+    case "$install" in
+      uupdump)
         if source "$UUP_REPO/uupdump_creator.sh"; then
           run_uupdump_creator || return 1
           detect_latest_iso_created || return 1
@@ -103,12 +143,10 @@ function select_windows_iso() {
           return 1
         fi
         ;;
-      2)
+      iso)
         select_existing_iso || return 1
         EXIT_FLAG="yes"
         ;;
-      3) bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os windows ;;
-      4) bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --convert ;;
     esac
   done
 }

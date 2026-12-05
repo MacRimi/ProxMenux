@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Criar VM</strong>, no cabeçalho do cartão <strong>Máquinas Virtuais e Contêineres</strong> da aba <vmsLxcsLink>VMs e LXCs</vmsLxcsLink>. O primeiro passo permite escolher entre <strong>Imagem cloud (Linux)</strong> e <strong>Modelo (Linux ou Windows)</strong>."
+                "<strong>Criar VM a partir de imagem ou modelo</strong>, no cabeçalho do cartão <strong>Máquinas Virtuais e Contêineres</strong> da aba <vmsLxcsLink>VMs e LXCs</vmsLxcsLink>. O primeiro passo permite escolher entre <strong>Imagem cloud (Linux)</strong> e <strong>Modelo (Linux ou Windows)</strong>."
               ],
               [
                 "Aba Menux do Monitor",
@@ -100,7 +100,7 @@
             "items": [
               {
                 "title": "Criar a VM",
-                "body": "Crie a VM a partir de <strong>Criar VM com Windows</strong>, com uma ISO do UUP Dump ou uma própria, e a ISO de drivers VirtIO. Depois da pergunta sobre o VirtIO, responda <strong>Sim</strong> a <strong>Preparar esta VM como modelo com cloud-init (Cloudbase-Init)?</strong> e informe o usuário administrador dos clones, <code>Admin</code> por padrão."
+                "body": "Em <strong>Criar VM com Windows</strong>, escolha <strong>Preparar VM como modelo</strong> e a origem da ISO do Windows: UUP Dump ou uma própria. Crie a VM com a ISO de drivers VirtIO e informe o usuário administrador dos clones, <code>Admin</code> por padrão. <strong>Instalar com ISO do UUP Dump</strong> e <strong>Instalar com ISO pessoal</strong> oferecem a mesma preparação como pergunta, depois da pergunta sobre o VirtIO."
               },
               {
                 "title": "Instalar o Windows",

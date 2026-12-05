@@ -516,12 +516,12 @@ function CloudVmWizard({ source, onSource, onEditing, onCreated }: {
     }
   }
 
-  function chooseSource(next: Source) {
+  function chooseSource(next: Source, mode: Draft["mode"] = "vm") {
     if (next === source || !context) return
     invalidate()
     setPassword("")
     setConfirmation("")
-    setDraft(initialDraft(context))
+    setDraft({ ...initialDraft(context), mode })
     setStep(0)
     onSource(next)
   }
@@ -666,7 +666,14 @@ function CloudVmWizard({ source, onSource, onEditing, onCreated }: {
               onChange={value => { invalidate(); setDraft(current => current && forTemplate(current, context, value)) }}
               options={context.templates.map(item => ({ value: String(item.vmid),
                 label: `${item.vmid} · ${item.name} · ${item.os === "windows" ? "Windows" : "Linux"}` }))} />, t("templateSourceHelp"))
-            : <p role="note" className="rounded-md border p-2 text-sm text-muted-foreground">{t("noTemplates")}</p>}
+            : <div role="note" className="space-y-2 rounded-md border p-3 text-sm text-muted-foreground">
+              <p>{t("noTemplates")}</p>
+              <p>{t("noTemplatesLinux")}</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => chooseSource("image", "template")}>
+                {t("templateFromImage")}
+              </Button>
+              <p>{t("noTemplatesWindows")}</p>
+            </div>}
           {input("name", "name", { required: true, maxLength: 63, pattern: "[A-Za-z0-9]([A-Za-z0-9\\-]{0,61}[A-Za-z0-9])?" })}
           <div className="space-y-2">
             {check("start", "start")}

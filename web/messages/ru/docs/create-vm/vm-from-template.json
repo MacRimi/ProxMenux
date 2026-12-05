@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Создать VM</strong> в заголовке карточки <strong>Виртуальные машины и контейнеры</strong> на вкладке <vmsLxcsLink>Виртуальные машины и контейнеры LXC</vmsLxcsLink>. На первом шаге выбирается <strong>Облачный образ (Linux)</strong> или <strong>Шаблон (Linux или Windows)</strong>."
+                "<strong>Создать VM из образа или шаблона</strong> в заголовке карточки <strong>Виртуальные машины и контейнеры</strong> на вкладке <vmsLxcsLink>Виртуальные машины и контейнеры LXC</vmsLxcsLink>. На первом шаге выбирается <strong>Облачный образ (Linux)</strong> или <strong>Шаблон (Linux или Windows)</strong>."
               ],
               [
                 "Вкладка «Menux» в Monitor",
@@ -100,7 +100,7 @@
             "items": [
               {
                 "title": "Создание ВМ",
-                "body": "ВМ создаётся через <strong>Создать ВМ с Windows</strong> с ISO из UUP Dump или собственным ISO и ISO драйверов VirtIO. После вопроса о VirtIO на вопрос <strong>Подготовить эту ВМ как шаблон с cloud-init (Cloudbase-Init)?</strong> отвечают <strong>Да</strong> и указывают пользователя-администратора клонов, по умолчанию <code>Admin</code>."
+                "body": "В <strong>Создать ВМ с Windows</strong> выбирают <strong>Подготовить ВМ как шаблон</strong> и источник ISO Windows: UUP Dump или собственный ISO. ВМ создаётся с ISO драйверов VirtIO, и указывается пользователь-администратор клонов, по умолчанию <code>Admin</code>. <strong>Установить с использованием ISO из UUP Dump</strong> и <strong>Установить с использованием собственного ISO</strong> предлагают ту же подготовку в виде вопроса после вопроса о VirtIO."
               },
               {
                 "title": "Установка Windows",

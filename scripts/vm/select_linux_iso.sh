@@ -82,6 +82,7 @@ function select_linux_iso() {
   fi
   if [[ "$preset" == "template" ]]; then
     bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os linux
+    [[ $? -eq 10 ]] && CLOUD_IMAGE_MODE="template" bash "$LOCAL_SCRIPTS/vm/cloud_image_vm.sh"
     return 1
   fi
 
@@ -132,7 +133,10 @@ function select_linux_iso() {
       2) bash "$LOCAL_SCRIPTS/vm/cloud_image_vm.sh" ;;
       3) select_linux_custom_iso && EXIT_FLAG="yes" ;;
       4) select_linux_cloudinit ;;
-      6) bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os linux ;;
+      6)
+        bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os linux
+        [[ $? -eq 10 ]] && CLOUD_IMAGE_MODE="template" bash "$LOCAL_SCRIPTS/vm/cloud_image_vm.sh"
+        ;;
     esac
   done
 }
