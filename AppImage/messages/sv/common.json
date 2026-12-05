@@ -8909,7 +8909,10 @@
       "create": "Skapa den virtuella maskinen",
       "createTemplate": "Skapa mallens maskin",
       "template": "Göra den till en mall",
-      "start": "Starta den virtuella maskinen"
+      "start": "Starta den virtuella maskinen",
+      "clone": "Klona mallen",
+      "configure": "Använd inställningarna",
+      "resize": "Öka disken"
     },
     "status": {
       "awaiting": "Skickar begäran till Proxmox...",
@@ -8925,12 +8928,15 @@
       "create_failed": "Proxmox kunde inte skapa den virtuella maskinen.",
       "template_failed": "Maskinen skapades, men den kunde inte omvandlas till en mall.",
       "start_failed": "Maskinen skapades, men den startade inte.",
-      "other": "Operationen avbröts innan den avslutades. Granska uppgiftsloggen i Proxmox."
+      "other": "Operationen avbröts innan den avslutades. Granska uppgiftsloggen i Proxmox.",
+      "clone_failed": "Mallen kunde inte klonas.",
+      "configure_failed": "Klonen skapades, men dess inställningar kunde inte tillämpas."
     },
     "warning": {
       "agent_not_installed": "QEMU-gästagenten kommer inte att installeras: ingen lagring har snippets.",
       "storage_space_low": "Lagringen har mindre ledigt utrymme än maskinens disk.",
-      "ssh_password_off": "SSH-inloggning med lösenordet förblir avstängd: ingen lagring innehåller snippets. Lösenordet fungerar i maskinens konsol."
+      "ssh_password_off": "SSH-inloggning med lösenordet förblir avstängd: ingen lagring innehåller snippets. Lösenordet fungerar i maskinens konsol.",
+      "password_kept_in_config": "Proxmox behåller lösenordet för en Windows-klon som det är i konfigurationen av VM: Cloudbase-Init behöver det på det sättet."
     },
     "error": {
       "unavailable": "Operationen är inte tillgänglig just nu. Försök igen.",
@@ -8951,7 +8957,12 @@
       "vlan_unsupported": "Den här bryggan bär inte VLAN.",
       "vmid_in_use": "Detta VM-ID används redan.",
       "receipt_invalid": "Denna operation kan inte längre följas här.",
-      "storage_unavailable_browser": "Webbläsaren behåller inte förloppet för denna operation; tillåt webbplatslagring."
+      "storage_unavailable_browser": "Webbläsaren behåller inte förloppet för denna operation; tillåt webbplatslagring.",
+      "template_unavailable": "Den mallen är inte längre tillgänglig.",
+      "disk_too_small": "Disken får inte vara mindre än mallens disk.",
+      "password_too_weak": "Windows ber om minst 8 tecken med tre av: gemener, versaler, siffror och symboler.",
+      "vm_running": "VM körs fortfarande: låt Sysprep stänga av den först.",
+      "vm_not_prepared": "VM är inte en Windows VM förberedd som en mall."
     },
     "create": "Skapa VM från molnavbildning",
     "description": "En virtuell maskin, eller en mall att klona dem från, redo på en minut: den officiella molnavbildningen av en Linux-distribution, kontrollerad mot kontrollsumman den publicerar och ställs in av cloud-init vid sin första uppstart.",
@@ -9025,6 +9036,25 @@
     "partialHelp": "Maskinen finns i Proxmox: granska den där, och loggen för steget som inte avslutades.",
     "showLog": "Visa loggen",
     "hideLog": "Göm loggen",
-    "logUnavailable": "Ingen logg ännu."
+    "logUnavailable": "Ingen logg ännu.",
+    "createVm": "Skapa VM",
+    "sourceLabel": "Skapa från",
+    "sourceImage": "Molnbild (Linux)",
+    "sourceTemplate": "Mall (Linux eller Windows)",
+    "createFromTemplate": "Skapa VM från mall",
+    "templateDescription": "En fullständig klon av en mall med en Cloud-Init-enhet, Linux eller Windows, som börjar med sitt eget namn, användarnamn, lösenord eller SSH-nycklar och nätverk.",
+    "templateSource": "Mall",
+    "selectTemplate": "Välj en mall",
+    "templateSourceHelp": "Mallar för denna nod med en Cloud-Init-enhet.Klonen är en fullständig kopia på den lagring du väljer.",
+    "noTemplates": "Denna nod har ingen mall med en Cloud-Init-enhet.Skapa en från en molnbild, eller förbered en Windows VM som en mall från menyn: Skapa VM > Windows.",
+    "preparedTitle": "Windows virtuella datorer förberedda som mallar",
+    "preparedHelp": "När ProxMenux-skriptet i Windows har kört Sysprep, stängs VM av och kan bli en mall.",
+    "preparedRunning": "Kör: kör ProxMenux-Template.cmd i Windows;den stängs av när den tar slut.",
+    "convert": "Konvertera till mall",
+    "confirmConvert": "Bekräfta: konvertera",
+    "convertDetail": "Installation, VirtIO och ProxMenux-skivor borttagna · Cloud-Init-enhet tillagd",
+    "windowsUserHelp": "Ställ in när mallen förbereddes: Cloudbase-Init ger denna användare lösenordet nedan.",
+    "windowsPasswordHelp": "Windows ber om minst 8 tecken med tre av: gemener, versaler, siffror och symboler.",
+    "cloneNote": "Klonen är en fullständig kopia av mallen;Cloud-Init använder namn, användare, lösenord, nycklar och nätverk vid första uppstarten."
   }
 }

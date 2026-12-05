@@ -8908,7 +8908,10 @@
       "create": "Vytvoriť virtuálny stroj",
       "createTemplate": "Vytvoriť stroj šablóny",
       "template": "Premeniť ju na šablónu",
-      "start": "Spustiť virtuálny stroj"
+      "start": "Spustiť virtuálny stroj",
+      "clone": "Klonujte šablónu",
+      "configure": "Použite nastavenia",
+      "resize": "Rast disku"
     },
     "status": {
       "awaiting": "Odosielanie požiadavky na Proxmox…",
@@ -8924,12 +8927,15 @@
       "create_failed": "Proxmox nemohol vytvoriť virtuálny počítač.",
       "template_failed": "Stroj bol vytvorený, ale nebolo možné ho premeniť na šablónu.",
       "start_failed": "Stroj bol vytvorený, ale nespustil sa.",
-      "other": "Operácia sa zastavila pred dokončením. Skontrolujte protokol úlohy v Proxmox."
+      "other": "Operácia sa zastavila pred dokončením. Skontrolujte protokol úlohy v Proxmox.",
+      "clone_failed": "Šablónu nebolo možné naklonovať.",
+      "configure_failed": "Klon bol vytvorený, ale jeho nastavenia nebolo možné použiť."
     },
     "warning": {
       "agent_not_installed": "Hosťovský agent QEMU nebude nainštalovaný: žiadne úložisko neuchováva snippety.",
       "storage_space_low": "Úložisko má menej voľného miesta ako disk počítača.",
-      "ssh_password_off": "Prihlásenie cez SSH heslom zostane vypnuté: žiadne úložisko neobsahuje snippets. Heslo funguje v konzole stroja."
+      "ssh_password_off": "Prihlásenie cez SSH heslom zostane vypnuté: žiadne úložisko neobsahuje snippets. Heslo funguje v konzole stroja.",
+      "password_kept_in_config": "Proxmox uchováva heslo klonu Windows tak, ako je to v konfigurácii VM: Cloudbase-Init to tak potrebuje."
     },
     "error": {
       "unavailable": "Operácia nie je momentálne k dispozícii. Skúste to znova.",
@@ -8950,7 +8956,12 @@
       "vlan_unsupported": "Tento most nenesie siete VLAN.",
       "vmid_in_use": "Toto ID VM sa už používa.",
       "receipt_invalid": "Túto operáciu tu už nie je možné sledovať.",
-      "storage_unavailable_browser": "Prehliadač neuchováva priebeh tejto operácie; povoľte ukladanie údajov stránky."
+      "storage_unavailable_browser": "Prehliadač neuchováva priebeh tejto operácie; povoľte ukladanie údajov stránky.",
+      "template_unavailable": "Táto šablóna už nie je k dispozícii.",
+      "disk_too_small": "Disk nemôže byť menší ako disk šablóny.",
+      "password_too_weak": "Windows požaduje aspoň 8 znakov s tromi z: malé písmená, veľké písmená, číslice a symboly.",
+      "vm_running": "VM stále beží: najskôr ho nechajte vypnúť Sysprep.",
+      "vm_not_prepared": "VM nie je Windows VM pripravený ako šablóna."
     },
     "create": "Vytvoriť VM z cloudového obrazu",
     "description": "Virtuálny stroj alebo šablóna na ich klonovanie, pripravená za minútu: oficiálny cloudový obraz distribúcie Linuxu, porovnaný s kontrolným súčtom, ktorý publikuje a nastavený cloud-init pri prvom spustení.",
@@ -9024,6 +9035,25 @@
     "partialHelp": "Stroj existuje v Proxmox: skontrolujte ho tam a denník kroku, ktorý sa nedokončil.",
     "showLog": "Zobraziť denník",
     "hideLog": "Skryť denník",
-    "logUnavailable": "Zatiaľ žiadny denník."
+    "logUnavailable": "Zatiaľ žiadny denník.",
+    "createVm": "Vytvoriť VM",
+    "sourceLabel": "Vytvoriť z",
+    "sourceImage": "Cloud image (Linux)",
+    "sourceTemplate": "Šablóna (Linux alebo Windows)",
+    "createFromTemplate": "Vytvorte VM zo šablóny",
+    "templateDescription": "Úplný klon šablóny s jednotkou Cloud-Init, Linux alebo Windows, ktorá začína vlastným menom, používateľom, heslom alebo kľúčmi a sieťou SSH.",
+    "templateSource": "Šablóna",
+    "selectTemplate": "Vyberte šablónu",
+    "templateSourceHelp": "Šablóny tohto uzla s jednotkou Cloud-Init.Klon je úplná kópia vo vybratom úložisku.",
+    "noTemplates": "Tento uzol nemá žiadnu šablónu s jednotkou Cloud-Init.Vytvorte si ho z cloudového obrazu alebo si pripravte Windows VM ako šablónu z ponuky: Vytvoriť VM > Windows.",
+    "preparedTitle": "Windows VM pripravené ako šablóny",
+    "preparedHelp": "Keď skript ProxMenux vo Windowse spustí Sysprep, VM sa vypne a môže sa stať šablónou.",
+    "preparedRunning": "Spustený: spustite ProxMenux-Template.cmd vo Windows;po skončení sa vypne.",
+    "convert": "Previesť na šablónu",
+    "confirmConvert": "Potvrdiť: previesť",
+    "convertDetail": "Inštalácia, odstránené disky VirtIO a ProxMenux · Pridaná jednotka Cloud-Init",
+    "windowsUserHelp": "Nastavte, kedy bola šablóna pripravená: Cloudbase-Init dáva tomuto používateľovi nižšie uvedené heslo.",
+    "windowsPasswordHelp": "Windows požaduje aspoň 8 znakov s tromi z: malé písmená, veľké písmená, číslice a symboly.",
+    "cloneNote": "Klon je úplnou kópiou šablóny;Cloud-Init použije svoje meno, používateľa, heslo, kľúče a sieť pri prvom spustení."
   }
 }

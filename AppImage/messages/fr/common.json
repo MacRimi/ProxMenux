@@ -8909,7 +8909,10 @@
       "create": "Créer la machine virtuelle",
       "createTemplate": "Créer la machine du modèle",
       "template": "La transformer en modèle",
-      "start": "Démarrer la machine virtuelle"
+      "start": "Démarrer la machine virtuelle",
+      "clone": "cloner le modèle",
+      "configure": "appliquer les paramètres",
+      "resize": "Agrandir le disque"
     },
     "status": {
       "awaiting": "Envoi de la demande à Proxmox…",
@@ -8925,12 +8928,15 @@
       "create_failed": "Proxmox n'a pas pu créer la machine virtuelle.",
       "template_failed": "La machine a été créée, mais elle n’a pas pu être transformée en modèle.",
       "start_failed": "La machine a été créée, mais elle n’a pas démarré.",
-      "other": "L'opération s'est arrêtée avant d'être terminée. Consultez le journal des tâches dans Proxmox."
+      "other": "L'opération s'est arrêtée avant d'être terminée. Consultez le journal des tâches dans Proxmox.",
+      "clone_failed": "Le modèle n'a pas pu être cloné.",
+      "configure_failed": "Le clone a été créé, mais ses paramètres n'ont pas pu être appliqués."
     },
     "warning": {
       "agent_not_installed": "L'agent invité QEMU ne sera pas installé : aucun stockage ne conserve les snippets.",
       "storage_space_low": "Le stockage a moins d’espace libre que le disque de la machine.",
-      "ssh_password_off": "La connexion SSH avec le mot de passe restera désactivée : aucun stockage ne contient de snippets. Le mot de passe fonctionne dans la console de la machine."
+      "ssh_password_off": "La connexion SSH avec le mot de passe restera désactivée : aucun stockage ne contient de snippets. Le mot de passe fonctionne dans la console de la machine.",
+      "password_kept_in_config": "Proxmox conserve le mot de passe d'un clone Windows tel qu'il est dans la configuration du VM : Cloudbase-Init en a besoin de cette façon."
     },
     "error": {
       "unavailable": "L'opération n'est pas disponible pour le moment. Réessayez.",
@@ -8951,7 +8957,12 @@
       "vlan_unsupported": "Ce pont ne transporte pas de VLAN.",
       "vmid_in_use": "Cet ID VM est déjà utilisé.",
       "receipt_invalid": "Cette opération ne peut plus être suivie ici.",
-      "storage_unavailable_browser": "Le navigateur ne conserve pas la progression de cette opération ; autorisez le stockage du site."
+      "storage_unavailable_browser": "Le navigateur ne conserve pas la progression de cette opération ; autorisez le stockage du site.",
+      "template_unavailable": "ce modèle n'est plus disponible.",
+      "disk_too_small": "Le disque ne peut pas être plus petit que le disque du modèle.",
+      "password_too_weak": "Windows demande au moins 8 caractères, dont trois : minuscules, majuscules, chiffres et symboles.",
+      "vm_running": "Le VM est toujours en cours d'exécution : laissez Sysprep l'arrêter d'abord.",
+      "vm_not_prepared": "Le VM n’est pas un VM Windows préparé comme modèle."
     },
     "create": "Créer VM à partir d'une image cloud",
     "description": "Une machine virtuelle, ou un modèle à partir duquel les cloner, prête en une minute : l'image cloud officielle d'une distribution Linux, vérifiée par rapport à la somme de contrôle qu'elle publie et configurée par cloud-init lors de son premier démarrage.",
@@ -9025,6 +9036,25 @@
     "partialHelp": "La machine existe dans Proxmox : vérifiez-la là-bas, ainsi que le journal de l'étape qui ne s'est pas terminée.",
     "showLog": "Afficher le journal",
     "hideLog": "Masquer le journal",
-    "logUnavailable": "Pas encore de journal."
+    "logUnavailable": "Pas encore de journal.",
+    "createVm": "Créer VM",
+    "sourceLabel": "Créer à partir de",
+    "sourceImage": "Image cloud (Linux)",
+    "sourceTemplate": "Modèle (Linux ou Windows)",
+    "createFromTemplate": "Créer VM à partir du modèle",
+    "templateDescription": "un clone complet d'un modèle avec un lecteur Cloud-Init, Linux ou Windows, qui démarre avec son propre nom, utilisateur, mot de passe ou clés SSH et réseau.",
+    "templateSource": "Modèle",
+    "selectTemplate": "sélectionnez un modèle",
+    "templateSourceHelp": "Modèles de ce nœud avec un lecteur Cloud-Init.Le clone est une copie complète sur le stockage que vous choisissez.",
+    "noTemplates": "ce nœud n'a pas de modèle avec un lecteur Cloud-Init.Créez-en un à partir d'une image cloud ou préparez un VM Windows comme modèle à partir du menu : Créer VM > Windows.",
+    "preparedTitle": "VM Windows préparées en tant que modèles",
+    "preparedHelp": "Une fois que le script ProxMenux dans Windows a exécuté Sysprep, le VM s'arrête et peut devenir un modèle.",
+    "preparedRunning": "En cours d'exécution : exécutez ProxMenux-Template.cmd dans Windows ;il s'arrête quand il se termine.",
+    "convert": "Convertir en modèle",
+    "confirmConvert": "Confirmer : convertir",
+    "convertDetail": "Disques d'installation, VirtIO et ProxMenux supprimés · Lecteur Cloud-Init ajouté",
+    "windowsUserHelp": "définir le moment où le modèle a été préparé : Cloudbase-Init donne à cet utilisateur le mot de passe ci-dessous.",
+    "windowsPasswordHelp": "Windows demande au moins 8 caractères, dont trois : minuscules, majuscules, chiffres et symboles.",
+    "cloneNote": "le clone est une copie complète du modèle ;Cloud-Init applique son nom, son utilisateur, son mot de passe, ses clés et son réseau lors de son premier démarrage."
   }
 }

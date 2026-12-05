@@ -8909,7 +8909,10 @@
       "create": "Virtuelle Maschine erstellen",
       "createTemplate": "Maschine der Vorlage erstellen",
       "template": "In eine Vorlage umwandeln",
-      "start": "Virtuelle Maschine starten"
+      "start": "Virtuelle Maschine starten",
+      "clone": "Klonen Sie die Vorlage",
+      "configure": "Übernehmen Sie die Einstellungen",
+      "resize": "Erweitern Sie die Festplatte"
     },
     "status": {
       "awaiting": "Die Anfrage wird an Proxmox gesendet…",
@@ -8925,12 +8928,15 @@
       "create_failed": "Proxmox konnte die virtuelle Maschine nicht erstellen.",
       "template_failed": "Die Maschine wurde erstellt, konnte aber nicht in eine Vorlage umgewandelt werden.",
       "start_failed": "Die Maschine wurde erstellt, aber nicht gestartet.",
-      "other": "Der Vorgang wurde gestoppt, bevor er abgeschlossen wurde. Überprüfen Sie das Aufgabenprotokoll in Proxmox."
+      "other": "Der Vorgang wurde gestoppt, bevor er abgeschlossen wurde. Überprüfen Sie das Aufgabenprotokoll in Proxmox.",
+      "clone_failed": "Die Vorlage konnte nicht geklont werden.",
+      "configure_failed": "Der Klon wurde erstellt, aber seine Einstellungen konnten nicht angewendet werden."
     },
     "warning": {
       "agent_not_installed": "Der QEMU-Gastagent wird nicht installiert: Kein Speicher speichert Snippets.",
       "storage_space_low": "Der Speicher hat weniger freien Platz als der Datenträger der Maschine.",
-      "ssh_password_off": "Die SSH-Anmeldung mit dem Passwort bleibt deaktiviert: Kein Speicher enthält Snippets. Das Passwort funktioniert in der Konsole der Maschine."
+      "ssh_password_off": "Die SSH-Anmeldung mit dem Passwort bleibt deaktiviert: Kein Speicher enthält Snippets. Das Passwort funktioniert in der Konsole der Maschine.",
+      "password_kept_in_config": "Proxmox behält das Passwort eines Windows-Klons so bei, wie es in der Konfiguration von VM steht: Cloudbase-Init benötigt es so."
     },
     "error": {
       "unavailable": "Der Vorgang ist derzeit nicht verfügbar. Versuchen Sie es erneut.",
@@ -8951,7 +8957,12 @@
       "vlan_unsupported": "Diese Bridge überträgt keine VLANs.",
       "vmid_in_use": "Diese VM-ID wird bereits verwendet.",
       "receipt_invalid": "Dieser Vorgang kann hier nicht mehr verfolgt werden.",
-      "storage_unavailable_browser": "Der Browser speichert den Fortschritt dieses Vorgangs nicht; erlauben Sie den Website-Speicher."
+      "storage_unavailable_browser": "Der Browser speichert den Fortschritt dieses Vorgangs nicht; erlauben Sie den Website-Speicher.",
+      "template_unavailable": "Diese Vorlage ist nicht mehr verfügbar.",
+      "disk_too_small": "Der Datenträger darf nicht kleiner sein als der Datenträger der Vorlage.",
+      "password_too_weak": "Windows fordert mindestens 8 Zeichen mit drei der folgenden Zeichen: Kleinbuchstaben, Großbuchstaben, Ziffern und Symbole.",
+      "vm_running": "VM läuft noch: Lassen Sie es zuerst von Sysprep herunterfahren.",
+      "vm_not_prepared": "Der VM ist kein als Vorlage vorbereiteter Windows VM."
     },
     "create": "VM aus Cloud-Image erstellen",
     "description": "Eine virtuelle Maschine oder eine Vorlage zum Klonen, in einer Minute fertig: das offizielle Cloud-Image einer Linux-Distribution, überprüft anhand der von ihr veröffentlichten Prüfsumme und eingerichtet von cloud-init beim ersten Start.",
@@ -9025,6 +9036,25 @@
     "partialHelp": "Die Maschine existiert in Proxmox: Überprüfen Sie sie dort und das Protokoll des Schritts, der nicht abgeschlossen wurde.",
     "showLog": "Protokoll anzeigen",
     "hideLog": "Protokoll ausblenden",
-    "logUnavailable": "Noch kein Protokoll."
+    "logUnavailable": "Noch kein Protokoll.",
+    "createVm": "VM erstellen",
+    "sourceLabel": "Erstellen aus",
+    "sourceImage": "Cloud-Bild (Linux)",
+    "sourceTemplate": "Vorlage (Linux oder Windows)",
+    "createFromTemplate": "VM aus Vorlage erstellen",
+    "templateDescription": "Ein vollständiger Klon einer Vorlage mit einem Cloud-Init-Laufwerk, Linux oder Windows, das mit eigenem Namen, Benutzer, Passwort oder SSH-Schlüsseln und Netzwerk beginnt.",
+    "templateSource": "Vorlage",
+    "selectTemplate": "Wählen Sie eine Vorlage aus",
+    "templateSourceHelp": "Vorlagen dieses Knotens mit einem Cloud-Init-Laufwerk.Der Klon ist eine vollständige Kopie auf dem von Ihnen gewählten Speicher.",
+    "noTemplates": "Dieser Knoten hat keine Vorlage mit einem Cloud-Init-Laufwerk.Erstellen Sie eines aus einem Cloud-Image oder bereiten Sie ein Windows VM als Vorlage über das Menü vor: VM erstellen > Windows.",
+    "preparedTitle": "Als Vorlagen vorbereitete Windows-VMs",
+    "preparedHelp": "Sobald das ProxMenux-Skript in Windows Sysprep ausgeführt hat, wird VM heruntergefahren und kann zu einer Vorlage werden.",
+    "preparedRunning": "Ausführen: ProxMenux-Template.cmd in Windows ausführen;es wird heruntergefahren, wenn es endet.",
+    "convert": "In Vorlage konvertieren",
+    "confirmConvert": "Bestätigen: Konvertieren",
+    "convertDetail": "Installation, VirtIO- und ProxMenux-Discs entfernt · Cloud-Init-Laufwerk hinzugefügt",
+    "windowsUserHelp": "Wird bei der Vorbereitung der Vorlage festgelegt: Cloudbase-Init gibt diesem Benutzer das unten stehende Passwort.",
+    "windowsPasswordHelp": "Windows fordert mindestens 8 Zeichen mit drei der folgenden Zeichen: Kleinbuchstaben, Großbuchstaben, Ziffern und Symbole.",
+    "cloneNote": "Der Klon ist eine vollständige Kopie der Vorlage;Cloud-Init wendet seinen Namen, Benutzer, Passwort, Schlüssel und Netzwerk beim ersten Start an."
   }
 }
