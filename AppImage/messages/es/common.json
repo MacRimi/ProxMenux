@@ -6133,7 +6133,8 @@
       "noReboot": "No es necesario reiniciar",
       "rebootMarker": "El sistema operativo requiere un reinicio.",
       "rebootUnknown": "No se pudo determinar si es necesario reiniciar.",
-      "rebootKernel": "Es necesario reiniciar para activar {installed}.Actualmente en ejecución: {running}."
+      "rebootKernel": "Es necesario reiniciar para activar {installed}. Actualmente en ejecución: {running}.",
+      "rebootProxmenux": "Los cambios de ProxMenux se aplican tras el próximo reinicio: {changes}."
     },
     "updateSystem": "Actualizar el sistema",
     "packagePlanNote": "El plan también incluye paquetes nuevos, como un kernel nuevo. El resumen solo cuenta las actualizaciones de los paquetes ya instalados.",

@@ -405,6 +405,8 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     let match = value.match(/^Latency ([\d.]+)ms to gateway$/)
     const reboot = value.match(/^Reboot required: running (.+); installed (.+)$/)
     if (reboot) return t("healthStatus.hostUpdate.rebootKernel", { running: reboot[1], installed: reboot[2] })
+    const changes = value.match(/^Reboot required by ProxMenux changes: (.+)$/)
+    if (changes) return t("healthStatus.hostUpdate.rebootProxmenux", { changes: changes[1] })
     if (match) return t("healthStatus.details.gatewayLatency", { latency: match[1] })
     match = value.match(/^(\d+) failed login attempts in 24h$/)
     if (match) return t("healthStatus.details.failedLogins", { count: match[1] })

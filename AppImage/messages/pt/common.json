@@ -5980,7 +5980,7 @@
       "noReboot": "Não é necessária reinicialização",
       "rebootMarker": "O sistema operacional requer uma reinicialização.",
       "rebootUnknown": "não foi possível determinar se uma reinicialização é necessária.",
-      "rebootKernel": "É necessária uma reinicialização para ativar o {installed}.Atualmente em execução: {running}."
+      "rebootKernel": "É necessária uma reinicialização para ativar o {installed}. Atualmente em execução: {running}."
     },
     "updateSystem": "Atualizar o sistema",
     "packagePlanNote": "O plano também inclui novos pacotes, como um novo kernel. A visão geral conta atualizações apenas para pacotes existentes.",

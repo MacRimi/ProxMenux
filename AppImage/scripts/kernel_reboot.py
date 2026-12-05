@@ -9,6 +9,17 @@ _RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)-(\d+)-pve$")
 _PACKAGE = re.compile(r"^(?:proxmox|pve)-kernel-(\d+\.\d+\.\d+-\d+-pve)(?:-signed)?(?::[a-z0-9]+)?$")
 
 
+def proxmenux_changes():
+    """What ProxMenux changed that waits for the next boot, as it wrote it next
+    to the Debian marker ("ProxMenux: log2ram")."""
+    try:
+        lines = Path('/run/reboot-required.pkgs').read_text(errors='replace').splitlines()
+    except OSError:
+        return []
+    changes = [line.split(':', 1)[1].strip() for line in lines if line.startswith('ProxMenux:')]
+    return [change for change in changes if change]
+
+
 def reboot_status():
     """No package refresh, installation, mount or bootloader operation."""
     try:
@@ -20,7 +31,7 @@ def reboot_status():
         return result
     try:
         if Path('/run/reboot-required').exists():
-            return dict(result, state="required", reason="marker")
+            return dict(result, state="required", reason="marker", changes=proxmenux_changes())
     except OSError:
         return result
     match = _RELEASE.fullmatch(running)
@@ -75,9 +86,12 @@ def with_reboot_status(updates, reboot):
     unknown = reboot['state'] == 'unknown'
     result['reboot_required'] = True if required else None if unknown else False
     result['reboot_state'] = dict(reboot)
-    if required:
-        detail = (f"Reboot required: running {reboot['running_kernel']}; installed {reboot['installed_kernel']}"
-                  if reboot.get('installed_kernel') else 'Reboot required by the operating system')
+    if required and reboot.get('installed_kernel'):
+        detail = f"Reboot required: running {reboot['running_kernel']}; installed {reboot['installed_kernel']}"
+    elif required and reboot.get('changes'):
+        detail = f"Reboot required by ProxMenux changes: {', '.join(reboot['changes'])}"
+    elif required:
+        detail = 'Reboot required by the operating system'
     else:
         detail = 'Could not determine whether a reboot is required' if unknown else 'No reboot required'
     result['checks']['reboot_required'] = dict(status='INFO' if required else 'UNKNOWN' if unknown else 'OK',

@@ -134,6 +134,8 @@ touch "$_PROXMENUX_UPDATE_MARKER"
 TOTAL=${#BATCH[@]}
 FAILED=0
 INDEX=0
+# The tools whose update only takes effect at the next boot.
+REBOOT_TOOLS=()
 for entry in "${BATCH[@]}"; do
     INDEX=$((INDEX + 1))
     IFS=':' read -r src fn tkey <<< "$entry"
@@ -160,10 +162,12 @@ for entry in "${BATCH[@]}"; do
         continue
     fi
 
+    NECESSARY_REBOOT=0
     set +e
     "$fn"
     RC=$?
     set -e
+    [[ $RC -eq 0 && "${NECESSARY_REBOOT:-0}" -eq 1 ]] && REBOOT_TOOLS+=("$tkey")
 
     if [[ $RC -eq 0 ]]; then
         if command -v msg_ok >/dev/null 2>&1; then
@@ -193,6 +197,10 @@ else
     else
         echo "WARNING: $(printf "$(translate "%s of %s updates failed.")" "$FAILED" "$TOTAL")"
     fi
+fi
+
+if [[ ${#REBOOT_TOOLS[@]} -gt 0 ]] && command -v pmx_offer_reboot >/dev/null 2>&1; then
+    pmx_offer_reboot "$(IFS=,; echo "${REBOOT_TOOLS[*]}" | sed 's/,/, /g')"
 fi
 
 if command -v msg_success >/dev/null 2>&1; then

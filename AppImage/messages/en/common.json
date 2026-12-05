@@ -6201,7 +6201,8 @@
       "noReboot": "No reboot required",
       "rebootMarker": "The operating system requires a reboot.",
       "rebootUnknown": "Could not determine whether a reboot is required.",
-      "rebootKernel": "A reboot is required to activate {installed}. Currently running: {running}."
+      "rebootKernel": "A reboot is required to activate {installed}. Currently running: {running}.",
+      "rebootProxmenux": "ProxMenux changes take effect after the next reboot: {changes}."
     },
     "title": "System health status",
     "description": "Detailed checks of all system components",

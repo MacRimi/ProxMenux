@@ -3308,7 +3308,7 @@ _update_existing_log2ram_custom() {
     msg_ok "$(translate "Log2RAM already registered — updating to latest configuration")"
     [[ -f /etc/cron.d/log2ram-auto-sync ]] && watch=true
     pmx_log2ram_setup "$(pmx_log2ram_current_size)" "$(pmx_log2ram_current_hours)" "$watch" || return 1
-    NECESSARY_REBOOT=1
+    pmx_log2ram_reboot_pending && NECESSARY_REBOOT=1
     register_tool "log2ram" true "$func_version"
     msg_success "$(translate "Log2RAM installation and configuration completed successfully.")"
 }
@@ -3909,6 +3909,7 @@ done
   done
 
   if [[ "$NECESSARY_REBOOT" -eq 1 ]]; then
+    pmx_mark_reboot_required "post-install"
     whiptail --title "Reboot Required" \
            --yesno "$(translate "Some changes require a reboot to take effect. Do you want to restart now?")" 10 60
     if [[ $? -eq 0 ]]; then
