@@ -8031,7 +8031,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: altri {count} servizi in errore in {window}",
-          "body": "+{count} ulteriori errori dei servizi rilevati in {window} ({total_count} in totale).\nQuesto indica generalmente il riavvio del nodo o dei servizi PVE.\n\nUlteriori errori:\n{details}",
+          "body": "+{count} ulteriori errori dei servizi rilevati in {window} ({total_count} in totale).\n\nUlteriori errori:\n{details}",
           "label": "Picco errori servizi"
         },
         "burst_system": {

@@ -790,7 +790,9 @@ class BurstAggregator:
 
         # Service failures: show service name
         if etype in ('service_fail', 'service_fail_batch'):
-            return d.get('service_name', d.get('display_name', etype))
+            name = d.get('service_name', d.get('display_name', etype))
+            output = str(d.get('output') or '').strip()
+            return f"{name}: {output}"[:160] if output else name
 
         # OCI operations: the application and its container
         app_name = str(d.get('app_name') or '').strip()

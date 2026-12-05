@@ -8031,7 +8031,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: +{count} mais serviços falharam em {window}",
-          "body": "+{count} falhas de serviço adicionais detectadas em {window} ({total_count} total).\nIsso normalmente indica uma reinicialização do nó ou uma reinicialização do serviço PVE.\n\nFalhas adicionais:\n{details}",
+          "body": "+{count} falhas de serviço adicionais detectadas em {window} ({total_count} total).\n\nFalhas adicionais:\n{details}",
           "label": "Explosão de falha de serviço"
         },
         "burst_system": {

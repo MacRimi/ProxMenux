@@ -107,12 +107,15 @@ class FstrimUnsupportedDevices(unittest.TestCase):
     def test_the_service_failure_is_not_emitted(self):
         watcher = notification_events.JournalWatcher.__new__(notification_events.JournalWatcher)
         watcher._emit = MagicMock()
+        watcher._recent_service_failures, watcher._dedup_window = {}, 30
         with patch.object(notification_events, 'is_apt_active_on_host', return_value=False), \
+             patch.object(notification_events, '_service_output', return_value=[]), \
              patch.object(notification_events, '_fstrim_failed_only_unsupported', return_value=True):
             watcher._check_service_failure('fstrim.service: Main process exited, code=exited, status=32/n/a',
                                            'init.scope')
         watcher._emit.assert_not_called()
         with patch.object(notification_events, 'is_apt_active_on_host', return_value=False), \
+             patch.object(notification_events, '_service_output', return_value=[]), \
              patch.object(notification_events, '_fstrim_failed_only_unsupported', return_value=False):
             watcher._check_service_failure('fstrim.service: Main process exited, code=exited, status=32/n/a',
                                            'init.scope')

@@ -8031,7 +8031,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: +{count} Weitere Dienste sind in {window} fehlgeschlagen",
-          "body": "+{count} zusätzliche Dienstausfälle in {window} erkannt (insgesamt {total_count}).\nDies weist normalerweise auf einen Knotenneustart oder einen PVE-Dienstneustart hin.\n\nZusätzliche Fehler:\n{details}",
+          "body": "+{count} zusätzliche Dienstausfälle in {window} erkannt (insgesamt {total_count}).\n\nZusätzliche Fehler:\n{details}",
           "label": "Dienstfehler-Burst"
         },
         "burst_system": {

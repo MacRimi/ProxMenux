@@ -8031,7 +8031,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname} : +{count} services supplémentaires en échec en {window}",
-          "body": "+{count} échecs de services supplémentaires détectés en {window} ({total_count} au total).\nCela indique généralement un redémarrage du nœud ou des services PVE.\n\nÉchecs supplémentaires :\n{details}",
+          "body": "+{count} échecs de services supplémentaires détectés en {window} ({total_count} au total).\n\nÉchecs supplémentaires :\n{details}",
           "label": "Rafale d'échecs de services"
         },
         "burst_system": {

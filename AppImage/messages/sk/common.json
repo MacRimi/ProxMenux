@@ -8182,7 +8182,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: Za {window} zlyhali ďalšie služby: +{count}",
-          "body": "Za {window} bolo zistených ďalších {count} zlyhaní služieb (spolu {total_count}).\nZvyčajne to znamená reštart uzla alebo služby PVE.\n\nĎalšie zlyhania:\n{details}",
+          "body": "Za {window} bolo zistených ďalších {count} zlyhaní služieb (spolu {total_count}).\n\nĎalšie zlyhania:\n{details}",
           "label": "Zlyhanie viacerých služieb"
         },
         "burst_system": {

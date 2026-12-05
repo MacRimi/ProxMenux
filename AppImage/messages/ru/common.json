@@ -8183,7 +8183,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: ещё +{count} сбоев служб за {window}",
-          "body": "Обнаружено ещё +{count} сбоев служб за {window} (всего: {total_count}).\nОбычно это указывает на перезагрузку узла или перезапуск службы PVE.\n\nДополнительные сбои:\n{details}",
+          "body": "Обнаружено ещё +{count} сбоев служб за {window} (всего: {total_count}).\n\nДополнительные сбои:\n{details}",
           "label": "Всплеск сбоев служб"
         },
         "burst_system": {

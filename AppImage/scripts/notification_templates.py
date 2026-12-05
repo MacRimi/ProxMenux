@@ -1853,7 +1853,7 @@ TEMPLATES = {
     },
     'burst_service_fail': {
         'title': '{hostname}: +{count} more services failed in {window}',
-        'body': '+{count} additional service failures detected in {window} ({total_count} total).\nThis typically indicates a node reboot or PVE service restart.\n\nAdditional failures:\n{details}',
+        'body': '+{count} additional service failures detected in {window} ({total_count} total).\n\nAdditional failures:\n{details}',
         'label': 'Service fail burst',
         'group': 'services',
         'default_enabled': True,

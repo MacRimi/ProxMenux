@@ -8031,7 +8031,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: +{count} fler tjänster misslyckades i {window}",
-          "body": "+{count} ytterligare tjänstefel upptäcktes i {window} ({total_count} totalt).\nDetta indikerar vanligtvis en omstart av noden eller omstart av PVE-tjänsten.\n\nYtterligare fel:\n{details}",
+          "body": "+{count} ytterligare tjänstefel upptäcktes i {window} ({total_count} totalt).\n\nYtterligare fel:\n{details}",
           "label": "Service fail burst"
         },
         "burst_system": {

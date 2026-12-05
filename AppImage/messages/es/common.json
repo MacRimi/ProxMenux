@@ -8409,7 +8409,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: +{count} servicios más han fallado en {window}",
-          "body": "+{count} fallos de servicio adicionales detectados en {window} ({total_count} en total).\nNormalmente, esto indica un reinicio del nodo o de un servicio de PVE.\n\nFallos adicionales:\n{details}",
+          "body": "+{count} fallos de servicio adicionales detectados en {window} ({total_count} en total).\n\nFallos adicionales:\n{details}",
           "label": "Ráfaga de fallos de servicio"
         },
         "burst_system": {
