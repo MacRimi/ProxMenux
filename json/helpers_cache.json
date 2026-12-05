@@ -4464,6 +4464,46 @@
     "logo_dark": ""
   },
   {
+    "name": "Claper",
+    "slug": "claper",
+    "desc": "Claper is an interactive presentation tool. Attendees join a presentation from their phone with an event code to ask questions, answer polls, quizzes and forms, and react live, while the presenter shows the uploaded slides with the interaction overlay.",
+    "script": "ct/claper.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/claper.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/claper.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00012"
+    ],
+    "category_names": [
+      "Documents & Notes"
+    ],
+    "notes": [
+      "Log in as admin@claper.co with the CLAPER_ADMIN_PASSWORD from /opt/claper_data/.env."
+    ],
+    "warnings": [
+      "Anyone who can reach Claper can register an account. Set ENABLE_ACCOUNT_CREATION=false in /opt/claper_data/.env and restart claper to close sign-up."
+    ],
+    "port": 4000,
+    "website": "https://claper.co",
+    "documentation": "https://docs.claper.co",
+    "logo": "https://cdn.jsdelivr.net/gh/ClaperCo/Claper@main/priv/static/images/logo.svg",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "default_credentials": {
+      "username": "admin@claper.co",
+      "password": ""
+    },
+    "os": "debian",
+    "logo_dark": ""
+  },
+  {
     "name": "PVE LXC Cleaner",
     "slug": "clean-lxcs",
     "desc": "This script provides options to delete logs and cache, and repopulate apt lists for Ubuntu and Debian systems.",
