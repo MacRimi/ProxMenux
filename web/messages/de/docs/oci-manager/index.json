@@ -50,7 +50,7 @@
               "<strong>Anwendungen suchen</strong> – den gesamten Katalog nach Namen durchsuchen.",
               "<strong>Alle Anwendungen</strong> – den vollständigen Katalog samt Anzahl der Anwendungen anzeigen.",
               "<strong>Installierte OCI-Anwendungen verwalten</strong> – vorhandene Installationen aktualisieren, ändern, entfernen oder wiederherstellen.",
-              "<strong>Neue Anwendungen</strong> — die seit dem letzten Öffnen der Liste hinzugefügten Anwendungen mit ihrer Anzahl; <strong>In den letzten 30 Tagen hinzugefügt</strong>, die neuesten zuerst unter ihrem Tag; und <strong>Katalog aktualisieren</strong>.",
+              "<strong>Neue Anwendungen</strong> — die seit dem letzten Öffnen der Liste hinzugefügten Anwendungen mit ihrer Anzahl; <strong>Katalog aktualisieren</strong>; und <strong>In den letzten 30 Tagen hinzugefügt</strong>, die neuesten zuerst.",
               "<strong>Registry-Konten</strong> – Konten zum Installieren und Aktualisieren von Images aus privaten Registries verwalten.",
               "<strong>Image außerhalb des Katalogs installieren</strong> – eine Compose-Datei, einen <code>docker run</code>-Befehl oder eine Image-Referenz übernehmen und anpassen.",
               "Die Kategorien des Katalogs, jeweils mit der Anzahl ihrer Anwendungen."

@@ -86,7 +86,7 @@
           }
         },
         {
-          "p": "A tile opens its section or category: a list of cards with a <strong>Catalog</strong> button to go back and the number of items. A section of the menu keeps the order of the menu, and lists apart, under <strong>External scripts</strong>, the scripts of other projects that the menu runs. A category is sorted by name. <strong>New in the last 30 days</strong> lists the OCI applications that are new on this host, newest first, under the day each one became new: the day it was added to the catalog or, if later, the day this host received it."
+          "p": "A tile opens its section or category: a list of cards with a <strong>Catalog</strong> button to go back and the number of items. A section of the menu keeps the order of the menu, and lists apart, under <strong>External scripts</strong>, the scripts of other projects that the menu runs. A category is sorted by name. <strong>New in the last 30 days</strong> lists the OCI applications that are new on this host, newest first. Each one leaves the list 30 days after it became new: from the day it was added to the catalog or, if later, the day this host received it."
         },
         {
           "figure": {

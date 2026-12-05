@@ -50,7 +50,7 @@
               "<strong>Vyhľadať aplikácie</strong> – vyhľadávanie podľa názvu v celom katalógu.",
               "<strong>Všetky aplikácie</strong> – úplný katalóg s počtom aplikácií.",
               "<strong>Spravovať nainštalované aplikácie OCI</strong> – aktualizovať, upravovať, odstraňovať alebo obnovovať existujúce inštalácie.",
-              "<strong>Nové aplikácie</strong> — aplikácie pridané od posledného otvorenia zoznamu s ich počtom; <strong>Pridané za posledných 30 dní</strong>, od najnovších pod ich dňom; a <strong>Aktualizovať katalóg</strong>.",
+              "<strong>Nové aplikácie</strong> — aplikácie pridané od posledného otvorenia zoznamu s ich počtom; <strong>Aktualizovať katalóg</strong>; a <strong>Pridané za posledných 30 dní</strong>, od najnovších.",
               "<strong>Účty registrov</strong> – správa účtov na inštaláciu a aktualizáciu obrazov zo súkromných registrov.",
               "<strong>Nainštalovať obraz mimo katalógu</strong> – prispôsobiť súbor Compose, príkaz <code>docker run</code> alebo odkaz na obraz.",
               "Kategórie katalógu, každá s počtom aplikácií."

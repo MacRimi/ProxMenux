@@ -93,7 +93,7 @@
           }
         },
         {
-          "p": "Dlaždica otvorí svoju sekciu alebo kategóriu: zoznam kartičiek s tlačidlom <strong>Katalóg</strong> na návrat a počtom položiek. Sekcia menu zachováva poradie menu a osobitne, v časti <strong>Externé skripty</strong>, uvádza skripty iných projektov, ktoré menu spúšťa. Kategória je zoradená podľa názvu. <strong>Nové za posledných 30 dní</strong> zobrazuje aplikácie OCI nové na tomto hostiteľovi, od najnovších, pod dňom, keď sa každá stala novou: dňom pridania do katalógu alebo, ak je neskorší, dňom, keď ju tento hostiteľ dostal."
+          "p": "Dlaždica otvorí svoju sekciu alebo kategóriu: zoznam kartičiek s tlačidlom <strong>Katalóg</strong> na návrat a počtom položiek. Sekcia menu zachováva poradie menu a osobitne, v časti <strong>Externé skripty</strong>, uvádza skripty iných projektov, ktoré menu spúšťa. Kategória je zoradená podľa názvu. <strong>Nové za posledných 30 dní</strong> zobrazuje aplikácie OCI nové na tomto hostiteľovi, od najnovších. Každá zo zoznamu zmizne 30 dní po tom, čo sa stala novou: odo dňa pridania do katalógu alebo, ak je neskorší, odo dňa, keď ju tento hostiteľ dostal."
         },
         {
           "figure": {

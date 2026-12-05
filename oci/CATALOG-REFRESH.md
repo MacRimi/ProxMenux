@@ -52,8 +52,8 @@ preserves its news for the next visit. The new-app count remains visible through
 the current visit and becomes zero on the next visit after acknowledgement.
 
 The menu entry is named **New applications**, with the count above when there
-are some. It opens those applications, **Added in the last 30 days** and
-**Refresh catalog**. An application is new for 30 days from the later of two
+are some. It opens those applications, **Refresh catalog** and **Added in the last 30
+days**, newest first. An application is new for 30 days from the later of two
 dates: its `added` date in the index, which the catalog workflow sets on the
 day it reaches develop, and the day this host first had it in its catalog,
 recorded in `CHANNEL-first-seen.json`. The second one keeps an application new

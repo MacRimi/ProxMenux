@@ -593,28 +593,6 @@ def _app_list(catalog: Catalog, ui, applications: list[dict[str, Any]], title: s
             _app_detail(catalog, ui, index[selection])
 
 
-def _recent_list(catalog: Catalog, ui, pairs: list[tuple[dict[str, Any], str]], title: str) -> None:
-    """The applications new in the last days, newest first, under the day
-    each one became new."""
-    options, index, header = _app_menu([item for item, _ in pairs], keep_order=True)
-    shown: list[tuple[str, str]] = []
-    last = None
-    for (_, day), option in zip(pairs, options):
-        if day != last:
-            if last is not None:
-                shown.append(("", ""))
-            shown.append(("", f"\\Z4{day}\\Zn"))
-            last = day
-        shown.append(option)
-    selection = None
-    while True:
-        selection = ui.choose(header, shown, selection, title=title, size=MENU_SIZE, colors=True)
-        if selection is None:
-            return
-        if selection in index:
-            _app_detail(catalog, ui, index[selection])
-
-
 def _new_applications(catalog: Catalog, ui, applications: list[dict[str, Any]], catalog_refresh) -> bool:
     """The applications added since the user last opened this list, the ones
     new in the last days and the catalog refresh. Returns whether a catalog
@@ -625,7 +603,7 @@ def _new_applications(catalog: Catalog, ui, applications: list[dict[str, Any]], 
     pairs = recent(catalog_refresh.root, applications)
     recent_label = translate("Added in the last {days} days ({count})").format(days=WINDOW_DAYS, count=len(pairs))
     # As wide as the rows of applications: dialog centers narrower lists.
-    options = [("recent", f"{recent_label:<{ROW_WIDTH}}"), ("refresh", f"{translate('Refresh catalog'):<{ROW_WIDTH}}")]
+    options = [("refresh", f"{translate('Refresh catalog'):<{ROW_WIDTH}}"), ("recent", f"{recent_label:<{ROW_WIDTH}}")]
     index: dict[str, dict[str, Any]] = {}
     if unseen:
         rows, index, text = _app_menu(unseen)
@@ -645,7 +623,8 @@ def _new_applications(catalog: Catalog, ui, applications: list[dict[str, Any]], 
             return True
         if selection == "recent":
             if pairs:
-                _recent_list(catalog, ui, pairs, recent_label)
+                # Newest first; each one leaves the list once its days are over.
+                _app_list(catalog, ui, [item for item, _ in pairs], recent_label, keep_order=True)
             else:
                 ui.message(translate("No applications were added in the last {days} days.").format(days=WINDOW_DAYS))
         elif selection in index:

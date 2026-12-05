@@ -1096,18 +1096,13 @@ export function CatalogTab() {
     [section.key, section.kind === "cs" ? getCategoryLabel(t, section.title) : section.title] as [string, string])), [sections, t])
 
   // The OCI applications new in the last days, newest first, by the day the
-  // engine gives each one.
+  // engine gives each one; each one leaves the list once its days are over.
   const newApps = useMemo(() => {
     if (!newDays) return []
     const since = new Date(Date.now() - newDays * 86400000).toISOString().slice(0, 10)
     return apps.filter(i => i.added && i.added > since)
       .sort((a, b) => (b.added || "").localeCompare(a.added || "") || a.name.localeCompare(b.name))
   }, [apps, newDays])
-  const newByDay = useMemo(() => {
-    const days = new Map<string, CatalogItem[]>()
-    for (const item of newApps) days.set(item.added || "", [...(days.get(item.added || "") || []), item])
-    return [...days.entries()]
-  }, [newApps])
 
   const listed = useMemo(() => {
     if (!view || view.type === "section") return []
@@ -1274,14 +1269,7 @@ export function CatalogTab() {
               {!viewCount && <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}
             </>
           ) : view.type === "new" ? (
-            newByDay.length ? newByDay.map(([day, list]) => (
-              <div key={day} className="grid gap-3">
-                <h3 className="m-0 text-sm font-medium text-muted-foreground tabular-nums">
-                  {new Date(`${day}T12:00:00`).toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" })}
-                </h3>
-                {grid(list)}
-              </div>
-            )) : <p className="py-12 text-center text-muted-foreground">{t("catalog.noNewAppsDetail", { days: newDays })}</p>
+            listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.noNewAppsDetail", { days: newDays })}</p>
           ) : listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}
         </section>
       )}

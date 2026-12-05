@@ -50,7 +50,7 @@
               "<strong>Rechercher des applications</strong> : rechercher par nom dans tout le catalogue.",
               "<strong>Toutes les applications</strong> : afficher le catalogue complet et le nombre d’applications.",
               "<strong>Gérer les applications OCI installées</strong> : mettre à jour, modifier, supprimer ou récupérer les applications déjà installées.",
-              "<strong>Nouvelles applications</strong> — les applications ajoutées depuis la dernière ouverture de la liste, avec leur nombre ; <strong>Ajoutées ces 30 derniers jours</strong>, des plus récentes aux plus anciennes sous leur jour ; et <strong>Actualiser le catalogue</strong>.",
+              "<strong>Nouvelles applications</strong> — les applications ajoutées depuis la dernière ouverture de la liste, avec leur nombre ; <strong>Actualiser le catalogue</strong> ; et <strong>Ajoutées ces 30 derniers jours</strong>, des plus récentes aux plus anciennes.",
               "<strong>Comptes de registres</strong> : gérer les comptes utilisés pour installer et mettre à jour des images provenant de registres privés.",
               "<strong>Installer une image absente du catalogue</strong> : adapter un fichier Compose, une commande <code>docker run</code> ou une référence d’image.",
               "Les catégories du catalogue, chacune avec son nombre d’applications."

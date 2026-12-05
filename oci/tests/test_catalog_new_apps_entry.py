@@ -31,8 +31,8 @@ class NewApplicationsListTests(unittest.TestCase):
         refresh.mark_seen.assert_called_once_with()
         detail.assert_called_once()
         options = ui.choose.call_args_list[0].args[1]
-        self.assertEqual((options[0][0], options[0][1].rstrip()), ('recent', 'Added in the last 30 days (0)'))
-        self.assertEqual((options[1][0], options[1][1].rstrip()), ('refresh', 'Refresh catalog'))
+        self.assertEqual((options[0][0], options[0][1].rstrip()), ('refresh', 'Refresh catalog'))
+        self.assertEqual((options[1][0], options[1][1].rstrip()), ('recent', 'Added in the last 30 days (0)'))
         self.assertIn('New applications (2)', ui.choose.call_args_list[0].kwargs['title'])
 
     def test_its_refresh_line_asks_for_a_refresh(self):
@@ -48,20 +48,19 @@ class NewApplicationsListTests(unittest.TestCase):
         with patch('proxmenux_oci.catalog_news.recent', return_value=[]):
             self.assertFalse(cli._new_applications(Mock(), ui, APPS, refresh))
         refresh.mark_seen.assert_not_called()
-        self.assertEqual([option[0] for option in ui.choose.call_args_list[0].args[1]], ['recent', 'refresh'])
+        self.assertEqual([option[0] for option in ui.choose.call_args_list[0].args[1]], ['refresh', 'recent'])
         ui.message.assert_called_once_with('No applications were added in the last 30 days.')
 
-    def test_the_last_days_are_listed_newest_first_under_their_day(self):
+    def test_the_last_days_are_listed_newest_first(self):
         ui = Mock()
         ui.choose.side_effect = ['recent', None, None]
         pairs = [(APPS[1], '2026-12-05'), (APPS[0], '2026-12-01')]
         with patch('proxmenux_oci.catalog_news.recent', return_value=pairs):
             cli._new_applications(Mock(), ui, APPS, self.refresh([]))
         listed = ui.choose.call_args_list[1].args[1]
-        self.assertEqual([tag for tag, _ in listed], ['', '1', '', '', '2'])
-        self.assertIn('2026-12-05', listed[0][1])
-        self.assertIn('Beta', listed[1][1])
-        self.assertIn('2026-12-01', listed[3][1])
+        self.assertEqual([tag for tag, _ in listed], ['1', '2'])
+        self.assertIn('Beta', listed[0][1])
+        self.assertIn('Alpha', listed[1][1])
         self.assertIn('(2)', ui.choose.call_args_list[1].kwargs['title'])
 
 
