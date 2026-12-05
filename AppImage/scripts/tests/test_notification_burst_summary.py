@@ -53,5 +53,50 @@ class BurstSummaryTests(unittest.TestCase):
             self.assertIn('Sonarr (CT 106)', rendered['body'])
 
 
+def ct_start(vmid, name):
+    return NotificationEvent('ct_start', 'INFO', {'hostname': 'constructor', 'vmid': vmid, 'vmname': name},
+                             entity='ct', entity_id=vmid)
+
+
+class BurstFlushTests(unittest.TestCase):
+    """Only a real burst becomes a summary; anything else arrives as itself."""
+
+    def flush(self, events):
+        aggregator = notification_manager.BurstAggregator()
+        passed = [event for event in events if aggregator.ingest(event) is event]
+        for key in aggregator._deadlines:
+            aggregator._deadlines[key] = 0
+        return passed, aggregator.flush_expired()
+
+    def test_the_same_event_twice_is_not_one_more(self):
+        passed, flushed = self.flush([ct_start('112', 'rustdesk'), ct_start('112', 'rustdesk')])
+        self.assertEqual(len(passed), 1)
+        self.assertEqual(flushed, [])
+
+    def test_one_more_event_arrives_with_its_own_message(self):
+        first, second = ct_start('112', 'rustdesk'), ct_start('119', 'race')
+        passed, flushed = self.flush([first, second])
+        self.assertEqual(passed, [first])
+        self.assertEqual(flushed, [second])
+
+    def test_fewer_than_a_burst_of_its_kind_are_not_lost(self):
+        failures = [NotificationEvent('auth_fail', 'WARNING', {'hostname': 'constructor', 'username': user},
+                                      entity='user', entity_id=user) for user in ('root', 'admin')]
+        passed, flushed = self.flush(failures)
+        self.assertEqual(passed + flushed, failures)
+
+    def test_a_real_burst_lists_every_other_event(self):
+        events = [ct_start('112', 'rustdesk'), ct_start('119', 'race'), ct_start('120', 'nut')]
+        _, flushed = self.flush(events)
+        self.assertEqual(len(flushed), 1)
+        self.assertEqual(flushed[0].event_type, 'burst_generic')
+        self.assertEqual(flushed[0].data['details'], '  - race (119)\n  - nut (120)')
+
+    def test_summaries_are_not_rewritten_by_the_ai(self):
+        for event_type in ('burst_generic', 'burst_system', 'burst_service_fail', 'burst_auth_fail'):
+            self.assertTrue(notification_manager._should_bypass_ai(event_type))
+        self.assertFalse(notification_manager._should_bypass_ai('ct_start'))
+
+
 if __name__ == '__main__':
     unittest.main()

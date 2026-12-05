@@ -68,7 +68,10 @@ ALLOWED_AI_LANGUAGES = (
     'en', 'sk', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'sv', 'no',
     'ja', 'zh', 'ko', 'pl', 'nl', 'tr', 'ar',
 )
-_AI_BYPASS_EVENTS = frozenset({'backup_complete', 'backup_fail'})
+# A burst summary lists every event it groups: a rewrite dropped lines from it.
+_AI_BYPASS_EVENTS = frozenset({'backup_complete', 'backup_fail', 'burst_auth_fail', 'burst_ip_block',
+                               'burst_disk_io', 'burst_cluster', 'burst_service_fail', 'burst_system',
+                               'burst_generic'})
 _AI_NO_SUGGESTION_EVENTS = frozenset({
     'update_available', 'update_summary', 'pve_update',
     'proxmenux_update', 'post_install_update', 'apt_listchanges',
@@ -664,6 +667,11 @@ class BurstAggregator:
                 self._dropped[bucket_key] = self._dropped.get(bucket_key, 0) + 1
                 return None
 
+            # The same event again (same subject, same kind) is not one more:
+            # the first one was already delivered.
+            if any(seen.fingerprint == event.fingerprint for seen in self._buckets[bucket_key]):
+                return None
+
             self._buckets[bucket_key].append(event)
             
             # First event in bucket: pass through immediately so user gets fast alert
@@ -692,8 +700,11 @@ class BurstAggregator:
                 rule = AGGREGATION_RULES.get(rule_type, {})
                 min_count = rule.get('min_count', 2)
                 
-                if len(events) < min_count:
-                    continue  # Not enough events for a summary
+                # One more event, or fewer than make a burst of this kind, is
+                # sent as itself: its own message says more than a summary.
+                if len(events) == 2 or len(events) < min_count:
+                    summaries.extend(events[1:])
+                    continue
                 
                 summary = self._create_summary(events, rule)
                 if summary:
