@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>VM aus Image oder Vorlage erstellen</strong> im Kopf der Karte <strong>Virtuelle Maschinen und Container</strong> auf der Registerkarte <vmsLxcsLink>VMs und LXCs</vmsLxcsLink>. Im ersten Schritt wird zwischen <strong>Cloud-Image (Linux)</strong> und <strong>Vorlage (Linux oder Windows)</strong> gewählt."
+                "<strong>VM aus Cloud-Image oder Vorlage erstellen</strong> im Kopf der Karte <strong>Virtuelle Maschinen und Container</strong> auf der Registerkarte <vmsLxcsLink>VMs und LXCs</vmsLxcsLink>. Im ersten Schritt wird zwischen <strong>Cloud-Image (Linux)</strong> und <strong>Vorlage (Linux oder Windows)</strong> gewählt."
               ],
               [
                 "Registerkarte Menux des Monitors",

@@ -9037,7 +9037,7 @@
     "showLog": "Protokoll anzeigen",
     "hideLog": "Protokoll ausblenden",
     "logUnavailable": "Noch kein Protokoll.",
-    "createVm": "VM aus Image oder Vorlage erstellen",
+    "createVm": "VM aus Cloud-Image oder Vorlage erstellen",
     "sourceLabel": "Erstellen aus",
     "sourceImage": "Cloud-Image (Linux)",
     "sourceTemplate": "Vorlage (Linux oder Windows)",

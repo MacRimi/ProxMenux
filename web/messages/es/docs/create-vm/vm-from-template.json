@@ -19,7 +19,7 @@
           "table": {
             "headers": ["Dónde", "Cómo abrirlo"],
             "rows": [
-              ["ProxMenux Monitor", "<strong>Crear VM desde imagen o plantilla</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>. En su primer paso se elige entre <strong>Imagen cloud (Linux)</strong> y <strong>Plantilla (Linux o Windows)</strong>."],
+              ["ProxMenux Monitor", "<strong>Crear VM desde imagen cloud o plantilla</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>. En su primer paso se elige entre <strong>Imagen cloud (Linux)</strong> y <strong>Plantilla (Linux o Windows)</strong>."],
               ["Pestaña Menux del Monitor", "La entrada <strong>Crear VM desde plantilla</strong> de la pestaña <catalogLink>Menux</catalogLink> abre el mismo asistente."],
               ["Menú de consola", "Menú principal → <strong>Crear VM y LXC a partir de una plantilla o script</strong> → <strong>Crear VM con Linux</strong> o <strong>Crear VM con Windows</strong> → <strong>Crear VM desde plantilla</strong>. La consola lista las plantillas de ese sistema."]
             ]

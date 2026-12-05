@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Créer une VM depuis une image ou un modèle</strong>, dans l’en-tête de la carte <strong>Machines virtuelles et conteneurs</strong> de l’onglet <vmsLxcsLink>VM et LXC</vmsLxcsLink>. La première étape propose <strong>Image cloud (Linux)</strong> ou <strong>Modèle (Linux ou Windows)</strong>."
+                "<strong>Créer une VM depuis une image cloud ou un modèle</strong>, dans l’en-tête de la carte <strong>Machines virtuelles et conteneurs</strong> de l’onglet <vmsLxcsLink>VM et LXC</vmsLxcsLink>. La première étape propose <strong>Image cloud (Linux)</strong> ou <strong>Modèle (Linux ou Windows)</strong>."
               ],
               [
                 "Onglet Menux du Monitor",

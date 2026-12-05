@@ -9037,7 +9037,7 @@
       "vm_running": "La VM sigue encendida: deja que Sysprep la apague primero.",
       "vm_not_prepared": "La VM no es una VM Windows preparada como plantilla."
     },
-    "createVm": "Crear VM desde imagen o plantilla",
+    "createVm": "Crear VM desde imagen cloud o plantilla",
     "sourceLabel": "Crear desde",
     "sourceImage": "Imagen cloud (Linux)",
     "sourceTemplate": "Plantilla (Linux o Windows)",

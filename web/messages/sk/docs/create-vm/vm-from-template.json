@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Vytvoriť VM z obrazu alebo šablóny</strong> v hlavičke karty <strong>Virtuálne stroje a kontajnery</strong> na karte <vmsLxcsLink>VM a LXC</vmsLxcsLink>. V prvom kroku sa vyberá <strong>Cloudový obraz (Linux)</strong> alebo <strong>Šablóna (Linux alebo Windows)</strong>."
+                "<strong>Vytvoriť VM z cloudového obrazu alebo šablóny</strong> v hlavičke karty <strong>Virtuálne stroje a kontajnery</strong> na karte <vmsLxcsLink>VM a LXC</vmsLxcsLink>. V prvom kroku sa vyberá <strong>Cloudový obraz (Linux)</strong> alebo <strong>Šablóna (Linux alebo Windows)</strong>."
               ],
               [
                 "Karta Menux v Monitore",

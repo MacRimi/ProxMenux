@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Skapa VM från avbildning eller mall</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>. I första steget väljs <strong>Molnavbildning (Linux)</strong> eller <strong>Mall (Linux eller Windows)</strong>."
+                "<strong>Skapa VM från molnavbildning eller mall</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>. I första steget väljs <strong>Molnavbildning (Linux)</strong> eller <strong>Mall (Linux eller Windows)</strong>."
               ],
               [
                 "Fliken Menux i Monitor",

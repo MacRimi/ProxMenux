@@ -24,7 +24,7 @@
             "rows": [
               [
                 "ProxMenux Monitor",
-                "<strong>Crea VM da immagine o modello</strong>, nell’intestazione del riquadro <strong>Macchine virtuali e container</strong> della scheda <vmsLxcsLink>VM e LXC</vmsLxcsLink>. Il primo passaggio permette di scegliere tra <strong>Immagine cloud (Linux)</strong> e <strong>Modello (Linux o Windows)</strong>."
+                "<strong>Crea VM da immagine cloud o modello</strong>, nell’intestazione del riquadro <strong>Macchine virtuali e container</strong> della scheda <vmsLxcsLink>VM e LXC</vmsLxcsLink>. Il primo passaggio permette di scegliere tra <strong>Immagine cloud (Linux)</strong> e <strong>Modello (Linux o Windows)</strong>."
               ],
               [
                 "Scheda Menux del Monitor",

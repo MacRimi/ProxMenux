@@ -9037,7 +9037,7 @@
     "showLog": "Mostra il registro",
     "hideLog": "Nascondi il registro",
     "logUnavailable": "Ancora nessun registro.",
-    "createVm": "Crea VM da immagine o modello",
+    "createVm": "Crea VM da immagine cloud o modello",
     "sourceLabel": "Crea da",
     "sourceImage": "Immagine cloud (Linux)",
     "sourceTemplate": "Modello (Linux o Windows)",

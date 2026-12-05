@@ -9,8 +9,8 @@ ProxMenux - Windows template with Cloudbase-Init
    Windows shuts down when it ends.
 3. In ProxMenux, turn the stopped machine into a template:
    Create VM > Windows > Convert prepared VM into template,
-   or the Monitor: VMs & LXCs > Create VM from image or template >
-   Template (Linux or Windows) > Convert to template.
+   or the Monitor: VMs & LXCs > Create VM from cloud image or template
+   > Template (Linux or Windows) > Convert to template.
 
 Each clone of the template takes its name, the password of the user set when
 the machine was prepared, its network and its SSH keys from the Cloud-Init

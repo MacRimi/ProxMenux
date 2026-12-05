@@ -9037,7 +9037,7 @@
     "showLog": "Visa loggen",
     "hideLog": "Göm loggen",
     "logUnavailable": "Ingen logg ännu.",
-    "createVm": "Skapa VM från avbildning eller mall",
+    "createVm": "Skapa VM från molnavbildning eller mall",
     "sourceLabel": "Skapa från",
     "sourceImage": "Molnavbildning (Linux)",
     "sourceTemplate": "Mall (Linux eller Windows)",

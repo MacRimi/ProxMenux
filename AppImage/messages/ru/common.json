@@ -9036,7 +9036,7 @@
     "showLog": "Показать журнал",
     "hideLog": "Скрыть журнал",
     "logUnavailable": "Журнала пока нет.",
-    "createVm": "Создать VM из образа или шаблона",
+    "createVm": "Создать VM из облачного образа или шаблона",
     "sourceLabel": "Создать из",
     "sourceImage": "Облачный образ (Linux)",
     "sourceTemplate": "Шаблон (Linux или Windows)",

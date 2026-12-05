@@ -286,7 +286,7 @@
       "vm_running": "The VM is still running: let Sysprep shut it down first.",
       "vm_not_prepared": "The VM is not a Windows VM prepared as a template."
     },
-    "createVm": "Create VM from image or template",
+    "createVm": "Create VM from cloud image or template",
     "sourceLabel": "Create from",
     "sourceImage": "Cloud image (Linux)",
     "sourceTemplate": "Template (Linux or Windows)",

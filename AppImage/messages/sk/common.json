@@ -9036,7 +9036,7 @@
     "showLog": "Zobraziť denník",
     "hideLog": "Skryť denník",
     "logUnavailable": "Zatiaľ žiadny denník.",
-    "createVm": "Vytvoriť VM z obrazu alebo šablóny",
+    "createVm": "Vytvoriť VM z cloudového obrazu alebo šablóny",
     "sourceLabel": "Vytvoriť z",
     "sourceImage": "Cloudový obraz (Linux)",
     "sourceTemplate": "Šablóna (Linux alebo Windows)",
