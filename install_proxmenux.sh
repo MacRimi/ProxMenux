@@ -965,7 +965,10 @@ install_normal_version() {
         find "$BASE_DIR/oci/engine" -type f -name '*.sh' -exec chmod +x {} +
         # The catalog of this version is used until the next refresh: one
         # refreshed before the update would hide what this version changed.
-        rm -f "$BASE_DIR/oci/catalog-cache/"*-current.json "$BASE_DIR/oci/catalog-cache/monitor-refresh.stamp"
+        # The applications it brings are not new since the last visit: that
+        # count starts again from this catalog.
+        rm -f "$BASE_DIR/oci/catalog-cache/"*-current.json "$BASE_DIR/oci/catalog-cache/"*-seen.json \
+            "$BASE_DIR/oci/catalog-cache/monitor-refresh.stamp"
         # Multi-container applications already installed take the new start hook.
         bash "$BASE_DIR/oci/engine/remote/stack_dependency_hook.sh" --refresh >/dev/null 2>&1 || true
         systemctl try-restart proxmenux-oci-watchdog.service >/dev/null 2>&1 || true
