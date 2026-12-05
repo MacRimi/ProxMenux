@@ -50,6 +50,7 @@
               "<strong>Cerca applicazioni</strong>: cerca per nome nell’intero catalogo.",
               "<strong>Tutte le applicazioni</strong>: mostra il catalogo completo e il numero di applicazioni.",
               "<strong>Gestisci le applicazioni OCI installate</strong>: aggiorna, modifica, rimuovi o recupera le applicazioni già installate.",
+              "<strong>Nuove applicazioni</strong> — le applicazioni aggiunte dall’ultima apertura dell’elenco, con il loro numero; <strong>Aggiunte negli ultimi 30 giorni</strong>, dalla più recente sotto il loro giorno; e <strong>Aggiorna catalogo</strong>.",
               "<strong>Account dei registri</strong>: gestisci gli account usati per installare e aggiornare immagini da registri privati.",
               "<strong>Installa un’immagine non presente nel catalogo</strong>: adatta un file Compose, un comando <code>docker run</code> o un riferimento a un’immagine.",
               "Le categorie del catalogo, ciascuna con il numero di applicazioni."

@@ -87,13 +87,13 @@
               ],
               [
                 "Catégories d'apps",
-                "<strong>Toutes les apps</strong> et une vignette par catégorie, en commençant par celle qui compte le plus d’applications."
+                "<strong>Nouvelles des 30 derniers jours</strong>, <strong>Toutes les apps</strong> et une vignette par catégorie, en commençant par celle qui compte le plus d’applications."
               ]
             ]
           }
         },
         {
-          "p": "Une vignette ouvre sa section ou sa catégorie : une liste de cartes avec un bouton <strong>Catalogue</strong> pour revenir et le nombre d’éléments. Une section du menu garde l’ordre du menu et liste à part, sous <strong>Scripts externes</strong>, les scripts d’autres projets que le menu exécute. Une catégorie est triée par nom."
+          "p": "Une vignette ouvre sa section ou sa catégorie : une liste de cartes avec un bouton <strong>Catalogue</strong> pour revenir et le nombre d’éléments. Une section du menu garde l’ordre du menu et liste à part, sous <strong>Scripts externes</strong>, les scripts d’autres projets que le menu exécute. Une catégorie est triée par nom. <strong>Nouvelles des 30 derniers jours</strong> liste les applications OCI nouvelles sur cet hôte, des plus récentes aux plus anciennes, sous le jour où chacune l’est devenue : le jour de son ajout au catalogue ou, s’il est postérieur, le jour où cet hôte l’a reçue."
         },
         {
           "figure": {

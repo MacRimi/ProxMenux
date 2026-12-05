@@ -87,13 +87,13 @@
               ],
               [
                 "Appkategorier",
-                "<strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
+                "<strong>Nya de senaste 30 dagarna</strong>, <strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
               ]
             ]
           }
         },
         {
-          "p": "En ruta öppnar sitt avsnitt eller sin kategori: en lista med kort, en knapp <strong>Katalog</strong> för att gå tillbaka och antalet objekt. Ett avsnitt i menyn behåller menyns ordning och listar separat, under <strong>Externa skript</strong>, de skript från andra projekt som menyn kör. En kategori sorteras efter namn."
+          "p": "En ruta öppnar sitt avsnitt eller sin kategori: en lista med kort, en knapp <strong>Katalog</strong> för att gå tillbaka och antalet objekt. Ett avsnitt i menyn behåller menyns ordning och listar separat, under <strong>Externa skript</strong>, de skript från andra projekt som menyn kör. En kategori sorteras efter namn. <strong>Nya de senaste 30 dagarna</strong> listar de OCI-appar som är nya på den här värden, de nyaste först, under den dag var och en blev ny: dagen den lades till i katalogen eller, om den är senare, dagen den här värden fick den."
         },
         {
           "figure": {

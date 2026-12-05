@@ -87,13 +87,13 @@
               ],
               [
                 "Categorías de apps",
-                "<strong>Todas las apps</strong> y un recuadro por categoría, empezando por la que tiene más aplicaciones."
+                "<strong>Nuevas en los últimos 30 días</strong>, <strong>Todas las apps</strong> y un recuadro por categoría, empezando por la que tiene más aplicaciones."
               ]
             ]
           }
         },
         {
-          "p": "Un recuadro abre su sección o categoría: una lista de tarjetas con un botón <strong>Catálogo</strong> para volver y el número de elementos. Una sección del menú mantiene el orden del menú y muestra aparte, bajo <strong>Scripts externos</strong>, los scripts de otros proyectos que ejecuta el menú. Una categoría se ordena por nombre."
+          "p": "Un recuadro abre su sección o categoría: una lista de tarjetas con un botón <strong>Catálogo</strong> para volver y el número de elementos. Una sección del menú mantiene el orden del menú y muestra aparte, bajo <strong>Scripts externos</strong>, los scripts de otros proyectos que ejecuta el menú. Una categoría se ordena por nombre. <strong>Nuevas en los últimos 30 días</strong> lista las aplicaciones OCI nuevas en este host, de la más reciente a la más antigua, bajo el día en que lo fue cada una: el día en que entró en el catálogo o, si es posterior, el día en que este host la recibió."
         },
         {
           "figure": {

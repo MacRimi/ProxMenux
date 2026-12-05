@@ -58,6 +58,8 @@ interface CatalogItem {
   opens?: "terminal" | "plain-lxc" | "cloud-vm" | "cloud-vm-template" | ""
   // A symbol of the Catalog that says what a tool of the menu is.
   symbol?: string
+  // The day an OCI application became new on this host.
+  added?: string
   // The first screenshot of an application, for the featured banner.
   shot?: string
   // Who publishes the image of an OCI application, and how many LXC its
@@ -115,7 +117,7 @@ interface CatalogDetail extends CatalogItem {
 
 // A view of the tab: a category of applications, every application, or one
 // of the groups of tools.
-type View = { type: "category"; name: string } | { type: "all" } | { type: "section"; key: string }
+type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string }
 
 const CS_LOGO = "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/community-scripts.webp"
 const PMX_LOGO = "/images/proxmenux-logo.png"
@@ -143,7 +145,7 @@ const publisherRank = (item: CatalogItem) => item.publisher ? PUBLISHER_ORDER[it
 const RUN_SCRIPT = "/usr/local/share/proxmenux/scripts/catalog/run_item.sh"
 const SETTINGS_KEY = "proxmenux-catalog-settings"
 
-const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string }>()
+const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }>()
 
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 
@@ -966,6 +968,8 @@ export function CatalogTab() {
   const { language } = useI18n()
   const [items, setItems] = useState<CatalogItem[] | null>(itemsCache.get(language)?.items || null)
   const [sections, setSections] = useState<Section[]>(itemsCache.get(language)?.sections || [])
+  // How many days an OCI application counts as new; none with an older engine.
+  const [newDays, setNewDays] = useState(itemsCache.get(language)?.newDays || 0)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState("")
@@ -995,7 +999,7 @@ export function CatalogTab() {
 
   useEffect(() => {
     const cached = itemsCache.get(language)
-    if (cached) { setItems(cached.items); setSections(cached.sections) } else { setItems(null) }
+    if (cached) { setItems(cached.items); setSections(cached.sections); setNewDays(cached.newDays || 0) } else { setItems(null) }
     setFailed(false)
     let active = true
     const timers: ReturnType<typeof setTimeout>[] = []
@@ -1004,16 +1008,17 @@ export function CatalogTab() {
       // answers in a few bytes instead of the whole list.
       const known = quiet ? itemsCache.get(language)?.catalog : undefined
       const query = known ? `&known=${encodeURIComponent(known)}` : ""
-      return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; refreshing?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
+      return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; new_days?: number; refreshing?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
         .then(data => {
           if (!active || data.unchanged) return
           const previous = itemsCache.get(language)
           // A quiet reload only replaces the cards when a newer catalog arrived.
           if (quiet && previous?.catalog === data.catalog) return
-          const loaded = { items: data.items || [], sections: data.sections || [], catalog: data.catalog }
+          const loaded = { items: data.items || [], sections: data.sections || [], catalog: data.catalog, newDays: data.new_days || 0 }
           itemsCache.set(language, loaded)
           setItems(loaded.items)
           setSections(loaded.sections)
+          setNewDays(loaded.newDays)
           // The catalog is being refreshed in the background: look again
           // later, without telling the user anything.
           if (!quiet && data.refreshing) timers.push(setTimeout(() => load(true), 45000), setTimeout(() => load(true), 120000))
@@ -1090,11 +1095,26 @@ export function CatalogTab() {
   const titles = useMemo(() => new Map(sections.map(section =>
     [section.key, section.kind === "cs" ? getCategoryLabel(t, section.title) : section.title] as [string, string])), [sections, t])
 
+  // The OCI applications new in the last days, newest first, by the day the
+  // engine gives each one.
+  const newApps = useMemo(() => {
+    if (!newDays) return []
+    const since = new Date(Date.now() - newDays * 86400000).toISOString().slice(0, 10)
+    return apps.filter(i => i.added && i.added > since)
+      .sort((a, b) => (b.added || "").localeCompare(a.added || "") || a.name.localeCompare(b.name))
+  }, [apps, newDays])
+  const newByDay = useMemo(() => {
+    const days = new Map<string, CatalogItem[]>()
+    for (const item of newApps) days.set(item.added || "", [...(days.get(item.added || "") || []), item])
+    return [...days.entries()]
+  }, [newApps])
+
   const listed = useMemo(() => {
     if (!view || view.type === "section") return []
+    if (view.type === "new") return newApps
     const list = view.type === "category" ? apps.filter(i => i.category === view.name) : apps
     return [...list].sort((a, b) => a.name.localeCompare(b.name) || publisherRank(a) - publisherRank(b))
-  }, [view, apps])
+  }, [view, apps, newApps])
 
   const sectionView = useMemo(() => {
     if (view?.type !== "section") return null
@@ -1119,9 +1139,10 @@ export function CatalogTab() {
 
   const viewTitle = !view ? "" : view.type === "category" ? getCategoryLabel(t, view.name)
     : view.type === "all" ? t("catalog.allApps")
+    : view.type === "new" ? t("catalog.newApps", { days: newDays })
     : titles.get(view.key) || ""
   const viewIcon = !view ? "" : view.type === "category" ? view.name : view.type === "all" ? "__all"
-    : `__section_${view.key}`
+    : view.type === "new" ? "__new" : `__section_${view.key}`
   const viewCount = sectionView ? sectionView.own.length + sectionView.external.length : listed.length
 
   return (
@@ -1218,6 +1239,9 @@ export function CatalogTab() {
           <section className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.categories")}</h2>
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {newDays > 0 && <Tile icon="__new" label={t("catalog.newApps", { days: newDays })}
+                hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
+                onClick={() => setView({ type: "new" })} />}
               <Tile icon="__all" label={t("catalog.allApps")} onClick={() => setView({ type: "all" })} />
               {categories.map(name => (
                 <Tile key={name} icon={name} label={getCategoryLabel(t, name)} onClick={() => setView({ type: "category", name })} />
@@ -1249,6 +1273,15 @@ export function CatalogTab() {
               )}
               {!viewCount && <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}
             </>
+          ) : view.type === "new" ? (
+            newByDay.length ? newByDay.map(([day, list]) => (
+              <div key={day} className="grid gap-3">
+                <h3 className="m-0 text-sm font-medium text-muted-foreground tabular-nums">
+                  {new Date(`${day}T12:00:00`).toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" })}
+                </h3>
+                {grid(list)}
+              </div>
+            )) : <p className="py-12 text-center text-muted-foreground">{t("catalog.noNewAppsDetail", { days: newDays })}</p>
           ) : listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}
         </section>
       )}

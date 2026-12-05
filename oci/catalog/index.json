@@ -39,7 +39,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-2fauth",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/2fauth-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/2fauth-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "acestream-http-proxy",
@@ -70,7 +71,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-acestream-http-proxy"
+      "template_id": "image-acestream-http-proxy",
+      "added": "2026-10-25"
     },
     {
       "id": "activepieces",
@@ -101,7 +103,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "untranslated_blockers": []
+      "untranslated_blockers": [],
+      "added": "2026-10-27"
     },
     {
       "id": "actualbudget",
@@ -137,7 +140,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-actualbudget"
+      "template_id": "image-actualbudget",
+      "added": "2026-09-22"
     },
     {
       "id": "adguard-home",
@@ -173,7 +177,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-adguard-home"
+      "template_id": "image-adguard-home",
+      "added": "2026-09-22"
     },
     {
       "id": "adguardhome-sync",
@@ -205,7 +210,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-adguardhome-sync"
+      "template_id": "linuxserver-adguardhome-sync",
+      "added": "2026-09-22"
     },
     {
       "id": "adminer",
@@ -241,7 +247,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-adminer"
+      "template_id": "image-adminer",
+      "added": "2026-09-22"
     },
     {
       "id": "airsonic-advanced",
@@ -273,7 +280,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-airsonic-advanced"
+      "template_id": "linuxserver-airsonic-advanced",
+      "added": "2026-09-22"
     },
     {
       "id": "albyhub",
@@ -310,7 +318,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-albyhub",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/alby-hub-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/alby-hub-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "alist",
@@ -346,7 +355,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-alist"
+      "template_id": "image-alist",
+      "added": "2026-09-22"
     },
     {
       "id": "alist-sync",
@@ -382,7 +392,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-alist-sync"
+      "template_id": "image-alist-sync",
+      "added": "2026-09-22"
     },
     {
       "id": "altus",
@@ -414,7 +425,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-altus"
+      "template_id": "linuxserver-altus",
+      "added": "2026-09-22"
     },
     {
       "id": "amule",
@@ -446,7 +458,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "template_id": "image-amule"
+      "template_id": "image-amule",
+      "added": "2026-09-22"
     },
     {
       "id": "anaconda3",
@@ -481,7 +494,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-anaconda3"
+      "template_id": "image-anaconda3",
+      "added": "2026-09-22"
     },
     {
       "id": "anythingllm",
@@ -517,7 +531,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-anythingllm",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/anythingllm-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/anythingllm-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "apache-answer",
@@ -549,7 +564,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-apache-answer"
+      "template_id": "image-apache-answer",
+      "added": "2026-10-26"
     },
     {
       "id": "apprise-api",
@@ -581,7 +597,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-apprise-api"
+      "template_id": "linuxserver-apprise-api",
+      "added": "2026-09-22"
     },
     {
       "id": "archivebox",
@@ -614,7 +631,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-09-22"
     },
     {
       "id": "ardour",
@@ -646,7 +664,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ardour"
+      "template_id": "linuxserver-ardour",
+      "added": "2026-09-22"
     },
     {
       "id": "artalk",
@@ -678,7 +697,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-artalk"
+      "template_id": "image-artalk",
+      "added": "2026-10-26"
     },
     {
       "id": "audacity",
@@ -709,7 +729,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-audacity"
+      "template_id": "linuxserver-audacity",
+      "added": "2026-09-22"
     },
     {
       "id": "audiobookshelf",
@@ -745,7 +766,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-audiobookshelf"
+      "template_id": "image-audiobookshelf",
+      "added": "2026-09-22"
     },
     {
       "id": "authentik",
@@ -778,7 +800,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-10-30"
     },
     {
       "id": "autobrr",
@@ -814,7 +837,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-autobrr"
+      "template_id": "image-autobrr",
+      "added": "2026-09-22"
     },
     {
       "id": "azahar",
@@ -845,7 +869,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-azahar"
+      "template_id": "linuxserver-azahar",
+      "added": "2026-09-22"
     },
     {
       "id": "babybuddy",
@@ -877,7 +902,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-babybuddy"
+      "template_id": "linuxserver-babybuddy",
+      "added": "2026-09-22"
     },
     {
       "id": "backrest",
@@ -911,7 +937,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "template_id": "image-backrest",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/backrest-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/backrest-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "bambustudio",
@@ -942,7 +969,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-bambustudio"
+      "template_id": "linuxserver-bambustudio",
+      "added": "2026-09-22"
     },
     {
       "id": "bazarr",
@@ -974,7 +1002,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-bazarr"
+      "template_id": "linuxserver-bazarr",
+      "added": "2026-09-22"
     },
     {
       "id": "beaverhabittracker",
@@ -1011,7 +1040,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-beaverhabittracker",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/beaver-habit-tracker-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/beaver-habit-tracker-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "beets",
@@ -1043,7 +1073,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-beets"
+      "template_id": "linuxserver-beets",
+      "added": "2026-09-22"
     },
     {
       "id": "bentopdf",
@@ -1079,7 +1110,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-bentopdf"
+      "template_id": "image-bentopdf",
+      "added": "2026-09-22"
     },
     {
       "id": "beszel",
@@ -1111,7 +1143,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-beszel"
+      "template_id": "image-beszel",
+      "added": "2026-10-26"
     },
     {
       "id": "bichon",
@@ -1143,7 +1176,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-bichon"
+      "template_id": "image-bichon",
+      "added": "2026-10-26"
     },
     {
       "id": "bind9",
@@ -1174,7 +1208,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "bitcoin-knots",
@@ -1206,7 +1241,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-bitcoin-knots"
+      "template_id": "linuxserver-bitcoin-knots",
+      "added": "2026-09-22"
     },
     {
       "id": "blade-of-agony",
@@ -1237,7 +1273,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-blade-of-agony"
+      "template_id": "linuxserver-blade-of-agony",
+      "added": "2026-09-22"
     },
     {
       "id": "blender",
@@ -1269,7 +1306,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-blender"
+      "template_id": "linuxserver-blender",
+      "added": "2026-09-22"
     },
     {
       "id": "blinko",
@@ -1305,7 +1343,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-blinko"
+      "template_id": "image-blinko",
+      "added": "2026-09-22"
     },
     {
       "id": "bludit",
@@ -1337,7 +1376,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-bludit"
+      "template_id": "image-bludit",
+      "added": "2026-10-26"
     },
     {
       "id": "boinc",
@@ -1369,7 +1409,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-boinc"
+      "template_id": "linuxserver-boinc",
+      "added": "2026-09-22"
     },
     {
       "id": "bookorbit",
@@ -1401,7 +1442,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-bookorbit"
+      "template_id": "image-bookorbit",
+      "added": "2026-11-09"
     },
     {
       "id": "bookstack",
@@ -1433,7 +1475,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-bookstack"
+      "template_id": "linuxserver-bookstack",
+      "added": "2026-09-22"
     },
     {
       "id": "borg-ui",
@@ -1466,7 +1509,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-borg-ui"
+      "template_id": "image-borg-ui",
+      "added": "2026-10-26"
     },
     {
       "id": "brave",
@@ -1498,7 +1542,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-brave"
+      "template_id": "linuxserver-brave",
+      "added": "2026-09-22"
     },
     {
       "id": "budge",
@@ -1530,7 +1575,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-budge"
+      "template_id": "linuxserver-budge",
+      "added": "2026-09-22"
     },
     {
       "id": "byparr",
@@ -1562,7 +1608,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-byparr"
+      "template_id": "image-byparr",
+      "added": "2026-11-09"
     },
     {
       "id": "bytebase",
@@ -1594,7 +1641,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-bytebase"
+      "template_id": "image-bytebase",
+      "added": "2026-10-27"
     },
     {
       "id": "caddy",
@@ -1626,7 +1674,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-caddy"
+      "template_id": "image-caddy",
+      "added": "2026-10-26"
     },
     {
       "id": "caddy-cloudflare",
@@ -1658,7 +1707,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-caddy-cloudflare"
+      "template_id": "image-caddy-cloudflare",
+      "added": "2026-12-01"
     },
     {
       "id": "caddy-cloudflare-crowdsec",
@@ -1690,7 +1740,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-caddy-cloudflare-crowdsec"
+      "template_id": "image-caddy-cloudflare-crowdsec",
+      "added": "2026-12-01"
     },
     {
       "id": "caddy-cloudflare-ddns",
@@ -1722,7 +1773,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-caddy-cloudflare-ddns"
+      "template_id": "image-caddy-cloudflare-ddns",
+      "added": "2026-12-01"
     },
     {
       "id": "caddy-duckdns",
@@ -1754,7 +1806,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-caddy-duckdns"
+      "template_id": "image-caddy-duckdns",
+      "added": "2026-12-01"
     },
     {
       "id": "caddy-porkbun",
@@ -1786,7 +1839,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-caddy-porkbun"
+      "template_id": "image-caddy-porkbun",
+      "added": "2026-12-01"
     },
     {
       "id": "calibre",
@@ -1818,7 +1872,8 @@
       "optional_relaxed_confinement": true,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-calibre"
+      "template_id": "linuxserver-calibre",
+      "added": "2026-09-22"
     },
     {
       "id": "calibre-web",
@@ -1850,7 +1905,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-calibre-web"
+      "template_id": "linuxserver-calibre-web",
+      "added": "2026-09-22"
     },
     {
       "id": "calibre-web-nextgen",
@@ -1882,7 +1938,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-calibre-web-nextgen"
+      "template_id": "image-calibre-web-nextgen",
+      "added": "2026-12-01"
     },
     {
       "id": "calligra",
@@ -1915,7 +1972,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "linuxserver-calligra",
-      "icon_dark": "invert"
+      "icon_dark": "invert",
+      "added": "2026-09-22"
     },
     {
       "id": "calnode",
@@ -1947,7 +2005,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-calnode"
+      "template_id": "image-calnode",
+      "added": "2026-10-26"
     },
     {
       "id": "campfire",
@@ -1980,7 +2039,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-campfire"
+      "template_id": "image-campfire",
+      "added": "2026-10-27"
     },
     {
       "id": "changedetection.io",
@@ -2012,7 +2072,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-changedetection-io"
+      "template_id": "linuxserver-changedetection-io",
+      "added": "2026-09-22"
     },
     {
       "id": "chartdb",
@@ -2044,7 +2105,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-chartdb"
+      "template_id": "image-chartdb",
+      "added": "2026-10-26"
     },
     {
       "id": "chatbot-ui",
@@ -2080,7 +2142,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-chatbot-ui"
+      "template_id": "image-chatbot-ui",
+      "added": "2026-09-22"
     },
     {
       "id": "chatgpt-next-web",
@@ -2116,7 +2179,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-chatgpt-next-web"
+      "template_id": "image-chatgpt-next-web",
+      "added": "2026-09-22"
     },
     {
       "id": "chhoto-url",
@@ -2148,7 +2212,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-chhoto-url"
+      "template_id": "image-chhoto-url",
+      "added": "2026-10-27"
     },
     {
       "id": "chrome",
@@ -2180,7 +2245,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-chrome"
+      "template_id": "linuxserver-chrome",
+      "added": "2026-09-22"
     },
     {
       "id": "chromeos",
@@ -2212,7 +2278,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-08"
     },
     {
       "id": "chromium",
@@ -2244,7 +2311,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-chromium"
+      "template_id": "linuxserver-chromium",
+      "added": "2026-09-22"
     },
     {
       "id": "chrony",
@@ -2276,7 +2344,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-chrony"
+      "template_id": "image-chrony",
+      "added": "2026-10-25"
     },
     {
       "id": "clickhouse",
@@ -2307,7 +2376,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "cloudbeaver",
@@ -2343,7 +2413,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-cloudbeaver"
+      "template_id": "image-cloudbeaver",
+      "added": "2026-09-22"
     },
     {
       "id": "cloudflared",
@@ -2379,7 +2450,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-cloudflared"
+      "template_id": "image-cloudflared",
+      "added": "2026-09-22"
     },
     {
       "id": "cloudflared-official",
@@ -2411,7 +2483,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-cloudflared-official"
+      "template_id": "image-cloudflared-official",
+      "added": "2026-11-27"
     },
     {
       "id": "cloudreve",
@@ -2443,7 +2516,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-cloudreve"
+      "template_id": "image-cloudreve",
+      "added": "2026-10-25"
     },
     {
       "id": "clumoove",
@@ -2486,7 +2560,8 @@
       "requires_security_confirmation": false,
       "hidden": true,
       "template_id": "image-clumoove",
-      "icon_dark": "invert"
+      "icon_dark": "invert",
+      "added": "2026-09-22"
     },
     {
       "id": "code-server",
@@ -2518,7 +2593,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-code-server"
+      "template_id": "linuxserver-code-server",
+      "added": "2026-09-22"
     },
     {
       "id": "codeproject-ai",
@@ -2549,7 +2625,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "template_id": "image-codeproject-ai"
+      "template_id": "image-codeproject-ai",
+      "added": "2026-09-22"
     },
     {
       "id": "commafeed",
@@ -2583,7 +2660,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "template_id": "image-commafeed",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/commafeed-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/commafeed-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "convertx",
@@ -2619,7 +2697,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-convertx"
+      "template_id": "image-convertx",
+      "added": "2026-09-22"
     },
     {
       "id": "cooktrace",
@@ -2651,7 +2730,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-cooktrace"
+      "template_id": "image-cooktrace",
+      "added": "2026-10-26"
     },
     {
       "id": "cops",
@@ -2683,7 +2763,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-cops"
+      "template_id": "linuxserver-cops",
+      "added": "2026-09-22"
     },
     {
       "id": "copyparty",
@@ -2718,7 +2799,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-copyparty"
+      "template_id": "image-copyparty",
+      "added": "2026-09-22"
     },
     {
       "id": "couchdb",
@@ -2751,7 +2833,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "couchdb"
+      "template_id": "couchdb",
+      "added": "2026-10-26"
     },
     {
       "id": "crafty",
@@ -2787,7 +2870,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-crafty"
+      "template_id": "image-crafty",
+      "added": "2026-09-22"
     },
     {
       "id": "crosswatch",
@@ -2819,7 +2903,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-crosswatch"
+      "template_id": "image-crosswatch",
+      "added": "2026-10-25"
     },
     {
       "id": "cura",
@@ -2850,7 +2935,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-cura"
+      "template_id": "linuxserver-cura",
+      "added": "2026-09-22"
     },
     {
       "id": "cyberchef",
@@ -2882,7 +2968,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-cyberchef"
+      "template_id": "image-cyberchef",
+      "added": "2026-10-26"
     },
     {
       "id": "dagu",
@@ -2916,7 +3003,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "template_id": "image-dagu",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/dagu-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/dagu-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "darktable",
@@ -2948,7 +3036,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-darktable"
+      "template_id": "linuxserver-darktable",
+      "added": "2026-09-22"
     },
     {
       "id": "dashy",
@@ -2980,7 +3069,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-dashy"
+      "template_id": "image-dashy",
+      "added": "2026-10-26"
     },
     {
       "id": "databag",
@@ -3016,7 +3106,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-databag"
+      "template_id": "image-databag",
+      "added": "2026-09-22"
     },
     {
       "id": "davos",
@@ -3048,7 +3139,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-davos"
+      "template_id": "linuxserver-davos",
+      "added": "2026-09-22"
     },
     {
       "id": "ddclient",
@@ -3080,7 +3172,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ddclient"
+      "template_id": "linuxserver-ddclient",
+      "added": "2026-09-22"
     },
     {
       "id": "ddns-go",
@@ -3116,7 +3209,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-ddns-go"
+      "template_id": "image-ddns-go",
+      "added": "2026-09-22"
     },
     {
       "id": "ddns-updater",
@@ -3152,7 +3246,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-ddns-updater"
+      "template_id": "image-ddns-updater",
+      "added": "2026-09-22"
     },
     {
       "id": "deepseek-ocr-nvidia",
@@ -3191,7 +3286,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-deepseek-ocr-nvidia"
+      "template_id": "image-deepseek-ocr-nvidia",
+      "added": "2026-09-22"
     },
     {
       "id": "degubase",
@@ -3222,7 +3318,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-degubase"
+      "template_id": "image-degubase",
+      "added": "2026-10-26"
     },
     {
       "id": "deluge",
@@ -3254,7 +3351,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-deluge"
+      "template_id": "linuxserver-deluge",
+      "added": "2026-09-22"
     },
     {
       "id": "dgraph",
@@ -3286,7 +3384,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "icon_dark": "invert"
+      "icon_dark": "invert",
+      "added": "2026-10-26"
     },
     {
       "id": "dify",
@@ -3331,7 +3430,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-dify"
+      "template_id": "image-dify",
+      "added": "2026-09-22"
     },
     {
       "id": "digikam",
@@ -3362,7 +3462,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-digikam"
+      "template_id": "linuxserver-digikam",
+      "added": "2026-09-22"
     },
     {
       "id": "directus",
@@ -3394,7 +3495,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-directus"
+      "template_id": "image-directus",
+      "added": "2026-10-26"
     },
     {
       "id": "diskover",
@@ -3430,7 +3532,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-diskover"
+      "template_id": "linuxserver-diskover",
+      "added": "2026-09-22"
     },
     {
       "id": "dispatcharr",
@@ -3463,7 +3566,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-21"
     },
     {
       "id": "dnsmasq",
@@ -3495,7 +3599,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-dnsmasq"
+      "template_id": "image-dnsmasq",
+      "added": "2026-10-25"
     },
     {
       "id": "docker-volume-backup",
@@ -3529,7 +3634,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "template_id": "image-docker-volume-backup"
+      "template_id": "image-docker-volume-backup",
+      "added": "2026-09-22"
     },
     {
       "id": "docmost",
@@ -3565,7 +3671,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-docmost"
+      "template_id": "image-docmost",
+      "added": "2026-09-22"
     },
     {
       "id": "docuseal",
@@ -3597,7 +3704,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-docuseal"
+      "template_id": "image-docuseal",
+      "added": "2026-10-26"
     },
     {
       "id": "dogwalk",
@@ -3628,7 +3736,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-dogwalk"
+      "template_id": "linuxserver-dogwalk",
+      "added": "2026-09-22"
     },
     {
       "id": "dokuwiki",
@@ -3660,7 +3769,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-dokuwiki"
+      "template_id": "linuxserver-dokuwiki",
+      "added": "2026-09-22"
     },
     {
       "id": "dolphin",
@@ -3691,7 +3801,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-dolphin"
+      "template_id": "linuxserver-dolphin",
+      "added": "2026-09-22"
     },
     {
       "id": "domoticz",
@@ -3724,7 +3835,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-domoticz"
+      "template_id": "image-domoticz",
+      "added": "2026-10-26"
     },
     {
       "id": "donetick",
@@ -3757,7 +3869,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-donetick"
+      "template_id": "image-donetick",
+      "added": "2026-10-26"
     },
     {
       "id": "doplarr",
@@ -3789,7 +3902,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-doplarr"
+      "template_id": "linuxserver-doplarr",
+      "added": "2026-09-22"
     },
     {
       "id": "doplarr_rs",
@@ -3821,7 +3935,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-doplarr-rs"
+      "template_id": "linuxserver-doplarr-rs",
+      "added": "2026-09-22"
     },
     {
       "id": "dosbox-staging",
@@ -3852,7 +3967,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-dosbox-staging"
+      "template_id": "linuxserver-dosbox-staging",
+      "added": "2026-09-22"
     },
     {
       "id": "doublecommander",
@@ -3884,7 +4000,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-doublecommander"
+      "template_id": "linuxserver-doublecommander",
+      "added": "2026-09-22"
     },
     {
       "id": "downtify",
@@ -3920,7 +4037,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-downtify"
+      "template_id": "image-downtify",
+      "added": "2026-09-22"
     },
     {
       "id": "drawdb",
@@ -3952,7 +4070,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-drawdb"
+      "template_id": "image-drawdb",
+      "added": "2026-10-26"
     },
     {
       "id": "drawio",
@@ -3985,7 +4104,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-drawio"
+      "template_id": "image-drawio",
+      "added": "2026-10-26"
     },
     {
       "id": "dsh-harness",
@@ -4021,7 +4141,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-dsh-harness"
+      "template_id": "image-dsh-harness",
+      "added": "2026-09-22"
     },
     {
       "id": "duckdns",
@@ -4053,7 +4174,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-duckdns"
+      "template_id": "linuxserver-duckdns",
+      "added": "2026-09-22"
     },
     {
       "id": "duckstation",
@@ -4085,7 +4207,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-duckstation"
+      "template_id": "linuxserver-duckstation",
+      "added": "2026-09-22"
     },
     {
       "id": "dufs",
@@ -4118,7 +4241,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-dufs"
+      "template_id": "image-dufs",
+      "added": "2026-10-26"
     },
     {
       "id": "duplicati",
@@ -4150,7 +4274,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-duplicati"
+      "template_id": "linuxserver-duplicati",
+      "added": "2026-09-22"
     },
     {
       "id": "duplicati-official",
@@ -4182,7 +4307,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-duplicati-official"
+      "template_id": "image-duplicati-official",
+      "added": "2026-10-11"
     },
     {
       "id": "ech0",
@@ -4214,7 +4340,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-ech0"
+      "template_id": "image-ech0",
+      "added": "2026-10-27"
     },
     {
       "id": "eden",
@@ -4245,7 +4372,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-eden"
+      "template_id": "linuxserver-eden",
+      "added": "2026-09-22"
     },
     {
       "id": "ejabberd",
@@ -4278,7 +4406,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-ejabberd"
+      "template_id": "image-ejabberd",
+      "added": "2026-10-26"
     },
     {
       "id": "emby",
@@ -4310,7 +4439,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-emby"
+      "template_id": "linuxserver-emby",
+      "added": "2026-09-22"
     },
     {
       "id": "emby-official",
@@ -4345,7 +4475,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-emby-official"
+      "template_id": "image-emby-official",
+      "added": "2026-09-22"
     },
     {
       "id": "embystat",
@@ -4381,7 +4512,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-embystat"
+      "template_id": "image-embystat",
+      "added": "2026-09-22"
     },
     {
       "id": "emqx",
@@ -4414,7 +4546,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-emqx"
+      "template_id": "image-emqx",
+      "added": "2026-10-26"
     },
     {
       "id": "emulatorjs",
@@ -4450,7 +4583,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-emulatorjs"
+      "template_id": "image-emulatorjs",
+      "added": "2026-09-22"
     },
     {
       "id": "ente-photos",
@@ -4482,7 +4616,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-07"
     },
     {
       "id": "ersatztv",
@@ -4514,7 +4649,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-ersatztv"
+      "template_id": "image-ersatztv",
+      "added": "2026-10-26"
     },
     {
       "id": "esphome",
@@ -4550,7 +4686,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-esphome"
+      "template_id": "image-esphome",
+      "added": "2026-09-22"
     },
     {
       "id": "etherpad",
@@ -4586,7 +4723,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-etherpad"
+      "template_id": "image-etherpad",
+      "added": "2026-09-22"
     },
     {
       "id": "excalidraw",
@@ -4621,7 +4759,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-excalidraw"
+      "template_id": "image-excalidraw",
+      "added": "2026-09-22"
     },
     {
       "id": "falkordb",
@@ -4652,7 +4791,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "faster-whisper",
@@ -4684,7 +4824,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-faster-whisper"
+      "template_id": "linuxserver-faster-whisper",
+      "added": "2026-09-22"
     },
     {
       "id": "fenrus",
@@ -4716,7 +4857,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-fenrus"
+      "template_id": "image-fenrus",
+      "added": "2026-10-26"
     },
     {
       "id": "ferdium",
@@ -4748,7 +4890,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ferdium"
+      "template_id": "linuxserver-ferdium",
+      "added": "2026-09-22"
     },
     {
       "id": "fhem",
@@ -4781,7 +4924,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-fhem"
+      "template_id": "image-fhem",
+      "added": "2026-10-26"
     },
     {
       "id": "filebrowser-quantum",
@@ -4813,7 +4957,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "template_id": "image-filebrowser-quantum"
+      "template_id": "image-filebrowser-quantum",
+      "added": "2026-09-22"
     },
     {
       "id": "filedrop",
@@ -4849,7 +4994,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-filedrop"
+      "template_id": "image-filedrop",
+      "added": "2026-09-22"
     },
     {
       "id": "fileflows",
@@ -4883,7 +5029,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-fileflows"
+      "template_id": "image-fileflows",
+      "added": "2026-09-22"
     },
     {
       "id": "filegator",
@@ -4915,7 +5062,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-filegator"
+      "template_id": "image-filegator",
+      "added": "2026-10-26"
     },
     {
       "id": "filestash",
@@ -4947,7 +5095,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-filestash"
+      "template_id": "image-filestash",
+      "added": "2026-10-26"
     },
     {
       "id": "filezilla",
@@ -4979,7 +5128,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-filezilla"
+      "template_id": "linuxserver-filezilla",
+      "added": "2026-09-22"
     },
     {
       "id": "firefly",
@@ -5015,7 +5165,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-firefly"
+      "template_id": "image-firefly",
+      "added": "2026-09-22"
     },
     {
       "id": "firefox",
@@ -5047,7 +5198,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-firefox"
+      "template_id": "linuxserver-firefox",
+      "added": "2026-09-22"
     },
     {
       "id": "flagr",
@@ -5079,7 +5231,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-flagr"
+      "template_id": "image-flagr",
+      "added": "2026-10-26"
     },
     {
       "id": "flame",
@@ -5111,7 +5264,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-flame"
+      "template_id": "image-flame",
+      "added": "2026-10-26"
     },
     {
       "id": "flaresolverr",
@@ -5147,7 +5301,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-flaresolverr"
+      "template_id": "image-flaresolverr",
+      "added": "2026-09-22"
     },
     {
       "id": "flatnotes",
@@ -5180,7 +5335,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-flatnotes"
+      "template_id": "image-flatnotes",
+      "added": "2026-10-26"
     },
     {
       "id": "flexget",
@@ -5212,7 +5368,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-flexget"
+      "template_id": "linuxserver-flexget",
+      "added": "2026-09-22"
     },
     {
       "id": "flowise",
@@ -5247,7 +5404,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-flowise"
+      "template_id": "image-flowise",
+      "added": "2026-09-22"
     },
     {
       "id": "flycast",
@@ -5278,7 +5436,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-flycast"
+      "template_id": "linuxserver-flycast",
+      "added": "2026-09-22"
     },
     {
       "id": "foldingathome",
@@ -5310,7 +5469,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-foldingathome"
+      "template_id": "linuxserver-foldingathome",
+      "added": "2026-09-22"
     },
     {
       "id": "forgejo",
@@ -5342,7 +5502,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-forgejo"
+      "template_id": "image-forgejo",
+      "added": "2026-10-25"
     },
     {
       "id": "free-games-claimer-remaster",
@@ -5374,7 +5535,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-free-games-claimer-remaster"
+      "template_id": "image-free-games-claimer-remaster",
+      "added": "2026-10-25"
     },
     {
       "id": "freecad",
@@ -5406,7 +5568,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-freecad"
+      "template_id": "linuxserver-freecad",
+      "added": "2026-09-22"
     },
     {
       "id": "freshrss",
@@ -5438,7 +5601,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-freshrss"
+      "template_id": "linuxserver-freshrss",
+      "added": "2026-09-22"
     },
     {
       "id": "freshrss-official",
@@ -5474,7 +5638,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-freshrss-official"
+      "template_id": "image-freshrss-official",
+      "added": "2026-09-22"
     },
     {
       "id": "frigate",
@@ -5509,7 +5674,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-frigate",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/frigate-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/frigate-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "gameyfin",
@@ -5542,7 +5708,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-gameyfin"
+      "template_id": "image-gameyfin",
+      "added": "2026-10-26"
     },
     {
       "id": "gateway-go",
@@ -5578,7 +5745,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-gateway-go"
+      "template_id": "image-gateway-go",
+      "added": "2026-09-22"
     },
     {
       "id": "gatus",
@@ -5609,7 +5777,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-gatus"
+      "template_id": "image-gatus",
+      "added": "2026-10-25"
     },
     {
       "id": "gimp",
@@ -5641,7 +5810,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-gimp"
+      "template_id": "linuxserver-gimp",
+      "added": "2026-09-22"
     },
     {
       "id": "gitea",
@@ -5677,7 +5847,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-gitea"
+      "template_id": "image-gitea",
+      "added": "2026-09-22"
     },
     {
       "id": "github-desktop",
@@ -5709,7 +5880,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-github-desktop"
+      "template_id": "linuxserver-github-desktop",
+      "added": "2026-09-22"
     },
     {
       "id": "gitlab-ce",
@@ -5742,7 +5914,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "gitqlient",
@@ -5774,7 +5947,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-gitqlient"
+      "template_id": "linuxserver-gitqlient",
+      "added": "2026-09-22"
     },
     {
       "id": "glance",
@@ -5806,7 +5980,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-glance"
+      "template_id": "image-glance",
+      "added": "2026-10-26"
     },
     {
       "id": "glances",
@@ -5846,7 +6021,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": true,
       "hidden": false,
-      "template_id": "image-glances"
+      "template_id": "image-glances",
+      "added": "2026-09-22"
     },
     {
       "id": "go-httpbin",
@@ -5877,7 +6053,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "goatcounter",
@@ -5910,7 +6087,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-goatcounter"
+      "template_id": "image-goatcounter",
+      "added": "2026-10-26"
     },
     {
       "id": "gokapi",
@@ -5943,7 +6121,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-gokapi"
+      "template_id": "image-gokapi",
+      "added": "2026-10-26"
     },
     {
       "id": "gonic",
@@ -5975,7 +6154,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-gonic"
+      "template_id": "image-gonic",
+      "added": "2026-10-26"
     },
     {
       "id": "gopeed",
@@ -6011,7 +6191,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-gopeed"
+      "template_id": "image-gopeed",
+      "added": "2026-09-22"
     },
     {
       "id": "gotify",
@@ -6042,7 +6223,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-gotify"
+      "template_id": "image-gotify",
+      "added": "2026-10-25"
     },
     {
       "id": "gotosocial",
@@ -6074,7 +6256,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-gotosocial"
+      "template_id": "image-gotosocial",
+      "added": "2026-10-26"
     },
     {
       "id": "grafana",
@@ -6110,7 +6293,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-grafana"
+      "template_id": "image-grafana",
+      "added": "2026-09-22"
     },
     {
       "id": "grav",
@@ -6142,7 +6326,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-grav"
+      "template_id": "linuxserver-grav",
+      "added": "2026-09-22"
     },
     {
       "id": "greptimedb",
@@ -6173,7 +6358,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "grist",
@@ -6205,7 +6391,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-grist"
+      "template_id": "image-grist",
+      "added": "2026-10-26"
     },
     {
       "id": "grocy",
@@ -6237,7 +6424,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-grocy"
+      "template_id": "linuxserver-grocy",
+      "added": "2026-09-22"
     },
     {
       "id": "guacamole",
@@ -6270,7 +6458,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-07"
     },
     {
       "id": "guestroll",
@@ -6302,7 +6491,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-guestroll"
+      "template_id": "image-guestroll",
+      "added": "2026-10-26"
     },
     {
       "id": "gzdoom",
@@ -6334,7 +6524,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-gzdoom"
+      "template_id": "linuxserver-gzdoom",
+      "added": "2026-09-22"
     },
     {
       "id": "habridge",
@@ -6366,7 +6557,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-habridge"
+      "template_id": "linuxserver-habridge",
+      "added": "2026-09-22"
     },
     {
       "id": "handbrake",
@@ -6397,7 +6589,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-handbrake"
+      "template_id": "linuxserver-handbrake",
+      "added": "2026-09-22"
     },
     {
       "id": "handbrake-jlesage",
@@ -6432,7 +6625,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-handbrake-jlesage"
+      "template_id": "image-handbrake-jlesage",
+      "added": "2026-09-22"
     },
     {
       "id": "haos-one",
@@ -6464,7 +6658,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-haos-one"
+      "template_id": "image-haos-one",
+      "added": "2026-09-22"
     },
     {
       "id": "healthchecks",
@@ -6496,7 +6691,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-healthchecks"
+      "template_id": "linuxserver-healthchecks",
+      "added": "2026-09-22"
     },
     {
       "id": "hedgedoc",
@@ -6528,7 +6724,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-hedgedoc"
+      "template_id": "linuxserver-hedgedoc",
+      "added": "2026-09-22"
     },
     {
       "id": "hedgedoc-official",
@@ -6559,7 +6756,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-22"
     },
     {
       "id": "heimdall",
@@ -6592,7 +6790,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "linuxserver-heimdall",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/heimdall-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/heimdall-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "helium",
@@ -6624,7 +6823,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-helium"
+      "template_id": "linuxserver-helium",
+      "added": "2026-09-22"
     },
     {
       "id": "hermes",
@@ -6661,7 +6861,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-hermes",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/hermes-agent-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/hermes-agent-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "hertzbeat",
@@ -6694,7 +6895,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-hertzbeat"
+      "template_id": "image-hertzbeat",
+      "added": "2026-10-26"
     },
     {
       "id": "hishtory-server",
@@ -6726,7 +6928,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-hishtory-server"
+      "template_id": "linuxserver-hishtory-server",
+      "added": "2026-09-22"
     },
     {
       "id": "holoplay",
@@ -6762,7 +6965,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-holoplay"
+      "template_id": "image-holoplay",
+      "added": "2026-09-22"
     },
     {
       "id": "holyarrs",
@@ -6794,7 +6998,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-11"
     },
     {
       "id": "homarr",
@@ -6826,7 +7031,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-homarr"
+      "template_id": "image-homarr",
+      "added": "2026-10-26"
     },
     {
       "id": "homeassistant",
@@ -6858,7 +7064,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-homeassistant"
+      "template_id": "linuxserver-homeassistant",
+      "added": "2026-09-22"
     },
     {
       "id": "homeassistant-official",
@@ -6894,7 +7101,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-homeassistant-official"
+      "template_id": "image-homeassistant-official",
+      "added": "2026-09-22"
     },
     {
       "id": "homebox",
@@ -6926,7 +7134,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-homebox"
+      "template_id": "image-homebox",
+      "added": "2026-10-25"
     },
     {
       "id": "homebridge",
@@ -6962,7 +7171,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-homebridge"
+      "template_id": "image-homebridge",
+      "added": "2026-09-22"
     },
     {
       "id": "homelable",
@@ -6994,7 +7204,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-homelable"
+      "template_id": "image-homelable",
+      "added": "2026-12-04"
     },
     {
       "id": "homepage",
@@ -7026,7 +7237,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-homepage"
+      "template_id": "image-homepage",
+      "added": "2026-10-26"
     },
     {
       "id": "homer",
@@ -7058,7 +7270,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-homer"
+      "template_id": "image-homer",
+      "added": "2026-10-26"
     },
     {
       "id": "htpcmanager",
@@ -7090,7 +7303,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-htpcmanager"
+      "template_id": "linuxserver-htpcmanager",
+      "added": "2026-09-22"
     },
     {
       "id": "huginn",
@@ -7122,7 +7336,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-huginn"
+      "template_id": "image-huginn",
+      "added": "2026-10-26"
     },
     {
       "id": "hugo",
@@ -7158,7 +7373,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-hugo"
+      "template_id": "image-hugo",
+      "added": "2026-09-22"
     },
     {
       "id": "icecast",
@@ -7191,7 +7407,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-icecast"
+      "template_id": "image-icecast",
+      "added": "2026-10-26"
     },
     {
       "id": "ihatemoney",
@@ -7223,7 +7440,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-ihatemoney"
+      "template_id": "image-ihatemoney",
+      "added": "2026-10-26"
     },
     {
       "id": "imagesilo",
@@ -7255,7 +7473,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-imagesilo"
+      "template_id": "image-imagesilo",
+      "added": "2026-10-26"
     },
     {
       "id": "immich",
@@ -7289,7 +7508,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-immich"
+      "template_id": "image-immich",
+      "added": "2026-09-22"
     },
     {
       "id": "index-tts",
@@ -7324,7 +7544,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-index-tts"
+      "template_id": "image-index-tts",
+      "added": "2026-09-22"
     },
     {
       "id": "influxdb",
@@ -7356,7 +7577,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-influxdb"
+      "template_id": "image-influxdb",
+      "added": "2026-10-26"
     },
     {
       "id": "inkscape",
@@ -7388,7 +7610,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-inkscape"
+      "template_id": "linuxserver-inkscape",
+      "added": "2026-09-22"
     },
     {
       "id": "input",
@@ -7420,7 +7643,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-input"
+      "template_id": "image-input",
+      "added": "2026-10-26"
     },
     {
       "id": "instatic",
@@ -7451,7 +7675,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-instatic"
+      "template_id": "image-instatic",
+      "added": "2026-10-26"
     },
     {
       "id": "intellij-idea",
@@ -7482,7 +7707,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-intellij-idea"
+      "template_id": "linuxserver-intellij-idea",
+      "added": "2026-09-22"
     },
     {
       "id": "invoiceshelf",
@@ -7514,7 +7740,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-invoiceshelf"
+      "template_id": "image-invoiceshelf",
+      "added": "2026-10-26"
     },
     {
       "id": "iobroker",
@@ -7547,7 +7774,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-iobroker"
+      "template_id": "image-iobroker",
+      "added": "2026-10-26"
     },
     {
       "id": "it-tools",
@@ -7579,7 +7807,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-10-26"
     },
     {
       "id": "jackett",
@@ -7612,7 +7841,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "linuxserver-jackett",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/jackett-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/jackett-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "jaeger",
@@ -7643,7 +7873,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "jdownloader",
@@ -7676,7 +7907,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-jdownloader"
+      "template_id": "image-jdownloader",
+      "added": "2026-09-22"
     },
     {
       "id": "jellyfin",
@@ -7708,7 +7940,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-jellyfin"
+      "template_id": "linuxserver-jellyfin",
+      "added": "2026-09-22"
     },
     {
       "id": "jellyfin-official",
@@ -7740,7 +7973,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-jellyfin-official"
+      "template_id": "image-jellyfin-official",
+      "added": "2026-09-22"
     },
     {
       "id": "jellyseerr",
@@ -7776,7 +8010,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-jellyseerr"
+      "template_id": "image-jellyseerr",
+      "added": "2026-09-22"
     },
     {
       "id": "jellystat",
@@ -7809,7 +8044,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-21"
     },
     {
       "id": "jelu",
@@ -7842,7 +8078,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-jelu"
+      "template_id": "image-jelu",
+      "added": "2026-10-26"
     },
     {
       "id": "jenkins",
@@ -7878,7 +8115,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-jenkins"
+      "template_id": "image-jenkins",
+      "added": "2026-09-22"
     },
     {
       "id": "joplin",
@@ -7909,7 +8147,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-joplin"
+      "template_id": "linuxserver-joplin",
+      "added": "2026-09-22"
     },
     {
       "id": "joplin-server",
@@ -7942,7 +8181,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-21"
     },
     {
       "id": "joulenap",
@@ -7973,7 +8213,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-joulenap"
+      "template_id": "image-joulenap",
+      "added": "2026-12-01"
     },
     {
       "id": "juice-shop",
@@ -8004,7 +8245,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "jupyterlab",
@@ -8037,7 +8279,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-jupyterlab"
+      "template_id": "image-jupyterlab",
+      "added": "2026-10-26"
     },
     {
       "id": "kali-linux",
@@ -8069,7 +8312,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-kali-linux"
+      "template_id": "linuxserver-kali-linux",
+      "added": "2026-09-22"
     },
     {
       "id": "kanboard",
@@ -8101,7 +8345,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-kanboard"
+      "template_id": "image-kanboard",
+      "added": "2026-10-26"
     },
     {
       "id": "karakeep",
@@ -8135,7 +8380,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/karakeep-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/karakeep-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "kasm",
@@ -8167,7 +8413,8 @@
       "optional_relaxed_confinement": true,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-kasm"
+      "template_id": "linuxserver-kasm",
+      "added": "2026-09-22"
     },
     {
       "id": "kavita",
@@ -8199,7 +8446,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-kavita"
+      "template_id": "linuxserver-kavita",
+      "added": "2026-09-22"
     },
     {
       "id": "kavita-jvmilazz0",
@@ -8235,7 +8483,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-kavita-jvmilazz0"
+      "template_id": "image-kavita-jvmilazz0",
+      "added": "2026-09-22"
     },
     {
       "id": "kdenlive",
@@ -8267,7 +8516,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-kdenlive"
+      "template_id": "linuxserver-kdenlive",
+      "added": "2026-09-22"
     },
     {
       "id": "keepassxc",
@@ -8299,7 +8549,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-keepassxc"
+      "template_id": "linuxserver-keepassxc",
+      "added": "2026-09-22"
     },
     {
       "id": "kicad",
@@ -8331,7 +8582,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-kicad"
+      "template_id": "linuxserver-kicad",
+      "added": "2026-09-22"
     },
     {
       "id": "kimai",
@@ -8363,7 +8615,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-kimai"
+      "template_id": "linuxserver-kimai",
+      "added": "2026-09-22"
     },
     {
       "id": "kiwix-serve",
@@ -8397,7 +8650,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "template_id": "image-kiwix-serve",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/kiwix-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/kiwix-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "kometa",
@@ -8429,7 +8683,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-kometa"
+      "template_id": "linuxserver-kometa",
+      "added": "2026-09-22"
     },
     {
       "id": "komga",
@@ -8465,7 +8720,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-komga"
+      "template_id": "image-komga",
+      "added": "2026-09-22"
     },
     {
       "id": "kopia",
@@ -8497,7 +8753,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-kopia"
+      "template_id": "image-kopia",
+      "added": "2026-10-27"
     },
     {
       "id": "krita",
@@ -8528,7 +8785,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-krita"
+      "template_id": "linuxserver-krita",
+      "added": "2026-09-22"
     },
     {
       "id": "kroma",
@@ -8560,7 +8818,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-kroma"
+      "template_id": "image-kroma",
+      "added": "2026-10-26"
     },
     {
       "id": "kutt",
@@ -8593,7 +8852,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-21"
     },
     {
       "id": "label-studio",
@@ -8629,7 +8889,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-label-studio"
+      "template_id": "image-label-studio",
+      "added": "2026-09-22"
     },
     {
       "id": "langflow",
@@ -8664,7 +8925,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-langflow"
+      "template_id": "image-langflow",
+      "added": "2026-09-22"
     },
     {
       "id": "lastboard",
@@ -8697,7 +8959,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "lazylibrarian",
@@ -8729,7 +8992,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-lazylibrarian"
+      "template_id": "linuxserver-lazylibrarian",
+      "added": "2026-09-22"
     },
     {
       "id": "ldap-auth",
@@ -8761,7 +9025,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ldap-auth"
+      "template_id": "linuxserver-ldap-auth",
+      "added": "2026-09-22"
     },
     {
       "id": "lemonade",
@@ -8792,7 +9057,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-27"
     },
     {
       "id": "libre-closet",
@@ -8824,7 +9090,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-libre-closet"
+      "template_id": "image-libre-closet",
+      "added": "2026-10-26"
     },
     {
       "id": "librechat",
@@ -8864,7 +9131,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-librechat"
+      "template_id": "image-librechat",
+      "added": "2026-09-22"
     },
     {
       "id": "libredb-studio",
@@ -8900,7 +9168,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-libredb-studio"
+      "template_id": "image-libredb-studio",
+      "added": "2026-09-22"
     },
     {
       "id": "libreoffice",
@@ -8933,7 +9202,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "linuxserver-libreoffice",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/libreoffice-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/libreoffice-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "librespeed",
@@ -8965,7 +9235,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-librespeed"
+      "template_id": "linuxserver-librespeed",
+      "added": "2026-09-22"
     },
     {
       "id": "libretranslate",
@@ -8997,7 +9268,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-libretranslate"
+      "template_id": "image-libretranslate",
+      "added": "2026-10-26"
     },
     {
       "id": "librewolf",
@@ -9029,7 +9301,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-librewolf"
+      "template_id": "linuxserver-librewolf",
+      "added": "2026-09-22"
     },
     {
       "id": "lidarr",
@@ -9061,7 +9334,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-lidarr"
+      "template_id": "linuxserver-lidarr",
+      "added": "2026-09-22"
     },
     {
       "id": "lifttrace",
@@ -9093,7 +9367,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-lifttrace"
+      "template_id": "image-lifttrace",
+      "added": "2026-10-26"
     },
     {
       "id": "limnoria",
@@ -9125,7 +9400,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-limnoria"
+      "template_id": "linuxserver-limnoria",
+      "added": "2026-09-22"
     },
     {
       "id": "linkding",
@@ -9157,7 +9433,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-linkding"
+      "template_id": "image-linkding",
+      "added": "2026-10-25"
     },
     {
       "id": "linkstack",
@@ -9190,7 +9467,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-linkstack"
+      "template_id": "image-linkstack",
+      "added": "2026-10-26"
     },
     {
       "id": "linkwarden",
@@ -9226,7 +9504,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-linkwarden"
+      "template_id": "image-linkwarden",
+      "added": "2026-09-22"
     },
     {
       "id": "listmonk",
@@ -9249,7 +9528,8 @@
       "curated_path": "catalog/curated/listmonk.json",
       "template_id": "image-listmonk",
       "template": null,
-      "template_status": null
+      "template_status": null,
+      "added": "2026-11-07"
     },
     {
       "id": "livebook",
@@ -9282,7 +9562,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-livebook"
+      "template_id": "image-livebook",
+      "added": "2026-10-26"
     },
     {
       "id": "llama-factory-nvidia",
@@ -9317,7 +9598,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-llama-factory-nvidia"
+      "template_id": "image-llama-factory-nvidia",
+      "added": "2026-09-22"
     },
     {
       "id": "llamacpp",
@@ -9352,7 +9634,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-llamacpp",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/llama-cpp-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/llama-cpp-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "lldap",
@@ -9384,7 +9667,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-lldap",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/lldap-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/lldap-light.webp",
+      "added": "2026-10-25"
     },
     {
       "id": "lm-studio",
@@ -9415,7 +9699,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-lm-studio"
+      "template_id": "linuxserver-lm-studio",
+      "added": "2026-09-22"
     },
     {
       "id": "logseq",
@@ -9451,7 +9736,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-logseq"
+      "template_id": "image-logseq",
+      "added": "2026-09-22"
     },
     {
       "id": "loki",
@@ -9482,7 +9768,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "lollypop",
@@ -9514,7 +9801,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-lollypop"
+      "template_id": "linuxserver-lollypop",
+      "added": "2026-09-22"
     },
     {
       "id": "luanti",
@@ -9546,7 +9834,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-luanti"
+      "template_id": "linuxserver-luanti",
+      "added": "2026-09-22"
     },
     {
       "id": "lubelogger",
@@ -9578,7 +9867,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-lubelogger"
+      "template_id": "image-lubelogger",
+      "added": "2026-10-26"
     },
     {
       "id": "lucky",
@@ -9614,7 +9904,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-lucky"
+      "template_id": "image-lucky",
+      "added": "2026-09-22"
     },
     {
       "id": "lychee",
@@ -9646,7 +9937,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-lychee"
+      "template_id": "linuxserver-lychee",
+      "added": "2026-09-22"
     },
     {
       "id": "lyrionmusicserver",
@@ -9682,7 +9974,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-lyrionmusicserver"
+      "template_id": "image-lyrionmusicserver",
+      "added": "2026-09-22"
     },
     {
       "id": "macos",
@@ -9715,7 +10008,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/apple-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/apple-light.webp",
+      "added": "2026-11-08"
     },
     {
       "id": "mailpit",
@@ -9747,7 +10041,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-mailpit"
+      "template_id": "image-mailpit",
+      "added": "2026-10-26"
     },
     {
       "id": "maintainerr",
@@ -9779,7 +10074,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-maintainerr"
+      "template_id": "image-maintainerr",
+      "added": "2026-10-26"
     },
     {
       "id": "makemkv",
@@ -9813,7 +10109,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-makemkv"
+      "template_id": "image-makemkv",
+      "added": "2026-09-22"
     },
     {
       "id": "maloja",
@@ -9846,7 +10143,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-maloja"
+      "template_id": "image-maloja",
+      "added": "2026-10-26"
     },
     {
       "id": "mame",
@@ -9878,7 +10176,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-mame"
+      "template_id": "linuxserver-mame",
+      "added": "2026-09-22"
     },
     {
       "id": "manticore",
@@ -9909,7 +10208,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "manyfold",
@@ -9941,7 +10241,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-manyfold"
+      "template_id": "linuxserver-manyfold",
+      "added": "2026-09-22"
     },
     {
       "id": "mariadb",
@@ -9973,7 +10274,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-mariadb"
+      "template_id": "linuxserver-mariadb",
+      "added": "2026-09-22"
     },
     {
       "id": "mastodon",
@@ -10005,7 +10307,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-mastodon"
+      "template_id": "linuxserver-mastodon",
+      "added": "2026-09-22"
     },
     {
       "id": "maybe",
@@ -10048,7 +10351,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-maybe"
+      "template_id": "image-maybe",
+      "added": "2026-09-22"
     },
     {
       "id": "mdblistarr",
@@ -10080,7 +10384,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-mdblistarr"
+      "template_id": "image-mdblistarr",
+      "added": "2026-10-25"
     },
     {
       "id": "mealie",
@@ -10112,7 +10417,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-mealie"
+      "template_id": "image-mealie",
+      "added": "2026-10-25"
     },
     {
       "id": "mediaelch",
@@ -10143,7 +10449,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-mediaelch"
+      "template_id": "linuxserver-mediaelch",
+      "added": "2026-09-22"
     },
     {
       "id": "medusa",
@@ -10176,7 +10483,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "linuxserver-medusa",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/medusa-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/medusa-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "medusa-official",
@@ -10213,7 +10521,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-medusa-official",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/medusa-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/medusa-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "meilisearch",
@@ -10245,7 +10554,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-meilisearch"
+      "template_id": "image-meilisearch",
+      "added": "2026-10-26"
     },
     {
       "id": "melonds",
@@ -10277,7 +10587,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-melonds"
+      "template_id": "linuxserver-melonds",
+      "added": "2026-09-22"
     },
     {
       "id": "memos",
@@ -10313,7 +10624,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-memos"
+      "template_id": "image-memos",
+      "added": "2026-09-22"
     },
     {
       "id": "meshcentral",
@@ -10346,7 +10658,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-meshcentral"
+      "template_id": "image-meshcentral",
+      "added": "2026-10-26"
     },
     {
       "id": "metabase",
@@ -10378,7 +10691,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-metabase"
+      "template_id": "image-metabase",
+      "added": "2026-10-27"
     },
     {
       "id": "metube",
@@ -10410,7 +10724,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-metube"
+      "template_id": "image-metube",
+      "added": "2026-10-26"
     },
     {
       "id": "microbin",
@@ -10442,7 +10757,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-microbin"
+      "template_id": "image-microbin",
+      "added": "2026-10-26"
     },
     {
       "id": "mindwtr",
@@ -10475,7 +10791,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-08"
     },
     {
       "id": "mineos-node",
@@ -10510,7 +10827,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-mineos-node"
+      "template_id": "image-mineos-node",
+      "added": "2026-09-22"
     },
     {
       "id": "miniflux",
@@ -10543,7 +10861,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-miniflux",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/miniflux-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/miniflux-light.webp",
+      "added": "2026-10-25"
     },
     {
       "id": "minisatip",
@@ -10575,7 +10894,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-minisatip"
+      "template_id": "linuxserver-minisatip",
+      "added": "2026-09-22"
     },
     {
       "id": "miniserve",
@@ -10608,7 +10928,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "mkvtoolnix",
@@ -10642,7 +10963,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-mkvtoolnix"
+      "template_id": "image-mkvtoolnix",
+      "added": "2026-09-22"
     },
     {
       "id": "mockserver",
@@ -10673,7 +10995,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "mongodb",
@@ -10709,7 +11032,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-mongodb"
+      "template_id": "image-mongodb",
+      "added": "2026-09-22"
     },
     {
       "id": "mongodb4",
@@ -10745,7 +11069,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-mongodb4"
+      "template_id": "image-mongodb4",
+      "added": "2026-09-22"
     },
     {
       "id": "monica",
@@ -10777,7 +11102,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-monica"
+      "template_id": "linuxserver-monica",
+      "added": "2026-09-22"
     },
     {
       "id": "monica-official",
@@ -10813,7 +11139,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-monica-official"
+      "template_id": "image-monica-official",
+      "added": "2026-09-22"
     },
     {
       "id": "motioneye",
@@ -10848,7 +11175,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-motioneye"
+      "template_id": "image-motioneye",
+      "added": "2026-09-22"
     },
     {
       "id": "movistar-webdav-proxy",
@@ -10881,7 +11209,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-03"
     },
     {
       "id": "msedge",
@@ -10912,7 +11241,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-msedge"
+      "template_id": "linuxserver-msedge",
+      "added": "2026-09-22"
     },
     {
       "id": "mstream",
@@ -10944,7 +11274,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-mstream"
+      "template_id": "linuxserver-mstream",
+      "added": "2026-09-22"
     },
     {
       "id": "mullvad-browser",
@@ -10975,7 +11306,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-mullvad-browser"
+      "template_id": "linuxserver-mullvad-browser",
+      "added": "2026-09-22"
     },
     {
       "id": "mumble",
@@ -11009,7 +11341,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "template_id": "image-mumble",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/mumble-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/mumble-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "music-assistant",
@@ -11042,7 +11375,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "automatic_install_candidate": true,
-      "untranslated_blockers": []
+      "untranslated_blockers": [],
+      "added": "2026-11-20"
     },
     {
       "id": "myip",
@@ -11076,7 +11410,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "template_id": "image-myip",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/myip-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/myip-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "mylar3",
@@ -11108,7 +11443,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-mylar3"
+      "template_id": "linuxserver-mylar3",
+      "added": "2026-09-22"
     },
     {
       "id": "myspeed",
@@ -11144,7 +11480,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-myspeed"
+      "template_id": "image-myspeed",
+      "added": "2026-09-22"
     },
     {
       "id": "mysql",
@@ -11175,7 +11512,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "mysql-workbench",
@@ -11206,7 +11544,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-mysql-workbench"
+      "template_id": "linuxserver-mysql-workbench",
+      "added": "2026-09-22"
     },
     {
       "id": "n8n",
@@ -11242,7 +11581,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-n8n"
+      "template_id": "image-n8n",
+      "added": "2026-09-22"
     },
     {
       "id": "nats",
@@ -11273,7 +11613,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "navidrome",
@@ -11309,7 +11650,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-navidrome"
+      "template_id": "image-navidrome",
+      "added": "2026-09-22"
     },
     {
       "id": "netalertx",
@@ -11342,7 +11684,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-netalertx"
+      "template_id": "image-netalertx",
+      "added": "2026-10-27"
     },
     {
       "id": "netbird",
@@ -11378,7 +11721,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-netbird"
+      "template_id": "image-netbird",
+      "added": "2026-09-22"
     },
     {
       "id": "netbootxyz",
@@ -11411,7 +11755,8 @@
       "requires_security_confirmation": false,
       "multi_container": false,
       "automatic_install_candidate": true,
-      "untranslated_blockers": []
+      "untranslated_blockers": [],
+      "added": "2026-11-20"
     },
     {
       "id": "netbox",
@@ -11443,7 +11788,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-netbox"
+      "template_id": "linuxserver-netbox",
+      "added": "2026-09-22"
     },
     {
       "id": "netdata",
@@ -11479,7 +11825,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": true,
       "hidden": false,
-      "template_id": "image-netdata"
+      "template_id": "image-netdata",
+      "added": "2026-09-22"
     },
     {
       "id": "netronome",
@@ -11515,7 +11862,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-netronome"
+      "template_id": "image-netronome",
+      "added": "2026-09-22"
     },
     {
       "id": "nextcloud",
@@ -11547,7 +11895,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-nextcloud"
+      "template_id": "linuxserver-nextcloud",
+      "added": "2026-09-22"
     },
     {
       "id": "nextcloud-official",
@@ -11583,7 +11932,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nextcloud-official"
+      "template_id": "image-nextcloud-official",
+      "added": "2026-09-22"
     },
     {
       "id": "nextcloud-stack",
@@ -11614,7 +11964,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nextcloud-stack"
+      "template_id": "image-nextcloud-stack",
+      "added": "2026-09-22"
     },
     {
       "id": "nextdash",
@@ -11646,7 +11997,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nextdash"
+      "template_id": "image-nextdash",
+      "added": "2026-12-01"
     },
     {
       "id": "nginx",
@@ -11678,7 +12030,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-nginx"
+      "template_id": "linuxserver-nginx",
+      "added": "2026-09-22"
     },
     {
       "id": "nginxproxymanager",
@@ -11714,7 +12067,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nginxproxymanager"
+      "template_id": "image-nginxproxymanager",
+      "added": "2026-09-22"
     },
     {
       "id": "ngircd",
@@ -11746,7 +12100,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ngircd"
+      "template_id": "linuxserver-ngircd",
+      "added": "2026-09-22"
     },
     {
       "id": "nocodb",
@@ -11778,7 +12133,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nocodb"
+      "template_id": "image-nocodb",
+      "added": "2026-10-26"
     },
     {
       "id": "node-red",
@@ -11814,7 +12170,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-node-red"
+      "template_id": "image-node-red",
+      "added": "2026-09-22"
     },
     {
       "id": "notara",
@@ -11846,7 +12203,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-notara"
+      "template_id": "image-notara",
+      "added": "2026-10-26"
     },
     {
       "id": "notetrace",
@@ -11878,7 +12236,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-notetrace"
+      "template_id": "image-notetrace",
+      "added": "2026-10-26"
     },
     {
       "id": "ntfy",
@@ -11909,7 +12268,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-ntfy"
+      "template_id": "image-ntfy",
+      "added": "2026-10-25"
     },
     {
       "id": "nut-server",
@@ -11941,7 +12301,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nut-server"
+      "template_id": "image-nut-server",
+      "added": "2026-10-15"
     },
     {
       "id": "nutritrace",
@@ -11973,7 +12334,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nutritrace"
+      "template_id": "image-nutritrace",
+      "added": "2026-10-26"
     },
     {
       "id": "nzbfast",
@@ -12009,7 +12371,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-nzbfast"
+      "template_id": "image-nzbfast",
+      "added": "2026-09-22"
     },
     {
       "id": "nzbget",
@@ -12041,7 +12404,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-nzbget"
+      "template_id": "linuxserver-nzbget",
+      "added": "2026-09-22"
     },
     {
       "id": "nzbhydra2",
@@ -12073,7 +12437,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-nzbhydra2"
+      "template_id": "linuxserver-nzbhydra2",
+      "added": "2026-09-22"
     },
     {
       "id": "obsidian",
@@ -12105,7 +12470,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-obsidian"
+      "template_id": "linuxserver-obsidian",
+      "added": "2026-09-22"
     },
     {
       "id": "ocis",
@@ -12138,7 +12504,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-ocis"
+      "template_id": "image-ocis",
+      "added": "2026-10-26"
     },
     {
       "id": "octoprint",
@@ -12171,7 +12538,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-octoprint"
+      "template_id": "image-octoprint",
+      "added": "2026-10-26"
     },
     {
       "id": "ollama",
@@ -12207,7 +12575,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-ollama"
+      "template_id": "image-ollama",
+      "added": "2026-09-22"
     },
     {
       "id": "ombi",
@@ -12239,7 +12608,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ombi"
+      "template_id": "linuxserver-ombi",
+      "added": "2026-09-22"
     },
     {
       "id": "omni-tools",
@@ -12270,7 +12640,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-22"
     },
     {
       "id": "onedev",
@@ -12303,7 +12674,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-onedev",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/onedev-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/onedev-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "onlyoffice",
@@ -12334,7 +12706,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-onlyoffice"
+      "template_id": "linuxserver-onlyoffice",
+      "added": "2026-09-22"
     },
     {
       "id": "open-webui",
@@ -12365,7 +12738,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-open-webui"
+      "template_id": "image-open-webui",
+      "added": "2026-09-22"
     },
     {
       "id": "open-webui-cuda",
@@ -12396,7 +12770,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-open-webui-cuda"
+      "template_id": "image-open-webui-cuda",
+      "added": "2026-09-22"
     },
     {
       "id": "open-webui-ollama",
@@ -12429,7 +12804,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-open-webui-ollama"
+      "template_id": "image-open-webui-ollama",
+      "added": "2026-09-22"
     },
     {
       "id": "openclaw",
@@ -12465,7 +12841,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-openclaw"
+      "template_id": "image-openclaw",
+      "added": "2026-09-22"
     },
     {
       "id": "opencloud",
@@ -12496,7 +12873,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-27"
     },
     {
       "id": "opengist",
@@ -12528,7 +12906,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-opengist"
+      "template_id": "image-opengist",
+      "added": "2026-10-26"
     },
     {
       "id": "openhab",
@@ -12564,7 +12943,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-openhab"
+      "template_id": "image-openhab",
+      "added": "2026-09-22"
     },
     {
       "id": "openhabittracker",
@@ -12596,7 +12976,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-openhabittracker"
+      "template_id": "image-openhabittracker",
+      "added": "2026-10-27"
     },
     {
       "id": "openhands",
@@ -12631,7 +13012,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-openhands"
+      "template_id": "image-openhands",
+      "added": "2026-09-22"
     },
     {
       "id": "openlist",
@@ -12667,7 +13049,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-openlist"
+      "template_id": "image-openlist",
+      "added": "2026-09-22"
     },
     {
       "id": "openobserve",
@@ -12699,7 +13082,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-openobserve"
+      "template_id": "image-openobserve",
+      "added": "2026-10-26"
     },
     {
       "id": "openproject",
@@ -12732,7 +13116,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-21"
     },
     {
       "id": "openshot",
@@ -12763,7 +13148,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-openshot"
+      "template_id": "linuxserver-openshot",
+      "added": "2026-09-22"
     },
     {
       "id": "openspeedtest",
@@ -12799,7 +13185,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-openspeedtest"
+      "template_id": "image-openspeedtest",
+      "added": "2026-09-22"
     },
     {
       "id": "openssh-server",
@@ -12831,7 +13218,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-openssh-server"
+      "template_id": "linuxserver-openssh-server",
+      "added": "2026-09-22"
     },
     {
       "id": "opentask",
@@ -12864,7 +13252,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-opentask",
-      "icon_dark": "invert"
+      "icon_dark": "invert",
+      "added": "2026-10-26"
     },
     {
       "id": "opentodo",
@@ -12896,7 +13285,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-opentodo"
+      "template_id": "image-opentodo",
+      "added": "2026-12-01"
     },
     {
       "id": "openvscode-server",
@@ -12928,7 +13318,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-openvscode-server"
+      "template_id": "linuxserver-openvscode-server",
+      "added": "2026-09-22"
     },
     {
       "id": "opera",
@@ -12959,7 +13350,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-opera"
+      "template_id": "linuxserver-opera",
+      "added": "2026-09-22"
     },
     {
       "id": "opodsync",
@@ -12995,7 +13387,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-opodsync"
+      "template_id": "image-opodsync",
+      "added": "2026-09-22"
     },
     {
       "id": "orcaslicer",
@@ -13027,7 +13420,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-orcaslicer"
+      "template_id": "linuxserver-orcaslicer",
+      "added": "2026-09-22"
     },
     {
       "id": "organizr",
@@ -13060,7 +13454,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-organizr"
+      "template_id": "image-organizr",
+      "added": "2026-10-26"
     },
     {
       "id": "oscam",
@@ -13092,7 +13487,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-oscam"
+      "template_id": "linuxserver-oscam",
+      "added": "2026-09-22"
     },
     {
       "id": "overseerr",
@@ -13128,7 +13524,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-overseerr"
+      "template_id": "image-overseerr",
+      "added": "2026-09-22"
     },
     {
       "id": "owncast",
@@ -13159,7 +13556,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-owncast"
+      "template_id": "image-owncast",
+      "added": "2026-10-25"
     },
     {
       "id": "pairdrop",
@@ -13191,7 +13589,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pairdrop"
+      "template_id": "linuxserver-pairdrop",
+      "added": "2026-09-22"
     },
     {
       "id": "paperclip",
@@ -13217,7 +13616,8 @@
       "template_status": "generated-unvalidated",
       "automatic_install_candidate": true,
       "untranslated_blockers": [],
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-02"
     },
     {
       "id": "paperless-ngx",
@@ -13251,7 +13651,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-paperless-ngx"
+      "template_id": "image-paperless-ngx",
+      "added": "2026-09-22"
     },
     {
       "id": "papra",
@@ -13283,7 +13684,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-papra"
+      "template_id": "image-papra",
+      "added": "2026-10-26"
     },
     {
       "id": "papyra",
@@ -13315,7 +13717,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-papyra"
+      "template_id": "image-papyra",
+      "added": "2026-11-27"
     },
     {
       "id": "pcsx2",
@@ -13346,7 +13749,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pcsx2"
+      "template_id": "linuxserver-pcsx2",
+      "added": "2026-09-22"
     },
     {
       "id": "pdfding",
@@ -13382,7 +13786,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-pdfding"
+      "template_id": "image-pdfding",
+      "added": "2026-09-22"
     },
     {
       "id": "pdns-recursor",
@@ -13413,7 +13818,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "peanut",
@@ -13449,7 +13855,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-peanut"
+      "template_id": "image-peanut",
+      "added": "2026-09-22"
     },
     {
       "id": "peertube",
@@ -13482,7 +13889,8 @@
       "requires_security_confirmation": false,
       "multi_container": true,
       "automatic_install_candidate": true,
-      "untranslated_blockers": []
+      "untranslated_blockers": [],
+      "added": "2026-11-20"
     },
     {
       "id": "pelorus",
@@ -13513,7 +13921,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pelorus"
+      "template_id": "linuxserver-pelorus",
+      "added": "2026-09-22"
     },
     {
       "id": "petio",
@@ -13549,7 +13958,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-petio"
+      "template_id": "image-petio",
+      "added": "2026-09-22"
     },
     {
       "id": "pgadmin",
@@ -13581,7 +13991,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-pgadmin"
+      "template_id": "image-pgadmin",
+      "added": "2026-10-26"
     },
     {
       "id": "photofield",
@@ -13613,7 +14024,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-photofield"
+      "template_id": "image-photofield",
+      "added": "2026-10-26"
     },
     {
       "id": "photoprism",
@@ -13649,7 +14061,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-photoprism"
+      "template_id": "image-photoprism",
+      "added": "2026-09-22"
     },
     {
       "id": "phpmyadmin",
@@ -13681,7 +14094,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-phpmyadmin"
+      "template_id": "linuxserver-phpmyadmin",
+      "added": "2026-09-22"
     },
     {
       "id": "picoshare",
@@ -13712,7 +14126,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-picoshare"
+      "template_id": "image-picoshare",
+      "added": "2026-10-25"
     },
     {
       "id": "pidgin",
@@ -13744,7 +14159,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pidgin"
+      "template_id": "linuxserver-pidgin",
+      "added": "2026-09-22"
     },
     {
       "id": "pihole",
@@ -13780,7 +14196,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-pihole"
+      "template_id": "image-pihole",
+      "added": "2026-09-22"
     },
     {
       "id": "pinchflat",
@@ -13815,7 +14232,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-pinchflat"
+      "template_id": "image-pinchflat",
+      "added": "2026-09-22"
     },
     {
       "id": "pingvin-share",
@@ -13851,7 +14269,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-pingvin-share"
+      "template_id": "image-pingvin-share",
+      "added": "2026-09-22"
     },
     {
       "id": "pinry",
@@ -13883,7 +14302,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-pinry"
+      "template_id": "image-pinry",
+      "added": "2026-10-26"
     },
     {
       "id": "piper",
@@ -13915,7 +14335,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-piper"
+      "template_id": "linuxserver-piper",
+      "added": "2026-09-22"
     },
     {
       "id": "piwigo",
@@ -13947,7 +14368,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-piwigo"
+      "template_id": "linuxserver-piwigo",
+      "added": "2026-09-22"
     },
     {
       "id": "planka",
@@ -13979,7 +14401,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-planka"
+      "template_id": "linuxserver-planka",
+      "added": "2026-09-22"
     },
     {
       "id": "planka-official",
@@ -14010,7 +14433,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-22"
     },
     {
       "id": "plants",
@@ -14041,7 +14465,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-plants"
+      "template_id": "image-plants",
+      "added": "2026-10-26"
     },
     {
       "id": "plantuml-server",
@@ -14073,7 +14498,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-plantuml-server"
+      "template_id": "image-plantuml-server",
+      "added": "2026-10-26"
     },
     {
       "id": "playit-agent",
@@ -14109,7 +14535,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-playit-agent"
+      "template_id": "image-playit-agent",
+      "added": "2026-09-22"
     },
     {
       "id": "plex",
@@ -14141,7 +14568,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-plex"
+      "template_id": "linuxserver-plex",
+      "added": "2026-09-22"
     },
     {
       "id": "plex-official",
@@ -14173,7 +14601,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-plex-official"
+      "template_id": "image-plex-official",
+      "added": "2026-09-22"
     },
     {
       "id": "plik",
@@ -14206,7 +14635,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-21"
     },
     {
       "id": "pocket-id",
@@ -14237,7 +14667,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-pocket-id"
+      "template_id": "image-pocket-id",
+      "added": "2026-10-25"
     },
     {
       "id": "pocketbase",
@@ -14276,7 +14707,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-pocketbase"
+      "template_id": "image-pocketbase",
+      "added": "2026-09-22"
     },
     {
       "id": "podfetch",
@@ -14312,7 +14744,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-podfetch"
+      "template_id": "image-podfetch",
+      "added": "2026-09-22"
     },
     {
       "id": "portainer",
@@ -14349,7 +14782,8 @@
       "requires_security_confirmation": false,
       "hidden": true,
       "template_id": "image-portainer",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/portainer-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/portainer-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "postgresql",
@@ -14385,7 +14819,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-postgresql"
+      "template_id": "image-postgresql",
+      "added": "2026-09-22"
     },
     {
       "id": "poznote",
@@ -14417,7 +14852,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-poznote"
+      "template_id": "image-poznote",
+      "added": "2026-10-25"
     },
     {
       "id": "ppsspp",
@@ -14448,7 +14884,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ppsspp"
+      "template_id": "linuxserver-ppsspp",
+      "added": "2026-09-22"
     },
     {
       "id": "projectsend",
@@ -14480,7 +14917,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-projectsend"
+      "template_id": "linuxserver-projectsend",
+      "added": "2026-09-22"
     },
     {
       "id": "prometheus",
@@ -14512,7 +14950,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-prometheus"
+      "template_id": "image-prometheus",
+      "added": "2026-10-26"
     },
     {
       "id": "prowlarr",
@@ -14544,7 +14983,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-prowlarr"
+      "template_id": "linuxserver-prowlarr",
+      "added": "2026-09-22"
     },
     {
       "id": "proxmox-backup",
@@ -14577,7 +15017,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-08"
     },
     {
       "id": "proxmox-dm",
@@ -14610,7 +15051,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-08"
     },
     {
       "id": "proxmox-mail",
@@ -14643,7 +15085,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-08"
     },
     {
       "id": "psitransfer",
@@ -14679,7 +15122,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-psitransfer"
+      "template_id": "image-psitransfer",
+      "added": "2026-09-22"
     },
     {
       "id": "pwndrop",
@@ -14711,7 +15155,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pwndrop"
+      "template_id": "linuxserver-pwndrop",
+      "added": "2026-09-22"
     },
     {
       "id": "pycharm",
@@ -14742,7 +15187,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pycharm"
+      "template_id": "linuxserver-pycharm",
+      "added": "2026-09-22"
     },
     {
       "id": "pydio-cells",
@@ -14774,7 +15220,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pydio-cells"
+      "template_id": "linuxserver-pydio-cells",
+      "added": "2026-09-22"
     },
     {
       "id": "pyload-ng",
@@ -14806,7 +15253,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-pyload-ng"
+      "template_id": "linuxserver-pyload-ng",
+      "added": "2026-09-22"
     },
     {
       "id": "pyroscope",
@@ -14837,7 +15285,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "qbittorrent",
@@ -14869,7 +15318,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-qbittorrent"
+      "template_id": "linuxserver-qbittorrent",
+      "added": "2026-09-22"
     },
     {
       "id": "qbittorrent-hotio",
@@ -14905,7 +15355,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-qbittorrent-hotio"
+      "template_id": "image-qbittorrent-hotio",
+      "added": "2026-09-22"
     },
     {
       "id": "qdirstat",
@@ -14937,7 +15388,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-qdirstat"
+      "template_id": "linuxserver-qdirstat",
+      "added": "2026-09-22"
     },
     {
       "id": "qdrant",
@@ -14968,7 +15420,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "qui",
@@ -15004,7 +15457,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-qui"
+      "template_id": "image-qui",
+      "added": "2026-09-22"
     },
     {
       "id": "rabbitmq",
@@ -15037,7 +15491,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "rabbitmq"
+      "template_id": "rabbitmq",
+      "added": "2026-10-26"
     },
     {
       "id": "radarr",
@@ -15069,7 +15524,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-radarr"
+      "template_id": "linuxserver-radarr",
+      "added": "2026-09-22"
     },
     {
       "id": "ragflow",
@@ -15110,7 +15566,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-ragflow"
+      "template_id": "image-ragflow",
+      "added": "2026-09-22"
     },
     {
       "id": "rallly",
@@ -15143,7 +15600,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-21"
     },
     {
       "id": "raneto",
@@ -15175,7 +15633,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-raneto"
+      "template_id": "linuxserver-raneto",
+      "added": "2026-09-22"
     },
     {
       "id": "rawtherapee",
@@ -15207,7 +15666,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-rawtherapee"
+      "template_id": "linuxserver-rawtherapee",
+      "added": "2026-09-22"
     },
     {
       "id": "rclone",
@@ -15239,7 +15699,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": true,
       "hidden": false,
-      "template_id": "image-rclone"
+      "template_id": "image-rclone",
+      "added": "2026-09-22"
     },
     {
       "id": "rdtclient",
@@ -15275,7 +15736,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-rdtclient"
+      "template_id": "image-rdtclient",
+      "added": "2026-09-22"
     },
     {
       "id": "readarr",
@@ -15311,7 +15773,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-readarr"
+      "template_id": "image-readarr",
+      "added": "2026-09-22"
     },
     {
       "id": "readeck",
@@ -15343,7 +15806,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-readeck"
+      "template_id": "image-readeck",
+      "added": "2026-10-26"
     },
     {
       "id": "recyclarr",
@@ -15376,7 +15840,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "redisinsight",
@@ -15408,7 +15873,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-redisinsight"
+      "template_id": "image-redisinsight",
+      "added": "2026-10-26"
     },
     {
       "id": "redmine",
@@ -15441,7 +15907,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-redmine"
+      "template_id": "image-redmine",
+      "added": "2026-10-26"
     },
     {
       "id": "remmina",
@@ -15473,7 +15940,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-remmina"
+      "template_id": "linuxserver-remmina",
+      "added": "2026-09-22"
     },
     {
       "id": "resilio-sync",
@@ -15505,7 +15973,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-resilio-sync"
+      "template_id": "linuxserver-resilio-sync",
+      "added": "2026-09-22"
     },
     {
       "id": "restic-rest-server",
@@ -15537,7 +16006,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-restic-rest-server"
+      "template_id": "image-restic-rest-server",
+      "added": "2026-10-27"
     },
     {
       "id": "restreamer",
@@ -15570,7 +16040,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "retroarch",
@@ -15602,7 +16073,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-retroarch"
+      "template_id": "linuxserver-retroarch",
+      "added": "2026-09-22"
     },
     {
       "id": "retroarch-inglebard",
@@ -15638,7 +16110,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-retroarch-inglebard"
+      "template_id": "image-retroarch-inglebard",
+      "added": "2026-09-22"
     },
     {
       "id": "romm",
@@ -15674,7 +16147,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-romm"
+      "template_id": "image-romm",
+      "added": "2026-09-22"
     },
     {
       "id": "roonserver",
@@ -15707,7 +16181,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": true,
       "hidden": false,
-      "template_id": "image-roonserver"
+      "template_id": "image-roonserver",
+      "added": "2026-09-22"
     },
     {
       "id": "roundcube",
@@ -15740,7 +16215,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-21"
     },
     {
       "id": "rpcs3",
@@ -15772,7 +16248,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-rpcs3"
+      "template_id": "linuxserver-rpcs3",
+      "added": "2026-09-22"
     },
     {
       "id": "rqlite",
@@ -15803,7 +16280,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "rsnapshot",
@@ -15835,7 +16313,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-rsnapshot"
+      "template_id": "linuxserver-rsnapshot",
+      "added": "2026-09-22"
     },
     {
       "id": "rsshub",
@@ -15867,7 +16346,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-rsshub"
+      "template_id": "image-rsshub",
+      "added": "2026-10-26"
     },
     {
       "id": "rustdesk",
@@ -15899,7 +16379,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-rustdesk"
+      "template_id": "linuxserver-rustdesk",
+      "added": "2026-09-22"
     },
     {
       "id": "rustfs",
@@ -15932,7 +16413,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-rustfs"
+      "template_id": "image-rustfs",
+      "added": "2026-10-26"
     },
     {
       "id": "sabnzbd",
@@ -15964,7 +16446,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-sabnzbd"
+      "template_id": "linuxserver-sabnzbd",
+      "added": "2026-09-22"
     },
     {
       "id": "scanopy",
@@ -15997,7 +16480,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-01"
     },
     {
       "id": "scrutiny",
@@ -16029,7 +16513,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-scrutiny"
+      "template_id": "image-scrutiny",
+      "added": "2026-10-26"
     },
     {
       "id": "scrypted",
@@ -16061,7 +16546,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-scrypted"
+      "template_id": "image-scrypted",
+      "added": "2026-10-27"
     },
     {
       "id": "scummvm",
@@ -16092,7 +16578,8 @@
       "optional_relaxed_confinement": true,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-scummvm"
+      "template_id": "linuxserver-scummvm",
+      "added": "2026-09-22"
     },
     {
       "id": "seafile-ce",
@@ -16125,7 +16612,8 @@
       "requires_security_confirmation": false,
       "automatic_install_candidate": true,
       "untranslated_blockers": [],
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-20"
     },
     {
       "id": "sealskin",
@@ -16157,7 +16645,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-sealskin"
+      "template_id": "linuxserver-sealskin",
+      "added": "2026-09-22"
     },
     {
       "id": "searxng",
@@ -16189,7 +16678,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-searxng"
+      "template_id": "image-searxng",
+      "added": "2026-10-26"
     },
     {
       "id": "seerr",
@@ -16221,7 +16711,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-seerr"
+      "template_id": "image-seerr",
+      "added": "2026-09-22"
     },
     {
       "id": "selkies-desktop",
@@ -16253,7 +16744,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-selkies-desktop"
+      "template_id": "image-selkies-desktop",
+      "added": "2026-12-01"
     },
     {
       "id": "semaphore-ui",
@@ -16286,7 +16778,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "sftpgo",
@@ -16317,7 +16810,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-sftpgo"
+      "template_id": "image-sftpgo",
+      "added": "2026-10-25"
     },
     {
       "id": "shaarli",
@@ -16350,7 +16844,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-shaarli"
+      "template_id": "image-shaarli",
+      "added": "2026-10-26"
     },
     {
       "id": "shadps4",
@@ -16381,7 +16876,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-shadps4"
+      "template_id": "linuxserver-shadps4",
+      "added": "2026-09-22"
     },
     {
       "id": "sharecovex",
@@ -16413,7 +16909,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-sharecovex"
+      "template_id": "image-sharecovex",
+      "added": "2026-10-08"
     },
     {
       "id": "shiori",
@@ -16445,7 +16942,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-shiori"
+      "template_id": "image-shiori",
+      "added": "2026-10-26"
     },
     {
       "id": "shlink",
@@ -16478,7 +16976,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-21"
     },
     {
       "id": "shotcut",
@@ -16509,7 +17008,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-shotcut"
+      "template_id": "linuxserver-shotcut",
+      "added": "2026-09-22"
     },
     {
       "id": "sickchill",
@@ -16545,7 +17045,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-sickchill"
+      "template_id": "image-sickchill",
+      "added": "2026-09-22"
     },
     {
       "id": "sickgear",
@@ -16577,7 +17078,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-sickgear"
+      "template_id": "linuxserver-sickgear",
+      "added": "2026-09-22"
     },
     {
       "id": "signal",
@@ -16608,7 +17110,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-signal"
+      "template_id": "linuxserver-signal",
+      "added": "2026-09-22"
     },
     {
       "id": "silverbullet",
@@ -16639,7 +17142,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-silverbullet"
+      "template_id": "image-silverbullet",
+      "added": "2026-10-25"
     },
     {
       "id": "sitewatcher",
@@ -16671,7 +17175,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-sitewatcher"
+      "template_id": "image-sitewatcher",
+      "added": "2026-12-04"
     },
     {
       "id": "siyuan-note",
@@ -16707,7 +17212,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-siyuan-note"
+      "template_id": "image-siyuan-note",
+      "added": "2026-09-22"
     },
     {
       "id": "slskd",
@@ -16740,7 +17246,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-slskd"
+      "template_id": "image-slskd",
+      "added": "2026-10-26"
     },
     {
       "id": "smokeping",
@@ -16772,7 +17279,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-smokeping"
+      "template_id": "linuxserver-smokeping",
+      "added": "2026-09-22"
     },
     {
       "id": "snapdrop",
@@ -16808,7 +17316,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-snapdrop"
+      "template_id": "image-snapdrop",
+      "added": "2026-09-22"
     },
     {
       "id": "snapotter",
@@ -16844,7 +17353,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-snapotter"
+      "template_id": "image-snapotter",
+      "added": "2026-09-22"
     },
     {
       "id": "snipe-it",
@@ -16877,7 +17387,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-07"
     },
     {
       "id": "sofa",
@@ -16909,7 +17420,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-sofa"
+      "template_id": "image-sofa",
+      "added": "2026-10-26"
     },
     {
       "id": "sonarr",
@@ -16941,7 +17453,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-sonarr"
+      "template_id": "linuxserver-sonarr",
+      "added": "2026-09-22"
     },
     {
       "id": "speedtest-tracker",
@@ -16973,7 +17486,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-speedtest-tracker"
+      "template_id": "linuxserver-speedtest-tracker",
+      "added": "2026-09-22"
     },
     {
       "id": "spotube",
@@ -17005,7 +17519,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-spotube"
+      "template_id": "linuxserver-spotube",
+      "added": "2026-09-22"
     },
     {
       "id": "sqlitebrowser",
@@ -17037,7 +17552,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-sqlitebrowser"
+      "template_id": "linuxserver-sqlitebrowser",
+      "added": "2026-09-22"
     },
     {
       "id": "sqlpage",
@@ -17070,7 +17586,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-sqlpage"
+      "template_id": "image-sqlpage",
+      "added": "2026-10-26"
     },
     {
       "id": "sshwifty",
@@ -17103,7 +17620,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-sshwifty"
+      "template_id": "image-sshwifty",
+      "added": "2026-10-26"
     },
     {
       "id": "stable-diffusion-webui-nvidia",
@@ -17138,7 +17656,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-stable-diffusion-webui-nvidia"
+      "template_id": "image-stable-diffusion-webui-nvidia",
+      "added": "2026-09-22"
     },
     {
       "id": "stalwart",
@@ -17170,7 +17689,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-stalwart"
+      "template_id": "image-stalwart",
+      "added": "2026-10-26"
     },
     {
       "id": "statping",
@@ -17202,7 +17722,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-statping"
+      "template_id": "image-statping",
+      "added": "2026-10-25"
     },
     {
       "id": "steam",
@@ -17233,7 +17754,8 @@
       "optional_relaxed_confinement": true,
       "requires_security_confirmation": true,
       "hidden": false,
-      "template_id": "linuxserver-steam"
+      "template_id": "linuxserver-steam",
+      "added": "2026-09-22"
     },
     {
       "id": "stirling-pdf",
@@ -17265,7 +17787,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-stirling-pdf"
+      "template_id": "image-stirling-pdf",
+      "added": "2026-10-25"
     },
     {
       "id": "stopliga",
@@ -17302,7 +17825,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-08"
     },
     {
       "id": "stremio",
@@ -17336,7 +17860,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-stremio"
+      "template_id": "image-stremio",
+      "added": "2026-09-22"
     },
     {
       "id": "strfry",
@@ -17368,7 +17893,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-strfry"
+      "template_id": "image-strfry",
+      "added": "2026-10-25"
     },
     {
       "id": "stunnel",
@@ -17400,7 +17926,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-stunnel"
+      "template_id": "image-stunnel",
+      "added": "2026-10-25"
     },
     {
       "id": "suite-arr",
@@ -17433,7 +17960,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-suite-arr",
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-09-22"
     },
     {
       "id": "super-productivity",
@@ -17465,7 +17993,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-super-productivity"
+      "template_id": "image-super-productivity",
+      "added": "2026-10-26"
     },
     {
       "id": "sure",
@@ -17498,7 +18027,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-09-22"
     },
     {
       "id": "suwayomi-server",
@@ -17531,7 +18061,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-suwayomi-server"
+      "template_id": "image-suwayomi-server",
+      "added": "2026-10-26"
     },
     {
       "id": "swag",
@@ -17563,7 +18094,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-swag"
+      "template_id": "linuxserver-swag",
+      "added": "2026-09-22"
     },
     {
       "id": "swaggerui",
@@ -17594,7 +18126,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "swingmusic",
@@ -17629,7 +18162,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-swingmusic"
+      "template_id": "image-swingmusic",
+      "added": "2026-09-22"
     },
     {
       "id": "synclounge",
@@ -17661,7 +18195,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-synclounge"
+      "template_id": "linuxserver-synclounge",
+      "added": "2026-09-22"
     },
     {
       "id": "syncthing",
@@ -17693,7 +18228,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-syncthing"
+      "template_id": "linuxserver-syncthing",
+      "added": "2026-09-22"
     },
     {
       "id": "syslog-ng",
@@ -17725,7 +18261,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-syslog-ng"
+      "template_id": "linuxserver-syslog-ng",
+      "added": "2026-09-22"
     },
     {
       "id": "tailscale",
@@ -17762,7 +18299,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-tailscale",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/tailscale-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/tailscale-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "tandoor",
@@ -17796,7 +18334,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-tandoor"
+      "template_id": "image-tandoor",
+      "added": "2026-09-22"
     },
     {
       "id": "taskingai",
@@ -17843,7 +18382,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-taskingai"
+      "template_id": "image-taskingai",
+      "added": "2026-09-22"
     },
     {
       "id": "tasks-md",
@@ -17876,7 +18416,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-tasks-md"
+      "template_id": "image-tasks-md",
+      "added": "2026-10-26"
     },
     {
       "id": "tasmoadmin",
@@ -17909,7 +18450,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-tasmoadmin"
+      "template_id": "image-tasmoadmin",
+      "added": "2026-09-22"
     },
     {
       "id": "tautulli",
@@ -17941,7 +18483,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-tautulli"
+      "template_id": "linuxserver-tautulli",
+      "added": "2026-09-22"
     },
     {
       "id": "tdarr",
@@ -17974,7 +18517,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-tdarr"
+      "template_id": "image-tdarr",
+      "added": "2026-09-22"
     },
     {
       "id": "tdengine",
@@ -18005,7 +18549,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "teable",
@@ -18042,7 +18587,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-teable",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/teable-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/teable-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "technitium",
@@ -18074,7 +18620,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-technitium"
+      "template_id": "image-technitium",
+      "added": "2026-10-26"
     },
     {
       "id": "telegram",
@@ -18106,7 +18653,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-telegram"
+      "template_id": "linuxserver-telegram",
+      "added": "2026-09-22"
     },
     {
       "id": "termix",
@@ -18138,7 +18686,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-termix"
+      "template_id": "image-termix",
+      "added": "2026-10-26"
     },
     {
       "id": "teslamate",
@@ -18175,7 +18724,8 @@
       "community_tested": {
         "by": "jcastro",
         "date": "2026-10-29"
-      }
+      },
+      "added": "2026-10-29"
     },
     {
       "id": "thelounge",
@@ -18207,7 +18757,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-thelounge"
+      "template_id": "linuxserver-thelounge",
+      "added": "2026-09-22"
     },
     {
       "id": "threadfin",
@@ -18243,7 +18794,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-threadfin"
+      "template_id": "image-threadfin",
+      "added": "2026-09-22"
     },
     {
       "id": "thunderbird",
@@ -18275,7 +18827,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-thunderbird"
+      "template_id": "linuxserver-thunderbird",
+      "added": "2026-09-22"
     },
     {
       "id": "tor",
@@ -18307,7 +18860,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-tor"
+      "template_id": "image-tor",
+      "added": "2026-10-25"
     },
     {
       "id": "torrserver",
@@ -18340,7 +18894,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-torrserver"
+      "template_id": "image-torrserver",
+      "added": "2026-10-26"
     },
     {
       "id": "toxiproxy",
@@ -18371,7 +18926,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "traccar",
@@ -18403,7 +18959,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-traccar"
+      "template_id": "image-traccar",
+      "added": "2026-10-26"
     },
     {
       "id": "traefik",
@@ -18435,7 +18992,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-traefik"
+      "template_id": "image-traefik",
+      "added": "2026-10-26"
     },
     {
       "id": "transmission",
@@ -18467,7 +19025,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-transmission"
+      "template_id": "linuxserver-transmission",
+      "added": "2026-09-22"
     },
     {
       "id": "trilium",
@@ -18503,7 +19062,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-trilium"
+      "template_id": "image-trilium",
+      "added": "2026-09-22"
     },
     {
       "id": "trivy",
@@ -18534,7 +19094,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "tunarr",
@@ -18566,7 +19127,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-21"
     },
     {
       "id": "turbodiffusion-nvidia",
@@ -18601,7 +19163,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-turbodiffusion-nvidia"
+      "template_id": "image-turbodiffusion-nvidia",
+      "added": "2026-09-22"
     },
     {
       "id": "tvheadend",
@@ -18633,7 +19196,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-tvheadend"
+      "template_id": "linuxserver-tvheadend",
+      "added": "2026-09-22"
     },
     {
       "id": "twingate-connector",
@@ -18670,7 +19234,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-twingate-connector",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/twingate-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/twingate-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "typesense",
@@ -18701,7 +19266,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "ubooquity",
@@ -18733,7 +19299,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ubooquity"
+      "template_id": "linuxserver-ubooquity",
+      "added": "2026-09-22"
     },
     {
       "id": "umami",
@@ -18767,7 +19334,8 @@
       "requires_security_confirmation": false,
       "multi_container": true,
       "template_id": "image-umami",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/umami-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/umami-light.webp",
+      "added": "2026-10-27"
     },
     {
       "id": "ungoogled-chromium",
@@ -18799,7 +19367,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-ungoogled-chromium"
+      "template_id": "linuxserver-ungoogled-chromium",
+      "added": "2026-09-22"
     },
     {
       "id": "unifi-controller",
@@ -18835,7 +19404,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-unifi-controller"
+      "template_id": "image-unifi-controller",
+      "added": "2026-09-22"
     },
     {
       "id": "unifi-network",
@@ -18866,7 +19436,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-22"
     },
     {
       "id": "unifi-network-application",
@@ -18898,7 +19469,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-unifi-network-application"
+      "template_id": "linuxserver-unifi-network-application",
+      "added": "2026-09-22"
     },
     {
       "id": "unmanic",
@@ -18931,7 +19503,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "unpackerr",
@@ -18963,7 +19536,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-unpackerr"
+      "template_id": "image-unpackerr",
+      "added": "2026-09-22"
     },
     {
       "id": "uptimekuma",
@@ -18999,7 +19573,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-uptimekuma"
+      "template_id": "image-uptimekuma",
+      "added": "2026-09-22"
     },
     {
       "id": "urbackup",
@@ -19032,7 +19607,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-urbackup"
+      "template_id": "image-urbackup",
+      "added": "2026-10-26"
     },
     {
       "id": "v2raya",
@@ -19068,7 +19644,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-v2raya"
+      "template_id": "image-v2raya",
+      "added": "2026-09-22"
     },
     {
       "id": "valkey",
@@ -19099,7 +19676,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "vaultwarden",
@@ -19136,7 +19714,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-vaultwarden",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/vaultwarden-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/vaultwarden-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "victorialogs",
@@ -19169,7 +19748,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-victorialogs"
+      "template_id": "image-victorialogs",
+      "added": "2026-10-26"
     },
     {
       "id": "victoriametrics",
@@ -19202,7 +19782,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-victoriametrics",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/victoriametrics-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/victoriametrics-light.webp",
+      "added": "2026-10-26"
     },
     {
       "id": "vikunja",
@@ -19234,7 +19815,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-vikunja"
+      "template_id": "image-vikunja",
+      "added": "2026-10-25"
     },
     {
       "id": "virt-manager",
@@ -19270,7 +19852,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-virt-manager"
+      "template_id": "image-virt-manager",
+      "added": "2026-09-22"
     },
     {
       "id": "vivaldi",
@@ -19302,7 +19885,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-vivaldi"
+      "template_id": "linuxserver-vivaldi",
+      "added": "2026-09-22"
     },
     {
       "id": "vlc",
@@ -19334,7 +19918,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-vlc"
+      "template_id": "linuxserver-vlc",
+      "added": "2026-09-22"
     },
     {
       "id": "vocechat",
@@ -19369,7 +19954,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-vocechat"
+      "template_id": "image-vocechat",
+      "added": "2026-09-22"
     },
     {
       "id": "vscode",
@@ -19401,7 +19987,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-vscode"
+      "template_id": "linuxserver-vscode",
+      "added": "2026-09-22"
     },
     {
       "id": "vscodium",
@@ -19433,7 +20020,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-vscodium"
+      "template_id": "linuxserver-vscodium",
+      "added": "2026-09-22"
     },
     {
       "id": "vscodium-web",
@@ -19465,7 +20053,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-vscodium-web"
+      "template_id": "linuxserver-vscodium-web",
+      "added": "2026-09-22"
     },
     {
       "id": "wakapi",
@@ -19498,7 +20087,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-wakapi"
+      "template_id": "image-wakapi",
+      "added": "2026-10-26"
     },
     {
       "id": "wallabag",
@@ -19535,7 +20125,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-wallabag",
-      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/wallabag-light.webp"
+      "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/wallabag-light.webp",
+      "added": "2026-09-22"
     },
     {
       "id": "wallos",
@@ -19566,7 +20157,8 @@
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-wallos"
+      "template_id": "image-wallos",
+      "added": "2026-10-25"
     },
     {
       "id": "watcharr",
@@ -19598,7 +20190,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-watcharr"
+      "template_id": "image-watcharr",
+      "added": "2026-10-27"
     },
     {
       "id": "wbo",
@@ -19631,7 +20224,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-wbo"
+      "template_id": "image-wbo",
+      "added": "2026-10-26"
     },
     {
       "id": "wealthfolio",
@@ -19663,7 +20257,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-wealthfolio"
+      "template_id": "image-wealthfolio",
+      "added": "2026-12-04"
     },
     {
       "id": "web-check",
@@ -19695,7 +20290,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-web-check"
+      "template_id": "image-web-check",
+      "added": "2026-10-26"
     },
     {
       "id": "webcord",
@@ -19727,7 +20323,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-webcord"
+      "template_id": "linuxserver-webcord",
+      "added": "2026-09-22"
     },
     {
       "id": "webdav",
@@ -19763,7 +20360,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-webdav"
+      "template_id": "image-webdav",
+      "added": "2026-09-22"
     },
     {
       "id": "webgoat",
@@ -19794,7 +20392,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "webgrabplus",
@@ -19826,7 +20425,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-webgrabplus"
+      "template_id": "linuxserver-webgrabplus",
+      "added": "2026-09-22"
     },
     {
       "id": "webstation",
@@ -19857,7 +20457,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-webstation"
+      "template_id": "linuxserver-webstation",
+      "added": "2026-09-22"
     },
     {
       "id": "webtop",
@@ -19889,7 +20490,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-webtop"
+      "template_id": "linuxserver-webtop",
+      "added": "2026-09-22"
     },
     {
       "id": "weixin",
@@ -19921,7 +20523,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-weixin"
+      "template_id": "linuxserver-weixin",
+      "added": "2026-09-22"
     },
     {
       "id": "weknora",
@@ -19966,7 +20569,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-weknora"
+      "template_id": "image-weknora",
+      "added": "2026-09-22"
     },
     {
       "id": "wg-easy",
@@ -20002,7 +20606,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-wg-easy"
+      "template_id": "image-wg-easy",
+      "added": "2026-09-22"
     },
     {
       "id": "whoogle",
@@ -20035,7 +20640,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-whoogle"
+      "template_id": "image-whoogle",
+      "added": "2026-10-26"
     },
     {
       "id": "wikijs",
@@ -20067,7 +20673,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-wikijs"
+      "template_id": "linuxserver-wikijs",
+      "added": "2026-09-22"
     },
     {
       "id": "windows",
@@ -20099,7 +20706,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-08"
     },
     {
       "id": "windows-arm",
@@ -20131,7 +20739,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-08"
     },
     {
       "id": "winegui",
@@ -20162,7 +20771,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-winegui"
+      "template_id": "linuxserver-winegui",
+      "added": "2026-09-22"
     },
     {
       "id": "wireguard",
@@ -20194,7 +20804,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-wireguard"
+      "template_id": "linuxserver-wireguard",
+      "added": "2026-09-22"
     },
     {
       "id": "wireshark",
@@ -20226,7 +20837,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-wireshark"
+      "template_id": "linuxserver-wireshark",
+      "added": "2026-09-22"
     },
     {
       "id": "wizarr",
@@ -20259,7 +20871,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-07"
     },
     {
       "id": "wps-office",
@@ -20290,7 +20903,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-wps-office"
+      "template_id": "linuxserver-wps-office",
+      "added": "2026-09-22"
     },
     {
       "id": "xbackbone",
@@ -20322,7 +20936,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-xbackbone"
+      "template_id": "linuxserver-xbackbone",
+      "added": "2026-09-22"
     },
     {
       "id": "xemu",
@@ -20354,7 +20969,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-xemu"
+      "template_id": "linuxserver-xemu",
+      "added": "2026-09-22"
     },
     {
       "id": "yaade",
@@ -20386,7 +21002,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-yaade"
+      "template_id": "image-yaade",
+      "added": "2026-10-26"
     },
     {
       "id": "yaak",
@@ -20417,7 +21034,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-yaak"
+      "template_id": "linuxserver-yaak",
+      "added": "2026-09-22"
     },
     {
       "id": "your_spotify",
@@ -20449,7 +21067,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "linuxserver-your-spotify"
+      "template_id": "linuxserver-your-spotify",
+      "added": "2026-09-22"
     },
     {
       "id": "yourls",
@@ -20482,7 +21101,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-07"
     },
     {
       "id": "zabbix",
@@ -20515,7 +21135,8 @@
       "requires_security_confirmation": false,
       "multi_container": true,
       "automatic_install_candidate": true,
-      "untranslated_blockers": []
+      "untranslated_blockers": [],
+      "added": "2026-11-20"
     },
     {
       "id": "zen",
@@ -20547,7 +21168,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-zen"
+      "template_id": "linuxserver-zen",
+      "added": "2026-09-22"
     },
     {
       "id": "zigbee2mqtt",
@@ -20580,7 +21202,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "multi_container": false,
-      "template_id": "image-zigbee2mqtt"
+      "template_id": "image-zigbee2mqtt",
+      "added": "2026-10-27"
     },
     {
       "id": "zipkin",
@@ -20611,7 +21234,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-10-26"
     },
     {
       "id": "znc",
@@ -20643,7 +21267,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-znc"
+      "template_id": "linuxserver-znc",
+      "added": "2026-09-22"
     },
     {
       "id": "zoraxy",
@@ -20676,7 +21301,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
-      "template_id": "image-zoraxy"
+      "template_id": "image-zoraxy",
+      "added": "2026-10-26"
     },
     {
       "id": "zotero",
@@ -20707,7 +21333,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "linuxserver-zotero"
+      "template_id": "linuxserver-zotero",
+      "added": "2026-09-22"
     },
     {
       "id": "ztnet",
@@ -20747,7 +21374,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": true,
-      "template_id": "image-ztnet"
+      "template_id": "image-ztnet",
+      "added": "2026-09-22"
     },
     {
       "id": "authelia",
@@ -20779,7 +21407,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-authelia"
+      "template_id": "image-authelia",
+      "added": "2026-11-03"
     },
     {
       "id": "airdcpp-webclient",
@@ -20810,7 +21439,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "kitchenowl",
@@ -20843,7 +21473,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-03"
     },
     {
       "id": "krusader",
@@ -20876,7 +21507,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-03"
     },
     {
       "id": "spoolman",
@@ -20914,7 +21546,8 @@
       "default_branch": "master",
       "source_path": "OCI recipe from upstream installation guide",
       "source_revision": "ff8efd517b76a4b2783f29c89e9b9fbcd8cd167b",
-      "pushed_at": "2026-10-31T09:39:19Z"
+      "pushed_at": "2026-10-31T09:39:19Z",
+      "added": "2026-11-03"
     },
     {
       "id": "unbound",
@@ -20947,7 +21580,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-03"
     },
     {
       "id": "zwave-js-ui",
@@ -20979,7 +21613,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-03"
     },
     {
       "id": "cadcraft",
@@ -21011,7 +21646,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "deckcraft",
@@ -21043,7 +21679,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "designcraft",
@@ -21075,7 +21712,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "effectcraft",
@@ -21107,7 +21745,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "figcraft",
@@ -21139,7 +21778,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "filmcraft",
@@ -21171,7 +21811,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "gridcraft",
@@ -21203,7 +21844,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "lightcraft",
@@ -21235,7 +21877,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "pdfcraft",
@@ -21267,7 +21910,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "photocraft",
@@ -21299,7 +21943,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "soundcraft",
@@ -21331,7 +21976,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "vectorcraft",
@@ -21363,7 +22009,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "wordcraft",
@@ -21395,7 +22042,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "nextcloud-mariadb",
@@ -21427,7 +22075,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-11-03"
     },
     {
       "id": "baserow",
@@ -21460,7 +22109,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": true
+      "multi_container": true,
+      "added": "2026-11-07"
     },
     {
       "id": "omada-controller",
@@ -21492,7 +22142,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-23"
     },
     {
       "id": "nutify",
@@ -21523,7 +22174,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-24"
     },
     {
       "id": "idrac-fan",
@@ -21555,7 +22207,8 @@
       "requires_relaxed_confinement": false,
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "multi_container": false
+      "multi_container": false,
+      "added": "2026-11-24"
     }
   ],
   "discovery": {

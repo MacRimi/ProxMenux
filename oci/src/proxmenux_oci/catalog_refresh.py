@@ -702,9 +702,10 @@ class CatalogRefresh:
         return sorted(self.recipes.keys() - self.baseline.keys())
 
     def label(self):
+        """The menu entry that leads to the new applications and the refresh."""
         added = len(self.new_ids())
         return (translate("New applications ({count})").format(count=added) if added
-                else translate("Refresh catalog"))
+                else translate("New applications"))
 
     def wait(self):
         if self.process is not None and not self._finished:

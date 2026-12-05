@@ -87,13 +87,13 @@
               ],
               [
                 "Categorias de apps",
-                "<strong>Todos os apps</strong> e um bloco por categoria, a partir da que tem mais aplicativos."
+                "<strong>Novos nos últimos 30 dias</strong>, <strong>Todos os apps</strong> e um bloco por categoria, a partir da que tem mais aplicativos."
               ]
             ]
           }
         },
         {
-          "p": "Um bloco abre sua seção ou categoria: uma lista de cartões com um botão <strong>Catálogo</strong> para voltar e o número de itens. Uma seção do menu mantém a ordem do menu e lista à parte, em <strong>Scripts externos</strong>, os scripts de outros projetos que o menu executa. Uma categoria é ordenada por nome."
+          "p": "Um bloco abre sua seção ou categoria: uma lista de cartões com um botão <strong>Catálogo</strong> para voltar e o número de itens. Uma seção do menu mantém a ordem do menu e lista à parte, em <strong>Scripts externos</strong>, os scripts de outros projetos que o menu executa. Uma categoria é ordenada por nome. <strong>Novos nos últimos 30 dias</strong> lista os aplicativos OCI novos neste host, do mais recente ao mais antigo, sob o dia em que cada um se tornou novo: o dia em que entrou no catálogo ou, se for posterior, o dia em que este host o recebeu."
         },
         {
           "figure": {

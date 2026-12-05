@@ -87,13 +87,13 @@
               ],
               [
                 "App-Kategorien",
-                "<strong>Alle Apps</strong> und eine Kachel pro Kategorie, beginnend mit der Kategorie mit den meisten Anwendungen."
+                "<strong>Neu in den letzten 30 Tagen</strong>, <strong>Alle Apps</strong> und eine Kachel pro Kategorie, beginnend mit der Kategorie mit den meisten Anwendungen."
               ]
             ]
           }
         },
         {
-          "p": "Eine Kachel öffnet ihren Abschnitt oder ihre Kategorie: eine Liste von Karten mit einer Schaltfläche <strong>Katalog</strong> zum Zurückgehen und der Anzahl der Einträge. Ein Abschnitt des Menüs behält die Reihenfolge des Menüs bei und listet unter <strong>Externe Skripte</strong> getrennt die Skripte anderer Projekte auf, die das Menü ausführt. Eine Kategorie ist nach Namen sortiert."
+          "p": "Eine Kachel öffnet ihren Abschnitt oder ihre Kategorie: eine Liste von Karten mit einer Schaltfläche <strong>Katalog</strong> zum Zurückgehen und der Anzahl der Einträge. Ein Abschnitt des Menüs behält die Reihenfolge des Menüs bei und listet unter <strong>Externe Skripte</strong> getrennt die Skripte anderer Projekte auf, die das Menü ausführt. Eine Kategorie ist nach Namen sortiert. <strong>Neu in den letzten 30 Tagen</strong> listet die OCI-Anwendungen, die auf diesem Host neu sind, die neuesten zuerst, unter dem Tag, an dem jede neu wurde: dem Tag, an dem sie in den Katalog kam, oder, falls später, dem Tag, an dem dieser Host sie erhielt."
         },
         {
           "figure": {

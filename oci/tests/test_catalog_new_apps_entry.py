@@ -16,22 +16,53 @@ APPS = [{'id': 'alpha', 'title': 'Alpha', 'architectures': ['amd64']},
 
 
 class NewApplicationsListTests(unittest.TestCase):
-    def test_opening_the_list_acknowledges_the_new_apps_and_offers_them(self):
+    def refresh(self, unseen):
         refresh = Mock()
+        refresh.new_ids.return_value = unseen
+        return refresh
+
+    def test_opening_the_list_acknowledges_the_new_apps_and_offers_them(self):
+        refresh = self.refresh(['alpha', 'beta'])
         ui = Mock()
         ui.choose.side_effect = ['1', None]
-        with patch.object(cli, '_app_detail') as detail:
+        with patch.object(cli, '_app_detail') as detail, \
+                patch('proxmenux_oci.catalog_news.recent', return_value=[]):
             self.assertFalse(cli._new_applications(Mock(), ui, APPS, refresh))
         refresh.mark_seen.assert_called_once_with()
         detail.assert_called_once()
         options = ui.choose.call_args_list[0].args[1]
-        self.assertEqual(options[0], ('refresh', 'Refresh catalog'))
+        self.assertEqual((options[0][0], options[0][1].rstrip()), ('recent', 'Added in the last 30 days (0)'))
+        self.assertEqual((options[1][0], options[1][1].rstrip()), ('refresh', 'Refresh catalog'))
         self.assertIn('New applications (2)', ui.choose.call_args_list[0].kwargs['title'])
 
     def test_its_refresh_line_asks_for_a_refresh(self):
         ui = Mock()
         ui.choose.return_value = 'refresh'
-        self.assertTrue(cli._new_applications(Mock(), ui, APPS, Mock()))
+        with patch('proxmenux_oci.catalog_news.recent', return_value=[]):
+            self.assertTrue(cli._new_applications(Mock(), ui, APPS, self.refresh([])))
+
+    def test_without_new_ones_it_still_offers_the_last_days_and_the_refresh(self):
+        refresh = self.refresh([])
+        ui = Mock()
+        ui.choose.side_effect = ['recent', None]
+        with patch('proxmenux_oci.catalog_news.recent', return_value=[]):
+            self.assertFalse(cli._new_applications(Mock(), ui, APPS, refresh))
+        refresh.mark_seen.assert_not_called()
+        self.assertEqual([option[0] for option in ui.choose.call_args_list[0].args[1]], ['recent', 'refresh'])
+        ui.message.assert_called_once_with('No applications were added in the last 30 days.')
+
+    def test_the_last_days_are_listed_newest_first_under_their_day(self):
+        ui = Mock()
+        ui.choose.side_effect = ['recent', None, None]
+        pairs = [(APPS[1], '2026-12-05'), (APPS[0], '2026-12-01')]
+        with patch('proxmenux_oci.catalog_news.recent', return_value=pairs):
+            cli._new_applications(Mock(), ui, APPS, self.refresh([]))
+        listed = ui.choose.call_args_list[1].args[1]
+        self.assertEqual([tag for tag, _ in listed], ['', '1', '', '', '2'])
+        self.assertIn('2026-12-05', listed[0][1])
+        self.assertIn('Beta', listed[1][1])
+        self.assertIn('2026-12-01', listed[3][1])
+        self.assertIn('(2)', ui.choose.call_args_list[1].kwargs['title'])
 
 
 class ManualRefreshTests(unittest.TestCase):
@@ -51,14 +82,16 @@ class ManualRefreshTests(unittest.TestCase):
         checker_context.__enter__ = Mock(return_value=checker)
         checker_context.__exit__ = Mock(return_value=False)
         ui = Mock(live_refresh=True)
-        ui.choose.side_effect = ['refresh', None]
+        # The entry opens its list; its refresh line starts the refresh.
+        ui.choose.side_effect = ['refresh', 'refresh', None]
         catalog = Mock()
         catalog.index_path.exists.return_value = True
         catalog.load_index.return_value = {'applications': []}
         with patch('proxmenux_oci.catalog_refresh.menu_catalog', return_value=({'applications': []}, {})), \
                 patch('proxmenux_oci.catalog_refresh.CatalogRefresh', return_value=context), \
                 patch('proxmenux_oci.updates.UpdateCheck', return_value=checker_context), \
-                patch.object(cli, 'interactive_ui', return_value=ui):
+                patch.object(cli, 'interactive_ui', return_value=ui), \
+                patch('proxmenux_oci.catalog_news.recent', return_value=[]):
             self.assertEqual(cli.interactive(catalog), 0)
         status.start.assert_called_once_with(force=True)
         status.wait.assert_called_once_with()
