@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-104 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 41 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+105 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 42 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -54,6 +54,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Restreamer | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `9bced1da8a42` | PVE 9.2/amd64/ZFS: default/advanced; browser/API login; config/media persistence, restart, Modify; 2.11.0 to 2.12.0 update (served JS changed), no-op/rollback; managed backup/restore to new VMID/Manage; Remove. ARM64 manifest only; GPU/publishing untested. | — |
 | Roundcube | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `47f63977a1a1` | PVE amd64/ZFS; default setup asked for IMAP/SMTP ports and applied SSL 993/465. Real 1.7.5 to 1.7.6 update retained the generated DES key and endpoints. Earlier browser mail login/read/send, SQLite and restore verified with the disposable mail fixture. | — |
 | Seafile CE | [@jcastro](https://github.com/jcastro) | 2026-11-20 | `fe1f111e93f8` | PVE 9.2 amd64/ZFS: default/advanced; active Go file server, browser/API and byte-exact transfers; managed/host storage, restart/Modify; 13.0.29 to 13.0.30 and no-op; backup/restore of all three CTs into Manage; cleanup and PBS check. Host bind stored separately. | — |
+| SearXNG | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `aec94a68` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · searxng/searxng:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/775) |
 | Semaphore UI | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `426816c986cc` | PVE 9.2 amd64/ZFS; default and advanced; managed/host persistence; browser login; restart/Modify; 2.19.16 to 2.19.17; rollback; backup/restore/Manage; removal and PBS cleanup. | — |
 | Shlink | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `248d38c8d7fd` | PVE 9.2.32 amd64/ZFS; default/advanced, private PostgreSQL 18, generated key and real link/redirect. Reboot, cold two-CT restore/Manage, writable restored DB, CPU/RAM Modify and stock same-digest Update passed. Remove/disks/PBS checked. | — |
 | Snipe-IT | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `2917d721b97e` | PVE 9.2 amd64/ZFS; default/advanced; browser login and inventory; managed/host uploads; restart/Modify; native 8.8.2 to 8.8.3; rollback; full-group backup/restore/Manage; removal/PBS cleanup. | — |

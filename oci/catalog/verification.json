@@ -405,6 +405,15 @@
         "scenario": "PVE 9.2 amd64/ZFS: default/advanced; active Go file server, browser/API and byte-exact transfers; managed/host storage, restart/Modify; 13.0.29 to 13.0.30 and no-op; backup/restore of all three CTs into Manage; cleanup and PBS check. Host bind stored separately."
       }
     },
+    "searxng": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-06",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/775",
+        "digest": "aec94a68",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · searxng/searxng:latest"
+      }
+    },
     "semaphore-ui": {
       "community_tested": {
         "by": "jcastro",
