@@ -1008,6 +1008,21 @@ def check_runtime(template):
         raise ValueError(translate('Invalid declarative working directory'))
 
 
+def required_paths_kept(record, candidate):
+    """A path the recipe keeps persistent and the container has mounted stays
+    mounted, and one a newer recipe adds is mounted. A path the installation
+    never mounted is not taken away: the Arr suite mounts one shared /data in
+    place of the media paths of Jellyfin, Plex or Emby."""
+    def required(template):
+        return {v['container_path'] for v in template['container_contract'].get('volumes', []) if v.get('required', True)}
+
+    before = {m['container_path'] for m in record['deployment'].get('mounts', [])}
+    after = {m['container_path'] for m in candidate['deployment'].get('mounts', [])}
+    old, new = required(record['template']), required(candidate['template'])
+    if ((old | new) & before) - after or (new - old) - after:
+        raise ValueError(translate('Required persistent paths cannot be removed'))
+
+
 def preflight(record, candidate, config, coordinated=None, in_place=False, baseline=True):
     check_runtime(candidate.get('template'))
     deployment = record['deployment']
@@ -1142,10 +1157,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     for target in new.keys() - old.keys():
         if any(target == p or target.startswith(p + '/') or p.startswith(target + '/') for p in protected):
             raise ValueError(translate('The additional path hides a system directory'))
-    for template, plan in ((record['template'], deployment), (candidate['template'], desired)):
-        required = {v['container_path'] for v in template['container_contract'].get('volumes', []) if v.get('required', True)}
-        if not required <= {m['container_path'] for m in plan.get('mounts', [])}:
-            raise ValueError(translate('Required persistent paths cannot be removed'))
+    required_paths_kept(record, candidate)
     carried_rootfs_paths(record, desired, coordinated)
     check = effective_healthcheck(candidate['template'])
     if not check and not coordinated:
