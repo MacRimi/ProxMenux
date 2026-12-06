@@ -33,6 +33,7 @@ import {
   RefreshCw,
   Shield,
   ArrowUpCircle,
+  PackageOpen,
   X,
   Clock,
   BellOff,
@@ -41,6 +42,7 @@ import {
   HelpCircle,
 } from "lucide-react"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { AvailableUpdatesModal } from "./available-updates-modal"
 import { HostUpdateJobs, type HostUpdateJob } from "./host-update-jobs"
 import { HostUpdateResult } from "./host-update-result"
 import { RestartAfterUpdate, ProxMenuxVersionCard } from "./host-update-status"
@@ -135,6 +137,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
   const [dismissingKey, setDismissingKey] = useState<string | null>(null)
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set())
   const [showUpdateTerminal, setShowUpdateTerminal] = useState(false)
+  const [showUpdatesList, setShowUpdatesList] = useState(false)
   const [hostJob, setHostJob] = useState<{ runId: string; resume: boolean; kind: "host" } | null>(null)
   const [hostJobs, setHostJobs] = useState<HostUpdateJob[]>([])
   const [resultJobId, setResultJobId] = useState<string | null>(null)
@@ -952,12 +955,18 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                             terminal that would only report "System is
                             already up to date". */}
                         {key === "updates" && Number(categoryData?.count ?? 0) > 0 && (
-                          <p className="px-2 sm:px-3 mt-2 text-[10px] sm:text-xs text-muted-foreground">
-                            {t("healthStatus.packagePlanNote")}
-                          </p>
-                        )}
-                        {key === "updates" && Number(categoryData?.count ?? 0) > 0 && capabilities.update && (
-                          <div className="flex justify-end px-2 sm:px-3 pt-3 pb-1">
+                          <div className="flex flex-wrap justify-end gap-2 px-2 sm:px-3 pt-3 pb-1">
+                            {/* The packages of the plan, the same list the overview opens. */}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setShowUpdatesList(true)}
+                              className="h-10 sm:h-[34px]"
+                            >
+                              <PackageOpen className="h-4 w-4 mr-1.5" />
+                              {t("overview.updates.viewList")}
+                            </Button>
+                            {capabilities.update && (
                             <Button
                               size="sm"
                               disabled={hostJobs.some(job => job.state !== "complete")}
@@ -972,6 +981,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                               <ArrowUpCircle className="h-4 w-4 mr-1.5" />
                               {t("healthStatus.updateSystem")}
                             </Button>
+                            )}
                           </div>
                         )}
                         {key === "updates" && <ProxMenuxVersionCard getApiUrl={getApiUrl} />}
@@ -1086,6 +1096,8 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
         )}
       </DialogContent>
       <HostUpdateResult jobId={resultJobId} getApiUrl={getApiUrl} onClose={() => setResultJobId(null)} />
+      <AvailableUpdatesModal open={showUpdatesList} onOpenChange={setShowUpdatesList} />
+
       <ScriptTerminalModal
         key={hostJob?.runId || "host-update"}
         open={showUpdateTerminal}

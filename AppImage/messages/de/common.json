@@ -260,7 +260,7 @@
     "packages": "Pakete",
     "updates": {
       "title": "Verfügbare Updates",
-      "description": "Pakete dieses Hosts, für die eine neuere Version verfügbar ist. Hier wird nichts installiert.",
+      "description": "Liste der Pakete mit ausstehenden Updates.",
       "filterPlaceholder": "Pakete filtern",
       "package": "Paket",
       "installed": "Installiert",
@@ -268,7 +268,9 @@
       "security": "Sicherheit",
       "none": "Es stehen keine Paket-Updates aus.",
       "noMatches": "Kein Paket entspricht dem Filter.",
-      "loadFailed": "Die verfügbaren Updates konnten nicht gelesen werden."
+      "loadFailed": "Die verfügbaren Updates konnten nicht gelesen werden.",
+      "new": "Neu",
+      "viewList": "Pakete anzeigen"
     },
     "systemOverview": "Systemübersicht",
     "loadAverage1m": "Durchschnittliche Belastung (1 m):",
@@ -5999,7 +6001,6 @@
       "rebootProxmenux": "ProxMenux-Änderungen werden nach dem nächsten Neustart wirksam: {changes}."
     },
     "updateSystem": "System aktualisieren",
-    "packagePlanNote": "Der Plan umfasst auch neue Pakete, etwa einen neuen Kernel. Die Übersicht zählt nur Aktualisierungen bestehender Pakete.",
     "snapshotUnavailable": "Es sind noch keine neuen Gesundheitsergebnisse verfügbar.",
     "lastKnownResults": "Zeigt die letzten verfügbaren Ergebnisse mit ihrer ursprünglichen Prüfzeit an."
   },

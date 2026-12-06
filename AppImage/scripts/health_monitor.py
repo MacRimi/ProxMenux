@@ -4773,11 +4773,10 @@ class HealthMonitor:
             # — without dist-upgrade these updates never appeared in the
             # `Inst` list at all, so the Kernel/PVE sub-check stayed
             # green even when the running kernel had a patch waiting.
+            # The same plan the overview counts: one source for both.
             try:
-                result = subprocess.run(
-                    ['apt-get', 'dist-upgrade', '--dry-run'],
-                    capture_output=True, text=True, timeout=30
-                )
+                import apt_plan
+                result = apt_plan.dry_run()
             except subprocess.TimeoutExpired:
                 print("[HealthMonitor] apt-get upgrade --dry-run timed out")
                 return with_reboot_status({

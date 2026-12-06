@@ -414,7 +414,7 @@
     "packages": "balíkov",
     "updates": {
       "title": "Dostupné aktualizácie",
-      "description": "Balíky tohto hostiteľa, pre ktoré je dostupná novšia verzia. Odtiaľto sa nič neinštaluje.",
+      "description": "Zoznam balíkov čakajúcich na aktualizáciu.",
       "filterPlaceholder": "Filtrovať balíky",
       "package": "Balík",
       "installed": "Nainštalovaná",
@@ -422,7 +422,9 @@
       "security": "Bezpečnosť",
       "none": "Žiadne aktualizácie balíkov nečakajú.",
       "noMatches": "Filtru nezodpovedá žiadny balík.",
-      "loadFailed": "Dostupné aktualizácie sa nepodarilo načítať."
+      "loadFailed": "Dostupné aktualizácie sa nepodarilo načítať.",
+      "new": "Nový",
+      "viewList": "Zobraziť balíky"
     },
     "systemOverview": "Stav systému",
     "loadAverage1m": "Priemerná záťaž (1 min):",
@@ -6127,7 +6129,6 @@
     "noIssues": "Neboli zistené žiadne problémy",
     "updateNow": "Aktualizovať teraz",
     "updateSystem": "Aktualizovať systém",
-    "packagePlanNote": "Plán zahŕňa aj nové balíky, napríklad nové jadro. Prehľad počíta iba aktualizácie existujúcich balíkov.",
     "snapshotUnavailable": "Nový výsledok kontroly zatiaľ nie je k dispozícii.",
     "lastKnownResults": "Zobrazené sú posledné dostupné údaje s pôvodným časom kontroly.",
     "dismissedItems": "Skryté upozornenia ({count})",

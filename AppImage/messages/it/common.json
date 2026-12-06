@@ -260,7 +260,7 @@
     "packages": "pacchetti",
     "updates": {
       "title": "Aggiornamenti disponibili",
-      "description": "Pacchetti di questo host con una versione più recente disponibile. Da qui non viene installato nulla.",
+      "description": "Elenco dei pacchetti in attesa di aggiornamento.",
       "filterPlaceholder": "Filtra pacchetti",
       "package": "Pacchetto",
       "installed": "Installata",
@@ -268,7 +268,9 @@
       "security": "Sicurezza",
       "none": "Nessun aggiornamento dei pacchetti in sospeso.",
       "noMatches": "Nessun pacchetto corrisponde al filtro.",
-      "loadFailed": "Impossibile leggere gli aggiornamenti disponibili."
+      "loadFailed": "Impossibile leggere gli aggiornamenti disponibili.",
+      "new": "Nuovo",
+      "viewList": "Vedi pacchetti"
     },
     "systemOverview": "Panoramica sistema",
     "loadAverage1m": "Carico medio (1 min):",
@@ -5999,7 +6001,6 @@
       "rebootProxmenux": "Le modifiche di ProxMenux diventano effettive dopo il prossimo riavvio: {changes}."
     },
     "updateSystem": "Aggiorna sistema",
-    "packagePlanNote": "Il piano include anche nuovi pacchetti, come un nuovo kernel. La panoramica conta solo gli aggiornamenti ai pacchetti esistenti.",
     "snapshotUnavailable": "I nuovi risultati dei controlli di integrità non sono ancora disponibili.",
     "lastKnownResults": "Sono mostrati gli ultimi risultati disponibili con l’ora originale del controllo."
   },

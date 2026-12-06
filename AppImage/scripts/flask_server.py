@@ -1744,8 +1744,6 @@ _system_info_cache = {
     'proxmox_version_stamp': 0.0,
     'available_updates': 0,
     'available_updates_list': [],
-    'available_updates_time': 0,
-    'available_updates_stamp': 0.0,
 }
 _SYSTEM_INFO_CACHE_TTL = 21600  # 6 hours - update notifications are sent once per 24h
 _AVAILABLE_UPDATES_MIN_INTERVAL = 30  # seconds between apt recounts when apt state moves
@@ -3636,56 +3634,15 @@ def _apt_state_stamp():
 
 
 def get_available_updates():
-    """Get the number of available package updates. Cached for 6 hours,
-    or until apt's own state moves — an upgrade that finishes two minutes
-    after the count was taken must not leave the overview showing what
-    was pending before it ran."""
-    global _system_info_cache
-
-    now = time.time()
-    stamp = _apt_state_stamp()
-    age = now - _system_info_cache['available_updates_time']
-    if _system_info_cache['available_updates_time'] > 0:
-        # dpkg rewrites its status file once per package, so during an
-        # upgrade the stamp moves with every one of them. The floor keeps
-        # that from turning each overview poll into an apt call.
-        if age < _AVAILABLE_UPDATES_MIN_INTERVAL:
-            return _system_info_cache['available_updates']
-        if stamp == _system_info_cache['available_updates_stamp'] and age < _SYSTEM_INFO_CACHE_TTL:
-            return _system_info_cache['available_updates']
-
-    available_updates = 0
-    packages = []
-    try:
-        result = subprocess.run(['apt', 'list', '--upgradable'], capture_output=True, text=True, timeout=10)
-        if result.returncode == 0:
-            packages = parse_upgradable(result.stdout)
-            available_updates = len(packages)
-    except FileNotFoundError:
-        pass
-    except Exception as e:
-        pass
-
-    _system_info_cache['available_updates'] = available_updates
+    """How many packages the update of the host would upgrade or install.
+    The plan and its cache are apt_plan's, shared with the health monitor,
+    so both count the same packages; it is taken again when apt's state
+    moves."""
+    import apt_plan
+    packages = apt_plan.packages()
+    _system_info_cache['available_updates'] = len(packages)
     _system_info_cache['available_updates_list'] = packages
-    _system_info_cache['available_updates_time'] = now
-    _system_info_cache['available_updates_stamp'] = stamp
-    return available_updates
-
-_UPGRADABLE = re.compile(r'^([^/\s]+)/(\S+)\s+(\S+)\s+(\S+)(?:\s+\[upgradable from: ([^\]]+)\])?')
-
-
-def parse_upgradable(output):
-    """The packages `apt list --upgradable` lists: name, the version
-    installed, the new one and where it comes from."""
-    packages = []
-    for line in output.splitlines():
-        match = _UPGRADABLE.match(line.strip())
-        if match:
-            name, origin, version, _arch, installed = match.groups()
-            packages.append({'name': name, 'installed': installed or '', 'version': version, 'origin': origin})
-    return sorted(packages, key=lambda item: item['name'])
-
+    return len(packages)
 
 # Parse intel_gpu_top process output without -J.
 def get_intel_gpu_processes_from_text():

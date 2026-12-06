@@ -701,7 +701,7 @@
     "packages": "packages",
     "updates": {
       "title": "Available updates",
-      "description": "Packages of this host with a newer version available. Nothing is installed from here.",
+      "description": "List of packages pending update.",
       "filterPlaceholder": "Filter packages",
       "package": "Package",
       "installed": "Installed",
@@ -709,7 +709,9 @@
       "security": "Security",
       "none": "No package updates are pending.",
       "noMatches": "No package matches the filter.",
-      "loadFailed": "Could not read the available updates."
+      "loadFailed": "Could not read the available updates.",
+      "new": "New",
+      "viewList": "View packages"
     },
     "systemOverview": "System Overview",
     "loadAverage1m": "Load Average (1m):",
@@ -6413,7 +6415,6 @@
     "noIssues": "No issues detected",
     "updateNow": "Update now",
     "updateSystem": "Update system",
-    "packagePlanNote": "The plan also includes new packages, such as a new kernel. The overview counts updates to existing packages only.",
     "snapshotUnavailable": "New health results are not available yet.",
     "lastKnownResults": "Showing the last available results with their original check time.",
     "dismissedItems": "Dismissed items ({count})",

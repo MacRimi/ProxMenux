@@ -260,7 +260,7 @@
     "packages": "paket",
     "updates": {
       "title": "Tillgängliga uppdateringar",
-      "description": "Paket på den här värden som har en nyare version tillgänglig. Inget installeras härifrån.",
+      "description": "Lista över paket som väntar på uppdatering.",
       "filterPlaceholder": "Filtrera paket",
       "package": "Paket",
       "installed": "Installerad",
@@ -268,7 +268,9 @@
       "security": "Säkerhet",
       "none": "Inga paketuppdateringar väntar.",
       "noMatches": "Inget paket matchar filtret.",
-      "loadFailed": "Det gick inte att läsa de tillgängliga uppdateringarna."
+      "loadFailed": "Det gick inte att läsa de tillgängliga uppdateringarna.",
+      "new": "Nytt",
+      "viewList": "Visa paket"
     },
     "systemOverview": "Systemöversikt",
     "loadAverage1m": "Belastningsmedelvärde (1m):",
@@ -5999,7 +6001,6 @@
       "rebootProxmenux": "ProxMenux-ändringar träder i kraft efter nästa omstart: {changes}."
     },
     "updateSystem": "Uppdatera systemet",
-    "packagePlanNote": "Planen innehåller också nya paket, till exempel en ny kärna. Översikten räknar endast uppdateringar av befintliga paket.",
     "snapshotUnavailable": "Nya hälsoresultat är inte tillgängliga ännu.",
     "lastKnownResults": "Visar de senaste tillgängliga resultaten med deras ursprungliga kontrolltid."
   },

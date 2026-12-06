@@ -260,7 +260,7 @@
     "packages": "paquets",
     "updates": {
       "title": "Mises à jour disponibles",
-      "description": "Paquets de cet hôte pour lesquels une version plus récente est disponible. Rien n'est installé depuis ici.",
+      "description": "Liste des paquets en attente de mise à jour.",
       "filterPlaceholder": "Filtrer les paquets",
       "package": "Paquet",
       "installed": "Installée",
@@ -268,7 +268,9 @@
       "security": "Sécurité",
       "none": "Aucune mise à jour de paquet en attente.",
       "noMatches": "Aucun paquet ne correspond au filtre.",
-      "loadFailed": "Impossible de lire les mises à jour disponibles."
+      "loadFailed": "Impossible de lire les mises à jour disponibles.",
+      "new": "Nouveau",
+      "viewList": "Voir les paquets"
     },
     "systemOverview": "Aperçu du système",
     "loadAverage1m": "Charge moyenne (1 min) :",
@@ -5999,7 +6001,6 @@
       "rebootProxmenux": "Les modifications ProxMenux prennent effet après le prochain redémarrage : {changes}."
     },
     "updateSystem": "Mettre à jour le système",
-    "packagePlanNote": "Le plan inclut également de nouveaux paquets, comme un nouveau noyau. L'aperçu ne compte que les mises à jour des paquets existants.",
     "snapshotUnavailable": "Les nouveaux résultats d'état ne sont pas encore disponibles.",
     "lastKnownResults": "Affichage des derniers résultats disponibles avec leur heure de vérification d'origine."
   },

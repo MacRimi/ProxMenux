@@ -26,8 +26,8 @@ interface AvailableUpdatesModalProps {
   onOpenChange: (open: boolean) => void
 }
 
-// The host packages behind the count of the overview. It only shows them:
-// updating stays in the Proxmox update of the ProxMenux menu.
+// The packages the update of the host would upgrade or install, the same
+// plan the overview and the health monitor count. It only shows them.
 export function AvailableUpdatesModal({ open, onOpenChange }: AvailableUpdatesModalProps) {
   const t = useT()
   const [data, setData] = useState<UpdatesResponse | null>(null)
@@ -100,13 +100,19 @@ export function AvailableUpdatesModal({ open, onOpenChange }: AvailableUpdatesMo
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-mono truncate" title={p.name}>{p.name}</span>
-                    {p.origin.includes("security") ? (
+                    {/* A new package, such as a new kernel, that the update installs. */}
+                    {!p.installed ? (
+                      <Badge variant="outline" className="shrink-0 text-[10px] px-1.5 py-0 bg-blue-500/10 text-blue-500 border-blue-500/20">
+                        {t("overview.updates.new")}
+                      </Badge>
+                    ) : null}
+                    {p.origin.toLowerCase().includes("security") ? (
                       <Badge variant="outline" className="shrink-0 text-[10px] px-1.5 py-0 bg-red-500/10 text-red-500 border-red-500/20">
                         {t("overview.updates.security")}
                       </Badge>
                     ) : null}
                   </div>
-                  <div className="hidden sm:block font-mono text-muted-foreground truncate" title={p.installed}>{p.installed}</div>
+                  <div className="hidden sm:block font-mono text-muted-foreground truncate" title={p.installed}>{p.installed || "—"}</div>
                   <div className="font-mono text-foreground truncate" title={p.version}>{p.version}</div>
                 </div>
               ))

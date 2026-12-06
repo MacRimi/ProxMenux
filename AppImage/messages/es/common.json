@@ -414,7 +414,7 @@
     "packages": "paquetes",
     "updates": {
       "title": "Actualizaciones disponibles",
-      "description": "Paquetes de este host con una versión más nueva disponible. Desde aquí no se instala nada.",
+      "description": "Lista de paquetes pendientes de actualizar.",
       "filterPlaceholder": "Filtrar paquetes",
       "package": "Paquete",
       "installed": "Instalada",
@@ -422,7 +422,9 @@
       "security": "Seguridad",
       "none": "No hay actualizaciones de paquetes pendientes.",
       "noMatches": "Ningún paquete coincide con el filtro.",
-      "loadFailed": "No se pudieron leer las actualizaciones disponibles."
+      "loadFailed": "No se pudieron leer las actualizaciones disponibles.",
+      "new": "Nuevo",
+      "viewList": "Ver paquetes"
     },
     "systemOverview": "Sistema",
     "loadAverage1m": "Carga Promedio (1m):",
@@ -6152,7 +6154,6 @@
       "rebootProxmenux": "Los cambios de ProxMenux se aplican tras el próximo reinicio: {changes}."
     },
     "updateSystem": "Actualizar el sistema",
-    "packagePlanNote": "El plan también incluye paquetes nuevos, como un kernel nuevo. El resumen solo cuenta las actualizaciones de los paquetes ya instalados.",
     "snapshotUnavailable": "Los nuevos resultados de salud aún no están disponibles.",
     "lastKnownResults": "muestra los últimos resultados disponibles con su hora de verificación original."
   },
