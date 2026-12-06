@@ -11308,7 +11308,8 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "multi_container": false,
-      "template_id": "image-mt3k-pptp-client"
+      "template_id": "image-mt3k-pptp-client",
+      "added": "2026-12-06"
     },
     {
       "id": "mullvad-browser",
