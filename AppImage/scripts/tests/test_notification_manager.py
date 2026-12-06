@@ -532,5 +532,24 @@ class TestNotificationSettingsCatalogKeys(unittest.TestCase):
                 self.assertIn('{id}', ui['topicDefaultWithId'])
 
 
+class TestChannelConfigured(_NotificationManagerTestBase):
+    """A channel is complete with what it needs to deliver; optional fields
+    left empty do not make the health audit report it incomplete (#770)."""
+
+    def configured(self, values):
+        self.manager._config = dict(values)
+        return {name: info['configured'] for name, info in self.manager.list_channels()['channels'].items()}
+
+    def test_telegram_without_a_topic_is_configured(self):
+        state = self.configured({'telegram.enabled': 'true', 'telegram.bot_token': '1:A', 'telegram.chat_id': '-100'})
+        self.assertTrue(state['telegram'])
+        self.assertFalse(self.configured({'telegram.bot_token': '1:A'})['telegram'])
+
+    def test_email_through_sendmail_without_login_is_configured(self):
+        state = self.configured({'email.from_address': 'pve@example.com', 'email.to_addresses': 'me@example.com'})
+        self.assertTrue(state['email'])
+        self.assertFalse(self.configured({'email.host': 'smtp.example.com'})['email'])
+
+
 if __name__ == '__main__':
     unittest.main()

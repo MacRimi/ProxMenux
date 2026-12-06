@@ -2181,6 +2181,8 @@ CHANNEL_TYPES = {
     'telegram': {
         'name': 'Telegram',
         'config_keys': ['bot_token', 'chat_id', 'topic_id'],
+        # The topic is only for groups with topics.
+        'required_keys': ['bot_token', 'chat_id'],
         'class': TelegramChannel,
     },
     'gotify': {
@@ -2197,6 +2199,8 @@ CHANNEL_TYPES = {
         'name': 'Email (SMTP)',
         'config_keys': ['host', 'port', 'username', 'password', 'tls_mode',
                         'from_address', 'to_addresses', 'subject_prefix'],
+        # Without a host the local sendmail delivers; without a user, no login.
+        'required_keys': ['from_address', 'to_addresses'],
         'class': EmailChannel,
     },
     'pushover': {
