@@ -10920,7 +10920,7 @@
       "template_family": "curated-profile",
       "title": "MT3K PPTP Client",
       "repository": "https://github.com/MondoBoricua/MT3K-pptp-client-oci",
-      "description": "MT3K PPTP Client runs pppd as PID 1 and connects to a PPTP server, usually the legacy VPN server on a home router, then installs the CIDR routes you list. PPTP with MPPE is broken cryptography: use it only on networks you already trust, not as a secure VPN.",
+      "description": "MT3K PPTP Client runs pppd as PID 1 and connects to a PPTP server, usually the legacy VPN server on a home router, then installs the CIDR routes you list. PPTP with MPPE is broken cryptography: use it only on networks you already trust, not as a secure VPN. It can also act as a gateway so other machines on the LAN reach those networks through it.",
       "website": "https://github.com/MondoBoricua/MT3K-pptp-client-oci",
       "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/openvpn.webp",
       "architectures": [

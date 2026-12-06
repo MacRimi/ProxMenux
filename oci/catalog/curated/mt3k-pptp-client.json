@@ -11,7 +11,7 @@
       "en_US": "Route chosen networks through a legacy PPTP server on a home router."
     },
     "description": {
-      "en_US": "MT3K PPTP Client runs pppd as PID 1 and connects to a PPTP server, usually the legacy VPN server on a home router, then installs the CIDR routes you list. PPTP with MPPE is broken cryptography: use it only on networks you already trust, not as a secure VPN."
+      "en_US": "MT3K PPTP Client runs pppd as PID 1 and connects to a PPTP server, usually the legacy VPN server on a home router, then installs the CIDR routes you list. PPTP with MPPE is broken cryptography: use it only on networks you already trust, not as a secure VPN. It can also act as a gateway so other machines on the LAN reach those networks through it."
     },
     "category": "remote",
     "category_label": "Remote Access & VPN",
@@ -34,6 +34,7 @@
     "repository": "https://github.com/MondoBoricua/MT3K-pptp-client-oci",
     "tips": [
       "PPTP with MPPE is broken cryptography. Use it only on a trusted legacy network, not as a secure VPN.",
+      "To let other machines on the LAN reach the remote networks, set PPTP_GATEWAY to true and list the allowed LAN networks in PPTP_GATEWAY_SOURCES (/0 is rejected). Forwarding and NAT stay inside this container. Give the LXC a fixed address and add a static route on your router: remote network -> this LXC's IP.",
       "On the Proxmox host, load ppp_generic, ppp_async and ppp_mppe (the pptp kernel module is not needed: the client uses userspace pptp over GRE). Without ppp_async, pppd stops with \"Couldn't set tty to PPP discipline\". The installer loads them once: add them to /etc/modules-load.d so they come back after a host reboot. Pass /dev/ppp into the container and keep NET_ADMIN.",
       "GRE (IP protocol 47) must be allowed between this host and the PPTP server. TCP 1723 alone is not enough.",
       "If the tunnel connects but large transfers stall, lower PPTP_MTU. The default is 1400.",
@@ -47,10 +48,10 @@
     "provider": "mondoboricua",
     "repository": "https://github.com/MondoBoricua/MT3K-pptp-client-oci",
     "default_branch": "main",
-    "revision": "36f5e469cb4d11596c2904f78b002ca10ef7940b",
+    "revision": "bb538d52de00e246a19f2d736a0a60776965f013",
     "image_repository_url": "https://github.com/MondoBoricua/MT3K-pptp-client-oci/pkgs/container/mt3k-pptp-client",
     "readme_raw_url": "https://github.com/MondoBoricua/MT3K-pptp-client-oci/raw/refs/heads/main/README.md",
-    "compose_sha256": "5c24b9b6f52886ca2cf2c25c98ef0938a4c9fbcb10a0831fe3ba22e6fed6b912",
+    "compose_sha256": "d2f3b053830e24809eb2461f0f2f9f4ce0771db51e132695e24d6a0f24fa26fc",
     "generated_at": "2026-10-28T01:17:10Z"
   },
   "container_contract": {
@@ -114,6 +115,24 @@
         "name": "PPTP_DEFAULT_ROUTE",
         "example": "false",
         "prompt": "Install a default route through the tunnel",
+        "prompt_user": true,
+        "required": false,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "PPTP_GATEWAY",
+        "example": "false",
+        "prompt": "Act as a gateway for the LAN (forwarding and NAT inside the container)",
+        "prompt_user": true,
+        "required": false,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "PPTP_GATEWAY_SOURCES",
+        "example": "",
+        "prompt": "LAN networks allowed to use the gateway",
         "prompt_user": true,
         "required": false,
         "sensitive": false,
@@ -197,7 +216,7 @@
     "related_services": [],
     "restart": "unless-stopped",
     "stop_grace_period": null,
-    "original_compose": "# Contrato del cliente. ProxMenux lee este archivo para armar el catalogo.\nname: mt3k-pptp-client\nservices:\n  mt3k-pptp-client:\n    image: ghcr.io/mondoboricua/mt3k-pptp-client:latest\n    container_name: mt3k-pptp-client\n    cap_add:\n      - NET_ADMIN\n    devices:\n      - /dev/ppp:/dev/ppp\n    environment:\n      PPTP_SERVER: vpn.example.com\n      PPTP_USER: pptp-user\n      PPTP_PASS: change-me\n      PPTP_PASS_FILE: \"\"\n      PPTP_ROUTES: \"192.0.2.0/24 198.51.100.0/24\"\n      PPTP_DEFAULT_ROUTE: \"false\"\n      PPTP_MPPE: required\n      PPTP_MTU: \"1400\"\n      PPTP_PEER_NAME: mt3k-pptp\n      PPTP_RETRY_MIN: \"30\"\n      PPTP_RETRY_MAX: \"300\"\n      PPTP_DNS: \"false\"\n      PPTP_DEBUG: \"false\"\n      PPTP_NET_WAIT: \"120\"\n    restart: unless-stopped\n"
+    "original_compose": "# Contrato del cliente. ProxMenux lee este archivo para armar el catalogo.\nname: mt3k-pptp-client\nservices:\n  mt3k-pptp-client:\n    image: ghcr.io/mondoboricua/mt3k-pptp-client:latest\n    container_name: mt3k-pptp-client\n    cap_add:\n      - NET_ADMIN\n    devices:\n      - /dev/ppp:/dev/ppp\n    environment:\n      PPTP_SERVER: vpn.example.com\n      PPTP_USER: pptp-user\n      PPTP_PASS: change-me\n      PPTP_PASS_FILE: \"\"\n      PPTP_ROUTES: \"192.0.2.0/24 198.51.100.0/24\"\n      PPTP_DEFAULT_ROUTE: \"false\"\n      PPTP_GATEWAY: \"false\"\n      PPTP_GATEWAY_SOURCES: \"\"\n      PPTP_MPPE: required\n      PPTP_MTU: \"1400\"\n      PPTP_PEER_NAME: mt3k-pptp\n      PPTP_RETRY_MIN: \"30\"\n      PPTP_RETRY_MAX: \"300\"\n      PPTP_DNS: \"false\"\n      PPTP_DEBUG: \"false\"\n      PPTP_NET_WAIT: \"120\"\n    restart: unless-stopped\n"
   },
   "compose_stack": {
     "project_name": "mt3k-pptp-client",
@@ -231,6 +250,8 @@
             "PPTP_PASS_FILE": "",
             "PPTP_ROUTES": "192.0.2.0/24 198.51.100.0/24",
             "PPTP_DEFAULT_ROUTE": "false",
+            "PPTP_GATEWAY": "false",
+            "PPTP_GATEWAY_SOURCES": "",
             "PPTP_MPPE": "required",
             "PPTP_MTU": "1400",
             "PPTP_PEER_NAME": "mt3k-pptp",
