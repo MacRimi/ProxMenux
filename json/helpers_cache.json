@@ -3693,6 +3693,45 @@
     "logo_dark": ""
   },
   {
+    "name": "camera.ui",
+    "slug": "camera-ui",
+    "desc": "camera.ui is a local-first camera and NVR platform that brings RTSP, ONVIF and brand-plugin cameras into one system with live view, object, face and sound detection, and continuous or event recording. It connects to HomeKit, Home Assistant and MQTT and has a visual automation editor. Episodes, search, push clips and MP4 export need a paid camera.ui Pro subscription.",
+    "script": "ct/camera-ui.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/camera-ui.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/camera-ui.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00015"
+    ],
+    "category_names": [
+      "NVR & Cameras"
+    ],
+    "notes": [
+      "Open https://<IP>:3443 and accept the self-signed certificate. After the first admin/admin login, the setup wizard makes you set a new password.",
+      "The camera.ui server updates itself from the Updates page in the web UI and needs about 2 GB free disk for that. The update script only updates the launcher."
+    ],
+    "warnings": [],
+    "port": 3443,
+    "website": "https://cameraui.com/",
+    "documentation": "https://docs.cameraui.com/",
+    "logo": "https://cdn.jsdelivr.net/gh/cameraui/camera.ui@master/.github/logo.png",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "default_credentials": {
+      "username": "admin",
+      "password": "admin"
+    },
+    "os": "debian",
+    "logo_dark": ""
+  },
+  {
     "name": "Cap",
     "slug": "cap",
     "desc": "Cap is an open-source alternative to Loom. Record your screen and camera with the Cap desktop app or the browser, upload to your own server and share each recording by link, with comments, reactions and viewer analytics.",
