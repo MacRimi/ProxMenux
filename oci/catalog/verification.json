@@ -4,6 +4,15 @@
     "2fauth": {
       "status": "laboratory-validated"
     },
+    "acestream-http-proxy": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-06",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/777",
+        "digest": "df18b2cd",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/martinbjeldbak/acestream-http-proxy:latest"
+      }
+    },
     "adguard-home": {
       "status": "laboratory-validated"
     },
