@@ -35,7 +35,7 @@
     "tips": [
       "PPTP with MPPE is broken cryptography. Use it only on a trusted legacy network, not as a secure VPN.",
       "To let other machines on the LAN reach the remote networks, set PPTP_GATEWAY to true and list the allowed LAN networks in PPTP_GATEWAY_SOURCES (/0 is rejected). Forwarding and NAT stay inside this container. Give the LXC a fixed address and add a static route on your router: remote network -> this LXC's IP.",
-      "On the Proxmox host, load ppp_generic, ppp_async and ppp_mppe (the pptp kernel module is not needed: the client uses userspace pptp over GRE). Without ppp_async, pppd stops with \"Couldn't set tty to PPP discipline\". The installer loads them once: add them to /etc/modules-load.d so they come back after a host reboot. Pass /dev/ppp into the container and keep NET_ADMIN.",
+      "The container needs ppp_generic, ppp_async and ppp_mppe on the Proxmox host (not the pptp kernel module: the client uses userspace pptp over GRE). ProxMenux loads them every time the container starts, also after a host reboot. Without ppp_async, pppd stops with \"Couldn't set tty to PPP discipline\". Keep /dev/ppp passed into the container and NET_ADMIN.",
       "GRE (IP protocol 47) must be allowed between this host and the PPTP server. TCP 1723 alone is not enough.",
       "If the tunnel connects but large transfers stall, lower PPTP_MTU. The default is 1400.",
       "A getaddrinfo failure at start means the container has no network yet. PPTP_NET_WAIT (default 120 seconds) covers that wait."
