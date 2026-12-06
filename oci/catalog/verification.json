@@ -137,6 +137,15 @@
         "scenario": "PVE 9.2 amd64/ZFS; default/advanced/PUID/PGID, managed/host media; owner login, Chrome setup/Explore/movie details and metadata; restart/Modify; 1.0.18 to 1.0.19/no-op; backup/restore/Manage and readiness rollback. Fresh install validates automatic DNS files. Downloads/playback/ARM not tested."
       }
     },
+    "homarr": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-06",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/772",
+        "digest": "3ccdbdb8",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/homarr-labs/homarr:latest"
+      }
+    },
     "immich": {
       "status": "laboratory-validated"
     },
