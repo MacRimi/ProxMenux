@@ -39,7 +39,8 @@ def edit_acceleration(candidate, ui, confirm=True):
     from .installer import configure_acceleration
     deployment = candidate['deployment']
     template = candidate.get('template', {})
-    installer = template.get('proxmox', {}).get('installer_profile', {})
+    from .image_choice import restrict
+    installer = restrict(template.get('proxmox', {}).get('installer_profile', {}), template)
     hardware = installer.get('hardware_acceleration')
     if not hardware or (confirm and not ui.confirm(translate('Change GPU acceleration?'), False)):
         return
@@ -333,6 +334,12 @@ def refresh_template(candidate, ui):
         latest = catalog.compose(name)
     except ConversionError as error:
         raise ConversionError(_catalog_message(error)) from error
+    # The image the installation uses stays: the one chosen at installation
+    # and the one of its GPU profile.
+    from .gpu import apply_profile_image
+    from .image_choice import keep
+    keep(old, latest)
+    apply_profile_image(latest, candidate['deployment'].get('hardware_profile'))
     if latest == old:
         return
     if not ui.confirm(translate('Apply options from the current catalog template? New required paths and settings may be requested. Review the resulting configuration before recreating the CT.'), True):

@@ -561,7 +561,11 @@ def build_deployment(
         return _build_rclone_deployment(template, ui)
     advanced = mode != DEFAULT_MODE
     defaults = template["proxmox"]["defaults"]
-    installer_profile = template["proxmox"].get("installer_profile", {})
+    # An application published as several images asks which one in every
+    # mode; the GPU profiles are the ones that image supports.
+    from . import image_choice
+    image_choice.ask(template, ui)
+    installer_profile = image_choice.restrict(template["proxmox"].get("installer_profile", {}), template)
     security_profile = template["proxmox"].get("security_profile", {})
     host_monitor = installer_profile.get("host_monitor")
     monitor_scope = "host" if host_monitor else None
@@ -2185,7 +2189,10 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         experimental = {item["id"] for item in usable if item.get("amd_gfx_targets") and host.rocm_support(
             found.get("amd_gfx_target"), tuple(item["amd_gfx_targets"])) == "experimental"}
         options = [(item["id"], item["label"]) for item in usable]
-        asked = advanced or not installer_profile.get("selkies")
+        # A Selkies application keeps the CPU in the default installation,
+        # unless its recipe asks for the GPU choice there too.
+        asked = (advanced or not installer_profile.get("selkies")
+                 or installer_profile["selkies"].get("gpu_prompt") == "every-mode")
         if asked and len(usable) < len(profiles) and len(usable) == 1:
             # Nothing but the CPU is left: say why there is nothing to choose.
             ui.message(translate("No usable GPU was found on this host. The application will be installed "

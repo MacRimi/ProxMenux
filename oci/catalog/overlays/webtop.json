@@ -8,7 +8,150 @@
           "owner_strategy": "mapped-root",
           "only_when_mount_type": "managed-volume"
         }
-      ]
+      ],
+      "selkies": {
+        "base": "FROM ghcr.io/linuxserver/baseimage-selkies:ubunturesolute",
+        "dockerfile_url": "https://raw.githubusercontent.com/linuxserver/docker-webtop/master/Dockerfile",
+        "dockerfile_sha256": "53782e9d9c53bed62aed1a782f29f597981245cfd9847ccd64f707b58cab55dc",
+        "reviewed_on": "2026-12-05",
+        "documentation": "https://docs.linuxserver.io/images/docker-webtop/",
+        "gpu_prompt": "every-mode",
+        "validation": "profile-reviewed; each desktop image pending its own streaming test"
+      },
+      "image_choices": {
+        "prompt": "Desktop to install",
+        "default": "latest",
+        "choices": [
+          {
+            "tag": "latest",
+            "name": "Selkies · Ubuntu"
+          },
+          {
+            "tag": "alpine-i3",
+            "hardware_profiles": [
+              "none",
+              "vaapi"
+            ],
+            "name": "i3 · Alpine"
+          },
+          {
+            "tag": "alpine-kde",
+            "hardware_profiles": [
+              "none",
+              "vaapi"
+            ],
+            "name": "KDE Plasma · Alpine"
+          },
+          {
+            "tag": "alpine-mate",
+            "hardware_profiles": [
+              "none",
+              "vaapi"
+            ],
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "MATE · Alpine"
+          },
+          {
+            "tag": "alpine-xfce",
+            "hardware_profiles": [
+              "none",
+              "vaapi"
+            ],
+            "name": "XFCE · Alpine"
+          },
+          {
+            "tag": "arch-i3",
+            "name": "i3 · Arch"
+          },
+          {
+            "tag": "arch-kde",
+            "name": "KDE Plasma · Arch"
+          },
+          {
+            "tag": "arch-mate",
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "MATE · Arch"
+          },
+          {
+            "tag": "arch-xfce",
+            "name": "XFCE · Arch"
+          },
+          {
+            "tag": "debian-i3",
+            "name": "i3 · Debian"
+          },
+          {
+            "tag": "debian-kde",
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "KDE Plasma · Debian"
+          },
+          {
+            "tag": "debian-mate",
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "MATE · Debian"
+          },
+          {
+            "tag": "debian-xfce",
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "XFCE · Debian"
+          },
+          {
+            "tag": "fedora-i3",
+            "name": "i3 · Fedora"
+          },
+          {
+            "tag": "fedora-kde",
+            "name": "KDE Plasma · Fedora"
+          },
+          {
+            "tag": "fedora-mate",
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "MATE · Fedora"
+          },
+          {
+            "tag": "fedora-xfce",
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "XFCE · Fedora"
+          },
+          {
+            "tag": "ubuntu-i3",
+            "name": "i3 · Ubuntu"
+          },
+          {
+            "tag": "ubuntu-kde",
+            "name": "KDE Plasma · Ubuntu"
+          },
+          {
+            "tag": "ubuntu-lxqt",
+            "name": "LXQt · Ubuntu"
+          },
+          {
+            "tag": "ubuntu-mate",
+            "without_environment": [
+              "PIXELFLUX_WAYLAND"
+            ],
+            "name": "MATE · Ubuntu"
+          },
+          {
+            "tag": "ubuntu-xfce",
+            "name": "XFCE · Ubuntu"
+          }
+        ]
+      }
     }
   },
   "catalog_ui": {

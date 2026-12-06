@@ -2418,6 +2418,7 @@
   "DesignCraft is a native desktop application from the ArtCraft project dedicated to page layout and publishing. It runs as a containerized Linux build and streams directly to your web browser as smooth video. It allows users to handle print and PDF document design without requiring local software installation.": "DesignCraft är ett nativt skrivbordsprogram från ArtCraft-projektet avsett för sidlayout och publicering. Det körs som en containerbaserad Linux-version och strömmas direkt till din webbläsare som jämn video. Det låter användare hantera tryck- och PDF-dokumentdesign utan att behöva installera lokal programvara.",
   "Desktop UI backup created": "Säkerhetskopiering av skrivbordsgränssnittet har skapats",
   "Desktop and Mobile UI patched": "Stationära och mobila användargränssnitt har korrigerats",
+  "Desktop to install": "Skrivbord att installera",
   "Destination Directory": "Destinationskatalog",
   "Destination TCP port for the TLS tunnel": "TCP-målport för TLS-tunneln",
   "Destination directory does not exist:": "Destinationskatalogen finns inte:",
