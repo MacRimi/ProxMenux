@@ -412,6 +412,18 @@
     "kernel": "Jadro:",
     "availableUpdates": "Dostupné aktualizácie:",
     "packages": "balíkov",
+    "updates": {
+      "title": "Dostupné aktualizácie",
+      "description": "Balíky tohto hostiteľa, pre ktoré je dostupná novšia verzia. Odtiaľto sa nič neinštaluje.",
+      "filterPlaceholder": "Filtrovať balíky",
+      "package": "Balík",
+      "installed": "Nainštalovaná",
+      "available": "Dostupná",
+      "security": "Bezpečnosť",
+      "none": "Žiadne aktualizácie balíkov nečakajú.",
+      "noMatches": "Filtru nezodpovedá žiadny balík.",
+      "loadFailed": "Dostupné aktualizácie sa nepodarilo načítať."
+    },
     "systemOverview": "Stav systému",
     "loadAverage1m": "Priemerná záťaž (1 min):",
     "cpuThreads": "CPU vlákna:",

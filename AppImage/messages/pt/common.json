@@ -258,6 +258,18 @@
     "kernel": "Núcleo:",
     "availableUpdates": "Atualizações disponíveis:",
     "packages": "pacotes",
+    "updates": {
+      "title": "Atualizações disponíveis",
+      "description": "Pacotes deste host com uma versão mais nova disponível. Nada é instalado por aqui.",
+      "filterPlaceholder": "Filtrar pacotes",
+      "package": "Pacote",
+      "installed": "Instalada",
+      "available": "Disponível",
+      "security": "Segurança",
+      "none": "Não há atualizações de pacotes pendentes.",
+      "noMatches": "Nenhum pacote corresponde ao filtro.",
+      "loadFailed": "Não foi possível ler as atualizações disponíveis."
+    },
     "systemOverview": "Visão geral do sistema",
     "loadAverage1m": "Carga Média (1m):",
     "cpuThreads": "Threads da CPU:",

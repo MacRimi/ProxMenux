@@ -699,6 +699,18 @@
     "kernel": "Kernel:",
     "availableUpdates": "Available Updates:",
     "packages": "packages",
+    "updates": {
+      "title": "Available updates",
+      "description": "Packages of this host with a newer version available. Nothing is installed from here.",
+      "filterPlaceholder": "Filter packages",
+      "package": "Package",
+      "installed": "Installed",
+      "available": "Available",
+      "security": "Security",
+      "none": "No package updates are pending.",
+      "noMatches": "No package matches the filter.",
+      "loadFailed": "Could not read the available updates."
+    },
     "systemOverview": "System Overview",
     "loadAverage1m": "Load Average (1m):",
     "cpuThreads": "CPU Threads:",

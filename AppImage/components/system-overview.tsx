@@ -13,6 +13,7 @@ import { NodeMetricsCharts } from "./node-metrics-charts"
 import { NetworkTrafficChart } from "./network-traffic-chart"
 import { TemperatureDetailModal } from "./temperature-detail-modal"
 import { ProcessDetailModal } from "./process-detail-modal"
+import { AvailableUpdatesModal } from "./available-updates-modal"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
@@ -227,6 +228,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
   const [tempModalOpen, setTempModalOpen] = useState(false)
   const [cpuProcModalOpen, setCpuProcModalOpen] = useState(false)
   const [memProcModalOpen, setMemProcModalOpen] = useState(false)
+  const [updatesModalOpen, setUpdatesModalOpen] = useState(false)
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -715,6 +717,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
         sort="mem"
       />
 
+      <AvailableUpdatesModal open={updatesModalOpen} onOpenChange={setUpdatesModalOpen} />
+
       <NodeMetricsCharts />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1000,9 +1004,16 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
             {systemData.available_updates !== undefined && systemData.available_updates > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("overview.availableUpdates")}</span>
-                <Badge variant="outline" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">
-                  {systemData.available_updates} {t("overview.packages")}
-                </Badge>
+                <button
+                  type="button"
+                  onClick={() => setUpdatesModalOpen(true)}
+                  title={t("overview.updates.title")}
+                  className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
+                >
+                  <Badge variant="outline" className="cursor-pointer bg-yellow-500/10 text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/20">
+                    {systemData.available_updates} {t("overview.packages")}
+                  </Badge>
+                </button>
               </div>
             )}
           </CardContent>

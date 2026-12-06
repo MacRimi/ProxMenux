@@ -258,6 +258,18 @@
     "kernel": "Kärna:",
     "availableUpdates": "Tillgängliga uppdateringar:",
     "packages": "paket",
+    "updates": {
+      "title": "Tillgängliga uppdateringar",
+      "description": "Paket på den här värden som har en nyare version tillgänglig. Inget installeras härifrån.",
+      "filterPlaceholder": "Filtrera paket",
+      "package": "Paket",
+      "installed": "Installerad",
+      "available": "Tillgänglig",
+      "security": "Säkerhet",
+      "none": "Inga paketuppdateringar väntar.",
+      "noMatches": "Inget paket matchar filtret.",
+      "loadFailed": "Det gick inte att läsa de tillgängliga uppdateringarna."
+    },
     "systemOverview": "Systemöversikt",
     "loadAverage1m": "Belastningsmedelvärde (1m):",
     "cpuThreads": "CPU-trådar:",

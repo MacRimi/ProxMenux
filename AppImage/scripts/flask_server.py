@@ -1743,6 +1743,7 @@ _system_info_cache = {
     'proxmox_version_time': 0,
     'proxmox_version_stamp': 0.0,
     'available_updates': 0,
+    'available_updates_list': [],
     'available_updates_time': 0,
     'available_updates_stamp': 0.0,
 }
@@ -3654,22 +3655,37 @@ def get_available_updates():
             return _system_info_cache['available_updates']
 
     available_updates = 0
+    packages = []
     try:
-        # Use apt list --upgradable to count available updates
         result = subprocess.run(['apt', 'list', '--upgradable'], capture_output=True, text=True, timeout=10)
         if result.returncode == 0:
-            # Count lines minus the header line
-            lines = result.stdout.strip().split('\n')
-            available_updates = max(0, len(lines) - 1)
+            packages = parse_upgradable(result.stdout)
+            available_updates = len(packages)
     except FileNotFoundError:
         pass
     except Exception as e:
         pass
-    
+
     _system_info_cache['available_updates'] = available_updates
+    _system_info_cache['available_updates_list'] = packages
     _system_info_cache['available_updates_time'] = now
     _system_info_cache['available_updates_stamp'] = stamp
     return available_updates
+
+_UPGRADABLE = re.compile(r'^([^/\s]+)/(\S+)\s+(\S+)\s+(\S+)(?:\s+\[upgradable from: ([^\]]+)\])?')
+
+
+def parse_upgradable(output):
+    """The packages `apt list --upgradable` lists: name, the version
+    installed, the new one and where it comes from."""
+    packages = []
+    for line in output.splitlines():
+        match = _UPGRADABLE.match(line.strip())
+        if match:
+            name, origin, version, _arch, installed = match.groups()
+            packages.append({'name': name, 'installed': installed or '', 'version': version, 'origin': origin})
+    return sorted(packages, key=lambda item: item['name'])
+
 
 # Parse intel_gpu_top process output without -J.
 def get_intel_gpu_processes_from_text():
@@ -10109,6 +10125,15 @@ def _get_hardware_info_uncached():
         import traceback
         traceback.print_exc()
         return {}
+
+
+@app.route('/api/system/updates', methods=['GET'])
+@require_auth
+def api_system_updates():
+    """The host packages with an update available, for the list behind the
+    count of the overview. Reading only: nothing is installed here."""
+    count = get_available_updates()
+    return jsonify({'count': count, 'packages': _system_info_cache.get('available_updates_list', [])})
 
 
 @app.route('/api/system', methods=['GET'])
