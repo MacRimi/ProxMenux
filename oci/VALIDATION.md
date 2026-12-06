@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-105 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 42 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+106 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 43 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -46,6 +46,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Open WebUI | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `1d4d7119` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/open-webui/open-webui:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/773) |
 | OpenCloud | [@jcastro](https://github.com/jcastro) | 2026-11-27 | `8474a6ece9e0` | PVE 9.3.1 amd64/ZFS. Chrome upload and read after reboot on managed storage and TrueNAS NFS 4.2/noac, with xattrs verified. Managed backup restored to another CT and opened the file. NAS file excluded from CT backup and kept on Remove. Prior validation also confirmed image updates. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-19902914) |
 | OpenProject | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `2d9a77fd8b77` | PVE 9.2.32 amd64/ZFS; default/advanced, admin reset, project/task and host-bind attachment, loopback-only internal ports. Restart, CPU/RAM Modify, stock same-digest Update and cold restore/Manage preserved project/attachment and restarted PostgreSQL with corrected permissions. | — |
+| Papyra | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `789b81f1` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · docker.io/lyfie/papyra:v1.2.0 | [Report](https://github.com/MacRimi/ProxMenux/issues/776) |
 | PeerTube | [@jcastro](https://github.com/jcastro) | 2026-11-20 | `8baefef245da` | PVE 9.2.32 amd64/ZFS; advanced install, 32 GiB data, Redis 8 auth and rejected invalid hostnames; HTTPS via Caddy with verified local CA and default proxy trust; admin login, private upload/HLS; cold backup and Manage restore to new IDs, same HTTPS origin, login, media and Redis auth. | — |
 | Plik | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `7b450ff320b3` | PVE amd64/ZFS; native install, Chrome, anonymous upload/download confirmed, managed and host volumes, restart, CPU/RAM Modify and same-image no-op. Verified-cache upgrade kept data and settings; cold restore adopted in OCI Manage and served the same upload. | — |
 | PocketBase | [@Vaso73](https://github.com/Vaso73) | 2026-09-27 | — | — | [Report](https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868) |
