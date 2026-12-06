@@ -45,6 +45,15 @@
     "bookorbit": {
       "status": "laboratory-validated"
     },
+    "changedetection.io": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-06",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/774",
+        "digest": "fac490f8",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · lscr.io/linuxserver/changedetection.io:latest"
+      }
+    },
     "chromeos": {
       "status": "laboratory-validated"
     },
