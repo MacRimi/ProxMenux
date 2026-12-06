@@ -1556,7 +1556,9 @@
     "notes": [
       "Configuration file is not created at install time. Example is at: `https://cwiki.apache.org/confluence/display/TIKA/TikaServer+in+Tika+2.x`"
     ],
-    "warnings": [],
+    "warnings": [
+      "Paperless-ngx does not work with the current majors yet: Gotenberg 9 renamed the `pdfa` field and moved the PDF engine routes (paperless-ngx/paperless-ngx#14839), Tika 4 removed the `/tika/form` routes (paperless-ngx/paperless-ngx#14579)"
+    ],
     "port": 9998,
     "website": "https://tika.apache.org/",
     "documentation": "https://cwiki.apache.org/confluence/display/tika",
@@ -7555,6 +7557,44 @@
     "logo_dark": ""
   },
   {
+    "name": "EdgeEver",
+    "slug": "edgeever",
+    "desc": "EdgeEver is an AI-native note-taking app and Evernote/Obsidian alternative with rich notes, tables, whiteboards, mind maps and posters. It syncs instantly across its web, desktop and mobile apps, and adds a web clipper, importers for Evernote, Obsidian and Notion, and a remote MCP server for AI agents.",
+    "script": "ct/edgeever.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/edgeever.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/edgeever.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00012"
+    ],
+    "category_names": [
+      "Documents & Notes"
+    ],
+    "notes": [
+      "Log in as admin with EDGE_EVER_AUTH_PASSWORD from /opt/edgeever_data/.env. The password only seeds a new database; change it later in the app."
+    ],
+    "warnings": [],
+    "port": 8787,
+    "website": "https://edgeever.org",
+    "documentation": "https://github.com/tianma-if/edgeever/blob/main/docs/deploy-docker.md",
+    "logo": "https://cdn.jsdelivr.net/gh/tianma-if/edgeever@main/assets/brand/edgeever-icon.svg",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "default_credentials": {
+      "username": "admin",
+      "password": ""
+    },
+    "os": "debian",
+    "logo_dark": ""
+  },
+  {
     "name": "Elasticsearch",
     "slug": "elasticsearch",
     "desc": "Elasticsearch is a distributed search and analytics engine. It is mostly deployed as the backend for something else - log aggregation, full-text search in an application, or as the storage layer for Graylog and similar tools. This installs a single node from the official Elastic repository.",
@@ -10913,7 +10953,8 @@
       "Compiled from source on install (no prebuilt bare-metal binary exists) and bundles Chromium + LibreOffice, so the first install takes a while and pulls in sizeable dependencies. The first conversion after a (re)start is slower while Chromium/LibreOffice warm up."
     ],
     "warnings": [
-      "The API listens on port 3000 with no authentication. Keep it on a private/internal network or place a reverse proxy with auth in front of it."
+      "The API listens on port 3000 with no authentication. Keep it on a private/internal network or place a reverse proxy with auth in front of it.",
+      "Paperless-ngx does not work with the current majors yet: Gotenberg 9 renamed the `pdfa` field and moved the PDF engine routes (paperless-ngx/paperless-ngx#14839), Tika 4 removed the `/tika/form` routes (paperless-ngx/paperless-ngx#14579)"
     ],
     "port": 3000,
     "website": "https://gotenberg.dev/",
@@ -29721,6 +29762,46 @@
     ],
     "config_path": "",
     "os": "",
+    "logo_dark": ""
+  },
+  {
+    "name": "TryPost",
+    "slug": "trypost",
+    "desc": "TryPost is an open-source social media scheduler. It plans, schedules and publishes posts to Instagram, TikTok, LinkedIn, X, YouTube, Bluesky, Mastodon and more from one calendar, with posting queues, approvals, an ideas board and per-channel insights. A REST API and an MCP server let scripts and AI agents create posts too.",
+    "script": "ct/trypost.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/trypost.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/trypost.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00019"
+    ],
+    "category_names": [
+      "Automation & Scheduling"
+    ],
+    "notes": [
+      "Sign in with TRYPOST_ADMIN_EMAIL and TRYPOST_ADMIN_PASSWORD from /opt/trypost_data/.env inside the container. Further users join by invite only."
+    ],
+    "warnings": [
+      "Connecting social networks needs a public HTTPS domain and your own OAuth app per network: set APP_URL and the network keys in /opt/trypost_data/.env, then run `php artisan optimize` in /opt/trypost."
+    ],
+    "port": 80,
+    "website": "https://trypost.it/",
+    "documentation": "https://github.com/trypostit/trypost",
+    "logo": "https://cdn.jsdelivr.net/gh/trypostit/trypost@main/public/favicon.svg",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "default_credentials": {
+      "username": "admin@example.com",
+      "password": ""
+    },
+    "os": "debian",
     "logo_dark": ""
   },
   {
