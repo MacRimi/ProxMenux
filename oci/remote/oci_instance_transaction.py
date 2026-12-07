@@ -505,6 +505,22 @@ def setup_then_web_port(template, check):
 PORT_VARIABLES = {'linuxserver-adguardhome-sync': 'API_PORT'}
 
 
+# Applications whose web interface a variable turns off: JDownloader in
+# headless mode is driven from my.jdownloader.org and serves nothing on 5800.
+WEB_OFF_VARIABLES = {'image-jdownloader': ('JDOWNLOADER_HEADLESS', ('1', 'true', 'yes'))}
+
+
+def web_turned_off(template, check, environment):
+    """With its web interface turned off, the container only has to keep running."""
+    name, values = WEB_OFF_VARIABLES.get(template.get('id'), (None, ()))
+    value = str((environment or {}).get(name, '')).strip().lower() if name else ''
+    if value in values and check.get('type') not in ('running', 'haos'):
+        # Decided again at each operation, never saved: the web check comes
+        # back when the variable is removed.
+        return {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20, 'web_turned_off': True}
+    return check
+
+
 def port_from_variable(template, check, environment):
     """A derived check follows the port the application was told to use; with
     the port turned off (0), the container only has to keep running."""
@@ -539,7 +555,7 @@ def effective_healthcheck(template, environment=None):
     profile = template.get('proxmox', {}).get('installer_profile', {})
     check = profile.get('startup_healthcheck')
     if check:
-        return setup_then_web_port(template, check)
+        return web_turned_off(template, setup_then_web_port(template, check), environment)
     if profile.get('haos_healthcheck'):
         # Home Assistant OS has a check of its own: Supervisor, Core and the
         # services it runs inside. The installer runs it on the new container.
@@ -556,7 +572,7 @@ def effective_healthcheck(template, environment=None):
             # web address may serve a database or SSH: any answer counts.
             if endpoint.get('source') == GUESSED_ENDPOINT:
                 check['accept_non_http'] = True
-            return port_from_variable(template, check, environment)
+            return web_turned_off(template, port_from_variable(template, check, environment), environment)
     # Without a web address, the new image must at least keep the container running.
     return {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20}
 
@@ -581,7 +597,7 @@ def current_recipe(template):
 def with_default_healthcheck(contract):
     current_recipe(contract['template'])
     check = effective_healthcheck(contract['template'], plan_environment(contract.get('deployment')))
-    if check and check.get('type') != 'haos':
+    if check and check.get('type') != 'haos' and not check.get('web_turned_off'):
         contract['template'].setdefault('proxmox', {}).setdefault('installer_profile', {})['startup_healthcheck'] = check
     return contract
 
