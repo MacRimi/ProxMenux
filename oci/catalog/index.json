@@ -9034,7 +9034,7 @@
       "template_family": "curated-profile",
       "title": "Lemonade",
       "repository": "https://github.com/lemonade-sdk/lemonade",
-      "description": "Run local AI models with a web app and an OpenAI-compatible API.",
+      "description": "Local AI server with a web app and OpenAI, Anthropic and Ollama compatible APIs.",
       "website": "https://lemonade-server.ai/",
       "icon": "https://raw.githubusercontent.com/lemonade-sdk/lemonade/e452c7e904ddff220aecf6c76ed4ef11e525a7b6/docs/assets/logo_512.png",
       "architectures": [

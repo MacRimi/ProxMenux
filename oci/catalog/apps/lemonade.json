@@ -8,10 +8,10 @@
       "en_US": "Lemonade"
     },
     "tagline": {
-      "en_US": "Run local AI models with a web app and an OpenAI-compatible API."
+      "en_US": "Local AI server with a web app and OpenAI, Anthropic and Ollama compatible APIs."
     },
     "description": {
-      "en_US": "Run local AI models with a web app and an OpenAI-compatible API."
+      "en_US": "Lemonade is a local AI server that runs chat, coding, vision, speech and image models on your own hardware and serves them through OpenAI, Anthropic and Ollama compatible APIs, so apps such as Open WebUI, n8n or coding assistants can use them. Its web app lets you chat with the models, download them from Hugging Face and choose the llama.cpp backend of each one. It is built by the community, with optimizations by AMD engineers for Ryzen AI, Radeon and Strix Halo."
     },
     "category": "ai",
     "category_label": "AI / Coding & Dev-Tools",
@@ -19,7 +19,11 @@
     "developer": "Lemonade SDK",
     "icon": "https://raw.githubusercontent.com/lemonade-sdk/lemonade/e452c7e904ddff220aecf6c76ed4ef11e525a7b6/docs/assets/logo_512.png",
     "thumbnail": null,
-    "screenshots": [],
+    "screenshots": [
+      "https://raw.githubusercontent.com/lemonade-sdk/assets/main/docs/banner_03.png",
+      "https://raw.githubusercontent.com/lemonade-sdk/assets/main/docs/guides/gui3-guide/02-models.png",
+      "https://raw.githubusercontent.com/lemonade-sdk/assets/main/docs/guides/gui3-guide/07-effective-settings.png"
+    ],
     "architectures": [
       "amd64"
     ],
@@ -32,7 +36,8 @@
     "documentation": "https://lemonade-server.ai/docs/guide/install/docker/",
     "repository": "https://github.com/lemonade-sdk/lemonade",
     "tips": [
-      "Use HTTPS on trusted networks. Select ROCm in Lemonade after enabling the AMD GPU profile."
+      "With a GPU profile, Lemonade chooses the backend on its own: Vulkan, or ROCm on the AMD GPUs it supports. Each model can use another one in Models, Configuration.",
+      "Apps that connect to the API use the key created at installation (LEMONADE_API_KEY)."
     ],
     "mini_changelog": [],
     "display_version": null,
@@ -493,11 +498,43 @@
       "hardware_acceleration": {
         "prompt": "Hardware acceleration",
         "default": "none",
+        "preselect_detected": [
+          "rocm",
+          "vulkan"
+        ],
         "profiles": [
           {
             "id": "none",
             "label": "No acceleration (CPU)",
             "device_requests": []
+          },
+          {
+            "id": "vulkan",
+            "label": "Intel/AMD (Vulkan)",
+            "architectures": [
+              "amd64"
+            ],
+            "environment": [
+              {
+                "name": "LEMONADE_DEVICE_UID",
+                "value": "10001"
+              }
+            ],
+            "device_requests": [
+              {
+                "id": "gpu-render",
+                "kind": "character-device",
+                "path_prompt": "GPU render device",
+                "host_path_default": "/dev/dri/renderD128",
+                "container_path_strategy": "same-as-host",
+                "drm_vendor_ids": [
+                  "0x8086",
+                  "0x1002"
+                ],
+                "mode": "0660",
+                "uid_from_environment": "LEMONADE_DEVICE_UID"
+              }
+            ]
           },
           {
             "id": "rocm",
