@@ -9077,5 +9077,19 @@
     "windowsUserHelp": "Nastavený pri príprave šablóny: Cloudbase-Init dá tomuto používateľovi heslo nižšie.",
     "windowsPasswordHelp": "Windows vyžaduje aspoň 8 znakov z troch druhov: malé písmená, veľké písmená, číslice a symboly.",
     "cloneNote": "Klon je úplná kópia šablóny; Cloud-Init použije názov, používateľa, heslo, kľúče a sieť pri prvom spustení."
+  },
+  "plugins": {
+    "back": "Späť",
+    "settings": {
+      "title": "Pluginy",
+      "description": "Pluginy nainštalované na tomto serveri. Zapnutý plugin zobrazuje svoje funkcie na svojej stránke Monitora a ak obsahuje aplikáciu, môže ju zobraziť na karte tejto stránky.",
+      "empty": "Nie sú nainštalované žiadne pluginy.",
+      "enabled": "Zapnutý",
+      "tab": "Zobraziť na karte",
+      "invalid": "Neplatný manifest",
+      "port": "port {port}",
+      "loadFailed": "Pluginy sa nepodarilo načítať.",
+      "saveFailed": "Zmeny sa nepodarilo uložiť."
+    }
   }
 }

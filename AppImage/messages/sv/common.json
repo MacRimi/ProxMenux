@@ -9078,5 +9078,19 @@
     "windowsUserHelp": "Angavs när mallen förbereddes: Cloudbase-Init ger den här användaren lösenordet nedan.",
     "windowsPasswordHelp": "Windows kräver minst 8 tecken av tre slag: gemener, versaler, siffror och symboler.",
     "cloneNote": "Klonen är en fullständig kopia av mallen; Cloud-Init tillämpar namn, användare, lösenord, nycklar och nätverk vid första uppstarten."
+  },
+  "plugins": {
+    "back": "Tillbaka",
+    "settings": {
+      "title": "Tillägg",
+      "description": "Tillägg som är installerade på den här servern. Ett aktiverat tillägg visar sina funktioner på sin sida i Monitor och kan, om det har en app, visa den på en flik på den sidan.",
+      "empty": "Inga tillägg installerade.",
+      "enabled": "Aktiverat",
+      "tab": "Visa på en flik",
+      "invalid": "Ogiltigt manifest",
+      "port": "port {port}",
+      "loadFailed": "Det gick inte att läsa in tilläggen.",
+      "saveFailed": "Det gick inte att spara ändringarna."
+    }
   }
 }

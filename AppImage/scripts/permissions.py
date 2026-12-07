@@ -85,6 +85,7 @@ _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Readings that carry secrets or another action's output.
 _READING = {
     "/api/auth/oidc/config": "admin",
+    "/api/plugins": "admin",
     "/api/audit/changes": "admin",
     "/api/audit/checks": "admin",
     "/api/audit/compare": "admin",
@@ -136,6 +137,8 @@ _AREA = {
     "/api/platform": BASE,
     "/api/system": BASE,
     "/api/monitor-links": BASE,
+    # Each plugin tab is filtered by the area of its plugin.
+    "/api/plugins/pages/": BASE,
     "/api/proxmenux/": BASE,
     "/api/updates/post-install": BASE,
     "/api/security/": BASE,
@@ -200,6 +203,7 @@ _ACTION = {
     "/api/auth/profile": SELF,
     "/api/ssl/": "admin",
     "/api/monitor-links": "admin",
+    "/api/plugins": "admin",
     "/api/apps/custom-links": "admin",
     "/api/apps/github-token": "admin",
     "/api/notifications/": "admin",

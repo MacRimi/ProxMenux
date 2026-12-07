@@ -9078,5 +9078,19 @@
     "windowsUserHelp": "Impostato durante la preparazione del modello: Cloudbase-Init assegna a questo utente la password qui sotto.",
     "windowsPasswordHelp": "Windows richiede almeno 8 caratteri con tre tipi tra: minuscole, maiuscole, cifre e simboli.",
     "cloneNote": "Il clone è una copia completa del modello; Cloud-Init applica nome, utente, password, chiavi e rete al primo avvio."
+  },
+  "plugins": {
+    "back": "Indietro",
+    "settings": {
+      "title": "Plugin",
+      "description": "Plugin installati su questo server. Un plugin attivato mostra le sue funzioni nella sua pagina del Monitor e, se include un'app, può mostrarla in una scheda di quella pagina.",
+      "empty": "Nessun plugin installato.",
+      "enabled": "Attivato",
+      "tab": "Mostra in una scheda",
+      "invalid": "Manifesto non valido",
+      "port": "porta {port}",
+      "loadFailed": "Impossibile caricare i plugin.",
+      "saveFailed": "Impossibile salvare le modifiche."
+    }
   }
 }

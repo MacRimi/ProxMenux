@@ -9078,5 +9078,19 @@
     "windowsUserHelp": "Beim Vorbereiten der Vorlage festgelegt: Cloudbase-Init gibt diesem Benutzer das Passwort unten.",
     "windowsPasswordHelp": "Windows verlangt mindestens 8 Zeichen mit drei der folgenden Arten: Kleinbuchstaben, Großbuchstaben, Ziffern und Symbole.",
     "cloneNote": "Der Klon ist eine vollständige Kopie der Vorlage; Cloud-Init wendet Name, Benutzer, Passwort, Schlüssel und Netzwerk beim ersten Start an."
+  },
+  "plugins": {
+    "back": "Zurück",
+    "settings": {
+      "title": "Plugins",
+      "description": "Auf diesem Server installierte Plugins. Ein aktiviertes Plugin zeigt seine Funktionen auf seiner Monitor-Seite und kann eine mitgebrachte App in einem Tab dieser Seite anzeigen.",
+      "empty": "Keine Plugins installiert.",
+      "enabled": "Aktiviert",
+      "tab": "In einem Tab anzeigen",
+      "invalid": "Ungültiges Manifest",
+      "port": "Port {port}",
+      "loadFailed": "Die Plugins konnten nicht geladen werden.",
+      "saveFailed": "Die Änderungen konnten nicht gespeichert werden."
+    }
   }
 }

@@ -106,6 +106,7 @@ from flask_oidc_routes import oidc_bp  # noqa: E402
 from flask_proxmenux_routes import proxmenux_bp  # noqa: E402
 from flask_pbs_routes import pbs_bp  # noqa: E402
 from flask_monitor_links_routes import monitor_links_bp  # noqa: E402
+from flask_plugins_routes import plugins_bp  # noqa: E402
 from pbs_manager import get_platform, is_pbs_host  # noqa: E402
 from flask_security_routes import security_bp  # noqa: E402
 from flask_notification_routes import notification_bp  # noqa: E402
@@ -221,6 +222,7 @@ app.register_blueprint(health_bp)
 app.register_blueprint(proxmenux_bp)
 app.register_blueprint(pbs_bp)
 app.register_blueprint(monitor_links_bp)
+app.register_blueprint(plugins_bp)
 app.register_blueprint(security_bp)
 app.register_blueprint(notification_bp)
 app.register_blueprint(oci_bp)
@@ -270,6 +272,14 @@ def _apply_security_headers(response):
             "base-uri 'self'; "
             "form-action 'self'"
         )
+        # Plugin app tabs: only their gateways may be framed.
+        try:
+            import plugins
+            sources = plugins.frame_sources(request.scheme, request.host)
+        except Exception:
+            sources = []
+        if sources:
+            response.headers['Content-Security-Policy'] += "; frame-src 'self' " + " ".join(sources)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('X-Frame-Options', 'DENY')
@@ -23976,6 +23986,14 @@ if __name__ == '__main__':
             print(f"[ProxMenux] Falling back to HTTP mode (SSL disabled)")
             ssl_ctx = None
     
+    try:
+        import plugin_gateway
+        if ssl_ctx and ssl_loaded:
+            plugin_gateway.configure(ssl_cert, ssl_key)
+        plugin_gateway.reconcile()
+    except Exception as e:
+        print(f"[ProxMenux] Plugin gateways not started: {e}")
+
     try:
         if ssl_ctx and ssl_loaded:
             # Try gevent with SSL for proper WebSocket (WSS) support

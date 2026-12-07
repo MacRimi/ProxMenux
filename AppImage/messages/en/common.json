@@ -8132,5 +8132,19 @@
     "invalidJson": "Invalid JSON response from {endpoint}",
     "unauthorized": "Unauthorized: {endpoint}",
     "forbidden": "Your profile does not allow this action."
+  },
+  "plugins": {
+    "back": "Back",
+    "settings": {
+      "title": "Plugins",
+      "description": "Plugins installed on this server. An enabled plugin shows its features on its Monitor page and, if it brings an app, can show it in a tab on that page.",
+      "empty": "No plugins installed.",
+      "enabled": "Enabled",
+      "tab": "Show in a tab",
+      "invalid": "Invalid manifest",
+      "port": "port {port}",
+      "loadFailed": "Could not load the plugins.",
+      "saveFailed": "Could not save the changes."
+    }
   }
 }
