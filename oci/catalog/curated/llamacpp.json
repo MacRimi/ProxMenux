@@ -266,6 +266,10 @@
       "hardware_acceleration": {
         "prompt": "Acceleration for llama.cpp",
         "default": "cpu",
+        "preselect_detected": [
+          "nvidia",
+          "vulkan"
+        ],
         "profiles": [
           {
             "id": "cpu",

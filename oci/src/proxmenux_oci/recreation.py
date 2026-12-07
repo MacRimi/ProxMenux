@@ -69,6 +69,8 @@ def edit_acceleration(candidate, ui, confirm=True):
     profile['optional_devices'] = []
     profile['device_requests'] = []
     profile['hardware_acceleration']['default'] = deployment.get('hardware_profile') or hardware.get('default')
+    # The profile in use stays chosen; detecting the GPU is for installations.
+    profile['hardware_acceleration'].pop('preselect_detected', None)
     devices, selected, configurations, environment = configure_acceleration(
         profile, environment, deployment.get('security', {}).get('unprivileged', True), ui)
     new_mods = next((e for e in environment if e['name'] == 'DOCKER_MODS'), None)

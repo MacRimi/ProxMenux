@@ -2184,6 +2184,13 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         # Only what this host can run is offered; the profile already in use
         # stays in the list so a recreation never loses it.
         found = host.gpus()
+        # A recipe can ask to come with the GPU of the host already chosen,
+        # the first of its list the host can run, instead of the CPU.
+        for wanted in hardware.get("preselect_detected", []):
+            profile = next((item for item in profiles if item["id"] == wanted), None)
+            if profile and _profile_usable(profile, found):
+                default_profile = wanted
+                break
         usable = [item for item in profiles
                   if item["id"] == default_profile or _profile_usable(item, found)]
         experimental = {item["id"] for item in usable if item.get("amd_gfx_targets") and host.rocm_support(
