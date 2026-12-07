@@ -10205,7 +10205,7 @@
   "Update system to latest PVE 8.4+ (if not done already):": "Mettre à jour le système vers la dernière version PVE 8.4+ (si ce n'est déjà fait) :",
   "Update the image with the saved configuration": "Mettre à jour l'image avec la configuration enregistrée",
   "Update the whole stack?": "Mettre à jour toute la stack ?",
-  "Update, modify or recreate one installed OCI instance": "Mettre à jour, modifier ou recréer une instance OCI installée",
+  "Update, modify, recreate or remove one installed OCI instance": "Mettre à jour, modifier, recréer ou supprimer une instance OCI installée",
   "Updated": "Mis à jour",
   "Updated recipes since your last visit: {count}": "Recettes mises à jour depuis votre dernière visite : {count}",
   "Updated settings": "Paramètres mis à jour",

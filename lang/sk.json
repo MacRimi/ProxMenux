@@ -10206,7 +10206,7 @@
   "Update system to latest PVE 8.4+ (if not done already):": "Aktualizujte systém na najnovšie PVE 8.4+ (ak to ešte nie je hotové):",
   "Update the image with the saved configuration": "Aktualizovať obraz s uloženými nastaveniami",
   "Update the whole stack?": "Aktualizovať celú aplikáciu?",
-  "Update, modify or recreate one installed OCI instance": "Aktualizovať, upraviť alebo znova vytvoriť jednu nainštalovanú inštanciu OCI",
+  "Update, modify, recreate or remove one installed OCI instance": "Aktualizovať, upraviť, znova vytvoriť alebo odstrániť jednu nainštalovanú inštanciu OCI",
   "Updated": "Aktualizované",
   "Updated recipes since your last visit: {count}": "Aktualizované recepty od vašej poslednej návštevy: {count}",
   "Updated settings": "Nastavenia aktualizované",

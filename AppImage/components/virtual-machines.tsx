@@ -928,6 +928,19 @@ export function VirtualMachines() {
   const [controlWarning, setControlWarning] = useState<{ vmid: number; count: number } | null>(null)
   const removalHintId = useId()
   const [removeLxcOpen, setRemoveLxcOpen] = useState(false)
+  // A removed guest leaves the list and the caches of its modal, whichever
+  // way it was removed: the Remove LXC dialog or OCI manager Apps.
+  const forgetRemovedGuest = (vmid: number) => {
+    void revalidate("/api/apps/custom-links")
+    vmModalCacheRef.current.details.delete(vmid)
+    vmModalCacheRef.current.backups.delete(vmid)
+    vmModalCacheRef.current.schedule.delete(vmid)
+    vmModalCacheRef.current.mountPoints.delete(vmid)
+    vmModalCacheRef.current.firewall.delete(vmid)
+    void mutate(current => current?.filter(vm => vm.vmid !== vmid), { revalidate: true })
+    setSelectedVM(current => current?.vmid === vmid ? null : current)
+    setVMDetails(current => current?.vmid === vmid ? null : current)
+  }
   // Destructive control confirmation. `Force Stop` and `Reboot` skip the OS
   // shutdown sequence and can corrupt running guests; gate them behind a
   // typed-VMID match prompt to prevent misclicks. See audit Tier 2 #17.
@@ -1021,7 +1034,7 @@ export function VirtualMachines() {
   // A container restored from a backup carries the mark of its installation
   // and has no record on this host until it is recovered from the menu.
   const [ociRestored, setOciRestored] = useState(false)
-  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover"; recoverPrevious?: boolean } | null>(null)
+  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove"; recoverPrevious?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
 
@@ -7839,7 +7852,9 @@ export function VirtualMachines() {
                   const hasTerminal = selectedVM?.type === "lxc" && selectedVM?.status === "running" && capabilities.terminal
                   const controls = capabilities.guests
                   const canRemove = capabilities.admin && selectedVM?.type === "lxc"
-                  const showRemovalHint = canRemove && selectedVM?.status === "running"
+                  // OCI manager Apps stops an application itself before removing it.
+                  const ociGuest = Boolean(selectedVM && isOciGuest(selectedVM))
+                  const showRemovalHint = canRemove && !ociGuest && selectedVM?.status === "running"
                   const pendingAction = controlAction?.vmid === selectedVM?.vmid ? controlAction?.action : null
                   const controlLabel = (action: string, key: string) => pendingAction === action
                     ? t(`vmLxc.actions.${action}Pending`) : t(key)
@@ -7908,7 +7923,7 @@ export function VirtualMachines() {
                           type="button"
                           variant="outline"
                           className="w-full border-red-600/50 text-red-400 hover:text-red-300 disabled:pointer-events-auto disabled:cursor-not-allowed"
-                          disabled={selectedVM?.status !== "stopped" || controlLoading}
+                          disabled={(selectedVM?.status !== "stopped" && !ociGuest) || controlLoading}
                           aria-describedby={showRemovalHint ? removalHintId : undefined}
                           onClick={() => setRemoveLxcOpen(true)}
                           aria-label={t("actions.remove")}
@@ -7946,17 +7961,9 @@ export function VirtualMachines() {
         target={selectedVM?.type === "lxc" ? selectedVM : null}
         open={removeLxcOpen}
         onOpenChange={setRemoveLxcOpen}
-        onRemoved={(vmid) => {
-          void revalidate("/api/apps/custom-links")
-          vmModalCacheRef.current.details.delete(vmid)
-          vmModalCacheRef.current.backups.delete(vmid)
-          vmModalCacheRef.current.schedule.delete(vmid)
-          vmModalCacheRef.current.mountPoints.delete(vmid)
-          vmModalCacheRef.current.firewall.delete(vmid)
-          void mutate(current => current?.filter(vm => vm.vmid !== vmid), { revalidate: true })
-          setSelectedVM(current => current?.vmid === vmid ? null : current)
-          setVMDetails(current => current?.vmid === vmid ? null : current)
-        }}
+        onRemoved={forgetRemovedGuest}
+        // A container of OCI manager Apps is removed by it, with its volumes.
+        onRemoveOci={(vmid) => setOciAction({ vmid, action: "remove" })}
       />
 
       {/* Destructive control confirmation (Force Stop / Reboot) */}
@@ -8295,8 +8302,15 @@ export function VirtualMachines() {
           open={!!ociAction}
           onClose={() => {
             const vmid = ociAction.vmid
+            const removal = ociAction.action === "remove"
             setOciAction(null)
             if (!shouldRefreshOciAfterCompletion(ociCompletionCodeRef.current)) return
+            if (removal) {
+              // Removed: the container is gone. Otherwise it stays as it was.
+              if (ociCompletionCodeRef.current === 0) forgetRemovedGuest(vmid)
+              else void mutate()
+              return
+            }
             // The image, the digest and the record changed: read them again.
             fetchApi(`/api/vms/${vmid}/apps/check`, { method: "POST" })
               .catch(() => undefined)
@@ -8315,6 +8329,7 @@ export function VirtualMachines() {
           title={ociAction.action === "update" ? t(ociAction.recoverPrevious
             ? "vmLxc.ociUpdates.terminalTitleRecoverPrevious" : "vmLxc.ociUpdates.terminalTitleUpdate")
             : ociAction.action === "recover" ? t("vmLxc.ociUpdates.terminalTitleRecover")
+            : ociAction.action === "remove" ? t("vmLxc.ociUpdates.terminalTitleRemove")
             : t("vmLxc.ociUpdates.terminalTitleModify")}
           description={t("vmLxc.ociUpdates.terminalDescription")}
           params={{

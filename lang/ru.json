@@ -10176,7 +10176,7 @@
   "Update system to latest PVE 8.4+ (if not done already):": "Обновите систему до последней версии PVE 8.4 или новее (если это ещё не сделано):",
   "Update the image with the saved configuration": "Обновить образ с сохранённой конфигурацией",
   "Update the whole stack?": "Обновить весь стек?",
-  "Update, modify or recreate one installed OCI instance": "Обновить, изменить или пересоздать один установленный экземпляр OCI",
+  "Update, modify, recreate or remove one installed OCI instance": "Обновить, изменить, пересоздать или удалить один установленный экземпляр OCI",
   "Updated": "Обновлено",
   "Updated recipes since your last visit: {count}": "Обновлённые рецепты с Вашего последнего посещения: {count}",
   "Updated settings": "Настройки обновлены",
