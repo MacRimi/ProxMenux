@@ -417,14 +417,23 @@ def ask_shared_directories(ui, template: dict[str, Any], mounts: list[dict[str, 
                 # The rules name the identity of the application and, in an
                 # unprivileged container, the one its root has on the host.
                 ids = ", ".join(str(value) for value in dict.fromkeys([uid, gid, *([shift] if shift else [])]))
-                if ui.confirm(translate(
+                text = translate(
                         "{path} already exists and belongs to another user of the host, so {app} cannot "
                         "write to it.\n\nProxMenux can add access rules (ACL) to this directory, to "
                         "everything inside it and to what is created there later, for the users and groups "
                         "{app} runs as on the host (IDs {ids}). The owner of the files does not change and "
                         "whatever reads or writes them today keeps doing so; the owner of the directory "
                         "also gets access to the files {app} creates.\n\nGrant {app} access to this "
-                        "directory?").format(path=mount["source"], app=title, ids=ids), True):
+                        "directory?").format(path=mount["source"], app=title, ids=ids)
+                datasets = host.zfs_datasets_without_acl(mount["source"])
+                if datasets:
+                    # A ZFS dataset keeps no ACL until it is told to.
+                    body, _, question = text.rpartition("\n\n")
+                    text = "\n\n".join([body, translate(
+                        "The directory is on ZFS without ACL support ({datasets}). ProxMenux turns it on "
+                        "for it (acltype=posixacl, xattr=sa); the permissions of the files that are there "
+                        "do not change.").format(datasets=", ".join(datasets)), question])
+                if ui.confirm(text, True):
                     mount["grant_access"] = True
         from .custom_mounts import validate_mount
         mount["container_path"] = validate_mount(mount, [*mounts, *added])

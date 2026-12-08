@@ -1989,13 +1989,37 @@ fi
 # application creates in it. The rule names the identity the application
 # writes with and, in an unprivileged container, its root user as well, which
 # is who lists the folders and answers the access checks of an NFS client.
+# The ZFS datasets under a directory that do not keep POSIX ACLs: the one
+# that holds it and those mounted inside it. Nothing off ZFS.
+zfs_datasets_without_acl() {
+  local source=$1 dataset name mountpoint acltype
+  command -v zfs >/dev/null 2>&1 || return 0
+  [[ $(findmnt -n -o FSTYPE -T "$source" 2>/dev/null) == zfs ]] || return 0
+  dataset=$(findmnt -n -o SOURCE -T "$source" 2>/dev/null)
+  [[ -n $dataset ]] || return 0
+  while IFS=$'\t' read -r name mountpoint acltype; do
+    [[ $name == "$dataset" || $mountpoint == "$source" || $mountpoint == "${source%/}"/* ]] || continue
+    [[ $acltype == off || $acltype == noacl ]] && printf '%s\n' "$name"
+  done < <(zfs list -H -r -t filesystem -o name,mountpoint,acltype "$dataset" 2>/dev/null)
+  return 0
+}
+
+ACL_DATASETS=()
 grant_shared_access() {
-  local source=$1 owner group triplet spec default_spec
+  local source=$1 owner group triplet spec default_spec dataset
   if ! command -v setfacl >/dev/null 2>&1 || ! command -v getfacl >/dev/null 2>&1; then
     # A host installed on ZFS does not bring the ACL tools.
     oci_log "Installing the acl package to grant access to $source"
     DEBIAN_FRONTEND=noninteractive apt-get install -y acl >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
   fi
+  # A ZFS dataset keeps no ACL until it is told to; the installer said so
+  # before the user granted the access. The modes of its files stay.
+  while IFS= read -r dataset; do
+    [[ -n $dataset ]] || continue
+    oci_log "Turning on POSIX ACLs on the ZFS dataset $dataset"
+    zfs set acltype=posixacl xattr=sa "$dataset" >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
+    ACL_DATASETS+=("$dataset")
+  done < <(zfs_datasets_without_acl "$source")
   spec="u:${HOST_BIND_UID}:rwX,g:${HOST_BIND_GID}:rwX"
   default_spec="d:u:${HOST_BIND_UID}:rwx,d:g:${HOST_BIND_GID}:rwx"
   if [[ $HOST_ROOT_UID != 0 ]]; then
@@ -2089,6 +2113,10 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
       else
         oci_log "Could not grant access with an ACL: $SOURCE"
         MOUNT_WARNINGS+=("$(translate "Access could not be granted completely; the application may be unable to write to:") $SOURCE")
+      fi
+      if (( ${#ACL_DATASETS[@]} )); then
+        MOUNT_NOTES+=("$(translate "ACL support turned on for the ZFS dataset:") ${ACL_DATASETS[*]}")
+        ACL_DATASETS=()
       fi
     fi
     if [[ -d $SOURCE ]]; then
