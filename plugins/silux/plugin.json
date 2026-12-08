@@ -7,6 +7,15 @@
   "author": "rcv11x",
   "license": "GPL-3.0",
   "homepage": "https://github.com/rcv11x/silux",
+  "screenshots": [
+    "https://raw.githubusercontent.com/rcv11x/silux/master/capturas/en/inicio.webp",
+    "https://raw.githubusercontent.com/rcv11x/silux/master/capturas/en/cpu.webp",
+    "https://raw.githubusercontent.com/rcv11x/silux/master/capturas/en/caches.webp",
+    "https://raw.githubusercontent.com/rcv11x/silux/master/capturas/en/placa.webp",
+    "https://raw.githubusercontent.com/rcv11x/silux/master/capturas/en/graficos.webp",
+    "https://raw.githubusercontent.com/rcv11x/silux/master/capturas/en/almacenamiento.webp",
+    "https://raw.githubusercontent.com/rcv11x/silux/master/capturas/en/sensores.webp"
+  ],
   "monitor_api": ">=1 <2",
   "products": ["pve", "pbs"],
   "architectures": ["amd64"],
