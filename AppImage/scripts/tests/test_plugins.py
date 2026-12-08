@@ -53,6 +53,20 @@ class PluginTests(unittest.TestCase):
     def test_a_valid_manifest_has_no_problems(self):
         self.assertEqual(plugins.validate(manifest(), "easyzfs"), [])
 
+    def test_a_service_without_web_interface_and_its_hardware(self):
+        service = manifest(page="apps", packages=["python3-venv", "caddy"],
+                           requires={"label": "AOOSTAR WTR MAX", "dmi_product": ["WTR MAX"], "usb": ["0416:90a1"]})
+        service["app"] = {"runtime": "host", "modes": ["standalone"], "install": ["app/install.sh"]}
+        self.assertEqual(plugins.validate(service, "easyzfs"), [])
+        cases = {
+            "invalid packages": {"packages": ["Caddy; rm"]},
+            "invalid requires": {"requires": {"dmi_product": ["WTR MAX"]}},
+            "invalid requires.usb": {"requires": {"label": "x", "usb": ["0416-90a1"]}},
+        }
+        for problem, change in cases.items():
+            self.assertIn(problem, plugins.validate(dict(service, **change), "easyzfs"), problem)
+        self.assertIn("invalid requires", plugins.validate(dict(service, requires={"label": "x", "pci": ["1"]}), "easyzfs"))
+
     def test_manifest_problems(self):
         cases = {
             "id does not match its folder": (manifest(), "other"),
@@ -140,6 +154,46 @@ class FirewallTests(unittest.TestCase):
         self.host_fw.write_text("[OPTIONS]\nenable: 1\n")
         self.assertFalse(plugin_firewall.open_port(8100, "easyzfs"))
         self.assertEqual(self.host_fw.read_text(), "[OPTIONS]\nenable: 1\n")
+
+class AppVersionTests(unittest.TestCase):
+    """The version shown is the one the app reports, not the package's."""
+
+    def serve(self, status, body):
+        import http.server
+        import threading
+
+        class App(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), App)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        plugins._app_versions.clear()
+        return server.server_address[1]
+
+    def plugin(self, port, state="installed"):
+        data = manifest()
+        data["app"] = dict(data["app"], port=port, version="/api/version")
+        return {"id": "easyzfs", "manifest": data, "problems": [], "state": {"status": state}}
+
+    def test_the_app_reports_its_version(self):
+        port = self.serve(200, b'{"version": "2.9.33", "go": "1.24"}')
+        self.assertEqual(plugins.app_version(self.plugin(port)), "2.9.33")
+
+    def test_no_version_when_the_app_asks_for_a_sign_in_or_answers_nonsense(self):
+        for status, body in ((401, b'{"error": "unauthorized"}'), (200, b"<html>"), (200, b'{"version": "<b>x</b>"}')):
+            port = self.serve(status, body)
+            self.assertEqual(plugins.app_version(self.plugin(port)), "", body)
+        port = self.serve(200, b'{"version": "1.0"}')
+        self.assertEqual(plugins.app_version(self.plugin(port, state="installing")), "")
 
 
 if __name__ == "__main__":

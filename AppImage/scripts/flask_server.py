@@ -15284,7 +15284,16 @@ def _terminal_lxc_update_completed(*, script_path, params, exit_code, duration_s
     )
 
 
-set_script_completion_hook(_terminal_lxc_update_completed)
+def _terminal_script_completed(**kwargs):
+    _terminal_lxc_update_completed(**kwargs)
+    try:
+        from flask_plugins_routes import terminal_finished
+        terminal_finished(**kwargs)
+    except Exception as e:
+        print(f"[ProxMenux] Plugin run not recorded: {e}")
+
+
+set_script_completion_hook(_terminal_script_completed)
 
 
 @app.route('/api/lxc-updates/<int:vmid>/applied', methods=['POST'])
@@ -23993,6 +24002,11 @@ if __name__ == '__main__':
         plugin_gateway.reconcile()
     except Exception as e:
         print(f"[ProxMenux] Plugin gateways not started: {e}")
+    try:
+        import plugin_collector
+        plugin_collector.start()
+    except Exception as e:
+        print(f"[ProxMenux] Plugin collectors not started: {e}")
 
     try:
         if ssl_ctx and ssl_loaded:

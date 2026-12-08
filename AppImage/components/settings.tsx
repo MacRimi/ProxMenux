@@ -9,7 +9,6 @@ import { NotificationSettings } from "./notification-settings"
 import { HealthThresholds } from "./health-thresholds"
 import { LxcUpdateDetection } from "./lxc-update-detection"
 import { DiskExclusions } from "./disk-exclusions"
-import { PluginsSettings } from "./plugins-settings"
 import { optimizationDescription, optimizationToolName } from "../lib/optimization-descriptions"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
@@ -1906,7 +1905,6 @@ export function Settings() {
 
       <DiskExclusions />
 
-      {capabilities.admin && <PluginsSettings />}
 
       {/* Health Monitor Thresholds — placed above Notifications because the
           values configured here drive what triggers the notifications below. */}

@@ -988,7 +988,9 @@ function MonitorDashboard({ product }: { product: Product }) {
 
           {!isPbs && <>
           <TabsContent value="apps" className="space-y-4 md:space-y-6 mt-0">
-            <AppsDashboard key={`apps-${componentKey}`} />
+            <PluginPageTabs page="apps">
+              <AppsDashboard key={`apps-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           <TabsContent value="catalog" className="space-y-4 md:space-y-6 mt-0">

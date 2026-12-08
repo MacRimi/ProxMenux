@@ -865,6 +865,13 @@ install_beta() {
         bash "$BASE_DIR/oci/engine/remote/stack_dependency_hook.sh" --refresh >/dev/null 2>&1 || true
         systemctl try-restart proxmenux-oci-watchdog.service >/dev/null 2>&1 || true
     fi
+    # The official plugins of the Monitor come with every version, like the
+    # OCI catalog. Installed plugins and added repositories are kept.
+    if [ -d "./plugins" ]; then
+        rm -rf "$BASE_DIR/plugins/official"
+        mkdir -p "$BASE_DIR/plugins/official"
+        cp -r "./plugins/"* "$BASE_DIR/plugins/official/" 2>/dev/null || true
+    fi
     # A host backup job saved with a schedule systemd rejects never runs.
     bash "$BASE_DIR/scripts/backup_restore/backup_scheduler.sh" --repair-schedules >/dev/null 2>&1 || true
     chmod +x "$INSTALL_DIR/$MENU_SCRIPT"

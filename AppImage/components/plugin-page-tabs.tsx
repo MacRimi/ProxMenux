@@ -5,6 +5,7 @@ import { ArrowLeft, Puzzle } from "lucide-react"
 import { useTheme } from "next-themes"
 import { fetchApi } from "../lib/api-config"
 import { useI18n } from "../lib/i18n/provider"
+import { PluginBlocks } from "./plugin-blocks"
 
 interface PluginTab {
   id: string
@@ -46,7 +47,9 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
     }
   }, [theme, language, tabs])
 
-  if (tabs.length === 0) return <>{children}</>
+  // The blocks of the plugins come after the blocks of the page.
+  const pageContent = <>{children}<PluginBlocks page={page} /></>
+  if (tabs.length === 0) return pageContent
 
   const open = (id: string) => {
     setActive(id)
@@ -75,7 +78,7 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
           ))}
         </div>
       </div>
-      <div className={active === "" ? "space-y-4 md:space-y-6" : "hidden"}>{children}</div>
+      <div className={active === "" ? "space-y-4 md:space-y-6" : "hidden"}>{pageContent}</div>
       {tabs.filter((tab) => opened.includes(tab.id)).map((tab) => (
         <iframe
           key={tab.id}

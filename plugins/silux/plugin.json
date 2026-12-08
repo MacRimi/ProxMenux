@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "id": "silux",
+  "name": "Silux",
+  "version": "1.0.0",
+  "description": "Hardware details in the Hardware page: processor clocks and power limits, memory modules, firmware and platform, and sensors with their limits.",
+  "author": "rcv11x",
+  "license": "GPL-3.0",
+  "homepage": "https://github.com/rcv11x/silux",
+  "monitor_api": ">=1 <2",
+  "products": ["pve", "pbs"],
+  "architectures": ["amd64"],
+  "page": "hardware",
+  "area": "node",
+  "permissions": ["root"],
+  "app": {
+    "runtime": "host",
+    "modes": ["standalone"],
+    "install": ["app/install.sh"],
+    "update": ["app/install.sh"],
+    "uninstall": ["app/install.sh", "--uninstall"]
+  },
+  "collector": {"command": ["collector/run.py"], "interval": 120, "timeout": 30},
+  "contributes": [
+    {"type": "block", "id": "processor", "title": "processor.title", "layout": [
+      {"piece": "key_value", "items": [
+        {"label": "processor.model", "value": "cpu_model"},
+        {"label": "processor.codename", "value": "cpu_codename"},
+        {"label": "processor.technology", "value": "cpu_technology"},
+        {"label": "processor.cores", "value": "cpu_cores"},
+        {"label": "processor.base", "value": "cpu_base_ghz", "unit": "GHz"},
+        {"label": "processor.turbo", "value": "cpu_turbo_ghz", "unit": "GHz"},
+        {"label": "processor.governor", "value": "cpu_governor"},
+        {"label": "processor.microcode", "value": "cpu_microcode"},
+        {"label": "processor.power", "value": "cpu_power_w", "unit": "W"},
+        {"label": "processor.limits", "value": "cpu_limits"},
+        {"label": "processor.temperature", "value": "cpu_temp_c", "unit": "°C"},
+        {"label": "processor.usage", "value": "cpu_usage", "format": "percent"}
+      ]}
+    ]},
+    {"type": "block", "id": "memory", "title": "memory.title", "layout": [
+      {"piece": "key_value", "items": [
+        {"label": "memory.slots", "value": "memory_slots"},
+        {"label": "memory.max", "value": "memory_max_bytes", "format": "bytes"}
+      ]},
+      {"piece": "table", "rows": "modules", "columns": [
+        {"key": "locator", "label": "memory.slot"},
+        {"key": "size", "label": "memory.size", "format": "bytes"},
+        {"key": "type", "label": "memory.type"},
+        {"key": "speed", "label": "memory.speed", "unit": "MT/s"},
+        {"key": "maker", "label": "memory.maker"},
+        {"key": "part", "label": "memory.part"},
+        {"key": "voltage", "label": "memory.voltage", "unit": "V"}
+      ]}
+    ]},
+    {"type": "block", "id": "platform", "title": "platform.title", "layout": [
+      {"piece": "key_value", "items": [
+        {"label": "platform.bios", "value": "bios"},
+        {"label": "platform.bios_date", "value": "bios_date"},
+        {"label": "platform.uefi", "value": "uefi", "format": "boolean"},
+        {"label": "platform.secure_boot", "value": "secure_boot", "format": "boolean"},
+        {"label": "platform.tpm", "value": "tpm"},
+        {"label": "platform.chipset", "value": "chipset"},
+        {"label": "platform.virtualization", "value": "virtualization"},
+        {"label": "platform.iommu", "value": "iommu_groups"}
+      ]}
+    ]},
+    {"type": "block", "id": "sensors", "title": "sensors.title", "layout": [
+      {"piece": "table", "rows": "sensors", "columns": [
+        {"key": "device", "label": "sensors.device"},
+        {"key": "sensor", "label": "sensors.sensor"},
+        {"key": "reading", "label": "sensors.reading"},
+        {"key": "high", "label": "sensors.high"},
+        {"key": "critical", "label": "sensors.critical"}
+      ]}
+    ]}
+  ]
+}

@@ -22,6 +22,8 @@ import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
 import { CloudVmCreate } from "./cloud-vm-wizard"
+import { CatalogPlugins } from "./catalog-plugins"
+import { PluginRepositoriesDialog } from "./plugin-repositories"
 
 type Kind = "oci" | "cs" | "pmx"
 type Group = "app" | "tool"
@@ -117,7 +119,7 @@ interface CatalogDetail extends CatalogItem {
 
 // A view of the tab: a category of applications, every application, or one
 // of the groups of tools.
-type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string }
+type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string } | { type: "plugins" }
 
 const CS_LOGO = "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/community-scripts.webp"
 const PMX_LOGO = "/images/proxmenux-logo.png"
@@ -978,6 +980,11 @@ export function CatalogTab() {
   const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
   const [vmWizard, setVmWizard] = useState<"image" | "template" | null>(null)
+  const [pluginCount, setPluginCount] = useState(0)
+  const [repositoriesOpen, setRepositoriesOpen] = useState(false)
+  // Repositories of other developers, once the Monitor accepts them.
+  const [addedRepositories, setAddedRepositories] = useState<number | null>(null)
+  const [pluginsVersion, setPluginsVersion] = useState(0)
   const { capabilities } = useAccess()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [showSettings, setShowSettings] = useState(false)
@@ -1032,6 +1039,14 @@ export function CatalogTab() {
     document.addEventListener("visibilitychange", onVisible)
     return () => { active = false; timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", onVisible) }
   }, [language, attempt])
+
+  // How many plugin repositories were added, for the Catalog settings.
+  useEffect(() => {
+    if (!showSettings || !capabilities.admin) return
+    fetchApi<{ repositories?: { official: boolean }[]; third_party?: boolean }>("/api/plugins/repositories")
+      .then(data => setAddedRepositories(data.third_party ? (data.repositories || []).filter(r => !r.official).length : null))
+      .catch(() => setAddedRepositories(null))
+  }, [showSettings, capabilities.admin, pluginsVersion])
 
   useEffect(() => {
     if (!showSettings) return
@@ -1105,7 +1120,7 @@ export function CatalogTab() {
   }, [apps, newDays])
 
   const listed = useMemo(() => {
-    if (!view || view.type === "section") return []
+    if (!view || view.type === "section" || view.type === "plugins") return []
     if (view.type === "new") return newApps
     const list = view.type === "category" ? apps.filter(i => i.category === view.name) : apps
     return [...list].sort((a, b) => a.name.localeCompare(b.name) || publisherRank(a) - publisherRank(b))
@@ -1135,10 +1150,12 @@ export function CatalogTab() {
   const viewTitle = !view ? "" : view.type === "category" ? getCategoryLabel(t, view.name)
     : view.type === "all" ? t("catalog.allApps")
     : view.type === "new" ? t("catalog.newApps", { days: newDays })
+    : view.type === "plugins" ? t("catalog.plugins")
     : titles.get(view.key) || ""
   const viewIcon = !view ? "" : view.type === "category" ? view.name : view.type === "all" ? "__all"
-    : view.type === "new" ? "__new" : `__section_${view.key}`
-  const viewCount = sectionView ? sectionView.own.length + sectionView.external.length : listed.length
+    : view.type === "new" ? "__new" : view.type === "plugins" ? "__plugins" : `__section_${view.key}`
+  const viewCount = view?.type === "plugins" ? pluginCount
+    : sectionView ? sectionView.own.length + sectionView.external.length : listed.length
 
   return (
     <SectionTitles.Provider value={titles}>
@@ -1178,6 +1195,19 @@ export function CatalogTab() {
               <Switch checked={settings.broadSearch} onCheckedChange={v => updateSettings({ ...settings, broadSearch: v })}
                 className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-input border border-border" />
             </div>
+            {capabilities.admin && addedRepositories !== null && (
+              <div className="flex items-start justify-between gap-4">
+                <div className="grid gap-0.5">
+                  <span className="font-medium">{t("plugins.repositories.title")}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {addedRepositories ? t("plugins.repositories.summary", { count: addedRepositories }) : t("plugins.repositories.onlyOfficial")}
+                  </span>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => { setShowSettings(false); setRepositoriesOpen(true) }}>
+                  {t("plugins.repositories.manage")}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1217,7 +1247,7 @@ export function CatalogTab() {
               {shownSections.filter(section => section.kind === "pmx").map(section => (
                 <Tile key={section.key} icon={`__section_${section.key}`} label={section.title} onClick={() => setView({ type: "section", key: section.key })} />
               ))}
-              <Tile icon="__plugins" label={t("catalog.plugins")} hint={t("catalog.pluginsSoon")} disabled />
+              {capabilities.admin && <Tile icon="__plugins" label={t("catalog.plugins")} onClick={() => setView({ type: "plugins" })} />}
             </div>
           </section>
           {shownSections.some(section => section.kind === "cs") && (
@@ -1257,7 +1287,9 @@ export function CatalogTab() {
             <h2 className="m-0 text-lg font-semibold">{viewTitle}</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{t("catalog.itemsCount", { count: viewCount })}</span>
           </div>
-          {sectionView ? (
+          {view.type === "plugins" ? (
+            <CatalogPlugins key={pluginsVersion} onCount={setPluginCount} />
+          ) : sectionView ? (
             <>
               {sectionView.own.length > 0 && grid(sectionView.own)}
               {sectionView.external.length > 0 && (
@@ -1276,6 +1308,11 @@ export function CatalogTab() {
 
       {open && <Sheet key={open.key} item={open} onClose={() => setOpen(null)} onRun={advanced => { setRun({ item: open, advanced }); setOpen(null) }}
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
+
+      {capabilities.admin && (
+        <PluginRepositoriesDialog open={repositoriesOpen} onOpenChange={setRepositoriesOpen}
+          onChanged={() => setPluginsVersion(n => n + 1)} />
+      )}
 
       {lxcWizard && <PlainLxcCreate open onOpenChange={setLxcWizard} onCreated={() => {}} />}
       {vmWizard && <CloudVmCreate open source={vmWizard} onOpenChange={next => { if (!next) setVmWizard(null) }} />}

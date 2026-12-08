@@ -86,6 +86,8 @@ _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _READING = {
     "/api/auth/oidc/config": "admin",
     "/api/plugins": "admin",
+    "/api/plugins/catalog": "admin",
+    "/api/plugins/repositories": "admin",
     "/api/audit/changes": "admin",
     "/api/audit/checks": "admin",
     "/api/audit/compare": "admin",
@@ -139,6 +141,7 @@ _AREA = {
     "/api/monitor-links": BASE,
     # Each plugin tab is filtered by the area of its plugin.
     "/api/plugins/pages/": BASE,
+    "/api/plugins/blocks/": BASE,
     "/api/proxmenux/": BASE,
     "/api/updates/post-install": BASE,
     "/api/security/": BASE,

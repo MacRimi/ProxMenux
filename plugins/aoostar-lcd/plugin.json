@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "id": "aoostar-lcd",
+  "name": "AOOSTAR LCD cards",
+  "version": "1.0.0",
+  "description": "Status cards for the front USB LCD of AOOSTAR mini PCs and NAS: CPU, memory, network, temperatures, disks and ZFS pools.",
+  "author": "phyrexia",
+  "license": "MIT",
+  "homepage": "https://github.com/phyrexia/aoostar-lcd-cards",
+  "monitor_api": ">=1 <2",
+  "products": [
+    "pve",
+    "pbs"
+  ],
+  "architectures": [
+    "amd64"
+  ],
+  "page": "hardware",
+  "area": "node",
+  "permissions": [
+    "host:service",
+    "root"
+  ],
+  "packages": [
+    "python3-venv"
+  ],
+  "requires": {
+    "label": "AOOSTAR WTR MAX or GEM12+ PRO with its front LCD",
+    "usb": [
+      "0416:90a1"
+    ]
+  },
+  "app": {
+    "runtime": "host",
+    "modes": [
+      "standalone"
+    ],
+    "install": [
+      "app/install.sh"
+    ],
+    "update": [
+      "app/install.sh",
+      "--update"
+    ],
+    "uninstall": [
+      "app/install.sh",
+      "--uninstall"
+    ],
+    "data": [
+      "/etc/aoostar-lcd",
+      "/var/lib/aoostar-lcd"
+    ]
+  },
+  "collector": {
+    "command": [
+      "collector/status.py"
+    ],
+    "interval": 60,
+    "timeout": 25
+  },
+  "contributes": [
+    {
+      "type": "block",
+      "id": "status",
+      "title": "status.title",
+      "layout": [
+        {
+          "piece": "badge",
+          "label": "status.service",
+          "value": "service"
+        },
+        {
+          "piece": "key_value",
+          "items": [
+            {
+              "label": "status.device",
+              "value": "device"
+            },
+            {
+              "label": "status.since",
+              "value": "since"
+            },
+            {
+              "label": "status.config",
+              "value": "config"
+            },
+            {
+              "label": "status.cards",
+              "value": "cards_on"
+            }
+          ]
+        },
+        {
+          "piece": "status_list",
+          "rows": "cards"
+        }
+      ]
+    }
+  ]
+}
