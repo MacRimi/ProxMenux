@@ -1359,7 +1359,7 @@ def healthcheck(vmid, template):
         started = time.monotonic()
         while time.monotonic() - started < stability:
             if run('pct', 'status', str(vmid)).strip() != b'status: running':
-                raise ValueError(translate('The restored service stopped; the recovery is not confirmed'))
+                raise ValueError(translate('The restored service stopped; the recovery is not confirmed') + space_note([vmid]))
             time.sleep(2)
         log(f'container {vmid} kept running for {stability}s')
         return None
@@ -1379,7 +1379,7 @@ def healthcheck(vmid, template):
     managed_network = any(re.fullmatch(r'net[0-9]+', key) for key in config)
     while time.monotonic() - started < timeout:
         if run('pct', 'status', str(vmid)).strip() != b'status: running':
-            raise ValueError(translate('The restored service stopped; the recovery is not confirmed'))
+            raise ValueError(translate('The restored service stopped; the recovery is not confirmed') + space_note([vmid]))
         if shared:
             addresses = ['127.0.0.1']
         elif managed_network:
@@ -1412,7 +1412,7 @@ def healthcheck(vmid, template):
             stable_since = None
         log(f'waiting for the restored service: {int(time.monotonic() - started)}s')
         time.sleep(2)
-    raise ValueError(translate('The restored service did not pass its health check'))
+    raise ValueError(translate('The restored service did not pass its health check') + space_note([vmid]))
 
 
 def owned(vmid, marker):
@@ -1628,6 +1628,60 @@ def backup_size(vmid):
             raise ValueError(translate('The disk usage of the container could not be read'))
         total += int(float(match.group(1)) * units[match.group(2)])
     return total
+
+
+# A volume this full is named before an update, and when a start fails.
+NEARLY_FULL_PERCENT = 90
+FULL_PERCENT = 95
+_DF_LINE = re.compile(r'^(\S+)\s+.*?\s+[0-9.]+[KMGTPE]?\s+[0-9.]+[KMGTPE]?\s+[0-9.]+[KMGTPE]?\s+([0-9.]+)%?\s+(/.*)$')
+
+
+def volume_usage(vmid):
+    """The use of each volume of a container as `pct df` reports it: its key
+    (rootfs, mp0...), its path in the container and the percentage used."""
+    usage = []
+    for line in run('pct', 'df', str(vmid)).decode().splitlines()[1:]:
+        # A host directory may have spaces in its name; the sizes may not.
+        match = _DF_LINE.match(line.strip())
+        if match:
+            usage.append((match.group(1), match.group(3), float(match.group(2))))
+    return usage
+
+
+def full_volumes(vmids, percent=FULL_PERCENT, describe=None):
+    """The volumes of these containers used at `percent` or more, as text such
+    as "/var/lib/postgresql of CT 311 (98%)"; a container that cannot be
+    measured is left out."""
+    found = []
+    for vmid in vmids:
+        try:
+            usage = volume_usage(vmid)
+        except Exception:  # noqa: BLE001 - a diagnosis never hides the failure it explains.
+            continue
+        name = describe(vmid) if describe else f'CT {vmid}'
+        for _, path, used in usage:
+            if used >= percent:
+                found.append(f"{path} {translate('of')} {name} ({used:.0f}%)")
+    return found
+
+
+def space_note(vmids, describe=None):
+    """What to add to a failed start when a volume is full: a full disk stops
+    databases and applications that write while they start."""
+    full = full_volumes(vmids, FULL_PERCENT, describe)
+    if not full:
+        return ''
+    return f" {translate('A volume is full, which may be the cause:')} {', '.join(full)}."
+
+
+def warn_nearly_full(vmids, describe=None):
+    """Before an update: names the volumes that are nearly full. The update
+    goes on; an application that grows its data while it starts, such as a
+    database that migrates or rebuilds its indexes, may run out of space."""
+    full = full_volumes(vmids, NEARLY_FULL_PERCENT, describe)
+    if full:
+        msg_warn(f"{translate('Nearly full volumes; the application may run out of space when it starts:')} {', '.join(full)}")
+    return full
 
 
 def prune_backups(root, vmid):

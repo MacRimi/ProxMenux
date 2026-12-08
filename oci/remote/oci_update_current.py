@@ -398,6 +398,8 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         # Also refuses a container that HA manages, before the image is downloaded.
         transaction.preflight(record, desired, config)
         msg_ok(translate('Container checked'))
+        if operation == 'update':
+            transaction.warn_nearly_full([vmid])
         current = record['observed']['image'] if operation == 'update' else None
         check = lambda: work_backup.locate(
             instances.location(instances.ROOT, vmid).parent / 'transactions' / 'check', [vmid], record, vmid)

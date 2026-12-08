@@ -83,7 +83,9 @@ def recover_state(path, state, adapter):
         msg_ok(translate('Backups verified'))
     save(path, state, 'recovering')
     try:
-        if state['stop_intent']:
+        # Keeping the current state leaves running what was restored and
+        # started already; only what should run and does not is started.
+        if state['stop_intent'] and not getattr(adapter, 'keep_current', False):
             msg_info(translate('Stopping the stack...'))
             for vmid in state['plan']['stop_order']:
                 adapter.stop(vmid)
@@ -93,10 +95,11 @@ def recover_state(path, state, adapter):
                 backup = state['backups'].get(str(vmid))
                 if backup is None:
                     raise ValueError(translate('A stack backup is missing; a partial restore is not allowed'))
+            keep = getattr(adapter, 'keep_current', False)
             for vmid in state['plan']['start_order']:
-                msg_info(f"{translate('Restoring')} {member(adapter, vmid)}...")
+                msg_info(f"{translate('Checking') if keep else translate('Restoring')} {member(adapter, vmid)}...")
                 adapter.restore(vmid, state['backups'][str(vmid)], state['id'])
-                msg_ok(f"{translate('Restored:')} {member(adapter, vmid)}")
+                msg_ok(f"{translate('Current state kept:') if keep else translate('Restored:')} {member(adapter, vmid)}")
             msg_info(translate('Restoring the stack records...'))
             adapter.restore_contracts(state['plan'], state['id'])
             msg_ok(translate('Stack records restored'))

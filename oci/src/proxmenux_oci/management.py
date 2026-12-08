@@ -682,6 +682,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
     primary_id = record.get('stack_member', {}).get('primary_vmid', row['vmid'])
     primary = instances.read(instances.ROOT, primary_id)
     pending = primary.get('pending_stack_transaction')
+    changed = []
     if pending and runner is not None:
         ui.message(translate('Finish or recover pending OCI operations before preparing a batch.'), translate('OCI management'))
         return False
@@ -741,12 +742,35 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                 question=translate('Recover or complete the operation?'), default=True):
             return CANCELLED
         import json
-        members = json.loads(Path(pending).read_text())['plan']['members']
+        state = json.loads(Path(pending).read_text())
+        members = state['plan']['members']
+        if state.get('phase') == 'recovery-failed':
+            # A failed recovery that restored every member already, and some
+            # were changed in Proxmox afterwards: restoring them again would
+            # undo that work, so their current state can be kept instead.
+            try:
+                import oci_stack_native
+                adapter = oci_stack_native.NativeAdapter(instances.ROOT, Path(pending), state['plan'])
+                recovered = adapter.recovered_members()
+                if set(recovered) == set(adapter.records):
+                    changed = [adapter.describe(vmid) for vmid, was_changed in recovered.items() if was_changed]
+            except (ImportError, OSError, ValueError, KeyError, RuntimeError):
+                changed = []
+        if changed and not ui.review(
+                translate('The recovery restored every container of the application, and these were changed in '
+                          'Proxmox afterwards: {members}. The operation can be closed keeping the current state of '
+                          'every container, without restoring any backup. The containers that should be running are '
+                          'started and checked.').format(members=', '.join(changed)),
+                translate('Recover OCI stack'),
+                question=translate('Keep the current state and close the operation?'), default=False):
+            return CANCELLED
     if not pending and not _work_backup_ready(project, ui, primary_id):
         return False
     command = [sys.executable, str(project / 'remote/oci_stack_native.py'), str(primary_id)]
     if pending:
         command.append('--recover')
+        if changed:
+            command.append('--keep-current')
     else:
         command.extend(lifecycle_args)
         if action == 'recreate':

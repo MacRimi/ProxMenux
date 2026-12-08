@@ -164,6 +164,7 @@ class UpdateWording(unittest.TestCase):
                                     read=lambda root, vmid: record, command=lambda *args: b'arch: amd64')
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
                                       external_changes=lambda *args: {}, preflight=lambda *args: None,
+                                      warn_nearly_full=lambda *args: [],
                                       require_backup_space=lambda *args: self.fail('backup space checked on no-op'),
                                       apply=lambda *args, **kwargs: self.fail('apply on no-op'))
         scope = {'instances': instances, 'transaction': transaction,
