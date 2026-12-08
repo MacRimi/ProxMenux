@@ -73,6 +73,7 @@ The icon is shown only as an image, never as part of the page, so an SVG with sc
 | `version` | yes | The version of the **plugin package** (this folder), not of the app. Semantic versioning. Raise it only when the package changes: the Catalog then offers the update. |
 | `description` | no | One or two sentences, up to 300 characters: the text of its Catalog card. |
 | `author`, `license`, `homepage` | no | Shown in its Catalog sheet. |
+| `screenshots` | no | Up to 10 `https://` addresses of screenshots that the project of the app publishes, shown in its Catalog sheet. Each one is cited under the image: an address on `raw.githubusercontent.com` cites its repository, any other address its site. |
 | `monitor_api` | yes | The versions of this contract it works with, such as `">=1 <2"`. |
 | `products` | yes | `pve`, `pbs` or both. |
 | `architectures` | yes | `amd64`, `arm64` or both. |
@@ -84,7 +85,7 @@ The icon is shown only as an image, never as part of the page, so an SVG with sc
 | `app` | no | The app it installs. See [The app](#the-app). |
 | `collector`, `contributes` | no | Its blocks and the program that reads their data. See [Blocks in a Monitor page](#blocks-in-a-monitor-page). |
 
-A server where the product, the architecture or the hardware does not match does not list the plugin in the Catalog at all.
+A server where the product or the architecture does not match does not list the plugin in the Catalog at all. One that lacks the hardware lists it without the install button (see [Hardware requirements](#hardware-requirements)).
 
 ## The app
 
@@ -207,7 +208,7 @@ Up to 10 blocks per plugin and 10 pieces per block. The pieces:
 
 ## Hardware requirements
 
-A plugin for specific hardware lists it in `requires`. The Catalog only offers it on a server that matches; once installed, it stays listed even if the device is unplugged.
+A plugin for specific hardware lists it in `requires`. The Catalog lists it on every server, with the `label` on its card, so whoever has that hardware finds it; only a server that matches can install it. Once installed, it stays managed from there even if the device is unplugged.
 
 ```json
 "requires": {

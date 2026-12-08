@@ -102,12 +102,22 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(item["description"], "ZFS pools, datasets and shares.")
         self.assertTrue(item["icon"].startswith("data:image/svg+xml;base64,"))
         self.assertEqual(item["unsupported"], "")
+        self.assertEqual((item["screenshots"], item["screenshot_credits"]), ([], []))
         self.assertIn("unknown page", self.item("broken")["problems"])
         self.assertIn("shadow is a link", self.item("broken")["problems"])
         with self.assertRaises(plugins.PluginError):
             plugin_repos.add_repository(URL)
         # The clones are not plugins of their own.
         self.assertEqual(plugins.installed(), [])
+
+    def test_screenshots_cite_where_they_come_from(self):
+        shot = "https://raw.githubusercontent.com/gnacho/easyzfs/main/assets/hero-en-dark.png"
+        self.publish(manifest(screenshots=[shot]))
+        plugin_repos.add_repository(URL)
+        item = self.item()
+        self.assertEqual(item["screenshots"], [shot])
+        self.assertEqual(item["screenshot_credits"], [{"label": "github.com/gnacho/easyzfs",
+                                                       "url": "https://github.com/gnacho/easyzfs"}])
 
     def test_install_copies_the_folder_and_waits_for_the_app(self):
         plugin_repos.add_repository(URL)
@@ -256,7 +266,7 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(plugin_repos.repositories(), [])
             self.assertEqual(plugin_repos.catalog(), [])
 
-    def test_only_what_runs_on_this_hardware_is_offered(self):
+    def test_what_needs_other_hardware_is_shown_but_not_installed(self):
         lcd = manifest(id="aoostar-lcd", name="AOOSTAR LCD", permissions=["host:service"],
                        requires={"label": "AOOSTAR front LCD", "usb": ["0416:90a1"]})
         lcd["app"] = {"runtime": "host", "modes": ["standalone"], "install": ["app/install.sh"]}
@@ -269,14 +279,17 @@ class RepositoryTests(unittest.TestCase):
         other = {"dmi_vendor": ["supermicro"], "dmi_product": ["x11sch"]}
         with mock.patch.object(plugin_repos, "_dmi", lambda: other), \
              mock.patch.object(plugin_repos, "_usb_ids", lambda: {"1d6b:0002"}):
-            self.assertEqual(sorted(i["id"] for i in plugin_repos.catalog()), ["easyzfs"])
+            items = {i["id"]: i for i in plugin_repos.catalog()}
+            self.assertEqual(sorted(items), ["aoostar-lcd", "easyzfs", "wtr-fans"])
+            self.assertEqual(items["aoostar-lcd"]["unsupported"], "hardware")
+            self.assertEqual(items["easyzfs"]["unsupported"], "")
             with self.assertRaisesRegex(plugins.PluginError, "hardware"):
                 plugin_repos.install(key, "aoostar-lcd", "standalone", False, "")
         aoostar = {"dmi_vendor": ["aoostar"], "dmi_product": ["wtr max"]}
         with mock.patch.object(plugin_repos, "_dmi", lambda: aoostar), \
              mock.patch.object(plugin_repos, "_usb_ids", lambda: {"0416:90a1"}):
             items = {i["id"]: i for i in plugin_repos.catalog()}
-            self.assertEqual(sorted(items), ["aoostar-lcd", "easyzfs", "wtr-fans"])
+            self.assertEqual(items["aoostar-lcd"]["unsupported"], "")
             self.assertEqual(items["aoostar-lcd"]["requires"], "AOOSTAR front LCD")
             self.assertIsNone(items["aoostar-lcd"]["app"]["port"])
             # A service has no web interface: no tab, and no port to check.

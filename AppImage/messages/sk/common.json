@@ -9104,10 +9104,9 @@
       "product": "Tento plugin nie je pre tento produkt Proxmox.",
       "architecture": "Tento plugin nie je pre architektúru tohto servera.",
       "monitor": "Tento plugin potrebuje novšiu verziu ProxMenux Monitor.",
-      "hardware": "Tento plugin nie je pre hardvér tohto servera."
+      "hardware": "Tento plugin je len pre {hardware}."
     },
     "catalog": {
-      "reviewed": "Oficiálny",
       "thirdParty": "Repozitár tretej strany",
       "updateAvailable": "K dispozícii je aktualizácia",
       "installed": "Nainštalované",

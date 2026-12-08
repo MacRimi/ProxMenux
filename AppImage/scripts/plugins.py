@@ -37,6 +37,9 @@ BUSY = ("installing", "updating", "uninstalling")
 _USB_ID_RE = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}$")
 _PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]{0,62}$")
 REQUIRES_KEYS = ("dmi_vendor", "dmi_product", "usb")
+# Screenshots of the app, published by its project and linked from there.
+MAX_SCREENSHOTS = 10
+_SCREENSHOT_RE = re.compile(r"^https://[^\s\"'<>]{1,500}$")
 # The pieces a block is drawn with, and the formats of their values.
 PIECES = ("stat", "key_value", "table", "status_list", "progress", "badge", "text")
 FORMATS = ("bytes", "percent", "number", "date", "duration", "boolean")
@@ -218,6 +221,10 @@ def validate(manifest, folder):
     packages = manifest.get("packages", [])
     if not isinstance(packages, list) or any(not isinstance(p, str) or not _PACKAGE_RE.match(p) for p in packages):
         problems.append("invalid packages")
+    screenshots = manifest.get("screenshots", [])
+    if (not isinstance(screenshots, list) or len(screenshots) > MAX_SCREENSHOTS
+            or any(not isinstance(u, str) or not _SCREENSHOT_RE.match(u) for u in screenshots)):
+        problems.append("invalid screenshots")
     requires = manifest.get("requires")
     if requires is not None:
         if (not isinstance(requires, dict) or not _text(requires.get("label"), 100)

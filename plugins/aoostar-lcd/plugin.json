@@ -7,6 +7,14 @@
   "author": "phyrexia",
   "license": "MIT",
   "homepage": "https://github.com/phyrexia/aoostar-lcd-cards",
+  "screenshots": [
+    "https://raw.githubusercontent.com/phyrexia/aoostar-lcd-cards/main/docs/img/03-network.png",
+    "https://raw.githubusercontent.com/phyrexia/aoostar-lcd-cards/main/docs/img/01-cpu.png",
+    "https://raw.githubusercontent.com/phyrexia/aoostar-lcd-cards/main/docs/img/02-memory.png",
+    "https://raw.githubusercontent.com/phyrexia/aoostar-lcd-cards/main/docs/img/05-temperature.png",
+    "https://raw.githubusercontent.com/phyrexia/aoostar-lcd-cards/main/docs/img/07-storage-rows.png",
+    "https://raw.githubusercontent.com/phyrexia/aoostar-lcd-cards/main/docs/img/08-clock.png"
+  ],
   "monitor_api": ">=1 <2",
   "products": [
     "pve",

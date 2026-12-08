@@ -67,6 +67,12 @@ class PluginTests(unittest.TestCase):
             self.assertIn(problem, plugins.validate(dict(service, **change), "easyzfs"), problem)
         self.assertIn("invalid requires", plugins.validate(dict(service, requires={"label": "x", "pci": ["1"]}), "easyzfs"))
 
+    def test_screenshots_are_https_addresses(self):
+        shot = "https://raw.githubusercontent.com/gnacho/easyzfs/main/assets/hero-en-dark.png"
+        self.assertEqual(plugins.validate(manifest(screenshots=[shot]), "easyzfs"), [])
+        for screenshots in (["http://example.com/a.png"], [shot] * 11, [shot, 3], shot, ['https://a/"onerror=x']):
+            self.assertIn("invalid screenshots", plugins.validate(manifest(screenshots=screenshots), "easyzfs"))
+
     def test_manifest_problems(self):
         cases = {
             "id does not match its folder": (manifest(), "other"),

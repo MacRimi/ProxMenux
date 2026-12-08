@@ -1,15 +1,18 @@
 "use client"
 
-// The plugins of the Catalog: what the plugin repositories added in
-// Settings → Plugins offer. Each plugin has a sheet with what it is, where it
-// comes from, what it asks for and what it installs; installing copies its
-// folder and runs the installer of its app in the terminal of the Catalog.
+// The plugins of the Catalog: the official ones ProxMenux ships and, when
+// they are enabled, those of the repositories added. Each plugin has a sheet
+// with what it is, where it comes from, what it asks for and what it
+// installs; installing copies its folder and runs the installer of its app in
+// the terminal of the Catalog.
 
 import { useEffect, useState, type ReactNode } from "react"
-import { AlertTriangle, BadgeCheck, ExternalLink, Loader2, Puzzle, RefreshCw, X } from "lucide-react"
+import { AlertTriangle, Cpu, ExternalLink, Loader2, Puzzle, RefreshCw, X } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
 import { formatBytes } from "../lib/utils"
+import { chipStyleForHue, useIsLightTheme } from "../lib/category-color"
+import { Gallery } from "./catalog-gallery"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
@@ -24,6 +27,11 @@ export const PAGE_LABELS: Record<string, string> = {
   backup: "navigation.backup",
   logs: "navigation.systemLogs",
   datastores: "pbs.datastores",
+}
+// The colour of the chip of each page, the same on every plugin of that page.
+const PAGE_HUES: Record<string, number> = {
+  overview: 210, apps: 150, storage: 30, network: 190, hardware: 330,
+  vms: 240, backup: 100, logs: 60, datastores: 120,
 }
 const RUN_SCRIPT = "/usr/local/share/proxmenux/scripts/catalog/run_item.sh"
 const ICON_PREFIX = "data:image/svg+xml;base64,"
@@ -50,6 +58,9 @@ export interface CatalogPlugin {
   requires: string
   size: number
   icon: string
+  // Published by the project of the app, linked from there with their source.
+  screenshots: string[]
+  screenshot_credits: { label: string; url: string }[]
   unsupported: string
   confirmation: boolean
   orphan: boolean
@@ -71,16 +82,35 @@ function PluginIcon({ plugin, size }: { plugin: CatalogPlugin; size: string }) {
     : <Puzzle className={`${size} text-muted-foreground`} />
 }
 
+function PageBadge({ page }: { page: string }) {
+  const t = useT()
+  const isLight = useIsLightTheme()
+  if (!PAGE_LABELS[page]) return null
+  return (
+    <span className="rounded-full border px-2 py-0.5 text-[11px] font-semibold" style={chipStyleForHue(PAGE_HUES[page] ?? 210, isLight)}>
+      {t(PAGE_LABELS[page])}
+    </span>
+  )
+}
+
+// The hardware a plugin is for, when it is only for some.
+function HardwareBadge({ plugin }: { plugin: CatalogPlugin }) {
+  if (!plugin.requires) return null
+  return (
+    <span title={plugin.requires}
+      className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+      <Cpu className="h-3 w-3 flex-shrink-0" /><span className="truncate">{plugin.requires}</span>
+    </span>
+  )
+}
+
+// Where a plugin comes from, when it is not one of the official plugins.
 function SourceBadge({ plugin }: { plugin: CatalogPlugin }) {
   const t = useT()
   if (plugin.orphan) {
     return <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{t("plugins.catalog.orphan")}</span>
   }
-  return plugin.official ? (
-    <span className="inline-flex items-center gap-1 rounded-full border border-green-500/30 bg-green-500/10 px-2 py-0.5 text-[11px] font-semibold text-green-500">
-      <BadgeCheck className="h-3 w-3" />{t("plugins.catalog.reviewed")}
-    </span>
-  ) : (
+  return plugin.official ? null : (
     <span title={plugin.repository_name}
       className="max-w-full truncate rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-500">
       {t("plugins.catalog.thirdParty")} · {plugin.repository_name}
@@ -182,8 +212,9 @@ export function CatalogPlugins({ onCount }: { onCount: (count: number) => void }
               </div>
               {plugin.description && <p className="w-full text-sm text-muted-foreground line-clamp-2 m-0">{plugin.description}</p>}
               <div className="flex w-full flex-wrap items-center gap-1.5 mt-auto pt-2 border-t border-dashed border-border/60 text-[11px] text-muted-foreground">
+                <PageBadge page={plugin.page} />
+                <HardwareBadge plugin={plugin} />
                 <SourceBadge plugin={plugin} />
-                {PAGE_LABELS[plugin.page] && <span className="rounded-full border border-border px-2 py-0.5">{t(PAGE_LABELS[plugin.page])}</span>}
               </div>
             </button>
           ))}
@@ -285,7 +316,7 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
 
   return (
     <Dialog open onOpenChange={next => { if (!next) onClose() }}>
-      <DialogContent hideClose className="max-w-2xl w-[calc(100vw-1.5rem)] p-0 gap-0 flex flex-col overflow-hidden max-h-[calc(100dvh-24px)]">
+      <DialogContent hideClose className="max-w-5xl w-[calc(100vw-1.5rem)] p-0 gap-0 flex flex-col overflow-hidden h-[88vh] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-24px)]">
         <div className="flex items-start gap-4 px-5 sm:px-6 pt-5 pb-4">
           <div className="h-[60px] w-[60px] flex-shrink-0 rounded-xl border border-border bg-muted/40 grid place-items-center overflow-hidden">
             <PluginIcon plugin={plugin} size="h-11 w-11" />
@@ -293,7 +324,9 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
           <div className="flex-1 min-w-0 grid gap-1.5">
             <DialogTitle className="text-xl font-bold leading-tight">{plugin.name}</DialogTitle>
             {plugin.description && <p className="m-0 text-sm text-muted-foreground">{plugin.description}</p>}
-            <div className="flex flex-wrap gap-1.5"><SourceBadge plugin={plugin} /><StateBadge plugin={plugin} /></div>
+            <div className="flex flex-wrap gap-1.5">
+              <PageBadge page={plugin.page} /><HardwareBadge plugin={plugin} /><SourceBadge plugin={plugin} /><StateBadge plugin={plugin} />
+            </div>
           </div>
           <button type="button" onClick={onClose} aria-label={t("actions.close")}
             className="h-9 w-9 flex-shrink-0 rounded-lg border border-border grid place-items-center hover:bg-muted">
@@ -302,6 +335,11 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 pb-6 grid gap-5 content-start">
+          {plugin.screenshots.length > 0 && (
+            <div className="-mx-5 sm:-mx-6">
+              <Gallery shots={plugin.screenshots} credits={plugin.screenshot_credits} name={plugin.name} />
+            </div>
+          )}
           {invalid && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-sm text-amber-500">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -442,7 +480,7 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
             </section>
           ) : plugin.unsupported ? (
             <p className="m-0 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
-              {t(`plugins.unsupported.${plugin.unsupported}`)}
+              {t(`plugins.unsupported.${plugin.unsupported}`, { hardware: plugin.requires })}
             </p>
           ) : (
             <section className="grid gap-3 rounded-lg border border-border bg-card p-4">

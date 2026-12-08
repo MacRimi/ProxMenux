@@ -9105,10 +9105,9 @@
       "product": "Questo plugin non è per questo prodotto Proxmox.",
       "architecture": "Questo plugin non è per l'architettura di questo server.",
       "monitor": "Questo plugin richiede una versione più recente di ProxMenux Monitor.",
-      "hardware": "Questo plugin non è per l'hardware di questo server."
+      "hardware": "Questo plugin è solo per {hardware}."
     },
     "catalog": {
-      "reviewed": "Ufficiale",
       "thirdParty": "Repository di terze parti",
       "updateAvailable": "Aggiornamento disponibile",
       "installed": "Installato",

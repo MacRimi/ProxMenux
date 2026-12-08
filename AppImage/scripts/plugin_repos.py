@@ -318,7 +318,9 @@ UNSUPPORTED = {"product": "the plugin is not for this Proxmox product",
                "hardware": "the plugin is not for the hardware of this server",
                "monitor": "the plugin needs a newer ProxMenux Monitor"}
 # A plugin that cannot run on this server for these reasons is not offered.
-NOT_OFFERED = ("product", "architecture", "hardware")
+# One for other hardware is shown, with the hardware it needs, so whoever has
+# that hardware finds it.
+NOT_OFFERED = ("product", "architecture")
 DMI_DIR = "/sys/class/dmi/id"
 USB_DIR = "/sys/bus/usb/devices"
 
@@ -414,6 +416,7 @@ def _describe(plugin_id, manifest, folder):
     fields when its manifest is not valid."""
     item = {"name": plugin_id, "version": "", "author": "", "license": "", "homepage": "", "description": "",
             "page": "", "permissions": [], "packages": [], "requires": "", "app": None, "size": _size(folder),
+            "screenshots": [], "screenshot_credits": [],
             "icon": plugins.icon_at(folder), "unsupported": "", "confirmation": False}
     if manifest is None:
         return item
@@ -430,7 +433,19 @@ def _describe(plugin_id, manifest, folder):
         "unsupported": _unsupported(manifest),
         "confirmation": needs_confirmation(manifest),
     })
+    item["screenshots"], item["screenshot_credits"] = _screenshots(manifest)
     return item
+
+
+def _screenshots(manifest):
+    """The screenshots of the plugin and where each comes from, cited as the
+    Catalog cites those of its other apps."""
+    shots = manifest.get("screenshots") or []
+    try:
+        import catalog_tab
+        return catalog_tab._screens(shots, manifest.get("homepage", ""))
+    except ImportError:
+        return list(shots), [{"label": "", "url": ""} for _ in shots]
 
 
 def _installed_state(plugin, here):
