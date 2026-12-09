@@ -241,6 +241,14 @@
     "motioneye": {
       "status": "laboratory-validated"
     },
+    "movieclaw": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-09",
+        "digest": "c3e68735275565292a835cfd254bed680413511bf9fc98f0beb414c478362712",
+        "scenario": "PVE 9.3.1 amd64/ZFS: default and advanced installs; Chrome setup and admin login; managed data and three host binds; reboot and in-place CPU/RAM Modify; restore to another VMID in OCI Manage; 0.52.3 to 0.52.4 update, forced startup failure and automatic recovery. ARM64 manifest only; GPU untested."
+      }
+    },
     "navidrome": {
       "status": "laboratory-validated"
     },
