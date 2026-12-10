@@ -83,9 +83,9 @@
     "documenso": {
       "community_tested": {
         "by": "jcastro",
-        "date": "2026-12-09",
-        "digest": "e28dc3edb058285af5b89ab3a5490433b81175b3cac695d46832f1e8d83c8264",
-        "scenario": "PVE 9.3.1 amd64/ZFS; default/advanced; browser, SMTP signup and signed PDF; managed/host PostgreSQL; reboot, Modify, unchanged-image Update and two-CT backup/restore in OCI Manage. ARM64 manifest only."
+        "date": "2026-12-10",
+        "digest": "f9976d2142d34ee89506e161b0a5ec859a0c327f3fe0a398b46d3941fc8dd35e",
+        "scenario": "PVE 9.3.1 amd64/ZFS; default install with SMTP, account verification, login, PKCS#12 and signed PDF. Advanced, reboot, Modify, unchanged-image Update and two-CT backup/restore passed on the prior digest. ARM64 manifest only."
       }
     },
     "duplicati": {

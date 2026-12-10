@@ -646,7 +646,7 @@
       }
     ],
     "stack_completion_notes": [
-      "In advanced settings, configure SMTP for email verification and a PKCS#12 certificate for document signing."
+      "Use SMTP to verify your Documenso account. Signing requires a PKCS#12 certificate. If you skipped it, add the Base64 certificate and its passphrase under Modify."
     ],
     "stack_optional_environment": [
       {
@@ -684,7 +684,9 @@
             "label": "SMTP sender email address",
             "sensitive": false
           }
-        ]
+        ],
+        "prompt_in_default": true,
+        "required": true
       },
       {
         "service": "documenso",
@@ -700,7 +702,8 @@
             "label": "SMTP password",
             "sensitive": true
           }
-        ]
+        ],
+        "prompt_in_default": true
       },
       {
         "service": "documenso",
@@ -716,7 +719,8 @@
             "label": "Signing certificate passphrase",
             "sensitive": true
           }
-        ]
+        ],
+        "prompt_in_default": true
       }
     ]
   },
