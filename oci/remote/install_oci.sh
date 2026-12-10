@@ -1883,6 +1883,20 @@ if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || ! jq -e 'has("import_image")' "$PR
 fi
 create_status=0
 oci_create_container "${CREATE_ARGS[@]}" || create_status=$?
+# Proxmox gives up on an image whose os-release names a distribution it does
+# not set up, such as a Docker Hardened Image (ID=dhi), and an explicit
+# ostype does not stop its detection: only an unmanaged container skips it.
+# Such an image is created once more as unmanaged, whose DNS and hosts files
+# ProxMenux prepares itself.
+if (( create_status != 0 )) && [[ $OSTYPE == auto-from-image ]] && [[ ! -e /etc/pve/lxc/${VMID}.conf ]]; then
+  DETECTED_OSTYPE=$(python3 "$OCI_RUNTIME_RESOLVER" --pve-ostype "$CREATE_IMAGE_PATH" 2>>"${OCI_LOG:-/dev/stderr}") \
+    || DETECTED_OSTYPE=""
+  if [[ $DETECTED_OSTYPE =~ ^[a-z]+$ ]]; then
+    oci_log "Proxmox could not detect the distribution of the image; creating it as: $DETECTED_OSTYPE"
+    create_status=0
+    oci_create_container "${CREATE_ARGS[@]}" --ostype "$DETECTED_OSTYPE" || create_status=$?
+  fi
+fi
 [[ -z ${USER_DATABASES_ARCHIVE:-} ]] || rm -f "$USER_DATABASES_ARCHIVE"
 (( create_status == 0 )) || die "$(translate "Could not create the container:") CT $VMID"
 CT_CREATED=1
