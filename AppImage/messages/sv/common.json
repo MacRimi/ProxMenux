@@ -4117,7 +4117,10 @@
       "byService": "Filtrera efter tjänst",
       "allServices": "Alla tjänster",
       "dateRange": "Datumintervall",
-      "daysAgo": "Senaste {count} dagarna"
+      "daysAgo": "Senaste {count} dagarna",
+      "excludePlaceholder": "Dölj poster som innehåller...",
+      "excludeRemove": "Visa posterna med {text} igen",
+      "hiddenTexts": "Dolda poster som innehåller"
     },
     "levels": {
       "error": "Fel",
@@ -4183,7 +4186,10 @@
       "backupTitle": "Säkerhetskopia detaljer",
       "backupDescription": "Komplett information om denna säkerhetskopia",
       "notificationTitle": "Aviseringsdetaljer",
-      "notificationDescription": "Fullständig information om detta meddelande"
+      "notificationDescription": "Fullständig information om detta meddelande",
+      "hideTitle": "Göm posterna som innehåller denna text",
+      "hideButton": "Göm",
+      "hideHint": "Lämna bara den del som upprepas, till exempel felet.Listan och räknarna lämnar dessa poster ute i den här webbläsaren;journalen ändras inte."
     },
     "download": {
       "taskLog": "Proxmox uppgiftslogg",

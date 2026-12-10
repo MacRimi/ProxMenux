@@ -4117,7 +4117,10 @@
       "byService": "Filtra per servizio",
       "allServices": "Tutti i servizi",
       "dateRange": "Intervallo di date",
-      "daysAgo": "Ultimi {count} giorni"
+      "daysAgo": "Ultimi {count} giorni",
+      "excludePlaceholder": "nascondi le voci che contengono...",
+      "excludeRemove": "mostra nuovamente le voci con {text}",
+      "hiddenTexts": "voci nascoste contenenti"
     },
     "levels": {
       "error": "Errore",
@@ -4183,7 +4186,10 @@
       "backupTitle": "Dettagli backup",
       "backupDescription": "Informazioni complete su questo backup",
       "notificationTitle": "Dettagli notifica",
-      "notificationDescription": "Informazioni complete su questa notifica"
+      "notificationDescription": "Informazioni complete su questa notifica",
+      "hideTitle": "nasconde le voci che contengono questo testo",
+      "hideButton": "Nascondi",
+      "hideHint": "lascia solo la parte che si ripete, come l'errore.L'elenco e i contatori lasciano fuori queste voci in questo browser;il diario non viene modificato."
     },
     "download": {
       "taskLog": "Log attività Proxmox",

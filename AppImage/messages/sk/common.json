@@ -4268,7 +4268,10 @@
       "byService": "Filtrovať podľa služby",
       "allServices": "Všetky služby",
       "dateRange": "Obdobie",
-      "daysAgo": "Posledných {count} dní"
+      "daysAgo": "Posledných {count} dní",
+      "excludePlaceholder": "Skryť záznamy, ktoré obsahujú…",
+      "excludeRemove": "Znova zobrazte položky pomocou {text}",
+      "hiddenTexts": "Skryté záznamy obsahujúce"
     },
     "levels": {
       "error": "Chyba",
@@ -4334,7 +4337,10 @@
       "backupTitle": "Podrobnosti zálohy",
       "backupDescription": "Všetky informácie o tejto zálohe",
       "notificationTitle": "Podrobnosti notifikácie",
-      "notificationDescription": "Všetky informácie o tejto notifikácii"
+      "notificationDescription": "Všetky informácie o tejto notifikácii",
+      "hideTitle": "Skryje položky, ktoré obsahujú tento text",
+      "hideButton": "Skryť",
+      "hideHint": "Ponechajte iba časť, ktorá sa opakuje, napríklad chybu.Zoznam a počítadlá vynechávajú tieto položky v tomto prehliadači;denník sa nemení."
     },
     "download": {
       "taskLog": "Záznam úlohy Proxmoxu",

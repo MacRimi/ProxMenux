@@ -4117,7 +4117,10 @@
       "byService": "Nach Dienst filtern",
       "allServices": "Alle Dienstleistungen",
       "dateRange": "Datumsbereich",
-      "daysAgo": "Letzte {count} Tage"
+      "daysAgo": "Letzte {count} Tage",
+      "excludePlaceholder": "Einträge ausblenden, die… enthalten",
+      "excludeRemove": "Einträge mit {text} erneut anzeigen",
+      "hiddenTexts": "Versteckte Einträge enthalten"
     },
     "levels": {
       "error": "Fehler",
@@ -4183,7 +4186,10 @@
       "backupTitle": "Backup-Details",
       "backupDescription": "Vollständige Informationen zu diesem Backup",
       "notificationTitle": "Benachrichtigungsdetails",
-      "notificationDescription": "Vollständige Informationen zu dieser Benachrichtigung"
+      "notificationDescription": "Vollständige Informationen zu dieser Benachrichtigung",
+      "hideTitle": "Blenden Sie die Einträge aus, die diesen Text enthalten",
+      "hideButton": "Ausblenden",
+      "hideHint": "Belassen Sie nur den Teil, der sich wiederholt, z. B. den Fehler.Die Liste und die Zähler lassen diese Einträge in diesem Browser weg;Das Journal wird nicht geändert."
     },
     "download": {
       "taskLog": "Proxmox-Aufgabenprotokoll",

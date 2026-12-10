@@ -4117,7 +4117,10 @@
       "byService": "Filtrer par service",
       "allServices": "Tous les services",
       "dateRange": "Plage de dates",
-      "daysAgo": "{count} derniers jours"
+      "daysAgo": "{count} derniers jours",
+      "excludePlaceholder": "masquer les entrées contenant…",
+      "excludeRemove": "afficher à nouveau les entrées avec {text}",
+      "hiddenTexts": "entrées masquées contenant"
     },
     "levels": {
       "error": "Erreur",
@@ -4183,7 +4186,10 @@
       "backupTitle": "Détails de la sauvegarde",
       "backupDescription": "Informations complètes sur cette sauvegarde",
       "notificationTitle": "Détails de la notification",
-      "notificationDescription": "Informations complètes sur cette notification"
+      "notificationDescription": "Informations complètes sur cette notification",
+      "hideTitle": "masquer les entrées contenant ce texte",
+      "hideButton": "Masquer",
+      "hideHint": "ne laissez que la partie qui se répète, comme l'erreur.La liste et les compteurs omettent ces entrées dans ce navigateur ;le journal n'est pas modifié."
     },
     "download": {
       "taskLog": "Journal de tâche Proxmox",
