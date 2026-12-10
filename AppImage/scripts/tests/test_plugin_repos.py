@@ -147,6 +147,10 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(plugins.status(plugin), "install_failed")
         self.assertIn("exited with code 1", plugin["state"]["error"])
         self.assertEqual(plugins.retry_run("easyzfs"), "install")
+        # Closing the terminal ends the command with a signal.
+        self.assertTrue(plugins.finish_run("easyzfs", "install", -15))
+        self.assertIn("terminal was closed", plugins.installed()[0]["state"]["error"])
+        self.assertEqual(plugins.retry_run("easyzfs"), "install")
         self.assertTrue(plugins.finish_run("easyzfs", "install", 0))
         self.assertFalse(plugins.finish_run("easyzfs", "install", 0))
         state = plugins.installed()[0]["state"]

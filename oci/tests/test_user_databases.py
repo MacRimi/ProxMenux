@@ -129,7 +129,9 @@ class UserDatabaseTests(unittest.TestCase):
         self.assertIn("user_databases_rc == 3", block)
         self.assertIn('--add-user-databases "$CREATE_IMAGE_PATH" "$USER_DATABASES_ARCHIVE"', block)
         self.assertIn("CREATE_ARGS[1]=$USER_DATABASES_ARCHIVE", block)
-        self.assertIn('rm -f "$USER_DATABASES_ARCHIVE"', script[create:create + 300])
+        # Removed once the container is created, after a retry as unmanaged too.
+        created = script.index('die "$(translate "Could not create the container:")', create)
+        self.assertIn('rm -f "$USER_DATABASES_ARCHIVE"', script[create:created])
 
 
 class AddUserDatabaseTests(unittest.TestCase):

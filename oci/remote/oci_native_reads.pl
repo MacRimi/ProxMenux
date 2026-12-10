@@ -52,6 +52,10 @@ while (my $line = <STDIN>) {
                         $result .= "$option->[0]: $option->[1]\n";
                     }
                 }
+                # The configuration goes as its bytes, one character each, as
+                # `pct config` prints them. A decoded value cannot be told
+                # from bytes: the client then reads it with the CLI.
+                die "not bytes\n" if $result =~ /[^\x00-\xff]/;
             } else {
                 # Match `pct status` including refusing a missing config.
                 PVE::LXC::Config->load_config($vmid);
