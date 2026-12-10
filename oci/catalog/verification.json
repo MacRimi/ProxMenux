@@ -358,6 +358,14 @@
         "report": "https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868"
       }
     },
+    "privatebin": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-09",
+        "digest": "5f612ad8c4c1b6576d028c5a1d00c95b99cf0b6d5c3735a3f5ebfe01e5ba6f1b",
+        "scenario": "PVE 9.3.1 amd64/ZFS: default and advanced, Chrome decryption, managed/host-bind storage, reboot and CPU/RAM Modify, restore into another VMID in OCI Manage, 2.1.0 to 2.1.1 update and forced startup recovery. Removed test guests; host data survived Remove. ARM64 manifest only."
+      }
+    },
     "prowlarr": {
       "status": "laboratory-validated"
     },
