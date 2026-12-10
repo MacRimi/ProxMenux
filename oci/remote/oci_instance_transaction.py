@@ -304,6 +304,8 @@ def run(*args):
                None if private_description else result.stderr)
     if result.returncode:
         raise RuntimeError(f"{args[0]} {translate('failed with exit code')} {result.returncode}")
+    if tuple(args[:2]) == ('pct', 'config'):
+        return native_reads.pve_config_bytes(result.stdout)
     return result.stdout
 
 

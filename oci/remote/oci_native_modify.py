@@ -25,7 +25,9 @@ PERL_UPDATE = r'''
 use strict; use warnings; use JSON::PP;
 use PVE::RPCEnvironment; use PVE::INotify; use PVE::API2::LXC::Config;
 PVE::RPCEnvironment->setup_default_cli_env();
-my $p = decode_json(do { local $/; <STDIN> });
+# The values stay as their UTF-8 bytes: decoded characters would be written
+# to the configuration as Latin-1, which the application cannot read.
+my $p = JSON::PP->new->decode(do { local $/; <STDIN> });
 $p->{node} = PVE::INotify::nodename();
 PVE::API2::LXC::Config->update_vm($p);
 '''
@@ -267,7 +269,7 @@ def set_config(vmid, installation_id, expected, values, delete=()):
     payload = dict(values, vmid=vmid, digest=hashlib.sha1(raw).hexdigest())
     if delete: payload['delete'] = ','.join(delete)
     transaction.log('Applying native settings: '+', '.join(sorted(set(values) | set(delete))))
-    process = subprocess.run(['perl', '-e', PERL_UPDATE], input=json.dumps(payload).encode(),
+    process = subprocess.run(['perl', '-e', PERL_UPDATE], input=json.dumps(payload, ensure_ascii=False).encode(),
                              capture_output=True, timeout=120)
     # API errors may include secret values. Only keep the exit status.
     if process.returncode:

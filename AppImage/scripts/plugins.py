@@ -490,7 +490,11 @@ def finish_run(plugin_id, action, exit_code):
                         entry["tab"] = False
         else:
             entry["status"] = f"{action}_failed"
-            entry["error"] = f"the {action} command exited with code {exit_code}"
+            # A negative code is a signal: the terminal was closed, or the
+            # command interrupted, before it ended.
+            entry["error"] = (f"the terminal was closed before the {action} command ended"
+                              if exit_code < 0 or exit_code == 130
+                              else f"the {action} command exited with code {exit_code}")
         state[plugin_id] = entry
         _write_state(state)
         return True

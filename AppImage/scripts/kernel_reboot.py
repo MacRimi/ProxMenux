@@ -9,6 +9,30 @@ _RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)-(\d+)-pve$")
 _PACKAGE = re.compile(r"^(?:proxmox|pve)-kernel-(\d+\.\d+\.\d+-\d+-pve)(?:-signed)?(?::[a-z0-9]+)?$")
 
 
+def _release_tuple(version):
+    """Numeric comparison key for a PVE release string."""
+    return tuple(map(int, _RELEASE.fullmatch(version).groups()))
+
+
+def _marker_kernel_versions():
+    """Kernel versions listed in /run/reboot-required.pkgs, or None when the
+    marker cannot be attributed only to kernel packages (keep the warning)."""
+    try:
+        lines = Path('/run/reboot-required.pkgs').read_text(errors='replace').splitlines()
+    except OSError:
+        return None
+    versions = []
+    for line in lines:
+        entry = line.strip()
+        if not entry:
+            continue
+        match = _PACKAGE.fullmatch(entry)
+        if not match:
+            return None
+        versions.append(match.group(1))
+    return versions or None
+
+
 def proxmenux_changes():
     """What ProxMenux changed that waits for the next boot, as it wrote it next
     to the Debian marker ("ProxMenux: log2ram")."""
@@ -29,11 +53,28 @@ def reboot_status():
     result = dict(state="unknown", running_kernel=running, installed_kernel=None)
     if not isinstance(running, str) or not re.fullmatch(r'\d+\.\d+[A-Za-z0-9_.+\-]*', running):
         return result
+    marker_present = False
     try:
         if Path('/run/reboot-required').exists():
-            return dict(result, state="required", reason="marker", changes=proxmenux_changes())
+            marker_present = True
+            changes = proxmenux_changes()
+            if changes:
+                return dict(result, state="required", reason="marker", changes=changes)
+            marker_kernels = _marker_kernel_versions()
+            running_match = _RELEASE.fullmatch(running)
+            if marker_kernels is None or running_match is None:
+                return dict(result, state="required", reason="marker")
+            newest_marker = max(marker_kernels, key=_release_tuple)
+            if _release_tuple(newest_marker) > tuple(map(int, running_match.groups())):
+                return dict(result, state="required", reason="marker",
+                            installed_kernel=newest_marker)
+            # A kernel-only marker for a kernel that is not newer than the
+            # running one is stale, e.g. an update of an older branch. Let the
+            # installed-vs-running check below decide.
     except OSError:
         return result
+    # With the marker there, a doubt keeps the reboot it asks for.
+    undecided = dict(result, state="required", reason="marker") if marker_present else result
     match = _RELEASE.fullmatch(running)
     if not match:
         if running.endswith('-pve'):
@@ -44,29 +85,29 @@ def reboot_status():
             ['dpkg-query', '-W', '-f=${db:Status-Status}\t${binary:Package}\n'],
             capture_output=True, text=True, timeout=5)
         if proc.returncode != 0 or not proc.stdout.strip():
-            return result
+            return undecided
         installed = []
         valid_states = {'installed', 'config-files', 'not-installed', 'unpacked',
                         'half-configured', 'half-installed', 'triggers-awaited', 'triggers-pending'}
         for line in proc.stdout.splitlines():
             fields = line.split('\t')
             if len(fields) != 2 or fields[0] not in valid_states:
-                return result
+                return undecided
             state, package = fields
             kernel = _PACKAGE.fullmatch(package)
             if kernel:
                 if state in ('unpacked', 'half-configured', 'half-installed', 'triggers-awaited', 'triggers-pending'):
-                    return result
+                    return undecided
                 if state == 'installed':
                     installed.append(kernel.group(1))
         if not installed:
-            return result
+            return undecided
         newest = max(installed, key=lambda v: tuple(map(int, _RELEASE.fullmatch(v).groups())))
         newer = tuple(map(int, _RELEASE.fullmatch(newest).groups())) > tuple(map(int, match.groups()))
         return dict(result, state="required" if newer else "current", installed_kernel=newest,
                     reason="kernel" if newer else None)
     except (OSError, subprocess.SubprocessError, ValueError, TypeError):
-        return result
+        return undecided
 
 
 def with_reboot_status(updates, reboot):
