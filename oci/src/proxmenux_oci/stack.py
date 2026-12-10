@@ -725,7 +725,9 @@ def build_stack(template, ui, mode='advanced'):
         service_name = group['service']
         if service_name not in envs:
             raise StackError(f"{translate('Unknown credential service:')} {service_name}")
-        if not quiet.confirm(f"{translate('Configure')} {translate(group['label'])} ({translate('optional')})", False):
+        group_ui = ui if group.get('prompt_in_default') else quiet
+        if not group.get('required') and not group_ui.confirm(
+                f"{translate('Configure')} {translate(group['label'])} ({translate('optional')})", False):
             continue
         for field in group['fields']:
             if field['name'] not in envs[service_name] or envs[service_name][field['name']] != '':

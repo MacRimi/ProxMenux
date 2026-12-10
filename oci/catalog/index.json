@@ -3675,6 +3675,37 @@
       "added": "2026-09-22"
     },
     {
+      "id": "documenso",
+      "provider": "github",
+      "template_family": "curated-profile",
+      "title": "Documenso",
+      "repository": "https://github.com/documenso/documenso",
+      "description": "Self-hosted electronic signatures and document workflows.",
+      "website": "https://documenso.com/",
+      "icon": "https://raw.githubusercontent.com/documenso/documenso/d32d049165db230820465b4f566061ba8fa27012/packages/assets/logo_icon.png",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "docker.io/documenso/documenso:latest",
+      "category": "documents",
+      "category_label": "Documents & Notes",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/documenso.json",
+      "template_id": "image-documenso",
+      "template": "apps/documenso.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false
+    },
+    {
       "id": "docuseal",
       "provider": "docusealco",
       "template_family": "curated-profile",

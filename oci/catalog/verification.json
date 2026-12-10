@@ -80,6 +80,14 @@
         "scenario": "PVE 9.2.32 amd64/ZFS; default/advanced, Chrome login, channel group/reboot, in-place Modify, cold restore/Manage, same-digest no-op and 0.34.0 to 0.34.1 update preserved data, resources, MAC/IP and storage. PostgreSQL, Redis and Daphne remained on loopback."
       }
     },
+    "documenso": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-10",
+        "digest": "f9976d2142d34ee89506e161b0a5ec859a0c327f3fe0a398b46d3941fc8dd35e",
+        "scenario": "PVE 9.3.1 amd64/ZFS; default install with SMTP, account verification, login, PKCS#12 and signed PDF. Advanced, reboot, Modify, unchanged-image Update and two-CT backup/restore passed on the prior digest. ARM64 manifest only."
+      }
+    },
     "duplicati": {
       "status": "laboratory-validated"
     },
