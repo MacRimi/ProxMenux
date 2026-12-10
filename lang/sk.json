@@ -9690,6 +9690,7 @@
   "This application is not an Immich installed by ProxMenux": "Táto aplikácia nie je Immich nainštalovaný pomocou ProxMenuxu",
   "This application is not in the OCI catalog.": "Táto aplikácia nie je v katalógu OCI.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Táto aplikácia je pod watchdogom: pri zlyhaní sa automaticky reštartuje. Vypnúť watchdog?",
+  "This application writes its public address when it is installed, so it needs a static IPv4 address.": "Táto aplikácia zapisuje svoju verejnú adresu pri inštalácii, preto potrebuje statickú adresu IPv4.",
   "This archive does not contain a recognized backup layout.": "Tento archív neobsahuje rozpoznané rozloženie zálohy.",
   "This assistant follows the official Proxmox VE upgrade and would replace the PXVIRT sources, so it is not available on PXVIRT.": "Tento asistent postupuje podľa oficiálnej aktualizácie Proxmox VE a nahradil by zdroje PXVIRT, preto na PXVIRT nie je dostupný.",
   "This backup does not contain any restorable paths.": "Táto záloha neobsahuje žiadne obnoviteľné cesty.",
