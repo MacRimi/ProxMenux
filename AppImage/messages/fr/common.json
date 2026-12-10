@@ -296,8 +296,8 @@
     "runningCountMany": "{count} en cours d'exécution",
     "pbsVersion": "Version PBS :",
     "temperatureSensor": "Capteur : {sensor}",
-    "loadCpuSensorModule": "Pas de capteur CPU : charger le module {module} (modprobe {module})",
-    "notTheCpuSensor": "Depuis {sensor}, pas le capteur CPU : charger le module {module}"
+    "loadCpuSensorModule": "Pas de capteur CPU : chargez le module {module} (modprobe {module})",
+    "notTheCpuSensor": "Depuis {sensor}, pas le capteur CPU : chargez le module {module}"
   },
   "storage": {
     "loadingTitle": "Chargement des données de stockage…",
@@ -1088,7 +1088,7 @@
       }
     },
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Enregistré via une autre connexion, telle qu'un ancien boîtier USB : non comptabilisé pour ce disque."
+    "observationPreviousConnection": "Enregistrée via une autre connexion, comme un ancien boîtier USB : non comptée pour ce disque."
   },
   "details": {
     "temperature": {
@@ -4123,9 +4123,9 @@
       "allServices": "Tous les services",
       "dateRange": "Plage de dates",
       "daysAgo": "{count} derniers jours",
-      "excludePlaceholder": "masquer les entrées qui contiennent…",
-      "excludeRemove": "afficher à nouveau les entrées avec {text}",
-      "hiddenTexts": "entrées masquées contenant"
+      "excludePlaceholder": "Masquer les entrées contenant…",
+      "excludeRemove": "Afficher de nouveau les entrées avec {text}",
+      "hiddenTexts": "Entrées masquées contenant"
     },
     "levels": {
       "error": "Erreur",
@@ -4192,9 +4192,9 @@
       "backupDescription": "Informations complètes sur cette sauvegarde",
       "notificationTitle": "Détails de la notification",
       "notificationDescription": "Informations complètes sur cette notification",
-      "hideTitle": "masquer les entrées contenant ce texte",
+      "hideTitle": "Masquer les entrées contenant ce texte",
       "hideButton": "Masquer",
-      "hideHint": "ne laissez que la partie qui se répète, comme l'erreur.La liste et les compteurs omettent ces entrées dans ce navigateur ;le journal n'est pas modifié."
+      "hideHint": "Ne gardez que la partie qui se répète, comme l'erreur. La liste et les compteurs omettent ces entrées dans ce navigateur ; le journal n'est pas modifié."
     },
     "download": {
       "taskLog": "Journal de tâche Proxmox",
@@ -4756,7 +4756,7 @@
       "switchModeVmTitle": "GPU en mode VM",
       "switchModeVmDescription": "Ce GPU est attribué à une machine virtuelle via le passthrough VFIO. La surveillance en temps réel n'est pas disponible depuis l'hôte car le GPU est contrôlé par la VM.",
       "extendedMonitoringUnavailable": "Surveillance étendue non disponible",
-      "sharedMemoryGtt": "GTT : mémoire système que le GPU peut utiliser en plus de la sienne.Sur une Radeon intégrée, la plupart de ce qu'utilise le GPU se trouve ici."
+      "sharedMemoryGtt": "GTT : mémoire système que le GPU peut utiliser en plus de la sienne. Sur une Radeon intégrée, la plupart de ce qu'utilise le GPU se trouve ici."
     },
     "gpuSwitch": {
       "gpu": "GPU",

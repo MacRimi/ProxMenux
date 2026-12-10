@@ -296,8 +296,8 @@
     "runningCountMany": "{count} in esecuzione",
     "pbsVersion": "Versione PBS:",
     "temperatureSensor": "Sensore: {sensor}",
-    "loadCpuSensorModule": "Nessun sensore CPU: caricare il modulo {module} (modprobe {module})",
-    "notTheCpuSensor": "Da {sensor}, non dal sensore CPU: caricare il modulo {module}"
+    "loadCpuSensorModule": "Nessun sensore CPU: carica il modulo {module} (modprobe {module})",
+    "notTheCpuSensor": "Da {sensor}, non dal sensore della CPU: carica il modulo {module}"
   },
   "storage": {
     "loadingTitle": "Caricamento dati storage...",
@@ -1088,7 +1088,7 @@
       }
     },
     "observationVia": "tramite {bridge}",
-    "observationPreviousConnection": "registrato tramite un'altra connessione, ad esempio un contenitore USB precedente: non conteggiato per questo disco."
+    "observationPreviousConnection": "Registrata tramite un'altra connessione, ad esempio un box USB precedente: non conteggiata per questo disco."
   },
   "details": {
     "temperature": {
@@ -4123,9 +4123,9 @@
       "allServices": "Tutti i servizi",
       "dateRange": "Intervallo di date",
       "daysAgo": "Ultimi {count} giorni",
-      "excludePlaceholder": "nascondi le voci che contengono...",
-      "excludeRemove": "mostra nuovamente le voci con {text}",
-      "hiddenTexts": "voci nascoste contenenti"
+      "excludePlaceholder": "Nascondi le voci che contengono…",
+      "excludeRemove": "Mostra di nuovo le voci con {text}",
+      "hiddenTexts": "Voci nascoste che contengono"
     },
     "levels": {
       "error": "Errore",
@@ -4192,9 +4192,9 @@
       "backupDescription": "Informazioni complete su questo backup",
       "notificationTitle": "Dettagli notifica",
       "notificationDescription": "Informazioni complete su questa notifica",
-      "hideTitle": "nasconde le voci che contengono questo testo",
+      "hideTitle": "Nascondi le voci che contengono questo testo",
       "hideButton": "Nascondi",
-      "hideHint": "lascia solo la parte che si ripete, come l'errore.L'elenco e i contatori lasciano fuori queste voci in questo browser;il diario non viene modificato."
+      "hideHint": "Lascia solo la parte che si ripete, ad esempio l'errore. L'elenco e i contatori escludono queste voci in questo browser; il journal non viene modificato."
     },
     "download": {
       "taskLog": "Log attività Proxmox",
@@ -4685,7 +4685,7 @@
       "serial": "Seriale",
       "storageController": "Controller storage",
       "attachedDisks": "Dischi collegati",
-      "sharedMemory": "memoria condivisa"
+      "sharedMemory": "Memoria condivisa"
     },
     "values": {
       "cores": "{count} core",
@@ -4756,7 +4756,7 @@
       "switchModeVmTitle": "GPU in modalità VM",
       "switchModeVmDescription": "Questa GPU è assegnata a una VM tramite passthrough VFIO. Il monitoraggio in tempo reale non è disponibile dall’host perché la VM controlla la GPU.",
       "extendedMonitoringUnavailable": "Monitoraggio esteso non disponibile",
-      "sharedMemoryGtt": "GTT: memoria di sistema che il GPU può utilizzare oltre alla propria.Su una Radeon integrata la maggior parte di ciò che utilizza GPU è qui."
+      "sharedMemoryGtt": "GTT: memoria di sistema che la GPU può usare oltre alla propria. Su una Radeon integrata, la maggior parte di ciò che usa la GPU si trova qui."
     },
     "gpuSwitch": {
       "gpu": "GPU",

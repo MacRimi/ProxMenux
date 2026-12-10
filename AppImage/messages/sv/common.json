@@ -1088,7 +1088,7 @@
       }
     },
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Inspelat via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken."
+    "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken."
   },
   "details": {
     "temperature": {
@@ -4123,7 +4123,7 @@
       "allServices": "Alla tjänster",
       "dateRange": "Datumintervall",
       "daysAgo": "Senaste {count} dagarna",
-      "excludePlaceholder": "Dölj poster som innehåller...",
+      "excludePlaceholder": "Dölj poster som innehåller…",
       "excludeRemove": "Visa posterna med {text} igen",
       "hiddenTexts": "Dolda poster som innehåller"
     },
@@ -4192,9 +4192,9 @@
       "backupDescription": "Komplett information om denna säkerhetskopia",
       "notificationTitle": "Aviseringsdetaljer",
       "notificationDescription": "Fullständig information om detta meddelande",
-      "hideTitle": "Göm posterna som innehåller denna text",
-      "hideButton": "Göm",
-      "hideHint": "Lämna bara den del som upprepas, till exempel felet.Listan och räknarna lämnar dessa poster ute i den här webbläsaren;journalen ändras inte."
+      "hideTitle": "Dölj posterna som innehåller den här texten",
+      "hideButton": "Dölj",
+      "hideHint": "Lämna bara den del som upprepas, till exempel felet. Listan och räknarna utesluter de här posterna i den här webbläsaren; journalen ändras inte."
     },
     "download": {
       "taskLog": "Proxmox uppgiftslogg",
@@ -4756,7 +4756,7 @@
       "switchModeVmTitle": "GPU i Switch Mode VM",
       "switchModeVmDescription": "Denna GPU tilldelas en virtuell maskin via VFIO-passthrough. Realtidsövervakning är inte tillgänglig från värden eftersom grafikprocessorn styrs av den virtuella datorn.",
       "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig",
-      "sharedMemoryGtt": "GTT: systemminne som GPU kan använda förutom sitt eget.På en integrerad Radeon finns det mesta av det som GPU använder här."
+      "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här."
     },
     "gpuSwitch": {
       "gpu": "GPU",
