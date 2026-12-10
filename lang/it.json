@@ -1810,7 +1810,7 @@
   "Controller + NVMe": "Controller + NVMe",
   "Controller + NVMe assignment will be written now and become active after host reboot.": "L'assegnazione Controller + NVMe verrà scritta ora e diventerà attiva dopo il riavvio dell'host.",
   "Controller + NVMe passthrough requires machine type q35. Skipping controller assignment.": "Il passthrough di controller + NVMe richiede il tipo di macchina q35. Assegnazione del controller saltata.",
-  "Controller path on the Proxmox host; prefer /dev/serial/by-id/...": "percorso del controller sull'host Proxmox; preferisco /dev/serial/by-id/...",
+  "Controller path on the Proxmox host; prefer /dev/serial/by-id/...": "Percorso del controller sull'host Proxmox; preferisci /dev/serial/by-id/...",
   "Controller/NVMe Conflict Policy": "Policy conflitti controller/NVMe",
   "Controller/NVMe already present in VM config": "Controller/NVMe già presente nella configurazione VM",
   "Controller/NVMe already present in VM config (%s)": "Controller/NVMe già presente nella configurazione della VM (%s)",
