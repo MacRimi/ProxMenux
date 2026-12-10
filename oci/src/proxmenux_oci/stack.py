@@ -710,7 +710,15 @@ def build_stack(template, ui, mode='advanced'):
     ]
     labelled_frontends = custom or len(frontend_names) > 1
     address_labels = frontend_names if labelled_frontends else ['']
-    addresses, gateway = access.ask_addresses(ui, bridge, address_labels)
+    # A public URL Compose sets to localhost is written with the frontend
+    # address at installation, which DHCP cannot promise.
+    fixed = {binding['target_service'] for bindings in public_environment_bindings(
+        services, template['compose_stack']['main_service'], static_frontends=set()).values()
+        for binding in bindings.values()} if custom else set()
+    if fixed & set(address_labels):
+        addresses, gateway = access.ask_addresses(ui, bridge, address_labels, static_only=True)
+    else:
+        addresses, gateway = access.ask_addresses(ui, bridge, address_labels)
     timezone = quiet.ask(translate('Timezone'), host.timezone())
     envs = resolve_environments(services, timezone, generators, literal=literal)
     for group in template.get('proxmox', {}).get('stack_optional_environment', []):

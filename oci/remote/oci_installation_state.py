@@ -93,6 +93,8 @@ def command(*args):
         # Tool errors may contain credentials or environment values.
         reason = registry_error(result.stderr) if args[0] == 'skopeo' else None
         raise RuntimeError(reason or f"{args[0]} {translate('failed with exit code')} {result.returncode}")
+    if tuple(args[:2]) == ('pct', 'config'):
+        return native_reads.pve_config_bytes(result.stdout)
     return result.stdout
 
 

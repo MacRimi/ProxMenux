@@ -24103,9 +24103,21 @@ if __name__ == '__main__':
                 print("[ProxMenux] Starting Flask server with SSL (using flask-sock for WebSockets)...")
                 app.run(host='::', port=8008, debug=False, ssl_context=ssl_context, threaded=True)
         else:
-            # HTTP mode - use Flask dev server (simpler, works fine without SSL)
-            print("[ProxMenux] Starting Flask server with HTTP...")
-            app.run(host='::', port=8008, debug=False, threaded=True)
+            # HTTP mode: gevent as well. Werkzeug's development server writes
+            # an HTTP response onto the stream after a WebSocket closes, and
+            # Chromium browsers read it as a corrupt frame ("Invalid frame
+            # header") and reconnect (#782). Its request log stays off, as
+            # the Werkzeug one was.
+            try:
+                from gevent import pywsgi
+                print("[ProxMenux] Starting gevent server with HTTP...")
+                server = pywsgi.WSGIServer(('::', 8008), app, log=None)
+                gevent_available = True
+                server.serve_forever()
+            except ImportError as e:
+                print(f"[ProxMenux] gevent not available ({e})")
+                print("[ProxMenux] Starting Flask server with HTTP...")
+                app.run(host='::', port=8008, debug=False, threaded=True)
     except Exception as e:
         if ssl_ctx and not gevent_available:
             print(f"[ProxMenux] SSL startup failed ({e}), falling back to HTTP")

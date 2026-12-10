@@ -22,6 +22,20 @@ MAX_REPLY = 64 * 1024 * 1024
 TIMEOUT = 30
 
 
+def pve_config_bytes(data):
+    """The text of a container configuration, in UTF-8. A line PVE wrote
+    from decoded characters (its API and `pct set` store them as Latin-1)
+    is read as Latin-1; a line that is UTF-8 already stays as it is."""
+    lines = []
+    for line in data.split(b'\n'):
+        try:
+            line.decode('utf-8')
+        except UnicodeDecodeError:
+            line = line.decode('latin-1').encode('utf-8')
+        lines.append(line)
+    return b'\n'.join(lines)
+
+
 def request_for(args):
     args = tuple(str(arg) for arg in args)
     if (len(args) == 3 and args[0] == 'pct' and args[1] in ('config', 'status')
@@ -97,7 +111,12 @@ class Reader:
                 if request['op'] in ('config', 'status'):
                     if not isinstance(result, str):
                         raise Unavailable()
-                    value = result.encode()
+                    # The helper sends the bytes of the configuration, one
+                    # character each: the same bytes `pct config` prints,
+                    # whatever their encoding. Anything else is refused.
+                    value = result.encode('latin-1')
+                    if request['op'] == 'config':
+                        value = pve_config_bytes(value)
                 else:
                     if not isinstance(result, list):
                         raise Unavailable()
