@@ -4318,7 +4318,7 @@
   {
     "name": "Chibisafe",
     "slug": "chibisafe",
-    "desc": "Chibisafe is a self-hosted file uploader and sharing service with chunked drag-and-drop uploads, albums, snippets and a built-in URL shortener. It supports user accounts with storage quotas, public or invite-only mode, an admin panel, S3 storage and uploads from ShareX or its API.",
+    "desc": "Chibisafe is a self-hosted file library and sharing service with resumable drag-and-drop uploads, folders, tags and a media gallery. It supports user accounts with roles and storage quotas, public or invite-only mode, passkeys and two-factor sign-in, share links for files and folders, S3 storage and uploads from ShareX or its API.",
     "script": "ct/chibisafe.sh",
     "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/chibisafe.sh",
     "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/chibisafe.sh",
@@ -4331,10 +4331,13 @@
       "Files & Downloads"
     ],
     "notes": [
-      "Log in as admin with the ADMIN_PASSWORD from /opt/chibisafe_data/.env inside the container."
+      "Log in as admin with the INSTANCE_ADMIN_PASSWORD from /opt/chibisafe_data/.env inside the container.",
+      "Chibisafe only works over HTTPS, so the container serves a self-signed certificate. Behind your own reverse proxy, point it at port 24424 and set PUBLIC_ORIGIN and TRUSTED_ORIGINS in the .env file to its address."
     ],
-    "warnings": [],
-    "port": 80,
+    "warnings": [
+      "Containers still on Chibisafe 6 are not updated: version 7 takes their data only through upstream's migration."
+    ],
+    "port": 443,
     "website": "https://chibisafe.app/",
     "documentation": "https://chibisafe.app/docs",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/chibisafe.webp",
