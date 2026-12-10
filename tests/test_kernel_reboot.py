@@ -85,6 +85,12 @@ class Reboot(unittest.TestCase):
         self.assertEqual(result['state'],'required')
         self.assertEqual(result['installed_kernel'],'7.3.8-1-pve')
 
+    def test_stale_kernel_marker_keeps_the_reboot_while_a_kernel_is_half_installed(self):
+        marker='proxmox-kernel-7.0.14-32-pve-signed\n'
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=marker):
+            for output in ('unpacked\tproxmox-kernel-7.3.8-1-pve-signed\n','garbage\n'):
+                self.assertEqual(self.check(output)['state'],'required')
+
     def test_marker_with_newer_kernel_requires_reboot_without_a_package_probe(self):
         with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value='proxmox-kernel-7.3.8-1-pve-signed\n'),patch.object(kernel.subprocess,'run') as packages:
             result=kernel.reboot_status()

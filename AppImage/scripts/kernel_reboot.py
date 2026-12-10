@@ -73,6 +73,8 @@ def reboot_status():
             # installed-vs-running check below decide.
     except OSError:
         return result
+    # With the marker there, a doubt keeps the reboot it asks for.
+    undecided = dict(result, state="required", reason="marker") if marker_present else result
     match = _RELEASE.fullmatch(running)
     if not match:
         if running.endswith('-pve'):
@@ -83,29 +85,29 @@ def reboot_status():
             ['dpkg-query', '-W', '-f=${db:Status-Status}\t${binary:Package}\n'],
             capture_output=True, text=True, timeout=5)
         if proc.returncode != 0 or not proc.stdout.strip():
-            return dict(result, state="required", reason="marker") if marker_present else result
+            return undecided
         installed = []
         valid_states = {'installed', 'config-files', 'not-installed', 'unpacked',
                         'half-configured', 'half-installed', 'triggers-awaited', 'triggers-pending'}
         for line in proc.stdout.splitlines():
             fields = line.split('\t')
             if len(fields) != 2 or fields[0] not in valid_states:
-                return result
+                return undecided
             state, package = fields
             kernel = _PACKAGE.fullmatch(package)
             if kernel:
                 if state in ('unpacked', 'half-configured', 'half-installed', 'triggers-awaited', 'triggers-pending'):
-                    return result
+                    return undecided
                 if state == 'installed':
                     installed.append(kernel.group(1))
         if not installed:
-            return dict(result, state="required", reason="marker") if marker_present else result
+            return undecided
         newest = max(installed, key=lambda v: tuple(map(int, _RELEASE.fullmatch(v).groups())))
         newer = tuple(map(int, _RELEASE.fullmatch(newest).groups())) > tuple(map(int, match.groups()))
         return dict(result, state="required" if newer else "current", installed_kernel=newest,
                     reason="kernel" if newer else None)
     except (OSError, subprocess.SubprocessError, ValueError, TypeError):
-        return dict(result, state="required", reason="marker") if marker_present else result
+        return undecided
 
 
 def with_reboot_status(updates, reboot):
