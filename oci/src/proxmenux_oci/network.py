@@ -99,14 +99,20 @@ def _gateway(ui, bridge: str, interfaces: list[ipaddress.IPv4Interface], default
 
 
 def ask_addresses(ui, bridge: str, labels: list[str], current: dict[str, str] | None = None,
-                  current_gateway: str | None = None) -> tuple[dict[str, str], str | None]:
+                  current_gateway: str | None = None, static_only: bool = False) -> tuple[dict[str, str], str | None]:
     """One DHCP or static choice for the containers named in `labels` on
-    `bridge`; static addresses share one gateway."""
+    `bridge`; static addresses share one gateway. An application whose
+    public address is written at installation only gets the static one."""
     current = current or {}
     static = any(value and value != DHCP for value in current.values())
     title = translate("IPv4 address of the container") if len(labels) == 1 else translate("IPv4 address of the containers")
-    mode = ui.choose(title, [(DHCP, translate("DHCP (automatic)")), (STATIC, translate("Static IP"))],
-                     STATIC if static else DHCP)
+    if static_only:
+        ui.message(translate("This application writes its public address when it is installed, "
+                             "so it needs a static IPv4 address."), title)
+        mode = STATIC
+    else:
+        mode = ui.choose(title, [(DHCP, translate("DHCP (automatic)")), (STATIC, translate("Static IP"))],
+                         STATIC if static else DHCP)
     if mode is None:
         raise UserCancelled(title)
     if mode == DHCP:

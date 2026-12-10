@@ -43,10 +43,33 @@ def build(template,dynamic=False):
     with patch('proxmenux_oci.installer.ask_storage',return_value='local-zfs'), \
          patch('proxmenux_oci.installer.ask_bridge',return_value='vmbr0'), \
          patch('proxmenux_oci.host.timezone',return_value='UTC'), \
-         patch('proxmenux_oci.network.ask_addresses',side_effect=lambda ui,bridge,labels: ({name:('dhcp' if dynamic else '172.30.249.11/24' if name=='mail' else '172.30.249.10/24') for name in labels},None)):
+         patch('proxmenux_oci.network.ask_addresses',side_effect=lambda ui,bridge,labels,**_: ({name:('dhcp' if dynamic else '172.30.249.11/24' if name=='mail' else '172.30.249.10/24') for name in labels},None)):
         return build_stack(template,DefaultsUI(),DEFAULT_MODE)
 
 class PublicEnvironmentTests(unittest.TestCase):
+    def test_a_localhost_public_url_only_offers_a_static_address(self):
+        asked = []
+        def addresses(ui, bridge, labels, **options):
+            asked.append(options)
+            return {name: '172.30.249.11/24' if name == 'mail' else '172.30.249.10/24' for name in labels}, None
+        with patch('proxmenux_oci.installer.ask_storage', return_value='local-zfs'), \
+             patch('proxmenux_oci.installer.ask_bridge', return_value='vmbr0'), \
+             patch('proxmenux_oci.host.timezone', return_value='UTC'), \
+             patch('proxmenux_oci.network.ask_addresses', side_effect=addresses):
+            build_stack(template_from_compose(SOURCE), DefaultsUI(), DEFAULT_MODE)
+        self.assertEqual(asked, [{'static_only': True}])
+
+    def test_static_only_never_offers_dhcp(self):
+        from proxmenux_oci import network
+        said = []
+        ui = type('UI', (), {'choose': lambda *a, **k: self.fail('DHCP must not be offered'),
+                             'message': lambda _self, text, title=None: said.append(text)})()
+        with patch.object(network, 'addresses_in_use', return_value=set()), \
+             patch.object(network, '_static_address', return_value=network.ipaddress.IPv4Interface('192.0.2.10/24')), \
+             patch.object(network, '_gateway', return_value='192.0.2.1'):
+            self.assertEqual(network.ask_addresses(ui, 'vmbr0', [''], static_only=True), ({'': '192.0.2.10/24'}, '192.0.2.1'))
+        self.assertEqual(len(said), 1)
+
     def test_explicit_native_alias_is_bound_before_first_boot(self):
         source = SOURCE.replace("PUBLIC_URI: 'http://localhost:9001/app?x=1#view'",
                                 "PUBLIC_URI: 'https://operator.example', EXTRA_PUBLIC_URLS: 'http://@STACK_LAN_IP@:8080'", 1)
