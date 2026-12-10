@@ -13991,6 +13991,37 @@
       "added": "2026-09-22"
     },
     {
+      "id": "penpot",
+      "provider": "github",
+      "template_family": "curated-profile",
+      "title": "Penpot",
+      "repository": "https://github.com/penpot/penpot",
+      "description": "Collaborative design and prototyping for teams.",
+      "website": "https://penpot.app/",
+      "icon": "https://raw.githubusercontent.com/penpot/penpot/4651a5962ffe83925d775d1b80af4e702e9fab81/docs/img/favicon.png",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "docker.io/penpotapp/frontend:latest",
+      "category": "creative",
+      "category_label": "Creative & Design",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/penpot.json",
+      "template_id": "image-penpot",
+      "template": "apps/penpot.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false
+    },
+    {
       "id": "petio",
       "source_app_id": "petio",
       "provider": "official",
