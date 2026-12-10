@@ -8,10 +8,10 @@
       "en_US": "MovieClaw"
     },
     "tagline": {
-      "en_US": ""
+      "en_US": "Self-hosted media server for organizing and streaming movies and TV shows."
     },
     "description": {
-      "en_US": "Self-hosted media server for organizing and streaming movies and TV shows."
+      "en_US": "MovieClaw is a self-hosted media server that does in one container what usually takes several services: playback and a poster library like Jellyfin, subscriptions and automatic downloads like Sonarr and Radarr, indexers like Prowlarr, subtitles like Bazarr and family requests like Jellyseerr. It has a web app, a native iPhone app and an AI agent that carries out tasks from a single sentence. It is free for personal and household use under its own license; commercial use needs the author's written permission."
     },
     "category": "media",
     "category_label": "Media & Streaming",
@@ -19,7 +19,13 @@
     "developer": "movieclaw",
     "icon": "https://raw.githubusercontent.com/movieclaw/movieclaw/a0d34ff712537817e3d29b652c63024653302784/docs/brand/masters/favicon-1024.png",
     "thumbnail": null,
-    "screenshots": [],
+    "screenshots": [
+      "https://raw.githubusercontent.com/movieclaw/MovieClaw/031744e775d31c8c844790fab42d34275611bf4a/docs/images/banner.en.jpg",
+      "https://raw.githubusercontent.com/movieclaw/MovieClaw/031744e775d31c8c844790fab42d34275611bf4a/docs/images/subscriptions.jpg",
+      "https://raw.githubusercontent.com/movieclaw/MovieClaw/031744e775d31c8c844790fab42d34275611bf4a/docs/images/player.jpg",
+      "https://raw.githubusercontent.com/movieclaw/MovieClaw/031744e775d31c8c844790fab42d34275611bf4a/docs/images/agent.en.jpg",
+      "https://raw.githubusercontent.com/movieclaw/MovieClaw/031744e775d31c8c844790fab42d34275611bf4a/docs/images/scene-1.jpg"
+    ],
     "architectures": [
       "amd64",
       "arm64"
