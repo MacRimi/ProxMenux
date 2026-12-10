@@ -124,6 +124,8 @@ def summary(member, changes):
         lines += [f"{labels[key]}: {now[key]} → {value}" for key, value in resources.items()]
     variables = (changes.get('environment') or {}).get('set') or {}
     lines += [f"{translate('Variable')}: {variable}" for variable in sorted(variables)]
+    lines += [f"{translate('Variable removed')}: {variable}"
+              for variable in (changes.get('environment') or {}).get('unset') or []]
     for mount in changes['add_mounts']:
         target = (f"{translate('host directory')} {mount['source']}" if mount['type'] == 'host-bind'
                   else f"{translate('Container volume')} {mount['size_gb']} GB {translate('on')} {mount['source']}")
@@ -180,15 +182,18 @@ def edit_resources(ui, member):
 
 
 def edit_variables(ui, member):
-    """Change or add variables with the same questions as any application.
-    Only what changes is returned; values are never listed."""
+    """Change, add or remove variables with the same editors as any
+    application. Only what changes is returned, as the variables to set and
+    the ones to remove; values are never listed."""
     now = live_environment(member['vmid'])
     recorded = {item['name']: item for item in member.get('deployment', {}).get('environment', [])}
     draft = {'environment': [{'name': name, 'value': value,
                               'sensitive': recorded.get(name, {}).get('sensitive', bool(SECRET_NAME.search(name)))}
                              for name, value in now.items()]}
     edit_environment(draft, ui)
-    return {item['name']: item['value'] for item in draft['environment'] if now.get(item['name']) != item['value']}
+    after = {item['name']: item['value'] for item in draft['environment']}
+    return ({name: value for name, value in after.items() if now.get(name) != value},
+            sorted(now.keys() - after.keys()))
 
 
 def immich_learning(primary):
@@ -288,7 +293,7 @@ def modify_stack(project, ui, primary, run_lifecycle, member_vmid=None):
         if what == 'resources':
             changes['resources'] = edit_resources(ui, member)
         elif what == 'variables':
-            changes['environment']['set'] = edit_variables(ui, member)
+            changes['environment']['set'], changes['environment']['unset'] = edit_variables(ui, member)
         else:
             planned = plan_changes(ui, member)
             if planned:
@@ -298,7 +303,7 @@ def modify_stack(project, ui, primary, run_lifecycle, member_vmid=None):
     except ValueError as error:
         ui.message(str(error), translate('Modify OCI stack'))
         return False
-    if not (changes['resources'] or changes['environment']['set']
+    if not (changes['resources'] or changes['environment']['set'] or changes['environment']['unset']
             or any(changes[key] for key in ('remove_mounts', 'add_mounts', 'change_mounts', 'remove_devices',
                                             'add_devices'))):
         ui.message(translate('Nothing was changed.'), translate('Modify OCI stack'))

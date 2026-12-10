@@ -2541,8 +2541,8 @@
         "burst_system": "Vários problemas do sistema",
         "burst_generic": "Vários eventos relacionados",
         "split_brain": "Eventos do cluster",
-        "node_disconnect": "Contacto com nó perdido",
-        "node_reconnect": "Contacto com nó restabelecido",
+        "node_disconnect": "Contato com nó perdido",
+        "node_reconnect": "Contato com nó restabelecido",
         "system_startup": "Relatório de inicialização do sistema",
         "system_shutdown": "Sistema desligando",
         "system_reboot": "Reinicialização do sistema",
@@ -7851,14 +7851,14 @@
           "label": "Evento do cluster"
         },
         "node_disconnect": {
-          "title": "{hostname}: Contacto perdido com o nó {node_name}",
+          "title": "{hostname}: Contato perdido com o nó {node_name}",
           "body": "O nó {node_name} está ausente há mais de um minuto da associação ao cluster vista por este nó.",
-          "label": "Contacto com nó perdido"
+          "label": "Contato com nó perdido"
         },
         "node_reconnect": {
-          "title": "{hostname}: Contacto restabelecido com o nó {node_name}",
+          "title": "{hostname}: Contato restabelecido com o nó {node_name}",
           "body": "O nó {node_name} voltou à associação ao cluster vista por este nó.",
-          "label": "Contacto com nó restabelecido"
+          "label": "Contato com nó restabelecido"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",

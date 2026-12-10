@@ -46,7 +46,7 @@
               ],
               [
                 "Modify: edit resources, network, paths and GPU",
-                "The editor opens with the current contract; the CT is rebuilt with the changes",
+                "The editor opens with the current contract; the CT is rebuilt with the changes. Variables can be edited one by one or all at once as NAME=value text, where lines can be pasted",
                 "The data of container disks and host directories"
               ],
               [

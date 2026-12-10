@@ -46,7 +46,7 @@
               ],
               [
                 "Modificar: editar recursos, red, rutas y GPU",
-                "El editor se abre con el contrato actual; el CT se reconstruye con los cambios",
+                "El editor se abre con el contrato actual; el CT se reconstruye con los cambios. Las variables se editan una a una o todas a la vez como texto NAME=value, donde se pueden pegar líneas",
                 "Los datos de los discos del contenedor y de los directorios del host"
               ],
               [

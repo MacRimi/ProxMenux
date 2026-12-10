@@ -1,5 +1,6 @@
 """Conservative recreation editor: preserve saved state and add data routes."""
 import copy
+import json
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -88,11 +89,112 @@ def edit_acceleration(candidate, ui, confirm=True):
     deployment['device_permissions'] = installer.get('device_permissions') if deployment['devices'] else None
 
 
-def edit_environment(deployment, ui):
+VARIABLE_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+# A secret is shown as this in the editor of variables; left as it is, the
+# variable keeps its value.
+KEPT_SECRET = '<unchanged>'
+
+
+def _shown_value(value):
+    """A value as one line of the editor: quoted when spaces around it or a
+    quote at its start would otherwise be lost."""
+    value = str(value)
+    if value != value.strip() or value[:1] in ('"', "'"):
+        return json.dumps(value, ensure_ascii=False)
+    return value
+
+
+def environment_text(environment, contract=()):
+    """The variables as NAME=value lines, secrets hidden, followed by the
+    optional variables of the recipe that are not set, commented out."""
+    lines = [f"# {translate('One variable per line: NAME=value. Lines that start with # are ignored.')}",
+             f"# {translate('Delete a line to remove its variable. A secret shows as <unchanged>: leave it to keep its value.')}",
+             '']
+    lines += [f"{item['name']}={KEPT_SECRET if item.get('sensitive') else _shown_value(item.get('value', ''))}"
+              for item in environment]
+    names = {item['name'] for item in environment}
+    unset = [item for item in contract
+             if item['name'] not in names and not item.get('container_address') and item.get('prompt_user', True)]
+    if unset:
+        lines += ['', f"# {translate('Other variables of the application, not set. Remove the # to set one:')}"]
+        lines += [f"# {item['name']}={_shown_value(item.get('example') or '')}" for item in unset]
+    return '\n'.join(lines) + '\n'
+
+
+def parse_environment_text(text):
+    """NAME=value lines, as in an .env file, into {name: value}. Values are
+    taken literally: nothing is expanded or executed."""
+    values = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        raw = line.strip()
+        if not raw or raw.startswith('#'):
+            continue
+        if raw.startswith('export '):
+            raw = raw[7:].lstrip()
+        name, separator, value = raw.partition('=')
+        name, value = name.strip(), value.strip()
+        if not separator or not VARIABLE_NAME.fullmatch(name):
+            raise ValueError(translate('Line {number}: write each variable as NAME=value.').format(number=number))
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            try:
+                value = json.loads(value) if value[0] == '"' else value[1:-1]
+            except ValueError:
+                value = value[1:-1]
+        if name in values:
+            raise ValueError(translate('Line {number}: {name} is set twice.').format(number=number, name=name))
+        if any(ord(c) < 32 or ord(c) == 127 for c in value):
+            raise ValueError(translate('Line {number}: the value contains an unsupported character.').format(
+                number=number))
+        values[name] = value
+    return values
+
+
+def apply_environment_text(environment, values, required=()):
+    """The variables after the editor: changed and kept in their order, new
+    ones added and the lines deleted removed."""
+    old = {item['name']: item for item in environment}
+    for name, value in values.items():
+        if value == KEPT_SECRET and not old.get(name, {}).get('sensitive'):
+            raise ValueError(translate('{name}: <unchanged> only keeps the value of a secret already set.').format(
+                name=name))
+    removed = [name for name in old if name not in values and name in required]
+    if removed:
+        raise ValueError(translate('The application needs these variables, they cannot be removed: {names}').format(
+            names=', '.join(removed)))
+    from .converter import SENSITIVE_NAME
+    result = [item if values[item['name']] == KEPT_SECRET else dict(item, value=values[item['name']])
+              for item in environment if item['name'] in values]
+    result += [{'name': name, 'value': value, 'sensitive': bool(SENSITIVE_NAME.search(name))}
+               for name, value in values.items() if name not in old]
+    return result
+
+
+def edit_environment_text(environment, ui, contract=()):
+    """All the variables at once in an editor, where lines can be pasted. A
+    mistake is shown and the editor opens again with the text as it was left."""
+    required = {item['name'] for item in contract if item.get('required')}
+    text = environment_text(environment, contract)
+    while True:
+        text = ui.edit_text(text, translate('Environment variables'))
+        try:
+            return apply_environment_text(environment, parse_environment_text(text), required)
+        except ValueError as error:
+            ui.message(f"{error}\n\n{translate('Correct it in the editor.')}", translate('Environment variables'))
+
+
+def edit_environment(deployment, ui, contract=()):
     environment = deployment.setdefault('environment', [])
+    how = ui.choose(translate('How to change the variables'),
+                    [('editor', translate('Edit all the variables as text (paste NAME=value lines)')),
+                     ('one', translate('Change or add one variable'))], 'editor', show_tags=False)
+    if how is None:
+        raise UserCancelled(translate('Environment variables'))
+    if how == 'editor':
+        deployment['environment'] = edit_environment_text(environment, ui, contract)
+        return
     while ui.confirm(translate('Change or add an environment variable?'), False):
         name = ui.ask(translate('Variable name'))
-        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
+        if not VARIABLE_NAME.fullmatch(name):
             raise ValueError(translate('Invalid variable name'))
         matches = [e for e in environment if e['name'] == name]
         if len(matches) > 1:
@@ -231,7 +333,7 @@ def edit_setting(candidate, ui, setting):
         # its entry; the ones present are recorded by what they are.
         deployment['devices'] = [by_identity(device, keep_missing=True) for device in chosen]
     elif setting == 'environment':
-        edit_environment(deployment, ui)
+        edit_environment(deployment, ui, template.get('container_contract', {}).get('environment', []))
     elif setting == 'catalog':
         refresh_template(candidate, ui)
     else:

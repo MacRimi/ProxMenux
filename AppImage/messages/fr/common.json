@@ -7529,7 +7529,7 @@
   "runtime": {
     "notifications": {
       "cluster": {
-        "rejoinedBody": "Le nœud {node_name} a été absent de l'appartenance au cluster vue par ce nœud pendant {seconds} s.",
+        "rejoinedBody": "Le nœud {node_name} a perdu le contact avec le cluster et l'a rejoint à nouveau après {seconds} s.",
         "restartedBody": "Corosync, le service de communication du cluster, a été arrêté sur le nœud {node_name} puis redémarré. Le nœud a rejoint le cluster après {seconds} s.",
         "localQuorumLost": "Ce nœud est hors du quorum du cluster, la cause peut donc se trouver sur ce nœud ou sur son réseau.",
         "localQuorumWasLost": "Ce nœud était hors du quorum du cluster pendant ce temps, la cause peut donc se trouver sur ce nœud ou sur son réseau."
@@ -7857,7 +7857,7 @@
         },
         "node_reconnect": {
           "title": "{hostname} : contact rétabli avec le nœud {node_name}",
-          "body": "Le nœud {node_name} fait de nouveau partie de l'appartenance au cluster vue par ce nœud.",
+          "body": "Le nœud {node_name} a rejoint le cluster à nouveau avec succès.",
           "label": "Contact avec un nœud rétabli"
         },
         "system_startup": {
