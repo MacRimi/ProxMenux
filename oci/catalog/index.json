@@ -11179,6 +11179,37 @@
       "added": "2026-09-22"
     },
     {
+      "id": "movieclaw",
+      "provider": "github",
+      "template_family": "curated-profile",
+      "title": "MovieClaw",
+      "repository": "https://github.com/movieclaw/movieclaw",
+      "description": "Self-hosted media server for organizing and streaming movies and TV shows.",
+      "website": "https://movieclaw.io/",
+      "icon": "https://raw.githubusercontent.com/movieclaw/movieclaw/a0d34ff712537817e3d29b652c63024653302784/docs/brand/masters/favicon-1024.png",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "docker.io/movieclaw/movieclaw:latest",
+      "category": "media",
+      "category_label": "Media & Streaming",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/movieclaw.json",
+      "template_id": "image-movieclaw",
+      "template": "apps/movieclaw.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false
+    },
+    {
       "id": "movistar-webdav-proxy",
       "provider": "uniextra",
       "template_family": "curated-profile",
