@@ -14019,7 +14019,8 @@
       "requires_host_pid_namespace": false,
       "requires_relaxed_confinement": false,
       "requires_security_confirmation": false,
-      "hidden": false
+      "hidden": false,
+      "added": "2026-12-10"
     },
     {
       "id": "petio",
