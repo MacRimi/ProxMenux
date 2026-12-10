@@ -12898,9 +12898,12 @@ def api_logs_counts():
         except (TypeError, ValueError):
             days = 1
 
+        import log_exclusions
+        excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
+
         def _count(extra_args):
             cmd = ['journalctl', '--quiet', '--no-pager',
-                   '--since', f'{days} days ago'] + extra_args
+                   '--since', f'{days} days ago'] + extra_args + excluded
             try:
                 out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
                 if out.returncode != 0:
@@ -12991,7 +12994,21 @@ def api_logs():
         # Longer timeout for date-range queries which may return many entries
         query_timeout = 120 if since_days else 30
 
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=query_timeout)
+        # Messages the viewer excludes are left out by journalctl, so the
+        # entries returned are the newest of the ones shown (#781).
+        import log_exclusions
+        excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
+        if excluded and '--since' in cmd:
+            # journalctl gives nothing for --since with -n and --grep: the
+            # range is read whole and its last entries are kept.
+            count = int(cmd[cmd.index('-n') + 1])
+            del cmd[cmd.index('-n'):cmd.index('-n') + 2]
+            raw_lines = log_exclusions.newest_lines(cmd + excluded, count, query_timeout)
+            result = subprocess.CompletedProcess(cmd, 0, stdout='')
+        else:
+            cmd += excluded
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=query_timeout)
+            raw_lines = result.stdout.strip().split('\n')
 
         if result.returncode == 0:
             logs = []
@@ -12999,7 +13016,6 @@ def api_logs():
                 '0': 'emergency', '1': 'alert', '2': 'critical', '3': 'error',
                 '4': 'warning', '5': 'notice', '6': 'info', '7': 'debug'
             }
-            raw_lines = result.stdout.strip().split('\n')
             total_seen = sum(1 for ln in raw_lines if ln)
             for line in raw_lines:
                 if line:

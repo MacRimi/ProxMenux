@@ -4554,7 +4554,10 @@
       "byService": "Filter by service",
       "allServices": "All services",
       "dateRange": "Date range",
-      "daysAgo": "Last {count} days"
+      "daysAgo": "Last {count} days",
+      "excludePlaceholder": "Hide entries that contain…",
+      "excludeRemove": "Show the entries with {text} again",
+      "hiddenTexts": "Hidden entries containing"
     },
     "levels": {
       "error": "Error",
@@ -4620,7 +4623,10 @@
       "backupTitle": "Backup details",
       "backupDescription": "Complete information about this backup",
       "notificationTitle": "Notification details",
-      "notificationDescription": "Complete information about this notification"
+      "notificationDescription": "Complete information about this notification",
+      "hideTitle": "Hide the entries that contain this text",
+      "hideButton": "Hide",
+      "hideHint": "Leave only the part that repeats, such as the error. The list and the counters leave these entries out in this browser; the journal is not changed."
     },
     "download": {
       "taskLog": "Proxmox task log",

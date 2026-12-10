@@ -4270,7 +4270,10 @@
       "byService": "Filtrar por servicio",
       "allServices": "Todos los servicios",
       "dateRange": "Rango de fechas",
-      "daysAgo": "Últimos {count} días"
+      "daysAgo": "Últimos {count} días",
+      "excludePlaceholder": "Ocultar entradas que contengan…",
+      "excludeRemove": "Volver a mostrar las entradas con {text}",
+      "hiddenTexts": "Entradas ocultas que contienen"
     },
     "levels": {
       "error": "Error",
@@ -4336,7 +4339,10 @@
       "backupTitle": "Detalles del backup",
       "backupDescription": "Información completa sobre este backup",
       "notificationTitle": "Detalles de notificación",
-      "notificationDescription": "Información completa sobre esta notificación"
+      "notificationDescription": "Información completa sobre esta notificación",
+      "hideTitle": "Ocultar las entradas que contengan este texto",
+      "hideButton": "Ocultar",
+      "hideHint": "Deja solo la parte que se repite, como el error. La lista y los contadores dejan fuera estas entradas en este navegador; el journal no cambia."
     },
     "download": {
       "taskLog": "Registro de tareas de Proxmox",
