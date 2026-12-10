@@ -180,6 +180,12 @@ export interface GPU {
   power_limit?: string
   utilization_gpu?: number
   utilization_memory?: number
+  // System memory the GPU shares: the GTT on AMD (total, used, free) or what
+  // an Intel GPU holds in system memory (used only).
+  shared_memory_total?: string
+  shared_memory_used?: string
+  shared_memory_free?: string
+  utilization_shared_memory?: number
   clock_graphics?: string
   clock_memory?: string
   engine_render?: number

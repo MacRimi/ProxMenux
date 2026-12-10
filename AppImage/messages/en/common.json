@@ -731,7 +731,7 @@
     "errors": {
       "serverUnavailableTitle": "Monitor server is not available",
       "serverUnavailableDescription": "Unable to connect to the Monitor server. Make sure the service is running and try again."
-    }
+    },"temperatureSensor":"Sensor: {sensor}","loadCpuSensorModule":"No CPU sensor: load the {module} module (modprobe {module})","notTheCpuSensor":"From {sensor}, not the CPU sensor: load the {module} module"
   },
   "storage": {
     "loadingTitle": "Loading storage data...",
@@ -1520,7 +1520,9 @@
     "idle": "Idle",
     "idleTitle": "Not read while nothing is using it, so it can spin down. Its temperature is shown again as soon as the disk is in use.",
     "diskExcluded": "Excluded",
-    "diskExcludedTitle": "Excluded from periodic reads in Settings."
+    "diskExcludedTitle": "Excluded from periodic reads in Settings.",
+    "observationVia": "via {bridge}",
+    "observationPreviousConnection": "Recorded through another connection, such as an earlier USB enclosure: not counted for this disk."
   },
   "details": {
     "temperature": {
@@ -5131,7 +5133,8 @@
       "interface": "Interface",
       "rotationRate": "Rotation Rate",
       "classCode": "Class Code",
-      "serial": "Serial"
+      "serial": "Serial",
+      "sharedMemory": "Shared memory"
     },
     "values": {
       "cores": "{count} cores",
@@ -5201,7 +5204,8 @@
       "virtualFunctions": "Virtual Functions",
       "switchModeVmTitle": "GPU in Switch Mode VM",
       "switchModeVmDescription": "This GPU is assigned to a virtual machine via VFIO passthrough. Real-time monitoring is not available from the host because the GPU is controlled by the VM.",
-      "extendedMonitoringUnavailable": "Extended Monitoring Not Available"
+      "extendedMonitoringUnavailable": "Extended Monitoring Not Available",
+      "sharedMemoryGtt": "GTT: system memory the GPU can use besides its own. On an integrated Radeon most of what the GPU uses is here."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -8173,7 +8177,6 @@
       "installed": "Installed",
       "loadFailed": "Could not load the plugins.",
       "empty": "The added repositories have no valid plugins.",
-      "noRepositories": "No plugin repositories yet. Add one in Settings → Plugin repositories.",
       "terminalInstall": "Install {name}",
       "terminalUpdate": "Update {name}",
       "terminalDescription": "The installer of the plugin, run from its folder.",

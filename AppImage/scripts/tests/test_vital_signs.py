@@ -96,6 +96,15 @@ class VitalSignsTests(unittest.TestCase):
     def test_a_host_without_sensors(self):
         self.assertEqual(vital_signs.cpu_temperature(), 0)
 
+    def test_a_sensor_of_another_device_is_not_the_cpu_temperature(self):
+        # k10temp not loaded: the network card must not be shown instead.
+        self.psutil.sensors = {'mlx5': [Sensor('', 70.0, 0, 0)], 'nvme': [Sensor('Composite', 45.0, 0, 0)]}
+        readings = vital_signs.temperatures()
+        self.assertEqual(vital_signs.cpu_sensor(readings), (None, 0))
+        self.psutil.sensors['acpitz'] = [Sensor('', 30.0, 0, 0)]
+        self.psutil.sensors['k10temp'] = [Sensor('Tctl', 52.0, 0, 0)]
+        self.assertEqual(vital_signs.cpu_sensor(self.psutil.sensors), ('k10temp', 52.0))
+
     def test_readings_needed_to_cover_a_time(self):
         self.assertEqual(vital_signs.samples_for(125, 5), 25)
         self.assertEqual(vital_signs.samples_for(240, 30), 8)

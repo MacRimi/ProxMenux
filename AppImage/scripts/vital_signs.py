@@ -13,6 +13,7 @@ import time
 
 import psutil
 
+import cpu_sensors
 import health_thresholds
 
 # How often the sampler reads each value, in seconds.
@@ -30,9 +31,6 @@ wake_event = threading.Event()
 _readings = {}
 _cpu_counters = None
 
-# Intel, AMD (two drivers), generic ARM, then the ACPI thermal zone, which
-# is usually the motherboard.
-_CPU_SENSORS = ('coretemp', 'k10temp', 'cpu_thermal', 'zenpower', 'acpitz')
 
 
 def refresh_intervals(thresholds=None):
@@ -143,13 +141,31 @@ def temperatures(max_age=LIVE_MAX_AGE):
     return reading
 
 
-def cpu_temperature(readings=None):
-    """The CPU's own sensor, or the first one reported; 0 without sensors."""
+def cpu_sensor(readings=None):
+    """(name, temperature) of the CPU's sensor, or (None, 0) when the host
+    has none. Sensors of other devices are never taken for it."""
     readings = temperatures() if readings is None else readings
-    for name in _CPU_SENSORS:
-        if readings.get(name):
-            return readings[name][0].current
-    for entries in readings.values():
-        if entries:
-            return entries[0].current
-    return 0
+    found = [(cpu_sensors.rank(name), name) for name, entries in readings.items() if entries]
+    found = [entry for entry in found if entry[0] is not None]
+    if not found:
+        return None, 0
+    name = min(found)[1]
+    return name, readings[name][0].current
+
+
+def cpu_temperature(readings=None):
+    """The temperature of the CPU's sensor; 0 when the host has none."""
+    return cpu_sensor(readings)[1]
+
+
+_cpuinfo = None
+
+
+def missing_cpu_driver(readings=None):
+    """The module that would give the CPU's own sensor (k10temp, coretemp)
+    when it is not loaded, or None."""
+    global _cpuinfo
+    if _cpuinfo is None:
+        _cpuinfo = cpu_sensors.read_cpuinfo()
+    readings = temperatures() if readings is None else readings
+    return cpu_sensors.driver_to_load(_cpuinfo, readings.keys())

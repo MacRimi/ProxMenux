@@ -193,7 +193,7 @@ export function CatalogPlugins({ onCount }: { onCount: (count: number) => void }
       )}
       {plugins.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">
-          {repositories.length ? t("plugins.catalog.empty") : t("plugins.catalog.noRepositories")}
+          {t("plugins.catalog.empty")}
         </p>
       ) : (
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

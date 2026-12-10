@@ -4268,10 +4268,7 @@
       "byService": "Filtrovať podľa služby",
       "allServices": "Všetky služby",
       "dateRange": "Obdobie",
-      "daysAgo": "Posledných {count} dní",
-      "excludePlaceholder": "Skryť záznamy, ktoré obsahujú…",
-      "excludeRemove": "Znova zobrazte položky pomocou {text}",
-      "hiddenTexts": "Skryté záznamy obsahujúce"
+      "daysAgo": "Posledných {count} dní"
     },
     "levels": {
       "error": "Chyba",
@@ -4337,10 +4334,7 @@
       "backupTitle": "Podrobnosti zálohy",
       "backupDescription": "Všetky informácie o tejto zálohe",
       "notificationTitle": "Podrobnosti notifikácie",
-      "notificationDescription": "Všetky informácie o tejto notifikácii",
-      "hideTitle": "Skryje položky, ktoré obsahujú tento text",
-      "hideButton": "Skryť",
-      "hideHint": "Ponechajte iba časť, ktorá sa opakuje, napríklad chybu.Zoznam a počítadlá vynechávajú tieto položky v tomto prehliadači;denník sa nemení."
+      "notificationDescription": "Všetky informácie o tejto notifikácii"
     },
     "download": {
       "taskLog": "Záznam úlohy Proxmoxu",
@@ -9120,7 +9114,6 @@
       "installed": "Nainštalované",
       "loadFailed": "Pluginy sa nepodarilo načítať.",
       "empty": "Pridané repozitáre nemajú žiadne platné pluginy.",
-      "noRepositories": "Zatiaľ žiadne repozitáre pluginov. Pridajte jeden v Nastavenia → Repozitáre pluginov.",
       "terminalInstall": "Inštalovať {name}",
       "terminalUpdate": "Aktualizovať {name}",
       "terminalDescription": "Inštalátor pluginu, spustený z jeho priečinka.",

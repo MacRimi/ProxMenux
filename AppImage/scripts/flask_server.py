@@ -8076,6 +8076,8 @@ def get_detailed_gpu_info(gpu):
         'driver_version': None # Added driver_version
     }
     
+    amd_gtt = None  # (used, total) in MB, when amdgpu_top reports the GTT
+
     # Intel GPU monitoring with intel_gpu_top
     if 'intel' in vendor:
         # print(f"[v0] Intel GPU detected, checking for intel_gpu_top...", flush=True)
@@ -8802,6 +8804,14 @@ def get_detailed_gpu_info(gpu):
                                         pass
                                         data_retrieved = True
                                 
+                                # On an integrated Radeon most of what the GPU uses
+                                # is in the GTT, the system memory it shares.
+                                if isinstance(vram.get('Total GTT'), dict) and isinstance(vram.get('Total GTT Usage'), dict):
+                                    try:
+                                        amd_gtt = (int(vram['Total GTT Usage']['value']), int(vram['Total GTT']['value']))
+                                    except (KeyError, TypeError, ValueError):
+                                        pass
+
                                 if 'Total VRAM' in vram:
                                     total_vram = vram['Total VRAM']
                                     if 'value' in total_vram:
@@ -9048,8 +9058,11 @@ def get_detailed_gpu_info(gpu):
         # print(f"[v0] Unsupported GPU vendor: {vendor}", flush=True)
         pass
 
-    # print(f"[v0] ===== Exiting get_detailed_gpu_info for GPU {slot} =====", flush=True)
-    pass
+    try:
+        import gpu_shared_memory
+        gpu_shared_memory.apply(detailed_info, vendor, slot, amd_gtt)
+    except Exception:
+        pass
     return detailed_info
 
 
@@ -10121,8 +10134,14 @@ def api_system():
         # Preview restyle: cached + buffers in GB
         memory_cached_gb = round((getattr(memory, 'cached', 0) + getattr(memory, 'buffers', 0)) / (1024 ** 3), 1)
         
-        # Get temperature
+        # Get temperature, the sensor it comes from, and the module that
+        # would give the CPU's own sensor when it is missing.
         temp = get_cpu_temperature()
+        try:
+            temp_sensor = vital_signs.cpu_sensor()[0]
+            temp_driver_hint = vital_signs.missing_cpu_driver()
+        except Exception:
+            temp_sensor, temp_driver_hint = None, None
         
         # Get uptime
         uptime = get_uptime()
@@ -10162,6 +10181,8 @@ def api_system():
             'memory_cached': memory_cached_gb,
             'zram': zram,
             'temperature': temp,
+            'temperature_sensor': temp_sensor,
+            'temperature_driver_hint': temp_driver_hint,
             'temperature_sparkline': temp_sparkline,
             'uptime': uptime,
             'load_average': list(load_avg),
@@ -15860,6 +15881,12 @@ def api_gpu_realtime(slot):
             'memory_used': gpu.get('memory_used'),
             'memory_total': gpu.get('memory_total'),
             'memory_free': gpu.get('memory_free'),
+            # System memory the GPU shares: the GTT on AMD, what an Intel
+            # GPU holds in system memory (gpu_shared_memory).
+            'shared_memory_total': gpu.get('shared_memory_total'),
+            'shared_memory_used': gpu.get('shared_memory_used'),
+            'shared_memory_free': gpu.get('shared_memory_free'),
+            'utilization_shared_memory': gpu.get('utilization_shared_memory'),
             'power_draw': gpu.get('power_draw'),
             'power_limit': gpu.get('power_limit'),
             'clock_graphics': gpu.get('clock_graphics'),

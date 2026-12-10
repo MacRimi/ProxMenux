@@ -4117,10 +4117,7 @@
       "byService": "Filtrer par service",
       "allServices": "Tous les services",
       "dateRange": "Plage de dates",
-      "daysAgo": "{count} derniers jours",
-      "excludePlaceholder": "masquer les entrées contenant…",
-      "excludeRemove": "afficher à nouveau les entrées avec {text}",
-      "hiddenTexts": "entrées masquées contenant"
+      "daysAgo": "{count} derniers jours"
     },
     "levels": {
       "error": "Erreur",
@@ -4186,10 +4183,7 @@
       "backupTitle": "Détails de la sauvegarde",
       "backupDescription": "Informations complètes sur cette sauvegarde",
       "notificationTitle": "Détails de la notification",
-      "notificationDescription": "Informations complètes sur cette notification",
-      "hideTitle": "masquer les entrées contenant ce texte",
-      "hideButton": "Masquer",
-      "hideHint": "ne laissez que la partie qui se répète, comme l'erreur.La liste et les compteurs omettent ces entrées dans ce navigateur ;le journal n'est pas modifié."
+      "notificationDescription": "Informations complètes sur cette notification"
     },
     "download": {
       "taskLog": "Journal de tâche Proxmox",
@@ -9121,7 +9115,6 @@
       "installed": "Installé",
       "loadFailed": "Impossible de charger les plugins.",
       "empty": "Les dépôts ajoutés n'ont aucun plugin valide.",
-      "noRepositories": "Aucun dépôt de plugins pour l'instant. Ajoutez-en un dans Paramètres → Dépôts de plugins.",
       "terminalInstall": "Installer {name}",
       "terminalUpdate": "Mettre à jour {name}",
       "terminalDescription": "L'installateur du plugin, exécuté depuis son dossier.",

@@ -4117,10 +4117,7 @@
       "byService": "Filtrar por serviço",
       "allServices": "Todos os serviços",
       "dateRange": "Período",
-      "daysAgo": "Últimos {count} dias",
-      "excludePlaceholder": "ocultar entradas que contenham…",
-      "excludeRemove": "Mostrar as entradas com {text} novamente",
-      "hiddenTexts": "entradas ocultas contendo"
+      "daysAgo": "Últimos {count} dias"
     },
     "levels": {
       "error": "Erro",
@@ -4186,10 +4183,7 @@
       "backupTitle": "Detalhes do backup",
       "backupDescription": "Informações completas sobre este backup",
       "notificationTitle": "Detalhes da notificação",
-      "notificationDescription": "Informações completas sobre esta notificação",
-      "hideTitle": "ocultar as entradas que contêm este texto",
-      "hideButton": "ocultar",
-      "hideHint": "Deixe apenas a parte que se repete, como o erro.A lista e os contadores deixam essas entradas de fora neste navegador;o diário não é alterado."
+      "notificationDescription": "Informações completas sobre esta notificação"
     },
     "download": {
       "taskLog": "Registro de tarefas do Proxmox",
@@ -9121,7 +9115,6 @@
       "installed": "Instalado",
       "loadFailed": "Não foi possível carregar os plugins.",
       "empty": "Os repositórios adicionados não têm plugins válidos.",
-      "noRepositories": "Ainda não há repositórios de plugins. Adicione um em Definições → Repositórios de plugins.",
       "terminalInstall": "Instalar {name}",
       "terminalUpdate": "Atualizar {name}",
       "terminalDescription": "O instalador do plugin, executado a partir da sua pasta.",

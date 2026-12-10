@@ -4117,10 +4117,7 @@
       "byService": "Filtrera efter tjänst",
       "allServices": "Alla tjänster",
       "dateRange": "Datumintervall",
-      "daysAgo": "Senaste {count} dagarna",
-      "excludePlaceholder": "Dölj poster som innehåller...",
-      "excludeRemove": "Visa posterna med {text} igen",
-      "hiddenTexts": "Dolda poster som innehåller"
+      "daysAgo": "Senaste {count} dagarna"
     },
     "levels": {
       "error": "Fel",
@@ -4186,10 +4183,7 @@
       "backupTitle": "Säkerhetskopia detaljer",
       "backupDescription": "Komplett information om denna säkerhetskopia",
       "notificationTitle": "Aviseringsdetaljer",
-      "notificationDescription": "Fullständig information om detta meddelande",
-      "hideTitle": "Göm posterna som innehåller denna text",
-      "hideButton": "Göm",
-      "hideHint": "Lämna bara den del som upprepas, till exempel felet.Listan och räknarna lämnar dessa poster ute i den här webbläsaren;journalen ändras inte."
+      "notificationDescription": "Fullständig information om detta meddelande"
     },
     "download": {
       "taskLog": "Proxmox uppgiftslogg",
@@ -9121,7 +9115,6 @@
       "installed": "Installerat",
       "loadFailed": "Det gick inte att läsa in pluginen.",
       "empty": "De tillagda förråden har inga giltiga plugin.",
-      "noRepositories": "Inga pluginförråd ännu. Lägg till ett under Inställningar → Pluginförråd.",
       "terminalInstall": "Installera {name}",
       "terminalUpdate": "Uppdatera {name}",
       "terminalDescription": "Pluginets installationsprogram, kört från dess mapp.",

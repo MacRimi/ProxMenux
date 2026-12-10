@@ -38,7 +38,7 @@
       },
       {
         "card": "Temperature",
-        "what": "CPU temperature in °C with status badge (cool / warm / hot) and a 5-minute sparkline behind it. Shows <em>N/A</em> when no sensor is detected. Click to open the temperature detail modal.",
+        "what": "CPU temperature in °C with status badge (cool / warm / hot) and a 5-minute sparkline behind it. Read only from a CPU sensor (coretemp, k10temp, zenpower, the package or SoC zone, or acpitz), never from another device. Shows <em>N/A</em> when there is none, with the module to load when the CPU's driver is missing. Click to open the temperature detail modal.",
         "source": "sensors / coretemp"
       }
     ],

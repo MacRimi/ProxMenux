@@ -1493,6 +1493,49 @@ return (
                         </div>
                       </div>
                     )}
+                    {/* Shared memory: the GTT of an AMD GPU (system memory it can
+                        map, where most of what an integrated Radeon uses lives),
+                        or what an Intel GPU holds in system memory. */}
+                    {realtimeGPUData.shared_memory_used && (
+                      <div>
+                        <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
+                          {t("hardware.labels.sharedMemory")}
+                        </h3>
+                        <div className="grid gap-2">
+                          {realtimeGPUData.shared_memory_total && (
+                            <div className="flex justify-between border-b border-border/50 pb-2">
+                              <span className="text-sm text-muted-foreground">{t("hardware.labels.total")}</span>
+                              <span className="text-sm font-medium">{realtimeGPUData.shared_memory_total}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between border-b border-border/50 pb-2">
+                            <span className="text-sm text-muted-foreground">{t("hardware.labels.used")}</span>
+                            <span className="text-sm font-medium">{realtimeGPUData.shared_memory_used}</span>
+                          </div>
+                          {realtimeGPUData.shared_memory_free && (
+                            <div className="flex justify-between border-b border-border/50 pb-2">
+                              <span className="text-sm text-muted-foreground">{t("hardware.labels.free")}</span>
+                              <span className="text-sm font-medium">{realtimeGPUData.shared_memory_free}</span>
+                            </div>
+                          )}
+                          {realtimeGPUData.utilization_shared_memory != null && (
+                            <div className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-sm text-muted-foreground">{t("hardware.labels.memoryUtilization")}</span>
+                                <span className="text-sm font-medium">{realtimeGPUData.utilization_shared_memory}%</span>
+                              </div>
+                              <Progress
+                                value={realtimeGPUData.utilization_shared_memory}
+                                className="h-2 [&>div]:bg-blue-500"
+                              />
+                            </div>
+                          )}
+                          {realtimeGPUData.shared_memory_total && (
+                            <p className="text-xs text-muted-foreground">{t("hardware.gpu.sharedMemoryGtt")}</p>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     {selectedGPU.sriov_role === "pf-active" &&
                       Array.isArray(realtimeGPUData?.sriov_vfs) &&
                       realtimeGPUData.sriov_vfs.length > 0 && (

@@ -4117,10 +4117,7 @@
       "byService": "Nach Dienst filtern",
       "allServices": "Alle Dienstleistungen",
       "dateRange": "Datumsbereich",
-      "daysAgo": "Letzte {count} Tage",
-      "excludePlaceholder": "Einträge ausblenden, die… enthalten",
-      "excludeRemove": "Einträge mit {text} erneut anzeigen",
-      "hiddenTexts": "Versteckte Einträge enthalten"
+      "daysAgo": "Letzte {count} Tage"
     },
     "levels": {
       "error": "Fehler",
@@ -4186,10 +4183,7 @@
       "backupTitle": "Backup-Details",
       "backupDescription": "Vollständige Informationen zu diesem Backup",
       "notificationTitle": "Benachrichtigungsdetails",
-      "notificationDescription": "Vollständige Informationen zu dieser Benachrichtigung",
-      "hideTitle": "Blenden Sie die Einträge aus, die diesen Text enthalten",
-      "hideButton": "Ausblenden",
-      "hideHint": "Belassen Sie nur den Teil, der sich wiederholt, z. B. den Fehler.Die Liste und die Zähler lassen diese Einträge in diesem Browser weg;Das Journal wird nicht geändert."
+      "notificationDescription": "Vollständige Informationen zu dieser Benachrichtigung"
     },
     "download": {
       "taskLog": "Proxmox-Aufgabenprotokoll",
@@ -9121,7 +9115,6 @@
       "installed": "Installiert",
       "loadFailed": "Die Plugins konnten nicht geladen werden.",
       "empty": "Die hinzugefügten Repositories haben keine gültigen Plugins.",
-      "noRepositories": "Noch keine Plugin-Repositories. Füge eines unter Einstellungen → Plugin-Repositories hinzu.",
       "terminalInstall": "{name} installieren",
       "terminalUpdate": "{name} aktualisieren",
       "terminalDescription": "Der Installer des Plugins, aus seinem Ordner ausgeführt.",

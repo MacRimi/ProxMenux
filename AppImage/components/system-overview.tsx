@@ -50,6 +50,10 @@ interface SystemData {
   memory_cached?: number  // preview restyle
   zram?: { available: boolean; devices: ZramDevice[] }
   temperature: number
+  // The sensor the temperature comes from, and the module that would give
+  // the CPU's own sensor when it is not loaded (k10temp, coretemp).
+  temperature_sensor?: string | null
+  temperature_driver_hint?: string | null
   temperature_sparkline?: TempDataPoint[]
   uptime: string
   load_average: number[]
@@ -661,7 +665,10 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <span className="text-xl lg:text-2xl font-bold text-foreground">
+              <span
+                className="text-xl lg:text-2xl font-bold text-foreground"
+                title={systemData.temperature_sensor ? t("overview.temperatureSensor", { sensor: systemData.temperature_sensor }) : undefined}
+              >
                 {systemData.temperature === 0 ? t("app.notAvailable") : `${Math.round(systemData.temperature * 10) / 10}°C`}
               </span>
               <Badge variant="outline" className={`${tempStatus.color}`}>
@@ -692,7 +699,16 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
               </div>
             ) : (
               <p className="text-xs text-muted-foreground mt-2">
-                {systemData.temperature === 0 ? t("overview.noSensorAvailable") : t("overview.collectingData")}
+                {systemData.temperature === 0
+                  ? systemData.temperature_driver_hint
+                    ? t("overview.loadCpuSensorModule", { module: systemData.temperature_driver_hint })
+                    : t("overview.noSensorAvailable")
+                  : t("overview.collectingData")}
+              </p>
+            )}
+            {systemData.temperature > 0 && systemData.temperature_driver_hint && systemData.temperature_sensor && (
+              <p className="text-xs text-amber-400 mt-1">
+                {t("overview.notTheCpuSensor", { sensor: systemData.temperature_sensor, module: systemData.temperature_driver_hint })}
               </p>
             )}
           </CardContent>

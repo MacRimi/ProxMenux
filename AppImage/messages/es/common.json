@@ -447,7 +447,10 @@
     },
     "runningCountOne": "{count} en ejecución",
     "runningCountFew": "{count} en ejecución",
-    "runningCountMany": "{count} en ejecución"
+    "runningCountMany": "{count} en ejecución",
+    "temperatureSensor": "Sensor: {sensor}",
+    "loadCpuSensorModule": "Sin sensor de CPU: carga el módulo {module} (modprobe {module})",
+    "notTheCpuSensor": "De {sensor}, no del sensor de la CPU: carga el módulo {module}"
   },
   "storage": {
     "loadingTitle": "Cargando datos de almacenamiento...",
@@ -1236,7 +1239,9 @@
     "storageController": "Controlador de almacenamiento",
     "noController": "No se detectó ningún controlador",
     "diskCountOne": "disco {count}",
-    "diskCountMany": "discos {count}"
+    "diskCountMany": "discos {count}",
+    "observationVia": "a través de {bridge}",
+    "observationPreviousConnection": "Registrada a través de otra conexión, como una caja USB anterior: no cuenta para este disco."
   },
   "details": {
     "temperature": {
@@ -4847,7 +4852,8 @@
       "classCode": "Código de clase",
       "serial": "De serie",
       "storageController": "Controlador de almacenamiento",
-      "attachedDisks": "Discos adjuntos"
+      "attachedDisks": "Discos adjuntos",
+      "sharedMemory": "Memoria compartida"
     },
     "values": {
       "cores": "{count} núcleos",
@@ -4917,7 +4923,8 @@
       "virtualFunctions": "Funciones virtuales",
       "switchModeVmTitle": "GPU en modo de conmutación VM",
       "switchModeVmDescription": "Esta GPU se asigna a una máquina virtual mediante transferencia VFIO. La supervisión en tiempo real no está disponible desde el host porque la GPU está controlada por la VM.",
-      "extendedMonitoringUnavailable": "Monitorización extendida no disponible"
+      "extendedMonitoringUnavailable": "Monitorización extendida no disponible",
+      "sharedMemoryGtt": "GTT: memoria del sistema que la GPU puede usar además de la suya. En una Radeon integrada, la mayor parte de lo que usa la GPU está aquí."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -9121,7 +9128,6 @@
       "installed": "Instalado",
       "loadFailed": "No se pudo cargar la lista de plugins.",
       "empty": "Los repositorios añadidos no tienen plugins válidos.",
-      "noRepositories": "Todavía no hay repositorios de plugins. Añade uno en Ajustes → Repositorios de plugins.",
       "terminalInstall": "Instalar {name}",
       "terminalUpdate": "Actualizar {name}",
       "terminalDescription": "El instalador del plugin, ejecutado desde su carpeta.",
