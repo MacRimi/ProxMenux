@@ -2541,8 +2541,8 @@
         "burst_system": "Mehrere Systemprobleme",
         "burst_generic": "Mehrere verwandte Ereignisse",
         "split_brain": "Clusterereignisse",
-        "node_disconnect": "Knoten getrennt",
-        "node_reconnect": "Knoten wieder verbunden",
+        "node_disconnect": "Kontakt zu Knoten verloren",
+        "node_reconnect": "Kontakt zu Knoten wiederhergestellt",
         "system_startup": "Systemstartbericht",
         "system_shutdown": "System wird runtergefahren",
         "system_reboot": "Systemneustart",
@@ -7529,8 +7529,10 @@
   "runtime": {
     "notifications": {
       "cluster": {
-        "rejoinedBody": "Der Knoten {node_name} hat die Verbindung zum Cluster verloren und ist nach {seconds} s wieder beigetreten.",
-        "restartedBody": "Corosync, der Kommunikationsdienst des Clusters, wurde auf dem Knoten {node_name} gestoppt und wieder gestartet. Der Knoten ist dem Cluster nach {seconds} s wieder beigetreten."
+        "rejoinedBody": "Knoten {node_name} fehlte {seconds} s lang in der Cluster-Mitgliedschaft, die dieser Knoten sieht.",
+        "restartedBody": "Corosync, der Kommunikationsdienst des Clusters, wurde auf dem Knoten {node_name} gestoppt und wieder gestartet. Der Knoten ist dem Cluster nach {seconds} s wieder beigetreten.",
+        "localQuorumLost": "Dieser Knoten ist außerhalb des Cluster-Quorums, daher kann die Ursache bei diesem Knoten oder seinem Netzwerk liegen.",
+        "localQuorumWasLost": "Dieser Knoten war in dieser Zeit außerhalb des Cluster-Quorums, daher kann die Ursache bei diesem Knoten oder seinem Netzwerk liegen."
       },
       "templates": {
         "state_change": {
@@ -7849,14 +7851,14 @@
           "label": "Clusterereignis"
         },
         "node_disconnect": {
-          "title": "{hostname}: Knoten {node_name} getrennt",
-          "body": "Knoten {node_name} hat die Verbindung zum Cluster getrennt.",
-          "label": "Knoten getrennt"
+          "title": "{hostname}: Kontakt zu Knoten {node_name} verloren",
+          "body": "Knoten {node_name} fehlt seit über einer Minute in der Cluster-Mitgliedschaft, die dieser Knoten sieht.",
+          "label": "Kontakt zu Knoten verloren"
         },
         "node_reconnect": {
-          "title": "{hostname}: Knoten {node_name} erneut verbunden",
-          "body": "Knoten {node_name} ist dem Cluster erfolgreich wieder beigetreten.",
-          "label": "Knoten wieder verbunden"
+          "title": "{hostname}: Kontakt zu Knoten {node_name} wiederhergestellt",
+          "body": "Knoten {node_name} ist wieder in der Cluster-Mitgliedschaft, die dieser Knoten sieht.",
+          "label": "Kontakt zu Knoten wiederhergestellt"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",

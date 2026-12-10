@@ -2541,8 +2541,8 @@
         "burst_system": "Flera systemproblem",
         "burst_generic": "Flera relaterade händelser",
         "split_brain": "Klusterhändelser",
-        "node_disconnect": "Noden frånkopplad",
-        "node_reconnect": "Noden återansluten",
+        "node_disconnect": "Kontakt med nod förlorad",
+        "node_reconnect": "Kontakt med nod återställd",
         "system_startup": "Systemstartrapport",
         "system_shutdown": "Systemet stängs av",
         "system_reboot": "Systemet startar om",
@@ -7529,8 +7529,10 @@
   "runtime": {
     "notifications": {
       "cluster": {
-        "rejoinedBody": "Noden {node_name} tappade kontakten med klustret och anslöt igen efter {seconds} s.",
-        "restartedBody": "Corosync, klustrets kommunikationstjänst, stoppades på noden {node_name} och startades igen. Noden anslöt till klustret igen efter {seconds} s."
+        "rejoinedBody": "Noden {node_name} saknades i klustermedlemskapet som den här noden ser i {seconds} s.",
+        "restartedBody": "Corosync, klustrets kommunikationstjänst, stoppades på noden {node_name} och startades igen. Noden anslöt till klustret igen efter {seconds} s.",
+        "localQuorumLost": "Den här noden är utanför klustrets kvorum, så orsaken kan finnas på den här noden eller i dess nätverk.",
+        "localQuorumWasLost": "Den här noden var utanför klustrets kvorum under den tiden, så orsaken kan finnas på den här noden eller i dess nätverk."
       },
       "templates": {
         "state_change": {
@@ -7849,14 +7851,14 @@
           "label": "Klusterhändelse"
         },
         "node_disconnect": {
-          "title": "{hostname}: Nod {node_name} frånkopplad",
-          "label": "Noden frånkopplad",
-          "body": "Nod {node_name} har kopplats från klustret."
+          "title": "{hostname}: Kontakten med noden {node_name} förlorad",
+          "label": "Kontakt med nod förlorad",
+          "body": "Noden {node_name} har i över en minut saknats i klustermedlemskapet som den här noden ser."
         },
         "node_reconnect": {
-          "title": "{hostname}: Noden {node_name} återansluten",
-          "body": "Noden {node_name} har gått med i klustret igen.",
-          "label": "Noden återansluten"
+          "title": "{hostname}: Kontakten med noden {node_name} återställd",
+          "body": "Noden {node_name} finns åter i klustermedlemskapet som den här noden ser.",
+          "label": "Kontakt med nod återställd"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",

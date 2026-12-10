@@ -2694,8 +2694,8 @@
         "burst_system": "Múltiples problemas del sistema",
         "burst_generic": "Múltiples eventos relacionados",
         "split_brain": "Eventos del clúster",
-        "node_disconnect": "Nodo del clúster desconectado",
-        "node_reconnect": "Nodo del clúster reconectado",
+        "node_disconnect": "Contacto con nodo del clúster perdido",
+        "node_reconnect": "Contacto con nodo del clúster restablecido",
         "system_startup": "Informe de inicio del sistema",
         "system_shutdown": "Sistema apagándose",
         "system_reboot": "Reinicio del sistema",
@@ -7907,8 +7907,10 @@
     },
     "notifications": {
       "cluster": {
-        "rejoinedBody": "El nodo {node_name} perdió el contacto con el clúster y volvió a unirse tras {seconds} s.",
-        "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s."
+        "rejoinedBody": "El nodo {node_name} estuvo fuera de la membresía del clúster que ve este nodo durante {seconds} s.",
+        "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s.",
+        "localQuorumLost": "Este nodo está fuera del quórum del clúster, así que la causa puede estar en este nodo o en su red.",
+        "localQuorumWasLost": "Este nodo estuvo fuera del quórum del clúster durante ese tiempo, así que la causa puede estar en este nodo o en su red."
       },
       "templates": {
         "state_change": {
@@ -8227,14 +8229,14 @@
           "label": "Evento del clúster"
         },
         "node_disconnect": {
-          "title": "{hostname}: Nodo {node_name} desconectado",
-          "body": "El nodo {node_name} se ha desconectado del clúster.",
-          "label": "Nodo desconectado"
+          "title": "{hostname}: Se perdió el contacto con el nodo {node_name}",
+          "body": "El nodo {node_name} lleva más de un minuto fuera de la membresía del clúster que ve este nodo.",
+          "label": "Contacto con nodo perdido"
         },
         "node_reconnect": {
-          "title": "{hostname}: Nodo {node_name} reconectado",
-          "body": "El nodo {node_name} se ha reincorporado al clúster correctamente.",
-          "label": "Nodo reconectado"
+          "title": "{hostname}: Contacto con el nodo {node_name} restablecido",
+          "body": "El nodo {node_name} vuelve a estar en la membresía del clúster que ve este nodo.",
+          "label": "Contacto con nodo restablecido"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",

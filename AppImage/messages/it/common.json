@@ -2541,8 +2541,8 @@
         "burst_system": "Diversi problemi di sistema",
         "burst_generic": "Più eventi correlati",
         "split_brain": "Eventi del cluster",
-        "node_disconnect": "Nodo disconnesso",
-        "node_reconnect": "Nodo ricollegato",
+        "node_disconnect": "Contatto con un nodo perso",
+        "node_reconnect": "Contatto con un nodo ripristinato",
         "system_startup": "Rapporto avvio sistema",
         "system_shutdown": "Spegnimento sistema",
         "system_reboot": "Riavvio sistema",
@@ -7529,8 +7529,10 @@
   "runtime": {
     "notifications": {
       "cluster": {
-        "rejoinedBody": "Il nodo {node_name} ha perso il contatto con il cluster ed è rientrato dopo {seconds} s.",
-        "restartedBody": "Corosync, il servizio di comunicazione del cluster, è stato arrestato sul nodo {node_name} e avviato di nuovo. Il nodo è rientrato nel cluster dopo {seconds} s."
+        "rejoinedBody": "Il nodo {node_name} è stato assente dall'appartenenza al cluster vista da questo nodo per {seconds} s.",
+        "restartedBody": "Corosync, il servizio di comunicazione del cluster, è stato arrestato sul nodo {node_name} e avviato di nuovo. Il nodo è rientrato nel cluster dopo {seconds} s.",
+        "localQuorumLost": "Questo nodo è fuori dal quorum del cluster, quindi la causa può essere in questo nodo o nella sua rete.",
+        "localQuorumWasLost": "Questo nodo era fuori dal quorum del cluster in quel periodo, quindi la causa può essere in questo nodo o nella sua rete."
       },
       "templates": {
         "state_change": {
@@ -7849,14 +7851,14 @@
           "label": "Evento del cluster"
         },
         "node_disconnect": {
-          "title": "{hostname}: Nodo {node_name} disconnesso",
-          "body": "Il nodo {node_name} si è disconnesso dal cluster.",
-          "label": "Nodo disconnesso"
+          "title": "{hostname}: contatto perso con il nodo {node_name}",
+          "body": "Il nodo {node_name} è assente da più di un minuto dall'appartenenza al cluster vista da questo nodo.",
+          "label": "Contatto con un nodo perso"
         },
         "node_reconnect": {
-          "title": "{hostname}: nodo {node_name} ricollegato",
-          "body": "Il nodo {node_name} è rientrato correttamente nel cluster.",
-          "label": "Nodo ricollegato"
+          "title": "{hostname}: contatto ripristinato con il nodo {node_name}",
+          "body": "Il nodo {node_name} è di nuovo nell'appartenenza al cluster vista da questo nodo.",
+          "label": "Contatto con un nodo ripristinato"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",

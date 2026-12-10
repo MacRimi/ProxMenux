@@ -1933,6 +1933,23 @@ class JournalWatcher:
                     self._cluster_clean_stops()[node_name] = time.time()
             return
 
+        # This node's own quorum, as corosync logs it:
+        #   [QUORUM] This node is within the non-primary component and will NOT provide any services.
+        #   [QUORUM] This node is within the primary component and will provide service.
+        # A peer that leaves while this node is outside the quorum may have
+        # been lost because of this node or its network.
+        if 'this node is within the non-primary component' in msg_lower:
+            with _JOURNAL_EMIT_LOCK:
+                if getattr(self, '_cluster_isolated_at', None) is None:
+                    self._cluster_isolated_at = time.time()
+            return
+        if 'this node is within the primary component' in msg_lower:
+            with _JOURNAL_EMIT_LOCK:
+                if getattr(self, '_cluster_isolated_at', None) is not None:
+                    self._cluster_isolated_at = None
+                    self._cluster_quorum_back_at = time.time()
+            return
+
         # Corosync membership change. This is what corosync really logs on
         # the surviving nodes when a peer leaves or comes back:
         #   [TOTEM ] A new membership (1.55) was formed. Members left: 2
@@ -1994,10 +2011,20 @@ class JournalWatcher:
         with _JOURNAL_EMIT_LOCK:
             if self._cluster_pending().pop(node_name, None) is None:
                 return  # it came back in time
-            self._emit_unlocked('node_disconnect', 'CRITICAL', {
+            data = {
                 'node_name': node_name,
                 'hostname': self._hostname,
-            }, entity='cluster', entity_id=node_name)
+            }
+            if getattr(self, '_cluster_isolated_at', None) is not None:
+                data['local_quorum_lost'] = True
+            self._emit_unlocked('node_disconnect', 'CRITICAL', data,
+                                entity='cluster', entity_id=node_name)
+
+    def _local_quorum_lost_since(self, since: float) -> bool:
+        """This node was outside the quorum at some point after `since`."""
+        if getattr(self, '_cluster_isolated_at', None) is not None:
+            return True
+        return getattr(self, '_cluster_quorum_back_at', 0) >= since
 
     def _node_rejoined(self, node_name: str):
         with _JOURNAL_EMIT_LOCK:
@@ -2014,16 +2041,21 @@ class JournalWatcher:
             # The clean stop is logged just before the node leaves.
             if stopped_at is not None and 0 <= left_at - stopped_at <= self.CLUSTER_CLEAN_STOP_WINDOW_SECONDS:
                 data['clean_stop'] = True
+            elif self._local_quorum_lost_since(left_at):
+                data['local_quorum_lost'] = True
             self._emit('node_reconnect', 'INFO', data, entity='cluster', entity_id=node_name)
             return
         if time.time() - getattr(self, '_cluster_own_join_at', 0) < self.CLUSTER_OWN_JOIN_WINDOW_SECONDS:
             return  # we joined them, they did not come back
         if startup_grace.is_real_system_boot() and _shared_state.is_startup_health_grace():
             return  # this host just booted: it is us joining them
-        self._emit('node_reconnect', 'INFO', {
+        data = {
             'node_name': node_name,
             'hostname': self._hostname,
-        }, entity='cluster', entity_id=node_name)
+        }
+        if self._local_quorum_lost_since(time.time() - self.CLUSTER_CLEAN_STOP_WINDOW_SECONDS):
+            data['local_quorum_lost'] = True
+        self._emit('node_reconnect', 'INFO', data, entity='cluster', entity_id=node_name)
 
     def _corosync_node_names(self) -> Dict[str, str]:
         """Map corosync node IDs to node names from corosync.conf."""

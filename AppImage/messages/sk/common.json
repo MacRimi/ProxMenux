@@ -2694,8 +2694,8 @@
         "burst_system": "Viacero systémových problémov",
         "burst_generic": "Viacero súvisiacich udalostí",
         "split_brain": "Udalosti klastra",
-        "node_disconnect": "Server sa odpojil",
-        "node_reconnect": "Server sa znova pripojil",
+        "node_disconnect": "Stratený kontakt s uzlom",
+        "node_reconnect": "Kontakt s uzlom obnovený",
         "system_startup": "Súhrn po spustení systému",
         "system_shutdown": "Systém sa vypína",
         "system_reboot": "Systém sa reštartuje",
@@ -7680,8 +7680,10 @@
   "runtime": {
     "notifications": {
       "cluster": {
-        "rejoinedBody": "Uzol {node_name} stratil spojenie s klastrom a po {seconds} s sa znova pripojil.",
-        "restartedBody": "Corosync, komunikačná služba klastra, sa na uzle {node_name} zastavil a znova spustil. Uzol sa po {seconds} s znova pripojil ku klastru."
+        "rejoinedBody": "Uzol {node_name} chýbal v členstve klastra, ako ho vidí tento uzol, {seconds} s.",
+        "restartedBody": "Corosync, komunikačná služba klastra, sa na uzle {node_name} zastavil a znova spustil. Uzol sa po {seconds} s znova pripojil ku klastru.",
+        "localQuorumLost": "Tento uzol je mimo kvóra klastra, takže príčina môže byť v tomto uzle alebo v jeho sieti.",
+        "localQuorumWasLost": "Tento uzol bol počas toho mimo kvóra klastra, takže príčina môže byť v tomto uzle alebo v jeho sieti."
       },
       "templates": {
         "state_change": {
@@ -8000,14 +8002,14 @@
           "label": "Udalosť klastra"
         },
         "node_disconnect": {
-          "title": "{hostname}: Uzol {node_name} odpojený",
-          "body": "Uzol {node_name} sa odpojil od klastra.",
-          "label": "Server sa odpojil"
+          "title": "{hostname}: Stratený kontakt s uzlom {node_name}",
+          "body": "Uzol {node_name} už viac ako minútu chýba v členstve klastra, ako ho vidí tento uzol.",
+          "label": "Stratený kontakt s uzlom"
         },
         "node_reconnect": {
-          "title": "{hostname}: Uzol {node_name} znovu pripojený",
-          "body": "Uzol {node_name} sa úspešne znovu pripojil ku klastru.",
-          "label": "Server sa znova pripojil"
+          "title": "{hostname}: Kontakt s uzlom {node_name} obnovený",
+          "body": "Uzol {node_name} je opäť v členstve klastra, ako ho vidí tento uzol.",
+          "label": "Kontakt s uzlom obnovený"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",
