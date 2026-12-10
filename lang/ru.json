@@ -6726,6 +6726,7 @@
   "Private network:": "Частная сеть:",
   "Private personal knowledge management": "Конфиденциальное управление личными знаниями",
   "PrivateBin": "PrivateBin",
+  "PrivateBin is a minimalist, open-source pastebin where the server has zero knowledge of the pasted data. Text is encrypted and decrypted in the browser with 256-bit AES, so the server only stores ciphertext and only someone with the full link can read it. A paste can expire after a set time or be deleted when it is first read, can be protected with a password, and can have a discussion.": "PrivateBin — минималистичный pastebin с открытым исходным кодом, сервер которого ничего не знает о вставленных данных. Текст шифруется и расшифровывается в браузере с помощью 256-битного AES, поэтому сервер хранит только зашифрованные данные, а прочитать текст может только тот, у кого есть полная ссылка. Запись может истекать через заданное время или удаляться после первого прочтения, защищаться паролем и содержать обсуждение.",
   "Privileged": "Привилегированный",
   "Privileged Container": "Привилегированный контейнер",
   "Privileged Container Required": "Требуется привилегированный контейнер",

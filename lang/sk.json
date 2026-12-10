@@ -6739,6 +6739,7 @@
   "Private network:": "Súkromná sieť:",
   "Private personal knowledge management": "Súkromné riadenie osobných znalostí",
   "PrivateBin": "PrivateBin",
+  "PrivateBin is a minimalist, open-source pastebin where the server has zero knowledge of the pasted data. Text is encrypted and decrypted in the browser with 256-bit AES, so the server only stores ciphertext and only someone with the full link can read it. A paste can expire after a set time or be deleted when it is first read, can be protected with a password, and can have a discussion.": "PrivateBin je minimalistický open source pastebin, ktorého server nevie nič o vložených údajoch. Text sa šifruje a dešifruje v prehliadači pomocou 256-bitového AES, takže server ukladá iba zašifrované údaje a prečítať ho môže len ten, kto má celý odkaz. Záznam môže vypršať po nastavenom čase alebo sa vymazať pri prvom prečítaní, môže byť chránený heslom a obsahovať diskusiu.",
   "Privileged": "Privilegovaný",
   "Privileged Container": "Privilegovaný kontajner",
   "Privileged Container Required": "Vyžaduje sa privilegovaný kontajner",

@@ -8,10 +8,10 @@
       "en_US": "PrivateBin"
     },
     "tagline": {
-      "en_US": ""
+      "en_US": "Share encrypted text through expiring links."
     },
     "description": {
-      "en_US": "Share encrypted text through expiring links."
+      "en_US": "PrivateBin is a minimalist, open-source pastebin where the server has zero knowledge of the pasted data. Text is encrypted and decrypted in the browser with 256-bit AES, so the server only stores ciphertext and only someone with the full link can read it. A paste can expire after a set time or be deleted when it is first read, can be protected with a password, and can have a discussion."
     },
     "category": "sharing",
     "category_label": "Files & Sharing",
@@ -19,7 +19,10 @@
     "developer": "PrivateBin",
     "icon": "https://raw.githubusercontent.com/PrivateBin/PrivateBin/2.1.1/img/icon.svg",
     "thumbnail": null,
-    "screenshots": [],
+    "screenshots": [
+      "https://privatebin.info/img/1.7.3/bootstrap5.png",
+      "https://privatebin.info/img/1.7.3/bootstrap5-dark.png"
+    ],
     "architectures": [
       "amd64",
       "arm64"
