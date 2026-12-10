@@ -294,7 +294,10 @@
     "runningCountOne": "{count} läuft",
     "runningCountFew": "{count} laufen",
     "runningCountMany": "{count} laufen",
-    "pbsVersion": "PBS-Version:"
+    "pbsVersion": "PBS-Version:",
+    "temperatureSensor": "Sensor: {sensor}",
+    "loadCpuSensorModule": "Kein CPU-Sensor: Laden Sie das {module}-Modul (modprobe {module})",
+    "notTheCpuSensor": "Von {sensor}, nicht vom CPU-Sensor: Laden Sie das {module}-Modul"
   },
   "storage": {
     "loadingTitle": "Speicherdaten werden geladen...",
@@ -1083,7 +1086,9 @@
         "runner_stopped": "Der Vorgang wurde auf dem Host vor seinem Abschluss beendet.",
         "generic": "Der Vorgang konnte nicht abgeschlossen werden ({code})."
       }
-    }
+    },
+    "observationVia": "über {bridge}",
+    "observationPreviousConnection": "Über eine andere Verbindung aufgezeichnet, z. B. ein früheres USB-Gehäuse: Wird für diese Festplatte nicht gezählt."
   },
   "details": {
     "temperature": {
@@ -4117,7 +4122,10 @@
       "byService": "Nach Dienst filtern",
       "allServices": "Alle Dienstleistungen",
       "dateRange": "Datumsbereich",
-      "daysAgo": "Letzte {count} Tage"
+      "daysAgo": "Letzte {count} Tage",
+      "excludePlaceholder": "Einträge ausblenden, die… enthalten",
+      "excludeRemove": "Einträge mit {text} erneut anzeigen",
+      "hiddenTexts": "Versteckte Einträge enthalten"
     },
     "levels": {
       "error": "Fehler",
@@ -4183,7 +4191,10 @@
       "backupTitle": "Backup-Details",
       "backupDescription": "Vollständige Informationen zu diesem Backup",
       "notificationTitle": "Benachrichtigungsdetails",
-      "notificationDescription": "Vollständige Informationen zu dieser Benachrichtigung"
+      "notificationDescription": "Vollständige Informationen zu dieser Benachrichtigung",
+      "hideTitle": "Blenden Sie die Einträge aus, die diesen Text enthalten",
+      "hideButton": "Ausblenden",
+      "hideHint": "Belassen Sie nur den Teil, der sich wiederholt, z. B. den Fehler.Die Liste und die Zähler lassen diese Einträge in diesem Browser weg;Das Journal wird nicht geändert."
     },
     "download": {
       "taskLog": "Proxmox-Aufgabenprotokoll",
@@ -4673,7 +4684,8 @@
       "classCode": "Klassencode",
       "serial": "Seriell",
       "storageController": "Speichercontroller",
-      "attachedDisks": "Angehängte Datenträger"
+      "attachedDisks": "Angehängte Datenträger",
+      "sharedMemory": "Gemeinsamer Speicher"
     },
     "values": {
       "cores": "{count} Kerne",
@@ -4743,7 +4755,8 @@
       "virtualFunctions": "Virtuelle Funktionen",
       "switchModeVmTitle": "GPU im Switch-Modus-VM",
       "switchModeVmDescription": "Diese GPU wird per VFIO-Passthrough einer virtuellen Maschine zugewiesen. Eine Echtzeitüberwachung ist vom Host aus nicht verfügbar, da die GPU von der VM gesteuert wird.",
-      "extendedMonitoringUnavailable": "Erweiterte Überwachung nicht verfügbar"
+      "extendedMonitoringUnavailable": "Erweiterte Überwachung nicht verfügbar",
+      "sharedMemoryGtt": "GTT: Systemspeicher, den der GPU zusätzlich zu seinem eigenen nutzen kann.Auf einer integrierten Radeon ist das meiste, was der GPU nutzt, hier."
     },
     "gpuSwitch": {
       "gpu": "GPU",

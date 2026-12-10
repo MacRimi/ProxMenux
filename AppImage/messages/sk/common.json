@@ -445,7 +445,10 @@
       "serverUnavailableTitle": "Server Monitora nie je dostupný",
       "serverUnavailableDescription": "Nedá sa pripojiť k serveru Monitora. Skontrolujte, či služba beží, a skúste to znova."
     },
-    "pbsVersion": "Verzia PBS:"
+    "pbsVersion": "Verzia PBS:",
+    "temperatureSensor": "Senzor: {sensor}",
+    "loadCpuSensorModule": "Žiadny snímač CPU: nahrajte modul {module} (modprobe {module})",
+    "notTheCpuSensor": "Zo snímača {sensor}, nie zo snímača CPU: nahrajte modul {module}"
   },
   "storage": {
     "loadingTitle": "Načítavam úložiská...",
@@ -1234,7 +1237,9 @@
         "runner_stopped": "Operácia sa na hostiteľovi zastavila pred dokončením.",
         "generic": "Operáciu sa nepodarilo dokončiť ({code})."
       }
-    }
+    },
+    "observationVia": "cez {bridge}",
+    "observationPreviousConnection": "Nahrané cez iné pripojenie, ako napríklad skorší kryt USB: pre tento disk sa nepočíta."
   },
   "details": {
     "temperature": {
@@ -4268,7 +4273,10 @@
       "byService": "Filtrovať podľa služby",
       "allServices": "Všetky služby",
       "dateRange": "Obdobie",
-      "daysAgo": "Posledných {count} dní"
+      "daysAgo": "Posledných {count} dní",
+      "excludePlaceholder": "Skryť záznamy, ktoré obsahujú…",
+      "excludeRemove": "Znova zobrazte položky pomocou {text}",
+      "hiddenTexts": "Skryté záznamy obsahujúce"
     },
     "levels": {
       "error": "Chyba",
@@ -4334,7 +4342,10 @@
       "backupTitle": "Podrobnosti zálohy",
       "backupDescription": "Všetky informácie o tejto zálohe",
       "notificationTitle": "Podrobnosti notifikácie",
-      "notificationDescription": "Všetky informácie o tejto notifikácii"
+      "notificationDescription": "Všetky informácie o tejto notifikácii",
+      "hideTitle": "Skryť položky, ktoré obsahujú tento text",
+      "hideButton": "Skryť",
+      "hideHint": "Ponechajte iba časť, ktorá sa opakuje, napríklad chybu.Zoznam a počítadlá vynechávajú tieto položky v tomto prehliadači;denník sa nemení."
     },
     "download": {
       "taskLog": "Záznam úlohy Proxmoxu",
@@ -4824,7 +4835,8 @@
       "classCode": "Kód triedy",
       "serial": "Sériové číslo",
       "storageController": "Radič úložiska",
-      "attachedDisks": "Pripojené disky"
+      "attachedDisks": "Pripojené disky",
+      "sharedMemory": "Zdieľaná pamäť"
     },
     "values": {
       "cores": "{count} jadier",
@@ -4894,7 +4906,8 @@
       "virtualFunctions": "Virtuálne funkcie",
       "switchModeVmTitle": "GPU v režime VM",
       "switchModeVmDescription": "Táto GPU je priradená virtuálnemu stroju cez VFIO passthrough. Server ju neovláda, preto tu nie je dostupné monitorovanie v reálnom čase.",
-      "extendedMonitoringUnavailable": "Rozšírené monitorovanie nie je dostupné"
+      "extendedMonitoringUnavailable": "Rozšírené monitorovanie nie je dostupné",
+      "sharedMemoryGtt": "GTT: systémová pamäť, ktorú GPU môže používať okrem svojej vlastnej.Na integrovanom Radeone je väčšina toho, čo GPU využíva, tu."
     },
     "gpuSwitch": {
       "gpu": "GPU",

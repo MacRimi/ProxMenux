@@ -294,7 +294,10 @@
     "runningCountOne": "{count} körs",
     "runningCountFew": "{count} körs",
     "runningCountMany": "{count} körs",
-    "pbsVersion": "PBS-version:"
+    "pbsVersion": "PBS-version:",
+    "temperatureSensor": "Sensor: {sensor}",
+    "loadCpuSensorModule": "Ingen CPU-sensor: ladda {module}-modulen (modprobe {module})",
+    "notTheCpuSensor": "Från {sensor}, inte CPU-sensorn: ladda {module}-modulen"
   },
   "storage": {
     "loadingTitle": "Laddar lagringsdata...",
@@ -1083,7 +1086,9 @@
         "runner_stopped": "Åtgärden stoppades på värden innan den var klar.",
         "generic": "Åtgärden kunde inte slutföras ({code})."
       }
-    }
+    },
+    "observationVia": "via {bridge}",
+    "observationPreviousConnection": "Inspelat via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken."
   },
   "details": {
     "temperature": {
@@ -4117,7 +4122,10 @@
       "byService": "Filtrera efter tjänst",
       "allServices": "Alla tjänster",
       "dateRange": "Datumintervall",
-      "daysAgo": "Senaste {count} dagarna"
+      "daysAgo": "Senaste {count} dagarna",
+      "excludePlaceholder": "Dölj poster som innehåller...",
+      "excludeRemove": "Visa posterna med {text} igen",
+      "hiddenTexts": "Dolda poster som innehåller"
     },
     "levels": {
       "error": "Fel",
@@ -4183,7 +4191,10 @@
       "backupTitle": "Säkerhetskopia detaljer",
       "backupDescription": "Komplett information om denna säkerhetskopia",
       "notificationTitle": "Aviseringsdetaljer",
-      "notificationDescription": "Fullständig information om detta meddelande"
+      "notificationDescription": "Fullständig information om detta meddelande",
+      "hideTitle": "Göm posterna som innehåller denna text",
+      "hideButton": "Göm",
+      "hideHint": "Lämna bara den del som upprepas, till exempel felet.Listan och räknarna lämnar dessa poster ute i den här webbläsaren;journalen ändras inte."
     },
     "download": {
       "taskLog": "Proxmox uppgiftslogg",
@@ -4673,7 +4684,8 @@
       "classCode": "Klasskod",
       "serial": "Serie",
       "storageController": "Storage Controller",
-      "attachedDisks": "Attached Disks"
+      "attachedDisks": "Attached Disks",
+      "sharedMemory": "Delat minne"
     },
     "values": {
       "cores": "{count} kärnor",
@@ -4743,7 +4755,8 @@
       "virtualFunctions": "Virtuella funktioner",
       "switchModeVmTitle": "GPU i Switch Mode VM",
       "switchModeVmDescription": "Denna GPU tilldelas en virtuell maskin via VFIO-passthrough. Realtidsövervakning är inte tillgänglig från värden eftersom grafikprocessorn styrs av den virtuella datorn.",
-      "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig"
+      "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig",
+      "sharedMemoryGtt": "GTT: systemminne som GPU kan använda förutom sitt eget.På en integrerad Radeon finns det mesta av det som GPU använder här."
     },
     "gpuSwitch": {
       "gpu": "GPU",
