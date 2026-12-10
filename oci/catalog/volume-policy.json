@@ -251,6 +251,9 @@
     },
     "homelable": {
       "/app/data": 4
+    },
+    "privatebin": {
+      "/srv/data": 4
     }
   }
 }
