@@ -9662,6 +9662,7 @@
   "This application is not an Immich installed by ProxMenux": "Это приложение не является экземпляром Immich, установленным с помощью ProxMenux",
   "This application is not in the OCI catalog.": "Этого приложения нет в каталоге OCI.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Это приложение находится под контролем сторожевого таймера: при сбое оно автоматически перезапускается. Отключить сторожевой таймер?",
+  "This application writes its public address when it is installed, so it needs a static IPv4 address.": "Это приложение записывает свой публичный адрес при установке, поэтому ему нужен статический адрес IPv4.",
   "This archive does not contain a recognized backup layout.": "Этот архив не содержит распознаваемой структуры резервной копии.",
   "This assistant follows the official Proxmox VE upgrade and would replace the PXVIRT sources, so it is not available on PXVIRT.": "Этот помощник следует за официальным обновлением Proxmox VE и заменит исходные коды PXVIRT, поэтому он недоступен в PXVIRT.",
   "This backup does not contain any restorable paths.": "Эта резервная копия не содержит путей, доступных для восстановления.",

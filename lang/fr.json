@@ -9688,6 +9688,7 @@
   "This application is not an Immich installed by ProxMenux": "Cette application n'est pas un Immich installé par ProxMenux",
   "This application is not in the OCI catalog.": "Cette application n'est pas dans le catalogue OCI.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Cette application est sous surveillance : elle est redémarrée automatiquement lorsqu'elle plante. Désactiver la surveillance ?",
+  "This application writes its public address when it is installed, so it needs a static IPv4 address.": "Cette application écrit son adresse publique lors de son installation, elle a donc besoin d'une adresse IPv4 statique.",
   "This archive does not contain a recognized backup layout.": "Cette archive ne contient pas de présentation de sauvegarde reconnue.",
   "This assistant follows the official Proxmox VE upgrade and would replace the PXVIRT sources, so it is not available on PXVIRT.": "Cet assistant suit la mise à niveau officielle de Proxmox VE et remplacerait les sources PXVIRT : il n'est donc pas disponible sur PXVIRT.",
   "This backup does not contain any restorable paths.": "Cette sauvegarde ne contient aucun chemin restaurable.",
