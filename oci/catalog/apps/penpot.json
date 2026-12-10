@@ -8,10 +8,10 @@
       "en_US": "Penpot"
     },
     "tagline": {
-      "en_US": "Choose a static IPv4 address for Penpot on a trusted network with working DNS."
+      "en_US": "Collaborative design and prototyping for teams."
     },
     "description": {
-      "en_US": "Collaborative design and prototyping for teams."
+      "en_US": "Penpot is an open-source design and prototyping platform where designers and developers work on the same files: designs are expressed with open web standards such as SVG, CSS and HTML. It has components and design tokens for design systems, flex and grid layouts, interactive prototypes and an Inspect mode that gives the code of each element. This installation lets anyone who reaches it create an account without email verification, so keep it on a trusted network."
     },
     "category": "creative",
     "category_label": "Creative & Design",
@@ -19,7 +19,11 @@
     "developer": "Penpot",
     "icon": "https://raw.githubusercontent.com/penpot/penpot/4651a5962ffe83925d775d1b80af4e702e9fab81/docs/img/favicon.png",
     "thumbnail": null,
-    "screenshots": [],
+    "screenshots": [
+      "https://github.com/user-attachments/assets/cce75ad6-f783-473f-8803-da9eb8255fef",
+      "https://raw.githubusercontent.com/penpot/penpot/bd4423b24be8af6af7f7778a0673145da5bfb632/docs/img/inspect-code.png",
+      "https://raw.githubusercontent.com/penpot/penpot/bd4423b24be8af6af7f7778a0673145da5bfb632/docs/img/prototyping-flows-multiple.png"
+    ],
     "architectures": [
       "amd64",
       "arm64"
