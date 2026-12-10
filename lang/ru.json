@@ -2663,6 +2663,7 @@
   "Documenso": "Documenso",
   "Documenso SMTP authentication": "Аутентификация SMTP Documenso",
   "Documenso SMTP settings": "Настройки SMTP Documenso",
+  "Documenso is an open-source alternative to DocuSign for signing documents electronically. You upload a PDF, add the recipients and place signature, name, date and other fields, and each recipient signs from a link they receive by email; signed documents are sealed with a digital certificate. This installation needs an SMTP server to send those emails and to verify accounts, and a PKCS#12 certificate, which can be added under Modify, to sign.": "Documenso — альтернатива DocuSign с открытым исходным кодом для электронной подписи документов. Вы загружаете PDF, добавляете получателей и размещаете поля подписи, имени, даты и другие, а каждый получатель подписывает по ссылке из письма; подписанные документы заверяются цифровым сертификатом. Этой установке нужен SMTP-сервер для отправки этих писем и подтверждения учётных записей, а для подписи — сертификат PKCS#12, который можно добавить через «Изменить».",
   "Documenso public URL": "Публичный URL Documenso",
   "Documenso signing certificate": "Сертификат подписи Documenso",
   "Documents & Notes": "Документы и заметки",

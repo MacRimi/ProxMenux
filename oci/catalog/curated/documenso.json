@@ -8,10 +8,10 @@
       "en_US": "Documenso"
     },
     "tagline": {
-      "en_US": ""
+      "en_US": "Self-hosted electronic signatures and document workflows."
     },
     "description": {
-      "en_US": "Self-hosted electronic signatures and document workflows."
+      "en_US": "Documenso is an open-source alternative to DocuSign for signing documents electronically. You upload a PDF, add the recipients and place signature, name, date and other fields, and each recipient signs from a link they receive by email; signed documents are sealed with a digital certificate. This installation needs an SMTP server to send those emails and to verify accounts, and a PKCS#12 certificate, which can be added under Modify, to sign."
     },
     "category": "documents",
     "category_label": "Documents & Notes",
@@ -19,7 +19,11 @@
     "developer": "documenso",
     "icon": "https://raw.githubusercontent.com/documenso/documenso/d32d049165db230820465b4f566061ba8fa27012/packages/assets/logo_icon.png",
     "thumbnail": null,
-    "screenshots": [],
+    "screenshots": [
+      "https://github.com/documenso/documenso/assets/13398220/d96ed533-6f34-4a97-be9b-442bdb189c69",
+      "https://raw.githubusercontent.com/documenso/documenso/9ec9011b6ff9fef7dfa924d3cb906928b3be81c5/apps/docs/public/document-signing/editor-overview.webp",
+      "https://raw.githubusercontent.com/documenso/documenso/9ec9011b6ff9fef7dfa924d3cb906928b3be81c5/apps/docs/public/document-signing/documenso-document-fields.webp"
+    ],
     "architectures": [
       "amd64",
       "arm64"
