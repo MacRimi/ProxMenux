@@ -241,13 +241,17 @@ def recover_untouched(root, journal):
     start the container again and restore its record, so nothing is left to
     recover by hand. Returns whether it did."""
     try:
-        state = json.loads(Path(journal).read_text())
-        if state.get('coordinated') or state.get('phase') in TERMINAL:
-            return False
-        if run('pct', 'config', str(state['vmid'])).decode() != state['before_config']:
-            return False
-        recover(root, Path(journal))
-        return True
+        # A short hold by the menu or the watchdog is waited for, as the
+        # other engine operations do; it is not a reason to leave the
+        # container stopped.
+        with native_reads.session(log=log), instances.locked(root, timeout=30):
+            state = json.loads(Path(journal).read_text())
+            if state.get('coordinated') or state.get('phase') in TERMINAL:
+                return False
+            if run('pct', 'config', str(state['vmid'])).decode() != state['before_config']:
+                return False
+            recover(root, Path(journal))
+            return True
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         log(f'automatic recovery skipped: {error}')
         return False
@@ -1459,6 +1463,7 @@ def child_step(path, position):
 
 
 def install_candidate(root, journal, state, progress=None):
+    lock_fd = instances.registry_lock_fd(root)
     directory = journal.parent
     template = directory / 'candidate-template.json'
     deployment = directory / 'candidate-deployment.json'
@@ -1472,10 +1477,14 @@ def install_candidate(root, journal, state, progress=None):
     fd = os.open(installer_log, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND, 0o600)
     log(f'$ install_oci.sh {template} {deployment} (output: {installer_log})')
     with os.fdopen(fd, 'w') as output:
-        process = subprocess.Popen(['bash', str(Path(__file__).with_name('install_oci.sh')),
-                                   str(template), str(deployment)],
-                                   stdout=output, stderr=subprocess.STDOUT, env=env, close_fds=True,
-                                   umask=0o022)
+        # The supervisor keeps the registry locked if the coordinator is killed.
+        # The installer and any PVE daemons it starts must not inherit that FD.
+        supervisor = 'lock_fd=$1; shift; "$@" {lock_fd}>&-; result=$?; exit "$result"'
+        process = subprocess.Popen(['bash', '-c', supervisor, 'oci-candidate', str(lock_fd),
+                                    'bash', str(Path(__file__).with_name('install_oci.sh')),
+                                    str(template), str(deployment)],
+                                   stdout=output, stderr=subprocess.STDOUT, env=env,
+                                   pass_fds=(lock_fd,), start_new_session=True, umask=0o022)
         position, shown = 0, None
         while process.poll() is None:
             time.sleep(1)
@@ -1484,8 +1493,8 @@ def install_candidate(root, journal, state, progress=None):
                 if step and step != shown:
                     shown = step
                     msg_info(fit(f'{progress} {step}'))
+        log(f'  installer exit {process.returncode}')
         if process.returncode:
-            log(f'  exit {process.returncode}')
             detail, lines = installer_failure(installer_log)
             _run.update(failed_log=installer_log, failed_lines=lines)
             if detail:
@@ -2249,6 +2258,22 @@ def release_stale_marker(root, vmid, journal):
     return True
 
 
+def check_rollback_mounts(current, state, held):
+    check_recovery_runtime(current, state)
+    retained = unused_volumes(current)
+    if retained.keys() - state.get('retained_unused', {}).keys():
+        raise ValueError(translate('There are extra disks or bind mounts outside the journal; the rootfs is not replaced'))
+    known_binds = {(m['source'], m['container_path'])
+                   for plan in (state['record']['deployment'], state['candidate_contract']['deployment'])
+                   for m in plan.get('mounts', []) if m['type'] == 'host-bind'}
+    attached = mounts(current)
+    if any(m['volume'].startswith('/') and (m['volume'], target) not in known_binds
+           for target, m in attached.items()):
+        raise ValueError(translate('A host mount is not part of the journal; recovery blocked'))
+    if held is None and any(not m['volume'].startswith('/') for m in attached.values()):
+        raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
+
+
 def recover(root, journal):
     state = json.loads(journal.read_text())
     if state.get('kind') == 'native-modify':
@@ -2309,31 +2334,28 @@ def recover(root, journal):
     if state['phase'] == 'checking-recovery' and state.get('restore_config_sha256'):
         complete_recovery(root, journal, state)
         return
+    stage = state.get('stage')
+    held = owned(stage, 'proxmenux-transaction=' + state['id']) if (
+        stage and Path(f'/etc/pve/lxc/{stage}.conf').exists()) else None
+    # Detached disks are not in the backup, even if the candidate is absent.
+    if held is None and state.get('retained_unused'):
+        raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
+    if current_path.exists():
+        current = owned(vmid, record['installation_id'])
+        check_rollback_mounts(current, state, held)
     if show:
         msg_info(translate('Restoring the previous backup...'))
-    stage = state.get('stage')
-    if stage and Path(f'/etc/pve/lxc/{stage}.conf').exists():
-        held = owned(stage, 'proxmenux-transaction=' + state['id'])
+    if held is not None:
         stop(stage)
-    else:
-        held = None
     checkpoint(journal, state, 'recovering')
     if current_path.exists():
         deployment = state.get('candidate_contract', {}).get('deployment', state['record']['deployment'])
         stop(vmid, deployment.get('shutdown_timeout_seconds', 60))
         current = owned(vmid, record['installation_id'])
-        check_recovery_runtime(current, state)
-        if unused_volumes(current).keys() - state.get('retained_unused', {}).keys():
-            raise ValueError(translate('There are extra disks or bind mounts outside the journal; the rootfs is not replaced'))
+        if held is not None:
+            held = owned(stage, 'proxmenux-transaction=' + state['id'])
+        check_rollback_mounts(current, state, held)
         move_retained_unused(state, to_stage=True)
-        known_binds = {(m['source'], m['container_path'])
-                       for plan in (state['record']['deployment'], state['candidate_contract']['deployment'])
-                       for m in plan.get('mounts', []) if m['type'] == 'host-bind'}
-        if any(m['volume'].startswith('/') and (m['volume'], target) not in known_binds
-               for target, m in mounts(current).items()):
-            raise ValueError(translate('A host mount is not part of the journal; recovery blocked'))
-        if any(not m['volume'].startswith('/') for m in mounts(current).values()) and held is None:
-            raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
         used = {m['key'] for m in mounts(held or b'').values()}
         for mount in mounts(current).values():
             if mount['volume'].startswith('/'):
