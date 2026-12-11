@@ -4475,7 +4475,7 @@
   "Internxt WebDAV currently requires an Internxt account password without whitespace.": "Internxt WebDAV requiere por ahora una contraseña de la cuenta de Internxt sin espacios en blanco.",
   "Internxt account email": "Correo de la cuenta de Internxt",
   "Internxt account password": "Contraseña de la cuenta de Internxt",
-  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client.": "Internxt genera un certificado HTTPS autofirmado. Verifica su huella antes de aceptarlo en tu cliente WebDAV.",
+  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year.": "Internxt genera un certificado HTTPS autofirmado. Verifica su huella antes de aceptarlo en tu cliente WebDAV. Se renueva al cabo de un año.",
   "Interrupted": "Interrumpida",
   "Interrupted operation": "Operación interrumpida",
   "Interrupted operation:": "Operación interrumpida:",

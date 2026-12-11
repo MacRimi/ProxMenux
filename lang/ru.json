@@ -4471,7 +4471,7 @@
   "Internxt WebDAV currently requires an Internxt account password without whitespace.": "Для Internxt WebDAV пока требуется пароль учётной записи Internxt без пробельных символов.",
   "Internxt account email": "Электронная почта учётной записи Internxt",
   "Internxt account password": "Пароль учётной записи Internxt",
-  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client.": "Internxt создаёт самоподписанный сертификат HTTPS. Проверьте его отпечаток, прежде чем доверять сертификату в клиенте WebDAV.",
+  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year.": "Internxt создаёт самоподписанный сертификат HTTPS. Проверьте его отпечаток, прежде чем доверять сертификату в клиенте WebDAV. Он обновляется через год.",
   "Interrupted": "Прервано",
   "Interrupted operation": "Операция прервана",
   "Interrupted operation:": "Операция прервана:",

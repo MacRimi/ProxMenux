@@ -4476,7 +4476,7 @@
   "Internxt WebDAV currently requires an Internxt account password without whitespace.": "Internxt WebDAV kräver för närvarande att lösenordet till Internxt-kontot är fritt från blanktecken.",
   "Internxt account email": "E-postadress för Internxt-kontot",
   "Internxt account password": "Lösenord för Internxt-kontot",
-  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client.": "Internxt skapar ett självsignerat HTTPS-certifikat. Kontrollera certifikatets fingeravtryck innan du litar på det i WebDAV-klienten.",
+  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year.": "Internxt skapar ett självsignerat HTTPS-certifikat. Kontrollera certifikatets fingeravtryck innan du litar på det i WebDAV-klienten. Det förnyas efter ett år.",
   "Interrupted": "Avbruten",
   "Interrupted operation": "Avbruten operation",
   "Interrupted operation:": "Avbruten operation:",

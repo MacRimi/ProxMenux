@@ -36,7 +36,7 @@
       "Use a WebDAV client with the separate WebDAV credentials shown after installation.",
       "If you use two-factor authentication, enter your Internxt Base32 TOTP secret when prompted.",
       "Internxt WebDAV currently requires an Internxt account password without whitespace.",
-      "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client."
+      "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year."
     ],
     "mini_changelog": [],
     "display_version": null,
@@ -355,7 +355,7 @@
       "completion_notes": [
         "Use a WebDAV client with the separate WebDAV credentials shown after installation.",
         "Internxt WebDAV currently requires an Internxt account password without whitespace.",
-        "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client."
+        "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year."
       ],
       "runtime": {
         "compose_entrypoint": [

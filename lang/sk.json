@@ -4476,7 +4476,7 @@
   "Internxt WebDAV currently requires an Internxt account password without whitespace.": "Internxt WebDAV momentálne vyžaduje heslo k účtu Internxt bez medzier a iných bielych znakov.",
   "Internxt account email": "E-mail účtu Internxt",
   "Internxt account password": "Heslo účtu Internxt",
-  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client.": "Internxt vytvorí certifikát HTTPS s vlastným podpisom. Pred prijatím certifikátu v klientovi WebDAV overte jeho odtlačok.",
+  "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year.": "Internxt vytvorí certifikát HTTPS s vlastným podpisom. Pred prijatím certifikátu v klientovi WebDAV overte jeho odtlačok. Po roku sa obnoví.",
   "Interrupted": "Prerušená",
   "Interrupted operation": "Prerušená operácia",
   "Interrupted operation:": "Prerušená operácia:",
