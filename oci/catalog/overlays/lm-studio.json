@@ -8,11 +8,113 @@
           "owner_strategy": "mapped-root",
           "only_when_mount_type": "managed-volume"
         }
-      ]
+      ],
+      "hardware_acceleration": {
+        "prompt": "Hardware acceleration",
+        "default": "none",
+        "preselect_detected": [
+          "nvidia",
+          "vulkan"
+        ],
+        "profiles": [
+          {
+            "id": "none",
+            "label": "CPU",
+            "device_requests": [],
+            "environment": [
+              {
+                "name": "AUTO_GPU",
+                "value": "false"
+              }
+            ]
+          },
+          {
+            "id": "vulkan",
+            "label": "Intel/AMD (Vulkan)",
+            "device_requests": [
+              {
+                "id": "lm-studio-render",
+                "kind": "character-device",
+                "path_prompt": "Intel/AMD render node",
+                "host_path_default": "/dev/dri/renderD128",
+                "container_path_strategy": "same-as-host",
+                "mode": "0660",
+                "deny_write": false,
+                "gid_strategy": "host-device-gid",
+                "drm_vendor_ids": [
+                  "0x8086",
+                  "0x1002"
+                ]
+              }
+            ],
+            "environment": [
+              {
+                "name": "PIXELFLUX_WAYLAND",
+                "value": "true"
+              },
+              {
+                "name": "AUTO_GPU",
+                "value": "false"
+              }
+            ],
+            "environment_from_devices": {
+              "DRINODE": [
+                "lm-studio-render"
+              ],
+              "DRI_NODE": [
+                "lm-studio-render"
+              ],
+              "ATTACHED_DEVICES_PERMS": [
+                "lm-studio-render"
+              ]
+            }
+          },
+          {
+            "id": "nvidia",
+            "label": "NVIDIA (CUDA)",
+            "architectures": [
+              "amd64"
+            ],
+            "device_requests": [
+              {
+                "id": "lm-studio-nvidia",
+                "kind": "nvidia-runtime",
+                "device_selection": "all-requested-by-compose"
+              }
+            ],
+            "environment": [
+              {
+                "name": "AUTO_GPU",
+                "value": "true"
+              },
+              {
+                "name": "NVIDIA_VISIBLE_DEVICES",
+                "value": "all"
+              },
+              {
+                "name": "NVIDIA_DRIVER_CAPABILITIES",
+                "value": "compute,video,graphics,utility,display"
+              }
+            ]
+          }
+        ]
+      },
+      "device_permissions": {
+        "strategy": "linuxserver-native-init",
+        "service_user": "abc",
+        "environment": "ATTACHED_DEVICES_PERMS",
+        "paths": "all-resolved-selected-character-devices"
+      },
+      "gpu_validation": {
+        "device_inventory": "host-sysfs-and-stat",
+        "application_acceleration": "requires-workload-test",
+        "tone_mapping": "not-implied-by-device-access"
+      }
     },
     "defaults": {
       "cores": 4,
-      "memory_mb": 8192
+      "memory_mb": 8192,
+      "rootfs_size_gb": 32
     }
   },
   "catalog_ui": {

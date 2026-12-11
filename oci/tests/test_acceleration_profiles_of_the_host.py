@@ -85,6 +85,29 @@ class HostProfileTests(unittest.TestCase):
             self.assertTrue(any("No usable GPU" in message for message in ui.messages), app)
             self.assertEqual(plan["devices"], [], app)
 
+    def test_open_webui_with_ollama_says_what_to_install_for_an_amd_or_intel_gpu(self, *_):
+        # Its image carries CUDA but no Vulkan driver of Mesa nor ROCm.
+        for gpus in ({"intel": [], "amd": [NODE], "nvidia": False}, {"intel": [NODE], "amd": [], "nvidia": False}):
+            options, ui, plan = self.offered("open-webui-ollama", gpus, kfd=True)
+            self.assertIsNone(options)
+            self.assertTrue(any("install the Ollama application of the catalog" in message for message in ui.messages))
+            self.assertEqual(plan["devices"], [])
+        options, ui, _ = self.offered("open-webui-ollama", {"intel": [], "amd": [], "nvidia": False})
+        self.assertTrue(any("No usable GPU" in message for message in ui.messages))
+        options, _, plan = self.offered("open-webui-ollama", {"intel": [], "amd": [], "nvidia": True})
+        self.assertEqual(options, ["cpu", "nvidia"])
+        self.assertEqual(plan["hardware_profile"], "nvidia")
+
+    def test_lm_studio_runs_its_models_on_the_gpu_of_the_host(self, *_):
+        options, _, plan = self.offered("lm-studio", {"intel": [], "amd": [NODE], "nvidia": False})
+        self.assertEqual(options, ["none", "vulkan"])
+        self.assertEqual(plan["hardware_profile"], "vulkan")
+        self.assertEqual([device["host_path"] for device in plan["devices"]], [NODE])
+        options, _, plan = self.offered("lm-studio", {"intel": [NODE], "amd": [], "nvidia": True})
+        self.assertEqual(options, ["none", "vulkan", "nvidia"])
+        self.assertEqual(plan["hardware_profile"], "nvidia")
+        self.assertGreaterEqual(plan["rootfs"]["size_gb"], 32)
+
     def test_the_render_node_proposed_belongs_to_the_gpu_of_the_profile(self, *_):
         # The first render node of this host is the NVIDIA one; Intel's is the second.
         gpus = {"intel": ["/dev/dri/renderD129"], "amd": [], "nvidia": True}
