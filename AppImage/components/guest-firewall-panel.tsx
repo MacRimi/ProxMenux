@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowDownLeft, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpRight, ArrowUpToLine, Check, ChevronRight, GripVertical, Loader2, Pencil, Plus, Power, RefreshCw, Settings2, Shield, Trash2 } from "lucide-react"
-import { FIREWALL_LOG_LEVELS, FirewallRuleForm, type FirewallRuleDraft, type GuestRuleOptions } from "./firewall-rule-form"
+import { FIREWALL_ADD_CLASS, FIREWALL_LOG_LEVELS, FIREWALL_SAVE_CLASS, FirewallRuleForm, type FirewallRuleDraft, type GuestRuleOptions } from "./firewall-rule-form"
 import { GuestFirewallSettings, type FirewallGuest } from "./guest-firewall-settings"
 import { GuestFirewallObjects } from "./guest-firewall-objects"
+import { OptionSelect } from "./option-select"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu"
+import { Input } from "./ui/input"
+import { Label } from "./ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import { fetchApi } from "@/lib/api-config"
 import { useT } from "@/lib/i18n/provider"
@@ -43,7 +46,12 @@ type Rule = {
   comment?: string
 } & Partial<Record<(typeof ruleFields)[number], string>>
 
-function draftFromRule(rule: Rule): FirewallRuleDraft {
+type GroupRuleDraft = { direction: "GROUP"; action: string; iface: string; comment: string }
+type RuleDraft = FirewallRuleDraft | GroupRuleDraft
+type RuleEditor = { draft: RuleDraft; revision: string; original?: Rule; touched?: boolean; enabled?: boolean }
+
+function draftFromRule(rule: Rule): RuleDraft {
+  if (rule.type === "group") return { direction: "GROUP", action: rule.action, iface: rule.iface ?? "", comment: rule.comment ?? "" }
   return {
     direction: rule.type.toUpperCase(), action: rule.action, protocol: rule.proto ?? "",
     dport: rule.dport ?? "", source: rule.source ?? "", iface: rule.iface ?? "", comment: rule.comment ?? "",
@@ -52,9 +60,10 @@ function draftFromRule(rule: Rule): FirewallRuleDraft {
   }
 }
 
-function ruleHasChanges(draft: FirewallRuleDraft, rule: Rule) {
+function ruleHasChanges(draft: RuleDraft, rule: Rule) {
   const original = draftFromRule(rule)
-  return (Object.keys(original) as (keyof FirewallRuleDraft)[]).some(key => original[key]?.trim() !== draft[key]?.trim())
+  const values: Partial<FirewallRuleDraft> = draft
+  return (Object.entries(original) as [keyof FirewallRuleDraft, string][]).some(([key, value]) => value.trim() !== values[key]?.trim())
 }
 
 type Logs = { logs: { n: number; t: string }[] }
@@ -387,6 +396,74 @@ function FirewallRules({ rules, expanded, onExpand, editable, writable, onAction
   )
 }
 
+function GuestSecurityGroupForm({ draft, groups, interfaces, enabled, editing, saving, submitDisabled, description,
+  onChange, onEnabled, onRefresh, onCancel, onSubmit }: {
+  draft: GroupRuleDraft
+  groups: string[] | null
+  interfaces: { value: string; label: string }[]
+  enabled: boolean
+  editing: boolean
+  saving: boolean
+  submitDisabled: boolean
+  description: ReactNode
+  onChange: (draft: GroupRuleDraft) => void
+  onEnabled: (enabled: boolean) => void
+  onRefresh: () => void
+  onCancel: () => void
+  onSubmit: () => void
+}) {
+  const t = useT()
+  const selected = Boolean(groups?.includes(draft.action))
+  const groupLabel = t(`${scope}.securityGroup`)
+  const ifaceLabel = t("securityPage.firewall.fields.interfaceOptional")
+  return (
+    <div className={editing ? "space-y-3" : "space-y-4 rounded-lg border border-orange-500/30 bg-orange-500/5 p-4"}>
+      {!editing && <p className="text-sm font-semibold text-orange-700 dark:text-orange-400">{t(`${scope}.groupRuleTitle`)}</p>}
+      {description}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
+          <Label className="text-xs text-muted-foreground">{groupLabel}</Label>
+          <OptionSelect ariaLabel={groupLabel} value={selected ? draft.action : ""} className="bg-card"
+            disabled={saving || !groups?.length} onChange={action => onChange({ ...draft, action })}
+            options={[{ value: "", label: t(`${scope}.selectSecurityGroup`) },
+              ...(groups ?? []).map(name => ({ value: name, label: name }))]} />
+          {groups === null && <div className="flex flex-wrap items-center gap-2">
+            <p role="status" className="text-xs text-muted-foreground">{t(`${scope}.groupsUnavailable`)}</p>
+            <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onRefresh}>{t(`${scope}.refresh`)}</Button>
+          </div>}
+          {groups && !groups.length && <p role="status" className="text-xs text-muted-foreground">{t(`${scope}.groupsEmpty`)}</p>}
+          {groups && draft.action && !selected && <p role="status" className="break-all text-xs text-muted-foreground">
+            {t(`${scope}.groupMissing`, { name: draft.action })}
+          </p>}
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <Label className="text-xs text-muted-foreground">{ifaceLabel}</Label>
+          <OptionSelect ariaLabel={ifaceLabel} value={draft.iface} className="bg-card" disabled={saving}
+            onChange={iface => onChange({ ...draft, iface })}
+            options={[{ value: "", label: t("securityPage.firewall.anyInterface") }, ...interfaces]} />
+        </div>
+      </div>
+      {!editing && <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={enabled} disabled={saving} onChange={event => onEnabled(event.target.checked)} />
+        {t(`${scope}.enableGroupRule`)}
+      </label>}
+      <div className="space-y-1.5">
+        <Label htmlFor="guest-firewall-group-comment" className="text-xs text-muted-foreground">{t("securityPage.firewall.fields.commentOptional")}</Label>
+        <Input id="guest-firewall-group-comment" maxLength={240} value={draft.comment} disabled={saving}
+          onChange={event => onChange({ ...draft, comment: event.target.value })} />
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onCancel}>{t("actions.cancel")}</Button>
+        <Button type="button" size="sm" variant={editing ? "outline" : "default"} className={editing ? FIREWALL_SAVE_CLASS : FIREWALL_ADD_CLASS}
+          disabled={saving || submitDisabled || !selected} onClick={onSubmit}>
+          {saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+          {t(editing ? "securityPage.firewall.saveChanges" : "securityPage.firewall.addRule")}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function FirewallLogs({ logs, status }: { logs: Logs["logs"]; status?: Status }) {
   const t = useT()
   const [selectedLevels, setSelectedLevels] = useState<(typeof FIREWALL_LOG_LEVELS)[number][]>([])
@@ -462,7 +539,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
   const log = useFirewallRead<Logs>(guest, "log", section === "log")
   const active = { status, rules, log }[section]
   const scrollRegion = useRef<HTMLDivElement>(null)
-  const [ruleForm, setRuleForm] = useState<{ draft: FirewallRuleDraft; revision: string; original?: Rule; touched?: boolean }>()
+  const [ruleForm, setRuleForm] = useState<RuleEditor>()
   const ruleOptions = useFirewallRead<GuestRuleOptions>(guest, "rule-options", Boolean(ruleForm))
   const [expandedRule, setExpandedRule] = useState<number>()
   const [confirmation, setConfirmation] = useState<RuleConfirmation>()
@@ -497,7 +574,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
   const writeRule = async (
     method: "POST" | "PUT" | "PATCH" | "DELETE",
     startRevision: string,
-    payload: { pos?: number; to?: number; rule?: FirewallRuleDraft; enabled?: boolean },
+    payload: { pos?: number; to?: number; rule?: RuleDraft; enabled?: boolean },
     success: string,
   ) => {
     if (revision !== startRevision || submitting.current) return
@@ -529,6 +606,9 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
       } else if (code === "firewall_reference_changed") {
         setRuleFeedback({ key: "addressReferenceChanged", success: false })
         ruleOptions.refresh()
+      } else if (code === "firewall_group_changed" || code === "firewall_groups_unavailable") {
+        setRuleFeedback({ key: code === "firewall_group_changed" ? "groupChanged" : "groupsUnavailable", success: false })
+        ruleOptions.refresh()
       } else {
         const key = code === "guest_changed" ? "guestChanged" : code === "firewall_rules_changed" ? "rulesChanged"
           : code === "firewall_rule_not_editable" ? "ruleNotEditable"
@@ -553,6 +633,14 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
   if (ruleForm?.original?.iface && !usableInterfaces.some(item => item.value === ruleForm.original?.iface)) {
     usableInterfaces.push({ value: ruleForm.original.iface, label: ruleForm.original.iface })
   }
+  const cancelEditor = () => {
+    if (submitting.current) return
+    setRuleForm(undefined)
+    setRuleFeedback(undefined)
+  }
+  const submitEditor = (form: RuleEditor, enabled: boolean) => void writeRule(form.original ? "PUT" : "POST", form.revision, {
+    rule: form.draft, ...(form.original ? { pos: form.original.pos } : { enabled }),
+  }, form.original ? "ruleUpdated" : enabled ? "activeRuleSaved" : "disabledGroupRuleSaved")
   const editor = ruleForm && (!ruleOptions.data || ruleOptions.error ? (
     <div className="space-y-2 rounded-md border p-3 text-sm">
       <p role={ruleOptions.error ? "alert" : "status"}>{t(`${scope}.${ruleOptions.error ?? "reading"}`)}</p>
@@ -562,18 +650,32 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
           <Button size="sm" variant="outline" onClick={ruleOptions.refresh}>{t(`${scope}.refresh`)}</Button>}
       </div>
     </div>
+  ) : !("protocol" in ruleForm.draft) ? (
+    <GuestSecurityGroupForm
+      draft={ruleForm.draft}
+      groups={ruleOptions.data.security_groups ?? null}
+      interfaces={usableInterfaces}
+      enabled={Boolean(ruleForm.enabled)}
+      editing={Boolean(ruleForm.original)}
+      saving={saving}
+      description={<p className="text-sm text-muted-foreground">{t(`${scope}.${
+        ruleForm.original ? ruleForm.original.enabled ? "activeEditHelp" : "inactiveEditHelp"
+          : ruleForm.enabled ? "activeRuleHelp" : "disabledGroupRuleHelp"
+      }`)}</p>}
+      submitDisabled={revision !== ruleForm.revision || ruleOptions.loading ||
+        Boolean(ruleForm.original && !ruleHasChanges(ruleForm.draft, ruleForm.original))}
+      onChange={draft => setRuleForm({ ...ruleForm, draft })}
+      onEnabled={enabled => setRuleForm({ ...ruleForm, enabled })}
+      onRefresh={ruleOptions.refresh}
+      onCancel={cancelEditor}
+      onSubmit={() => submitEditor(ruleForm, Boolean(ruleForm.enabled))}
+    />
   ) : (
     <FirewallRuleForm
       draft={ruleForm.draft}
       onChange={draft => setRuleForm({ ...ruleForm, draft, touched: true })}
-      onCancel={() => {
-        if (submitting.current) return
-        setRuleForm(undefined)
-        setRuleFeedback(undefined)
-      }}
-      onSubmit={() => void writeRule(ruleForm.original ? "PUT" : "POST", ruleForm.revision, {
-        rule: ruleForm.draft, ...(ruleForm.original ? { pos: ruleForm.original.pos } : { enabled: true }),
-      }, ruleForm.original ? "ruleUpdated" : "activeRuleSaved")}
+      onCancel={cancelEditor}
+      onSubmit={() => submitEditor(ruleForm, true)}
       saving={saving}
       interfaces={usableInterfaces}
       guestOptions={ruleOptions.data}
@@ -614,6 +716,15 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
           {section === "rules" && revision && !ruleForm && (
             <Button className="gap-2" size="sm" variant="outline" disabled={saving} onClick={() => setObjectsOpen(true)}>
               {t(`${scope}.objects.title`)}
+            </Button>
+          )}
+          {section === "rules" && revision && !ruleForm && (
+            <Button className="gap-2" size="sm" variant="outline" disabled={saving} onClick={() => {
+              setRuleFeedback(undefined)
+              setExpandedRule(undefined)
+              setRuleForm({ revision, draft: { direction: "GROUP", action: "", iface: "", comment: "" } })
+            }}>
+              <Shield className="size-3.5" aria-hidden />{t(`${scope}.addGroupRule`)}
             </Button>
           )}
           {section === "rules" && revision && !ruleForm && (

@@ -46,6 +46,7 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.profile = "admin"
         self.start = "/nodes/test-node"
         self.maps = {"/cluster/firewall/options": {"enable": 1},
+                     "/cluster/firewall/groups": [],
                      "/cluster/firewall/macros": [{"macro": "SSH", "descr": "SSH"}, {"macro": "Ping"}],
                      self.start + "/firewall/options": {"enable": 0},
                      self.start + "/services/pve-firewall/state": {
@@ -412,11 +413,15 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.assertTrue(self.maps[base + "/pending"][1]["value"].endswith("firewall=1"))
 
     def add_rule(self, vmid=105, guest_type="qemu", token="local", revision=None, *, enabled=None, position=None, **draft):
+        return self.submit_rule(vmid, guest_type, token, revision, enabled=enabled, position=position,
+                                rule={"direction": "IN", "action": "ACCEPT", "protocol": "tcp", "dport": "22", **draft})
+
+    def submit_rule(self, vmid, guest_type, token, revision=None, *, enabled=None, position=None, rule):
         if revision is None:
             revision = self.read("rules", vmid, guest_type, token=token)[1].get("add_rule_revision")
         return self.client.open(f"/api/vms/{vmid}/firewall/rules", method="PUT" if position is not None else "POST", json={
             "node": "test-node", "type": guest_type, "revision": revision,
-            "rule": {"direction": "IN", "action": "ACCEPT", "protocol": "tcp", "dport": "22", **draft},
+            "rule": rule,
             **({"enabled": enabled} if enabled is not None else {}),
             **({"pos": position} if position is not None else {}),
         }, headers={"Authorization": f"Bearer {token}"})
@@ -448,7 +453,7 @@ class GuestFirewallReadTests(unittest.TestCase):
                      "enable": enable, "source": "192.0.2.0/24", "comment": "old", "digest": "a" * 40},
                 ]
                 before = self.read("rules", vmid, guest_type, token=token)[1]
-                self.assertEqual(before["editable_rule_positions"], [1])
+                self.assertEqual(before["editable_rule_positions"], [0, 1])
                 self.assertEqual(self.add_rule(vmid, guest_type, token, position=1, enabled=True).status_code, 400)
                 self.assertEqual(self.add_rule(vmid, guest_type, token, position=0).status_code, 409)
                 response = self.add_rule(vmid, guest_type, token, position=1, dport="443")
@@ -463,6 +468,77 @@ class GuestFirewallReadTests(unittest.TestCase):
                 self.assertEqual(self.add_rule(vmid, guest_type, token, enabled=True).status_code, 201)
                 self.assertEqual(self.maps[path][0]["enable"], 1)
                 self.assertEqual(self.maps[path][2]["enable"], enable)
+
+    def test_group_rule_creates_and_edits_in_place_for_vm_and_lxc(self):
+        self.grants["VM.Config.Network"] = 0
+        self.maps["/cluster/firewall/groups"] = [{"group": "Web-Access"}, {"group": "admin-net", "digest": "private"}]
+        for vmid, guest_type, token, enabled in ((105, "qemu", "local", False), (106, "lxc", self.ticket, True)):
+            with self.subTest(guest_type=guest_type):
+                guest = (vmid, guest_type, token)
+                path = f"{self.start}/{guest_type}/{vmid}/firewall/rules"
+                sibling = {"pos": 0, "type": "out", "action": "DROP", "enable": 1, "digest": "a" * 40}
+                self.maps[path] = [sibling]
+                code, options = self.read("rule-options", vmid, guest_type, token=token)
+                self.assertEqual((code, options["security_groups"]), (200, ["admin-net", "Web-Access"]))
+                draft = {"direction": "GROUP", "action": "Web-Access", "iface": "net1", "comment": " group rule "}
+                response = self.submit_rule(*guest, rule=draft, enabled=enabled)
+                self.assertEqual(response.status_code, 201, response.get_json())
+                row = self.maps[path][0]
+                self.assertEqual(row, {"pos": 0, "type": "group", "action": "Web-Access",
+                                       "iface": "net1", "comment": "group rule", "enable": int(enabled)})
+                row["digest"] = "a" * 40
+                row["log"] = "info"  # Native field outside the group editor.
+                before = self.read("rules", vmid, guest_type, token=token)[1]
+                self.assertEqual(before["editable_rule_positions"], [0, 1])
+                replacement = dict(draft, action="admin-net", iface="", comment="")
+                response = self.submit_rule(*guest, position=0, rule=replacement)
+                self.assertEqual(response.status_code, 200, response.get_json())
+                self.assertEqual(row, {"pos": 0, "type": "group", "action": "admin-net",
+                                       "enable": int(enabled), "digest": "a" * 40, "log": "info"})
+                self.assertEqual(self.maps[path][1], dict(sibling, pos=1))
+                self.assertEqual(self.submit_rule(*guest, before["add_rule_revision"],
+                                                  position=0, rule=draft).status_code, 409)
+        self.pve_create.assert_called_with(f"{self.start}/lxc/106/firewall/rules/0",
+                                          {"action": "admin-net", "delete": "comment,iface", "digest": "a" * 40},
+                                          self.ticket, method="PUT")
+
+    def test_group_rule_rejects_missing_invalid_or_unavailable_group_without_writes(self):
+        guest = (106, "lxc", self.ticket)
+        path = f"{self.start}/lxc/106/firewall/rules"
+        groups_path = "/cluster/firewall/groups"
+        self.maps[groups_path] = [{"group": "Web-Access"}]
+        draft = {"direction": "GROUP", "action": "Web-Access"}
+        self.assertEqual(self.submit_rule(*guest, rule=draft).status_code, 403)
+        self.grants["VM.Config.Network"] = 0
+        for invalid in (dict(draft, action=""), dict(draft, action="dc/Web-Access"),
+                        dict(draft, proto="tcp"), dict(draft, iface="net99")):
+            with self.subTest(rule=invalid):
+                self.assertEqual(self.submit_rule(*guest, rule=invalid).status_code, 400)
+        self.maps[path] = [{"pos": 0, "type": "group", "action": "retired", "enable": 0, "digest": "a" * 40}]
+        for position in (None, 0):
+            denied = self.submit_rule(*guest, position=position, rule=dict(draft, action="retired", comment="changed"))
+            self.assertEqual((denied.status_code, denied.get_json()["error"]), (409, "firewall_group_changed"))
+        self.maps[groups_path] = [{"unexpected": "catalogue shape"}]
+        self.assertIsNone(self.read("rule-options", *guest[:2], token=self.ticket)[1]["security_groups"])
+        unavailable = self.submit_rule(*guest, rule=draft)
+        self.assertEqual((unavailable.status_code, unavailable.get_json()["error"]), (502, "firewall_groups_unavailable"))
+        self.pve_create.assert_not_called()
+        self.assertEqual(self.add_rule(*guest).status_code, 201)
+
+    def test_group_disappearing_during_write_is_uncertain_without_retry(self):
+        self.grants["VM.Config.Network"] = 0
+        groups_path = "/cluster/firewall/groups"
+        self.maps[groups_path] = [{"group": "Web-Access"}]
+
+        def concurrent_removal(path, parameters, token, *, method):
+            result = self.native_create(path, parameters, token, method=method)
+            self.maps[groups_path] = []
+            return result
+
+        self.pve_create.side_effect = concurrent_removal
+        result = self.submit_rule(106, "lxc", self.ticket, rule={"direction": "GROUP", "action": "Web-Access"})
+        self.assertEqual((result.status_code, result.get_json()["error"]), (502, "firewall_rule_uncertain"))
+        self.pve_create.assert_called_once()
 
     def test_port_lists_with_spaces_and_udp_ranges_use_native_syntax(self):
         self.grants["VM.Config.Network"] = 0

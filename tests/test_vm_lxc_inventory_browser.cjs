@@ -43,6 +43,9 @@ let firewallRulesReply = 200
 let fixtureRuleRevision = "fixture-revision"
 let legacyMoveResponse = false
 let firewallHasLogs = false
+let groupRuleEditor = false
+let fixtureSecurityGroups = []
+const fixtureLxcRules = []
 const fixtureRuleOptions = {
   macros: ["Ping", "SSH"],
   protocols: [{ value: "tcp", number: 6, ports: true }, { value: "udp", number: 17, ports: true },
@@ -228,6 +231,33 @@ async function respond({ requestId, request }) {
         phase: "create", task_warnings: false })
     }
   }
+  const groupGuest = /^\/api\/vms\/(100|202)\/firewall\/rules$/.exec(url.pathname)
+  if (url.origin === origin && groupRuleEditor && groupGuest && ["POST", "PUT"].includes(request.method)) {
+    const payload = JSON.parse(request.postData)
+    if (payload.rule.direction === "GROUP") {
+      const vmid = Number(groupGuest[1])
+      const guest = guests.find(item => item.vmid === vmid)
+      const rows = vmid === 100 ? fixtureLxcRules : fixtureFirewallRules
+      assert.equal(payload.type, guest.type)
+      assert.equal(payload.node, guest.node)
+      firewallWrites.push({ method: request.method, payload })
+      if (!fixtureSecurityGroups.includes(payload.rule.action)) {
+        return reply(409, JSON.stringify({ error: "firewall_group_changed" }), "application/json")
+      }
+      const values = { type: "group", action: payload.rule.action,
+        iface: payload.rule.iface || undefined, comment: payload.rule.comment || undefined }
+      const created = request.method === "POST"
+      if (created) {
+        rows.unshift({ ...values, enabled: payload.enabled })
+        rows.forEach((row, pos) => { row.pos = pos })
+      } else {
+        Object.assign(rows[payload.pos], values)
+      }
+      return reply(created ? 201 : 200, JSON.stringify({
+        vmid, node: guest.node, type: guest.type, [created ? "created" : "updated"]: true,
+      }), "application/json")
+    }
+  }
   if (url.origin === origin && url.pathname === "/api/vms/202/firewall/rules" && firewallEditor &&
       ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     const payload = JSON.parse(request.postData)
@@ -306,18 +336,20 @@ async function respond({ requestId, request }) {
     if (section === "log" && firewallLogReply !== 200) return json(firewallLogReply, { error: "firewall_read_failed" })
     if (section === "rules" && firewallRulesReply === 403) return json(403, { error: "permission_denied" })
     const lxc = guest.type === "lxc"
+    const rows = lxc ? fixtureLxcRules : fixtureFirewallRules
+    const canEdit = (firewallEditor && vmid === "202") || (groupRuleEditor && vmid === "100")
     const data = {
       status: { status: lxc ? "disabled" : "partial", cluster_enabled: true, guest_enabled: !lxc,
         backend: "iptables", service: "running", log_levels: { in: "nolog", out: "nolog" },
         interfaces: [{ name: "net0", flag: true, coverage: lxc ? "disabled" : "configured", pending: null },
                      { name: "net1", flag: false, coverage: "disabled", pending: "change", pending_flag: true }] },
-      rules: { rules: lxc ? [] : fixtureFirewallRules,
-        add_rule_revision: firewallEditor && vmid === "202" ? fixtureRuleRevision : null,
-        editable_rule_positions: firewallEditor && vmid === "202" ? [0] : [],
-        writable_rule_positions: firewallEditor && vmid === "202" ? fixtureFirewallRules.map(rule => rule.pos) : [] },
+      rules: { rules: rows, add_rule_revision: canEdit ? fixtureRuleRevision : null,
+        editable_rule_positions: canEdit ? (groupRuleEditor ? rows.map(rule => rule.pos) : [0]) : [],
+        writable_rule_positions: canEdit ? rows.map(rule => rule.pos) : [] },
       "rule-options": {
         ...fixtureRuleOptions,
         address_references: fixtureRuleOptions.address_references.filter(row => row.value !== removedAddressReference),
+        security_groups: fixtureSecurityGroups,
       },
       log: { logs: firewallHasLogs ? Array.from({ length: 70 }, (_, index) =>
         ({ n: index + 1, t: `${vmid} ${index % 3 === 0 ? 4 : index % 3 === 1 ? 6 : 3} tap${vmid}i0-IN DROP firewall sample ${index + 1}` })) : [] },
@@ -466,6 +498,8 @@ async function openFirewallSection(label) {
   const tab = `[...${firewallDialog}.querySelectorAll('[role=tab]')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await waitFor(`Boolean(${tab})`)
   await evaluate(`(${tab}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+  await waitFor(`(${tab}).getAttribute('aria-selected') === 'true' &&
+    (${tab}).parentElement.getAnimations({ subtree: true }).length === 0`)
 }
 
 async function verifyGuestFirewall() {
@@ -766,6 +800,7 @@ async function verifyGuestFirewall() {
   console.log("Guest firewall editor: native protocol and macro selection, ports, ICMPv6, any protocol and 320 px layout")
   console.log("Guest firewall address picker: duplicate scopes, stored references and manual recovery")
   await verifyGuestFirewallObjects()
+  await verifyGuestSecurityGroup("qemu")
 
   firewallEditor = false
   firewallRulesReply = 403
@@ -831,10 +866,82 @@ async function verifyGuestFirewall() {
     await openGuestDetailTab(tab)
     assert.deepEqual(await guestDetailFrame(), lxcFrame, `LXC detail frame changed on ${tab}`)
   }
+  await openGuestDetailTab("Firewall")
+  groupRuleEditor = true
+  await openFirewallSection("Rules")
+  await verifyGuestSecurityGroup("lxc")
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
+  fixtureLxcRules.length = 0
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   console.log("Guest detail: stable dialog, header, main tabs, content and footer across VM and LXC sections")
+}
+
+async function verifyGuestSecurityGroup(type) {
+  const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
+  const trigger = labelled("Security group")
+  const chooseGroup = async name => {
+    await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const option = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(name)})`
+    await waitFor(`Boolean(${option})`)
+    await click(option)
+  }
+  groupRuleEditor = true
+  await waitFor(`Boolean(${button("Refresh")}) && !${button("Refresh")}.disabled`)
+  await click(button("Refresh"))
+  await waitFor(`Boolean(${button("Add group rule")})`)
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth === 320")
+  fixtureSecurityGroups = []
+  await click(button("Add group rule"))
+  await waitFor(firewallText("No security groups are defined in the datacenter."))
+  assert.equal(await evaluate(`${button("Add rule")}.disabled`), true)
+  await click(button("Cancel"))
+  fixtureSecurityGroups = ["web-access", "admin-net"]
+  await click(button("Add group rule"))
+  await waitFor(`Boolean(${trigger}) && !${trigger}.disabled`)
+  assert.ok(await evaluate(`(${firewallPanel}).scrollWidth <= (${firewallPanel}).clientWidth + 1`))
+  assert.equal(await evaluate(`Boolean(${labelled("Protocol")})`), false)
+  await chooseGroup("web-access")
+  const enable = `(${firewallPanel}).querySelector('input[type=checkbox]')`
+  assert.equal(await evaluate(`${enable}.checked`), false)
+  if (type === "lxc") await click(enable)
+  await click(button("Add rule"))
+  await waitFor(firewallText(type === "lxc" ? "The rule was added and enabled." : "Disabled group rule added."))
+  assert.deepEqual(firewallWrites.at(-1), { method: "POST", payload: {
+    node: "fixture", type, revision: fixtureRuleRevision, enabled: type === "lxc",
+    rule: { direction: "GROUP", action: "web-access", iface: "", comment: "" },
+  } })
+  await waitFor(`Boolean(${button("Add group rule")})`)
+  const first = `(${firewallPanel}).querySelector('ol li button[aria-expanded]')`
+  await click(first)
+  await click(button("Edit"))
+  await waitFor(`Boolean(${trigger}) && ${trigger}.textContent === 'web-access'`)
+  assert.equal(await evaluate(`${button("Save changes")}.disabled`), true)
+  await chooseGroup("admin-net")
+  if (type === "qemu") {
+    fixtureSecurityGroups = ["web-access"]
+    await click(button("Save changes"))
+    await waitFor(firewallText("The selected security group is no longer available."))
+    await waitFor(firewallText("The group admin-net is no longer available."))
+    assert.equal(await evaluate(`${button("Save changes")}.disabled`), true)
+    fixtureSecurityGroups = ["web-access", "admin-net"]
+    await click(button("Cancel"))
+    await click(button("Edit"))
+    await waitFor(`Boolean(${trigger}) && ${trigger}.textContent === 'web-access'`)
+    await chooseGroup("admin-net")
+  }
+  await click(button("Save changes"))
+  await waitFor(firewallText("Rule changes were saved."))
+  assert.deepEqual(firewallWrites.at(-1), { method: "PUT", payload: {
+    node: "fixture", type, revision: fixtureRuleRevision, pos: 0,
+    rule: { direction: "GROUP", action: "admin-net", iface: "", comment: "" },
+  } })
+  await waitFor(`(${first}).textContent.includes('admin-net') && (${first}).textContent.includes('${type === "lxc" ? "Enabled" : "Disabled"}')`)
+  groupRuleEditor = false
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth === 1440")
+  console.log(`Guest firewall security group rule: create and edit for ${type} at 320 px`)
 }
 
 async function verifyGuestFirewallObjects() {

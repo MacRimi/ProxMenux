@@ -16607,7 +16607,54 @@ def _firewall_check_address_references(base, values, ticket):
             raise _GuestFirewallError('firewall_reference_changed', 409)
 
 
+def _firewall_security_group_name(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{1,17}', value) is not None
+
+
+def _firewall_security_groups(ticket):
+    rows = _firewall_pve_get('/cluster/firewall/groups', ticket)
+    if not isinstance(rows, list) or not all(
+            isinstance(row, dict) and _firewall_security_group_name(row.get('group')) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return sorted({row['group'] for row in rows}, key=lambda name: (name.casefold(), name))
+
+
+def _firewall_check_security_group(name, ticket):
+    if name is None:
+        return
+    try:
+        groups = _firewall_security_groups(ticket)
+    except _GuestFirewallError:
+        raise _GuestFirewallError('firewall_groups_unavailable', 502) from None
+    if name not in groups:
+        raise _GuestFirewallError('firewall_group_changed', 409)
+
+
+def _firewall_group_rule_parameters(body, current):
+    if (not body.keys() <= {'direction', 'action', 'iface', 'comment'}
+            or not _firewall_security_group_name(body.get('action'))):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    iface, comment = (body.get(key, '') for key in ('iface', 'comment'))
+    if (not isinstance(iface, str) or not re.fullmatch(r'(?:net[0-9]{1,13})?', iface)
+            or not isinstance(comment, str) or len(comment) > 240
+            or any(not char.isprintable() for char in comment)):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    if comment != (current or {}).get('comment'):
+        comment = comment.strip()
+    # Keep any native fields exposed by an existing rule that this form
+    # cannot edit. The write below sends only changed values.
+    preserved = {key: value for key, value in (current or {}).items()
+                 if key in _FIREWALL_RULE_OPTIONAL.values() and key not in ('iface', 'comment')}
+    return {**preserved, 'type': 'group', 'action': body['action'],
+            **({'iface': iface} if iface else {}), **({'comment': comment} if comment else {})}
+
+
 def _firewall_rule_parameters(body, current=None, ticket=None):
+    group = isinstance(body, dict) and body.get('direction') == 'GROUP'
+    if current is not None and (current['type'] == 'group') != group:
+        raise _GuestFirewallError('firewall_rule_not_editable', 409)
+    if group:
+        return _firewall_group_rule_parameters(body, current)
     limits = {'direction': 3, 'action': 6, 'protocol': 64, 'macro': 64, 'source': 512,
               'dest': 512, 'sport': 128, 'dport': 128, 'icmp-type': 64,
               'iface': 16, 'comment': 240, 'log': 7}
@@ -16684,8 +16731,9 @@ def _firewall_rule_parameters(body, current=None, ticket=None):
 
 
 def _firewall_editable(rule):
-    return (rule['enabled'] is not None and rule['type'] in ('in', 'out')
-            and rule['action'] in ('ACCEPT', 'DROP', 'REJECT'))
+    return rule['enabled'] is not None and (
+        (rule['type'] in ('in', 'out') and rule['action'] in ('ACCEPT', 'DROP', 'REJECT'))
+        or (rule['type'] == 'group' and _firewall_security_group_name(rule['action'])))
 
 
 def _firewall_write_rule(base, parameters, ticket, method, position):
@@ -17156,6 +17204,7 @@ def api_write_vm_firewall_rule(vmid):
             if _firewall_guest(vmid) != guest:
                 raise _GuestFirewallError('guest_changed', 409)
             expected = parameters.copy()
+            group = parameters['action'] if parameters.get('type') == 'group' else None
             if not creating:
                 index = next((i for i, row in enumerate(before) if row['pos'] == position), None)
                 digest = native['digests'].get(position)
@@ -17177,6 +17226,8 @@ def api_write_vm_firewall_rule(vmid):
                         raise _GuestFirewallError('firewall_rule_not_editable', 409)
                     enabled = current['enabled']
                     requested = _firewall_rule_parameters(body['rule'], current, ticket)
+                    if requested['type'] == 'group':
+                        group = requested['action']
                     cleared = set(_FIREWALL_RULE_OPTIONAL.values()) & (current.keys() - requested.keys())
                     changes = {key: value for key, value in requested.items() if current.get(key) != value}
                     if not cleared and not changes:
@@ -17200,6 +17251,7 @@ def api_write_vm_firewall_rule(vmid):
             references = [parameters[key] for key in ('source', 'dest') if key in parameters
                           and _firewall_rule_address(parameters[key])[1] is None]
             _firewall_check_address_references(base, references, ticket)
+            _firewall_check_security_group(group, ticket)
             _firewall_write_rule(base, parameters, ticket, method, position)
             try:
                 readback = _firewall_rules(base, ticket, with_digest=moving)
@@ -17220,6 +17272,7 @@ def api_write_vm_firewall_rule(vmid):
                 if _firewall_guest(vmid) != guest or not confirmed:
                     raise _GuestFirewallError('firewall_rule_uncertain', 502)
                 _firewall_check_address_references(base, references, ticket)
+                _firewall_check_security_group(group, ticket)
             except _GuestFirewallError:
                 raise _GuestFirewallError('firewall_rule_uncertain', 502) from None
         result_key = 'moved' if moving else {'POST': 'created', 'PUT': 'updated', 'PATCH': 'updated', 'DELETE': 'deleted'}[method]
@@ -17303,6 +17356,10 @@ def api_vm_firewall(vmid, section):
                 # Keep the editor usable for manual IP/CIDR input if the
                 # scoped catalogue is denied or unavailable.
                 result['address_references'] = None
+            try:
+                result['security_groups'] = _firewall_security_groups(ticket)
+            except _GuestFirewallError:
+                result['security_groups'] = None
         else:
             result = _firewall_status(base, node_path, ticket)
             result['can_configure'] = _firewall_can_add(ticket, privileges)

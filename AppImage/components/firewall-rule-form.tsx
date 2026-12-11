@@ -41,6 +41,7 @@ export type GuestRuleOptions = {
   protocols: { value: string; number: number; ports: boolean }[]
   icmp_types: Record<string, string[]>
   address_references: AddressReference[] | null
+  security_groups: string[] | null
 }
 
 type Props = {
