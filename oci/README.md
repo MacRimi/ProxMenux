@@ -489,6 +489,10 @@ advanced mode can still change them. They cannot target undeclared variables,
 secrets, fixed variables, address substitutions or another selector. The saved
 recipe is not modified by the choice.
 
+For an optional secret, `enable_prompt` supplies a yes/no question in both
+installation modes. Answering Yes requires the secret through a masked field;
+answering No leaves it unset.
+
 **`volumes`**. One entry for each path that has to survive an update.
 
 | Field | Default | What it is |

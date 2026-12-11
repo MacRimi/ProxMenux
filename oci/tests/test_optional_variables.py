@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from proxmenux_oci.catalog import Catalog
-from proxmenux_oci.installer import ADVANCED_MODE, build_deployment
+from proxmenux_oci.installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment
 from test_advanced_flow_order import RecordingUI, addresses, storages
 
 
@@ -47,6 +47,46 @@ class OptionalVariableTests(unittest.TestCase):
         self.build("amule", ui)
         prompt = next(text for text in asked_defaults if text.startswith("Schedule of the automatic restart"))
         self.assertIn(asked_defaults[prompt], (None, ""))
+
+    def test_internxt_prompts_for_2fa_in_both_modes(self, *_):
+        template = Catalog(ROOT).compose("internxt-webdav")
+        confirm = "Does your Internxt account use two-factor authentication (2FA)?"
+        secret = "Internxt TOTP secret (Base32)"
+        for mode in (DEFAULT_MODE, ADVANCED_MODE):
+            for enabled in (False, True):
+                with self.subTest(mode=mode, enabled=enabled):
+                    ui = RecordingUI({"Internxt account email": "user@example.test",
+                                      confirm: enabled, secret: "JBSWY3DPEHPK3PXP"})
+                    plan = build_deployment(template, ui, mode)
+                    self.assertIn(confirm, ui.asked)
+                    otp = [entry for entry in plan["environment"] if entry["name"] == "INXT_OTPTOKEN"]
+                    if enabled:
+                        self.assertGreater(ui.asked.index(secret), ui.asked.index(confirm))
+                        self.assertEqual(otp, [{"name": "INXT_OTPTOKEN", "sensitive": True,
+                                                "value": "JBSWY3DPEHPK3PXP"}])
+                    else:
+                        self.assertNotIn(secret, ui.asked)
+                        self.assertEqual(otp, [])
+
+    def test_enabling_internxt_2fa_requires_the_secret(self, *_):
+        template = Catalog(ROOT).compose("internxt-webdav")
+        ui = RecordingUI({"Internxt account email": "user@example.test",
+                          "Does your Internxt account use two-factor authentication (2FA)?": True,
+                          "Internxt TOTP secret (Base32)": ""})
+        with self.assertRaisesRegex(InstallError, "INXT_OTPTOKEN: a value is required"):
+            build_deployment(template, ui, DEFAULT_MODE)
+
+    def test_internxt_email_is_visible_while_typing_and_redacted_in_the_plan(self, *_):
+        template = Catalog(ROOT).compose("internxt-webdav")
+        for mode in (DEFAULT_MODE, ADVANCED_MODE):
+            with self.subTest(mode=mode):
+                ui = RecordingUI({"Internxt account email": "user@example.test"})
+                with patch.object(ui, "ask", wraps=ui.ask) as ask, patch.object(ui, "password", wraps=ui.password) as password:
+                    plan = build_deployment(template, ui, mode)
+                ask.assert_any_call("Internxt account email", required=True)
+                password.assert_any_call("Internxt account password", required=True)
+                self.assertEqual(next(entry for entry in plan["environment"] if entry["name"] == "INXT_USER"),
+                                 {"name": "INXT_USER", "value": "user@example.test", "sensitive": True})
 
 if __name__ == "__main__":
     unittest.main()
