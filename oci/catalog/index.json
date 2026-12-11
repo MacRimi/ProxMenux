@@ -14774,7 +14774,7 @@
       "template_family": "curated-profile",
       "title": "Pocket ID",
       "repository": "https://github.com/pocket-id/pocket-id",
-      "description": "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and sets the application URL to this container address.",
+      "description": "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and asks for the address Pocket ID will be opened at.",
       "website": "https://pocket-id.org/",
       "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/pocket-id.webp",
       "architectures": [
@@ -14782,7 +14782,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "ghcr.io/pocket-id/pocket-id:latest",
+      "main_image": "ghcr.io/pocket-id/pocket-id:v3-debian",
       "category": "security",
       "category_label": "Authentication & Security",
       "replaces_discovered_ids": [],
