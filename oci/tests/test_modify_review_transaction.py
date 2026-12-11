@@ -188,6 +188,36 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         restore, = (args for args in self.commands if args[:2] == ('pct', 'restore'))
         self.assertNotIn('--allow-identity-mismatch', restore)
 
+    def test_recovery_without_its_own_holder_leaves_the_running_candidate_untouched(self):
+        with self.assertRaisesRegex(RuntimeError, 'Lab interruption'):
+            self.apply(interrupt_after='candidate-installed')
+        journal = self.journal()
+        state = json.loads(journal.read_text())
+        state['phase'] = 'installing-candidate'
+        instances.write(journal, state)
+        self.configs[115] += b'mp0: local-zfs:subvol-115-disk-3,mp=/config,backup=1\n'
+        pending = instances.read(self.root, 115)
+        for reused in (False, True):
+            with self.subTest(reused=reused):
+                if reused:
+                    self.configs[900] = b'hostname: unrelated\n'
+                else:
+                    del self.configs[900]
+                before = dict(self.configs)
+                self.commands.clear()
+                transaction.stop.reset_mock()
+                with self.assertRaisesRegex(ValueError, 'no temporary container|VMID was reused'):
+                    transaction.recover(self.root, journal)
+                transaction.stop.assert_not_called()
+                transaction.healthcheck.assert_not_called()
+                self.assertEqual(self.configs, before)
+                self.assertFalse(any(args[:2] in (('pct', 'set'), ('pct', 'move-volume'),
+                                                  ('pct', 'restore'), ('pct', 'destroy'))
+                                     for args in self.commands))
+                self.assertEqual(instances.read(self.root, 115), pending)
+                self.assertEqual(json.loads(journal.read_text()), state)
+                self.assertTrue(self.backup.is_file())
+
     def test_recovery_restores_verified_backup_over_recreated_pve_93_guest(self):
         original_meta = b'meta: ctime=1,uid=original\n'
         self.configs[115] += original_meta

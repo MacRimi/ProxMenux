@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import copy
 from contextlib import contextmanager
+from contextvars import ContextVar
 import datetime
 import fcntl
 import json
@@ -28,6 +29,7 @@ MARKER = 'proxmenux-instance='
 # Stands for the address of the container until the installation knows it.
 ADDRESS_MARK = '@CONTAINER_ADDRESS@'
 ACTIVE = {'installing', 'assembling', 'updating', 'recovering'}
+_registry_lock = ContextVar('oci_registry_lock', default=None)
 
 
 def now():
@@ -68,13 +70,30 @@ def locked(root, timeout=0):
         fd = int(inherited)
         if os.fstat(fd).st_ino != path.stat().st_ino or os.fstat(fd).st_dev != path.stat().st_dev:
             raise ValueError(translate('Wrong inherited registry lock'))
-        _acquire_lock(fd, timeout)
-        yield
+        with _held_registry_lock(path, fd, timeout):
+            yield
     else:
         with path.open('a') as lock:
             os.chmod(path, 0o600)
-            _acquire_lock(lock, timeout)
-            yield
+            with _held_registry_lock(path, lock.fileno(), timeout):
+                yield
+
+
+@contextmanager
+def _held_registry_lock(path, fd, timeout):
+    _acquire_lock(fd, timeout)
+    token = _registry_lock.set((path.resolve(), fd))
+    try:
+        yield
+    finally:
+        _registry_lock.reset(token)
+
+
+def registry_lock_fd(root):
+    held = _registry_lock.get()
+    if held is None or held[0] != (root / '.lock').resolve():
+        raise RuntimeError('Candidate installation requires the OCI registry lock')
+    return held[1]
 
 
 def write(path, value):
