@@ -12,6 +12,7 @@ import socket
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from unittest.mock import Mock, patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'remote'))
@@ -275,11 +276,19 @@ class AutomaticRecoveryGuardTests(unittest.TestCase):
             recover.assert_not_called()
 
     def test_a_busy_registry_does_not_start_recovery(self):
-        with patch.object(instances,'locked',side_effect=BlockingIOError('busy')), \
-                patch.object(transaction,'recover') as recover, patch.object(transaction,'log'):
-            self.assertFalse(transaction.recover_failed_update(Path('/unused'),Path('/unused/journal')))
-            self.assertFalse(transaction.recover_untouched(Path('/unused'),Path('/unused/journal')))
-        recover.assert_not_called()
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)/'instances'; journal=Path(directory)/'journal.json'
+            # A journal that would be recovered if the registry were free.
+            journal.write_text(json.dumps({'phase':'installing-candidate','vmid':101,'before_config':'unchanged'}))
+            with patch.object(instances,'locked',side_effect=BlockingIOError('busy')) as locked, \
+                    patch.object(transaction,'run',return_value=b'unchanged') as run, \
+                    patch.object(transaction,'recover') as recover, patch.object(transaction,'log'):
+                self.assertFalse(transaction.recover_failed_update(root,journal))
+                self.assertFalse(transaction.recover_untouched(root,journal))
+            recover.assert_not_called()
+            run.assert_not_called()
+            # The untouched recovery waits a short hold out instead of giving up at once.
+            self.assertIn(unittest.mock.call(root,timeout=30),locked.call_args_list)
 
 
 if __name__=='__main__':unittest.main()

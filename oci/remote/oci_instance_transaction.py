@@ -241,7 +241,10 @@ def recover_untouched(root, journal):
     start the container again and restore its record, so nothing is left to
     recover by hand. Returns whether it did."""
     try:
-        with native_reads.session(log=log), instances.locked(root):
+        # A short hold by the menu or the watchdog is waited for, as the
+        # other engine operations do; it is not a reason to leave the
+        # container stopped.
+        with native_reads.session(log=log), instances.locked(root, timeout=30):
             state = json.loads(Path(journal).read_text())
             if state.get('coordinated') or state.get('phase') in TERMINAL:
                 return False
