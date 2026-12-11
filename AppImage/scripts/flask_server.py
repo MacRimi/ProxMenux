@@ -17036,12 +17036,11 @@ def _firewall_settings_native(base, ticket):
     return options, config, pending
 
 
-def _firewall_settings_snapshot(guest, options, config, pending):
-    if not all(isinstance(value, dict) and isinstance(value.get('digest'), str)
-               and re.fullmatch(r'[0-9a-f]{40}', value['digest']) for value in (options, config)):
-        raise _GuestFirewallError('firewall_read_failed', 502)
-    interfaces = _firewall_interfaces(pending, ()) if isinstance(pending, list) else None
-    if interfaces is None:
+_FIREWALL_GUEST_OPTION_OVERRIDES = ('dhcp', 'ndp', 'radv', 'macfilter', 'ipfilter')
+
+
+def _firewall_settings_values(options):
+    if not isinstance(options, dict):
         raise _GuestFirewallError('firewall_read_failed', 502)
     values = {'enabled': _firewall_switch(options.get('enable', 0)),
               'policy_in': options.get('policy_in', 'DROP'), 'policy_out': options.get('policy_out', 'ACCEPT'),
@@ -17049,6 +17048,27 @@ def _firewall_settings_snapshot(guest, options, config, pending):
               'log_level_out': options.get('log_level_out', 'nolog')}
     if values['enabled'] is None:
         raise _GuestFirewallError('firewall_read_failed', 502)
+    for key in _FIREWALL_GUEST_OPTION_OVERRIDES:
+        # An absent flag delegates to the native firewall, whose defaults
+        # are not necessarily the defaults advertised by the API schema.
+        values[key] = None
+        if key in options:
+            raw = options[key]
+            flag = _firewall_switch(raw) if type(raw) in (bool, int, str) else None
+            if flag is None:
+                raise _GuestFirewallError('firewall_read_failed', 502)
+            values[key] = flag
+    return values
+
+
+def _firewall_settings_snapshot(guest, options, config, pending):
+    if not all(isinstance(value, dict) and isinstance(value.get('digest'), str)
+               and re.fullmatch(r'[0-9a-f]{40}', value['digest']) for value in (options, config)):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    interfaces = _firewall_interfaces(pending, ()) if isinstance(pending, list) else None
+    if interfaces is None:
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    values = _firewall_settings_values(options)
     nets = {row['key']: row for row in pending if re.fullmatch(r'net[0-9]+', row['key'])}
     revision = _firewall_rule_revision(guest, (options['digest'], config['digest'], nets))
     return values, interfaces, revision, options['digest'], config['digest'], nets
@@ -17091,10 +17111,17 @@ def api_vm_firewall_settings(vmid):
             policy = ('ACCEPT', 'DROP', 'REJECT')
             choices = {'policy_in': policy, 'policy_out': policy,
                        'log_level_in': _FIREWALL_LOG_LEVELS, 'log_level_out': _FIREWALL_LOG_LEVELS}
-            if not isinstance(options, dict) or any(
-                    (type(value) is not bool if key == 'enabled' else key not in choices or value not in choices[key])
-                    for key, value in options.items()):
+            if not isinstance(options, dict):
                 raise invalid
+            for key, value in options.items():
+                if key == 'enabled':
+                    valid = type(value) is bool
+                elif key in _FIREWALL_GUEST_OPTION_OVERRIDES:
+                    valid = value is None or type(value) is bool
+                else:
+                    valid = key in choices and value in choices[key]
+                if not valid:
+                    raise invalid
             network = {}
             flags = body['interfaces']
             available = {row['name']: row['flag'] for row in interfaces if not row['pending'] and row['flag'] is not None}
@@ -17107,7 +17134,10 @@ def api_vm_firewall_settings(vmid):
 
             changed = {key: value for key, value in options.items() if values[key] != value}
             option_params = {('enable' if key == 'enabled' else key): int(value) if type(value) is bool else value
-                             for key, value in changed.items()}
+                             for key, value in changed.items() if value is not None}
+            resets = sorted(key for key, value in changed.items() if value is None)
+            if resets:
+                option_params['delete'] = ','.join(resets)
             if _firewall_guest(vmid) != guest:
                 raise _GuestFirewallError('guest_changed', 409)
             writes = []
@@ -17122,21 +17152,25 @@ def api_vm_firewall_settings(vmid):
                 if _firewall_guest(vmid)[:2] != guest[:2]:
                     raise _GuestFirewallError('guest_changed', 409)
                 _firewall_write_native(path, parameters, ticket, 'PUT', settings=True)
-                applied.append(part)
                 if part == 'settings':
-                    readback = _firewall_pve_get(path, ticket)
-                    if not isinstance(readback, dict) or any(
-                            (_firewall_switch(readback.get('enable', 0)) if key == 'enabled' else readback.get(key)) != flag
-                            for key, flag in changed.items()):
+                    try:
+                        readback = _firewall_settings_values(_firewall_pve_get(path, ticket))
+                    except _GuestFirewallError:
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502) from None
+                    if any(readback[key] != value for key, value in changed.items()):
                         raise _GuestFirewallError('firewall_settings_uncertain', 502)
                 else:
-                    pending = _firewall_pve_get(f'{base}/pending', ticket)
+                    try:
+                        pending = _firewall_pve_get(f'{base}/pending', ticket)
+                    except _GuestFirewallError:
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502) from None
                     rows = _firewall_interfaces(pending, ()) if isinstance(pending, list) else None
                     observed = {row['key']: row.get('pending', row.get('value')) for row in pending
                                 if row.get('delete') not in (1, 2, '1', '2')} if rows is not None else {}
                     if any(not _firewall_interface_matches(definition, observed.get(name))
                            for name, definition in network.items()):
                         raise _GuestFirewallError('firewall_settings_uncertain', 502)
+                applied.append(part)
             if _firewall_guest(vmid)[:2] != guest[:2]:
                 raise _GuestFirewallError('guest_changed', 409)
             return jsonify({**identity, 'saved': True, 'applied': applied, 'interface': None,

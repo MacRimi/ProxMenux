@@ -12,13 +12,14 @@ import { fetchApi } from "@/lib/api-config"
 import { useT } from "@/lib/i18n/provider"
 
 export type FirewallGuest = { vmid: number; node: string; type: string }
+const protocolAndFilterOptions = ["dhcp", "ndp", "radv", "macfilter", "ipfilter"] as const
 type FirewallOptions = {
   enabled: boolean
   policy_in: string
   policy_out: string
   log_level_in: string
   log_level_out: string
-}
+} & Partial<Record<(typeof protocolAndFilterOptions)[number], boolean | null>>
 type Snapshot = FirewallGuest & {
   settings: FirewallOptions
   interfaces: { name: string; flag: boolean | null; pending: string | null }[]
@@ -141,6 +142,11 @@ export function GuestFirewallSettings({ guest, missingPrerequisite, onClose, onS
     setDraft(current => current && { ...current, options: { ...current.options, [key]: value } })
   }
   const names = ["policy_in", "policy_out", "log_level_in", "log_level_out"] as const
+  const overrideChoices = [
+    { value: "", label: t(`${scope}.overrideDefault`) },
+    { value: "on", label: t(`${scope}.overrideOn`) },
+    { value: "off", label: t(`${scope}.overrideOff`) },
+  ]
 
   return (
     <Dialog open onOpenChange={open => { if (!open) close() }}>
@@ -171,6 +177,25 @@ export function GuestFirewallSettings({ guest, missingPrerequisite, onClose, onS
                       : logLevels.map(value => ({ value, label: value === "nolog" ? t(`${scope}.noLog`) : value }))} />
                 </div>)}
               </div>
+              {protocolAndFilterOptions.some(name => draft.options[name] !== undefined) && <div className="space-y-2.5">
+                <h3 className="text-sm font-medium">{t(`${scope}.protocolsAndFilters`)}</h3>
+                <p className="text-xs text-muted-foreground">{t(`${scope}.overrideHelp`)}</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {protocolAndFilterOptions.map(name => {
+                    const value = draft.options[name]
+                    if (value === undefined) return null
+                    const label = t(`${scope}.setting.${name}`)
+                    return <div key={name} className="min-w-0 space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+                      <OptionSelect ariaLabel={label} value={value === null ? "" : value ? "on" : "off"}
+                        onChange={choice => setOption(name, choice ? choice === "on" : null)}
+                        options={overrideChoices} />
+                    </div>
+                  })}
+                </div>
+                {draft.options.ipfilter !== undefined &&
+                  <p className="text-xs text-muted-foreground">{t(`${scope}.ipFilterHelp`)}</p>}
+              </div>}
               <div>
                 <p className="mb-1.5 text-sm font-medium">{t(`${scope}.interfaces`)}</p>
                 {snapshot?.interfaces.length ? <ul className="divide-y rounded-md border">

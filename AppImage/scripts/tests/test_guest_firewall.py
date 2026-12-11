@@ -71,7 +71,8 @@ class GuestFirewallReadTests(unittest.TestCase):
                                                   "api_vm_firewall_settings", "api_vm_firewall_objects")
                  or isinstance(item, ast.Assign) and isinstance(item.targets[0], ast.Name)
                  and item.targets[0].id in ("_FIREWALL_WRITE_LOCKS", "_FIREWALL_LOG_LEVELS",
-                                            "_FIREWALL_RULE_OPTIONAL", "_FIREWALL_PORT_PROTOCOLS", "_FIREWALL_ICMP_TYPES")]
+                                            "_FIREWALL_RULE_OPTIONAL", "_FIREWALL_PORT_PROTOCOLS", "_FIREWALL_ICMP_TYPES",
+                                            "_FIREWALL_GUEST_OPTION_OVERRIDES")]
         scope = dict(app=self.app, require_auth=jwt_middleware.require_auth, jsonify=jsonify,
                      request=request, g=g, re=re, json=json, urllib=urllib,
                      time=SimpleNamespace(time=lambda: 1000),
@@ -146,8 +147,12 @@ class GuestFirewallReadTests(unittest.TestCase):
         if "/firewall/aliases" in path or "/firewall/ipset" in path:
             return self.native_object_write(path, parameters, method)
         if method == "PUT" and path.endswith("/firewall/options"):
-            self.assertEqual(parameters["digest"], self.maps[path]["digest"])
-            self.maps[path].update({**parameters, "digest": "c" * 40})
+            saved = self.maps[path]
+            self.assertEqual(parameters["digest"], saved.pop("digest"))
+            for key in filter(None, parameters.get("delete", "").split(",")):
+                saved.pop(key, None)
+            saved.update({key: value for key, value in parameters.items() if key not in ("digest", "delete")})
+            saved["digest"] = hashlib.sha1(json.dumps(saved, sort_keys=True).encode()).hexdigest()
             return 200
         if method == "PUT" and path.endswith("/config"):
             self.assertEqual(parameters["digest"], self.maps[path]["digest"])
@@ -391,6 +396,77 @@ class GuestFirewallReadTests(unittest.TestCase):
             }])
             view = self.settings(106, "lxc")
 
+    def test_guest_option_overrides_set_and_reset_only_requested_fields_for_vm_and_lxc(self):
+        self.grants["VM.Config.Network"] = 0
+        overrides = {"dhcp": False, "ndp": None, "radv": True, "macfilter": False, "ipfilter": True}
+        for vmid, kind, token in ((105, "qemu", "local"), (106, "lxc", self.ticket)):
+            with self.subTest(kind=kind):
+                base = f"{self.start}/{kind}/{vmid}"
+                path = base + "/firewall/options"
+                self.maps[path].update(ndp="0", macfilter="1", policy_out="REJECT", log_level_out="warning")
+                self.maps[base + "/firewall/rules"] = [{"pos": 0, "type": "out", "action": "DROP", "enable": 1}]
+                original_rules = json.dumps(self.maps[base + "/firewall/rules"])
+                original_nics = json.dumps(self.maps[base + "/pending"])
+                view = self.settings(vmid, kind, token)
+                self.assertEqual({key: view["settings"][key] for key in overrides},
+                                 dict.fromkeys(overrides) | {"ndp": False, "macfilter": True})
+                changes = self.save_settings(view, token, options=overrides, interfaces={})
+                self.assertEqual(changes.status_code, 200, changes.get_json())
+                self.assertEqual(changes.get_json()["applied"], ["settings"])
+                params = {"dhcp": 0, "macfilter": 0, "radv": 1, "ipfilter": 1, "delete": "ndp", "digest": "a" * 40}
+                if token == "local":
+                    writes = [call.args[0] for call in self.process.call_args_list if call.args[0][:2] == ["pvesh", "set"]]
+                    self.assertEqual(len(writes), 1)
+                    self.assertEqual(writes[0][2], path)
+                    self.assertEqual(set(writes[0][3:]), {f"--{key}={value}" for key, value in params.items()})
+                else:
+                    self.pve_create.assert_called_once_with(path, params, token, method="PUT")
+                self.assertNotIn("ndp", self.maps[path])
+                self.assertEqual(self.maps[path]["dhcp"], 0 if token != "local" else "0")
+                stale = self.save_settings(view, token, options={"dhcp": None}, interfaces={})
+                self.assertEqual(stale.status_code, 409)
+                current = self.settings(vmid, kind, token)
+                self.assertEqual({key: current["settings"][key] for key in overrides}, overrides)
+                response = self.save_settings(current, token, options=dict.fromkeys(overrides), interfaces={})
+                self.assertEqual(response.status_code, 200, response.get_json())
+                self.assertEqual(response.get_json()["applied"], ["settings"])
+                current = self.settings(vmid, kind, token)
+                self.assertEqual({key: current["settings"][key] for key in overrides}, dict.fromkeys(overrides))
+                no_change = self.save_settings(current, token, options=dict.fromkeys(overrides), interfaces={})
+                self.assertEqual(no_change.get_json()["applied"], [])
+                self.assertEqual(set(self.maps[path]), {"digest", "enable", "policy_out", "log_level_out"})
+                self.assertEqual((self.maps[path]["enable"], self.maps[path]["policy_out"], self.maps[path]["log_level_out"]),
+                                 (1, "REJECT", "warning"))
+                self.assertEqual(json.dumps(self.maps[base + "/firewall/rules"]), original_rules)
+                self.assertEqual(json.dumps(self.maps[base + "/pending"]), original_nics)
+
+    def test_guest_option_overrides_reject_invalid_values_and_failed_readback(self):
+        vmid, kind = 106, "lxc"
+        path = self.start + "/lxc/106/firewall/options"
+        view = self.settings(vmid, kind)
+        refused = self.save_settings(view, self.ticket, options={"dhcp": False}, interfaces={})
+        self.assertEqual(refused.status_code, 403)
+        self.grants["VM.Config.Network"] = 0
+        for options in ({"dhcp": 0}, {"ipfilter": "1"}, {"ndp": []}, {"enabled": None},
+                        {"delete": "dhcp"}, {"log_level_in": None}, {"radv": {"enabled": True}}):
+            with self.subTest(options=options):
+                invalid = self.save_settings(view, self.ticket, options=options, interfaces={})
+                self.assertEqual((invalid.status_code, invalid.get_json()["applied"]), (400, []))
+        self.pve_create.assert_not_called()
+        self.maps[path]["dhcp"] = 0
+        view = self.settings(vmid, kind, self.ticket)
+        self.pve_create.side_effect = None
+        self.pve_create.return_value = 200
+        result = self.save_settings(view, self.ticket, options={"dhcp": None}, interfaces={})
+        self.assertEqual((result.status_code, result.get_json()),
+                         (502, {"error": "firewall_settings_uncertain", "applied": []}))
+        self.pve_create.assert_called_once_with(path, {"delete": "dhcp", "digest": "a" * 40}, self.ticket, method="PUT")
+        self.maps[path]["dhcp"] = "unknown"
+        bad_read = self.client.get(f"/api/vms/{vmid}/firewall/settings", query_string={"node": "test-node", "type": kind},
+                                   headers={"Authorization": f"Bearer {self.ticket}"})
+        self.assertEqual((bad_read.status_code, bad_read.get_json()["error"]), (502, "firewall_read_failed"))
+        self.assertEqual(self.pve_create.call_count, 1)
+
     def test_settings_refuse_unapproved_targets_and_partial_write_is_reported(self):
         view = self.settings(106, "lxc")
         self.assertEqual(self.save_settings(view, None, options={}, interfaces={}).status_code, 401)
@@ -406,10 +482,11 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.pve_create.assert_not_called()
         self.pve_create.side_effect = lambda path, *args, **kw: self.native_create(path, *args, **kw) \
             if path.endswith("/options") else 503
-        result = self.save_settings(view, self.ticket, options={"enabled": False}, interfaces={"net0": False})
+        result = self.save_settings(view, self.ticket, options={"enabled": False, "ndp": False}, interfaces={"net0": False})
         self.assertEqual(result.status_code, 502)
         self.assertEqual(result.get_json(), {"applied": ["settings"], "error": "firewall_settings_uncertain"})
         self.assertEqual(self.maps[base + "/firewall/options"]["enable"], 0)
+        self.assertEqual(self.maps[base + "/firewall/options"]["ndp"], 0)
         self.assertTrue(self.maps[base + "/pending"][1]["value"].endswith("firewall=1"))
 
     def add_rule(self, vmid=105, guest_type="qemu", token="local", revision=None, *, enabled=None, position=None, **draft):

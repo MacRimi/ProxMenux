@@ -33,6 +33,8 @@ let firewallSettingsEditor = false
 let firewallSettingsEnabled = false
 let firewallSettingsHasInterface = false
 let pendingFirewallFlag
+const fixtureFirewallOverrides = new Map([100, 202].map(vmid =>
+  [vmid, { dhcp: null, ndp: true, radv: false, macfilter: null, ipfilter: null }]))
 let fixtureFirewallRules = [
   { pos: 0, action: "ACCEPT", type: "in", enabled: true, proto: "tcp", dport: "443", comment: "Web fixture" },
   { pos: 1, action: "web-access", type: "group", enabled: false },
@@ -298,27 +300,34 @@ async function respond({ requestId, request }) {
     else Object.assign(fixtureFirewallRules[payload.pos], nativeValues)
     return reply(200, JSON.stringify({ ...result, updated: true }), "application/json")
   }
-  if (url.origin === origin && url.pathname === "/api/vms/100/firewall/settings" && firewallSettingsEditor) {
-    const identity = { vmid: 100, node: "fixture", type: "lxc" }
+  const settingsGuest = /^\/api\/vms\/(100|202)\/firewall\/settings$/.exec(url.pathname)
+  if (url.origin === origin && settingsGuest && firewallSettingsEditor) {
+    const vmid = Number(settingsGuest[1])
+    const lxc = vmid === 100
+    const identity = { vmid, node: "fixture", type: lxc ? "lxc" : "qemu" }
+    const overrides = fixtureFirewallOverrides.get(vmid)
     const json = data => reply(200, JSON.stringify({ ...identity, ...data }), "application/json")
     if (request.method === "GET") {
       firewallSettingsRequests.push(url.searchParams.get("network"))
-      assert.equal(url.searchParams.get("type"), "lxc")
+      assert.equal(url.searchParams.get("type"), identity.type)
       assert.equal(url.searchParams.get("node"), identity.node)
-      return json({ revision: "settings-revision", interfaces: firewallSettingsHasInterface ? [
+      return json({ revision: "settings-revision", interfaces: !lxc || firewallSettingsHasInterface ? [
         { name: "net0", flag: false, pending: null },
         { name: "net1", flag: true, pending: "change" },
       ] : [],
-        settings: { enabled: firewallSettingsEnabled, policy_in: "DROP", policy_out: "ACCEPT",
-          log_level_in: "nolog", log_level_out: "nolog" } })
+        settings: { enabled: lxc ? firewallSettingsEnabled : true, policy_in: "DROP", policy_out: "ACCEPT",
+          log_level_in: "nolog", log_level_out: "nolog", ...overrides } })
     }
     assert.equal(request.method, "PUT")
     const payload = JSON.parse(request.postData)
     firewallSettingsWrites.push(payload)
-    firewallSettingsEnabled = payload.options.enabled ?? firewallSettingsEnabled
+    if (lxc) firewallSettingsEnabled = payload.options.enabled ?? firewallSettingsEnabled
+    for (const key of Object.keys(overrides)) {
+      if (Object.hasOwn(payload.options, key)) overrides[key] = payload.options[key]
+    }
     assert.ok(!("network" in payload))
-    pendingFirewallFlag = payload.interfaces.net0
-    return json({ saved: true, pending: pendingFirewallFlag === undefined ? [] : ["net0"], interface: null })
+    if (lxc && Object.hasOwn(payload.interfaces, "net0")) pendingFirewallFlag = payload.interfaces.net0
+    return json({ saved: true, pending: Object.keys(payload.interfaces), interface: null })
   }
   if (request.method !== "GET") {
     rejectedWrites.push([request.method, url.pathname])
@@ -363,6 +372,7 @@ async function respond({ requestId, request }) {
         { name: "net1", flag: true, coverage: "configured", pending: "change", pending_flag: false },
       ] : [],
     })
+    if (section === "status" && !lxc && firewallSettingsEditor) data.can_configure = true
     return json(200, { vmid: guest.vmid, type: guest.type, node: guest.node, ...data })
   }
   const guestId = /^\/api\/vms\/(\d+)$/.exec(url.pathname)?.[1]
@@ -1065,9 +1075,62 @@ async function verifyGuestFirewallSettings() {
   assert.deepEqual(firewallSettingsRequests, [null, null])
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
+  await verifyFirewallOptionOverrides("demo-container-with-a-long-name", "lxc")
+  await verifyFirewallOptionOverrides("demo-running-vm", "qemu")
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   firewallSettingsEditor = false
   console.log("Guest firewall settings: no interface creation controls, existing switch, pending interface and save feedback")
+}
+
+async function verifyFirewallOptionOverrides(guest, type) {
+  const dialog = "[...document.querySelectorAll('[role=dialog]')].at(-1)"
+  const button = (label, scope = firewallDialog) =>
+    `[...${scope}.querySelectorAll('button')].find(item => item.textContent.trim() === ${JSON.stringify(label)})`
+  const open = async () => {
+    await waitFor(`Boolean(${button("Configure firewall")})`)
+    await click(button("Configure firewall"))
+    await waitFor(`Boolean(${labelled("DHCP")})`)
+  }
+  const choose = async (label, value) => {
+    const trigger = labelled(label)
+    await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const option = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(value)})`
+    await waitFor(`Boolean(${option})`)
+    await click(option)
+  }
+  const save = async expected => {
+    await click(button("Save", dialog))
+    await waitFor(firewallText("Firewall settings saved."))
+    assert.deepEqual(firewallSettingsWrites.at(-1), {
+      node: "fixture", type, revision: "settings-revision", options: expected, interfaces: {},
+    })
+  }
+  const expectValue = async (label, value) => waitFor(`(${labelled(label)})?.textContent === ${JSON.stringify(value)}`)
+  await click(labelled(`View details for ${guest}`))
+  await click(labelled("Firewall"))
+  await open()
+  await waitFor(`${dialog}.getAnimations().length === 0`)
+  assert.ok(await evaluate(`innerWidth === 320 && ${dialog}.scrollWidth <= ${dialog}.clientWidth + 1`))
+  assert.equal(await evaluate(`${button("Save", dialog)}.disabled`), true)
+  await expectValue("DHCP", "Default")
+  await expectValue("IPv6 neighbor discovery (NDP)", "On")
+  await expectValue("Send IPv6 router advertisements", "Off")
+  await choose("DHCP", "Off")
+  await choose("IPv6 neighbor discovery (NDP)", "Default")
+  await choose("Send IPv6 router advertisements", "On")
+  await choose("MAC address filter", "On")
+  await choose("Default IP address filters", "Off")
+  await save({ dhcp: false, ndp: null, radv: true, macfilter: true, ipfilter: false })
+  await open()
+  await expectValue("DHCP", "Off")
+  await expectValue("IPv6 neighbor discovery (NDP)", "Default")
+  await expectValue("Default IP address filters", "Off")
+  await choose("DHCP", "Default")
+  await choose("MAC address filter", "Default")
+  await save({ dhcp: null, macfilter: null })
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`!${firewallDialog}`)
+  console.log(`Guest firewall settings: default and explicit option overrides for ${type} at 320 px`)
 }
 
 async function verifyPlainLxcWizard() {
