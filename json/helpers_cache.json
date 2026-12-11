@@ -9431,6 +9431,39 @@
     "logo_dark": ""
   },
   {
+    "name": "Fluxer",
+    "slug": "fluxer",
+    "desc": "Fluxer is an open source chat and VoIP platform and a self-hostable alternative to Discord. People join communities with text channels, voice and video calls, screen sharing, direct messages, roles and moderation tools, from the web app or the desktop and mobile apps.",
+    "script": "ct/fluxer.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/fluxer.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/fluxer.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [],
+    "category_names": [],
+    "notes": [
+      "Get the setup token with `/opt/fluxer/current/bin/fluxerd setup-token` in the container, open https://<IP> and accept the self-signed certificate to create the first admin.",
+      "Voice and video need TCP 7881 and UDP 7882 forwarded to the container."
+    ],
+    "warnings": [
+      "Without var_fluxer_domain the instance uses the container IP, so give the container a fixed address. A public domain needs ports 80 and 443 reachable for its Let's Encrypt certificate."
+    ],
+    "port": 443,
+    "website": "https://fluxer.com/",
+    "documentation": "https://docs.fluxer.com/operator/",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/fluxer.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "os": "debian",
+    "logo_dark": ""
+  },
+  {
     "name": "FMD-Server",
     "slug": "fmd-server",
     "desc": "FMD allows you to locate and remotely control your Android device. This is useful if you have lost or misplaced it. FMD is decentralised, and users remain in full control of their data. With FMD, you can send commands to your phone: to locate it via GPS, to locate it via nearby cell towers, to take a picture, to lock it, to let it ring, or to factory-reset it.",
@@ -24397,6 +24430,47 @@
     "logo_dark": ""
   },
   {
+    "name": "QuestDB",
+    "slug": "questdb",
+    "desc": "QuestDB is an open source time-series database built for fast ingestion and SQL queries with time-series extensions. Data arrives through the InfluxDB Line Protocol, the PostgreSQL wire protocol or a REST API, and a built-in web console runs queries and charts the results.",
+    "script": "ct/questdb.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/questdb.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/questdb.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00008"
+    ],
+    "category_names": [
+      "Databases"
+    ],
+    "notes": [
+      "The generated password is http.password in /opt/questdb_data/conf/server.conf. It logs in to the web console, the REST API and PostgreSQL clients on port 8812 (user admin).",
+      "QuestDB warns that vm.max_map_count is too low. For larger databases, set vm.max_map_count=1048576 with sysctl on the Proxmox host, since a container cannot change it."
+    ],
+    "warnings": [
+      "InfluxDB Line Protocol over TCP (port 9009) is turned off because it has no password check. Send ILP over HTTP to port 9000 with the same login, or set line.tcp.enabled=true in server.conf."
+    ],
+    "port": 9000,
+    "website": "https://questdb.com/",
+    "documentation": "https://questdb.com/docs/",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/questdb.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "default_credentials": {
+      "username": "admin",
+      "password": ""
+    },
+    "os": "debian",
+    "logo_dark": ""
+  },
+  {
     "name": "Qui",
     "slug": "qui",
     "desc": "Qui is a modern, self-hosted web interface for managing multiple qBittorrent instances with support for 10k+ torrents. It provides a clean and responsive interface for monitoring and controlling your qBittorrent downloads across multiple servers.",
@@ -29513,6 +29587,42 @@
     ],
     "config_path": "",
     "os": "alpine",
+    "logo_dark": ""
+  },
+  {
+    "name": "Traefik Manager",
+    "slug": "traefik-manager",
+    "desc": "Traefik Manager is a web UI for Traefik that manages routes, middlewares, services and TLS options without hand-written YAML. It also shows certificates, access logs, CrowdSec decisions and the live Traefik state, and includes an editor for the static config.",
+    "script": "tools/addon/traefik-manager.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/addon/traefik-manager.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/tools/addon/traefik-manager.sh",
+    "type": "addon",
+    "type_id": "88xtxy57q80v38v",
+    "categories": [
+      "scriptcat00021"
+    ],
+    "category_names": [
+      "Webservers & Proxies"
+    ],
+    "notes": [
+      "Run it inside an existing Debian Traefik LXC. It manages the files in Traefik's file provider directory.",
+      "The temporary first login password is shown at the end of the install, or with `journalctl -u traefik-manager | grep Password`."
+    ],
+    "warnings": [],
+    "port": 5000,
+    "website": "https://traefik-manager.xyzlab.dev/",
+    "documentation": "https://traefik-manager.xyzlab.dev/",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/traefik-manager.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc",
+      "vm"
+    ],
+    "config_path": "",
+    "os": "",
     "logo_dark": ""
   },
   {
