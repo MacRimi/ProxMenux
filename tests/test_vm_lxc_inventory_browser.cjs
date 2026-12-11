@@ -57,6 +57,8 @@ const fixtureRuleOptions = {
   ],
 }
 let removedAddressReference
+const guestObjectWrites = []
+const guestObjects = { aliases: [], ipsets: [], entries: [] }
 const removalRequests = []
 const startRequests = []
 const startTask = "UPID:fixture:0000000A:0000000B:0000000C:vzstart:302:root@pam:"
@@ -102,6 +104,26 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (url.origin === origin && url.pathname === "/api/vms/202/firewall/objects") {
+    let selected = url.searchParams.get("selected") || ""
+    if (request.method === "POST") {
+      const payload = JSON.parse(request.postData)
+      selected = payload.selected
+      assert.equal(payload.revision, `objects-${guestObjectWrites.length}`)
+      assert.equal(payload.node, "fixture")
+      assert.equal(payload.type, "qemu")
+      guestObjectWrites.push(payload)
+      const rows = { alias: guestObjects.aliases, ipset: guestObjects.ipsets, entry: guestObjects.entries }[payload.kind]
+      const key = payload.kind === "entry" ? "cidr" : "name"
+      const index = rows.findIndex(row => row[key] === payload.target)
+      if (payload.action === "create") rows.push(payload.data)
+      if (payload.action === "update") rows[index] = payload.data
+      if (payload.action === "delete") rows.splice(index, 1)
+    }
+    return reply(200, JSON.stringify({
+      vmid: 202, node: "fixture", type: "qemu", ...guestObjects, selected, revision: `objects-${guestObjectWrites.length}`,
+    }), "application/json")
+  }
   if (url.origin === origin && url.pathname === "/api/security/firewall/rules" && request.method === "POST") {
     hostFirewallWrites.push(JSON.parse(request.postData))
     return reply(200, JSON.stringify({ success: true }), "application/json")
@@ -743,6 +765,7 @@ async function verifyGuestFirewall() {
   await waitFor("innerWidth === 1440")
   console.log("Guest firewall editor: native protocol and macro selection, ports, ICMPv6, any protocol and 320 px layout")
   console.log("Guest firewall address picker: duplicate scopes, stored references and manual recovery")
+  await verifyGuestFirewallObjects()
 
   firewallEditor = false
   firewallRulesReply = 403
@@ -812,6 +835,57 @@ async function verifyGuestFirewall() {
   await waitFor(`!${firewallDialog}`)
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   console.log("Guest detail: stable dialog, header, main tabs, content and footer across VM and LXC sections")
+}
+
+async function verifyGuestFirewallObjects() {
+  const dialog = "[...document.querySelectorAll('[role=dialog]')].at(-1)"
+  const button = (label, scope = dialog) =>
+    `[...(${scope}).querySelectorAll('button')].find(el => el.textContent.trim() === ${JSON.stringify(label)})`
+  const fill = (id, value) => evaluate(`(() => {
+    const input = document.getElementById(${JSON.stringify(id)});
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, ${JSON.stringify(value)});
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  })()`)
+  const open = button("Aliases and IP sets", firewallDialog)
+  await waitFor(`Boolean(${open})`)
+  await click(open)
+  await waitFor(`Boolean(${button("Add alias")})`)
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth === 320")
+  await waitFor(`${dialog}.getAnimations().length === 0`)
+  assert.ok(await evaluate(`${dialog}.scrollWidth <= ${dialog}.clientWidth + 1`))
+  const submit = async (label, expectedLength, scope) => {
+    await click(button(label, scope))
+    await waitFor(`(${dialog}).textContent.includes("Firewall objects were updated.") && !(${dialog}).querySelector("form")`)
+    assert.equal(guestObjectWrites.length, expectedLength)
+  }
+  await click(button("Add alias"))
+  await fill("guest-firewall-object-name", "local-v6")
+  await fill("guest-firewall-object-address", "2001:db8::8")
+  await submit("Save", 1)
+  await click(button("Add IP set"))
+  await fill("guest-firewall-object-name", "lab-allowed")
+  await submit("Save", 2)
+  await click(button("lab-allowed"))
+  await waitFor(`Boolean(${button("Add entry")})`)
+  await click(button("Add entry"))
+  await fill("guest-firewall-object-address", "192.0.2.0/24")
+  await submit("Save", 3)
+  const entryRow = `[...(${dialog}).querySelectorAll('li')].find(row => row.textContent.includes('192.0.2.0/24'))`
+  await click(button("Edit", entryRow))
+  assert.equal(await evaluate("document.getElementById('guest-firewall-object-address').readOnly"), true)
+  await click(`(${dialog}).querySelector('input[type=checkbox]')`)
+  await submit("Save", 4)
+  assert.deepEqual(guestObjectWrites.at(-1).data, { cidr: "192.0.2.0/24", comment: "", nomatch: true })
+  await click(button("Remove", entryRow))
+  await waitFor(`(${dialog}).textContent.includes('Remove 192.0.2.0/24?')`)
+  await submit("Remove", 5, `(${dialog}).querySelector("form")`)
+  assert.deepEqual(guestObjects.entries, [])
+  await click(button("Close"))
+  await waitFor(`!document.querySelector('input[id^=guest-firewall-object]') && ![...document.querySelectorAll('[role=dialog] h2')].some(title => title.textContent === 'Aliases and IP sets')`)
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth === 1440")
+  console.log("Guest firewall objects: alias, IP set and entry management at 320 px")
 }
 
 async function verifyGuestFirewallSettings() {

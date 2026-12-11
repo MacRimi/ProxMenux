@@ -59,13 +59,15 @@ class GuestFirewallReadTests(unittest.TestCase):
                                     {"key": "net0", "value": "bridge=vmbr0,firewall=1"}],
                 base + "/firewall/rules": [],
                 base + "/firewall/refs": [],
+                base + "/firewall/aliases": [],
+                base + "/firewall/ipset": [],
                 base + "/firewall/log": [{"n": 1, "t": "no content"}],
             })
         source = SCRIPTS / "flask_server.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
         nodes = [item for item in tree.body if getattr(item, "name", "").startswith("_firewall_")
                  or getattr(item, "name", "") in ("_GuestFirewallError", "api_vm_firewall", "api_write_vm_firewall_rule",
-                                                  "api_vm_firewall_settings")
+                                                  "api_vm_firewall_settings", "api_vm_firewall_objects")
                  or isinstance(item, ast.Assign) and isinstance(item.targets[0], ast.Name)
                  and item.targets[0].id in ("_FIREWALL_WRITE_LOCKS", "_FIREWALL_LOG_LEVELS",
                                             "_FIREWALL_RULE_OPTIONAL", "_FIREWALL_PORT_PROTOCOLS", "_FIREWALL_ICMP_TYPES")]
@@ -137,9 +139,11 @@ class GuestFirewallReadTests(unittest.TestCase):
         if path == "/access/permissions":
             guest_path, = parse_qs(urlsplit(url).query)["path"]
             return 200, {guest_path: self.grants}
-        return 200, self.native_data(path)
+        return 200, json.loads(json.dumps(self.native_data(path)))
 
     def native_create(self, path, parameters, ticket, *, method="POST"):
+        if "/firewall/aliases" in path or "/firewall/ipset" in path:
+            return self.native_object_write(path, parameters, method)
         if method == "PUT" and path.endswith("/firewall/options"):
             self.assertEqual(parameters["digest"], self.maps[path]["digest"])
             self.maps[path].update({**parameters, "digest": "c" * 40})
@@ -183,11 +187,128 @@ class GuestFirewallReadTests(unittest.TestCase):
         ]]
         return 200
 
+    def native_object_write(self, path, parameters, method):
+        firewall, _, tail = path.partition("/firewall/")
+        kind, _, remainder = tail.partition("/")
+        base = f"{firewall}/firewall/{kind}"
+        rows = self.maps[base]
+        digest = "a" * 40
+        if kind == "aliases":
+            if method == "POST":
+                rows.append(dict(parameters, digest=digest))
+            else:
+                self.assertEqual(parameters["digest"], digest)
+                row = next(item for item in rows if item["name"].lower() == remainder.lower())
+                if method == "DELETE":
+                    rows.remove(row)
+                else:
+                    row.update(name=parameters.get("rename", remainder), cidr=parameters["cidr"],
+                               comment=parameters["comment"])
+        elif not remainder:
+            name, rename = parameters["name"], parameters.get("rename")
+            if rename:
+                self.assertEqual(parameters["digest"], digest)
+                row = next(item for item in rows if item["name"] == rename)
+                row.update(name=name, comment=parameters["comment"])
+                self.maps[f"{base}/{name}"] = self.maps.pop(f"{base}/{rename}")
+            else:
+                rows.append(dict(parameters, digest=digest))
+                self.maps[f"{base}/{name}"] = []
+        else:
+            name, _, cidr = remainder.partition("/")
+            entries = self.maps[f"{base}/{name}"]
+            if not cidr and method == "DELETE":
+                self.assertEqual(entries, [])
+                rows[:] = [row for row in rows if row["name"] != name]
+                del self.maps[f"{base}/{name}"]
+            elif method == "POST":
+                entries.insert(0, dict(parameters, nomatch=int(parameters["nomatch"]), digest=digest))
+            else:
+                self.assertEqual(parameters["digest"], digest)
+                entry = next(row for row in entries if row["cidr"] == cidr)
+                if method == "DELETE":
+                    entries.remove(entry)
+                else:
+                    entry.update(nomatch=int(parameters["nomatch"]), comment=parameters["comment"])
+        return 200
+
     def read(self, section, vmid=105, vm_type="qemu", node="test-node", token="local"):
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         response = self.client.get(f"/api/vms/{vmid}/firewall/{section}",
                                    query_string={"type": vm_type, "node": node}, headers=headers)
         return response.status_code, response.get_json()
+
+    def objects(self, vmid, vm_type, token, selected=""):
+        return self.client.get(f"/api/vms/{vmid}/firewall/objects",
+                               query_string={"node": "test-node", "type": vm_type, "selected": selected},
+                               headers={"Authorization": f"Bearer {token}"})
+
+    def object_change(self, guest, snapshot, kind, action, target="", **data):
+        vmid, vm_type, token = guest
+        return self.client.post(f"/api/vms/{vmid}/firewall/objects", headers={"Authorization": f"Bearer {token}"}, json={
+            "node": "test-node", "type": vm_type, "selected": snapshot["selected"], "revision": snapshot["revision"],
+            "kind": kind, "action": action, "target": target, "data": data,
+        })
+
+    def test_guest_objects_crud_for_qemu_and_lxc(self):
+        self.grants["VM.Config.Network"] = 0
+        for guest in ((105, "qemu", "local"), (106, "lxc", self.ticket)):
+            with self.subTest(guest=guest):
+                initial = self.objects(*guest).get_json()
+
+                def change(snapshot, kind, action, target="", **data):
+                    response = self.object_change(guest, snapshot, kind, action, target, **data)
+                    self.assertEqual(response.status_code, 200, response.get_json())
+                    return response.get_json()
+
+                result = change(initial, "alias", "create", name="lab-v6", cidr="2001:db8::3", comment="old")
+                rejected = self.object_change(guest, initial, "alias", "create", name="stale", cidr="192.0.2.1", comment="")
+                self.assertEqual(rejected.status_code, 409)
+                result = change(result, "alias", "update", "lab-v6", name="edge-v6", cidr="2001:db8::4/128", comment="")
+                self.assertEqual(result["aliases"], [{"name": "edge-v6", "cidr": "2001:db8::4", "comment": ""}])
+                result = change(result, "alias", "update", "edge-v6", name="Edge-v6", cidr="2001:db8::4", comment="")
+                self.assertEqual(result["aliases"][0]["name"], "Edge-v6")
+                result = change(result, "ipset", "create", name="allowed", comment="initial")
+                result = self.objects(*guest, selected="allowed").get_json()
+                result = change(result, "entry", "create", cidr="192.0.2.24/24", comment="network", nomatch=False)
+                result = change(result, "entry", "create", cidr="2001:db8:20::/64", comment="", nomatch=False)
+                result = change(result, "entry", "update", "192.0.2.0/24", cidr="192.0.2.0/24", comment="exception", nomatch=True)
+                self.assertIn({"cidr": "192.0.2.0/24", "comment": "exception", "nomatch": True}, result["entries"])
+                result = change(result, "ipset", "update", "allowed", name="renamed", comment="kept entries")
+                self.assertEqual(result["selected"], "renamed")
+                self.assertEqual(len(result["entries"]), 2)
+                rejected = self.object_change(guest, result, "ipset", "delete", "renamed")
+                self.assertEqual(rejected.get_json(), {"error": "firewall_ipset_not_empty"})
+                result = change(result, "entry", "delete", "192.0.2.0/24")
+                result = change(result, "entry", "delete", "2001:db8:20::/64")
+                result = change(result, "ipset", "delete", "renamed")
+                result = change(result, "alias", "delete", "Edge-v6")
+                self.assertEqual((result["aliases"], result["ipsets"], result["selected"]), ([], [], ""))
+
+    def test_objects_refuse_unsafe_removal_duplicates_and_denied_write(self):
+        self.grants["VM.Config.Network"] = 0
+        guest = (106, "lxc", self.ticket)
+        base = f"{self.start}/lxc/106/firewall"
+        digest = "a" * 40
+        self.maps[base + "/aliases"] = [{"name": "Demo", "cidr": "192.0.2.1", "digest": digest}]
+        self.maps[base + "/ipset"] = [{"name": "my-set", "digest": digest}]
+        self.maps[base + "/ipset/my-set"] = [{"cidr": "guest/demo", "digest": digest}]
+        self.maps[base + "/rules"] = [{"pos": 0, "type": "in", "action": "ACCEPT", "source": "+guest/my-set", "enable": 1}]
+        snapshot = self.objects(*guest).get_json()
+        for kind, action, target, data, expected in (
+            ("alias", "delete", "Demo", {}, "firewall_object_in_use"),
+            ("alias", "update", "Demo", {"name": "renamed", "cidr": "192.0.2.1", "comment": ""}, "firewall_object_in_use"),
+            ("ipset", "delete", "my-set", {}, "firewall_object_in_use"),
+            ("alias", "create", "", {"name": "demo", "cidr": "192.0.2.2", "comment": ""}, "firewall_object_exists"),
+        ):
+            result = self.object_change(guest, snapshot, kind, action, target, **data)
+            self.assertEqual((result.status_code, result.get_json()["error"]), (409, expected))
+        invalid = self.object_change(guest, snapshot, "ipset", "create", name="dc/unsafe", comment="")
+        self.assertEqual(invalid.status_code, 400)
+        self.grants.pop("VM.Config.Network")
+        self.assertIsNone(self.objects(*guest).get_json()["revision"])
+        self.assertEqual(self.object_change(guest, snapshot, "alias", "delete", "Demo").status_code, 403)
+        self.pve_create.assert_not_called()
 
     def settings(self, vmid, guest_type, token="local"):
         response = self.client.get(f"/api/vms/{vmid}/firewall/settings", query_string={

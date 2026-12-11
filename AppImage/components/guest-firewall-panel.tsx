@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowDownLeft, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpRight, ArrowUpToLine, Check, ChevronRight, GripVertical, Loader2, Pencil, Plus, Power, RefreshCw, Settings2, Shield, Trash2 } from "lucide-react"
 import { FIREWALL_LOG_LEVELS, FirewallRuleForm, type FirewallRuleDraft, type GuestRuleOptions } from "./firewall-rule-form"
 import { GuestFirewallSettings, type FirewallGuest } from "./guest-firewall-settings"
+import { GuestFirewallObjects } from "./guest-firewall-objects"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
@@ -468,6 +469,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
   const [saving, setSaving] = useState(false)
   const [ruleFeedback, setRuleFeedback] = useState<{ key: string; success: boolean }>()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [objectsOpen, setObjectsOpen] = useState(false)
   const [settingsFeedback, setSettingsFeedback] = useState<{ message: string; pending: boolean }>()
   const submitting = useRef(false)
   const revision = !rules.error && !rules.loading ? rules.data?.add_rule_revision : null
@@ -610,6 +612,11 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
             </Button>
           )}
           {section === "rules" && revision && !ruleForm && (
+            <Button className="gap-2" size="sm" variant="outline" disabled={saving} onClick={() => setObjectsOpen(true)}>
+              {t(`${scope}.objects.title`)}
+            </Button>
+          )}
+          {section === "rules" && revision && !ruleForm && (
             <Button className="gap-2 border-orange-500/30 text-orange-700 hover:bg-orange-500/10 dark:text-orange-400"
               size="sm" variant="outline" disabled={saving} onClick={() => {
                 setRuleFeedback(undefined)
@@ -695,6 +702,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
           <FirewallLogs logs={log.data.logs} status={!status.loading && !status.error ? status.data : undefined} />
         )}</TabsContent>
       </div>
+      {objectsOpen && <GuestFirewallObjects guest={guest} onClose={() => setObjectsOpen(false)} onChanged={rules.refresh} />}
       <Dialog open={Boolean(confirmation)} onOpenChange={open => {
         if (!open && !submitting.current) setConfirmation(undefined)
       }}>

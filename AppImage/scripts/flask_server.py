@@ -16694,10 +16694,11 @@ def _firewall_write_rule(base, parameters, ticket, method, position):
     _firewall_write_native(path, parameters, ticket, native_method)
 
 
-def _firewall_write_native(path, parameters, ticket, native_method, *, settings=False):
-    invalid = 'firewall_settings_invalid' if settings else 'firewall_rule_invalid'
-    changed = 'firewall_settings_changed' if settings else 'firewall_rules_changed'
-    uncertain = 'firewall_settings_uncertain' if settings else 'firewall_rule_uncertain'
+def _firewall_write_native(path, parameters, ticket, native_method, *, settings=False, objects=False):
+    domain = 'objects' if objects else 'settings' if settings else 'rule'
+    invalid = f'firewall_{domain}_invalid'
+    changed = f'firewall_{"rules" if domain == "rule" else domain}_changed'
+    uncertain = f'firewall_{domain}_uncertain'
     if ticket:
         status = pve_auth.write_firewall_rule(path, parameters, ticket, method=native_method)
         if status in (401, 403):
@@ -16715,6 +16716,257 @@ def _firewall_write_native(path, parameters, ticket, native_method, *, settings=
         subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
     except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
         raise _GuestFirewallError(uncertain, 502) from None
+
+
+def _firewall_object_name(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{1,63}', value)
+
+
+def _firewall_object_address(value, *, entry=False):
+    from ipaddress import ip_interface
+
+    if not isinstance(value, str) or len(value) > 128 or '%' in value:
+        raise _GuestFirewallError('firewall_objects_invalid', 400)
+    if entry and re.fullmatch(r'(?:(?:guest|dc)/)?[A-Za-z][A-Za-z0-9_-]{1,63}', value):
+        return value
+    try:
+        address = ip_interface(value)
+    except ValueError:
+        raise _GuestFirewallError('firewall_objects_invalid', 400) from None
+    if entry:
+        if address.network.prefixlen == 0:
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        if address.network.prefixlen != address.max_prefixlen:
+            return str(address.network)
+    return str(address.ip) if '/' not in value or address.network.prefixlen == address.max_prefixlen else str(address)
+
+
+def _firewall_object_rows(path, ticket, kind):
+    key = 'cidr' if kind == 'entry' else 'name'
+    data = _firewall_pve_get(path, ticket)
+    if not isinstance(data, list) or not all(isinstance(row, dict) and isinstance(row.get(key), str) for row in data):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    if kind != 'entry' and not all(_firewall_object_name(row[key])
+                                  and (kind != 'alias' or isinstance(row.get('cidr'), str)) for row in data):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return data
+
+
+def _firewall_objects_read(base, ticket, selected):
+    aliases = _firewall_object_rows(f'{base}/firewall/aliases', ticket, 'alias')
+    sets = _firewall_object_rows(f'{base}/firewall/ipset', ticket, 'ipset')
+    selected = selected if any(row['name'] == selected for row in sets) else ''
+    entries = _firewall_object_rows(f'{base}/firewall/ipset/{selected}', ticket, 'entry') if selected else []
+    return {'alias': aliases, 'ipset': sets, 'entry': entries}, selected
+
+
+def _firewall_object_row(row, kind):
+    key = 'cidr' if kind == 'entry' else 'name'
+    comment = row.get('comment')
+    result = {key: row[key], 'comment': comment if isinstance(comment, str) else ''}
+    if kind == 'alias':
+        result['cidr'] = row['cidr']
+    if kind == 'entry':
+        result['nomatch'] = _firewall_switch(row.get('nomatch', 0)) is True
+    return result
+
+
+def _firewall_objects_view(guest, native, selected, can_write):
+    return {
+        'aliases': [_firewall_object_row(row, 'alias') for row in native['alias']],
+        'ipsets': [_firewall_object_row(row, 'ipset') for row in native['ipset']],
+        'entries': [_firewall_object_row(row, 'entry') for row in native['entry']],
+        'selected': selected,
+        'revision': _firewall_rule_revision(guest, (selected, native)) if can_write else None,
+    }
+
+
+def _firewall_object_is_used(base, ticket, kind, name, sets):
+    prefix = '+' if kind == 'ipset' else ''
+    targets = {f'{prefix}{name}', f'{prefix}guest/{name}'}
+    if kind == 'alias':
+        targets = {value.lower() for value in targets}
+
+    def refers(value):
+        return isinstance(value, str) and (value.lower() if kind == 'alias' else value) in targets
+
+    rules = _firewall_rules(base, ticket)['rules']
+    if any(refers(rule.get(key)) for rule in rules for key in ('source', 'dest')):
+        return True
+    return kind == 'alias' and any(
+        refers(member['cidr']) for row in sets
+        for member in _firewall_object_rows(f'{base}/firewall/ipset/{row["name"]}', ticket, 'entry')
+    )
+
+
+def _firewall_objects_comparable(rows, kind):
+    normalized = []
+    for row in rows:
+        row = row.copy()
+        if kind != 'ipset':
+            row['cidr'] = _firewall_object_address(row['cidr'], entry=kind == 'entry')
+        normalized.append(json.dumps(row, sort_keys=True))
+    return sorted(normalized)
+
+
+def _firewall_objects_operation(base, ticket, guest, native, selected, body):
+    kind, action, target = (body.get(key) for key in ('kind', 'action', 'target'))
+    data = body.get('data')
+    invalid = _GuestFirewallError('firewall_objects_invalid', 400)
+    changed = _GuestFirewallError('firewall_objects_changed', 409)
+    if (kind not in ('alias', 'ipset', 'entry') or action not in ('create', 'update', 'delete')
+            or not isinstance(data, dict) or not isinstance(target, str)):
+        raise invalid
+    if kind == 'entry':
+        if not selected:
+            raise changed
+        if target:
+            _firewall_object_address(target, entry=True)
+    elif target and not _firewall_object_name(target):
+        raise invalid
+    key = 'cidr' if kind == 'entry' else 'name'
+    rows = native[kind]
+    current = next((row for row in rows if row[key] == target), None)
+    if action == 'create' and target:
+        raise invalid
+    if action != 'create' and current is None:
+        raise changed
+    if action == 'delete':
+        if data:
+            raise invalid
+        desired = None
+    else:
+        fields = {'comment', key} | {'alias': {'cidr'}, 'ipset': set(), 'entry': {'nomatch'}}[kind]
+        if set(data) != fields:
+            raise invalid
+        comment = data['comment']
+        if not isinstance(comment, str) or len(comment) > 240 or not all(char.isprintable() for char in comment):
+            raise invalid
+        desired = {'comment': comment.strip()}
+        if kind == 'entry':
+            if type(data['nomatch']) is not bool or (current and data['cidr'] != target):
+                raise invalid
+            desired.update(cidr=_firewall_object_address(data['cidr'], entry=True), nomatch=data['nomatch'])
+        else:
+            if not _firewall_object_name(data['name']):
+                raise invalid
+            desired['name'] = data['name']
+            if kind == 'alias':
+                desired['cidr'] = _firewall_object_address(data['cidr'])
+
+    # Native Proxmox protects individual updates with a collection digest.
+    # The outer revision also protects changes on empty lists and set deletes.
+    digest = current.get('digest') if current else None
+    if current and not (kind == 'ipset' and action == 'delete'):
+        if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{40}', digest):
+            raise changed
+    previous = _firewall_object_row(current, kind) if current else None
+    case_only = bool(kind == 'alias' and current and desired and target.lower() == desired[key].lower())
+    renamed = bool(current and desired and kind != 'entry' and target != desired[key] and not case_only)
+    if desired and (action == 'create' or renamed):
+        desired_key = desired[key].lower() if kind == 'alias' else desired[key]
+        existing_keys = {row[key].lower() if kind == 'alias' else
+                         _firewall_object_address(row[key], entry=True) if kind == 'entry' else row[key]
+                         for row in rows}
+        if desired_key in existing_keys:
+            raise _GuestFirewallError('firewall_object_exists', 409)
+    if kind != 'entry' and (action == 'delete' or renamed):
+        if _firewall_object_is_used(base, ticket, kind, target, native['ipset']):
+            raise _GuestFirewallError('firewall_object_in_use', 409)
+    contents = None
+    if kind == 'ipset' and (action == 'delete' or renamed):
+        contents = native['entry'] if selected == target else _firewall_object_rows(
+            f'{base}/firewall/ipset/{target}', ticket, 'entry')
+        if action == 'delete' and contents:
+            raise _GuestFirewallError('firewall_ipset_not_empty', 409)
+
+    path = f'{base}/firewall/' + {'alias': 'aliases', 'ipset': 'ipset', 'entry': f'ipset/{selected}'}[kind]
+    method = {'create': 'POST', 'update': 'PUT', 'delete': 'DELETE'}[action]
+    if action == 'create':
+        parameters = desired.copy()
+        if kind == 'entry' and re.match(r'[A-Za-z][A-Za-z0-9_-]+(?:/|$)', desired['cidr']):
+            _firewall_check_address_references(base, [desired['cidr']], ticket)
+    elif kind == 'ipset' and action == 'update':
+        method = 'POST'  # PVE updates an IP set comment by renaming it to itself.
+        parameters = {**desired, 'rename': target, 'digest': digest}
+    else:
+        # Native alias PUT resolves the path case-insensitively and uses its
+        # spelling as the display name for a case-only edit.
+        path += f'/{desired[key] if case_only else target}'
+        parameters = {} if kind == 'ipset' else {'digest': digest}
+        if desired:
+            parameters.update({field: value for field, value in desired.items() if field != key})
+            if renamed:
+                parameters['rename'] = desired[key]
+    if 'nomatch' in parameters:
+        parameters['nomatch'] = int(parameters['nomatch'])
+
+    if _firewall_guest(body['vmid']) != guest:
+        raise _GuestFirewallError('guest_changed', 409)
+    if previous != desired:
+        _firewall_write_native(path, parameters, ticket, method, objects=True)
+    try:
+        resulting_set = selected
+        if kind == 'ipset' and selected == target and (renamed or action == 'delete'):
+            resulting_set = desired['name'] if desired else ''
+        readback, resulting_set = _firewall_objects_read(base, ticket, resulting_set)
+        for group, original in native.items():
+            expected = [_firewall_object_row(row, group) for row in original]
+            if kind == group:
+                if previous:
+                    expected.remove(previous)
+                if desired:
+                    expected.append(desired)
+            actual = [_firewall_object_row(row, group) for row in readback[group]]
+            if _firewall_objects_comparable(expected, group) != _firewall_objects_comparable(actual, group):
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if renamed and kind == 'ipset' and selected != target:
+            members = _firewall_object_rows(f'{base}/firewall/ipset/{desired["name"]}', ticket, 'entry')
+            if members != contents:
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if kind != 'entry' and (action == 'delete' or renamed):
+            if _firewall_object_is_used(base, ticket, kind, target, readback['ipset']):
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if _firewall_guest(body['vmid']) != guest:
+            raise _GuestFirewallError('guest_changed', 409)
+        return _firewall_objects_view(guest, readback, resulting_set, True)
+    except _GuestFirewallError:
+        raise _GuestFirewallError('firewall_objects_uncertain', 502) from None
+
+
+@app.route('/api/vms/<int:vmid>/firewall/objects', methods=['GET', 'POST'])
+@require_auth
+def api_vm_firewall_objects(vmid):
+    try:
+        writing = request.method == 'POST'
+        body = request.get_json(silent=True) if writing else request.args
+        if writing and (not isinstance(body, dict)
+                        or body.keys() != {'node', 'type', 'selected', 'revision', 'kind', 'action', 'target', 'data'}):
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        selected = body.get('selected', '')
+        if selected != '' and not _firewall_object_name(selected):
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        ticket, privileges = _firewall_session(vmid, 'VM.Audit')
+        can_write = _firewall_can_add(ticket, privileges)
+        if writing and not can_write:
+            raise _GuestFirewallError('permission_denied', 403)
+        with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
+            guest = _firewall_guest(vmid)
+            node, kind, _ = guest
+            if (node, kind) != (body.get('node'), body.get('type')):
+                raise _GuestFirewallError('guest_changed', 409)
+            base = f'/nodes/{node}/{kind}/{vmid}'
+            native, selected = _firewall_objects_read(base, ticket, selected)
+            result = _firewall_objects_view(guest, native, selected, can_write)
+            if writing:
+                if body['revision'] != result['revision'] or body['selected'] != selected:
+                    raise _GuestFirewallError('firewall_objects_changed', 409)
+                result = _firewall_objects_operation(base, ticket, guest, native, selected, dict(body, vmid=vmid))
+            elif _firewall_guest(vmid) != guest:
+                raise _GuestFirewallError('guest_changed', 409)
+        return jsonify({'vmid': vmid, 'node': node, 'type': kind, **result})
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code}), error.status
 
 
 def _firewall_settings_native(base, ticket):
