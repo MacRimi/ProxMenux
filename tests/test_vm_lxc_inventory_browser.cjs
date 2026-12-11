@@ -30,7 +30,8 @@ let wizardSwitchColors
 let firewallEditor = false
 let firewallSettingsEditor = false
 let firewallSettingsEnabled = false
-let firewallAddedInterface = false
+let firewallSettingsHasInterface = false
+let pendingFirewallFlag
 let fixtureFirewallRules = [
   { pos: 0, action: "ACCEPT", type: "in", enabled: true, proto: "tcp", dport: "443", comment: "Web fixture" },
   { pos: 1, action: "web-access", type: "group", enabled: false },
@@ -226,7 +227,10 @@ async function respond({ requestId, request }) {
       firewallSettingsRequests.push(url.searchParams.get("network"))
       assert.equal(url.searchParams.get("type"), "lxc")
       assert.equal(url.searchParams.get("node"), identity.node)
-      return json({ revision: "settings-revision", interfaces: [], bridges: ["vmbr0"],
+      return json({ revision: "settings-revision", interfaces: firewallSettingsHasInterface ? [
+        { name: "net0", flag: false, pending: null },
+        { name: "net1", flag: true, pending: "change" },
+      ] : [],
         settings: { enabled: firewallSettingsEnabled, policy_in: "DROP", policy_out: "ACCEPT",
           log_level_in: "nolog", log_level_out: "nolog" } })
     }
@@ -234,8 +238,9 @@ async function respond({ requestId, request }) {
     const payload = JSON.parse(request.postData)
     firewallSettingsWrites.push(payload)
     firewallSettingsEnabled = payload.options.enabled ?? firewallSettingsEnabled
-    if (payload.network) firewallAddedInterface = true
-    return json({ saved: true, pending: payload.network ? ["net0"] : [], interface: payload.network ? "net0" : null })
+    assert.ok(!("network" in payload))
+    pendingFirewallFlag = payload.interfaces.net0
+    return json({ saved: true, pending: pendingFirewallFlag === undefined ? [] : ["net0"], interface: null })
   }
   if (request.method !== "GET") {
     rejectedWrites.push([request.method, url.pathname])
@@ -267,8 +272,12 @@ async function respond({ requestId, request }) {
     }[section]
     if (section === "status" && lxc && firewallSettingsEditor) Object.assign(data, {
       can_configure: true, guest_enabled: firewallSettingsEnabled,
-      status: firewallSettingsEnabled ? "noInterfaces" : "disabled",
-      interfaces: firewallAddedInterface ? [{name: "net0", flag: null, coverage: "absent", pending: "add", pending_flag: true}] : [],
+      status: firewallSettingsEnabled ? (firewallSettingsHasInterface ? "partial" : "noInterfaces") : "disabled",
+      interfaces: firewallSettingsHasInterface ? [
+        { name: "net0", flag: false, coverage: "disabled", pending: pendingFirewallFlag === undefined ? null : "change",
+          pending_flag: pendingFirewallFlag },
+        { name: "net1", flag: true, coverage: "configured", pending: "change", pending_flag: false },
+      ] : [],
     })
     return json(200, { vmid: guest.vmid, type: guest.type, node: guest.node, ...data })
   }
@@ -693,6 +702,7 @@ async function verifyGuestFirewallSettings() {
   await click(labelled("View details for demo-container-with-a-long-name"))
   await click(labelled("Firewall"))
   await waitFor(firewallText("No network interfaces are configured."))
+  assert.equal(await evaluate(`Boolean(${button("Add network interface")})`), false)
   assert.deepEqual(firewallSettingsRequests, [])
   await click(button("Configure firewall"))
   await waitFor(title("Configure firewall"))
@@ -700,23 +710,8 @@ async function verifyGuestFirewallSettings() {
   assert.equal(await evaluate(`${button("Save", settings)}.disabled`), true)
   await click(`${settings}.querySelector('[role=switch]')`)
   assert.deepEqual(await evaluate(switchStates), [["true", "On"]])
-  await click(button("Add network interface", settings))
-  await waitFor(title("Add network interface"))
-  await waitFor(`Boolean(${labelled("Network bridge")})`)
-  assert.deepEqual(await evaluate(switchStates), [["true", "On"], ["false", "Off"]])
-  assert.deepEqual(await evaluate(`[...${switches}].map(control => getComputedStyle(control).backgroundColor)`), wizardSwitchColors)
-  assert.ok(await evaluate(`(() => {
-    const bridge = ${labelled("Network bridge")}.getBoundingClientRect();
-    const vlan = ${settings}.querySelector('input[inputmode=numeric]').getBoundingClientRect();
-    return Math.abs(bridge.top - vlan.top) < 1 && Math.abs(bridge.height - vlan.height) < 1;
-  })()`))
-  await click(`${switches}[1]`)
-  await waitFor(`${switches}[1]?.getAttribute('aria-checked') === "true"`)
-  assert.deepEqual(await evaluate(switchStates), [["true", "On"], ["true", "On"]])
-  await click(button("Cancel", settings))
-  await waitFor(title("Configure firewall"))
-  assert.deepEqual(await evaluate(switchStates), [["true", "On"]])
-  assert.deepEqual(firewallSettingsWrites, [], "Opening and cancelling the NIC form must not save either draft")
+  assert.equal(await evaluate(`Boolean(${button("Add network interface", settings)})`), false)
+  assert.deepEqual(firewallSettingsWrites, [])
   assert.ok(await evaluate(`${button("Save", settings)}.classList.contains("border-green-500/30")`))
   await click(button("Save", settings))
   await waitFor(firewallText("Firewall settings saved."))
@@ -735,36 +730,40 @@ async function verifyGuestFirewallSettings() {
   assert.equal(await evaluate(firewallText("Default policies do not log.")), false)
   await openFirewallSection("Overview")
 
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`!${firewallDialog}`)
+  firewallSettingsHasInterface = true
+  await click(labelled("View details for demo-container-with-a-long-name"))
+  await click(labelled("Firewall"))
+  await waitFor(firewallText("net0"))
   await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
   await waitFor("innerWidth === 320")
-  await click(button("Add network interface"))
-  await waitFor(title("Add network interface"))
-  await waitFor(`Boolean(${labelled("Network bridge")})`)
+  assert.equal(await evaluate(`Boolean(${button("Add network interface")})`), false)
+  await click(button("Configure firewall"))
+  await waitFor(title("Configure firewall"))
+  await waitFor(`${switches}.length === 2`)
   await waitFor(`${settings}.getAnimations().length === 0`)
   assert.ok(await evaluate(`(() => {
     const dialog = ${settings};
     const box = dialog.getBoundingClientRect();
     return box.left >= 0 && box.right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth + 1;
   })()`))
-  assert.equal(await evaluate(`${button("Add network interface", settings)}.disabled`), true)
-  assert.ok(await evaluate(`${button("Add network interface", settings)}.classList.contains("bg-muted")`))
-  await evaluate(`(${labelled("Network bridge")}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
-  const bridgeOption = "[...document.querySelectorAll('[role=option]')].find(el=>el.textContent==='vmbr0')"
-  await waitFor(`Boolean(${bridgeOption})`)
-  await click(bridgeOption)
-  await waitFor(`!${button("Add network interface", settings)}.disabled`)
-  assert.ok(await evaluate(`${button("Add network interface", settings)}.classList.contains("bg-orange-600")`))
-  await click(button("Add network interface", settings))
+  assert.equal(await evaluate(`Boolean(${button("Add network interface", settings)})`), false)
+  assert.deepEqual(await evaluate(switchStates), [["true", "On"], ["false", "Off"]])
+  assert.deepEqual(await evaluate(`[...${switches}].map(control => getComputedStyle(control).backgroundColor)`), wizardSwitchColors)
+  assert.ok(await evaluate(`${settings}.textContent.includes("Pending change")`))
+  await click(`${switches}[1]`)
+  await waitFor(`${switches}[1]?.getAttribute("aria-checked") === "true"`)
+  await click(button("Save", settings))
   await waitFor(firewallText("Changes to net0 are pending."))
-  await waitFor(firewallText("Pending addition · firewall On"))
-  assert.deepEqual(firewallSettingsWrites[1], { node: "fixture", type: "lxc", revision: "settings-revision", options: {},
-    network: { bridge: "vmbr0", vlan: null, firewall: true, mode: "dhcp", ip: "", gateway: "" } })
-  assert.deepEqual(firewallSettingsRequests, [null, "1", "1"])
+  assert.deepEqual(firewallSettingsWrites[1], { node: "fixture", type: "lxc", revision: "settings-revision",
+    options: {}, interfaces: { net0: true } })
+  assert.deepEqual(firewallSettingsRequests, [null, null])
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   firewallSettingsEditor = false
-  console.log("Guest firewall settings: transient save confirmation, direct NIC form, draft preserved on cancel, visible switch states, DHCP and pending NIC")
+  console.log("Guest firewall settings: no interface creation controls, existing switch, pending interface and save feedback")
 }
 
 async function verifyPlainLxcWizard() {

@@ -46,8 +46,6 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.profile = "admin"
         self.start = "/nodes/test-node"
         self.maps = {"/cluster/firewall/options": {"enable": 1},
-                     self.start + "/network": [{"type": "bridge", "iface": "vmbr0"},
-                                              {"type": "eth", "iface": "eth0"}],
                      self.start + "/firewall/options": {"enable": 0},
                      self.start + "/services/pve-firewall/state": {
                          "service": "pve-firewall", "state": "running", "active-state": "active"}}
@@ -100,12 +98,12 @@ class GuestFirewallReadTests(unittest.TestCase):
     def run_pvesh(self, command, **kwargs):
         if command[0] == "perl":
             node, guest_type, vmid, mode = command[-4:]
+            self.assertEqual(mode, "settings")
             base = f"/nodes/{node}/{guest_type}/{vmid}"
             return SimpleNamespace(stdout=json.dumps({
                 "options": self.native_data(base + "/firewall/options"),
                 "config": self.native_data(base + "/config"),
                 "pending": self.native_data(base + "/pending"),
-                "bridges": self.native_data(f"/nodes/{node}/network") if mode == "settings-network" else [],
             }))
         if command[0] == sys.executable:
             self.assertEqual(command[1:3], ["-I", "-B"])
@@ -188,9 +186,9 @@ class GuestFirewallReadTests(unittest.TestCase):
                                    query_string={"type": vm_type, "node": node}, headers=headers)
         return response.status_code, response.get_json()
 
-    def settings(self, vmid, guest_type, token="local", *, network=False):
+    def settings(self, vmid, guest_type, token="local"):
         response = self.client.get(f"/api/vms/{vmid}/firewall/settings", query_string={
-            "node": "test-node", "type": guest_type, **({"network": "1"} if network else {}),
+            "node": "test-node", "type": guest_type,
         }, headers={"Authorization": f"Bearer {token}"})
         self.assertEqual(response.status_code, 200)
         return response.get_json()
@@ -225,36 +223,57 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.assertEqual(repeated.status_code, 409)
         self.assertEqual(self.pve_create.call_count, 2)
 
-    def test_attach_lxc_static_and_qemu_pending_with_explicit_bridge_and_digest(self):
+    def test_settings_reject_legacy_interface_creation_without_writing(self):
+        self.grants["VM.Config.Network"] = 0
         for vmid, kind in ((106, "lxc"), (105, "qemu")):
             base = self.start + f"/{kind}/{vmid}"
-            self.maps[base + "/firewall/options"].pop("enable")
-            self.maps[base + "/pending"] = [{"key": "net1", "pending": "name=eth0,bridge=vmbr0,firewall=0"}]
-            snapshot = self.settings(vmid, kind, network=True)
-            self.assertEqual(snapshot["bridges"], ["vmbr0"])
+            self.maps[base + "/firewall/options"]["enable"] = 0
+            snapshot = self.settings(vmid, kind)
+            self.assertEqual(snapshot["bridges"], [])
+            original = json.dumps(self.maps)
             detail = {"bridge": "vmbr0", "vlan": 42, "firewall": True}
             detail.update({"mode": "static", "ip": "192.0.2.2/24", "gateway": "192.0.2.1"} if kind == "lxc"
                           else {"model": "virtio"})
-            response = self.save_settings(snapshot, options={"enabled": True}, network=detail)
+            for token in ("local", self.ticket):
+                with self.subTest(vmid=vmid, use_ticket=token == self.ticket):
+                    self.process.reset_mock()
+                    response = self.client.get(f"/api/vms/{vmid}/firewall/settings", query_string={
+                        "node": "test-node", "type": kind, "network": "1",
+                    }, headers={"Authorization": f"Bearer {token}"})
+                    self.assertEqual(response.status_code, 400)
+                    for changes in ({"network": detail}, {"network": detail, "interfaces": {"net0": False}},
+                                    {"interfaces": {"net2": True}}):
+                        response = self.save_settings(snapshot, token, options={"enabled": True}, **changes)
+                        self.assertEqual(response.status_code, 400)
+                        self.assertEqual(response.get_json(), {"applied": [], "error": "firewall_settings_invalid"})
+                    # The bogus existing-interface request can read settings, but cannot write.
+                    self.assertFalse(any(call.args[0][:2] == ["pvesh", "set"] for call in self.process.call_args_list))
+                    self.pve_create.assert_not_called()
+                    self.assertEqual(json.dumps(self.maps), original)
+
+    def test_settings_change_only_existing_lxc_firewall_flag(self):
+        path = self.start + "/lxc/106/pending"
+        original = "name=eth0,bridge=vmbr0,firewall=1,ip=dhcp,tag=42"
+        self.maps[path] = [{"key": "net0", "value": original}]
+        view = self.settings(106, "lxc")
+        for flag, expected in ((False, 0), (True, 1)):
+            response = self.save_settings(view, options={}, interfaces={"net0": flag})
             self.assertEqual(response.status_code, 200)
-            result = response.get_json()
-            self.assertEqual((result["applied"], result["pending"], result["interface"]),
-                             (["settings", "interfaces"], ["net0"], "net0"))
-            definition = self.maps[base + "/pending"][1]["pending"]
-            self.assertIn("tag=42", definition)
-            self.assertIn("name=eth1" if kind == "lxc" else "virtio=AA:BB", definition)
-            if kind == "lxc":
-                self.assertIn("ip=192.0.2.2/24", definition)
-                self.assertIn("gw=192.0.2.1", definition)
+            self.assertEqual(response.get_json()["applied"], ["interfaces"])
+            self.assertEqual(response.get_json()["interface"], None)
+            self.assertEqual(self.maps[path], [{
+                "key": "net0", "value": f"name=eth0,bridge=vmbr0,ip=dhcp,tag=42,firewall={expected}",
+            }])
+            view = self.settings(106, "lxc")
 
     def test_settings_refuse_unapproved_targets_and_partial_write_is_reported(self):
-        view = self.settings(106, "lxc", network=True)
+        view = self.settings(106, "lxc")
         self.assertEqual(self.save_settings(view, None, options={}, interfaces={}).status_code, 401)
         self.assertEqual(self.save_settings(view, self.ticket, options={}, interfaces={}).status_code, 403)
         self.grants["VM.Config.Network"] = 0
         base = self.start + "/lxc/106"
         self.maps[base + "/pending"][0]["pending"] = "name=eth0,bridge=vmbr0,firewall=0"
-        view = self.settings(106, "lxc", self.ticket, network=True)
+        view = self.settings(106, "lxc", self.ticket)
         self.assertEqual(self.save_settings(view, self.ticket, options={}, interfaces={"net1": False}).status_code, 400)
         self.assertEqual(self.save_settings(view, self.ticket, options={}, network={
             "bridge": "eth0", "vlan": None, "firewall": True, "mode": "dhcp", "ip": "", "gateway": "",

@@ -6,7 +6,7 @@ use PVE::INotify;
 use PVE::RPCEnvironment;
 
 my ($node, $guest_type, $vmid, $mode) = @ARGV;
-exit 2 unless (@ARGV == 3 || (@ARGV == 4 && $mode =~ /\Asettings(?:-network)?\z/))
+exit 2 unless (@ARGV == 3 || (@ARGV == 4 && $mode eq 'settings'))
     && $node =~ /\A[A-Za-z0-9][A-Za-z0-9.-]*\z/
     && $node eq PVE::INotify::nodename()
     && $guest_type =~ /\A(?:qemu|lxc)\z/
@@ -33,10 +33,8 @@ my $guest = read_api("$guest_path/firewall/options", 'HASH') // exit 2;
 if (defined($mode)) {
     my $config = read_api("$guest_path/config", 'HASH') // exit 2;
     my $pending = read_api("$guest_path/pending", 'ARRAY') // exit 2;
-    my $bridges = $mode eq 'settings-network'
-        ? read_api("$node_path/network", 'ARRAY', { type => 'any_bridge' }) : [];
     print STDOUT encode_json({ options => $guest, config => { digest => $config->{digest} },
-                               pending => $pending, bridges => $bridges });
+                               pending => $pending });
     exit 0;
 }
 my $host = read_api("$node_path/firewall/options", 'HASH');

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowDownLeft, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpRight, ArrowUpToLine, Check, ChevronRight, GripVertical, Loader2, Pencil, Plus, Power, RefreshCw, Settings2, Shield, Trash2 } from "lucide-react"
 import { FIREWALL_LOG_LEVELS, FirewallRuleForm, type FirewallRuleDraft } from "./firewall-rule-form"
-import { GuestFirewallSettings, type FirewallGuest, type FirewallSettingsMode } from "./guest-firewall-settings"
+import { GuestFirewallSettings, type FirewallGuest } from "./guest-firewall-settings"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
@@ -135,9 +135,8 @@ function firewallBlocker(data: Status) {
   if (data.status === "disabled") return "noProtectedInterfaces"
 }
 
-function FirewallStatus({ data, onAddInterface, onClusterFirewall }: {
+function FirewallStatus({ data, onClusterFirewall }: {
   data: Status
-  onAddInterface?: () => void
   onClusterFirewall?: () => void
 }) {
   const t = useT()
@@ -174,12 +173,7 @@ function FirewallStatus({ data, onAddInterface, onClusterFirewall }: {
         </div>
       </dl>
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">{t(`${scope}.interfaces`)}</h3>
-          {onAddInterface && <Button variant="outline" size="sm" className="gap-1.5" onClick={onAddInterface}>
-            <Plus className="size-3.5" />{t(`${scope}.addInterface`)}
-          </Button>}
-        </div>
+        <h3 className="text-sm font-semibold">{t(`${scope}.interfaces`)}</h3>
         {data.interfaces === null || data.interfaces.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t(`${scope}.${data.interfaces === null ? "interfacesUnknown" : "interfacesEmpty"}`)}
@@ -471,7 +465,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
   const [confirmation, setConfirmation] = useState<RuleConfirmation>()
   const [saving, setSaving] = useState(false)
   const [ruleFeedback, setRuleFeedback] = useState<{ key: string; success: boolean }>()
-  const [settingsMode, setSettingsMode] = useState<FirewallSettingsMode>()
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsFeedback, setSettingsFeedback] = useState<{ message: string; pending: boolean }>()
   const submitting = useRef(false)
   const revision = !rules.error && !rules.loading ? rules.data?.add_rule_revision : null
@@ -491,9 +485,9 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
     return () => window.clearTimeout(timeout)
   }, [settingsFeedback])
 
-  const openSettings = (mode: FirewallSettingsMode) => {
+  const openSettings = () => {
     setSettingsFeedback(undefined)
-    setSettingsMode(mode)
+    setSettingsOpen(true)
   }
 
   const writeRule = async (
@@ -598,7 +592,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
         <div className="flex flex-wrap justify-end gap-2">
           {section === "status" && canConfigure && (
             <Button className="gap-2 border-orange-500/30 text-orange-700 hover:bg-orange-500/10 dark:text-orange-400"
-              size="sm" variant="outline" onClick={() => openSettings("settings")}>
+              size="sm" variant="outline" onClick={openSettings}>
               <Settings2 className="size-3.5" />{t(`${scope}.configure`)}
             </Button>
           )}
@@ -636,9 +630,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
           {settingsFeedback && <p className="flex items-center gap-2 rounded-md border p-2 text-sm" role="status">
             <Check className="size-4 text-green-600 dark:text-green-400" aria-hidden />{settingsFeedback.message}
           </p>}
-          {status.data && <FirewallStatus data={status.data}
-            onClusterFirewall={onClusterFirewall}
-            onAddInterface={canConfigure ? () => openSettings("network") : undefined} />}
+          {status.data && <FirewallStatus data={status.data} onClusterFirewall={onClusterFirewall} />}
         </TabsContent>
         <TabsContent className="mt-0 space-y-3" value="rules">
           {status.data && !status.loading && !status.error && firewallBlocker(status.data) && (
@@ -732,16 +724,16 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
           </DialogFooter>
         </DialogContent>}
       </Dialog>
-      {settingsMode && <GuestFirewallSettings guest={guest} mode={settingsMode}
+      {settingsOpen && <GuestFirewallSettings guest={guest}
         missingPrerequisite={status.data?.cluster_enabled !== true || status.data?.service !== "running"}
-        onClose={() => setSettingsMode(undefined)}
+        onClose={() => setSettingsOpen(false)}
         onSaved={result => {
-          setSettingsMode(undefined)
+          setSettingsOpen(false)
           const pending = result.pending.length > 0
           setSettingsFeedback({
             pending,
-            message: t(`${scope}.${pending ? "settingsPending" : result.interface ? "interfaceAdded" : "settingsSaved"}`,
-              { interfaces: result.pending.join(", "), interface: result.interface ?? "" }),
+            message: t(`${scope}.${pending ? "settingsPending" : "settingsSaved"}`,
+              { interfaces: result.pending.join(", ") }),
           })
           status.refresh()
         }}

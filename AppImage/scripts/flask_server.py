@@ -16568,25 +16568,23 @@ def _firewall_write_native(path, parameters, ticket, native_method, *, settings=
         raise _GuestFirewallError(uncertain, 502) from None
 
 
-def _firewall_settings_native(base, ticket, include_bridges):
+def _firewall_settings_native(base, ticket):
     node, vm_type, vmid = base.split('/')[2:]
     if not ticket:
         helper = os.path.join(os.path.dirname(__file__), 'guest_firewall_overview.pl')
-        mode = 'settings-network' if include_bridges else 'settings'
         try:
-            result = subprocess.run(['perl', helper, node, vm_type, vmid, mode],
+            result = subprocess.run(['perl', helper, node, vm_type, vmid, 'settings'],
                                     capture_output=True, text=True, timeout=4, check=True)
             data = json.loads(result.stdout)
-            if isinstance(data, dict) and data.keys() == {'options', 'config', 'pending', 'bridges'}:
-                return data['options'], data['config'], data['pending'], _firewall_bridge_names(data['bridges'])
+            if isinstance(data, dict) and data.keys() == {'options', 'config', 'pending'}:
+                return data['options'], data['config'], data['pending']
         except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError, ValueError):
             pass
 
     options = _firewall_pve_get(f'{base}/firewall/options', ticket)
     config = _firewall_pve_get(f'{base}/config', ticket)
     pending = _firewall_pve_get(f'{base}/pending', ticket)
-    bridges = _firewall_bridges(node, ticket) if include_bridges else []
-    return options, config, pending, bridges
+    return options, config, pending
 
 
 def _firewall_settings_snapshot(guest, options, config, pending):
@@ -16607,65 +16605,6 @@ def _firewall_settings_snapshot(guest, options, config, pending):
     return values, interfaces, revision, options['digest'], config['digest'], nets
 
 
-def _firewall_bridges(node, ticket):
-    # Ask Proxmox to filter bridges (and SDN according to the caller's grants).
-    try:
-        rows = _firewall_pve_get(f'/nodes/{node}/network', ticket, type='any_bridge')
-    except _GuestFirewallError as error:
-        if error.status == 401:
-            raise
-        return []
-    return _firewall_bridge_names(rows)
-
-
-def _firewall_bridge_names(rows):
-    if not isinstance(rows, list):
-        return []
-    return sorted({row['iface'] for row in rows if isinstance(row, dict)
-                   and row.get('type') in ('bridge', 'OVSBridge', 'vnet')
-                   and isinstance(row.get('iface'), str)
-                   and re.fullmatch(r'[A-Za-z][A-Za-z0-9_.-]{0,14}', row['iface'])})
-
-
-def _firewall_new_interface(details, vm_type, nets, bridges):
-    from ipaddress import IPv4Address, IPv4Interface
-
-    invalid = _GuestFirewallError('firewall_settings_invalid', 400)
-    required = {'bridge', 'vlan', 'firewall'} | ({'mode', 'ip', 'gateway'} if vm_type == 'lxc' else {'model'})
-    if not isinstance(details, dict) or set(details) != required or details['bridge'] not in bridges:
-        raise invalid
-    vlan = details['vlan']
-    if type(details['firewall']) is not bool or (vlan is not None and (type(vlan) is not int or not 1 <= vlan <= 4094)):
-        raise invalid
-    name = next((f'net{i}' for i in range(32) if f'net{i}' not in nets), None)
-    if name is None:
-        raise _GuestFirewallError('firewall_no_interface_slot', 409)
-    fields = [f"bridge={details['bridge']}", f"firewall={int(details['firewall'])}"]
-    if vlan is not None:
-        fields.append(f'tag={vlan}')
-    if vm_type == 'qemu':
-        if details['model'] not in ('virtio', 'e1000', 'e1000e', 'rtl8139', 'vmxnet3'):
-            raise invalid
-        return name, ','.join([details['model'], *fields])
-
-    used = {item[5:] for row in nets.values() for key in ('value', 'pending')
-            if isinstance(row.get(key), str) for item in row[key].split(',') if item.startswith('name=')}
-    interface = next(f'eth{i}' for i in range(len(used) + 1) if f'eth{i}' not in used)
-    mode, address, gateway = (details[key] for key in ('mode', 'ip', 'gateway'))
-    if mode == 'dhcp' and address == gateway == '':
-        fields.append('ip=dhcp')
-    elif mode == 'static' and isinstance(address, str) and '/' in address and isinstance(gateway, str):
-        try:
-            fields.append(f'ip={IPv4Interface(address)}')
-            if gateway:
-                fields.append(f'gw={IPv4Address(gateway)}')
-        except ValueError:
-            raise invalid from None
-    else:
-        raise invalid
-    return name, ','.join([f'name={interface}', *fields])
-
-
 @app.route('/api/vms/<int:vmid>/firewall/settings', methods=['GET', 'PUT'])
 @require_auth
 def api_vm_firewall_settings(vmid):
@@ -16676,8 +16615,9 @@ def api_vm_firewall_settings(vmid):
             raise _GuestFirewallError('permission_denied', 403)
         updating = request.method == 'PUT'
         body = request.get_json(silent=True) if updating else request.args
-        if updating and (not isinstance(body, dict) or set(body) not in (
-                {'node', 'type', 'revision', 'options', 'interfaces'}, {'node', 'type', 'revision', 'options', 'network'})):
+        if updating and (not isinstance(body, dict) or set(body) != {'node', 'type', 'revision', 'options', 'interfaces'}):
+            raise _GuestFirewallError('firewall_settings_invalid', 400)
+        if not updating and 'network' in body:
             raise _GuestFirewallError('firewall_settings_invalid', 400)
         with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
             guest = _firewall_guest(vmid)
@@ -16685,15 +16625,15 @@ def api_vm_firewall_settings(vmid):
             if (node, vm_type) != (body.get('node'), body.get('type')):
                 raise _GuestFirewallError('guest_changed', 409)
             base = f'/nodes/{node}/{vm_type}/{vmid}'
-            include_bridges = 'network' in body if updating else body.get('network') == '1'
-            native_options, config, pending, bridges = _firewall_settings_native(base, ticket, include_bridges)
+            native_options, config, pending = _firewall_settings_native(base, ticket)
             values, interfaces, revision, options_digest, config_digest, nets = _firewall_settings_snapshot(
                 guest, native_options, config, pending)
             identity = {'vmid': vmid, 'node': node, 'type': vm_type}
             if not updating:
                 if _firewall_guest(vmid) != guest:
                     raise _GuestFirewallError('guest_changed', 409)
-                return jsonify({**identity, 'settings': values, 'interfaces': interfaces, 'revision': revision, 'bridges': bridges})
+                # An older Monitor tab reads this field even in the normal settings dialog.
+                return jsonify({**identity, 'settings': values, 'interfaces': interfaces, 'revision': revision, 'bridges': []})
             if body['revision'] != revision:
                 raise _GuestFirewallError('firewall_settings_changed', 409)
 
@@ -16707,21 +16647,14 @@ def api_vm_firewall_settings(vmid):
                     for key, value in options.items()):
                 raise invalid
             network = {}
-            new_name = None
-            if 'network' in body:
-                if options and options != {'enabled': True}:
-                    raise invalid
-                new_name, definition = _firewall_new_interface(body['network'], vm_type, nets, bridges)
-                network[new_name] = definition
-            else:
-                flags = body['interfaces']
-                available = {row['name']: row['flag'] for row in interfaces if not row['pending'] and row['flag'] is not None}
-                if not isinstance(flags, dict) or any(key not in available or type(flag) is not bool for key, flag in flags.items()):
-                    raise invalid
-                for key, flag in flags.items():
-                    if flag != available[key]:
-                        fields = [item for item in nets[key]['value'].split(',') if not item.startswith('firewall=')]
-                        network[key] = ','.join([*fields, f'firewall={int(flag)}'])
+            flags = body['interfaces']
+            available = {row['name']: row['flag'] for row in interfaces if not row['pending'] and row['flag'] is not None}
+            if not isinstance(flags, dict) or any(key not in available or type(flag) is not bool for key, flag in flags.items()):
+                raise invalid
+            for key, flag in flags.items():
+                if flag != available[key]:
+                    fields = [item for item in nets[key]['value'].split(',') if not item.startswith('firewall=')]
+                    network[key] = ','.join([*fields, f'firewall={int(flag)}'])
 
             changed = {key: value for key, value in options.items() if values[key] != value}
             option_params = {('enable' if key == 'enabled' else key): int(value) if type(value) is bool else value
@@ -16733,9 +16666,8 @@ def api_vm_firewall_settings(vmid):
                 writes.append(('settings', f'{base}/firewall/options', {**option_params, 'digest': options_digest}))
             if network:
                 writes.append(('interfaces', f'{base}/config', {**network, 'digest': config_digest}))
-            # Disable before changing NIC flags. When enabling an existing
-            # setup, prepare its NICs first. For a new NIC enable before attach.
-            if 'network' not in body and changed.get('enabled') is not False:
+            # Disable before changing NIC flags. When enabling, prepare the NICs first.
+            if changed.get('enabled') is not False:
                 writes.reverse()
             for part, path, parameters in writes:
                 if _firewall_guest(vmid)[:2] != guest[:2]:
@@ -16758,7 +16690,7 @@ def api_vm_firewall_settings(vmid):
                         raise _GuestFirewallError('firewall_settings_uncertain', 502)
             if _firewall_guest(vmid)[:2] != guest[:2]:
                 raise _GuestFirewallError('guest_changed', 409)
-            return jsonify({**identity, 'saved': True, 'applied': applied, 'interface': new_name,
+            return jsonify({**identity, 'saved': True, 'applied': applied, 'interface': None,
                             'pending': [row['name'] for row in (rows if network else [])
                                         if row['name'] in network and row['pending']]})
     except _GuestFirewallError as error:
@@ -16774,7 +16706,7 @@ def _firewall_interface_matches(definition, actual):
         if field == 'firewall=0' and _firewall_nic_flag(actual) is False:
             continue
         if '=' not in field and any(item.startswith(f'{field}=') for item in observed):
-            # PVE generates a MAC address for a new VM NIC.
+            # PVE can include the generated MAC in a model returned on readback.
             continue
         return False
     return True
