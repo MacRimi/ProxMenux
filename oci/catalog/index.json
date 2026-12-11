@@ -3728,6 +3728,7 @@
       "replaces_discovered_ids": [],
       "curated_path": "catalog/curated/documenso.json",
       "template_id": "image-documenso",
+      "icon_dark": "invert",
       "template": "apps/documenso.json",
       "template_status": "generated-unvalidated",
       "automatic_install_candidate": true,
@@ -11909,6 +11910,7 @@
       "replaces_discovered_ids": [],
       "curated_path": "catalog/curated/netbootxyz.json",
       "template_id": "image-netbootxyz",
+      "icon_dark": "invert",
       "template": "apps/netbootxyz.json",
       "template_status": "generated-unvalidated",
       "hidden": false,
@@ -12163,6 +12165,7 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-nextdash",
+      "icon_dark": "invert",
       "added": "2026-12-01"
     },
     {
@@ -12346,7 +12349,7 @@
       "repository": "https://github.com/DnzzL/notara",
       "description": "Self-hosted collaborative notes and knowledge base with pages, inline databases, and SQLite storage.",
       "website": "https://github.com/DnzzL/notara",
-      "icon": "https://raw.githubusercontent.com/DnzzL/notara/main/packages/app/public/icon-512.svg",
+      "icon": "https://raw.githubusercontent.com/DnzzL/notara/09a4b0eafa31d7ee520c6799030818fac54a612e/apps/web/public/icon-512.svg",
       "architectures": [
         "amd64",
         "arm64"
