@@ -6,8 +6,15 @@ history of a disk records which bridge each observation came through, so
 after the disk is moved to another enclosure the old ones can be told apart.
 """
 import os
+import re
 
 SYS = '/sys'
+# The USB bridges smartctl names in its device type ("[USB NVMe JMicron]"),
+# with their USB vendor id.
+_SMARTCTL_BRIDGES = {
+    'jmicron': ('152d', 'JMicron'), 'realtek': ('0bda', 'Realtek'), 'asmedia': ('174c', 'ASMedia'),
+    'cypress': ('04b4', 'Cypress'), 'sunplus': ('04fc', 'Sunplus'), 'prolific': ('067b', 'Prolific'),
+}
 
 
 def _read(path):
@@ -39,3 +46,11 @@ def usb_bridge(device_name, sys_root=None):
             return {'id': f'usb:{vendor}:{product}'.lower(), 'name': label or f'USB {vendor}:{product}'}
         current = os.path.dirname(current)
     return None
+
+
+def bridge_in_message(message):
+    """(vendor id, name) of the USB bridge a smartctl or smartd message names,
+    such as '[USB NVMe JMicron]', or None. Observations recorded before the
+    bridge was kept with them still tell it this way."""
+    match = re.search(r'\[USB(?: NVMe)? ([A-Za-z]+)\]', message or '')
+    return _SMARTCTL_BRIDGES.get(match.group(1).lower()) if match else None

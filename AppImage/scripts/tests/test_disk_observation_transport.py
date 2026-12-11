@@ -90,6 +90,37 @@ class History(unittest.TestCase):
         usb_disk(self.sys.name, 'sdb', '0bda', '9210', 'Realtek RTL9210')
         self.assertEqual(self.store.count_disk_observations('sdb', 'NVME-1'), 1)
 
+    def test_an_older_observation_that_names_another_bridge_is_of_that_connection(self):
+        conn = self.store._get_conn()
+        self.store.register_disk('sda', 'S64DNU0WA29225Y')
+        disk_id = conn.execute("SELECT id FROM disk_registry WHERE serial = 'S64DNU0WA29225Y'").fetchone()[0]
+        for signature, message in (
+                ('smart_journal_sda', '/dev/sda: /dev/sda [USB NVMe JMicron], Self-Test Log error count increased from 0 to 1'),
+                ('io_sda', '/dev/sda: 13 I/O event(s) in 5 min (SMART: PASSED) [SAT]')):
+            conn.execute("INSERT INTO disk_observations (disk_registry_id, error_type, error_signature, "
+                         "first_occurrence, last_occurrence, raw_message) VALUES (?, 'smart_error', ?, 'x', 'x', ?)",
+                         (disk_id, signature, message))
+        conn.commit()
+        conn.close()
+        # Now in a Realtek enclosure: the JMicron one is of the earlier
+        # connection, the one that names no bridge still counts.
+        usb_disk(self.sys.name, 'sda', '0bda', '9210', 'Realtek RTL9210')
+        observations = {o['error_signature']: o for o in self.store.get_disk_observations('sda', 'S64DNU0WA29225Y')}
+        self.assertTrue(observations['smart_journal_sda']['previous_connection'])
+        self.assertEqual(observations['smart_journal_sda']['transport_name'], 'JMicron')
+        self.assertFalse(observations['io_sda']['previous_connection'])
+        self.assertEqual(self.store.count_disk_observations('sda', 'S64DNU0WA29225Y'), 1)
+        # Back in a JMicron enclosure, both count again.
+        usb_disk(self.sys.name, 'sda', '152d', '0583', 'JMicron JMS583')
+        self.assertEqual(self.store.count_disk_observations('sda', 'S64DNU0WA29225Y'), 2)
+
+    def test_the_bridge_named_in_a_smartd_message(self):
+        self.assertEqual(disk_transport.bridge_in_message('/dev/sdb [USB NVMe JMicron], error'), ('152d', 'JMicron'))
+        self.assertEqual(disk_transport.bridge_in_message('Device: /dev/sdc [USB JMicron], failed'), ('152d', 'JMicron'))
+        self.assertEqual(disk_transport.bridge_in_message('/dev/sda [USB NVMe Realtek]'), ('0bda', 'Realtek'))
+        self.assertIsNone(disk_transport.bridge_in_message('/dev/sda [SAT], no ATA CHECK POWER STATUS support'))
+        self.assertIsNone(disk_transport.bridge_in_message(''))
+
 
 if __name__ == '__main__':
     unittest.main()
