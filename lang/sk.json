@@ -7508,6 +7508,7 @@
   "Run a full security audit": "Spustiť úplnú bezpečnostnú kontrolu",
   "Run a job now": "Spustiť úlohu teraz",
   "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and asks for the address Pocket ID will be opened at.": "Spustite odľahčeného poskytovateľa identity, ktorý na prihlasovanie používa prístupové kľúče (passkeys) a môže poskytovať OpenID Connect iným aplikáciám. ProxMenux vytvorí šifrovací kľúč a opýta sa na adresu, na ktorej sa bude Pocket ID otvárať.",
+  "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and sets the application URL to this container address.": "Spustite ľahkého poskytovateľa identity, ktorý používa prístupové kľúče na prihlásenie a môže poskytnúť OpenID Connect iným aplikáciám. ProxMenux vytvorí šifrovací kľúč a nastaví adresu URL aplikácie na túto adresu kontajnera.",
   "Run a macOS virtual machine with KVM acceleration inside a native OCI LXC.": "Spustí virtuálny stroj macOS s akceleráciou KVM v natívnom OCI LXC.",
   "Run a self-hosted audio streaming server.": "Prevádzkujte vlastný server na streamovanie zvuku.",
   "Run a single ClickHouse server with a generated password, access management enabled and persistent database files.": "Spustite samostatný ClickHouse server s vygenerovaným heslom, povolenou správou prístupu a trvalými databázovými súbormi.",
