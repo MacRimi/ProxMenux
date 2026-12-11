@@ -2211,8 +2211,14 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
                  or installer_profile["selkies"].get("gpu_prompt") == "every-mode")
         if asked and len(usable) < len(profiles) and len(usable) == 1:
             # Nothing but the CPU is left: say why there is nothing to choose.
-            ui.message(translate("No usable GPU was found on this host. The application will be installed "
-                                 "without hardware acceleration."))
+            # A recipe whose image cannot use the AMD or Intel GPU the host
+            # has says so, and what to install for it instead.
+            unsupported = (hardware.get("unsupported_gpu") or {}).get("warning")
+            if unsupported and (found.get("amd") or found.get("intel")):
+                ui.message(translate(unsupported))
+            else:
+                ui.message(translate("No usable GPU was found on this host. The application will be installed "
+                                     "without hardware acceleration."))
             asked = False
         while True:
             selected_hardware_profile = (
