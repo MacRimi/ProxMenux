@@ -44,7 +44,7 @@ class StaticPublicURLLifecycle(unittest.TestCase):
         with patch('proxmenux_oci.installer.ask_storage', return_value='local-zfs'), \
              patch('proxmenux_oci.installer.ask_bridge', return_value='vmbr909'), \
              patch('proxmenux_oci.host.timezone', return_value='UTC'), \
-             patch('proxmenux_oci.network.ask_addresses', side_effect=lambda ui, bridge, labels:
+             patch('proxmenux_oci.network.ask_addresses', side_effect=lambda ui, bridge, labels, **_:
                    ({name: ('172.30.249.91/24' if name == 'secondary' else '172.30.249.90/24')
                      for name in labels}, None)):
             deployment = build_stack(template, DefaultsUI(), DEFAULT_MODE)

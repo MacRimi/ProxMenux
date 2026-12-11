@@ -146,6 +146,21 @@
     "heading": "Relacionado",
     "items": [
       {
+        "href": "/docs/create-vm/lxc",
+        "label": "Crear LXC a partir de una plantilla",
+        "tail": " — crea un contenedor LXC no privilegiado a partir de una plantilla oficial de Proxmox."
+      },
+      {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM desde imagen cloud",
+        "tail": " — máquinas virtuales y plantillas a partir de la imagen cloud oficial de una distribución Linux, configuradas por cloud-init."
+      },
+      {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM desde plantilla",
+        "tail": " — máquinas virtuales clonadas de una plantilla Linux o Windows con unidad Cloud-Init, y plantillas de Windows preparadas con Cloudbase-Init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Administrador de discos",
         "tail": " — adjunta discos físicos existentes o importa imágenes de disco en VMs."

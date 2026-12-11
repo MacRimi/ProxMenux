@@ -66,6 +66,33 @@ class ContainerDeviceGidTests(unittest.TestCase):
         self.assertEqual([d['kind'] for d in record['deployment']['devices']], ['nvidia-runtime', 'character-device'])
 
     @patch.object(devices, 'snapshot', return_value=HOST)
+    def test_a_gid_equal_to_the_host_group_leaves_both_contracts_as_they_were(self, _snapshot):
+        # Modify plans the edit twice; a GID written only into the candidate
+        # made the second plan see a device change and refuse the edit.
+        config = 'dev0: path=/dev/dri/renderD128,mode=0660,deny-write=0,gid=993\n'
+        record = {'deployment': {'devices': [dict(DEPLOYMENT['devices'][0])]},
+                  'observed': {'config': config}}
+        candidate = {'deployment': {'devices': [dict(DEPLOYMENT['devices'][0])]}}
+
+        for _ in range(2):
+            devices.preserve_recorded_container_gids(record, candidate, config.encode())
+
+        self.assertEqual(candidate['deployment']['devices'], DEPLOYMENT['devices'])
+        self.assertEqual(record['deployment']['devices'], DEPLOYMENT['devices'])
+
+    @patch.object(devices, 'snapshot', return_value=HOST)
+    def test_a_candidate_without_the_recorded_gid_still_receives_it(self, _snapshot):
+        record = {'deployment': {'devices': [dict(DEPLOYMENT['devices'][0], container_gid=44)]},
+                  'observed': {'config': SAVED_CONFIG}}
+        candidate = {'deployment': {'devices': [dict(DEPLOYMENT['devices'][0])]}}
+
+        for _ in range(2):
+            devices.preserve_recorded_container_gids(record, candidate, CURRENT_CONFIG)
+
+        self.assertEqual(candidate['deployment']['devices'], record['deployment']['devices'])
+        self.assertEqual(candidate['deployment']['devices'][0]['container_gid'], 44)
+
+    @patch.object(devices, 'snapshot', return_value=HOST)
     def test_other_permission_changes_are_still_refused(self, _snapshot):
         record = {'deployment': {'devices': [dict(DEPLOYMENT['devices'][0])]},
                   'observed': {'config': SAVED_CONFIG}}

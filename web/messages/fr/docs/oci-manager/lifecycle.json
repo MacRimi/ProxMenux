@@ -466,6 +466,10 @@
                 "Proxmox les déplace avec le conteneur. HA nécessite que leurs données soient disponibles sur le nœud cible, via un stockage partagé ou une configuration de réplication prise en charge."
               ],
               [
+                "Réplication du stockage",
+                "Une mise à jour reconstruit le conteneur sur de nouveaux disques. ProxMenux supprime la tâche de réplication, avec ses copies sur le nœud cible, avant de reconstruire le conteneur, et la recrée avec les mêmes paramètres à la fin de la mise à jour ou de sa récupération ; sa première synchronisation copie tout le conteneur. Si le nœud cible est hors ligne, la mise à jour s'arrête avant toute modification."
+              ],
+              [
                 "Répertoires et périphériques de l'hôte",
                 "Les mêmes règles que n'importe quel LXC : un répertoire hôte doit exister sur le nœud cible et être marqué comme partagé, et un GPU, Coral ou NPU doit y être présent."
               ],

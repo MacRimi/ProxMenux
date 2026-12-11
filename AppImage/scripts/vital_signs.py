@@ -13,21 +13,48 @@ import time
 
 import psutil
 
+import cpu_sensors
+import health_thresholds
+
 # How often the sampler reads each value, in seconds.
-CPU_INTERVAL = 5
-TEMPERATURE_INTERVAL = 15
-MEMORY_INTERVAL = 30
+# Updated at runtime via refresh_intervals() when thresholds change.
+CPU_INTERVAL = health_thresholds.CPU_INTERVAL_SPEC.default
+TEMPERATURE_INTERVAL = health_thresholds.TEMPERATURE_INTERVAL_SPEC.default
+MEMORY_INTERVAL = health_thresholds.MEMORY_INTERVAL_SPEC.default
 
 # What a page that polls every few seconds accepts as current.
 LIVE_MAX_AGE = 5
 
 _lock = threading.Lock()
+_intervals_lock = threading.Lock()
+wake_event = threading.Event()
 _readings = {}
 _cpu_counters = None
 
-# Intel, AMD (two drivers), generic ARM, then the ACPI thermal zone, which
-# is usually the motherboard.
-_CPU_SENSORS = ('coretemp', 'k10temp', 'cpu_thermal', 'zenpower', 'acpitz')
+
+
+def refresh_intervals(thresholds=None):
+    """Reload sampling intervals from health_thresholds and wake the sampler on change."""
+    global CPU_INTERVAL, TEMPERATURE_INTERVAL, MEMORY_INTERVAL
+    ht = thresholds or health_thresholds
+    with _intervals_lock:
+        try:
+            specs = (
+                ('cpu', ht.CPU_INTERVAL_SPEC),
+                ('temperature', ht.TEMPERATURE_INTERVAL_SPEC),
+                ('memory', ht.MEMORY_INTERVAL_SPEC),
+            )
+            values = tuple(
+                max(spec.min, min(spec.max, int(ht.get('sampling_intervals', name, default=spec.default))))
+                for name, spec in specs
+            )
+        except Exception:
+            return (CPU_INTERVAL, TEMPERATURE_INTERVAL, MEMORY_INTERVAL)
+
+        if values != (CPU_INTERVAL, TEMPERATURE_INTERVAL, MEMORY_INTERVAL):
+            CPU_INTERVAL, TEMPERATURE_INTERVAL, MEMORY_INTERVAL = values
+            wake_event.set()
+        return values
 
 
 def samples_for(seconds, interval):
@@ -114,21 +141,31 @@ def temperatures(max_age=LIVE_MAX_AGE):
     return reading
 
 
+def cpu_sensor(readings=None):
+    """(name, temperature) of the CPU's sensor, or (None, 0) when the host
+    has none. Sensors of other devices are never taken for it."""
+    readings = temperatures() if readings is None else readings
+    found = [(cpu_sensors.rank(name), name) for name, entries in readings.items() if entries]
+    found = [entry for entry in found if entry[0] is not None]
+    if not found:
+        return None, 0
+    name = min(found)[1]
+    return name, readings[name][0].current
+
+
 def cpu_temperature(readings=None):
-    """The CPU's own sensor, or the first one reported; 0 without sensors."""
-    readings = temperatures() if readings is None else readings
-    for name in _CPU_SENSORS:
-        if readings.get(name):
-            return readings[name][0].current
-    for entries in readings.values():
-        if entries:
-            return entries[0].current
-    return 0
+    """The temperature of the CPU's sensor; 0 when the host has none."""
+    return cpu_sensor(readings)[1]
 
 
-def highest_temperature(readings=None):
-    """The highest temperature any sensor reports, or None."""
+_cpuinfo = None
+
+
+def missing_cpu_driver(readings=None):
+    """The module that would give the CPU's own sensor (k10temp, coretemp)
+    when it is not loaded, or None."""
+    global _cpuinfo
+    if _cpuinfo is None:
+        _cpuinfo = cpu_sensors.read_cpuinfo()
     readings = temperatures() if readings is None else readings
-    values = [float(entry.current) for entries in readings.values() for entry in entries
-              if isinstance(entry.current, (int, float)) and 0 < entry.current < 150]
-    return max(values) if values else None
+    return cpu_sensors.driver_to_load(_cpuinfo, readings.keys())

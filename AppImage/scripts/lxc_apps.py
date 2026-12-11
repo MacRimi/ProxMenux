@@ -47,6 +47,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any, Optional
+import guest_exec
 import local_app_icons
 
 _APPS_DIR = "/etc/proxmenux/apps"
@@ -320,6 +321,16 @@ def _apply_runtime_verified_overrides(hints: dict, overrides: dict) -> dict:
     return result
 
 
+def _current_hint_logos(hints: dict) -> dict:
+    """Hint logos at an address that now serves another image take the one
+    they were chosen for (see managed_installs.current_logo)."""
+    import managed_installs
+    for hint in hints.values():
+        if isinstance(hint, dict) and isinstance(hint.get("logo"), str):
+            hint["logo"] = managed_installs.current_logo(hint["logo"])
+    return hints
+
+
 def _fetch_tracking_hints() -> dict:
     """Return the curated tracking-hint map (slug → hint dict).
 
@@ -352,7 +363,7 @@ def _fetch_tracking_hints() -> dict:
             else:
                 hints = dict(remote)
                 hints.update(bundled)
-            hints = _apply_runtime_verified_overrides(hints, runtime_overrides)
+            hints = _current_hint_logos(_apply_runtime_verified_overrides(hints, runtime_overrides))
             _tracking_hints_cache = hints
             _tracking_hints_ts = now
             try:
@@ -370,15 +381,15 @@ def _fetch_tracking_hints() -> dict:
             try:
                 with open(_TRACKING_HINTS_DISK) as f:
                     disk = json.load(f)
-                _tracking_hints_cache = _apply_runtime_verified_overrides(
+                _tracking_hints_cache = _current_hint_logos(_apply_runtime_verified_overrides(
                     disk.get("hints") or {}, runtime_overrides
-                )
+                ))
                 _tracking_hints_ts = float(disk.get("ts") or 0)
                 return _tracking_hints_cache
             except (OSError, json.JSONDecodeError):
-                _tracking_hints_cache = _apply_runtime_verified_overrides(
+                _tracking_hints_cache = _current_hint_logos(_apply_runtime_verified_overrides(
                     bundled, runtime_overrides
-                )
+                ))
                 _tracking_hints_ts = now  # avoid re-hammering
                 return _tracking_hints_cache
 
@@ -452,6 +463,18 @@ def _publish_sidecar_snapshot(path: str, data: dict, signature: tuple) -> dict:
     return snapshot
 
 
+def _current_app_logos(data: dict) -> None:
+    """A logo registered at an address that now serves another image shows
+    the one it was chosen for; the next write keeps it."""
+    import managed_installs
+    for app in data.get("apps") or []:
+        if not isinstance(app, dict):
+            continue
+        for item in [app, *(app.get("ports") or [])]:
+            if isinstance(item, dict) and isinstance(item.get("logo_url"), str):
+                item["logo_url"] = managed_installs.current_logo(item["logo_url"])
+
+
 def _read_sidecar(vmid) -> Optional[dict]:
     path = _sidecar_path(vmid)
     with _sidecar_cache_lock:
@@ -464,6 +487,7 @@ def _read_sidecar(vmid) -> Optional[dict]:
                 data = json.load(f)
                 signature = _sidecar_signature(os.fstat(f.fileno()))
             if isinstance(data, dict):
+                _current_app_logos(data)
                 snapshot = _publish_sidecar_snapshot(path, data, signature)
                 return copy.deepcopy(snapshot)
         except (FileNotFoundError, json.JSONDecodeError, OSError):
@@ -1472,7 +1496,7 @@ def _pct_exec(vmid, argv: list[str], timeout: int = _PROBE_TIMEOUT_SEC) -> tuple
     process group and terminate the complete local execution tree so the
     deadline is real.
     """
-    cmd = [_PCT_BIN, "exec", str(vmid), "--"] + argv
+    cmd = guest_exec.command(vmid, argv)
     process: Optional[subprocess.Popen[str]] = None
     try:
         process = subprocess.Popen(
@@ -3541,7 +3565,11 @@ def test_config(vmid, payload: dict) -> tuple[bool, Any]:
 
 
 def load_sidecar(vmid) -> Optional[dict]:
-    return _read_sidecar(vmid)
+    sidecar = _read_sidecar(vmid)
+    if sidecar and any(app.get("installed_via") == "oci_image" for app in sidecar.get("apps") or []):
+        if _read_oci_record(vmid) is None:
+            sidecar["apps"] = [app for app in sidecar["apps"] if app.get("installed_via") != "oci_image"]
+    return sidecar
 
 
 def set_dismissed_slug(vmid, slug: str, dismissed: bool) -> tuple[bool, Any]:
@@ -4595,6 +4623,8 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
                     pass
             before_app = copy.deepcopy(app)
             before_record = _read_oci_record(vmid)
+            if before_record is None:
+                return load_sidecar(vmid)
 
         # No global cache lock is held while waiting for registries. The same
         # native resolver, credentials and digest comparisons are retained.
@@ -4623,6 +4653,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
                 "registry_retry": bool(result.get("registry_retry")),
                 "latest_digest": result.get("latest_digest"),
                 "latest_layers": result.get("latest_layers"),
+                "latest_reference": result.get("latest_reference"),
                 "image_created": result.get("image_created"),
                 "latest_image_created": result.get("latest_image_created"),
                 "image_reference": result.get("image_reference"),
@@ -5187,7 +5218,7 @@ def get_active_apps() -> dict:
             vmid = int(name[:-5])
         except ValueError:
             continue
-        sidecar = _read_sidecar(vmid)
+        sidecar = load_sidecar(vmid)
         if not sidecar:
             continue
         apps = sidecar.get("apps") or []
@@ -5940,12 +5971,14 @@ _OCI_DISMISSED_FILE = f"{_APPS_DIR}/.oci-dismissed.json"
 
 
 def _read_oci_record(vmid) -> Optional[dict]:
+    import oci_instance_info
+
     try:
         with open(f"{_OCI_INSTANCE_ROOT}/{int(vmid)}/oci-compose.json", encoding="utf-8") as handle:
             record = json.load(handle)
     except (OSError, ValueError, TypeError):
         return None
-    return record if isinstance(record, dict) else None
+    return record if isinstance(record, dict) and oci_instance_info.belongs_to_guest(vmid, record) else None
 
 
 def _oci_dismissed() -> dict:
@@ -6063,6 +6096,8 @@ def _register_oci_installation(vmid) -> bool:
                        if app.get("installed_via") == "oci_image" and not app.get("logo_url")]
             logo = (_oci_instance_meta(vmid) or {}).get("logo") if missing else ""
             if logo:
+                if _read_oci_record(vmid) != record:
+                    return False
                 for app in missing:
                     app["logo_url"] = logo
                 _write_sidecar(vmid, sidecar, copies=True)
@@ -6076,6 +6111,8 @@ def _register_oci_installation(vmid) -> bool:
             meta = (_oci_instance_meta(vmid) or {}) if stale else {}
             ports = _oci_registration_ports(meta, secondary) if meta else []
             if ports and meta.get("name") != role and _NAME_RE.match(str(meta.get("name") or "")):
+                if _read_oci_record(vmid) != record:
+                    return False
                 for app in stale:
                     app["name"] = meta["name"]
                     app["ports"] = copy.deepcopy(ports)
@@ -6096,6 +6133,8 @@ def _register_oci_installation(vmid) -> bool:
     }
     # Registrations made at startup would each announce their update on their
     # own; the scheduled sweep sends pending updates together instead.
+    if _read_oci_record(vmid) != record:
+        return False
     ok, result = add_app(vmid, payload, notify=False)
     if not ok:
         print(f"[ProxMenux] lxc_apps: automatic OCI registration of CT {vmid} failed: {result}")
@@ -6184,11 +6223,7 @@ def _oci_instance_meta(vmid) -> Optional[dict]:
     — CT 152 runs Chromium and happens to have Docker inside, which the
     runtime probe reported as the only candidate.
     """
-    try:
-        with open(f"{_OCI_INSTANCE_ROOT}/{int(vmid)}/oci-compose.json", encoding="utf-8") as handle:
-            record = json.load(handle)
-    except (OSError, ValueError, TypeError):
-        return None
+    record = _read_oci_record(vmid)
     # While an update or recreation runs, the record is the copy taken before
     # it: still the right identity for the container, not yet its new image.
     # While the installation runs it already names what the container holds:
@@ -6446,6 +6481,24 @@ def _oci_resolve(module, reference: str, architecture: str, known=None) -> dict:
         return resolve()
 
 
+def _oci_same_major(module, reference: str, installed_image, latest: dict, architecture: str):
+    """The tag the updater installs when the moving tag of a PostgreSQL image
+    went to another major version than its data, and what it serves: the
+    engine decides it, so the panel and the update agree."""
+    same_major = getattr(module, "same_major_reference", None)
+    major = getattr(module, "postgres_major", None)
+    if not callable(same_major) or not callable(major) or not installed_image:
+        return None
+    kept = same_major(reference, installed_image, latest)
+    if not kept:
+        return None
+    try:
+        candidate = _oci_resolve(module, kept, architecture)
+    except Exception:
+        return None
+    return (kept, candidate) if major(candidate) == major(installed_image) else None
+
+
 # What the panel shows, translated, when the registry of an image did not answer.
 _OCI_REGISTRY_UNREACHABLE = "registry unreachable"
 _OCI_REGISTRY_RETRY_WAITS = (120, 600, 1800)
@@ -6525,9 +6578,13 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     if not with_latest:
         return result
     current_digest = result.get("installed_registry_digest") or installed_digest
+    # The tag the update follows, decided once for the installed image: the
+    # reference, or the one of the PostgreSQL major version of its data.
+    same_check = (known.get("installed_digest") == installed_digest
+                  and known.get("image_reference") == reference and bool(known.get("latest_reference")))
+    track = known["latest_reference"] if same_check else reference
     cached_metadata = None
-    if (known.get("installed_digest") == installed_digest
-            and known.get("image_reference") == reference and known.get("latest_digest")
+    if (same_check and known.get("latest_digest")
             and (known["latest_digest"] == current_digest
                  or isinstance(known.get("latest_layers"), list))):
         # A previously different digest needs its layers for the updater's
@@ -6538,13 +6595,17 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                            "layers": known.get("latest_layers"),
                            "architecture": architecture}
     try:
-        latest = _oci_resolve(module, reference, architecture, known=cached_metadata)
+        latest = _oci_resolve(module, track, architecture, known=cached_metadata)
+        if not same_check:
+            kept = _oci_same_major(module, reference, meta.get("installed_image"), latest, architecture)
+            if kept:
+                track, latest = kept
     except Exception:
         # A registry that does not answer says nothing new about the image:
         # what the last check found for this same image still stands.
         if known.get("installed_digest") == installed_digest and known.get("latest_digest"):
             result.update(latest_digest=known.get("latest_digest"), latest_version=known.get("latest_version"),
-                          latest_layers=known.get("latest_layers"),
+                          latest_layers=known.get("latest_layers"), latest_reference=known.get("latest_reference"),
                           latest_image_created=known.get("latest_image_created"),
                           update_available=known.get("update_available"), registry_retry=True)
             return result
@@ -6559,7 +6620,7 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         replaced = not module.same_image(latest, meta["installed_image"])
     result.update(latest_digest=latest_digest, latest_version=latest.get("version"),
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
-                  update_available=replaced)
+                  latest_reference=track, update_available=replaced)
     return result
 
 

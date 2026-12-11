@@ -1,0 +1,8 @@
+{
+  "status.title": "Front LCD",
+  "status.service": "Service",
+  "status.device": "Panel",
+  "status.since": "Running since",
+  "status.config": "Configuration",
+  "status.cards": "Cards shown"
+}

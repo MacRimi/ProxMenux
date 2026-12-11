@@ -246,8 +246,12 @@ def capture_journal_context(keywords: list, lines: int = 30,
         
         # Use journalctl with grep to filter relevant lines
         # Use -b 0 to only include logs from the current boot (not previous boots)
+        # smartd logs every change of a normalized attribute value ("SMART
+        # Usage Attribute: 194 Temperature_Celsius changed from 61 to 62"):
+        # routine readings, not evidence of a fault.
         cmd = (
             f"journalctl -b 0 --since='{since}' --no-pager -n 500 2>/dev/null | "
+            f"grep -vE 'SMART (Usage|Prefailure) Attribute: .* changed from' | "
             f"grep -iE '{pattern}' | tail -n {lines}"
         )
         
@@ -283,6 +287,31 @@ def _fstrim_failed_only_unsupported() -> bool:
         return False
     failures = [line.lower() for line in output.splitlines() if 'fitrim ioctl failed' in line.lower()]
     return bool(failures) and all(any(text in line for text in _FSTRIM_UNSUPPORTED) for line in failures)
+
+
+def _service_output(unit: str, invocation: str = '') -> list:
+    """The last lines a failed service wrote itself, which usually say why it
+    stopped. systemd's own lines about the unit are left out."""
+    if invocation and re.fullmatch(r'[0-9a-f]{32}', invocation):
+        selector = [f'_SYSTEMD_INVOCATION_ID={invocation}']
+    else:
+        selector = ['-u', unit, '--since', '-5min']
+    try:
+        output = subprocess.run(
+            ['journalctl', *selector, '-o', 'json', '-n', '20', '--no-pager'],
+            capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    lines = []
+    for raw in output.splitlines():
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        message = entry.get('MESSAGE')
+        if entry.get('_SYSTEMD_UNIT') == unit and isinstance(message, str) and message.strip():
+            lines.append(message.strip()[:200])
+    return lines[-3:]
 
 
 # ─── smartd observation helper (shared by JournalWatcher & ProxmoxHookWatcher) ──
@@ -526,6 +555,7 @@ class JournalWatcher:
         # Dedup: track recent events to avoid duplicates
         self._recent_events: Dict[str, float] = {}
         self._dedup_window = 30  # seconds
+        self._recent_service_failures: Dict[str, float] = {}
 
         # Linux emits an OOM diagnosis as a multi-line kernel block. Buffer it
         # until the authoritative `Killed process` line arrives so the alert
@@ -797,7 +827,8 @@ class JournalWatcher:
         self._check_auth_failure(msg, syslog_id, entry)
         self._check_fail2ban(msg, syslog_id)
         self._check_kernel_critical(msg, syslog_id, priority, entry)
-        self._check_service_failure(msg, unit)
+        # systemd names the unit its messages are about in UNIT.
+        self._check_service_failure(msg, entry.get('UNIT') or unit, entry.get('INVOCATION_ID', ''))
         self._check_disk_io(msg, syslog_id, priority)
         self._check_cluster_events(msg, syslog_id)
         self._check_system_shutdown(msg, syslog_id)
@@ -1313,8 +1344,13 @@ class JournalWatcher:
         desc = translations.get(func_name, func_name)
         return desc
     
-    def _check_service_failure(self, msg: str, unit: str):
-        """Detect critical service failures with enriched context."""
+    def _check_service_failure(self, msg: str, unit: str, invocation: str = ''):
+        """Detect critical service failures with enriched context.
+
+        One failure writes several lines ("Main process exited", "Failed with
+        result", "Failed to start"). All of them name the same unit, so they
+        are one event: the first line carries the exit status, and the last
+        lines the service itself wrote say why it stopped."""
         # Skip while apt/dpkg is running. PVE services (pve-cluster,
         # pveproxy, pvedaemon, corosync…) get killed and restarted as a
         # normal part of every package upgrade, so their `service_fail`
@@ -1352,7 +1388,13 @@ class JournalWatcher:
         for pattern in service_patterns:
             match = re.search(pattern, msg)
             if match:
-                service_name = match.group(1)
+                if unit.endswith('.service') and unit != 'init.scope':
+                    service_name = unit[:-len('.service')]
+                else:
+                    # "Failed to start <unit> - <description>."
+                    service_name = match.group(1).split(' - ', 1)[0].rstrip('.')
+                    if service_name.endswith('.service'):
+                        service_name = service_name[:-len('.service')]
                 display_name = service_name
                 
                 # Enrich PVE VM/CT services with guest name and context
@@ -1368,9 +1410,18 @@ class JournalWatcher:
                 # Emit directly -- the BurstAggregator in NotificationManager
                 # will automatically batch multiple service failures that
                 # arrive within the aggregation window (90s).
+                now = time.time()
+                if now - self._recent_service_failures.get(service_name, 0) < self._dedup_window:
+                    return
+                self._recent_service_failures = {
+                    name: seen for name, seen in self._recent_service_failures.items()
+                    if now - seen < self._dedup_window}
+                self._recent_service_failures[service_name] = now
+                output = _service_output(f'{service_name}.service', invocation)
                 self._emit('service_fail', 'WARNING', {
                     'service_name': display_name,
-                    'reason': msg[:300],
+                    'reason': '\n'.join([msg[:300]] + output),
+                    'output': output[-1] if output else '',
                     'hostname': self._hostname,
                 }, entity='node', entity_id=service_name)
                 return
@@ -1882,6 +1933,23 @@ class JournalWatcher:
                     self._cluster_clean_stops()[node_name] = time.time()
             return
 
+        # This node's own quorum, as corosync logs it:
+        #   [QUORUM] This node is within the non-primary component and will NOT provide any services.
+        #   [QUORUM] This node is within the primary component and will provide service.
+        # A peer that leaves while this node is outside the quorum may have
+        # been lost because of this node or its network.
+        if 'this node is within the non-primary component' in msg_lower:
+            with _JOURNAL_EMIT_LOCK:
+                if getattr(self, '_cluster_isolated_at', None) is None:
+                    self._cluster_isolated_at = time.time()
+            return
+        if 'this node is within the primary component' in msg_lower:
+            with _JOURNAL_EMIT_LOCK:
+                if getattr(self, '_cluster_isolated_at', None) is not None:
+                    self._cluster_isolated_at = None
+                    self._cluster_quorum_back_at = time.time()
+            return
+
         # Corosync membership change. This is what corosync really logs on
         # the surviving nodes when a peer leaves or comes back:
         #   [TOTEM ] A new membership (1.55) was formed. Members left: 2
@@ -1943,10 +2011,20 @@ class JournalWatcher:
         with _JOURNAL_EMIT_LOCK:
             if self._cluster_pending().pop(node_name, None) is None:
                 return  # it came back in time
-            self._emit_unlocked('node_disconnect', 'CRITICAL', {
+            data = {
                 'node_name': node_name,
                 'hostname': self._hostname,
-            }, entity='cluster', entity_id=node_name)
+            }
+            if getattr(self, '_cluster_isolated_at', None) is not None:
+                data['local_quorum_lost'] = True
+            self._emit_unlocked('node_disconnect', 'CRITICAL', data,
+                                entity='cluster', entity_id=node_name)
+
+    def _local_quorum_lost_since(self, since: float) -> bool:
+        """This node was outside the quorum at some point after `since`."""
+        if getattr(self, '_cluster_isolated_at', None) is not None:
+            return True
+        return getattr(self, '_cluster_quorum_back_at', 0) >= since
 
     def _node_rejoined(self, node_name: str):
         with _JOURNAL_EMIT_LOCK:
@@ -1963,16 +2041,21 @@ class JournalWatcher:
             # The clean stop is logged just before the node leaves.
             if stopped_at is not None and 0 <= left_at - stopped_at <= self.CLUSTER_CLEAN_STOP_WINDOW_SECONDS:
                 data['clean_stop'] = True
+            elif self._local_quorum_lost_since(left_at):
+                data['local_quorum_lost'] = True
             self._emit('node_reconnect', 'INFO', data, entity='cluster', entity_id=node_name)
             return
         if time.time() - getattr(self, '_cluster_own_join_at', 0) < self.CLUSTER_OWN_JOIN_WINDOW_SECONDS:
             return  # we joined them, they did not come back
         if startup_grace.is_real_system_boot() and _shared_state.is_startup_health_grace():
             return  # this host just booted: it is us joining them
-        self._emit('node_reconnect', 'INFO', {
+        data = {
             'node_name': node_name,
             'hostname': self._hostname,
-        }, entity='cluster', entity_id=node_name)
+        }
+        if self._local_quorum_lost_since(time.time() - self.CLUSTER_CLEAN_STOP_WINDOW_SECONDS):
+            data['local_quorum_lost'] = True
+        self._emit('node_reconnect', 'INFO', data, entity='cluster', entity_id=node_name)
 
     def _corosync_node_names(self) -> Dict[str, str]:
         """Map corosync node IDs to node names from corosync.conf."""
@@ -2815,7 +2898,9 @@ class PollingCollector:
         'storage': 'storage_unavailable',
         'network': 'network_down',
         'pve_services': 'service_fail',
-        'security': 'auth_fail',
+        # Certificates, uptime, failed logins in 24h and Fail2Ban bans: none
+        # of them is a single failed login, which auth_fail describes.
+        'security': 'health_issue_new',
         'updates': 'update_summary',
         'logs': 'system_problem',
         'vms': 'system_problem',
@@ -3391,7 +3476,10 @@ class PollingCollector:
                         device_line = line.strip()
                         break
             
-            if reason_summary and device_line:
+            if key.startswith('storage_unavailable_'):
+                # What is known now, not the status it had while it was down.
+                clean_reason = f"Storage '{key[len('storage_unavailable_'):]}' is available again"
+            elif reason_summary and device_line:
                 clean_reason = f'{reason_summary}\n{device_line} (recovered)'
             elif reason_summary:
                 clean_reason = f'{reason_summary} (recovered)'

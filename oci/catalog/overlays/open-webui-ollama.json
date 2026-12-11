@@ -14,7 +14,14 @@
           "owner_strategy": "mapped-root",
           "only_when_mount_type": "managed-volume"
         }
-      ]
+      ],
+      "generated_sensitive_environment": {
+        "WEBUI_SECRET_KEY": {
+          "strategy": "token-hex",
+          "bytes": 24,
+          "prompt": false
+        }
+      }
     },
     "defaults": {
       "cores": 4,
@@ -53,6 +60,13 @@
       "name": "OLLAMA_KV_CACHE_TYPE",
       "example": "q8_0",
       "prompt": "Context cache type (q8_0 halves its memory; f16 keeps it uncompressed)"
+    },
+    {
+      "name": "WEBUI_SECRET_KEY",
+      "example": "",
+      "required": true,
+      "sensitive": true,
+      "source": "open-webui-docs"
     }
   ],
   "catalog_ui": {

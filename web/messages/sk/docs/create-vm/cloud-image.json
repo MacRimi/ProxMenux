@@ -1,0 +1,633 @@
+{
+  "meta": {
+    "title": "VM z cloudového obrazu | Dokumentácia ProxMenux",
+    "description": "Vytvorenie virtuálneho stroja alebo šablóny v Proxmox VE z oficiálneho cloudového obrazu distribúcie Linuxu, nastaveného pomocou cloud-init: používateľ, heslo, kľúče SSH a sieť, z ProxMenux Monitor alebo z konzolového menu."
+  },
+  "header": {
+    "title": "VM z cloudového obrazu",
+    "description": "Sprievodca, ktorý z oficiálneho cloudového obrazu distribúcie Linuxu vytvorí virtuálny stroj alebo šablónu na klonovanie virtuálnych strojov. Obraz sa overí podľa kontrolného súčtu, ktorý publikuje jeho distribúcia, a cloud-init pri prvom spustení nastaví používateľa, prístup a sieť.",
+    "section": "Virtuálne stroje"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "Sprievodca vytvára bežný virtuálny stroj Proxmoxu pomocou API a úloh Proxmoxu. Prechádza piatimi krokmi, <strong>Systém</strong>, <strong>Prístup</strong>, <strong>Zdroje</strong>, <strong>Sieť</strong> a <strong>Kontrola</strong>, a nič sa nevytvorí, kým sa plán v poslednom kroku nepotvrdí. Je dostupný na troch miestach:"
+        },
+        {
+          "table": {
+            "headers": [
+              "Kde",
+              "Ako ho otvoriť"
+            ],
+            "rows": [
+              [
+                "ProxMenux Monitor",
+                "<strong>Vytvoriť VM z cloudového obrazu alebo šablóny</strong> v hlavičke karty <strong>Virtuálne stroje a kontajnery</strong> na karte <vmsLxcsLink>VM a LXC</vmsLxcsLink>. V prvom kroku sa vyberá <strong>Cloudový obraz (Linux)</strong> alebo <strong>Šablóna (Linux alebo Windows)</strong>."
+              ],
+              [
+                "Karta Menux v Monitore",
+                "Položka <strong>Vytvoriť VM z cloudového obrazu</strong> na karte <catalogLink>Menux</catalogLink> otvorí toho istého sprievodcu."
+              ],
+              [
+                "Konzolové menu",
+                "Hlavné menu → <strong>Vytvoriť VM a LXC zo šablóny alebo skriptu</strong> → <strong>Vytvoriť VM s Linuxom</strong> → <strong>Vytvoriť z cloudového obrazu</strong>. Otázky sú rovnaké, vo forme dialógov, a sú opísané nižšie v časti <strong>Konzolový sprievodca</strong>."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Kto ho môže použiť",
+            "body": "V Monitore sprievodca vyžaduje profil <strong>Administrátor</strong> a pri iných profiloch sa tlačidlo nezobrazí. Na karte Menux dostane profil s akciou <strong>Spúšťať skripty a nástroje</strong>, ktorý nie je Administrátor, v položke tlačidlo <strong>Otvoriť</strong>, ktoré spustí konzolového sprievodcu v termináli; bez tejto akcie položka ukazuje len svoj popis. Profily sú opísané v časti <accessLink>Používatelia a profily</accessLink>. Konzolový sprievodca beží ako root. Ani jeden nie je dostupný na hostiteľovi Proxmox Backup Server."
+          }
+        }
+      ]
+    },
+    {
+      "id": "what",
+      "title": "Cloudové obrazy a cloud-init",
+      "blocks": [
+        {
+          "p": "<strong>Cloudový obraz</strong> je disk už nainštalovaného linuxového systému, ktorý distribúcia publikuje pre cloudové platformy. Nemá inštalátor ani pracovnú plochu: je to serverový systém s veľkosťou niekoľkých stoviek megabajtov, bez vlastného používateľa a hesla, ktorý pri prvom spustení čaká na svoju konfiguráciu."
+        },
+        {
+          "p": "Túto konfiguráciu poskytuje <strong>cloud-init</strong>, program súčasný v obraze. Proxmox pripojí k virtuálnemu stroju malý <strong>disk Cloud-Init</strong> s hodnotami zadanými v sprievodcovi a cloud-init ho pri prvom spustení prečíta: vytvorí používateľa s jeho heslom a kľúčmi SSH, nastaví názov hostiteľa podľa názvu stroja, nakonfiguruje sieť a DNS, zväčší systémový oddiel na veľkosť disku a aktualizuje nainštalované balíky."
+        },
+        {
+          "table": {
+            "headers": [
+              "",
+              "Cloudový obraz",
+              "Inštalácia z ISO"
+            ],
+            "rows": [
+              [
+                "Inštalácia",
+                "Žiadna: systém je v obraze už nainštalovaný.",
+                "Inštalátor distribúcie, spustený z konzoly stroja."
+              ],
+              [
+                "Čas do bežiaceho systému",
+                "Približne minúta na stiahnutie a vytvorenie, plus prvé spustenie.",
+                "Čas inštalátora."
+              ],
+              [
+                "Pracovná plocha",
+                "Žiadna: serverový systém, používaný cez SSH alebo konzolu.",
+                "Závisí od ISO: server alebo desktop."
+              ],
+              [
+                "Prvá konfigurácia",
+                "Používateľ, heslo, kľúče SSH, názov hostiteľa a sieť, zadané v sprievodcovi a použité pomocou cloud-init.",
+                "Pýta sa jej inštalátor."
+              ],
+              [
+                "Ďalšie stroje s rovnakým systémom",
+                "Šablóna, naklonovaná v priebehu sekúnd.",
+                "Ďalšia inštalácia alebo klon už nainštalovaného stroja."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Inštalácie z ISO sú opísané v časti <systemLinuxLink>Systém Linux</systemLinuxLink>."
+        }
+      ]
+    },
+    {
+      "id": "images",
+      "title": "Dostupné systémy",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Systém",
+              "Predvolený používateľ",
+              "Architektúry"
+            ],
+            "rows": [
+              [
+                "Debian 13 (Trixie) a Debian 12 (Bookworm)",
+                "<code>debian</code>",
+                "amd64, arm64"
+              ],
+              [
+                "Ubuntu 26.04 LTS, 24.04 LTS a 22.04 LTS",
+                "<code>ubuntu</code>",
+                "amd64, arm64"
+              ],
+              [
+                "Fedora 45",
+                "<code>fedora</code>",
+                "amd64, arm64"
+              ],
+              [
+                "Rocky Linux 10 a 9",
+                "<code>rocky</code>",
+                "amd64, arm64"
+              ],
+              [
+                "AlmaLinux 10 a 9",
+                "<code>almalinux</code>",
+                "amd64, arm64"
+              ],
+              [
+                "openSUSE Leap 16.0",
+                "<code>opensuse</code>",
+                "amd64, arm64"
+              ],
+              [
+                "Alpine Linux 3.23",
+                "<code>alpine</code>",
+                "amd64, arm64"
+              ],
+              [
+                "Arch Linux",
+                "<code>arch</code>",
+                "amd64"
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Zoznam zobrazuje len systémy publikované pre architektúru hostiteľa. Obraz sa pri každom vytvorení stroja sťahuje zo serverov príslušnej distribúcie, takže je to vždy najnovší obraz, ktorý distribúcia pre dané vydanie publikuje. Proxmox ho overí podľa kontrolného súčtu SHA-256 alebo SHA-512 publikovaného vedľa neho a stiahnutý súbor sa po skončení vytvárania odstráni."
+        },
+        {
+          "p": "Na amd64 sa stroj spúšťa so SeaBIOS a na arm64 s UEFI. Rocky Linux 10 a AlmaLinux 10 vyžadujú model CPU úrovne <code>x86-64-v3</code> alebo <code>host</code> a sprievodca im ponúka len tieto."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "Systém",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Pole",
+              "Čo nastavuje"
+            ],
+            "rows": [
+              [
+                "Node",
+                "Uzol, na ktorom sa stroj vytvorí: uzol Monitora, ktorý sa nedá zmeniť."
+              ],
+              [
+                "VM ID",
+                "Začína nasledujúcim voľným ID klastra."
+              ],
+              [
+                "Cloudový obraz",
+                "Systém stroja zo zoznamu vyššie."
+              ],
+              [
+                "Vytvoriť",
+                "<strong>Virtuálny stroj</strong> alebo <strong>Šablóna na klonovanie virtuálnych strojov</strong>, opísané nižšie v časti <strong>Šablóny</strong>."
+              ],
+              [
+                "Názov",
+                "Názov stroja v Proxmoxe, ktorý cloud-init nastaví aj ako jeho názov hostiteľa. Navrhne sa podľa systému, napríklad <code>debian-13</code>, pri šablóne s predponou <code>tpl-</code>."
+              ],
+              [
+                "Spustiť po vytvorení",
+                "Predvolene zapnuté. Pri šablóne, ktorá sa nikdy nespúšťa, sa neponúka."
+              ],
+              [
+                "Spustiť pri štarte uzla",
+                "Predvolene vypnuté. Stroj sa spustí pri štarte hostiteľa."
+              ],
+              [
+                "Nainštalovať agenta hosťa QEMU pri prvom spustení",
+                "Predvolene zapnuté. Opísané nižšie v časti <strong>Agent hosťa QEMU</strong>."
+              ]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-system.png",
+            "alt": "Krok Systém sprievodcu Vytvoriť VM z cloudového obrazu s uzlom, VM ID, Debianom 13 (Trixie) ako cloudovým obrazom, možnosťou Virtuálny stroj, názvom debian-13 a tromi prepínačmi",
+            "caption": "Krok Systém s virtuálnym strojom Debian 13."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Prístup: používateľ, heslo a kľúče SSH",
+      "blocks": [
+        {
+          "p": "<strong>Používateľ</strong> je účet, ktorý cloud-init vytvorí v stroji. Začína predvoleným používateľom systému, napríklad <code>debian</code> alebo <code>ubuntu</code>, a dá sa zmeniť: malé písmená, číslice, <code>_</code> a <code>-</code>, najviac 32 znakov. <code>root</code> sa neprijíma. Používateľ môže používať <code>sudo</code> bez hesla."
+        },
+        {
+          "table": {
+            "headers": [
+              "Prístup",
+              "Čo používateľ získa"
+            ],
+            "rows": [
+              [
+                "Kľúč SSH",
+                "Prihlasuje sa cez SSH zadanými kľúčmi. Používateľ nemá heslo, takže sa nemôže prihlásiť na konzole."
+              ],
+              [
+                "Heslo",
+                "Prihlasuje sa heslom cez SSH aj na konzole stroja."
+              ],
+              [
+                "SSH kľúč a heslo",
+                "Prihlasuje sa cez SSH kľúčmi alebo heslom a na konzole heslom."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Heslo má 5 až 256 znakov a zadáva sa dvakrát. Do Proxmoxu sa nikdy nedostane tak, ako bolo napísané: najprv sa premení na hash SHA-512 a práve ten sa uloží do konfigurácie stroja. Verejné kľúče sa vkladajú po jednom na riadok alebo sa načítajú zo súboru <code>.pub</code>, najviac 10; prijímajú sa typy ed25519, RSA, ECDSA a kľúče zabezpečenia a súkromný kľúč sa odmietne."
+        },
+        {
+          "calloutInfo": {
+            "title": "Prihlásenie heslom cez SSH",
+            "body": "Cloudové obrazy majú prihlasovanie heslom cez SSH vypnuté. Ak prístup zahŕňa heslo, ProxMenux ho zapne tým istým súborom cloud-init, ktorý inštaluje agenta hosťa QEMU a ktorý sa uchováva v úložisku so snippetmi. Bez takéhoto úložiska kontrola ukáže, že prihlasovanie heslom cez SSH zostáva vypnuté: heslo potom funguje len na konzole."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-access.png",
+            "alt": "Krok Prístup s používateľom debian, možnosťou Kľúč SSH a heslo, dvoma poľami hesla a verejným kľúčom ed25519",
+            "caption": "Prístup s kľúčom SSH a heslom."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Zdroje",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Pole",
+              "Predvolené",
+              "Limity"
+            ],
+            "rows": [
+              [
+                "Úložisko",
+                "Prvé úložisko, ktoré prijíma disky virtuálnych strojov",
+                "Len aktívne úložiská s obsahom diskových obrazov."
+              ],
+              [
+                "Disk (GiB)",
+                "16",
+                "4 až 65536. Disk obrazu sa zväčší na túto veľkosť."
+              ],
+              [
+                "Jadrá",
+                "2",
+                "1 až 512."
+              ],
+              [
+                "RAM (MiB)",
+                "2048",
+                "256 až 4194304."
+              ],
+              [
+                "Model CPU",
+                "<code>x86-64-v2-AES</code>",
+                "Len na amd64. <code>x86-64-v2-AES</code> funguje na každom uzle klastra, <code>x86-64-v3</code> na procesoroch Haswell a novších a <code>host</code> odovzdáva všetky funkcie CPU tohto hostiteľa, čo môže brániť migrácii stroja na uzol s iným CPU."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Disk väčší ako voľné miesto úložiska je povolený, s upozornením v kontrole."
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "title": "Sieť",
+      "blocks": [
+        {
+          "p": "<strong>Most</strong> začína na <code>vmbr0</code>, ak ho hostiteľ má. <strong>VLAN tag</strong> (1 až 4094) sa zobrazí na mostoch, ktoré nesú siete VLAN. Stroj získa adresu IPv4 cez DHCP alebo pevnú adresu cez <strong>Pevná adresa</strong>: adresu s predponou, napríklad <code>192.168.1.50/24</code>, bránu a najviac tri servery DNS. Ak je pole DNS prázdne, stroj používa servery DNS hostiteľa. Sprievodca konfiguruje len IPv4."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Kontrola",
+      "blocks": [
+        {
+          "p": "Pred zobrazením kontroly sa plán overí v Proxmoxe: uzol, VM ID, úložisko, most a VLAN a obraz s jeho publikovaným kontrolným súčtom. Kontrola zobrazuje každý krok s tlačidlom <strong>Upraviť</strong> na návrat k nemu, súbor obrazu, ktorý sa stiahne, a upozornenia plánu. <strong>Vytvoriť virtuálny stroj</strong> alebo <strong>Vytvoriť šablónu</strong> spustí vytváranie."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-review.png",
+            "alt": "Krok Kontrola so sekciami Systém, Prístup, Zdroje a Sieť, každou s tlačidlom Upraviť, obrazom debian-13-genericcloud-amd64.qcow2 a tlačidlom Vytvoriť virtuálny stroj",
+            "caption": "Kontrola plánu so súborom obrazu, ktorý sa stiahne."
+          }
+        },
+        {
+          "p": "Proxmox sťahuje obraz do úložiska s obsahom <strong>Import</strong> a súbor cloud-init od ProxMenux uchováva v úložisku s obsahom <strong>Snippets</strong>. Keď ho nemá žiadne úložisko hostiteľa, kontrola uvádza, že tento obsah bude uchovávať aj lokálne úložisko, a vytváranie ho pridá do <code>local</code>. Ak lokálne úložisko tento obsah prijať nemôže, plán sa pre import odmietne, a agent a prihlasovanie heslom cez SSH sa pre snippety vynechajú, s upozornením."
+        },
+        {
+          "calloutInfo": {
+            "title": "Overený plán vyprší",
+            "body": "Overenie platí päť minút. Ak kontrola zostane otvorená dlhšie, vytváranie odpovie, že sa od kontroly niečo zmenilo, a plán sa musí overiť znova."
+          }
+        }
+      ]
+    },
+    {
+      "id": "creation",
+      "title": "Vytváranie",
+      "blocks": [
+        {
+          "p": "Vytváranie prebieha ako natívne úlohy Proxmoxu, jedna po druhej:"
+        },
+        {
+          "flow": {
+            "nodes": [
+              {
+                "label": "Stiahnuť a skontrolovať obraz",
+                "detail": "Do úložiska s obsahom Import, s jeho publikovaným kontrolným súčtom"
+              },
+              {
+                "label": "Vytvoriť virtuálny stroj",
+                "detail": "Jeho disk importovaný z obrazu, disk Cloud-Init a sériový port"
+              },
+              {
+                "label": "Zväčšiť disk",
+                "detail": "Na veľkosť zadanú v časti Zdroje"
+              },
+              {
+                "label": "Spustiť ho alebo premeniť na šablónu",
+                "detail": "Stiahnutý obraz sa odstráni a zapíšu sa poznámky"
+              }
+            ]
+          }
+        },
+        {
+          "p": "Dialóg zobrazuje každý krok s jeho časom a priebehom sťahovania a <strong>Zobraziť denník</strong> otvorí záznam úlohy Proxmoxu daného kroku. Zatvorenie dialógu vytváranie nezastaví: keď sa znova otvorí v tej istej karte prehliadača, ukáže operáciu tam, kde práve je."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-progress.png",
+            "alt": "Dokončené vytváranie VM 181 debian-13 so štyrmi začiarknutými krokmi a ich časmi a správou Hotovo",
+            "caption": "Vytváranie dokončené: obraz stiahnutý a overený za 10 sekúnd a stroj spustený."
+          }
+        },
+        {
+          "p": "Keď krok zlyhá, dialóg uvedie, či stroj existuje. Ak bol vytvorený, ale nasledujúci krok, napríklad spustenie, sa nedokončil, stroj zostane v Proxmoxe a dá sa tam skontrolovať spolu s denníkom tohto kroku. Sám sa nikdy neodstráni. Stiahnutý obraz sa odstráni vždy."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "Konzolový sprievodca",
+      "blocks": [
+        {
+          "p": "Konzola kladie rovnaké otázky vo forme dialógov v tomto poradí: systém, <strong>Virtuálny stroj</strong> alebo <strong>Šablóna</strong> a <strong>Predvolené nastavenia</strong> alebo <strong>Rozšírené nastavenia</strong>. S predvolenými nastaveniami používa nasledujúce voľné VM ID, 2 jadrá, 2048 MiB RAM, 16 GB disk, most <code>vmbr0</code> a model CPU <code>x86-64-v2-AES</code>; rozšírené nastavenia sa pýtajú na každé z nich, na VLAN a na to, či sa má stroj spustiť. Potom sa pýta na úložisko, používateľa, kľúč SSH, heslo a sieť."
+        },
+        {
+          "table": {
+            "headers": [
+              "Možnosť kľúča SSH",
+              "Čo používa"
+            ],
+            "rows": [
+              [
+                "Kľúče tohto hostiteľa",
+                "Kľúče zo súboru <code>/root/.ssh/authorized_keys</code> hostiteľa, najviac 10. Ponúka sa, keď tento súbor obsahuje kľúče."
+              ],
+              [
+                "Vložiť verejný kľúč",
+                "Jeden verejný kľúč, napísaný alebo vložený na jeden riadok."
+              ],
+              [
+                "Bez SSH kľúča, iba heslo",
+                "Žiadny kľúč: heslo je potom povinné."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Ak žiadne úložisko nemá obsah Import alebo Snippets, konzola sa pýta, či ho pridať do lokálneho úložiska. Súhrn zobrazuje celý plán pred vytvorením a kroky sa zobrazujú počas behu. Na konci konzola zobrazí príkaz <code>ssh</code> na prihlásenie do virtuálneho stroja alebo príkaz <code>qm clone</code> na klonovanie šablóny. Konzola sa nepýta na servery DNS, ktoré sú servermi hostiteľa, ani na spustenie stroja pri štarte."
+        }
+      ]
+    },
+    {
+      "id": "signin",
+      "title": "Prihlásenie do stroja",
+      "blocks": [
+        {
+          "p": "Prvé spustenie trvá o niekoľko minút dlhšie ako nasledujúce: cloud-init aktualizuje nainštalované balíky a nainštaluje agenta hosťa QEMU. Príkaz <code>cloud-init status --wait</code> spustený v stroji počká, kým sa dokončí."
+        },
+        {
+          "table": {
+            "headers": [
+              "Spôsob",
+              "Ako"
+            ],
+            "rows": [
+              [
+                "SSH",
+                "<code>ssh debian@192.168.1.50</code>, s používateľom a adresou stroja. Pri DHCP sa adresa po spustení agenta hosťa zobrazí v časti <strong>Summary</strong> stroja v Proxmoxe, pod <strong>IPs</strong>."
+              ],
+              [
+                "Konzola xterm.js",
+                "Ponuka <strong>Console</strong> v hornej časti stroja v Proxmoxe ponúka <strong>xterm.js</strong>, textovú konzolu na sériovom porte stroja, v ktorej sa dá text kopírovať a vkladať. Pýta si používateľa a heslo."
+              ],
+              [
+                "Karta Console",
+                "Zobrazuje obrazovku stroja, tiež s prihlásením používateľom a heslom."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Pri prístupe iba kľúčom SSH nemá používateľ heslo, takže sa na konzole nedá prihlásiť: k stroju sa pristupuje cez SSH. Heslo pridané neskôr na karte <strong>Cloud-Init</strong> umožňuje prihlásenie na konzole. Administračné úlohy sa spúšťajú pomocou <code>sudo</code>, ktoré si heslo nevyžaduje."
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "title": "Neskoršia zmena konfigurácie",
+      "blocks": [
+        {
+          "p": "To, čo cloud-init použije, zostáva na karte <strong>Cloud-Init</strong> stroja v Proxmoxe: používateľ, heslo, doména a servery DNS, kľúče SSH, aktualizácia balíkov a konfigurácia IP. Ak sa niektoré z nich majú zmeniť, upravia sa tam, klikne sa na <strong>Regenerate Image</strong> a stroj sa reštartuje: cloud-init použije nové hodnoty pri nasledujúcom spustení."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-pve-cloudinit.png",
+            "alt": "Karta Cloud-Init virtuálneho stroja 181 v Proxmoxe s používateľom debian, heslom, DNS s nastaveniami hostiteľa, verejným kľúčom SSH, možnosťou Upgrade packages Yes a IP Config ip=dhcp",
+            "caption": "Karta Cloud-Init stroja s hodnotami zadanými v sprievodcovi."
+          }
+        },
+        {
+          "p": "Disk sa dá zväčšiť v časti <strong>Hardware</strong> → disk → <strong>Disk Action</strong> → <strong>Resize</strong>; cloud-init zväčší systémový oddiel pri nasledujúcom spustení. Všetko ostatné sa v stroji konfiguruje v Proxmoxe ako v ktoromkoľvek inom virtuálnom stroji."
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Šablóny",
+      "blocks": [
+        {
+          "p": "Pri možnosti <strong>Šablóna na klonovanie virtuálnych strojov</strong> sa stroj vytvorí a premení na šablónu Proxmoxu bez spustenia. Keďže sa nikdy nespustil, zachová obraz tak, ako ho publikuje distribúcia, s konfiguráciou cloud-init pripravenou pre klony. Šablónu nemožno spustiť: používa sa na klonovanie strojov."
+        },
+        {
+          "p": "V Proxmoxe sa šablóna klonuje cez <strong>More</strong> → <strong>Clone</strong> alebo z konzoly príkazom <code>qm clone</code>:"
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-pve-clone.png",
+            "alt": "Dialóg Clone VM Template 9000 tpl-debian-13 v Proxmoxe s cieľovým uzlom, VM ID 182, názvom web-03 a režimom Linked Clone",
+            "caption": "Klonovanie šablóny tpl-debian-13 ako web-03."
+          }
+        },
+        {
+          "code": {
+            "code": "qm clone 9000 201 --name web-01\nqm clone 9000 202 --name web-02 --full"
+          }
+        },
+        {
+          "table": {
+            "headers": [
+              "Režim",
+              "Čo vytvorí"
+            ],
+            "rows": [
+              [
+                "Linked Clone",
+                "Disk, ktorý uchováva len zmeny vykonané oproti šablóne. Vytvorí sa v priebehu sekúnd a vyžaduje, aby šablóna zostala na svojom mieste."
+              ],
+              [
+                "Full Clone",
+                "Nezávislú kópiu disku, ktorá nezávisí od šablóny, vo zvolenom úložisku."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Každý klon preberá názov hostiteľa zo svojho vlastného názvu a pri prvom spustení dostane vlastné ID stroja a vlastné hostiteľské kľúče SSH. Pred spustením klonu mu karta <strong>Cloud-Init</strong> môže dať pevnú adresu alebo iné prihlasovacie údaje a karta <strong>Hardware</strong> vlastné zdroje. Klon začína s balíkmi obrazu, z ktorého sa šablóna vytvorila, a pri prvom spustení ich aktualizuje."
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "Agent hosťa QEMU",
+      "blocks": [
+        {
+          "p": "Cloudové obrazy neobsahujú agenta hosťa QEMU. Pri možnosti <strong>Nainštalovať agenta hosťa QEMU pri prvom spustení</strong> ProxMenux pridá k stroju súbor cloud-init, uložený v priečinku <code>snippets</code> úložiska s obsahom Snippets (<code>proxmenux-qemu-guest-agent.yaml</code> alebo <code>proxmenux-qemu-guest-agent-ssh-password.yaml</code>, keď zároveň zapína prihlasovanie heslom cez SSH), ktorý pri prvom spustení nainštaluje balík <code>qemu-guest-agent</code> a spustí ho. Agent umožňuje Proxmoxu zobraziť adresy IP stroja, čisto ho vypnúť a počas záloh zmraziť jeho súborové systémy."
+        },
+        {
+          "p": "Ak agent nie je nainštalovaný, pretože bol vypnutý alebo žiadne úložisko neuchováva snippety, dá sa nainštalovať v stroji správcom balíkov systému, napríklad <code>sudo apt install qemu-guest-agent</code>, a spustiť príkazom <code>sudo systemctl enable --now qemu-guest-agent</code>."
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "Stroj v Proxmoxe",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Nastavenie",
+              "Hodnota"
+            ],
+            "rows": [
+              [
+                "Disk",
+                "<code>scsi0</code> na jedinom kontroléri VirtIO SCSI, s discard a vláknom I/O."
+              ],
+              [
+                "Disk Cloud-Init",
+                "<code>ide2</code> na amd64, <code>scsi1</code> na arm64."
+              ],
+              [
+                "Sériový port",
+                "<code>serial0</code>, používaný konzolou xterm.js."
+              ],
+              [
+                "Agent hosťa QEMU",
+                "Zapnutý v konfigurácii, s trim klonovaných diskov."
+              ],
+              [
+                "Sieť",
+                "VirtIO na zvolenom moste, s tagom VLAN, ak bol zadaný."
+              ],
+              [
+                "Tagy",
+                "<code>proxmenux</code>, <code>linux</code> a rodina systému, napríklad <code>debian</code>."
+              ],
+              [
+                "Poznámky",
+                "Obraz a jeho súbor, používateľ a prístup a to, či je nainštalovaný agent hosťa, s odznakom Docs, ktorý odkazuje na túto stránku."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Odvtedy je to bežný virtuálny stroj Proxmoxu: zálohuje sa, mení, migruje alebo odstraňuje z Proxmoxu ako ktorýkoľvek iný a ProxMenux ho neudržiava v žiadnej vlastnej správe."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Čo sprievodca nerobí",
+      "blocks": [
+        {
+          "list": {
+            "items": [
+              "Iné systémy než uvedené distribúcie Linuxu, napríklad Windows alebo FreeBSD.",
+              "Adresy IPv6.",
+              "Viac ako jeden disk alebo jednu sieťovú kartu: pridávajú sa potom v Proxmoxe.",
+              "Vlastné nastavenia cloud-init nad rámec používateľa, prístupu, siete a agenta hosťa. Proxmox prijíma iné súbory cloud-init cez svoju voľbu <code>cicustom</code>.",
+              "GPU passthrough: pridáva sa potom cez <gpuLink>Pridať GPU do VM (Passthrough)</gpuLink>."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Súvisiace stránky",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              {
+                "href": "/docs/create-vm/vm-from-template",
+                "label": "VM zo šablóny",
+                "tail": "virtuálne stroje klonované zo šablóny, každý s vlastným názvom, používateľom, heslom alebo kľúčmi SSH a sieťou."
+              },
+              {
+                "href": "/docs/create-vm/system-linux",
+                "label": "Systém Linux",
+                "tail": "virtuálne stroje s Linuxom nainštalované z oficiálneho alebo lokálneho ISO."
+              },
+              {
+                "href": "/docs/create-vm/lxc",
+                "label": "Vytvoriť LXC zo šablóny",
+                "tail": "neprivilegované kontajnery Linuxu z oficiálnej šablóny Proxmoxu."
+              },
+              {
+                "href": "/docs/monitor/dashboard/vms-lxcs",
+                "label": "Karta VM a LXC",
+                "tail": "karta Monitora, v ktorej sa stroj zobrazuje a spravuje."
+              },
+              {
+                "href": "/docs/create-vm",
+                "label": "Vytvoriť VM",
+                "tail": "sprievodcovia pre virtuálne stroje v tom istom menu."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

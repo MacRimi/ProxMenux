@@ -155,7 +155,7 @@
     "publicIntro": "La connexion, l’état de l’authentification, la configuration initiale et le point d’accès léger <code>/api/system-info</code> sont publics :",
     "publicItems": [
       "<code>/api/auth/login</code> et <code>/api/auth/status</code> sont publics. <code>/api/auth/setup</code> crée le premier compte et refuse d’écraser des identifiants existants.",
-      "<code>/api/system-info</code> est un endpoint public d’informations système légères, dont <code>health.status</code>. Il n’exige pas de jeton. /api/auth/status est également public et permet de vérifier la disponibilité."
+      "<code>/api/system-info</code> répond sans jeton avec <code>health.status</code> uniquement ; le nom d’hôte, la durée de fonctionnement et ses autres champs nécessitent une session ou un jeton. /api/auth/status est également public et permet de vérifier la disponibilité."
     ],
     "cryptoTitle": "Cryptographie et stockage",
     "cryptoIntro": "ProxMenux Monitor est open source — rien de tout cela n'est secret. Documenter la pile ici explicitement est un choix délibéré: les opérateurs qui stockent des identifiants sur leur hôte méritent de savoir comment ces identifiants sont protégés avant de décider de leur faire confiance. Les algorithmes ci-dessous sont les mêmes que le code utilisé dans <code>scripts/auth_manager.py</code>; cette section est un contrat, pas une promesse de marketing.",
@@ -391,7 +391,7 @@
   },
   "pveAccounts": {
     "heading": "Comptes Proxmox VE",
-    "intro": "Les utilisateurs et les domaines de Proxmox VE peuvent se connecter au Moniteur, aux côtés des comptes locaux ou à leur place.<strong>Sécurité</strong> → <strong>Comptes Proxmox VE</strong> → <strong>Modifier</strong> les active. L'écran de connexion comporte alors un onglet <em>Proxmox VE</em> avec l'utilisateur, le mot de passe et le domaine, suivi du deuxième facteur (code TOTP ou clé de récupération) lorsque le compte en possède un.",
+    "intro": "Les utilisateurs et les domaines de Proxmox VE peuvent se connecter au Moniteur, aux côtés des comptes locaux ou à leur place.<strong>Sécurité</strong> → <strong>Comptes Proxmox VE</strong> → <strong>Modifier</strong> les active. L'écran de connexion comporte alors un onglet <em>Proxmox VE</em> avec l'utilisateur, le mot de passe et le domaine, suivi du deuxième facteur (code TOTP ou clé de récupération) lorsque le compte en possède un. Sur un hôte Proxmox Backup Server, ce sont les comptes du serveur de sauvegarde : voir <pbsMonitorLink>Connexion sur Proxmox Backup Server</pbsMonitorLink>.",
     "items": [
       "Le moniteur ne conserve aucune session propre : le navigateur détient un ticket Proxmox VE et le moniteur le vérifie par rapport au Proxmox VE API (<code>/access/permissions</code>) local au maximum une fois par minute. L'expiration, les domaines, le 2FA et les autorisations restent ceux de Proxmox VE, et un privilège supprimé atteint le moniteur dans la minute.",
       "Les comptes qui se connectent avec une clé de sécurité (WebAuthn) ou via un domaine OpenID Connect de Proxmox VE, se connectent sur l'interface Web Proxmox VE.Lorsque le moniteur est ouvert via HTTPS sous le même nom d'hôte, cette session se connecte également au moniteur.",

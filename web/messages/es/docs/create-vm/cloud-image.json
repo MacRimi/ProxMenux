@@ -1,0 +1,418 @@
+{
+  "meta": {
+    "title": "VM desde imagen cloud | Documentación de ProxMenux",
+    "description": "Crea una máquina virtual o una plantilla en Proxmox VE a partir de la imagen cloud oficial de una distribución Linux, configurada por cloud-init: usuario, contraseña, claves SSH y red, desde ProxMenux Monitor o el menú de consola."
+  },
+  "header": {
+    "title": "VM desde imagen cloud",
+    "description": "Un asistente que crea una máquina virtual, o una plantilla para clonarlas, a partir de la imagen cloud oficial de una distribución Linux. La imagen se comprueba con el checksum que publica su distribución, y cloud-init configura el usuario, el acceso y la red en el primer arranque.",
+    "section": "Máquinas virtuales"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "El asistente crea una máquina virtual normal de Proxmox con la API y las tareas de Proxmox. Recorre cinco pasos, <strong>Sistema</strong>, <strong>Acceso</strong>, <strong>Recursos</strong>, <strong>Red</strong> y <strong>Revisión</strong>, y no se crea nada hasta que se confirma el plan en el último. Está disponible en tres sitios:"
+        },
+        {
+          "table": {
+            "headers": ["Dónde", "Cómo abrirlo"],
+            "rows": [
+              [
+                "ProxMenux Monitor",
+                "<strong>Crear VM desde imagen cloud o plantilla</strong>, en la cabecera de la tarjeta <strong>Máquinas virtuales y contenedores</strong> de la pestaña <vmsLxcsLink>VM y LXC</vmsLxcsLink>. En su primer paso se elige entre <strong>Imagen cloud (Linux)</strong> y <strong>Plantilla (Linux o Windows)</strong>."
+              ],
+              [
+                "Pestaña Menux del Monitor",
+                "La entrada <strong>Crear VM desde imagen cloud</strong> de la pestaña <catalogLink>Menux</catalogLink> abre el mismo asistente."
+              ],
+              [
+                "Menú de consola",
+                "Menú principal → <strong>Crear VM y LXC a partir de una plantilla o script</strong> → <strong>Crear VM con Linux</strong> → <strong>Crear desde imagen cloud</strong>. Las preguntas son las mismas, en forma de diálogos, y se describen más abajo en <strong>El asistente de consola</strong>."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Quién puede usarlo",
+            "body": "En el Monitor el asistente requiere el perfil <strong>Administrador</strong>, y el botón no aparece para otros perfiles. En la pestaña Menux, un perfil con <strong>Ejecutar scripts y herramientas</strong> que no sea Administrador tiene un botón <strong>Abrir</strong> en la entrada, que ejecuta el asistente de consola en un terminal; sin esa acción, la entrada solo muestra su descripción. Los perfiles se describen en <accessLink>Usuarios y perfiles</accessLink>. El asistente de consola se ejecuta como root. Ninguno de los dos está disponible en un host con Proxmox Backup Server."
+          }
+        }
+      ]
+    },
+    {
+      "id": "what",
+      "title": "Imágenes cloud y cloud-init",
+      "blocks": [
+        {
+          "p": "Una <strong>imagen cloud</strong> es el disco de un sistema Linux ya instalado, que la distribución publica para las plataformas cloud. No tiene instalador ni escritorio: es un sistema de servidor de unos cientos de megabytes, sin usuario ni contraseña propios, que espera su configuración en el primer arranque."
+        },
+        {
+          "p": "Esa configuración la aporta <strong>cloud-init</strong>, un programa incluido en la imagen. Proxmox conecta a la máquina virtual una pequeña <strong>unidad Cloud-Init</strong> con los valores indicados en el asistente, y en el primer arranque cloud-init la lee: crea el usuario con su contraseña y sus claves SSH, pone como hostname el nombre de la máquina, configura la red y el DNS, amplía la partición del sistema hasta el tamaño del disco y actualiza los paquetes instalados."
+        },
+        {
+          "table": {
+            "headers": ["", "Imagen cloud", "Instalación desde una ISO"],
+            "rows": [
+              ["Instalación", "Ninguna: el sistema ya está instalado en la imagen.", "El instalador de la distribución, desde la consola de la máquina."],
+              ["Tiempo hasta un sistema en marcha", "Alrededor de un minuto para la descarga y la creación, más el primer arranque.", "El tiempo del instalador."],
+              ["Escritorio", "Ninguno: sistema de servidor, que se usa por SSH o por consola.", "Según la ISO: servidor o escritorio."],
+              ["Primera configuración", "Usuario, contraseña, claves SSH, hostname y red, indicados en el asistente y aplicados por cloud-init.", "La pide el instalador."],
+              ["Más máquinas del mismo sistema", "Una plantilla, que se clona en segundos.", "Otra instalación, o un clon de una máquina ya instalada."]
+            ]
+          }
+        },
+        {
+          "p": "Las instalaciones desde una ISO se describen en <systemLinuxLink>Sistema Linux</systemLinuxLink>."
+        }
+      ]
+    },
+    {
+      "id": "images",
+      "title": "Sistemas disponibles",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Sistema", "Usuario por defecto", "Arquitecturas"],
+            "rows": [
+              ["Debian 13 (Trixie) y Debian 12 (Bookworm)", "<code>debian</code>", "amd64, arm64"],
+              ["Ubuntu 26.04 LTS, 24.04 LTS y 22.04 LTS", "<code>ubuntu</code>", "amd64, arm64"],
+              ["Fedora 45", "<code>fedora</code>", "amd64, arm64"],
+              ["Rocky Linux 10 y 9", "<code>rocky</code>", "amd64, arm64"],
+              ["AlmaLinux 10 y 9", "<code>almalinux</code>", "amd64, arm64"],
+              ["openSUSE Leap 16.0", "<code>opensuse</code>", "amd64, arm64"],
+              ["Alpine Linux 3.23", "<code>alpine</code>", "amd64, arm64"],
+              ["Arch Linux", "<code>arch</code>", "amd64"]
+            ]
+          }
+        },
+        {
+          "p": "La lista muestra solo los sistemas publicados para la arquitectura del host. La imagen se descarga de los servidores de cada distribución cada vez que se crea una máquina, así que es la última que la distribución publica para esa versión. Proxmox la comprueba con el checksum SHA-256 o SHA-512 publicado junto a ella, y el fichero descargado se elimina al terminar la creación."
+        },
+        {
+          "p": "En amd64 la máquina arranca con SeaBIOS, y en arm64 con UEFI. Rocky Linux 10 y AlmaLinux 10 necesitan un modelo de CPU de nivel <code>x86-64-v3</code> o <code>host</code>, y el asistente solo ofrece esos para ellos."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "Sistema",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Campo", "Qué define"],
+            "rows": [
+              ["Nodo", "El nodo en el que se crea la máquina: el nodo del Monitor, que no se puede cambiar."],
+              ["ID de VM", "Empieza con el siguiente ID libre del clúster."],
+              ["Imagen cloud", "El sistema de la máquina, de la lista anterior."],
+              ["Crear", "<strong>Una máquina virtual</strong> o <strong>Una plantilla para clonar máquinas virtuales</strong>, que se describe más abajo en <strong>Plantillas</strong>."],
+              ["Nombre", "El nombre de la máquina en Proxmox, que cloud-init también pone como hostname. Se propone a partir del sistema, como <code>debian-13</code>, con <code>tpl-</code> delante en una plantilla."],
+              ["Arrancar al crearla", "Activado por defecto. No se ofrece para una plantilla, que nunca se arranca."],
+              ["Arrancar con el host", "Desactivado por defecto. Arranca la máquina cuando arranca el host."],
+              ["Instalar el agente QEMU en el primer arranque", "Activado por defecto. Se describe más abajo en <strong>El agente QEMU</strong>."]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-system.png",
+            "alt": "Paso Sistema del asistente Crear VM desde imagen cloud con el nodo, el ID de VM, Debian 13 (Trixie) como imagen cloud, Una máquina virtual, el nombre debian-13 y los tres interruptores",
+            "caption": "El paso Sistema, con una máquina virtual Debian 13."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Acceso: usuario, contraseña y claves SSH",
+      "blocks": [
+        {
+          "p": "<strong>Usuario</strong> es la cuenta que cloud-init crea en la máquina. Empieza con el usuario por defecto del sistema, como <code>debian</code> o <code>ubuntu</code>, y se puede cambiar: letras minúsculas, números, <code>_</code> y <code>-</code>, hasta 32 caracteres. <code>root</code> no se acepta. El usuario puede usar <code>sudo</code> sin contraseña."
+        },
+        {
+          "table": {
+            "headers": ["Acceso", "Qué obtiene el usuario"],
+            "rows": [
+              ["Clave SSH", "Inicia sesión por SSH con las claves indicadas. El usuario no tiene contraseña, así que no puede iniciar sesión en la consola."],
+              ["Contraseña", "Inicia sesión con la contraseña por SSH y en la consola de la máquina."],
+              ["Clave SSH y contraseña", "Inicia sesión por SSH con las claves o con la contraseña, y en la consola con la contraseña."]
+            ]
+          }
+        },
+        {
+          "p": "La contraseña tiene entre 5 y 256 caracteres y se escribe dos veces. Nunca llega a Proxmox tal como se escribe: antes se convierte en un hash SHA-512, y ese hash es lo que se guarda en la configuración de la máquina. Las claves públicas se pegan una por línea o se cargan desde un fichero <code>.pub</code>, hasta 10; se aceptan los tipos ed25519, RSA, ECDSA y de llave de seguridad, y una clave privada se rechaza."
+        },
+        {
+          "calloutInfo": {
+            "title": "Iniciar sesión con la contraseña por SSH",
+            "body": "Las imágenes cloud mantienen desactivado el inicio de sesión por SSH con contraseña. Cuando el acceso incluye una contraseña, ProxMenux lo activa con el mismo fichero de cloud-init que instala el agente QEMU, guardado en un almacenamiento con snippets. Sin ese almacenamiento, la revisión indica que el acceso por SSH con contraseña seguirá desactivado: la contraseña solo sirve entonces en la consola."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-access.png",
+            "alt": "Paso Acceso con el usuario debian, Clave SSH y contraseña como acceso, los dos campos de contraseña y una clave pública ed25519",
+            "caption": "Acceso con una clave SSH y una contraseña."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Recursos",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Campo", "Por defecto", "Límites"],
+            "rows": [
+              ["Almacenamiento", "El primer almacenamiento que acepta discos de máquinas virtuales", "Solo almacenamientos activos con contenido de imágenes de disco."],
+              ["Disco (GiB)", "16", "De 4 a 65536. El disco de la imagen se amplía hasta este tamaño."],
+              ["Núcleos", "2", "De 1 a 512."],
+              ["RAM (MiB)", "2048", "De 256 a 4194304."],
+              ["Modelo de CPU", "<code>x86-64-v2-AES</code>", "Solo en amd64. <code>x86-64-v2-AES</code> funciona en todos los nodos de un clúster, <code>x86-64-v3</code> en procesadores Haswell y posteriores, y <code>host</code> pasa todas las funciones de la CPU de este host, lo que puede impedir migrar la máquina a un nodo con otra CPU."]
+            ]
+          }
+        },
+        {
+          "p": "Se admite un disco mayor que el espacio libre del almacenamiento, con un aviso en la revisión."
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "title": "Red",
+      "blocks": [
+        {
+          "p": "<strong>Puente</strong> empieza en <code>vmbr0</code> cuando el host lo tiene. <strong>Etiqueta VLAN</strong> (de 1 a 4094) aparece en los puentes que admiten VLAN. La máquina obtiene su dirección IPv4 por DHCP, o una fija con <strong>Dirección fija</strong>: la dirección con su prefijo, como <code>192.168.1.50/24</code>, la puerta de enlace y hasta tres servidores DNS. Con el campo DNS vacío, la máquina usa los servidores DNS del host. El asistente configura solo IPv4."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Revisión",
+      "blocks": [
+        {
+          "p": "Antes de mostrar la revisión, el plan se comprueba con Proxmox: el nodo, el ID de VM, el almacenamiento, el puente y la VLAN, y la imagen con su checksum publicado. La revisión muestra cada paso con un botón <strong>Editar</strong> para volver a él, el fichero de imagen que se va a descargar y los avisos del plan. <strong>Crear la máquina virtual</strong>, o <strong>Crear la plantilla</strong>, inicia la creación."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-review.png",
+            "alt": "Paso Revisión con las secciones System, Access, Resources y Network, cada una con su botón Edit, la imagen debian-13-genericcloud-amd64.qcow2 y el botón Create the virtual machine",
+            "caption": "La revisión del plan, con el fichero de imagen que se va a descargar."
+          }
+        },
+        {
+          "p": "Proxmox descarga la imagen en un almacenamiento con contenido <strong>Import</strong> y guarda el fichero de cloud-init de ProxMenux en un almacenamiento con contenido <strong>Snippets</strong>. Cuando ningún almacenamiento del host los tiene, la revisión indica que el almacenamiento local también guardará ese contenido, y la creación lo añade a <code>local</code>. Cuando el almacenamiento local no puede aceptarlo, el plan se rechaza en el caso de Import, y en el de Snippets el agente y el acceso por SSH con contraseña quedan fuera, con un aviso."
+        },
+        {
+          "calloutInfo": {
+            "title": "Un plan comprobado caduca",
+            "body": "La comprobación vale cinco minutos. Si la revisión sigue abierta más tiempo, la creación responde que algo ha cambiado desde la revisión, y hay que volver a comprobar el plan."
+          }
+        }
+      ]
+    },
+    {
+      "id": "creation",
+      "title": "Creación",
+      "blocks": [
+        {
+          "p": "La creación se ejecuta como tareas nativas de Proxmox, una tras otra:"
+        },
+        {
+          "flow": {
+            "nodes": [
+              { "label": "Descargar y comprobar la imagen", "detail": "En el almacenamiento con contenido Import, con su checksum publicado" },
+              { "label": "Crear la máquina virtual", "detail": "Su disco importado de la imagen, la unidad Cloud-Init y un puerto serie" },
+              { "label": "Ampliar el disco", "detail": "Hasta el tamaño indicado en Recursos" },
+              { "label": "Arrancarla, o convertirla en plantilla", "detail": "La imagen descargada se elimina y se escriben las Notas" }
+            ]
+          }
+        },
+        {
+          "p": "El diálogo muestra cada paso con su tiempo y el progreso de la descarga, y <strong>Ver el registro</strong> abre el registro de la tarea de Proxmox de ese paso. Cerrar el diálogo no detiene la creación: al abrirlo de nuevo en la misma pestaña del navegador muestra la operación donde va."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-progress.png",
+            "alt": "Creación terminada de la VM 181 debian-13 con los cuatro pasos marcados y sus tiempos, y el mensaje Done",
+            "caption": "Creación terminada: la imagen descargada y comprobada en 10 segundos, y la máquina arrancada."
+          }
+        },
+        {
+          "p": "Cuando falla un paso, el diálogo indica si la máquina existe. Si se creó pero un paso posterior no terminó, como el arranque, la máquina se queda en Proxmox para revisarla allí con el registro de ese paso. Nunca se elimina por su cuenta. La imagen descargada se elimina en todos los casos."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "El asistente de consola",
+      "blocks": [
+        {
+          "p": "La consola hace las mismas preguntas en forma de diálogos, en este orden: el sistema, <strong>Una máquina virtual</strong> o <strong>Una plantilla</strong>, y <strong>Configuración por defecto</strong> o <strong>Configuración avanzada</strong>. Con la configuración por defecto usa el siguiente ID de VM libre, 2 núcleos, 2048 MiB de RAM, un disco de 16 GB, el puente <code>vmbr0</code> y el modelo de CPU <code>x86-64-v2-AES</code>; la configuración avanzada pregunta cada uno de ellos, la VLAN y si se arranca la máquina. Después pregunta el almacenamiento, el usuario, la clave SSH, la contraseña y la red."
+        },
+        {
+          "table": {
+            "headers": ["Opción de clave SSH", "Qué usa"],
+            "rows": [
+              ["Las claves de este host", "Las claves de <code>/root/.ssh/authorized_keys</code> del host, hasta 10. Se ofrece cuando ese fichero tiene claves."],
+              ["Pegar una clave pública", "Una clave pública, escrita o pegada en una sola línea."],
+              ["Sin clave SSH, solo contraseña", "Ninguna clave: la contraseña pasa a ser obligatoria."]
+            ]
+          }
+        },
+        {
+          "p": "Cuando ningún almacenamiento tiene contenido Import o Snippets, la consola pregunta si se añade al almacenamiento local. Un resumen muestra el plan completo antes de crearlo, y los pasos se muestran a medida que se ejecutan. Al terminar, la consola muestra el comando <code>ssh</code> para iniciar sesión en una máquina virtual, o el comando <code>qm clone</code> para clonar una plantilla. La consola no pregunta los servidores DNS, que son los del host, ni si la máquina arranca con el host."
+        }
+      ]
+    },
+    {
+      "id": "signin",
+      "title": "Iniciar sesión en la máquina",
+      "blocks": [
+        {
+          "p": "El primer arranque tarda unos minutos más que los siguientes: cloud-init actualiza los paquetes instalados e instala el agente QEMU. El comando <code>cloud-init status --wait</code> dentro de la máquina espera a que termine."
+        },
+        {
+          "table": {
+            "headers": ["Vía", "Cómo"],
+            "rows": [
+              ["SSH", "<code>ssh debian@192.168.1.50</code>, con el usuario y la dirección de la máquina. Con DHCP, la dirección aparece en el <strong>Summary</strong> de la máquina en Proxmox, en <strong>IPs</strong>, cuando el agente QEMU está en marcha."],
+              ["Consola xterm.js", "El menú <strong>Console</strong> de la parte superior de la máquina en Proxmox ofrece <strong>xterm.js</strong>, una consola de texto en el puerto serie de la máquina donde se puede copiar y pegar texto. Pide el usuario y la contraseña."],
+              ["Pestaña Console", "Muestra la pantalla de la máquina, también con inicio de sesión por usuario y contraseña."]
+            ]
+          }
+        },
+        {
+          "p": "Con acceso solo por clave SSH, el usuario no tiene contraseña, así que no se puede iniciar sesión en la consola: a la máquina se accede por SSH. Una contraseña añadida después en su pestaña <strong>Cloud-Init</strong> permite iniciar sesión en la consola. Las tareas de administración se ejecutan con <code>sudo</code>, que no pide contraseña."
+        }
+      ]
+    },
+    {
+      "id": "changes",
+      "title": "Cambiar la configuración después",
+      "blocks": [
+        {
+          "p": "Lo que aplica cloud-init queda en la pestaña <strong>Cloud-Init</strong> de la máquina en Proxmox: el usuario, la contraseña, el dominio y los servidores DNS, las claves SSH, la actualización de paquetes y la configuración IP. Para cambiar cualquiera de ellos, se edita allí, se pulsa <strong>Regenerate Image</strong> y se reinicia la máquina: cloud-init aplica los valores nuevos en el siguiente arranque."
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-pve-cloudinit.png",
+            "alt": "Pestaña Cloud-Init de la máquina virtual 181 en Proxmox con el usuario debian, la contraseña, DNS con la configuración del host, la clave SSH pública, Upgrade packages Yes e IP Config ip=dhcp",
+            "caption": "La pestaña Cloud-Init de la máquina, con los valores indicados en el asistente."
+          }
+        },
+        {
+          "p": "El disco se amplía en <strong>Hardware</strong> → el disco → <strong>Disk Action</strong> → <strong>Resize</strong>; cloud-init amplía la partición del sistema en el siguiente arranque. Todo lo demás de la máquina se configura en Proxmox como en cualquier otra máquina virtual."
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Plantillas",
+      "blocks": [
+        {
+          "p": "Con <strong>Una plantilla para clonar máquinas virtuales</strong>, la máquina se crea y se convierte en una plantilla de Proxmox sin arrancarla. Como nunca ha arrancado, conserva la imagen tal como la publica la distribución, con su configuración de cloud-init preparada para los clones. Una plantilla no se puede arrancar: se usa para clonar máquinas a partir de ella."
+        },
+        {
+          "p": "En Proxmox, una plantilla se clona con <strong>More</strong> → <strong>Clone</strong>, o desde la consola con <code>qm clone</code>:"
+        },
+        {
+          "figure": {
+            "src": "/vm/cloud-image/cloud-vm-pve-clone.png",
+            "alt": "Diálogo Clone VM Template 9000 tpl-debian-13 de Proxmox con el nodo de destino, el ID de VM 182, el nombre web-03 y Linked Clone como modo",
+            "caption": "Clonado de la plantilla tpl-debian-13 como web-03."
+          }
+        },
+        {
+          "code": {
+            "code": "qm clone 9000 201 --name web-01\nqm clone 9000 202 --name web-02 --full"
+          }
+        },
+        {
+          "table": {
+            "headers": ["Modo", "Qué crea"],
+            "rows": [
+              ["Linked Clone", "Un disco que guarda solo los cambios hechos a partir de la plantilla. Se crea en segundos y necesita que la plantilla se mantenga."],
+              ["Full Clone", "Una copia independiente del disco, que no depende de la plantilla, en el almacenamiento elegido."]
+            ]
+          }
+        },
+        {
+          "p": "Cada clon toma su hostname de su propio nombre y obtiene su propio identificador de máquina y sus propias claves de host SSH en su primer arranque. Antes de arrancar un clon, su pestaña <strong>Cloud-Init</strong> permite darle una dirección fija u otras credenciales, y su <strong>Hardware</strong> sus propios recursos. Un clon arranca con los paquetes de la imagen con la que se creó la plantilla y los actualiza en su primer arranque."
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "El agente QEMU",
+      "blocks": [
+        {
+          "p": "Las imágenes cloud no incluyen el agente QEMU. Con <strong>Instalar el agente QEMU en el primer arranque</strong>, ProxMenux añade a la máquina un fichero de cloud-init, guardado en la carpeta <code>snippets</code> del almacenamiento con contenido Snippets (<code>proxmenux-qemu-guest-agent.yaml</code>, o <code>proxmenux-qemu-guest-agent-ssh-password.yaml</code> cuando además activa el acceso por SSH con contraseña), que instala el paquete <code>qemu-guest-agent</code> en el primer arranque y lo pone en marcha. El agente permite a Proxmox mostrar las direcciones IP de la máquina, apagarla de forma ordenada y congelar sus sistemas de ficheros durante los backups."
+        },
+        {
+          "p": "Cuando el agente no se instala, porque se desactivó o porque ningún almacenamiento guarda snippets, se puede instalar dentro de la máquina con el gestor de paquetes del sistema, como <code>sudo apt install qemu-guest-agent</code>, y ponerlo en marcha con <code>sudo systemctl enable --now qemu-guest-agent</code>."
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "La máquina en Proxmox",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Ajuste", "Valor"],
+            "rows": [
+              ["Disco", "<code>scsi0</code> en una controladora VirtIO SCSI single, con discard y un hilo de E/S."],
+              ["Unidad Cloud-Init", "<code>ide2</code> en amd64, <code>scsi1</code> en arm64."],
+              ["Puerto serie", "<code>serial0</code>, que usa la consola xterm.js."],
+              ["Agente QEMU", "Activado en la configuración, con trim de los discos clonados."],
+              ["Red", "VirtIO en el puente elegido, con la etiqueta VLAN si se indicó."],
+              ["Etiquetas", "<code>proxmenux</code>, <code>linux</code> y la familia del sistema, como <code>debian</code>."],
+              ["Notas", "La imagen y su fichero, el usuario y el acceso, y si el agente QEMU está instalado, con una insignia Docs que enlaza a esta página."]
+            ]
+          }
+        },
+        {
+          "p": "A partir de ahí es una máquina virtual normal de Proxmox: se hace su backup, se cambia, se migra o se elimina desde Proxmox como cualquier otra, y ProxMenux no la mantiene bajo ninguna gestión propia."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Lo que el asistente no hace",
+      "blocks": [
+        {
+          "list": {
+            "items": [
+              "Sistemas distintos de las distribuciones Linux de la lista, como Windows o FreeBSD.",
+              "Direcciones IPv6.",
+              "Más de un disco o de una tarjeta de red: se añaden después en Proxmox.",
+              "Ajustes de cloud-init propios más allá del usuario, el acceso, la red y el agente QEMU. Proxmox acepta otros ficheros de cloud-init con su opción <code>cicustom</code>.",
+              "Passthrough de GPU: se añade después con <gpuLink>Añadir GPU a una VM (passthrough)</gpuLink>."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Páginas relacionadas",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              { "href": "/docs/create-vm/vm-from-template", "label": "VM desde plantilla", "tail": "máquinas virtuales clonadas de una plantilla, cada una con su propio nombre, usuario, contraseña o claves SSH y red." },
+              { "href": "/docs/create-vm/system-linux", "label": "Sistema Linux", "tail": "máquinas virtuales Linux instaladas desde una ISO oficial o local." },
+              { "href": "/docs/create-vm/lxc", "label": "Crear LXC a partir de una plantilla", "tail": "contenedores Linux sin privilegios a partir de una plantilla oficial de Proxmox." },
+              { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Pestaña VMs y LXCs", "tail": "la pestaña del Monitor donde se lista y gestiona la máquina." },
+              { "href": "/docs/create-vm", "label": "Crear VM", "tail": "los asistentes de máquinas virtuales del mismo menú." }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -42,7 +42,7 @@
     {
       "id": "where",
       "title": "Kde ho nájdete",
-      "intro": "Na uzle Proxmox otvorte ako root položku <strong>OCI manager Apps (Technology Preview)</strong> v hlavnom menu ProxMenux. Úvodná obrazovka ponúka:",
+      "intro": "Na uzle Proxmox otvorte ako root položku <strong>OCI manager Apps (Technology Preview)</strong> v hlavnom menu ProxMenux. Tie isté aplikácie inštaluje aj <catalogLink>karta Menux</catalogLink> v ProxMenux Monitor. V konzole ponúka úvodná obrazovka OCI manager Apps:",
       "blocks": [
         {
           "list": {
@@ -50,6 +50,7 @@
               "<strong>Vyhľadať aplikácie</strong> – vyhľadávanie podľa názvu v celom katalógu.",
               "<strong>Všetky aplikácie</strong> – úplný katalóg s počtom aplikácií.",
               "<strong>Spravovať nainštalované aplikácie OCI</strong> – aktualizovať, upravovať, odstraňovať alebo obnovovať existujúce inštalácie.",
+              "<strong>Nové aplikácie</strong> — aplikácie pridané od posledného otvorenia zoznamu s ich počtom; <strong>Aktualizovať katalóg</strong>; a <strong>Pridané za posledných 30 dní</strong>, od najnovších.",
               "<strong>Účty registrov</strong> – správa účtov na inštaláciu a aktualizáciu obrazov zo súkromných registrov.",
               "<strong>Nainštalovať obraz mimo katalógu</strong> – prispôsobiť súbor Compose, príkaz <code>docker run</code> alebo odkaz na obraz.",
               "Kategórie katalógu, každá s počtom aplikácií."

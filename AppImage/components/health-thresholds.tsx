@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useIsPbs } from "../lib/use-platform"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card"
 import { Input } from "./ui/input"
@@ -20,6 +20,7 @@ import {
   Database,
   Waves,
   Monitor,
+  Timer,
 } from "lucide-react"
 import { getApiUrl, getAuthToken } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
@@ -99,6 +100,11 @@ interface ThresholdsTree {
   lxc_mount: { warning: ThresholdLeaf; critical: ThresholdLeaf }
   pve_storage: { warning: ThresholdLeaf; critical: ThresholdLeaf }
   zfs_pool: { warning: ThresholdLeaf; critical: ThresholdLeaf }
+  sampling_intervals?: {
+    cpu: ThresholdLeaf
+    temperature: ThresholdLeaf
+    memory: ThresholdLeaf
+  }
 }
 
 // Pending edits: { "section/key" : "76" } — kept as raw strings while
@@ -249,6 +255,19 @@ const SECTIONS: SectionDef[] = [
       { path: ["zfs_pool", "critical"], label: "Critical" },
     ],
   },
+  // ── Telemetry & Performance ────────────────────────────────────
+  {
+    id: "sampling_intervals",
+    title: "Sampling intervals",
+    icon: Timer,
+    description:
+      "How often the Monitor reads the CPU, temperature and memory of the host. Longer intervals use less CPU; shorter ones refresh the figures sooner.",
+    fields: [
+      { path: ["sampling_intervals", "cpu"], label: "CPU interval" },
+      { path: ["sampling_intervals", "temperature"], label: "Temperature interval" },
+      { path: ["sampling_intervals", "memory"], label: "Memory interval" },
+    ],
+  },
 ]
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -294,6 +313,70 @@ function computeVisualRange(
     visMax = Math.min(backendMax, snap(mid + step * 2))
   }
   return { min: visMin, max: visMax }
+}
+
+// Value labels above a dual-handle slider. When the two labels would overlap they are placed side by side around the midpoint of both handles.
+function RangeValueLabels({
+  wPct,
+  cPct,
+  wText,
+  cText,
+  wClass,
+  cClass,
+}: {
+  wPct: number
+  cPct: number
+  wText: string
+  cText: string
+  wClass: string
+  cClass: string
+}) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const wRef = useRef<HTMLSpanElement>(null)
+  const cRef = useRef<HTMLSpanElement>(null)
+  const [close, setClose] = useState(false)
+  const GAP = 6
+
+  useLayoutEffect(() => {
+    const check = () => {
+      const box = boxRef.current
+      const w = wRef.current
+      const c = cRef.current
+      if (!box || !w || !c) return
+      const distance = ((cPct - wPct) / 100) * box.clientWidth
+      setClose(distance < (w.offsetWidth + c.offsetWidth) / 2 + GAP)
+    }
+    check()
+    if (typeof ResizeObserver === "undefined" || !boxRef.current) return
+    const ro = new ResizeObserver(check)
+    ro.observe(boxRef.current)
+    return () => ro.disconnect()
+  }, [wPct, cPct, wText, cText])
+
+  const mid = (wPct + cPct) / 2
+  const base = "absolute text-xs font-semibold tabular-nums whitespace-nowrap"
+  return (
+    <div ref={boxRef} className="relative h-6 sm:h-5 mb-1 select-none">
+      <span
+        ref={wRef}
+        className={`${base} ${wClass}`}
+        style={close
+          ? { left: `${mid}%`, transform: `translateX(calc(-100% - ${GAP / 2}px))` }
+          : { left: `${wPct}%`, transform: "translateX(-50%)" }}
+      >
+        {wText}
+      </span>
+      <span
+        ref={cRef}
+        className={`${base} ${cClass}`}
+        style={close
+          ? { left: `${mid}%`, transform: `translateX(${GAP / 2}px)` }
+          : { left: `${cPct}%`, transform: "translateX(-50%)" }}
+      >
+        {cText}
+      </span>
+    </div>
+  )
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -471,14 +554,21 @@ export function HealthThresholds() {
     const customisedClass = "border-blue-500 bg-blue-500/10 focus-visible:border-blue-500"
     const fieldClass = isCustomised ? customisedClass : severityClass
     const recommendedTooltip = `${t("settings.healthThresholds.recommended")}: ${leaf.recommended}${leaf.unit}`
+    const inputId = `health-threshold-${key.replace(/\//g, "-")}`
     return (
       <div key={key} className="flex items-center justify-between gap-2 py-1.5 px-1">
-        <span className="text-xs sm:text-sm text-foreground/90 min-w-0">
+        <label
+          htmlFor={inputId}
+          className="text-xs sm:text-sm text-foreground/90 min-w-0"
+        >
           {label}
-        </span>
+        </label>
         <div className="flex items-center gap-2 flex-shrink-0">
           <Input
+            id={inputId}
+            name={key}
             type="number"
+            inputMode="numeric"
             min={leaf.min}
             max={leaf.max}
             step={leaf.step}
@@ -623,22 +713,15 @@ export function HealthThresholds() {
       <div className="px-1 py-3">
         {/* Numeric labels above each handle, positioned absolutely so
             they ride above the corresponding thumb regardless of the
-            slider width. Pointer events disabled so they don't steal
-            clicks from the underlying range inputs. */}
-        <div className="relative h-6 sm:h-5 mb-1 select-none">
-          <span
-            className={`absolute -translate-x-1/2 text-xs font-semibold tabular-nums ${wCustom ? "text-blue-400" : "text-amber-500"}`}
-            style={{ left: `${wPct}%` }}
-          >
-            {wVal}{unit}
-          </span>
-          <span
-            className={`absolute -translate-x-1/2 text-xs font-semibold tabular-nums ${cCustom ? "text-blue-400" : "text-red-500"}`}
-            style={{ left: `${cPct}%` }}
-          >
-            {cVal}{unit}
-          </span>
-        </div>
+            slider width. */}
+        <RangeValueLabels
+          wPct={wPct}
+          cPct={cPct}
+          wText={`${wVal}${unit}`}
+          cText={`${cVal}${unit}`}
+          wClass={wCustom ? "text-blue-400" : "text-amber-500"}
+          cClass={cCustom ? "text-blue-400" : "text-red-500"}
+        />
 
         {/* Two range inputs stacked. Mobile track box is taller so the
             enlarged thumbs (h-7) have room to sit without clipping. */}
@@ -875,7 +958,14 @@ export function HealthThresholds() {
                       // Fallback for any future section shape — keep
                       // the original per-field number inputs.
                       <div className="divide-y divide-border/40">
-                        {section.fields.map((f) => renderField(f.path, f.label))}
+                        {section.fields.map((f) => {
+                          const leafKey = f.path[f.path.length - 1]
+                          const fieldLabel = tFallback(
+                            `settings.healthThresholds.sections.${section.id}.${leafKey}`,
+                            f.label,
+                          )
+                          return renderField(f.path, fieldLabel)
+                        })}
                       </div>
                     )}
                   </div>

@@ -859,7 +859,7 @@ TEMPLATES = {
             '(📦 {total_packages} total, 🔒 {security_count} security):\n\n'
             '{ct_list}'
         ),
-        'label': 'LXC updates available (experimental)',
+        'label': 'LXC updates available',
         'group': 'vm_ct',
         'default_enabled': False,
     },
@@ -1337,16 +1337,16 @@ TEMPLATES = {
         'default_enabled': True,
     },
     'node_disconnect': {
-        'title': '{hostname}: Node {node_name} disconnected',
-        'body': 'Node {node_name} has disconnected from the cluster.',
-        'label': 'Node disconnected',
+        'title': '{hostname}: Lost contact with node {node_name}',
+        'body': "Node {node_name} has been absent from this node's cluster membership for over a minute.",
+        'label': 'Node contact lost',
         'group': 'cluster',
         'default_enabled': True,
     },
     'node_reconnect': {
-        'title': '{hostname}: Node {node_name} reconnected',
-        'body': 'Node {node_name} has rejoined the cluster successfully.',
-        'label': 'Node reconnected',
+        'title': '{hostname}: Contact with node {node_name} restored',
+        'body': "Node {node_name} is back in this node's cluster membership.",
+        'label': 'Node contact restored',
         'group': 'cluster',
         'default_enabled': True,
     },
@@ -1853,7 +1853,7 @@ TEMPLATES = {
     },
     'burst_service_fail': {
         'title': '{hostname}: +{count} more services failed in {window}',
-        'body': '+{count} additional service failures detected in {window} ({total_count} total).\nThis typically indicates a node reboot or PVE service restart.\n\nAdditional failures:\n{details}',
+        'body': '+{count} additional service failures detected in {window} ({total_count} total).\n\nAdditional failures:\n{details}',
         'label': 'Service fail burst',
         'group': 'services',
         'default_enabled': True,
@@ -1895,7 +1895,7 @@ _HEALTH_CATEGORY_EVENTS = {
     'zfs': 'disk_io_error',
     'storage': 'storage_unavailable',
     'pve_services': 'service_fail',
-    'security': 'auth_fail',
+    'security': 'health_issue_new',
     'updates': 'update_summary',
 }
 
@@ -2017,6 +2017,13 @@ def render_template(event_type: str, data: Dict[str, Any],
                                    seconds=data['downtime_seconds'])
         if rejoined:
             template['body'] = rejoined
+    if event_type in ('node_disconnect', 'node_reconnect') and data.get('local_quorum_lost'):
+        # Membership is this node's view: when this node was outside the
+        # quorum too, the cause may be here rather than on the peer.
+        key = 'cluster.localQuorumLost' if event_type == 'node_disconnect' else 'cluster.localQuorumWasLost'
+        note = runtime_message(key, language)
+        if note:
+            template['body'] = template['body'] + '\n\n' + note
     backup_title_target = ''
     if event_type == 'backup_complete':
         template['title'] = runtime_message('backup.unconfirmedTitle', language,

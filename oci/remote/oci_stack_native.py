@@ -11,6 +11,7 @@ import stat
 import subprocess
 import time
 import tempfile
+import urllib.parse
 import uuid
 
 import oci_image_cache as image_cache
@@ -26,7 +27,8 @@ import oci_stack_adapters as adapters
 import oci_stack_replay as replay
 import oci_work_backup as work_backup
 import oci_zfs_recovery as zfs_recovery
-from oci_installation_state import container_curl, image_from_archive, parse_config, private_directory, sha
+from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
+                                    transient_image_volumes, unmounted_image_volumes)
 from oci_update_current import resolve_archive
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error
 import oci_mount_lock
@@ -41,6 +43,27 @@ def tcp_target(check):
         return str(ipaddress.IPv4Address(host)), port
     except ValueError as error:
         raise ValueError(translate('Invalid service check arguments')) from error
+
+
+def current_web_url(vmid, url):
+    """The web address saved at install names the LAN address the member had
+    then; DHCP may have given it another since. The check asks the address it
+    has now. Private stack addresses are fixed and kept as saved."""
+    import oci_native_stack
+    parts = urllib.parse.urlsplit(url)
+    try:
+        saved = ipaddress.IPv4Address(parts.hostname or '')
+    except ValueError:
+        return url
+    if saved in oci_native_stack.PRIVATE_STACK_NETWORK or saved.is_loopback or saved.is_link_local:
+        return url
+    try:
+        now = oci_native_stack.access_address(vmid, wait=0)
+        if not now or ipaddress.IPv4Address(now) in oci_native_stack.PRIVATE_STACK_NETWORK:
+            return url
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return url
+    return urllib.parse.urlunsplit(parts._replace(netloc=now + (f':{parts.port}' if parts.port else '')))
 
 
 def validate_database_transition(previous, candidate):
@@ -123,6 +146,9 @@ class NativeAdapter:
         self.keep_backup = None
         self.zfs_backups = None
         self.zfs_checked = False
+        # A recovery that keeps what each member is now: they were all
+        # restored already, and one was changed in Proxmox afterwards.
+        self.keep_current = False
 
     def state(self):
         return json.loads(self.journal.read_text())
@@ -253,6 +279,7 @@ class NativeAdapter:
         if spec.get('schema') != 1 or spec.get('dependencies') != expected:
             raise ValueError(translate('The dependency hook and the stack recipe differ'))
         self.work_base()
+        member_tx.warn_nearly_full(list(self.records), self.describe)
 
     def work_base(self):
         """Where the backups of this operation go. It is decided, and checked
@@ -294,10 +321,9 @@ class NativeAdapter:
         if image['architecture'] != old['architecture'] or image['os'] != 'linux':
             raise ValueError(translate('Incompatible image platform'))
         paths = [m['container_path'] for m in record['deployment'].get('mounts', [])]
-        transient = set(record.get('template', {}).get('proxmox', {}).get('installer_profile', {})
-                        .get('non_persistent_image_volumes', []))
-        if any(not any(p == target or p.startswith(target.rstrip('/') + '/') for target in paths)
-               for p in set(image['defaults'].get('Volumes') or {}) - transient):
+        transient = transient_image_volumes(record.get('template'))
+        if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {}) - transient, paths,
+                                   record['deployment'].get('environment'), image['defaults'].get('Env')):
             raise ValueError(translate('The new image requires additional persistent paths'))
         import_image = member_tx.layer_paths.prepare(archive, self.journal.parent / 'image-imports' / f'pve-import-{record["vmid"]}.tar')
         profile = record['deployment'].get('replay_profile', {})
@@ -493,16 +519,19 @@ class NativeAdapter:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if not self.is_running(vmid):
-                raise ValueError(f"{translate('A member stopped:')} {self.describe(vmid)}")
+                raise ValueError(f"{translate('A member stopped:')} {self.describe(vmid)}"
+                                 + member_tx.space_note(list(self.records), self.describe))
             try:
                 if check['type'] == 'exec':
                     member_tx.run('pct', 'exec', str(vmid), '--', *check['argv'])
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
-                        member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5', check['url'])
+                        member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5',
+                                      current_web_url(vmid, check['url']))
                 elif check['type'] == 'http':
-                    member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5', check['url'])
+                    member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5',
+                                  current_web_url(vmid, check['url']))
                 elif check['type'] == 'tcp':
                     with socket.create_connection(tcp_target(check), timeout=5):
                         pass
@@ -526,7 +555,8 @@ class NativeAdapter:
                 return
             except (RuntimeError, OSError):
                 time.sleep(2)
-        raise ValueError(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}")
+        raise ValueError(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
+                         + member_tx.space_note(list(self.records), self.describe))
 
     def validate_candidates(self, state):
         self.validate(self.plan)
@@ -604,6 +634,7 @@ class NativeAdapter:
             child['validated_config_sha256'] = sha(after)
             member_tx.checkpoint(journal, child, 'health-passed')
             member_tx.commit(self.root, journal, child)
+            member_tx.report_replication(child)
         primary_id = self.plan['primary_vmid']
         primary = instances.read(self.root, primary_id)
         primary['stack']['members'] = []
@@ -615,27 +646,64 @@ class NativeAdapter:
             primary['stack']['members'].append(record)
         instances.write(instances.location(self.root, primary_id), primary)
 
-    def restore(self, vmid, backup, identity):
-        self.validate(self.plan)
-        original = self.records[vmid]
+    def member_journal(self, vmid, identity):
+        """The journal of the operation on one member within this stack
+        operation, and its content; (None, None) when it has none yet."""
         current = instances.read(self.root, vmid)
         link = self.journal.parent / ('member-%s.json' % vmid)
         child_path = current.get('pending_transaction')
         if not child_path and link.exists():
             child_path = json.loads(link.read_text())['journal']
-        if child_path:
-            journal = Path(child_path)
-            synthetic = self.journal.parent / ('recovery-%s' % vmid) / 'transaction.json'
-            if (not journal.resolve().is_relative_to(instances.location(self.root, vmid).parent.resolve())
-                    and journal.resolve() != synthetic.resolve()):
-                raise ValueError(translate('The member journal is outside the registry'))
-            child = json.loads(journal.read_text())
-            if child.get('coordinated', {}).get('id') != identity:
-                raise ValueError(translate('The member journal belongs to another stack operation'))
+        if not child_path:
+            # A member this operation replaced is found by its own journal,
+            # which its record stops naming once it is restored.
+            for candidate in sorted((instances.location(self.root, vmid).parent / 'transactions').glob('*/transaction.json')):
+                try:
+                    coordinated = json.loads(candidate.read_text()).get('coordinated') or {}
+                except (OSError, ValueError):
+                    continue
+                if coordinated.get('id') == identity and coordinated.get('journal') in (None, str(self.journal)):
+                    child_path = str(candidate)
+                    break
+        if not child_path:
+            return None, None
+        journal = Path(child_path)
+        synthetic = self.journal.parent / ('recovery-%s' % vmid) / 'transaction.json'
+        if (not journal.resolve().is_relative_to(instances.location(self.root, vmid).parent.resolve())
+                and journal.resolve() != synthetic.resolve()):
+            raise ValueError(translate('The member journal is outside the registry'))
+        child = json.loads(journal.read_text())
+        if child.get('coordinated', {}).get('id') != identity:
+            raise ValueError(translate('The member journal belongs to another stack operation'))
+        if not link.exists() or json.loads(link.read_text()).get('journal') != str(journal):
+            # Kept for a later run: a restored member must never be restored again.
+            instances.write(link, {'journal': str(journal)})
+        return journal, child
+
+    def recovered_members(self):
+        """Each member that its recovery already restored, and whether it was
+        changed in Proxmox after that: {vmid: changed}."""
+        identity = self.state()['id']
+        found = {}
+        for vmid, original in self.records.items():
+            _, child = self.member_journal(vmid, identity)
+            if child and child.get('phase') == 'rolled-back':
+                found[vmid] = sha(member_tx.owned(vmid, original['installation_id'])) != child['restore_config_sha256']
+        return found
+
+    def restore(self, vmid, backup, identity):
+        self.validate(self.plan)
+        original = self.records[vmid]
+        journal, child = self.member_journal(vmid, identity)
+        if journal:
             if child['phase'] == 'rolled-back':
                 if sha(member_tx.owned(vmid, original['installation_id'])) != child['restore_config_sha256']:
-                    raise ValueError(translate('A member was modified after it was recovered'))
-                member_tx.cleanup_restored_format_dirs(vmid, original['deployment'], original['installation_id'])
+                    if not self.keep_current:
+                        raise ValueError(translate('A member was modified after it was recovered'))
+                    member_tx.log(f'keeping the current state of CT {vmid}, changed after its recovery')
+                member_tx.cleanup_restored_format_dirs(vmid, original['deployment'], original['installation_id'],
+                                                       original.get('template'), child.get('backup'),
+                                                       child.get('backup_compression', 'zstd'))
                 return
         else:
             directory = self.journal.parent / ('recovery-%s' % vmid)
@@ -653,7 +721,7 @@ class NativeAdapter:
                     'original_gpu_devices': member_tx.gpu_devices.planned(original['deployment']),
                     'coordinated': {'id': identity}, 'phase': 'backup-ready'}
                 instances.write(journal, child)
-            instances.write(link, {'journal': str(journal)})
+            instances.write(self.journal.parent / ('member-%s.json' % vmid), {'journal': str(journal)})
         if not child.get('stage'):
             child['stage'] = int(instances.command('pvesh', 'get', '/cluster/nextid').strip())
             instances.write(journal, child)
@@ -781,7 +849,7 @@ class NativeAdapter:
 _current = {'journal': None, 'primary': None}
 
 
-def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update'):
+def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False):
     if operation not in ('update', 'recreate'):
         raise ValueError(translate('Invalid stack operation'))
     root = instances.ROOT
@@ -806,6 +874,17 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                    for mount in member.get('deployment', {}).get('mounts', [])) and not acknowledge_external_data:
                 raise ValueError(translate('Confirm that host data is not reverted'))
             adapter = NativeAdapter(root, journal, state['plan'], acknowledge_external_data)
+            if state.get('phase') not in stack_tx.TERMINAL:
+                recovered = adapter.recovered_members()
+                changed = [adapter.describe(m) for m, was_changed in recovered.items() if was_changed]
+                if keep_current:
+                    if state.get('phase') != 'recovery-failed' or set(recovered) != set(adapter.records):
+                        raise ValueError(translate('The current state can only be kept when every member was already recovered'))
+                    adapter.keep_current = True
+                elif changed:
+                    # Checked before anything is stopped: the stack stays as it is.
+                    raise ValueError(f"{translate('Changed in Proxmox after the recovery:')} {', '.join(changed)}. "
+                                     f"{translate('Recover the stack again from the OCI management menu and keep its current state, or undo those changes.')}")
             if state.get('phase') in stack_tx.TERMINAL:
                 msg_ok(translate('The stack operation had already finished'))
                 msg_info(translate('Completing its final cleanup...'))
@@ -814,7 +893,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                 return result
             msg_ok(translate('Interrupted stack operation found'))
             result = stack_tx.execute(journal, adapter)
-            msg_ok(translate('Stack recovery completed; every member is back to its previous installation.'))
+            msg_ok(translate('Stack operation closed; every member keeps its current state.') if keep_current
+                   else translate('Stack recovery completed; every member is back to its previous installation.'))
             return result
         import oci_stack_modify
         for member in primary['stack']['members']:
@@ -903,13 +983,16 @@ def main():
     parser.add_argument('--acknowledge-external-data', action='store_true')
     parser.add_argument('--keep-backup', metavar='STORAGE')
     parser.add_argument('--recovery-backend', choices=['backup', 'auto'])
+    parser.add_argument('--keep-current', action='store_true',
+                        help='close a recovery whose members were all restored, keeping their current state')
     args = parser.parse_args()
     if args.recovery_backend:
         os.environ['PROXMENUX_OCI_RECOVERY'] = args.recovery_backend
     if os.geteuid() != 0:
         parser.error(translate('Root privileges on the Proxmox node are required'))
     try:
-        run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation)
+        run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
+            keep_current=args.keep_current)
         return 0
     except BlockingIOError:
         msg_error(translate('Another OCI operation is using the registry. This operation was not started.'))

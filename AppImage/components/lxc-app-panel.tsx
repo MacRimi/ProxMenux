@@ -407,6 +407,10 @@ const SELFHST_THEME_LOGOS: Record<string, { lightTheme: string; darkTheme: strin
     lightTheme: `${SELFHST_WEBP_BASE}/hermes-agent.webp`,
     darkTheme: `${SELFHST_WEBP_BASE}/hermes-agent-light.webp`,
   },
+  "linux-containers-lxc": {
+    lightTheme: `${SELFHST_WEBP_BASE}/linux-containers-lxc-dark.webp`,
+    darkTheme: `${SELFHST_WEBP_BASE}/linux-containers-lxc-light.webp`,
+  },
   "llama-cpp": {
     lightTheme: `${SELFHST_WEBP_BASE}/llama-cpp.webp`,
     darkTheme: `${SELFHST_WEBP_BASE}/llama-cpp-light.webp`,
@@ -434,7 +438,7 @@ function selfhstThemeLogos(src: string) {
   const alias = THEMED_LOGO_ALIASES[src.toLowerCase()]
   if (alias) return SELFHST_THEME_LOGOS[alias]
   if (!src.toLowerCase().includes("cdn.jsdelivr.net/gh/selfhst/icons")) return null
-  const match = src.toLowerCase().match(/\/(frigate|github|hermes-agent|llama-cpp|portainer|tailscale|vaultwarden)(?:-(?:dark|light))?\.webp(?:[?#].*)?$/)
+  const match = src.toLowerCase().match(/\/(frigate|github|hermes-agent|linux-containers-lxc|llama-cpp|portainer|tailscale|vaultwarden)(?:-(?:dark|light))?\.webp(?:[?#].*)?$/)
   return match ? SELFHST_THEME_LOGOS[match[1]] : null
 }
 
@@ -592,6 +596,14 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     return () => { targetGeneration.current += 1 }
   }, [vmid, managed])
   useEffect(() => {
+    nativeRequest.current += 1
+    dockerRequest.current += 1
+    setNativeDiscovery(null)
+    setDockerDiscovery(null)
+    setDetectionNotice(null)
+    setSearchingApplications(false)
+  }, [cacheRevision])
+  useEffect(() => {
     const generation = targetGeneration.current
     const request = nativeRequest.current
     let cancelled = false
@@ -612,7 +624,7 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
           && dockerRequest.current === request) setDockerDiscovery(result)
     }).catch(() => { /* optional cached result; never initiate a scan */ })
     return () => { cancelled = true }
-  }, [vmid, managed])
+  }, [vmid, managed, cacheRevision])
   const [adguardSetupAvailable, setAdguardSetupAvailable] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [searchingApplications, setSearchingApplications] = useState(false)
@@ -1279,7 +1291,8 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     try {
       const r: SidecarResponse = await fetchApi(`/api/vms/${vmid}/apps/${appId}`, { method: "DELETE" })
       setSidecar(r)
-      setLxcAppsCached(vmid, r, suggestions)
+      setSuggestions(null)
+      setLxcAppsCached(vmid, r, null)
       onChange?.()
     } catch (e: any) {
       setError(e?.message || t("vmLxc.appEditor.deleteFailed"))

@@ -155,7 +155,7 @@
     "publicIntro": "Login, authentication status, initial setup and the lightweight <code>/api/system-info</code> endpoint are public:",
     "publicItems": [
       "<code>/api/auth/login</code> and <code>/api/auth/status</code> are public. <code>/api/auth/setup</code> creates the initial account and rejects attempts to overwrite existing credentials.",
-      "<code>/api/system-info</code> is a public lightweight system-information endpoint, including <code>health.status</code>. It is not decorated with the token requirement. /api/auth/status is another public endpoint suitable for a reachability check."
+      "<code>/api/system-info</code> answers without a token with <code>health.status</code> only; the host name, uptime and the rest of its fields need a session or a token. /api/auth/status is another public endpoint suitable for a reachability check."
     ],
     "cryptoTitle": "Cryptography and storage",
     "cryptoIntro": "ProxMenux Monitor is open source — none of this is secret. Documenting the stack here explicitly is a deliberate choice: users who store credentials on their host deserve to know how those credentials are protected before they decide to trust them. The algorithms below are the same ones the code in <code>scripts/auth_manager.py</code> uses; this section is a contract, not a marketing promise.",
@@ -391,7 +391,7 @@
   },
   "pveAccounts": {
     "heading": "Proxmox VE accounts",
-    "intro": "The users and realms of Proxmox VE can sign in to the Monitor, alongside local accounts or instead of them. <strong>Security</strong> → <strong>Proxmox VE accounts</strong> → <strong>Edit</strong> turns them on. The login screen then has a <em>Proxmox VE</em> tab with user, password and realm, followed by the second factor (TOTP code or recovery key) when the account has one.",
+    "intro": "The users and realms of Proxmox VE can sign in to the Monitor, alongside local accounts or instead of them. <strong>Security</strong> → <strong>Proxmox VE accounts</strong> → <strong>Edit</strong> turns them on. The login screen then has a <em>Proxmox VE</em> tab with user, password and realm, followed by the second factor (TOTP code or recovery key) when the account has one. On a Proxmox Backup Server host the accounts are those of the backup server: see <pbsMonitorLink>Signing in on Proxmox Backup Server</pbsMonitorLink>.",
     "items": [
       "The Monitor keeps no session of its own: the browser holds a Proxmox VE ticket, and the Monitor checks it against the local Proxmox VE API (<code>/access/permissions</code>) at most once a minute. Expiry, realms, 2FA and permissions remain those of Proxmox VE, and a privilege removed there reaches the Monitor within a minute.",
       "Accounts that sign in with a security key (WebAuthn), or through an OpenID Connect realm of Proxmox VE, sign in on the Proxmox VE web interface. With the Monitor opened over HTTPS at the same host name, that session also signs in to the Monitor.",

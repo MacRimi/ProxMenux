@@ -1275,7 +1275,7 @@ apply_installer_profile() {
   # again each time the container is created.
   if (( failed == 0 )) && [[ $nut_configuration == true ]]; then
     if oci_quiet python3 "${SCRIPT_DIR}/oci_nut_config.py" write "$rootfs" "$DEPLOYMENT_FILE" \
-        "$HOST_ROOT_UID" "$HOST_ROOT_GID"; then
+        "$HOST_ROOT_UID"; then
       oci_log "NUT configuration written for the UPS of the container"
     else
       oci_log "Cannot write the NUT configuration"
@@ -1883,6 +1883,20 @@ if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || ! jq -e 'has("import_image")' "$PR
 fi
 create_status=0
 oci_create_container "${CREATE_ARGS[@]}" || create_status=$?
+# Proxmox gives up on an image whose os-release names a distribution it does
+# not set up, such as a Docker Hardened Image (ID=dhi), and an explicit
+# ostype does not stop its detection: only an unmanaged container skips it.
+# Such an image is created once more as unmanaged, whose DNS and hosts files
+# ProxMenux prepares itself.
+if (( create_status != 0 )) && [[ $OSTYPE == auto-from-image ]] && [[ ! -e /etc/pve/lxc/${VMID}.conf ]]; then
+  DETECTED_OSTYPE=$(python3 "$OCI_RUNTIME_RESOLVER" --pve-ostype "$CREATE_IMAGE_PATH" 2>>"${OCI_LOG:-/dev/stderr}") \
+    || DETECTED_OSTYPE=""
+  if [[ $DETECTED_OSTYPE =~ ^[a-z]+$ ]]; then
+    oci_log "Proxmox could not detect the distribution of the image; creating it as: $DETECTED_OSTYPE"
+    create_status=0
+    oci_create_container "${CREATE_ARGS[@]}" --ostype "$DETECTED_OSTYPE" || create_status=$?
+  fi
+fi
 [[ -z ${USER_DATABASES_ARCHIVE:-} ]] || rm -f "$USER_DATABASES_ARCHIVE"
 (( create_status == 0 )) || die "$(translate "Could not create the container:") CT $VMID"
 CT_CREATED=1
@@ -1905,14 +1919,14 @@ if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
 fi
 capture_volume_seeds
 MOUNT_INDEX=0
-CONTAINER_PUID=$(jq -r '[.environment[]? | select(.name == "PUID" or .name == "USER_ID" or .name == "UID") | .value] | last // "0"' "$DEPLOYMENT_FILE")
-CONTAINER_PGID=$(jq -r '[.environment[]? | select(.name == "PGID" or .name == "GROUP_ID" or .name == "GID") | .value] | last // "0"' "$DEPLOYMENT_FILE")
-IMAGE_VOLUME_UID=$(jq -r '.proxmox.installer_profile.volume_owner.uid // empty' "$TEMPLATE_FILE")
-IMAGE_VOLUME_GID=$(jq -r '.proxmox.installer_profile.volume_owner.gid // empty' "$TEMPLATE_FILE")
-[[ -z $IMAGE_VOLUME_UID ]] || CONTAINER_PUID=$IMAGE_VOLUME_UID
-[[ -z $IMAGE_VOLUME_GID ]] || CONTAINER_PGID=$IMAGE_VOLUME_GID
-[[ $CONTAINER_PUID =~ ^[0-9]+$ ]] || CONTAINER_PUID=0
-[[ $CONTAINER_PGID =~ ^[0-9]+$ ]] || CONTAINER_PGID=0
+# The application user starts as the image user and can be replaced by the
+# oci-compose user, PUID/PGID-style variables and volume_owner, in that order.
+APPLICATION_IDS=$(python3 "${SCRIPT_DIR}/oci_mount_idmap.py" application-ids \
+  --deployment "$DEPLOYMENT_FILE" --template "$TEMPLATE_FILE" --config "$CONF" 2>>"${OCI_LOG:-/dev/stderr}") \
+  || die "$(translate "Could not resolve the application user")"
+IFS=$'\t' read -r CONTAINER_PUID CONTAINER_PGID <<<"$APPLICATION_IDS"
+[[ $CONTAINER_PUID =~ ^[0-9]+$ && $CONTAINER_PGID =~ ^[0-9]+$ ]] \
+  || die "$(translate "Could not resolve the application user")"
 if [[ $UNPRIVILEGED_FLAG == 1 ]]; then
   HOST_ROOT_UID=100000
   HOST_ROOT_GID=100000
@@ -1989,13 +2003,37 @@ fi
 # application creates in it. The rule names the identity the application
 # writes with and, in an unprivileged container, its root user as well, which
 # is who lists the folders and answers the access checks of an NFS client.
+# The ZFS datasets under a directory that do not keep POSIX ACLs: the one
+# that holds it and those mounted inside it. Nothing off ZFS.
+zfs_datasets_without_acl() {
+  local source=$1 dataset name mountpoint acltype
+  command -v zfs >/dev/null 2>&1 || return 0
+  [[ $(findmnt -n -o FSTYPE -T "$source" 2>/dev/null) == zfs ]] || return 0
+  dataset=$(findmnt -n -o SOURCE -T "$source" 2>/dev/null)
+  [[ -n $dataset ]] || return 0
+  while IFS=$'\t' read -r name mountpoint acltype; do
+    [[ $name == "$dataset" || $mountpoint == "$source" || $mountpoint == "${source%/}"/* ]] || continue
+    [[ $acltype == off || $acltype == noacl ]] && printf '%s\n' "$name"
+  done < <(zfs list -H -r -t filesystem -o name,mountpoint,acltype "$dataset" 2>/dev/null)
+  return 0
+}
+
+ACL_DATASETS=()
 grant_shared_access() {
-  local source=$1 owner group triplet spec default_spec
+  local source=$1 owner group triplet spec default_spec dataset
   if ! command -v setfacl >/dev/null 2>&1 || ! command -v getfacl >/dev/null 2>&1; then
     # A host installed on ZFS does not bring the ACL tools.
     oci_log "Installing the acl package to grant access to $source"
     DEBIAN_FRONTEND=noninteractive apt-get install -y acl >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
   fi
+  # A ZFS dataset keeps no ACL until it is told to; the installer said so
+  # before the user granted the access. The modes of its files stay.
+  while IFS= read -r dataset; do
+    [[ -n $dataset ]] || continue
+    oci_log "Turning on POSIX ACLs on the ZFS dataset $dataset"
+    zfs set acltype=posixacl xattr=sa "$dataset" >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
+    ACL_DATASETS+=("$dataset")
+  done < <(zfs_datasets_without_acl "$source")
   spec="u:${HOST_BIND_UID}:rwX,g:${HOST_BIND_GID}:rwX"
   default_spec="d:u:${HOST_BIND_UID}:rwx,d:g:${HOST_BIND_GID}:rwx"
   if [[ $HOST_ROOT_UID != 0 ]]; then
@@ -2036,6 +2074,11 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
   IDMAP=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target) | .idmap] | first // empty' "$DEPLOYMENT_FILE")
   IDMAP_OPT=""
   [[ -z $IDMAP ]] || IDMAP_OPT=",idmap=${IDMAP}"
+  # shared and replicate, as the user set them in Proxmox.
+  PROXMOX_OPT=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target)
+    | .proxmox_options // {} | to_entries[]
+    | select((.key == "shared" or .key == "replicate") and (.value == "0" or .value == "1"))
+    | ",\(.key)=\(.value)"] | join("")' "$DEPLOYMENT_FILE")
   MOUNT_BIND_UID=$HOST_BIND_UID
   MOUNT_BIND_GID=$HOST_BIND_GID
   if [[ -n $IDMAP && ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
@@ -2060,7 +2103,7 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         REUSED_VOLUME=${MP_VALUE%%,*}
         [[ -n $REUSED_VOLUME ]] || die "$(translate "Cannot verify the reused disk:") $TARGET"
         oci_quiet pct set "$VMID" "--mp${MOUNT_INDEX}" \
-          "${REUSED_VOLUME},mp=${TARGET},backup=${BACKUP}${RO_OPT}" \
+          "${REUSED_VOLUME},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}" \
           || die "$(translate "Could not add the mount point:") $TARGET"
         oci_log "Persistent disk reused: $TARGET"
         MOUNT_NOTES+=("$(translate "Persistent disk reused:") $TARGET")
@@ -2068,7 +2111,7 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         continue
       fi
     fi
-    MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}"
+    MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}"
   elif [[ $TYPE == host-bind ]]; then
     [[ $SOURCE == /* && $SOURCE != *","* ]] || die "$(translate "Invalid host path:") $SOURCE"
     if [[ ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
@@ -2085,13 +2128,17 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         oci_log "Could not grant access with an ACL: $SOURCE"
         MOUNT_WARNINGS+=("$(translate "Access could not be granted completely; the application may be unable to write to:") $SOURCE")
       fi
+      if (( ${#ACL_DATASETS[@]} )); then
+        MOUNT_NOTES+=("$(translate "ACL support turned on for the ZFS dataset:") ${ACL_DATASETS[*]}")
+        ACL_DATASETS=()
+      fi
     fi
     if [[ -d $SOURCE ]]; then
       if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
         python3 "${SCRIPT_DIR}/oci_instance_transaction.py" --root "$INSTANCE_ROOT" \
           pin-host-source "$VMID" --journal "$PROXMENUX_OCI_TRANSACTION" --source "$SOURCE"
       fi
-      MP_VALUE="${SOURCE},mp=${TARGET},backup=0${RO_OPT}${IDMAP_OPT}"
+      MP_VALUE="${SOURCE},mp=${TARGET},backup=0${RO_OPT}${IDMAP_OPT}${PROXMOX_OPT}"
     elif [[ -f $SOURCE ]]; then
       [[ $SOURCE != *[[:space:]]* && $TARGET != *[[:space:]]* ]] \
         || die "$(translate "File bind mounts do not support spaces:") $SOURCE -> $TARGET"
@@ -2216,6 +2263,20 @@ prepare_managed_format_directories() {
     || die "$(translate "Could not add the mount point:") CT $VMID"
 }
 
+# An update puts back what the old container kept in the rootfs for the data
+# paths its image declares, before anything else is prepared or started.
+restore_carried_rootfs() {
+  local carry_failed=0
+  jq -e '.transaction_rootfs_carry != null' "$DEPLOYMENT_FILE" >/dev/null || return 0
+  mount_ct_rootfs
+  oci_quiet python3 "${SCRIPT_DIR}/oci_rootfs_carry.py" restore "/var/lib/lxc/${VMID}/rootfs" "$DEPLOYMENT_FILE" \
+    || carry_failed=1
+  oci_quiet pct unmount "$VMID" || carry_failed=1
+  (( carry_failed == 0 )) \
+    || die "$(translate "The data of the rootfs could not be kept for the new container")"
+}
+
+restore_carried_rootfs
 prepare_managed_format_directories "/var/lib/lxc/${VMID}/rootfs"
 prepare_unmanaged_network_files
 apply_extra_hosts
@@ -2400,6 +2461,17 @@ if [[ $START_AFTER == 1 ]]; then
     done < <(jq -r '.[] | select(.retrieval.method? == "container-file") | @base64' <<<"$CREDENTIALS")
   fi
   detect_container_ipv4 "$(translate "Container started")"
+  # Without a health check, the application at least has to stay up.
+  if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]]; then
+    for attempt in 1 2 3 4 5; do
+      if ! container_is_running; then
+        oci_log "The container stopped during its first start. Last console messages:"
+        [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+        die "$(translate "The application stopped during its first start:") CT $VMID"
+      fi
+      sleep 1
+    done
+  fi
   case "$PASSWORD_STATE" in
     retrieved) msg_ok "$(translate "Temporary password retrieved")" ;;
     missing) msg_warn "$(translate "The temporary password could not be retrieved.")" ;;

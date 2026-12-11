@@ -33,7 +33,7 @@
     {
       "id": "where",
       "title": "Where it is",
-      "intro": "OCI manager Apps opens from option <strong>OCI manager Apps (Technology Preview)</strong> of the ProxMenux main menu, on the Proxmox node and as root. Its first screen offers:",
+      "intro": "OCI manager Apps opens from option <strong>OCI manager Apps (Technology Preview)</strong> of the ProxMenux main menu, on the Proxmox node and as root. The <catalogLink>Menux tab</catalogLink> of ProxMenux Monitor installs the same applications. In the console, the first screen of OCI manager Apps offers:",
       "blocks": [
         {
           "list": {
@@ -41,6 +41,7 @@
               "<strong>Search applications</strong> — search by name across the catalog.",
               "<strong>All applications</strong> — the complete catalog, with the number of applications.",
               "<strong>Manage installed OCI applications</strong> — update, modify, remove or recover what was installed.",
+              "<strong>New applications</strong> — the applications added since the list was last opened, with their number; <strong>Refresh catalog</strong>; and <strong>Added in the last 30 days</strong>, newest first.",
               "<strong>Registry accounts</strong> — the accounts used to install and update images from private registries.",
               "<strong>Install an image that is not in the catalog</strong> — translate a Compose file, a <code>docker run</code> command or an image reference.",
               "The catalog categories, each with its number of applications."

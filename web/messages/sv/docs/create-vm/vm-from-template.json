@@ -1,0 +1,444 @@
+{
+  "meta": {
+    "title": "VM från mall | ProxMenux-dokumentation",
+    "description": "Skapa virtuella maskiner i Proxmox VE som kloner av en Linux- eller Windows-mall med en Cloud-Init-disk, och förbered Windows-mallar med Cloudbase-Init: namn, användare, lösenord, SSH-nycklar och nätverk för varje klon, från ProxMenux Monitor eller konsolmenyn."
+  },
+  "header": {
+    "title": "VM från mall",
+    "description": "En guide som skapar en virtuell maskin som en fullständig klon av en mall med en Cloud-Init-disk, Linux eller Windows, och ger den dess namn, användare, lösenord eller SSH-nycklar och nätverk. Windows-mallar förbereds med Cloudbase-Init från guiden för Windows-VM:ar.",
+    "section": "Virtuella maskiner"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "En mall är en virtuell maskin som har gjorts om till en förlaga som inte startas: den kopieras, och varje kopia är en ny virtuell maskin. När mallen har en <strong>Cloud-Init-disk</strong> kan varje kopia starta med sitt eget namn, användare, lösenord, SSH-nycklar och nätverk, som Proxmox skriver till den enheten och systemet tillämpar vid sin första uppstart. Guiden gör kopieringen och konfigurationen i ett enda steg."
+        },
+        {
+          "table": {
+            "headers": [
+              "Var",
+              "Hur den öppnas"
+            ],
+            "rows": [
+              [
+                "ProxMenux Monitor",
+                "<strong>Skapa VM från molnavbildning eller mall</strong>, i rubriken på kortet <strong>Virtuella maskiner och behållare</strong> i fliken <vmsLxcsLink>VM och LXC</vmsLxcsLink>. I första steget väljs <strong>Molnavbildning (Linux)</strong> eller <strong>Mall (Linux eller Windows)</strong>."
+              ],
+              [
+                "Fliken Menux i Monitor",
+                "Posten <strong>Skapa VM från mall</strong> på fliken <catalogLink>Menux</catalogLink> öppnar samma guide."
+              ],
+              [
+                "Konsolmeny",
+                "Huvudmeny → <strong>Skapa VM och LXC från mall eller skript</strong> → <strong>Skapa VM System Linux</strong> eller <strong>Skapa VM System Windows</strong> → <strong>Skapa VM från mall</strong>. Konsolen listar mallarna för det systemet."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Vem som kan använda den",
+            "body": "I Monitor kräver guiden profilen <strong>Administratör</strong>, och knappen visas inte för andra profiler. Profiler beskrivs i <accessLink>Användare och profiler</accessLink>. Konsolen körs som root. Ingen av dem är tillgänglig på en värd med Proxmox Backup Server."
+          }
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Mallar med en Cloud-Init-disk",
+      "blocks": [
+        {
+          "p": "Guiden listar de mallar på noden som har en Cloud-Init-disk. Linux och Windows läser enheten med olika program:"
+        },
+        {
+          "table": {
+            "headers": [
+              "",
+              "Linux",
+              "Windows"
+            ],
+            "rows": [
+              [
+                "Program i systemet",
+                "<strong>cloud-init</strong>, som ingår i distributionernas molnavbildningar.",
+                "<strong>Cloudbase-Init</strong>, som installeras när mallen förbereds."
+              ],
+              [
+                "Var mallen kommer ifrån",
+                "<cloudImageLink>VM från molnavbildning</cloudImageLink> med <strong>En mall att klona virtuella maskiner från</strong>, eller vilken Linux-mall som helst med cloud-init och en Cloud-Init-disk.",
+                "En Windows-VM som ProxMenux har förberett som mall, enligt beskrivningen nedan."
+              ],
+              [
+                "Användare",
+                "Väljs för varje klon.",
+                "Anges när mallen förbereds: varje klon har samma administratörsanvändare, med det lösenord som anges för var och en."
+              ],
+              [
+                "Tillämpas vid första uppstarten",
+                "Användare, lösenord, SSH-nycklar, namn, nätverk och DNS.",
+                "Namn, lösenord, nätverk och DNS, SSH-nycklar när OpenSSH är installerat i Windows, samt systempartitionens storlek."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Windows behöver Cloudbase-Init eftersom cloud-init bara finns för Linux. Proxmox VE skriver Cloud-Init-disken i det format som Cloudbase-Init läser när den virtuella maskinens operativsystem är en Windows-version, enligt beskrivningen i avsnittet Cloud-Init on Windows i Proxmox VE-dokumentationen."
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Förbereda en Windows-mall",
+      "blocks": [
+        {
+          "p": "Inga färdiga Windows-avbildningar distribueras: en Windows-mall börjar som en vanlig installation, som förbereds en gång. Konsolens guide <windowsLink>Windows-system</windowsLink> gör den förberedelsen när den ombeds:"
+        },
+        {
+          "steps": {
+            "items": [
+              {
+                "title": "Skapa VM:en",
+                "body": "I <strong>Skapa VM System Windows</strong> väljer du <strong>Förbered VM som mall</strong> och var Windows-ISO:n kommer ifrån: UUP Dump eller en egen. Skapa VM:en med ISO:n med VirtIO-drivrutinerna och ange klonernas administratörsanvändare, <code>Admin</code> som standard. <strong>Installera med ISO från UUP Dump</strong> och <strong>Installera med personlig ISO</strong> erbjuder samma förberedelse som en fråga efter frågan om VirtIO."
+              },
+              {
+                "title": "Installera Windows",
+                "body": "Installera Windows från VM:ens konsol och läs in VirtIO-drivrutinerna när installationsprogrammet frågar efter en disk."
+              },
+              {
+                "title": "Ställ in det",
+                "body": "Ställ in Windows så som varje klon ska starta: uppdateringar, program och inställningar."
+              },
+              {
+                "title": "Kör ProxMenux-skriptet",
+                "body": "Öppna skivan <strong>PROXMENUX</strong> i Windows och kör <strong>ProxMenux-Template.cmd</strong>, och godkänn frågan om administratörsbehörighet. Windows stängs av när det är klart."
+              },
+              {
+                "title": "Gör om den",
+                "body": "Gör om den avstängda VM:en till en mall, från Monitor eller konsolen, enligt beskrivningen i nästa avsnitt."
+              }
+            ]
+          }
+        },
+        {
+          "p": "I steg 1 bygger ProxMenux skivan <strong>PROXMENUX</strong>, en liten ISO med namnet <code>proxmenux-windows-template-&lt;ID&gt;.iso</code> på den lokala ISO-lagringen, med det aktuella stabila installationsprogrammet för Cloudbase-Init nedladdat från utgivaren, förberedelseskriptet och den valda användaren. VM:en får taggen <code>cloudbase-init</code>, som markerar den som förberedd tills den blir en mall."
+        },
+        {
+          "p": "<strong>ProxMenux-Template.cmd</strong> begär administratörsbehörighet och kör <code>prepare-template.ps1</code>, som gör följande inuti Windows:"
+        },
+        {
+          "table": {
+            "headers": [
+              "Steg",
+              "Vad det gör"
+            ],
+            "rows": [
+              [
+                "VirtIO-drivrutiner och QEMU-gästagent",
+                "Kör installationsprogrammet VirtIO guest tools från VirtIO-skivan: drivrutinerna för lagring, nätverk och bildskärm samt gästagenten."
+              ],
+              [
+                "Cloudbase-Init",
+                "Kontrollerar att installationsprogrammet är signerat av Cloudbase Solutions, installerar det som en tjänst under systemkontot och skriver dess konfiguration: användaren och administratörsgruppen med det namn den har på Windows språk, lösenordet från Proxmox, Cloud-Init-disken som enda källa och de steg som körs för varje klon."
+              ],
+              [
+                "Klonernas första uppstart",
+                "Ställer in tjänsten att starta från <code>SetupComplete.cmd</code>, som Windows kör när den första uppstarten efter Sysprep har avslutats, så att användaren och lösenordet tillämpas efter omstarterna under den uppstarten."
+              ],
+              [
+                "Windows utom Server",
+                "Aktiverar det inbyggda administratörskontot vid varje klons första uppstart, vilket de utgåvorna kräver, och tar bort paketet Microsoft.OneDriveSync, som stoppar Sysprep i Windows 11."
+              ],
+              [
+                "Administratörslösenord",
+                "Ersätter lösenordet som Windows installerades med mot ett slumpmässigt som inte visas: varje klon anger sitt eget."
+              ],
+              [
+                "Sysprep",
+                "Generaliserar Windows med svarsfilen från Cloudbase-Init och stänger av maskinen. När Sysprep stoppar för att en app har uppdaterats för bara en användare, vilket ofta händer med Microsoft Edge, tar skriptet bort den appen och kör Sysprep igen, upp till tre gånger."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "När Sysprep inte stänger av Windows",
+            "body": "Skriptet visar de senaste felen från Sysprep och sparar sin egen logg i <code>C:\\Windows\\Temp\\proxmenux-template.log</code>; Sysprep sparar sina loggar i <code>C:\\Windows\\System32\\Sysprep\\Panther</code>. När orsaken är åtgärdad kan skriptet köras igen: det som redan är installerat behålls."
+          }
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Göra om den förberedda VM:en till en mall",
+      "blocks": [
+        {
+          "p": "En förberedd VM visas, när den är avstängd, under <strong>Windows-VM:ar förberedda som mallar</strong> i Monitor-guidens första steg, med en knapp <strong>Gör om till mall</strong> som kräver ett andra klick för att bekräfta. I konsolen är det <strong>Skapa VM System Windows</strong> → <strong>Gör om förberedd VM till mall</strong>. En VM som fortfarande körs listas men kan inte göras om förrän Sysprep har stängt av den."
+        },
+        {
+          "table": {
+            "headers": [
+              "Ändring",
+              "Detalj"
+            ],
+            "rows": [
+              [
+                "Skivor",
+                "Installations-, VirtIO- och PROXMENUX-skivorna tas bort från VM:en, och PROXMENUX-ISO:n raderas från lagringen."
+              ],
+              [
+                "Cloud-Init-disk",
+                "Läggs till i <code>ide2</code> på systemdiskens lagring; en som redan finns i VM:en behålls."
+              ],
+              [
+                "Uppstart",
+                "Endast från systemdisken."
+              ],
+              [
+                "Mall",
+                "Proxmox gör om VM:en till en mall, och taggen <code>cloudbase-init</code> tas bort."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Omvandlingen avvisas om VM:en har ändrats efter att den kontrollerades, så en VM som har startats eller redigerats under tiden lämnas orörd."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Fält",
+              "Vad det anger"
+            ],
+            "rows": [
+              [
+                "Nod",
+                "Noden där klonen skapas: Monitors nod."
+              ],
+              [
+                "VM ID",
+                "Börjar med nästa lediga ID i klustret."
+              ],
+              [
+                "Mall",
+                "Nodens mallar med en Cloud-Init-disk, med ID, namn och system. När en väljs fylls mallens resurser och nätverk i."
+              ],
+              [
+                "Namn",
+                "VM:ens namn, som också blir systemets namn. Det börjar med mallens namn utan <code>tpl-</code>, följt av <code>-1</code>."
+              ],
+              [
+                "Starta efter skapandet",
+                "Startar klonen när den är klar."
+              ],
+              [
+                "Starta vid uppstart",
+                "Startar klonen tillsammans med noden."
+              ]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-system.png",
+            "alt": "Steget System i guiden Skapa VM från mall med noden, VM ID 120, mallen 231 tpl-win2022 Windows, namnet win2022-1, Starta efter skapandet påslaget och en förberedd VM 239 win11-prep med knappen Gör om till mall",
+            "caption": "En vald Windows-mall och en förberedd VM som väntar på att göras om."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Access",
+      "blocks": [
+        {
+          "p": "Med en Linux-mall börjar <strong>Användare</strong> med mallens användare och kan ändras, och accessen är en SSH-nyckel, ett lösenord eller båda, som i <cloudImageLink>VM från molnavbildning</cloudImageLink>. Lösenordet når Proxmox som en SHA-512-hash."
+        },
+        {
+          "p": "Med en Windows-mall är användaren den som mallen förbereddes med och kan inte ändras. Windows kräver att lösenordet har minst 8 tecken med tre av dessa typer: gemener, versaler, siffror och symboler; guiden kontrollerar det innan klonen skapas. SSH-nycklar ges till användaren bara när OpenSSH Server är installerat i mallen."
+        },
+        {
+          "calloutWarning": {
+            "title": "Lösenordet för en Windows-klon",
+            "body": "Cloudbase-Init behöver själva lösenordet, inte en hash, så Proxmox sparar det som det skrevs i VM:ens konfiguration, där Proxmox-administratörerna kan läsa det. Granskningen visar detta som en varning innan klonen skapas."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-access.png",
+            "alt": "Steget Access för en Windows-mall med den fasta användaren Admin, Lösenord som access, Windows regel för lösenord och de två lösenordsfälten",
+            "caption": "Access för en Windows-klon: mallens användare och dess lösenord."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Resurser och nätverk",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Fält",
+              "Standard",
+              "Gränser"
+            ],
+            "rows": [
+              [
+                "Lagring",
+                "Lagringen för mallens disk",
+                "Aktiva lagringar som behåller diskar för virtuella maskiner. Klonen är en fullständig kopia, oberoende av mallen."
+              ],
+              [
+                "Disk (GiB)",
+                "Storleken på mallens disk",
+                "Inte mindre än mallens disk. En större disk utökas efter kloningen, och systemet utökar sin partition vid första uppstarten."
+              ],
+              [
+                "Kärnor och RAM (MiB)",
+                "Mallens värden",
+                "1 till 512 kärnor, från 256 MiB."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "<strong>Bridge</strong> och <strong>VLAN-tagg</strong> börjar med mallens värden. Klonen får sin IPv4-adress via DHCP, eller en fast med <strong>Fast adress</strong>: adressen med dess prefix, gatewayen och upp till tre DNS-servrar. Utan DNS-servrar använder klonen värdens."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Granskning och skapande",
+      "blocks": [
+        {
+          "p": "Innan granskningen visas kontrolleras planen mot Proxmox: noden, VM-ID:t, mallen och dess disk, lagringen, bryggan och VLAN. Varje avsnitt i granskningen har en knapp <strong>Redigera</strong> som går tillbaka till dess steg."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-review.png",
+            "alt": "Steget Granskning med avsnitten System, Access, Resurser och Nätverk, varningen om lösenordet för en Windows-klon och knappen Skapa den virtuella maskinen",
+            "caption": "Granskningen av en Windows-klon, med varningen om dess lösenord."
+          }
+        },
+        {
+          "flow": {
+            "nodes": [
+              {
+                "label": "Klona mallen",
+                "detail": "En fullständig klon, som en inbyggd Proxmox-uppgift"
+              },
+              {
+                "label": "Tillämpa inställningarna",
+                "detail": "Kärnor, RAM, brygga, VLAN, användare, lösenord, SSH-nycklar, adress och DNS"
+              },
+              {
+                "label": "Utöka disken",
+                "detail": "Bara när en större disk begärdes"
+              },
+              {
+                "label": "Starta den virtuella maskinen",
+                "detail": "När Starta efter skapandet är på"
+              }
+            ]
+          }
+        },
+        {
+          "p": "Dialogrutan visar varje steg med dess tid, och <strong>Visa loggen</strong> öppnar loggen för Proxmox-uppgifterna för kloningen och starten. Att stänga dialogrutan stoppar inte skapandet. När ett steg efter kloningen misslyckas finns VM:en kvar i Proxmox för att granskas där; den tas aldrig bort av sig själv."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-progress.png",
+            "alt": "Skapandet av VM 120 win2022-1 från mallen tpl-win2022 är klart, med de fyra stegen markerade och deras tider, och meddelandet Klart",
+            "caption": "En Windows-klon som har skapats och startats."
+          }
+        }
+      ]
+    },
+    {
+      "id": "firstboot",
+      "title": "En klons första uppstart",
+      "blocks": [
+        {
+          "p": "Inloggning på en Linux-klon sker enligt beskrivningen i <cloudImageLink>VM från molnavbildning</cloudImageLink>: cloud-init tillämpar användaren, accessen och nätverket vid dess första uppstart."
+        },
+        {
+          "p": "En Windows-klon slutför den första uppstarten efter Sysprep, därefter ger Cloudbase-Init den dess namn, nätverk, lösenord och diskstorlek, och Windows startar om en gång för att tillämpa namnet. Några minuter efter starten går det att logga in med mallens användare och det angivna lösenordet, på VM:ens konsol eller via Fjärrskrivbord när det är aktiverat i mallen. Adressen visas i VM:ens <strong>Summary</strong> i Proxmox när gästagenten körs."
+        },
+        {
+          "p": "Värdena finns kvar i VM:ens flik <strong>Cloud-Init</strong> i Proxmox. Ett lösenord, en adress eller en SSH-nyckel som ändras där tillämpas vid VM:ens nästa start."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "Konsolen",
+      "blocks": [
+        {
+          "p": "<strong>Skapa VM från mall</strong> frågar, som dialogrutor, efter mallen, VM-ID:t, namnet, kärnorna, RAM, disken, bryggan, VLAN, om VM:en ska startas, lagringen, accessen och nätverket, visar en sammanfattning och kör samma steg som Monitor. <strong>Gör om förberedd VM till mall</strong> listar de förberedda VM:arna, anger vilka som fortfarande körs och gör om den valda efter en bekräftelse."
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Felsökning",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Vad som händer",
+              "Vad som ska kontrolleras"
+            ],
+            "rows": [
+              [
+                "Guiden listar ingen mall",
+                "Mallen behöver en Cloud-Init-disk under <strong>Hardware</strong>. Mallar från <cloudImageLink>VM från molnavbildning</cloudImageLink> och Windows-mallar som ProxMenux har gjort om har en."
+              ],
+              [
+                "En Windows-klon accepterar inte lösenordet",
+                "Cloudbase-Init sparar sin logg i <code>C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\log</code>. Ett nytt lösenord som anges i fliken Cloud-Init tillämpas vid nästa start."
+              ],
+              [
+                "En Windows-klon svarar inte på ping",
+                "Windows Server blockerar ping i sin brandvägg som standard; VM:en kan fortfarande nås via Fjärrskrivbord eller konsolen."
+              ],
+              [
+                "Sysprep stoppar i mallen",
+                "Dess fel finns i <code>C:\\Windows\\System32\\Sysprep\\Panther\\setuperr.log</code>. När orsaken är åtgärdad körs ProxMenux-Template.cmd igen."
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Relaterade sidor",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              {
+                "href": "/docs/create-vm/cloud-image",
+                "label": "VM från molnavbildning",
+                "tail": "virtuella Linux-maskiner och mallar från en distributions officiella molnavbildning."
+              },
+              {
+                "href": "/docs/create-vm/system-windows",
+                "label": "Windows-system",
+                "tail": "virtuella Windows-maskiner från en ISO, och deras förberedelse som mallar."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

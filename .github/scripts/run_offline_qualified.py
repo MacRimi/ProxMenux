@@ -14,6 +14,7 @@ import tempfile
 
 PYTHON_FILES = (
     "tests/test_host_update_jobs.py",
+    "tests/test_host_update_platform.py",
     "tests/test_host_update_transport.py",
     "tests/test_host_update_shell.py",
     "tests/test_host_update_auth.py",
@@ -36,6 +37,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_local_app_icons.py",
     "AppImage/scripts/tests/test_docker_app_discovery.py",
     "AppImage/scripts/tests/test_native_app_discovery.py",
+    "AppImage/scripts/tests/test_guest_probe_cost.py",
     "tests/test_audit_presentation.py",
     "tests/test_audit_safety_wording.py",
     "tests/test_audit_policy.py",
@@ -44,6 +46,9 @@ PYTHON_FILES = (
     "tests/storage/test_nvme_status_message.py",
     "tests/test_fastfetch_config_generation.py",
     "tests/test_notification_active_payloads.py",
+    "tests/test_security_health_notifications.py",
+    "AppImage/scripts/tests/test_apprise_rich_messages.py",
+    "AppImage/scripts/tests/test_oom_diagnostics.py",
     "tests/test_email_digest_rows.py",
     "AppImage/scripts/tests/test_app_watch_copies.py",
     "AppImage/scripts/tests/test_catalog_architecture.py",
@@ -52,6 +57,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_snippets_storage_readonly.py",
     "AppImage/scripts/tests/test_health_persistence_recurrence.py",
     "AppImage/scripts/tests/test_monitor_plain_lxc.py",
+    "AppImage/scripts/tests/test_lxc_remove.py",
 )
 NODE_FILES = (
     "tests/test_host_update_ui.cjs",
@@ -60,6 +66,7 @@ NODE_FILES = (
     "tests/test_reboot_recovery.cjs",
     "tests/test_proxmenux_version_row.cjs",
     "tests/test_lxc_update_jobs.cjs",
+    "tests/lxc_updates/test_lxc_remove_ui.cjs",
     "tests/test_api_import_boundaries.cjs",
     "tests/test_api_errors.cjs",
     "tests/test_optimization_labels.cjs",

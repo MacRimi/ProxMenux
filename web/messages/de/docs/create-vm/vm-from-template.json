@@ -1,0 +1,444 @@
+{
+  "meta": {
+    "title": "VM aus Vorlage | ProxMenux-Dokumentation",
+    "description": "Virtuelle Maschinen in Proxmox VE als Klone einer Linux- oder Windows-Vorlage mit Cloud-Init-Laufwerk erstellen und Windows-Vorlagen mit Cloudbase-Init vorbereiten: Name, Benutzer, Passwort, SSH-Schlüssel und Netzwerk für jeden Klon, über ProxMenux Monitor oder das Konsolenmenü."
+  },
+  "header": {
+    "title": "VM aus Vorlage",
+    "description": "Ein Assistent, der eine virtuelle Maschine als vollständigen Klon einer Vorlage mit Cloud-Init-Laufwerk erstellt, Linux oder Windows, und ihr Namen, Benutzer, Passwort oder SSH-Schlüssel und Netzwerk gibt. Windows-Vorlagen werden mit Cloudbase-Init über den Assistenten für Windows-VMs vorbereitet.",
+    "section": "Virtuelle Maschinen"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "Eine Vorlage ist eine virtuelle Maschine, die in ein Muster umgewandelt wurde, das nicht gestartet wird: Sie wird kopiert, und jede Kopie ist eine neue virtuelle Maschine. Hat die Vorlage ein <strong>Cloud-Init-Laufwerk</strong>, kann jede Kopie mit eigenem Namen, Benutzer, Passwort, SSH-Schlüsseln und Netzwerk starten, die Proxmox auf dieses Laufwerk schreibt und die das System bei seinem ersten Start anwendet. Der Assistent erledigt dieses Kopieren und diese Konfiguration in einem Schritt."
+        },
+        {
+          "table": {
+            "headers": [
+              "Wo",
+              "Wie er geöffnet wird"
+            ],
+            "rows": [
+              [
+                "ProxMenux Monitor",
+                "<strong>VM aus Cloud-Image oder Vorlage erstellen</strong> im Kopf der Karte <strong>Virtuelle Maschinen und Container</strong> auf der Registerkarte <vmsLxcsLink>VMs und LXCs</vmsLxcsLink>. Im ersten Schritt wird zwischen <strong>Cloud-Image (Linux)</strong> und <strong>Vorlage (Linux oder Windows)</strong> gewählt."
+              ],
+              [
+                "Registerkarte Menux des Monitors",
+                "Der Eintrag <strong>VM aus Vorlage erstellen</strong> in der Registerkarte <catalogLink>Menux</catalogLink> öffnet denselben Assistenten."
+              ],
+              [
+                "Konsolenmenü",
+                "Hauptmenü → <strong>VM und LXC aus einer Vorlage oder einem Skript erstellen</strong> → <strong>Linux-VM erstellen</strong> oder <strong>Windows-VM erstellen</strong> → <strong>VM aus Vorlage erstellen</strong>. Die Konsole listet die Vorlagen dieses Systems auf."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Wer ihn verwenden kann",
+            "body": "Im Monitor erfordert der Assistent das Profil <strong>Administrator</strong>, und bei anderen Profilen erscheint die Schaltfläche nicht. Profile werden unter <accessLink>Benutzer und Profile</accessLink> beschrieben. Die Konsole läuft als root. Keines von beiden ist auf einem Proxmox-Backup-Server-Host verfügbar."
+          }
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Vorlagen mit Cloud-Init-Laufwerk",
+      "blocks": [
+        {
+          "p": "Der Assistent listet die Vorlagen des Knotens auf, die ein Cloud-Init-Laufwerk haben. Linux und Windows lesen dieses Laufwerk mit unterschiedlichen Programmen:"
+        },
+        {
+          "table": {
+            "headers": [
+              "",
+              "Linux",
+              "Windows"
+            ],
+            "rows": [
+              [
+                "Programm im System",
+                "<strong>cloud-init</strong>, in den Cloud-Images der Distributionen enthalten.",
+                "<strong>Cloudbase-Init</strong>, bei der Vorbereitung der Vorlage installiert."
+              ],
+              [
+                "Herkunft der Vorlage",
+                "<cloudImageLink>VM aus Cloud-Image</cloudImageLink> mit <strong>Eine Vorlage zum Klonen virtueller Maschinen</strong> oder jede Linux-Vorlage mit cloud-init und einem Cloud-Init-Laufwerk.",
+                "Eine von ProxMenux als Vorlage vorbereitete Windows-VM, wie unten beschrieben."
+              ],
+              [
+                "Benutzer",
+                "Wird für jeden Klon gewählt.",
+                "Wird bei der Vorbereitung der Vorlage festgelegt: Alle Klone haben denselben Administratorbenutzer, mit dem für jeden einzelnen angegebenen Passwort."
+              ],
+              [
+                "Beim ersten Start angewendet",
+                "Benutzer, Passwort, SSH-Schlüssel, Name, Netzwerk und DNS.",
+                "Name, Passwort, Netzwerk und DNS, SSH-Schlüssel, wenn OpenSSH in Windows installiert ist, sowie die Größe der Systempartition."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Windows benötigt Cloudbase-Init, da cloud-init nur für Linux existiert. Proxmox VE schreibt das Cloud-Init-Laufwerk in dem Format, das Cloudbase-Init liest, wenn das Betriebssystem der VM eine Windows-Version ist, wie im Abschnitt Cloud-Init on Windows der Proxmox-VE-Dokumentation beschrieben."
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Eine Windows-Vorlage vorbereiten",
+      "blocks": [
+        {
+          "p": "Es werden keine fertigen Windows-Images verteilt: Eine Windows-Vorlage beginnt als gewöhnliche Installation, die einmal vorbereitet wird. Der Assistent <windowsLink>Windows-Systeme</windowsLink> der Konsole übernimmt diese Vorbereitung, wenn er darum gebeten wird:"
+        },
+        {
+          "steps": {
+            "items": [
+              {
+                "title": "Die VM erstellen",
+                "body": "In <strong>Windows-VM erstellen</strong> wird <strong>VM als Vorlage vorbereiten</strong> gewählt und die Herkunft der Windows-ISO: UUP Dump oder eine eigene. Die VM wird mit der ISO der VirtIO-Treiber erstellt und der Administratorbenutzer der Klone angegeben, standardmäßig <code>Admin</code>. <strong>Mit ISO von UUP Dump installieren</strong> und <strong>Mit persönlicher ISO installieren</strong> bieten dieselbe Vorbereitung als Frage nach der zu VirtIO an."
+              },
+              {
+                "title": "Windows installieren",
+                "body": "Windows wird über die Konsole der VM installiert; die VirtIO-Treiber werden geladen, wenn der Installer nach einem Datenträger fragt."
+              },
+              {
+                "title": "Einrichten",
+                "body": "Windows wird so eingerichtet, wie jeder Klon starten soll: Updates, Programme und Einstellungen."
+              },
+              {
+                "title": "Das ProxMenux-Skript ausführen",
+                "body": "In Windows wird der Datenträger <strong>PROXMENUX</strong> geöffnet und <strong>ProxMenux-Template.cmd</strong> ausgeführt, wobei die Administratorabfrage bestätigt wird. Nach Abschluss fährt Windows herunter."
+              },
+              {
+                "title": "Umwandeln",
+                "body": "Die gestoppte VM wird über den Monitor oder die Konsole in eine Vorlage umgewandelt, wie im nächsten Abschnitt beschrieben."
+              }
+            ]
+          }
+        },
+        {
+          "p": "In Schritt 1 erstellt ProxMenux den Datenträger <strong>PROXMENUX</strong>, eine kleine ISO namens <code>proxmenux-windows-template-&lt;ID&gt;.iso</code> im lokalen ISO-Speicher, mit dem aktuellen stabilen Installer von Cloudbase-Init, der von seinem Herausgeber heruntergeladen wird, dem Vorbereitungsskript und dem gewählten Benutzer. Die VM erhält den Tag <code>cloudbase-init</code>, der sie als vorbereitet kennzeichnet, bis sie zur Vorlage wird."
+        },
+        {
+          "p": "<strong>ProxMenux-Template.cmd</strong> fordert Administratorrechte an und führt <code>prepare-template.ps1</code> aus, das in Windows Folgendes erledigt:"
+        },
+        {
+          "table": {
+            "headers": [
+              "Schritt",
+              "Was er tut"
+            ],
+            "rows": [
+              [
+                "VirtIO-Treiber und QEMU-Gastagent",
+                "Führt den Installer der VirtIO-Gasttools vom VirtIO-Datenträger aus: Speicher-, Netzwerk- und Grafiktreiber sowie den Gastagenten."
+              ],
+              [
+                "Cloudbase-Init",
+                "Prüft, ob sein Installer von Cloudbase Solutions signiert ist, installiert es als Dienst des Systemkontos und schreibt seine Konfiguration: den Benutzer und die Gruppe Administratoren in der Sprache von Windows, das Passwort aus Proxmox, das Cloud-Init-Laufwerk als einzige Quelle und die Schritte, die es für jeden Klon ausführt."
+              ],
+              [
+                "Erster Start der Klone",
+                "Lässt den Dienst aus <code>SetupComplete.cmd</code> starten, das Windows ausführt, sobald sein erster Start nach Sysprep abgeschlossen ist, sodass Benutzer und Passwort nach den Neustarts dieses Starts angewendet werden."
+              ],
+              [
+                "Windows außer Server",
+                "Aktiviert beim ersten Start jedes Klons den integrierten Administrator, den diese Editionen benötigen, und entfernt das Paket Microsoft.OneDriveSync, das Sysprep in Windows 11 anhält."
+              ],
+              [
+                "Administratorpasswort",
+                "Ersetzt das Passwort, mit dem Windows installiert wurde, durch ein zufälliges, nicht angezeigtes: Jeder Klon legt sein eigenes fest."
+              ],
+              [
+                "Sysprep",
+                "Generalisiert Windows mit der Antwortdatei von Cloudbase-Init und fährt die Maschine herunter. Bricht Sysprep ab, weil eine App nur für einen Benutzer aktualisiert wurde, wie es bei Microsoft Edge häufig der Fall ist, entfernt das Skript diese App und führt Sysprep erneut aus, bis zu dreimal."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Wenn Sysprep Windows nicht herunterfährt",
+            "body": "Das Skript zeigt die letzten Fehler von Sysprep an und führt ein eigenes Protokoll in <code>C:\\Windows\\Temp\\proxmenux-template.log</code>; Sysprep legt seine Protokolle in <code>C:\\Windows\\System32\\Sysprep\\Panther</code> ab. Sobald die Ursache behoben ist, kann das Skript erneut ausgeführt werden: Bereits Installiertes bleibt erhalten."
+          }
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Die vorbereitete VM in eine Vorlage umwandeln",
+      "blocks": [
+        {
+          "p": "Eine vorbereitete VM erscheint, sobald sie gestoppt ist, unter <strong>Als Vorlagen vorbereitete Windows-VMs</strong> im ersten Schritt des Monitor-Assistenten, mit einer Schaltfläche <strong>In Vorlage umwandeln</strong>, die zur Bestätigung einen zweiten Klick verlangt. In der Konsole ist es <strong>Windows-VM erstellen</strong> → <strong>Vorbereitete VM in Vorlage umwandeln</strong>. Eine noch laufende VM wird aufgeführt, kann aber erst umgewandelt werden, wenn Sysprep sie heruntergefahren hat."
+        },
+        {
+          "table": {
+            "headers": [
+              "Änderung",
+              "Detail"
+            ],
+            "rows": [
+              [
+                "Datenträger",
+                "Die Installations-, VirtIO- und PROXMENUX-Datenträger werden aus der VM entfernt, und die PROXMENUX-ISO wird aus dem Speicher gelöscht."
+              ],
+              [
+                "Cloud-Init-Laufwerk",
+                "Wird in <code>ide2</code> auf dem Speicher des Systemdatenträgers hinzugefügt; ein bereits in der VM vorhandenes bleibt erhalten."
+              ],
+              [
+                "Boot",
+                "Nur vom Systemdatenträger."
+              ],
+              [
+                "Vorlage",
+                "Proxmox wandelt die VM in eine Vorlage um, und der Tag <code>cloudbase-init</code> wird entfernt."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Die Umwandlung wird abgelehnt, wenn sich die VM nach der Prüfung geändert hat, sodass eine zwischenzeitlich gestartete oder bearbeitete VM unverändert bleibt."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "System",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Feld",
+              "Was es festlegt"
+            ],
+            "rows": [
+              [
+                "Knoten",
+                "Der Knoten, auf dem der Klon erstellt wird: der Knoten des Monitors."
+              ],
+              [
+                "VM-ID",
+                "Beginnt mit der nächsten freien ID des Clusters."
+              ],
+              [
+                "Vorlage",
+                "Die Vorlagen des Knotens mit Cloud-Init-Laufwerk, mit ID, Name und System. Die Auswahl einer Vorlage übernimmt deren Ressourcen und Netzwerk."
+              ],
+              [
+                "Name",
+                "Der Name der VM, den auch das System übernimmt. Er beginnt mit dem Namen der Vorlage ohne <code>tpl-</code>, gefolgt von <code>-1</code>."
+              ],
+              [
+                "Nach der Erstellung starten",
+                "Startet den Klon, sobald er bereit ist."
+              ],
+              [
+                "Beim Hochfahren starten",
+                "Startet den Klon zusammen mit dem Knoten."
+              ]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-system.png",
+            "alt": "Schritt System des Assistenten VM aus Vorlage erstellen mit dem Knoten, der VM-ID 120, der Vorlage 231 tpl-win2022 Windows, dem Namen win2022-1, aktiviertem Nach der Erstellung starten und einer vorbereiteten VM 239 win11-prep mit ihrer Schaltfläche In Vorlage umwandeln",
+            "caption": "Eine ausgewählte Windows-Vorlage und eine vorbereitete VM, die auf die Umwandlung wartet."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Zugriff",
+      "blocks": [
+        {
+          "p": "Bei einer Linux-Vorlage beginnt <strong>Benutzer</strong> mit dem Benutzer der Vorlage und kann geändert werden; der Zugriff erfolgt per SSH-Schlüssel, Passwort oder beidem, wie unter <cloudImageLink>VM aus Cloud-Image</cloudImageLink>. Das Passwort erreicht Proxmox als SHA-512-Hash."
+        },
+        {
+          "p": "Bei einer Windows-Vorlage ist der Benutzer derjenige, mit dem die Vorlage vorbereitet wurde, und kann nicht geändert werden. Windows verlangt ein Passwort mit mindestens 8 Zeichen aus drei dieser Arten: Kleinbuchstaben, Großbuchstaben, Ziffern und Symbole; der Assistent prüft es, bevor der Klon erstellt wird. SSH-Schlüssel werden dem Benutzer nur übergeben, wenn OpenSSH Server in der Vorlage installiert ist."
+        },
+        {
+          "calloutWarning": {
+            "title": "Das Passwort eines Windows-Klons",
+            "body": "Cloudbase-Init benötigt das Passwort selbst, keinen Hash. Daher speichert Proxmox es so, wie es eingegeben wurde, in der Konfiguration der VM, lesbar für die Administratoren von Proxmox. Die Überprüfung zeigt dies als Warnung an, bevor der Klon erstellt wird."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-access.png",
+            "alt": "Schritt Zugriff für eine Windows-Vorlage mit dem festen Benutzer Admin, Passwort als Zugriff, der Passwortregel von Windows und den beiden Passwortfeldern",
+            "caption": "Zugriff für einen Windows-Klon: der Benutzer der Vorlage und sein Passwort."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Ressourcen und Netzwerk",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Feld",
+              "Standard",
+              "Grenzen"
+            ],
+            "rows": [
+              [
+                "Speicher",
+                "Der Speicher des Datenträgers der Vorlage",
+                "Aktive Speicher, die Datenträger virtueller Maschinen aufnehmen. Der Klon ist eine vollständige Kopie, unabhängig von der Vorlage."
+              ],
+              [
+                "Datenträger (GiB)",
+                "Die Größe des Datenträgers der Vorlage",
+                "Nicht kleiner als der Datenträger der Vorlage. Ein größerer Datenträger wird nach dem Klonen vergrößert, und das System erweitert seine Partition beim ersten Start."
+              ],
+              [
+                "Kerne und RAM (MiB)",
+                "Die der Vorlage",
+                "1 bis 512 Kerne, ab 256 MiB."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "<strong>Bridge</strong> und <strong>VLAN-Tag</strong> beginnen mit denen der Vorlage. Der Klon erhält seine IPv4-Adresse per DHCP oder eine feste mit <strong>Feste Adresse</strong>: die Adresse mit ihrem Präfix, das Gateway und bis zu drei DNS-Server. Ohne DNS-Server verwendet der Klon die des Hosts."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Überprüfung und Erstellung",
+      "blocks": [
+        {
+          "p": "Bevor die Überprüfung angezeigt wird, wird der Plan mit Proxmox geprüft: der Knoten, die VM-ID, die Vorlage und ihr Datenträger, der Speicher, die Bridge und das VLAN. Jeder Abschnitt der Überprüfung hat eine Schaltfläche <strong>Bearbeiten</strong>, die zu seinem Schritt zurückführt."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-review.png",
+            "alt": "Schritt Überprüfung mit den Abschnitten System, Zugriff, Ressourcen und Netzwerk, der Warnung zum Passwort eines Windows-Klons und der Schaltfläche Virtuelle Maschine erstellen",
+            "caption": "Die Überprüfung eines Windows-Klons, mit der Warnung zu seinem Passwort."
+          }
+        },
+        {
+          "flow": {
+            "nodes": [
+              {
+                "label": "Vorlage klonen",
+                "detail": "Ein vollständiger Klon, als native Proxmox-Aufgabe"
+              },
+              {
+                "label": "Einstellungen anwenden",
+                "detail": "Kerne, RAM, Bridge, VLAN, Benutzer, Passwort, SSH-Schlüssel, Adresse und DNS"
+              },
+              {
+                "label": "Datenträger vergrößern",
+                "detail": "Nur wenn ein größerer Datenträger angefordert wurde"
+              },
+              {
+                "label": "Virtuelle Maschine starten",
+                "detail": "Wenn Nach der Erstellung starten aktiviert ist"
+              }
+            ]
+          }
+        },
+        {
+          "p": "Der Dialog zeigt jeden Schritt mit seiner Dauer, und <strong>Protokoll anzeigen</strong> öffnet das Protokoll der Proxmox-Aufgaben des Klonens und des Starts. Das Schließen des Dialogs stoppt die Erstellung nicht. Schlägt ein Schritt nach dem Klonen fehl, bleibt die VM in Proxmox, um dort überprüft zu werden; sie wird nie von selbst entfernt."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-progress.png",
+            "alt": "Abgeschlossene Erstellung der VM 120 win2022-1 aus der Vorlage tpl-win2022 mit den vier abgehakten Schritten und ihren Zeiten sowie der Meldung Fertig",
+            "caption": "Ein Windows-Klon, erstellt und gestartet."
+          }
+        }
+      ]
+    },
+    {
+      "id": "firstboot",
+      "title": "Der erste Start eines Klons",
+      "blocks": [
+        {
+          "p": "Die Anmeldung an einem Linux-Klon erfolgt wie unter <cloudImageLink>VM aus Cloud-Image</cloudImageLink> beschrieben: cloud-init wendet Benutzer, Zugriff und Netzwerk beim ersten Start an."
+        },
+        {
+          "p": "Ein Windows-Klon schließt den ersten Start nach Sysprep ab; danach gibt Cloudbase-Init ihm Namen, Netzwerk, Passwort und Datenträgergröße, und Windows startet einmal neu, um den Namen anzuwenden. Einige Minuten nach dem Start erfolgt die Anmeldung mit dem Benutzer der Vorlage und dem angegebenen Passwort, an der Konsole der VM oder per Remotedesktop, sofern dieser in der Vorlage aktiviert ist. Die Adresse erscheint in der <strong>Summary</strong> der VM in Proxmox, sobald der Gastagent läuft."
+        },
+        {
+          "p": "Die Werte bleiben in der Registerkarte <strong>Cloud-Init</strong> der VM in Proxmox. Ein dort geändertes Passwort, eine geänderte Adresse oder ein geänderter SSH-Schlüssel wird beim nächsten Start der VM angewendet."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "Die Konsole",
+      "blocks": [
+        {
+          "p": "<strong>VM aus Vorlage erstellen</strong> fragt in Dialogen nach der Vorlage, der VM-ID, dem Namen, den Kernen, dem RAM, dem Datenträger, der Bridge, dem VLAN, ob die VM gestartet werden soll, dem Speicher, dem Zugriff und dem Netzwerk, zeigt eine Zusammenfassung an und führt dieselben Schritte wie der Monitor aus. <strong>Vorbereitete VM in Vorlage umwandeln</strong> listet die vorbereiteten VMs auf, gibt an, welche noch laufen, und wandelt die gewählte nach einer Bestätigung um."
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Fehlerbehebung",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Was passiert",
+              "Was zu prüfen ist"
+            ],
+            "rows": [
+              [
+                "Der Assistent listet keine Vorlage auf",
+                "Die Vorlage benötigt ein Cloud-Init-Laufwerk unter <strong>Hardware</strong>. Vorlagen aus <cloudImageLink>VM aus Cloud-Image</cloudImageLink> und von ProxMenux umgewandelte Windows-Vorlagen haben eines."
+              ],
+              [
+                "Ein Windows-Klon akzeptiert das Passwort nicht",
+                "Cloudbase-Init führt sein Protokoll in <code>C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\log</code>. Ein in der Registerkarte Cloud-Init festgelegtes neues Passwort wird beim nächsten Start angewendet."
+              ],
+              [
+                "Ein Windows-Klon antwortet nicht auf Ping",
+                "Windows Server blockiert Ping standardmäßig in seiner Firewall; die VM bleibt per Remotedesktop oder über die Konsole erreichbar."
+              ],
+              [
+                "Sysprep bricht in der Vorlage ab",
+                "Die Fehler stehen in <code>C:\\Windows\\System32\\Sysprep\\Panther\\setuperr.log</code>. Sobald die Ursache behoben ist, wird ProxMenux-Template.cmd erneut ausgeführt."
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Verwandte Seiten",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              {
+                "href": "/docs/create-vm/cloud-image",
+                "label": "VM aus Cloud-Image",
+                "tail": "Linux-VMs und -Vorlagen aus dem offiziellen Cloud-Image einer Distribution."
+              },
+              {
+                "href": "/docs/create-vm/system-windows",
+                "label": "Windows-Systeme",
+                "tail": "Windows-VMs von einer ISO und ihre Vorbereitung als Vorlagen."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

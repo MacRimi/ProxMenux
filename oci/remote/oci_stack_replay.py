@@ -10,6 +10,7 @@ import os
 import oci_console
 import oci_gpu_devices
 import oci_nested_mounts
+from oci_installation_state import transient_image_volumes, unmounted_image_volumes
 import oci_usb_passthrough
 from oci_ui import translate
 
@@ -135,10 +136,9 @@ def captured_menu_ready(primary, adapter, convert, expected_roles):
         for member in converted:
             targets = [m['container_path'] for m in member['deployment']['mounts']]
             declared = set(member['observed']['image']['defaults'].get('Volumes') or {})
-            declared -= set(member.get('template', {}).get('proxmox', {}).get('installer_profile', {})
-                            .get('non_persistent_image_volumes', []))
-            if any(not any(p == target or p.startswith(target.rstrip('/') + '/') for target in targets)
-                   for p in declared):
+            declared -= transient_image_volumes(member.get('template'))
+            if unmounted_image_volumes(declared, targets, member['deployment'].get('environment'),
+                                       member['observed']['image']['defaults'].get('Env')):
                 return False
     except (ValueError, KeyError, TypeError):
         return False
@@ -641,6 +641,7 @@ def normalize(record):
                                                        'lxc.signal.halt', 'lxc.console.logfile')
                    and not oci_nested_mounts.own(line)
                    and not oci_usb_passthrough.own(line)
+                   and not oci_console.is_dhcp_hook(line)
                    and not oci_console.is_start_mark_hook(line)]
     return {'schema_version': 1, 'deployment': plan, 'runtime': runtime,
             'preserved_native': preserved, 'generated_files': copy.deepcopy(files),

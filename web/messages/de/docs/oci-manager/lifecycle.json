@@ -466,6 +466,10 @@
                 "Proxmox verschiebt sie mit dem Container. Für HA müssen ihre Daten auf dem Zielknoten verfügbar sein, über gemeinsamen Speicher oder eine unterstützte Replikationskonfiguration."
               ],
               [
+                "Speicherreplikation",
+                "Ein Update baut den Container mit neuen Festplatten neu auf. ProxMenux entfernt den Replikationsjob samt seinen Kopien auf dem Zielknoten, bevor der Container neu aufgebaut wird, und erstellt ihn mit denselben Einstellungen erneut, wenn das Update oder seine Wiederherstellung endet; die erste Synchronisierung kopiert den gesamten Container. Ist der Zielknoten offline, stoppt das Update, bevor etwas geändert wird."
+              ],
+              [
                 "Host-Verzeichnisse und Geräte",
                 "Die gleichen Regeln wie bei jedem LXC: Ein Host-Verzeichnis muss auf dem Zielknoten vorhanden sein und als gemeinsam genutzt markiert werden, und ein GPU, Coral oder NPU muss dort vorhanden sein."
               ],

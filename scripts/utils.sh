@@ -609,6 +609,50 @@ hybrid_whiptail_msgbox() {
     fi
 }
 
+# The number of columns a text takes on screen.
+function _cell_width() {
+  python3 - "$1" 2>/dev/null <<'PY' || printf '%s' "${#1}"
+import sys
+import unicodedata
+sys.stdout.write(str(sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in sys.argv[1])))
+PY
+}
+
+# A text padded to a number of columns on screen. printf pads by bytes when the
+# terminal does not use a UTF-8 locale, which leaves accented headings short.
+function _pad_cell() {
+  python3 - "$1" "$2" 2>/dev/null <<'PY' || printf '%-*s' "$2" "$1"
+import sys
+import unicodedata
+text, width = sys.argv[1], int(sys.argv[2])
+used = sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in text)
+sys.stdout.write(text + " " * max(0, width - used))
+PY
+}
+
+# A change that only takes effect at the next boot. The marker is the one
+# Debian uses, in /run, so the boot itself clears it; until then the Monitor
+# shows the reboot as pending and names what asked for it.
+pmx_mark_reboot_required() {
+    local what="ProxMenux: $1" run="${PMX_RUN_DIR:-/run}"
+    touch "$run/reboot-required" 2>/dev/null || return 0
+    grep -qxF "$what" "$run/reboot-required.pkgs" 2>/dev/null \
+        || printf '%s\n' "$what" >> "$run/reboot-required.pkgs" 2>/dev/null
+    return 0
+}
+
+# Records the pending reboot and asks whether to restart now.
+pmx_offer_reboot() {
+    pmx_mark_reboot_required "$1"
+    if hybrid_whiptail_yesno "$(translate "Reboot Required")" \
+        "$(translate "Some changes require a reboot to take effect. Do you want to restart now?")" 10 60; then
+        msg_warn "$(translate "Rebooting the system...")"
+        reboot
+    else
+        msg_info2 "$(translate "You can reboot later manually.")"
+    fi
+}
+
 # An item of the Monitor's Catalog tab ends where its own flow does: a menu
 # other than the one the item opened, such as the one it returns to or the
 # main menu, ends instead of being drawn (see catalog/run_item.sh). Every menu

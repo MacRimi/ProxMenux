@@ -15,8 +15,9 @@ def dynamic_mode(deployment):
 
 
 def check_dynamic(config, value, deployment):
+    import oci_console
     hooks = [line.split(': ', 1)[1] for line in config.decode().splitlines()
-             if line.startswith('lxc.hook.mount: ')]
+             if line.startswith('lxc.hook.mount: ') and not oci_console.is_dhcp_hook(line)]
     if len(hooks) != 1:
         raise ValueError(translate('The dynamic NVIDIA hook is missing or duplicated'))
     match = re.fullmatch(r'/usr/local/lib/proxmenux/oci/nvidia-mount-([a-f0-9]{64})\.sh', hooks[0])

@@ -3,9 +3,11 @@ from __future__ import annotations
 import getpass
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 import time
 from dataclasses import dataclass
@@ -190,6 +192,17 @@ class TerminalUI:
 
     def info(self, text: str) -> None:
         print(text)
+
+    def edit_text(self, text: str, title: str | None = None) -> str:
+        """The text, as the user leaves it in their editor."""
+        editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or shutil.which("nano") or "vi"
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".env") as file:
+            file.write(text)
+            file.flush()
+            if subprocess.run([*shlex.split(editor), file.name], check=False).returncode != 0:
+                raise UserCancelled(title or self.title)
+            with open(file.name, encoding="utf-8") as edited:
+                return edited.read()
 
     def gauge(self, poll, title: str | None = None) -> None:
         """Print each new step while ``poll()`` returns (percent, text)."""
@@ -420,6 +433,20 @@ class DialogUI:
     def info(self, text: str, title: str | None = None) -> None:
         height, width = self._size(text, 6, MENU_WIDTH, 5)
         self._run(["--infobox", f"\n{text}", height, width], title)
+
+    def edit_text(self, text: str, title: str | None = None) -> str:
+        """The text, as the user leaves it in an editing window; text can be
+        pasted into it. Cancel leaves it unchanged."""
+        terminal = shutil.get_terminal_size((100, 30))
+        # Created readable by its owner only; removed when the window closes.
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".env") as file:
+            file.write(text)
+            file.flush()
+            result = self._run(["--editbox", file.name, str(max(12, terminal.lines - 4)),
+                                str(max(60, min(terminal.columns - 4, 140)))], title)
+        if result.returncode != 0:
+            raise UserCancelled(title or self.title)
+        return result.stderr
 
     def gauge(self, poll, title: str | None = None) -> None:
         """A dialog progress bar fed by ``poll()``, which returns (percent, text)

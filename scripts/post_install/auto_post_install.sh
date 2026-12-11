@@ -966,7 +966,7 @@ _update_existing_log2ram_auto() {
 
     msg_ok "$(translate "Log2RAM already registered — updating to latest configuration")"
     pmx_log2ram_setup "$(pmx_log2ram_current_size)" "$(pmx_log2ram_current_hours)" true || return 1
-    NECESSARY_REBOOT=1
+    pmx_log2ram_reboot_pending && NECESSARY_REBOOT=1
     register_tool "log2ram" true "$func_version"
     msg_success "$(translate "Log2RAM installation and configuration completed successfully.")"
 }
@@ -1148,7 +1148,7 @@ enable_zfs_autotrim() {
 
 
 setup_persistent_network() {
-    local FUNC_VERSION="1.2"
+    local FUNC_VERSION="1.3"
     # description: Pin NIC names to MAC addresses via systemd .link files so kernel updates don't shuffle interface names.
     local pve_version
     pve_version=$(pveversion 2>/dev/null | grep -oP 'pve-manager/\K[0-9]+' | head -1)
@@ -1222,6 +1222,7 @@ run_complete_optimization() {
     msg_success "$(translate "Complete post-installation optimization finished!")"
     
     if [[ "$NECESSARY_REBOOT" -eq 1 ]]; then
+        pmx_mark_reboot_required "post-install"
         whiptail --title "Reboot Required" \
             --yesno "$(translate "Some changes require a reboot to take effect. Do you want to restart now?")" 10 60
         if [[ $? -eq 0 ]]; then

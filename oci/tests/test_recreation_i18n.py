@@ -84,7 +84,7 @@ class SlovakEditorTests(unittest.TestCase):
     def test_environment_duplicate_is_an_error_not_an_instruction_to_duplicate(self):
         self.original['deployment']['environment'] *= 2
         self.saved = copy.deepcopy(self.original)
-        ui = EditorUI([], ['PASSWORD', UserCancelled()], confirms=[True])
+        ui = EditorUI(['one'], ['PASSWORD', UserCancelled()], confirms=[True])
         result = recreation.edit_section(self.original, ui, 'environment')
         self.assertIs(result, self.original)
         self.assertIn('Premenná je v definícii kontajnera uvedená viackrát; pred úpravou ju skontrolujte', self.text(ui))
@@ -94,13 +94,13 @@ class SlovakEditorTests(unittest.TestCase):
                                       ('VISIBLE', 'bad\x00value', 'Hodnota obsahuje nepodporovaný znak')):
             with self.subTest(name=name):
                 answers = [name] + ([value] if value is not None else []) + [UserCancelled()]
-                ui = EditorUI([], answers, confirms=[True, False])
+                ui = EditorUI(['one'], answers, confirms=[True, False])
                 self.assertIs(recreation.edit_section(self.original, ui, 'environment'), self.original)
                 self.assertIn(expected, self.text(ui))
 
     def test_new_secret_prompt_and_summary_do_not_expose_the_value(self):
         candidate = copy.deepcopy(self.original)
-        ui = EditorUI([], ['NEW_SECRET', 'fixture-new-secret'], confirms=[True, True, False])
+        ui = EditorUI(['one'], ['NEW_SECRET', 'fixture-new-secret'], confirms=[True, True, False])
         recreation.edit_setting(candidate, ui, 'environment')
         self.assertIn(('password', 'Nová hodnota pre NEW_SECRET'), ui.events)
         self.assertNotIn('fixture-new-secret', self.text(ui))

@@ -279,15 +279,22 @@ cleanup_corrupted_files() {
     fi
 }
 
-# Cleanup function
-cleanup() {
+# Its own name: utils.sh, sourced later, defines a cleanup() of its own
+# that would replace this one and leave the clone behind in /tmp.
+remove_install_tree() {
     if [ -d "$TEMP_DIR" ]; then
         rm -rf "$TEMP_DIR"
     fi
 }
+trap remove_install_tree EXIT
 
-# Set trap to ensure cleanup on exit
-trap cleanup EXIT
+# Clones left in /tmp by earlier runs whose process no longer exists.
+for _pmx_leftover in /tmp/proxmenux-install-* /tmp/proxmenux-beta-install-*; do
+    _pmx_pid=${_pmx_leftover##*-}
+    [[ -d "$_pmx_leftover" && ! -L "$_pmx_leftover" && -O "$_pmx_leftover" && "$_pmx_pid" =~ ^[0-9]+$ ]] || continue
+    kill -0 "$_pmx_pid" 2>/dev/null || rm -rf "$_pmx_leftover"
+done
+unset _pmx_leftover _pmx_pid
 
 
 # ==========================================================
@@ -956,9 +963,22 @@ install_normal_version() {
         mkdir -p "$BASE_DIR/oci/engine"
         cp -r "./oci/"* "$BASE_DIR/oci/engine/"
         find "$BASE_DIR/oci/engine" -type f -name '*.sh' -exec chmod +x {} +
+        # The catalog of this version is used until the next refresh: one
+        # refreshed before the update would hide what this version changed.
+        # The applications it brings are not new since the last visit: that
+        # count starts again from this catalog.
+        rm -f "$BASE_DIR/oci/catalog-cache/"*-current.json "$BASE_DIR/oci/catalog-cache/"*-seen.json \
+            "$BASE_DIR/oci/catalog-cache/monitor-refresh.stamp"
         # Multi-container applications already installed take the new start hook.
         bash "$BASE_DIR/oci/engine/remote/stack_dependency_hook.sh" --refresh >/dev/null 2>&1 || true
         systemctl try-restart proxmenux-oci-watchdog.service >/dev/null 2>&1 || true
+    fi
+    # The official plugins of the Monitor come with every version, like the
+    # OCI catalog. Installed plugins and added repositories are kept.
+    if [ -d "./plugins" ]; then
+        rm -rf "$BASE_DIR/plugins/official"
+        mkdir -p "$BASE_DIR/plugins/official"
+        cp -r "./plugins/"* "$BASE_DIR/plugins/official/" 2>/dev/null || true
     fi
     # A host backup job saved with a schedule systemd rejects never runs.
     bash "$BASE_DIR/scripts/backup_restore/backup_scheduler.sh" --repair-schedules >/dev/null 2>&1 || true

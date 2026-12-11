@@ -17,6 +17,7 @@ from typing import Any
 
 from . import host
 from . import network as access
+from . import password_hash
 from .i18n import source_text, translate
 from .ui import DialogUI, ReadableTags, TerminalUI, UserCancelled
 from .custom_mounts import ask_custom_mounts
@@ -43,6 +44,31 @@ def own_address_value(pattern: str, ipv4: str) -> str:
     if ipv4 in ("dhcp", "host"):
         return pattern
     return pattern.replace(CONTAINER_ADDRESS, ipv4.split("/", 1)[0])
+
+
+def generated_secret(name: str, generated: dict[str, Any]) -> str:
+    """A random secret: hexadecimal, or base64 for an application that wants
+    a key of an exact number of bytes in that form."""
+    size = int(generated.get("bytes", 16))
+    if generated.get("strategy") == "token-hex":
+        return secrets.token_hex(size)
+    if generated.get("strategy") == "token-base64":
+        return base64.b64encode(secrets.token_bytes(size)).decode()
+    raise InstallError(f"{name}: {translate('unsupported credential generator')}")
+
+
+def hashed_password(name: str, spec: dict[str, Any], environment: list[dict[str, Any]]) -> str:
+    """The hash of a password set before it, for an application that takes
+    only the hash of its login password: the password is the one the
+    installation shows. Its own key in the profile keeps it from an engine
+    that cannot make it (see catalog_refresh.filter_compatible_recipes)."""
+    password = next((item["value"] for item in environment if item["name"] == spec.get("of")), "")
+    if not password or spec.get("algorithm") != "argon2id":
+        raise InstallError(f"{name}: {translate('unsupported credential generator')}")
+    try:
+        return password_hash.argon2id(password)
+    except RuntimeError as error:
+        raise InstallError(f"{name}: {error}") from None
 
 
 def _example_default(name: str, example: str | None, timezone: str | None = None) -> str | None:
@@ -391,14 +417,23 @@ def ask_shared_directories(ui, template: dict[str, Any], mounts: list[dict[str, 
                 # The rules name the identity of the application and, in an
                 # unprivileged container, the one its root has on the host.
                 ids = ", ".join(str(value) for value in dict.fromkeys([uid, gid, *([shift] if shift else [])]))
-                if ui.confirm(translate(
+                text = translate(
                         "{path} already exists and belongs to another user of the host, so {app} cannot "
                         "write to it.\n\nProxMenux can add access rules (ACL) to this directory, to "
                         "everything inside it and to what is created there later, for the users and groups "
                         "{app} runs as on the host (IDs {ids}). The owner of the files does not change and "
                         "whatever reads or writes them today keeps doing so; the owner of the directory "
                         "also gets access to the files {app} creates.\n\nGrant {app} access to this "
-                        "directory?").format(path=mount["source"], app=title, ids=ids), True):
+                        "directory?").format(path=mount["source"], app=title, ids=ids)
+                datasets = host.zfs_datasets_without_acl(mount["source"])
+                if datasets:
+                    # A ZFS dataset keeps no ACL until it is told to.
+                    body, _, question = text.rpartition("\n\n")
+                    text = "\n\n".join([body, translate(
+                        "The directory is on ZFS without ACL support ({datasets}). ProxMenux turns it on "
+                        "for it (acltype=posixacl, xattr=sa); the permissions of the files that are there "
+                        "do not change.").format(datasets=", ".join(datasets)), question])
+                if ui.confirm(text, True):
                     mount["grant_access"] = True
         from .custom_mounts import validate_mount
         mount["container_path"] = validate_mount(mount, [*mounts, *added])
@@ -535,7 +570,11 @@ def build_deployment(
         return _build_rclone_deployment(template, ui)
     advanced = mode != DEFAULT_MODE
     defaults = template["proxmox"]["defaults"]
-    installer_profile = template["proxmox"].get("installer_profile", {})
+    # An application published as several images asks which one in every
+    # mode; the GPU profiles are the ones that image supports.
+    from . import image_choice
+    image_choice.ask(template, ui)
+    installer_profile = image_choice.restrict(template["proxmox"].get("installer_profile", {}), template)
     security_profile = template["proxmox"].get("security_profile", {})
     host_monitor = installer_profile.get("host_monitor")
     monitor_scope = "host" if host_monitor else None
@@ -789,6 +828,11 @@ def build_deployment(
             memory_dependent.append((item, label, default))
             continue
         generated = installer_profile.get("generated_sensitive_environment", {}).get(name)
+        hashed = installer_profile.get("generated_password_hashes", {}).get(name)
+        if hashed:
+            environment.append({"name": name, "value": hashed_password(name, hashed, environment),
+                                "sensitive": True})
+            continue
         if "choices" in item:
             value = choose_environment_value(item, ui, default)
             selected_choice = next(choice for choice in item["choices"] if choice["value"] == value)
@@ -847,9 +891,7 @@ def build_deployment(
                 prompt = f"{label} ({translate('empty = generate')})" if generated else label
                 value = ui.password(prompt, required=item["required"] and not generated)
             if not value and generated:
-                if generated.get("strategy") != "token-hex":
-                    raise InstallError(f"{name}: {translate('unsupported credential generator')}")
-                value = secrets.token_hex(int(generated.get("bytes", 16)))
+                value = generated_secret(name, generated)
             if not value and item["required"]:
                 raise InstallError(f"{name}: {translate('a value is required')}")
             minimum = installer_profile.get("minimum_secret_length", {}).get(name)
@@ -1847,7 +1889,7 @@ def _run_remote_install(
             shutil.copy2(project_root / 'remote' / 'oci_installation_state.py', temporary / 'oci_installation_state.py')
             shutil.copy2(project_root / 'remote' / 'oci_instances.py', temporary / 'oci_instances.py')
             shutil.copy2(project_root / 'remote' / 'oci_image_mountpoints.py', temporary / 'oci_image_mountpoints.py')
-            for helper in ('oci_layer_paths.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 shutil.copy2(project_root / 'remote' / helper, temporary / helper)
             if deployment_kind in stack_installers:
                 shutil.copy2(project_root / "remote" / "oci_stack_vmids.py", temporary / "oci_stack_vmids.py")
@@ -1886,7 +1928,7 @@ def _run_remote_install(
             archive.add(project_root / 'remote' / 'haos_healthcheck.py', arcname='haos_healthcheck.py')
             archive.add(project_root / 'remote' / 'oci_installation_state.py', arcname='oci_installation_state.py')
             archive.add(project_root / 'remote' / 'oci_instances.py', arcname='oci_instances.py')
-            for helper in ('oci_layer_paths.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 archive.add(project_root / 'remote' / helper, arcname=helper)
             if deployment_kind in stack_installers:
                 archive.add(project_root / "remote" / "oci_stack_vmids.py", arcname="oci_stack_vmids.py")
@@ -2151,12 +2193,22 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         # Only what this host can run is offered; the profile already in use
         # stays in the list so a recreation never loses it.
         found = host.gpus()
+        # A recipe can ask to come with the GPU of the host already chosen,
+        # the first of its list the host can run, instead of the CPU.
+        for wanted in hardware.get("preselect_detected", []):
+            profile = next((item for item in profiles if item["id"] == wanted), None)
+            if profile and _profile_usable(profile, found):
+                default_profile = wanted
+                break
         usable = [item for item in profiles
                   if item["id"] == default_profile or _profile_usable(item, found)]
         experimental = {item["id"] for item in usable if item.get("amd_gfx_targets") and host.rocm_support(
             found.get("amd_gfx_target"), tuple(item["amd_gfx_targets"])) == "experimental"}
         options = [(item["id"], item["label"]) for item in usable]
-        asked = advanced or not installer_profile.get("selkies")
+        # A Selkies application keeps the CPU in the default installation,
+        # unless its recipe asks for the GPU choice there too.
+        asked = (advanced or not installer_profile.get("selkies")
+                 or installer_profile["selkies"].get("gpu_prompt") == "every-mode")
         if asked and len(usable) < len(profiles) and len(usable) == 1:
             # Nothing but the CPU is left: say why there is nothing to choose.
             ui.message(translate("No usable GPU was found on this host. The application will be installed "
@@ -2284,6 +2336,12 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
                     if not re.fullmatch(r"[0-9]+", str(uid)) or int(uid) >= 4294967295:
                         raise InstallError(f"{name}: {translate('must contain a valid numeric UID for the GPU')}")
                     device["uid"] = int(uid)
+                elif "uid" in item:
+                    # An image whose application runs as one fixed user.
+                    uid = item["uid"]
+                    if isinstance(uid, bool) or not isinstance(uid, int) or not 0 <= uid < 4294967295:
+                        raise InstallError(f"{item['id']}: {translate('must contain a valid numeric UID for the GPU')}")
+                    device["uid"] = uid
                 try:
                     device = by_identity(device)
                 except ValueError as error:

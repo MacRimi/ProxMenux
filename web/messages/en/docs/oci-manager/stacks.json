@@ -381,6 +381,12 @@
               "rollback": "Restore every member"
             }
           }
+        },
+        {
+          "p": "If the recovery itself cannot finish, the stack stays as the recovery left it and the OCI management menu offers to recover it again. When the recovery had already restored every member and one of them was changed in Proxmox afterwards, such as a disk grown to make room, the menu offers to close the operation keeping the current state of every member instead of restoring the backups again. A run without a person, such as a scheduled update from ProxMenux Monitor, stops and leaves that choice to the user."
+        },
+        {
+          "p": "Before an update, any volume of the stack more than 90% full is named. When a member does not start, the error also names any full volume of the stack: a database that grows while it starts, with a migration or a rebuild of its indexes, stops when its volume fills."
         }
       ]
     },

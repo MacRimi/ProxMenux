@@ -55,7 +55,8 @@ class NativeExecWebReadinessTests(unittest.TestCase):
                         adapter.healthcheck(4800)
                 else:
                     adapter.healthcheck(4800)
-            self.assertEqual(probes, ['pct', 'pct', 'curl'])
+            # A failed check then reads the disk usage of the stack to name a full volume.
+            self.assertEqual(probes, ['pct', 'pct', 'curl'] + (['pct'] if status >= 400 else []))
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2)
 

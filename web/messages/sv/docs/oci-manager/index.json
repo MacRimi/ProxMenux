@@ -42,7 +42,7 @@
     {
       "id": "where",
       "title": "Var du hittar det",
-      "intro": "Öppna <strong>OCI manager Apps (Technology Preview)</strong> i ProxMenux huvudmeny på Proxmox-noden som root. Den första vyn erbjuder:",
+      "intro": "Öppna <strong>OCI manager Apps (Technology Preview)</strong> i ProxMenux huvudmeny på Proxmox-noden som root. Samma program kan även installeras från <catalogLink>fliken Menux</catalogLink> i ProxMenux Monitor. I konsolen erbjuder den första vyn i OCI manager Apps:",
       "blocks": [
         {
           "list": {
@@ -50,6 +50,7 @@
               "<strong>Sök program</strong> – sök efter namn i hela katalogen.",
               "<strong>Alla program</strong> – visa hela katalogen och antalet program.",
               "<strong>Hantera installerade OCI-program</strong> – uppdatera, ändra, ta bort eller återställ befintliga installationer.",
+              "<strong>Nya appar</strong> — apparna som lagts till sedan listan senast öppnades, med antal; <strong>Uppdatera katalogen</strong>; och <strong>Tillagda de senaste 30 dagarna</strong>, de nyaste först.",
               "<strong>Registerkonton</strong> – hantera konton för att installera och uppdatera avbildningar från privata register.",
               "<strong>Installera en avbildning utanför katalogen</strong> – anpassa en Compose-fil, ett <code>docker run</code>-kommando eller en avbildningsreferens.",
               "Katalogens kategorier, var och en med sitt antal program."

@@ -93,6 +93,8 @@ def command(*args):
         # Tool errors may contain credentials or environment values.
         reason = registry_error(result.stderr) if args[0] == 'skopeo' else None
         raise RuntimeError(reason or f"{args[0]} {translate('failed with exit code')} {result.returncode}")
+    if tuple(args[:2]) == ('pct', 'config'):
+        return native_reads.pve_config_bytes(result.stdout)
     return result.stdout
 
 
@@ -129,6 +131,13 @@ def image_from_archive(path):
                 'created': config.get('created'),
                 'architecture': config['architecture'], 'os': config.get('os'),
                 'defaults': {k: config.get('config', {}).get(k) for k in FIELDS}}
+
+
+def without_guest_identity(config):
+    """The configuration without the `meta:` line of Proxmox VE: the creation
+    time and identity of the guest, which Proxmox writes and renews on its own.
+    It is never a setting of the application."""
+    return b''.join(line for line in config.splitlines(keepends=True) if not line.startswith(b'meta: '))
 
 
 def parse_config(data):
@@ -261,6 +270,33 @@ def resolve_candidate(reference, architecture, *, _known_metadata=None):
             'defaults': defaults, 'version': version, 'created': config.get('created')}
 
 
+def image_repository(reference):
+    repo = reference.split('@', 1)[0]
+    if ':' in repo.rsplit('/', 1)[-1]:
+        repo = repo.rsplit(':', 1)[0]
+    return repo
+
+
+def postgres_major(image):
+    return next((value.split('=', 1)[1] for value in (image or {}).get('defaults', {}).get('Env') or []
+                 if isinstance(value, str) and value.startswith('PG_MAJOR=')), None)
+
+
+def same_major_reference(reference, current, candidate):
+    """The tag that keeps a PostgreSQL image on the major version its data
+    has, when the moving tag it follows (latest, alpine) moved to the next
+    one: the data of one major version does not start on another. None when
+    the tag names its version already or nothing changed."""
+    old, new = postgres_major(current), postgres_major(candidate)
+    if not old or not new or old == new or '@' in reference or not re.fullmatch(r'[0-9]+', old):
+        return None
+    name = reference.rsplit('/', 1)[-1]
+    tag = name.split(':', 1)[1] if ':' in name else 'latest'
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.-]*', tag):
+        return None
+    return f"{image_repository(reference)}:{old if tag == 'latest' else f'{old}-{tag}'}"
+
+
 def resolve_candidate_metadata(reference, architecture, known=None):
     """Monitor-only metadata fast path through the normal native resolver."""
     return resolve_candidate(reference, architecture, _known_metadata=known)
@@ -276,6 +312,36 @@ def same_image(candidate, image):
         return True
     return bool(candidate.get('layers') and candidate.get('created')
                 and candidate['layers'] == image.get('layers') and candidate['created'] == image.get('created'))
+
+
+def transient_image_volumes(template):
+    """Image volumes that do not block an update when they are not mounted:
+    those the recipe states hold no data, and those it lets the installation
+    leave out, a choice the user made then (Plex's /transcode, for one)."""
+    template = template or {}
+    stated = template.get('proxmox', {}).get('installer_profile', {}).get('non_persistent_image_volumes', [])
+    optional = [volume.get('container_path') for volume in template.get('container_contract', {}).get('volumes', [])
+                if 'skip' in (volume.get('installation_choice') or [])]
+    return set(stated) | {path for path in optional if isinstance(path, str)}
+
+
+def unmounted_image_volumes(declared, targets, environment=(), image_env=()):
+    """The volumes an image declares whose content would stay in the rootfs:
+    those outside every mount. PostgreSQL keeps all its data in PGDATA, so a
+    volume that holds the mount PGDATA points into is covered: some
+    applications mount /var/lib/postgresql/data below the /var/lib/postgresql
+    that PostgreSQL 18 images declare."""
+    def inside(path, parent):
+        return path == parent or path.startswith(parent.rstrip('/') + '/')
+
+    values = dict(item.split('=', 1) for item in image_env or () if isinstance(item, str) and '=' in item)
+    values.update({item['name']: str(item.get('value', '')) for item in environment or ()
+                   if isinstance(item, dict) and isinstance(item.get('name'), str)})
+    pgdata = values.get('PGDATA', '')
+    pgdata = os.path.normpath(pgdata) if pgdata.startswith('/') else None
+    return sorted(path for path in declared
+                  if not any(inside(path, target) for target in targets)
+                  and not (pgdata and any(inside(target, path) and inside(pgdata, target) for target in targets)))
 
 
 def compare(record, current, candidate=None):

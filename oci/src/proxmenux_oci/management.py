@@ -65,8 +65,15 @@ def inventory(project, progress=None):
                 configs[int(row['vmid'])] = instances.command('pvesh', 'get',
                     f'/nodes/{row["node"]}/lxc/{row["vmid"]}/config', '--output-format', 'json')
         decisions = instances.reconcile(instances.ROOT, resources, configs)
-        return [public_row(instances.read(instances.ROOT, d['vmid']), d)
-                for d in decisions if d['action'] == 'keep' and on_this_node(d['vmid'])]
+        rows = []
+        for decision in decisions:
+            if decision['action'] != 'keep' or not on_this_node(decision['vmid']):
+                continue
+            record = instances.read(instances.ROOT, decision['vmid'])
+            row = public_row(record, decision)
+            row['title'] = _row_title(instances, record, row)
+            rows.append(row)
+        return rows
 
 
 def on_this_node(vmid, configs=Path('/etc/pve/lxc')):
@@ -88,11 +95,20 @@ def saved_inventory(project):
                 continue
             record = instances.read(instances.ROOT, int(directory.name))
             row = public_row(record, {'reason': 'not-yet-checked'})
-            row['title'] = row['title'] or _stack_title(instances, record)
+            row['title'] = _row_title(instances, record, row)
             if row['hostname'] == f"OCI {record['vmid']}":
                 row['hostname'] = _config_hostname(record['vmid']) or row['hostname']
             rows.append(row)
         return rows
+
+
+def _row_title(instances, record, row):
+    """The name of a container in the lists: a member of a stack is named after
+    its stack and its role, since its own template only carries the name of
+    its Compose service ("app", "postgres")."""
+    if row.get('stack'):
+        return _stack_title(instances, record) or row['title']
+    return row['title'] or _stack_title(instances, record)
 
 
 def _stack_title(instances, record):
@@ -666,6 +682,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
     primary_id = record.get('stack_member', {}).get('primary_vmid', row['vmid'])
     primary = instances.read(instances.ROOT, primary_id)
     pending = primary.get('pending_stack_transaction')
+    changed = []
     if pending and runner is not None:
         ui.message(translate('Finish or recover pending OCI operations before preparing a batch.'), translate('OCI management'))
         return False
@@ -725,12 +742,35 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                 question=translate('Recover or complete the operation?'), default=True):
             return CANCELLED
         import json
-        members = json.loads(Path(pending).read_text())['plan']['members']
+        state = json.loads(Path(pending).read_text())
+        members = state['plan']['members']
+        if state.get('phase') == 'recovery-failed':
+            # A failed recovery that restored every member already, and some
+            # were changed in Proxmox afterwards: restoring them again would
+            # undo that work, so their current state can be kept instead.
+            try:
+                import oci_stack_native
+                adapter = oci_stack_native.NativeAdapter(instances.ROOT, Path(pending), state['plan'])
+                recovered = adapter.recovered_members()
+                if set(recovered) == set(adapter.records):
+                    changed = [adapter.describe(vmid) for vmid, was_changed in recovered.items() if was_changed]
+            except (ImportError, OSError, ValueError, KeyError, RuntimeError):
+                changed = []
+        if changed and not ui.review(
+                translate('The recovery restored every container of the application, and these were changed in '
+                          'Proxmox afterwards: {members}. The operation can be closed keeping the current state of '
+                          'every container, without restoring any backup. The containers that should be running are '
+                          'started and checked.').format(members=', '.join(changed)),
+                translate('Recover OCI stack'),
+                question=translate('Keep the current state and close the operation?'), default=False):
+            return CANCELLED
     if not pending and not _work_backup_ready(project, ui, primary_id):
         return False
     command = [sys.executable, str(project / 'remote/oci_stack_native.py'), str(primary_id)]
     if pending:
         command.append('--recover')
+        if changed:
+            command.append('--keep-current')
     else:
         command.extend(lifecycle_args)
         if action == 'recreate':
@@ -786,7 +826,7 @@ def _image_too_recent(project, vmid, min_age_days):
     import datetime
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
-    from oci_installation_state import parse_config, resolve_candidate
+    from oci_installation_state import parse_config, postgres_major, resolve_candidate, same_major_reference
     record = instances.read(instances.ROOT, vmid)
     primary_id = record.get('stack_member', {}).get('primary_vmid', vmid)
     primary = instances.read(instances.ROOT, primary_id) if primary_id != vmid else record
@@ -797,7 +837,18 @@ def _image_too_recent(project, vmid, min_age_days):
         reference = member_record['template']['container_contract']['image']['reference']
         arch = parse_config(instances.command('pct', 'config', str(member)))['arch']
         candidate = resolve_candidate(reference, arch)
-        installed = (member_record.get('observed', {}).get('image') or {}).get('manifest_digest')
+        installed_image = member_record.get('observed', {}).get('image') or {}
+        # What the update installs: the major version of the data, when the
+        # tag followed moved to the next one.
+        kept = same_major_reference(reference, installed_image, candidate)
+        if kept:
+            try:
+                same = resolve_candidate(kept, arch)
+            except (RuntimeError, ValueError, OSError):
+                same = None
+            if same and postgres_major(same) == postgres_major(installed_image):
+                candidate = same
+        installed = installed_image.get('manifest_digest')
         if candidate.get('manifest_digest') == installed or not candidate.get('created'):
             continue
         created = datetime.datetime.fromisoformat(str(candidate['created']).replace('Z', '+00:00'))

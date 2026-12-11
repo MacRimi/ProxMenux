@@ -146,6 +146,21 @@
     "heading": "Correlati",
     "items": [
       {
+        "href": "/docs/create-vm/lxc",
+        "label": "Crea LXC da modello",
+        "tail": " — crea un container LXC non privilegiato da un modello ufficiale di Proxmox."
+      },
+      {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM da immagine cloud",
+        "tail": " — macchine virtuali e modelli dall’immagine cloud ufficiale di una distribuzione Linux, configurati da cloud-init."
+      },
+      {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM da modello",
+        "tail": " — macchine virtuali clonate da un modello Linux o Windows con unità Cloud-Init, e modelli Windows preparati con Cloudbase-Init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Gestione disco",
         "tail": "— allegare dischi fisici esistenti o importare immagini disco nelle VM."

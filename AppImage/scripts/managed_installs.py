@@ -47,6 +47,8 @@ import time
 import urllib.request
 from typing import Any, Callable, Optional
 
+import guest_exec
+
 # ─── Storage ──────────────────────────────────────────────────────────────────
 
 _DB_DIR = "/usr/local/share/proxmenux"
@@ -653,6 +655,29 @@ _BASE_OS_HELPER_SLUGS = frozenset({
 })
 
 
+# Logo addresses that now serve another image. selfh.st replaced its Docker
+# icon with Docker's monochrome mark of 2025; the blue whale moved to
+# docker-2017.
+_REPLACED_LOGOS = {
+    "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/docker.webp":
+        "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/docker-2017.webp",
+}
+
+
+def current_logo(url: str) -> str:
+    """The address that still serves the logo `url` was chosen for."""
+    return _REPLACED_LOGOS.get(url, url)
+
+
+def _current_logos(index: dict) -> dict:
+    for meta in index.values():
+        if isinstance(meta, dict) and meta.get("logo") in _REPLACED_LOGOS:
+            meta["logo"] = current_logo(meta["logo"])
+            # The replacement reads on both themes.
+            meta["logo_dark"] = ""
+    return index
+
+
 def _fetch_helpers_cache() -> dict:
     """Return the slug→metadata index for community-scripts apps.
 
@@ -700,7 +725,7 @@ def _fetch_helpers_cache() -> dict:
                     # logo is a black mark (see lxc_apps.oci_icon_themes).
                     "logo_dark": entry.get("logo_dark") or "",
                 }
-            _helpers_cache = index
+            _helpers_cache = _current_logos(index)
             _helpers_cache_ts = now
             try:
                 os.makedirs(os.path.dirname(_HELPERS_CACHE_DISK), exist_ok=True)
@@ -720,7 +745,7 @@ def _fetch_helpers_cache() -> dict:
             try:
                 with open(_HELPERS_CACHE_DISK) as f:
                     disk = json.load(f)
-                _helpers_cache = disk.get("index") or {}
+                _helpers_cache = _current_logos(disk.get("index") or {})
                 _helpers_cache_ts = float(disk.get("ts") or 0)
                 return _helpers_cache
             except (OSError, json.JSONDecodeError):
@@ -755,7 +780,7 @@ def _probe_helper_scripts_slug(vmid: str) -> Optional[str]:
     """
     try:
         r = subprocess.run(
-            [_PCT_BIN, "exec", str(vmid), "--", "cat", "/usr/bin/update"],
+            guest_exec.command(vmid, ["cat", "/usr/bin/update"]),
             capture_output=True, text=True,
             timeout=_LXC_OS_PROBE_TIMEOUT_SEC,
         )
@@ -874,7 +899,7 @@ def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[s
     """
     try:
         r = subprocess.run(
-            [_PCT_BIN, "exec", vmid, "--", "cat", "/etc/os-release"],
+            guest_exec.command(vmid, ["cat", "/etc/os-release"]),
             capture_output=True, text=True,
             timeout=_LXC_OS_PROBE_TIMEOUT_SEC,
         )
@@ -1346,7 +1371,7 @@ def _run_pct_pkg_listing(vmid: str, cmd: str) -> tuple[bool, str, str]:
     """
     try:
         r = subprocess.run(
-            [_PCT_BIN, "exec", vmid, "--", "sh", "-c", cmd],
+            guest_exec.command(vmid, ["sh", "-c", cmd]),
             capture_output=True, text=True,
             timeout=_LXC_EXEC_TIMEOUT_SEC,
         )
@@ -1434,7 +1459,7 @@ def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str) -> dict:
 
     try:
         r = subprocess.run(
-            [_PCT_BIN, "exec", vmid, "--", "sh", "-c", cmd_refresh],
+            guest_exec.command(vmid, ["sh", "-c", cmd_refresh]),
             capture_output=True, text=True,
             timeout=_LXC_CACHE_REFRESH_TIMEOUT_SEC,
         )

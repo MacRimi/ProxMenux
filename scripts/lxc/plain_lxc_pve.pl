@@ -300,7 +300,12 @@ sub dispatch {
     PVE::INotify::inotify_init();
     # The CLI RPC mode waits in the handler and can lose the UPID on timeout.
     # Use the same asynchronous worker mode as the local privileged API.
-    my $rpcenv = PVE::RPCEnvironment->init('priv', atfork => sub {
+    my $rpc_class = 'PVE::RPCEnvironment';
+    if ($action eq 'remove' || $action eq 'remove-disk-status' || $action eq 'disable-protection') {
+        require(File::Basename::dirname(__FILE__) . '/PlainLxcRemoval.pm');
+        $rpc_class = 'PlainLxcRemoval' if $action eq 'remove';
+    }
+    my $rpcenv = $rpc_class->init('priv', atfork => sub {
         close($response) if defined(fileno($response));
     });
     $rpcenv->init_request();
@@ -332,6 +337,36 @@ sub dispatch {
     my $vmid = $params->{vmid} // '';
     my $marker = qr/\AProxMenux request [a-f0-9]{32}\z/;
     my $storage_id = qr/[A-Za-z][A-Za-z0-9_.-]{0,63}/;
+    if ($action eq 'remove') {
+        my $options = $rpcenv->prepare($node, $params);
+        return handle('DELETE', "$prefix/lxc/$vmid", $options);
+    }
+    if ($action eq 'remove-disk-status') {
+        die unless join(',', sort keys %$params) eq 'vmid,volume';
+        return PlainLxcRemoval::root_volume_exists($vmid, $params->{volume});
+    }
+    if ($action eq 'disable-protection') {
+        return PlainLxcRemoval::disable_protection($node, $params, sub {
+            my ($vmid, $digest) = @_;
+            handle('PUT', "$prefix/lxc/$vmid/config", { protection => 0, digest => $digest });
+        });
+    }
+    if ($action eq 'notes') {
+        # A container this request created takes its Notes in place of the
+        # request marker, and only while the marker is still all they say.
+        die unless join(',', sort keys %$params) eq 'description,notes,vmid'
+            && $vmid =~ /\A[1-9][0-9]{2,8}\z/ && ($params->{description} // '') =~ $marker
+            && defined($params->{notes}) && !ref($params->{notes}) && length($params->{notes}) <= 8192
+            && $params->{notes} !~ /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
+        require PVE::LXC::Config;
+        return PVE::LXC::Config->lock_config($vmid, sub {
+            my $config = PVE::LXC::Config->load_config($vmid);
+            my $description = $config->{description} // '';
+            return 0 unless $description eq $params->{description} || $description eq $params->{description} . "\n";
+            handle('PUT', "$prefix/lxc/$vmid/config", { description => $params->{notes}, digest => $config->{digest} });
+            return 1;
+        });
+    }
     if ($action eq 'inventory') {
         return inventory($node, $params);
     }
@@ -389,7 +424,7 @@ sub dispatch {
     }
     if ($action eq 'create') {
         my %allowed = map { $_ => 1 } qw(vmid hostname ostemplate storage rootfs cores memory swap
-            unprivileged features onboot start description password ssh-public-keys net0 nameserver searchdomain arch resource_identity);
+            unprivileged features onboot start description password ssh-public-keys net0 nameserver searchdomain arch tags resource_identity);
         die if grep { !$allowed{$_} && !/\A(?:mp|dev)(?:[0-9]|1[0-5])\z/ } keys %$params;
         my $storage = $params->{storage} // '';
         die unless $vmid =~ /\A[1-9][0-9]{2,8}\z/
@@ -400,6 +435,7 @@ sub dispatch {
             && ($params->{unprivileged} // '') eq '1'
             && ($params->{features} // '') =~ /\Anesting=[01]\z/
             && (!exists($params->{arch}) || ($params->{arch} // '') =~ /\A(?:amd64|arm64)\z/)
+            && (!exists($params->{tags}) || ($params->{tags} // '') =~ /\A[a-z0-9][a-z0-9_.+-]{0,63}(?:;[a-z0-9][a-z0-9_.+-]{0,63}){0,7}\z/)
             && ($params->{start} // '') eq '0';
         my $resources = delete $params->{resource_identity};
         check_resources($params, $resources, $vmid, 0);

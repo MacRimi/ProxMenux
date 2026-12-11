@@ -46,7 +46,7 @@
               ],
               [
                 "Modificar: editar recursos, red, rutas y GPU",
-                "El editor se abre con el contrato actual; el CT se reconstruye con los cambios",
+                "El editor se abre con el contrato actual; el CT se reconstruye con los cambios. Las variables se editan una a una o todas a la vez como texto NAME=value, donde se pueden pegar líneas",
                 "Los datos de los discos del contenedor y de los directorios del host"
               ],
               [
@@ -464,6 +464,10 @@
               [
                 "Discos del contenedor",
                 "Proxmox los mueve con el contenedor. HA necesita sus datos disponibles en el nodo de destino, mediante almacenamiento compartido o una configuración de replicación compatible."
+              ],
+              [
+                "Replicación del almacenamiento",
+                "Una actualización reconstruye el contenedor con discos nuevos. ProxMenux elimina el job de replicación, con sus copias en el nodo de destino, antes de reconstruir el contenedor, y lo vuelve a crear con la misma configuración al terminar la actualización o su recuperación; su primera sincronización copia el contenedor completo. Si el nodo de destino está apagado, la actualización se detiene antes de cambiar nada."
               ],
               [
                 "Directorios del host y dispositivos",

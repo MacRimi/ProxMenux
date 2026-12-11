@@ -166,6 +166,36 @@ class RecoveryMessages(unittest.TestCase):
                     (['python3', '/inert/remote/oci_stack_native.py', '101', '--recover',
                       '--acknowledge-external-data'], 'Recover OCI stack')])
 
+    def test_members_changed_after_a_failed_recovery_can_keep_their_state(self):
+        reviews = []
+        self.ui.review = lambda message, *args, **kwargs: reviews.append((message, kwargs.get('default'))) or True
+        recovered = {}
+        class Adapter:
+            def __init__(self, root, journal, plan):
+                self.records = {101: {}}
+            def recovered_members(self):
+                return recovered
+            def describe(self, vmid):
+                return f'database (CT {vmid})'
+        native = ModuleType('oci_stack_native')
+        native.NativeAdapter = Adapter
+        self.modules['oci_stack_native'] = native
+        self.journal.write_text(json.dumps({'phase': 'recovery-failed', 'plan': {'members': self.members}}))
+        self.primary['pending_stack_transaction'] = str(self.journal)
+        for state, keeps in (({101: True}, True), ({101: False}, False), ({}, False)):
+            with self.subTest(recovered=state):
+                recovered.clear(); recovered.update(state)
+                self.calls.clear(); reviews.clear()
+                with patch.dict(sys.modules, self.modules):
+                    extracted(MENU, '_manage_stack', self.scope)(Path('/inert'), self.ui, {'vmid': 101})
+                command = self.calls[0][0]
+                self.assertEqual('--keep-current' in command, keeps)
+                self.assertEqual(len(reviews), 2 if keeps else 1)
+                if keeps:
+                    self.assertIn('database (CT 101)', reviews[1][0])
+                    # A run without a person never keeps it on its own.
+                    self.assertIs(reviews[1][1], False)
+
     def test_actual_transaction_distinguishes_terminal_cleanup_from_failed_restore(self):
         events = []
         scope = {'TERMINAL': {'committed', 'rolled-back'},

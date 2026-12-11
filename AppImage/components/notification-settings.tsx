@@ -26,6 +26,7 @@ import {
 interface ChannelConfig {
   enabled: boolean
   rich_format?: boolean
+  rich_cards?: boolean
   bot_token?: string
   chat_id?: string
   topic_id?: string  // Telegram topic ID for supergroups with topics
@@ -65,6 +66,7 @@ interface EventTypeInfo {
 interface ChannelOverrides {
   categories: Record<string, boolean>
   events: Record<string, boolean>
+  topics?: Record<string, string>
 }
 
 interface NotificationConfig {
@@ -227,7 +229,7 @@ function normalizeNotificationLanguage(notificationLanguage?: string, legacyAiLa
 const AI_LANGUAGES = [
   { value: "en", label: "English" },
   { value: "sk", label: "Slovenčina" },
-  { value: "es", label: "Espanol" },
+  { value: "es", label: "Español" },
   { value: "fr", label: "Francais" },
   { value: "de", label: "Deutsch" },
   { value: "pt", label: "Portugues" },
@@ -695,6 +697,8 @@ export function NotificationSettings() {
   const renderChannelCategories = (chName: string) => {
     const overrides = config.channel_overrides?.[chName] || { categories: {}, events: {} }
     const evtByGroup = config.event_types_by_group || {}
+    const isTelegram = chName === "telegram"
+    const defaultTelegramTopic = isTelegram ? (config.channels.telegram?.topic_id || "").trim() : ""
     const eventTitle = (evt: EventTypeInfo) => {
       const key = `settings.notifications.eventTypes.${evt.type}`
       const translated = t(key)
@@ -711,6 +715,7 @@ export function NotificationSettings() {
           {EVENT_CATEGORIES.filter(cat => cat.key !== "other" && !(isPbs && PVE_ONLY_CATEGORIES.has(cat.key))).map(cat => {
             const isEnabled = overrides.categories[cat.key] ?? true
             const isExpanded = expandedCategories.has(`${chName}.${cat.key}`)
+            const categoryTopicId = isTelegram ? (overrides.topics?.[cat.key] || "") : ""
             // Hide the LXC update toggle when the user has disabled the
             // dedicated detection setting upstream. The backend still
             // returns the event type in the catalog (so its stored
@@ -753,6 +758,54 @@ export function NotificationSettings() {
                     }`}>{t(`settings.notifications.categories.${cat.key}.label`)}</span>
                   </div>
 
+                  {/* Per-category Telegram Topic ID override */}
+                  {isTelegram && isEnabled && !editMode && categoryTopicId.trim() && (
+                    <span
+                      className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 border border-blue-500/20 shrink-0"
+                      title={`${t("settings.notifications.ui.topicId")}: ${categoryTopicId.trim()}`}
+                    >
+                      #{categoryTopicId.trim()}
+                    </span>
+                  )}
+                  {isTelegram && isEnabled && editMode && (
+                    <div
+                      className="relative flex items-center shrink-0"
+                      onClick={e => e.stopPropagation()}
+                      onKeyDown={e => e.stopPropagation()}
+                    >
+                      <span className="pointer-events-none absolute left-2 z-10 text-[10px] font-mono text-muted-foreground/70">#</span>
+                      <Input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label={`${t(`settings.notifications.categories.${cat.key}.label`)} ${t("settings.notifications.ui.topicId")}`}
+                        title={t("settings.notifications.ui.topicId")}
+                        placeholder={
+                          defaultTelegramTopic
+                            ? t("settings.notifications.ui.topicDefaultWithId", { id: defaultTelegramTopic })
+                            : t("settings.notifications.ui.topicDefault")
+                        }
+                        value={categoryTopicId}
+                        onChange={e => {
+                          const cleaned = e.target.value.replace(/[^\d]/g, "")
+                          updateConfig(p => {
+                            const ch = { ...(p.channel_overrides?.[chName] || { categories: {}, events: {} }) }
+                            return {
+                              ...p,
+                              channel_overrides: {
+                                ...p.channel_overrides,
+                                [chName]: {
+                                  ...ch,
+                                  topics: { ...(ch.topics || {}), [cat.key]: cleaned },
+                                },
+                              },
+                            }
+                          })
+                        }}
+                        className="h-6 w-24 sm:w-28 pl-4 pr-1.5 py-0 text-[11px] font-mono bg-background"
+                      />
+                    </div>
+                  )}
+
                   {/* Count badge */}
                   {isEnabled && eventsForGroup.length > 0 && (
                     <span className="text-[10px] text-muted-foreground tabular-nums">
@@ -785,7 +838,7 @@ export function NotificationSettings() {
                           ...p,
                           channel_overrides: {
                             ...p.channel_overrides,
-                            [chName]: { categories: { ...ch.categories, [cat.key]: newEnabled }, events: newEvents },
+                            [chName]: { ...ch, categories: { ...ch.categories, [cat.key]: newEnabled }, events: newEvents },
                           },
                         }
                       })
@@ -906,6 +959,11 @@ export function NotificationSettings() {
         if (overrides.events) {
           for (const [evt, enabled] of Object.entries(overrides.events)) {
             flat[`${chName}.event.${evt}`] = String(enabled)
+          }
+        }
+        if (overrides.topics) {
+          for (const [cat, topicId] of Object.entries(overrides.topics)) {
+            flat[`${chName}.topic_id.${cat}`] = String(topicId ?? "").trim()
           }
         }
       }
@@ -1556,7 +1614,7 @@ export function NotificationSettings() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-[11px] text-muted-foreground">{t("settings.notifications.ui.topicId")} <span className="text-muted-foreground/60">({t("settings.notifications.ui.optional")})</span></Label>
+                        <Label className="text-[11px] text-muted-foreground">{t("settings.notifications.ui.defaultTopicId")} <span className="text-muted-foreground/60">({t("settings.notifications.ui.optional")})</span></Label>
                         <Input
                           className={`h-7 text-xs font-mono ${!editMode ? "opacity-50" : ""}`}
                           placeholder="123456"
@@ -1564,7 +1622,7 @@ export function NotificationSettings() {
                           onChange={e => updateChannel("telegram", "topic_id", e.target.value)}
                           disabled={!editMode}
                         />
-                        <p className="text-[10px] text-muted-foreground">{t("settings.notifications.ui.topicHint")}</p>
+                        <p className="text-[10px] text-muted-foreground">{t("settings.notifications.ui.defaultTopicHint")}</p>
                       </div>
                       {/* Message format */}
                       <div className="flex items-center justify-between py-1">
@@ -1584,6 +1642,26 @@ export function NotificationSettings() {
                         >
                           <span className={`absolute top-[1px] left-[1px] h-4 w-4 rounded-full bg-white shadow transition-transform ${
                             config.channels.telegram?.rich_format ? "translate-x-[18px]" : "translate-x-0"
+                          }`} />
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between py-1">
+                        <div>
+                          <Label className="text-xs font-medium">{t("settings.notifications.ui.richCards")}</Label>
+                          <p className="text-[10px] text-muted-foreground">{t("settings.notifications.ui.richCardsDescription")}</p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={config.channels.telegram?.rich_cards || false}
+                          disabled={!editMode}
+                          className={`relative w-9 h-[18px] shrink-0 rounded-full transition-colors ${
+                            !editMode ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                          } ${config.channels.telegram?.rich_cards ? "bg-blue-600" : "bg-muted-foreground/20 border border-muted-foreground/40"}`}
+                          onClick={() => { if (editMode) updateChannel("telegram", "rich_cards", !config.channels.telegram?.rich_cards) }}
+                        >
+                          <span className={`absolute top-[1px] left-[1px] h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                            config.channels.telegram?.rich_cards ? "translate-x-[18px]" : "translate-x-0"
                           }`} />
                         </button>
                       </div>
@@ -2146,6 +2224,27 @@ export function NotificationSettings() {
                           </a>.
                         </p>
                       </div>
+                      {/* Message format */}
+                      <div className="flex items-center justify-between py-1">
+                        <div>
+                          <Label className="text-xs font-medium">{t("settings.notifications.ui.richMessages")}</Label>
+                          <p className="text-[10px] text-muted-foreground">{t("settings.notifications.ui.richMessagesDescription")}</p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={config.channels.apprise?.rich_format || false}
+                          disabled={!editMode}
+                          className={`relative w-9 h-[18px] shrink-0 rounded-full transition-colors ${
+                            !editMode ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                          } ${config.channels.apprise?.rich_format ? "bg-blue-600" : "bg-muted-foreground/20 border border-muted-foreground/40"}`}
+                          onClick={() => { if (editMode) updateChannel("apprise", "rich_format", !config.channels.apprise?.rich_format) }}
+                        >
+                          <span className={`absolute top-[1px] left-[1px] h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                            config.channels.apprise?.rich_format ? "translate-x-[18px]" : "translate-x-0"
+                          }`} />
+                        </button>
+                      </div>
                       {renderChannelCategories("apprise")}
                       {renderQuietHours("apprise")}
                       {renderDailyDigest("apprise")}
@@ -2576,11 +2675,11 @@ export function NotificationSettings() {
                           </div>
                           
                           {/* Experimental: AI Suggestions toggle */}
-                          <div className="flex items-center justify-between pt-3 border-t border-border/50">
-                            <div className="flex items-start gap-3">
+                          <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/50">
+                            <div className="flex items-start gap-3 min-w-0">
                               <Lightbulb className="h-5 w-5 text-purple-400 mt-0.5 shrink-0" />
-                              <div>
-                                <div className="flex items-center gap-2">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-sm font-medium">{t("settings.notifications.ai.suggestions")}</span>
                                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 font-medium">{t("settings.notifications.ai.beta")}</span>
                                 </div>
@@ -2590,7 +2689,7 @@ export function NotificationSettings() {
                               </div>
                             </div>
                             <button
-                              className={`relative w-9 h-[18px] rounded-full transition-colors ${
+                              className={`relative shrink-0 w-9 h-[18px] rounded-full transition-colors ${
                                 config.ai_allow_suggestions === "true" || config.ai_allow_suggestions === true
                                   ? "bg-purple-600"
                                   : "bg-muted-foreground/20 border border-muted-foreground/40"

@@ -33,6 +33,7 @@ import {
   RefreshCw,
   Shield,
   ArrowUpCircle,
+  PackageOpen,
   X,
   Clock,
   BellOff,
@@ -41,6 +42,7 @@ import {
   HelpCircle,
 } from "lucide-react"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { AvailableUpdatesModal } from "./available-updates-modal"
 import { HostUpdateJobs, type HostUpdateJob } from "./host-update-jobs"
 import { HostUpdateResult } from "./host-update-result"
 import { RestartAfterUpdate, ProxMenuxVersionCard } from "./host-update-status"
@@ -135,6 +137,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
   const [dismissingKey, setDismissingKey] = useState<string | null>(null)
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set())
   const [showUpdateTerminal, setShowUpdateTerminal] = useState(false)
+  const [showUpdatesList, setShowUpdatesList] = useState(false)
   const [hostJob, setHostJob] = useState<{ runId: string; resume: boolean; kind: "host" } | null>(null)
   const [hostJobs, setHostJobs] = useState<HostUpdateJob[]>([])
   const [resultJobId, setResultJobId] = useState<string | null>(null)
@@ -405,6 +408,8 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     let match = value.match(/^Latency ([\d.]+)ms to gateway$/)
     const reboot = value.match(/^Reboot required: running (.+); installed (.+)$/)
     if (reboot) return t("healthStatus.hostUpdate.rebootKernel", { running: reboot[1], installed: reboot[2] })
+    const changes = value.match(/^Reboot required by ProxMenux changes: (.+)$/)
+    if (changes) return t("healthStatus.hostUpdate.rebootProxmenux", { changes: changes[1] })
     if (match) return t("healthStatus.details.gatewayLatency", { latency: match[1] })
     match = value.match(/^(\d+) failed login attempts in 24h$/)
     if (match) return t("healthStatus.details.failedLogins", { count: match[1] })
@@ -428,6 +433,10 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     if (match) return t("healthStatus.details.startupStorageUnavailable", { storage: match[1] })
     match = value.match(/^\[Startup\] Storage '(.+)' has status: (.+)\. \(checking\.\.\.\)$/)
     if (match) return t("healthStatus.details.startupStorageStatus", { storage: match[1], status: match[2] })
+    match = value.match(/^Storage '(.+)' status not confirmed yet \(checking\.\.\.\)$/)
+    if (match) return t("healthStatus.details.storageUnconfirmed", { storage: match[1] })
+    match = value.match(/^Storage '(.+)' has not answered its status check for (\d+) minutes\.$/)
+    if (match) return t("healthStatus.details.storageUnconfirmedLasting", { storage: match[1], minutes: match[2] })
     match = value.match(/^([\d.]+)% used$/)
     if (match) return t("healthStatus.details.storageUsage", { percent: match[1] })
     match = value.match(/^(.+) storage available$/)
@@ -946,12 +955,18 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                             terminal that would only report "System is
                             already up to date". */}
                         {key === "updates" && Number(categoryData?.count ?? 0) > 0 && (
-                          <p className="px-2 sm:px-3 mt-2 text-[10px] sm:text-xs text-muted-foreground">
-                            {t("healthStatus.packagePlanNote")}
-                          </p>
-                        )}
-                        {key === "updates" && Number(categoryData?.count ?? 0) > 0 && capabilities.update && (
-                          <div className="flex justify-end px-2 sm:px-3 pt-3 pb-1">
+                          <div className="flex flex-wrap justify-end gap-2 px-2 sm:px-3 pt-3 pb-1">
+                            {/* The packages of the plan, the same list the overview opens. */}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setShowUpdatesList(true)}
+                              className="h-10 sm:h-[34px]"
+                            >
+                              <PackageOpen className="h-4 w-4 mr-1.5" />
+                              {t("overview.updates.viewList")}
+                            </Button>
+                            {capabilities.update && (
                             <Button
                               size="sm"
                               disabled={hostJobs.some(job => job.state !== "complete")}
@@ -966,6 +981,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                               <ArrowUpCircle className="h-4 w-4 mr-1.5" />
                               {t("healthStatus.updateSystem")}
                             </Button>
+                            )}
                           </div>
                         )}
                         {key === "updates" && <ProxMenuxVersionCard getApiUrl={getApiUrl} />}
@@ -1002,12 +1018,12 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                         <CatIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <div className="min-w-0 flex-1 overflow-hidden">
+                        <div className="flex flex-col-reverse items-start gap-1 sm:flex-row sm:justify-between sm:gap-2 mb-1">
+                          <div className="min-w-0 w-full sm:w-auto sm:flex-1 overflow-hidden">
                             <p className="font-medium text-xs sm:text-sm text-muted-foreground truncate">{catLabel}</p>
                             <p className="text-[10px] sm:text-xs text-muted-foreground/70 break-words line-clamp-2">{translateHealthText(item.reason)}</p>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                             {isPermanent ? (
                               <Badge variant="outline" className="text-[9px] sm:text-xs border-amber-500/50 text-amber-500/70 bg-transparent whitespace-nowrap">
                                 {t("healthStatus.permanent")}
@@ -1080,6 +1096,8 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
         )}
       </DialogContent>
       <HostUpdateResult jobId={resultJobId} getApiUrl={getApiUrl} onClose={() => setResultJobId(null)} />
+      <AvailableUpdatesModal open={showUpdatesList} onOpenChange={setShowUpdatesList} />
+
       <ScriptTerminalModal
         key={hostJob?.runId || "host-update"}
         open={showUpdateTerminal}

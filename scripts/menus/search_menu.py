@@ -116,9 +116,10 @@ def returns_to_a_menu(script):
 # What the Monitor's Catalog tab shows of an option: a VM it creates is an
 # application, with its logo and category.
 # What the Catalog tab opens for an option, when not its sheet: "terminal"
-# runs it at once, "plain-lxc" opens the Monitor's own LXC wizard.
+# runs it at once, "plain-lxc" opens the Monitor's own LXC wizard. A tool
+# can name a symbol of the Catalog that says what it is.
 CATALOG_FIELDS = ('name', 'group', 'type', 'icon', 'category', 'via', 'resources', 'links', 'screenshots',
-                  'catalog_opens')
+                  'catalog_opens', 'symbol')
 # Scripts that are not in the ProxMenux repository and that the menus run,
 # whole or in one of their steps: who maintains each and where its scripts
 # are downloaded from. An option of the index names the one it is
@@ -246,6 +247,13 @@ def catalog_placement(entries):
         heading = re.search(r'translate ["\']External Scripts["\']', text)
         item['apart'] = bool(heading) and position > heading.start()
         item['browse'] = position >= 0 and menu == section and english != section and item.get('via') != 'community-scripts'
+    # An option that lives in a sub-menu can still be listed in its section,
+    # right after the option of the section that opens that sub-menu.
+    for item in entries:
+        after = next((other for other in entries if item.get('catalog_after') and other.get('english') == item['catalog_after']
+                      and other['section'] == item['section'] and other['browse']), None)
+        if after:
+            item['browse'], item['order'], item['apart'] = True, after['order'] + 1, after['apart']
     # A section whose menu is a single script lists that script.
     for section in scripts:
         members = [item for item in entries if item['section'] == section]
@@ -292,6 +300,7 @@ def own_entries():
                             includes=post_install_includes(item.get('docs', '')),
                             third_party=(third_party([item['third_party']]) or [None])[0] if item.get('third_party') else None,
                             uses=third_party(item.get('uses') or []), cs=item.get('cs', ''),
+                            catalog_after=item.get('catalog_after', ''),
                             **{key: item.get(key, '') for key in CATALOG_FIELDS}))
     return entries
 

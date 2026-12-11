@@ -241,13 +241,42 @@ def _app_detail_text(catalog: Catalog, item: dict[str, Any], template: dict[str,
     return "\n".join(lines)
 
 
+# The text of the final summary fits the summary window of the installer.
+SUMMARY_TEXT_WIDTH = 72
+SUMMARY_RULE = 60
+
+
+def _columns(items: list[str], indent: str = "  ") -> list[str]:
+    """Items in two aligned columns when the widest pair fits, else one per line."""
+    width = max((len(item) for item in items), default=0) + 3
+    if len(indent) + 2 * width > SUMMARY_TEXT_WIDTH:
+        return [f"{indent}{item}" for item in items]
+    return [f"{indent}{items[i]:<{width}}{items[i + 1] if i + 1 < len(items) else ''}".rstrip()
+            for i in range(0, len(items), 2)]
+
+
 def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any]) -> str:
     plan = redacted(deployment)
     title = source_text(template["catalog_ui"]["title"]) or template["id"]
-    lines = [title, ""]
+    rule = "─" * max(len(title), SUMMARY_RULE)
+    lines = [rule, title, rule, ""]
 
     def row(label: str, value: Any) -> None:
-        lines.append(f"{label + ':':<16} {value}")
+        lines.append((label, value))
+
+    def gap() -> None:
+        """One blank line between groups of the summary."""
+        if lines and lines[-1] != "":
+            lines.append("")
+
+    def path_lines(indent: str, paths: list[tuple[str, str]]) -> None:
+        """Each path and where it goes, on one line when every pair fits and
+        otherwise with each target below its path, so the list reads alike."""
+        if all(len(f"{indent}{path} → {target}") <= SUMMARY_TEXT_WIDTH for path, target in paths):
+            lines.extend(f"{indent}{path} → {target}" for path, target in paths)
+        else:
+            for path, target in paths:
+                lines.extend([f"{indent}{path}", f"{indent}    → {target}"])
 
     on = translate("on")
     if plan.get("suite_arr"):
@@ -286,6 +315,7 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
                          'completed': translate('Must finish successfully (exit code 0)'),
                          'exec': translate('Command'), 'http': 'HTTP', 'tcp': 'TCP'}.get(check, check)
                 lines.append(f"    {translate('Startup check')}: {label}")
+            service_paths = []
             for mount in child["mounts"]:
                 target = (f"{mount['size_gb']} GB {on} {mount['source']}"
                           if mount["type"] == "managed-volume" else
@@ -294,7 +324,8 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
                     target += f" ({translate('in backups')})"
                 if mount.get('idmap'):
                     target += f" · idmap={mount['idmap']}"
-                lines.append(f"    {mount['container_path']} → {target}")
+                service_paths.append((mount['container_path'], target))
+            path_lines("    ", service_paths)
         for key, label in (("media", N_("Library")), ("application", N_("Application data")), ("transfer", N_("Consume/export"))):
             storage = plan.get(key)
             if isinstance(storage, dict) and "mode" in storage:
@@ -302,10 +333,9 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
                     row(translate(label), f"{translate('host directory')} {storage.get('host_path', '-')}")
                 else:
                     row(translate(label), f"{storage.get('size_gb', '-')} GB {on} {storage.get('storage', '-')}")
-        if isinstance(plan.get("resources"), dict):
-            row(translate("Resources"), f"{plan['resources']['cores']} CPU, {plan['resources']['memory_mb']} MB RAM")
         if plan.get("extra_mounts"):
-            lines.append(f"{translate('Extra paths') + ':':<16}")
+            lines.append(f"{translate('Extra paths')}:")
+            extra_paths = []
             for mount in plan["extra_mounts"]:
                 target = (f"{translate('host directory')} {mount['source']}" if mount["type"] == "host-bind"
                           else f"{translate('Container volume')} {mount.get('size_gb', '-')} GB {on} {mount['source']}")
@@ -313,7 +343,8 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
                     target += f" ({translate('read-only')})"
                 if mount.get('idmap'):
                     target += f" · idmap={mount['idmap']}"
-                lines.append(f"  {mount['container_path']} → {target}")
+                extra_paths.append((mount['container_path'], target))
+            path_lines("  ", extra_paths)
         if plan.get("extra_devices"):
             row(translate("Devices"), ", ".join(device_label(device) for device in plan["extra_devices"]))
     else:
@@ -331,7 +362,9 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
     for mount in plan.get('tmpfs_mounts', []):
         row('tmpfs', f"{mount['container_path']} → {mount['size_mb']} MiB RAM")
     if mounts:
-        lines.append(f"{translate('Data') + ':':<16}")
+        gap()
+        lines.append(f"{translate('Data')}:")
+        data_paths = []
         for mount in mounts:
             if mount["type"] == "host-bind":
                 target = f"{translate('host directory')} {mount['source']}"
@@ -343,8 +376,10 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
                 target += f" ({translate('read-only')})"
             if mount.get('idmap'):
                 target += f" · idmap={mount['idmap']}"
-            lines.append(f"  {mount['container_path']} → {target}")
+            data_paths.append((mount['container_path'], target))
+        path_lines("  ", data_paths)
     network = plan.get("network", {})
+    gap()
     if plan.get("host_monitor"):
         row(translate("Network"), translate("IP address and firewall of the host"))
         firewall = plan.get("host_firewall")
@@ -383,16 +418,19 @@ def _deployment_summary_text(template: dict[str, Any], deployment: dict[str, Any
             translate("unprivileged LXC") if security.get("unprivileged") else translate("privileged LXC"))
     environment = plan.get("environment", [])
     if environment:
-        row(translate("Variables"), ", ".join(
-            f"{item['name']}={item['value'].replace(CONTAINER_ADDRESS, ADDRESS_SHOWN)}" for item in environment))
+        gap()
+        lines.append(f"{translate('Variables')}:")
+        lines += _columns([f"{item['name']}={item['value'].replace(CONTAINER_ADDRESS, ADDRESS_SHOWN)}"
+                           for item in environment])
     if plan.get("suite_arr"):
         lines += ["", *[translate(note) for note in plan.get("completion_notes", [])]]
-    lines.append("")
+    gap()
     row(translate("Start"), f"{translate('when finished')}: {_yes_no(plan.get('start_after_create'))} · "
                             f"{translate('with Proxmox')}: {_yes_no(plan.get('onboot'))}")
     if "watchdog" in plan:
         row(translate("Watchdog"), _yes_no(plan["watchdog"]))
-    return "\n".join(lines)
+    width = min(max((len(line[0]) for line in lines if isinstance(line, tuple)), default=0) + 1, 22)
+    return "\n".join(f"{line[0] + ':':<{width}}  {line[1]}" if isinstance(line, tuple) else line for line in lines)
 
 
 def _print_installation_summary(result: dict[str, Any], images_removed: str | None = None) -> None:
@@ -556,21 +594,40 @@ def _app_list(catalog: Catalog, ui, applications: list[dict[str, Any]], title: s
 
 
 def _new_applications(catalog: Catalog, ui, applications: list[dict[str, Any]], catalog_refresh) -> bool:
-    """The applications added to the catalog since the user last opened this
-    list, ready to install. Returns whether a catalog refresh was asked for."""
-    options, index, header = _app_menu(applications)
-    options = [("refresh", translate("Refresh catalog")), ("", "")] + options
-    title = translate("New applications ({count})").format(count=len(applications))
-    # Opening the list makes them known: the entry stops counting them.
-    catalog_refresh.mark_seen()
+    """The applications added since the user last opened this list, the ones
+    new in the last days and the catalog refresh. Returns whether a catalog
+    refresh was asked for."""
+    from .catalog_news import WINDOW_DAYS, recent
+    unseen_ids = set(catalog_refresh.new_ids())
+    unseen = [item for item in applications if item["id"] in unseen_ids]
+    pairs = recent(catalog_refresh.root, applications)
+    recent_label = translate("Added in the last {days} days ({count})").format(days=WINDOW_DAYS, count=len(pairs))
+    # As wide as the rows of applications: dialog centers narrower lists.
+    options = [("refresh", f"{translate('Refresh catalog'):<{ROW_WIDTH}}"), ("recent", f"{recent_label:<{ROW_WIDTH}}")]
+    index: dict[str, dict[str, Any]] = {}
+    if unseen:
+        rows, index, text = _app_menu(unseen)
+        options += [("", "")] + rows
+        title = translate("New applications ({count})").format(count=len(unseen))
+        # Opening the list makes them known: the entry stops counting them.
+        catalog_refresh.mark_seen()
+    else:
+        text = translate("No applications were added since you last opened this list.")
+        title = translate("New applications")
     selection = None
     while True:
-        selection = ui.choose(header, options, selection, title=title, size=MENU_SIZE, colors=True)
+        selection = ui.choose(text, options, selection, title=title, size=MENU_SIZE, colors=True)
         if selection is None:
             return False
         if selection == "refresh":
             return True
-        if selection in index:
+        if selection == "recent":
+            if pairs:
+                # Newest first; each one leaves the list once its days are over.
+                _app_list(catalog, ui, [item for item, _ in pairs], recent_label, keep_order=True)
+            else:
+                ui.message(translate("No applications were added in the last {days} days.").format(days=WINDOW_DAYS))
+        elif selection in index:
             _app_detail(catalog, ui, index[selection])
 
 
@@ -708,8 +765,7 @@ def interactive(catalog: Catalog) -> int:
                     from .management import interactive_management
                     interactive_management(PROJECT_ROOT, ui)
                 elif selection == "refresh":
-                    new = [item for item in applications if item["id"] in set(catalog_refresh.new_ids())]
-                    if not new or _new_applications(catalog, ui, new, catalog_refresh):
+                    if _new_applications(catalog, ui, applications, catalog_refresh):
                         # Asked for: wait for it and say if it could not be done.
                         catalog_refresh.start(force=True)
                         ui.gauge(catalog_refresh.progress, translate("Refresh catalog"))
@@ -782,9 +838,9 @@ def build_parser() -> argparse.ArgumentParser:
     rclone_parser.add_argument("--host", default="auto")
     rclone_parser.add_argument("--dry-run", action="store_true")
     subparsers.add_parser("recover", help=translate("Register again the OCI applications restored from a backup"))
-    manage_parser = subparsers.add_parser("manage", help=translate("Update, modify or recreate one installed OCI instance"))
+    manage_parser = subparsers.add_parser("manage", help=translate("Update, modify, recreate or remove one installed OCI instance"))
     manage_parser.add_argument("vmid", type=int)
-    manage_parser.add_argument("--action", choices=("update", "modify", "recreate"), required=True)
+    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove"), required=True)
     manage_parser.add_argument("--keep-backup", metavar="STORAGE",
                                help=translate("Keep the backup taken before the update in this Proxmox storage"))
     manage_parser.add_argument("--unattended", action="store_true",

@@ -459,6 +459,11 @@
       "cs:clickhouse"
     ],
     [
+      "oci:cloudflared",
+      "oci:cloudflared-official",
+      "cs:cloudflared"
+    ],
+    [
       "oci:crafty",
       "cs:crafty-controller"
     ],
@@ -573,6 +578,14 @@
     [
       "oci:twingate-connector",
       "cs:twingate-connector"
+    ],
+    [
+      "oci:caddy",
+      "oci:caddy-cloudflare",
+      "oci:caddy-cloudflare-ddns",
+      "oci:caddy-duckdns",
+      "oci:caddy-porkbun",
+      "oci:caddy-cloudflare-crowdsec"
     ]
   ],
   "community_scripts": {

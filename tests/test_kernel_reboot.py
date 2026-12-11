@@ -72,8 +72,46 @@ class Reboot(unittest.TestCase):
                 self.assertEqual(kernel.reboot_status()['state'],'unknown')
                 packages.assert_not_called()
 
-    def test_supported_marker_never_requires_a_package_probe(self):
-        with patch.object(Path,'exists',return_value=True),patch.object(kernel.subprocess,'run') as packages:
+    def test_stale_kernel_marker_from_older_branch_is_current(self):
+        marker='proxmox-kernel-7.0.14-32-pve-signed\n'
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=marker):
+            result=self.check(listing('7.3.7-1-pve','7.0.14-32-pve'))
+        self.assertEqual(result['state'],'current')
+
+    def test_stale_kernel_marker_still_uses_newer_installed_kernel(self):
+        marker='proxmox-kernel-7.0.14-32-pve-signed\n'
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=marker):
+            result=self.check(listing('7.3.7-1-pve','7.3.8-1-pve'))
+        self.assertEqual(result['state'],'required')
+        self.assertEqual(result['installed_kernel'],'7.3.8-1-pve')
+
+    def test_stale_kernel_marker_keeps_the_reboot_while_a_kernel_is_half_installed(self):
+        marker='proxmox-kernel-7.0.14-32-pve-signed\n'
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=marker):
+            for output in ('unpacked\tproxmox-kernel-7.3.8-1-pve-signed\n','garbage\n'):
+                self.assertEqual(self.check(output)['state'],'required')
+
+    def test_marker_with_newer_kernel_requires_reboot_without_a_package_probe(self):
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value='proxmox-kernel-7.3.8-1-pve-signed\n'),patch.object(kernel.subprocess,'run') as packages:
+            result=kernel.reboot_status()
+        self.assertEqual(result['state'],'required')
+        self.assertEqual(result['installed_kernel'],'7.3.8-1-pve')
+        packages.assert_not_called()
+
+    def test_non_kernel_marker_never_requires_a_package_probe(self):
+        with patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value='openssl\n'),patch.object(kernel.subprocess,'run') as packages:
+            self.assertEqual(kernel.reboot_status()['state'],'required')
+            packages.assert_not_called()
+
+    def test_proxmenux_change_marker_requires_reboot_without_a_package_probe(self):
+        with patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value='ProxMenux: log2ram\n'),patch.object(kernel.subprocess,'run') as packages:
+            result=kernel.reboot_status()
+        self.assertEqual(result['state'],'required')
+        self.assertEqual(result['changes'],['log2ram'])
+        packages.assert_not_called()
+
+    def test_marker_without_pkgs_requires_reboot_without_a_package_probe(self):
+        with patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',side_effect=OSError('missing')),patch.object(kernel.subprocess,'run') as packages:
             self.assertEqual(kernel.reboot_status()['state'],'required')
             packages.assert_not_called()
 

@@ -146,6 +146,21 @@
     "heading": "Relaterat",
     "items": [
       {
+        "href": "/docs/create-vm/lxc",
+        "label": "Skapa LXC från mall",
+        "tail": " — skapar en oprivilegierad LXC-container från en officiell Proxmox-mall."
+      },
+      {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM från molnavbildning",
+        "tail": " — virtuella maskiner och mallar från den officiella molnavbildningen av en Linux-distribution, som ställs in av cloud-init."
+      },
+      {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM från mall",
+        "tail": " — virtuella maskiner klonade från en Linux- eller Windows-mall med Cloud-Init-disk, och Windows-mallar förberedda med Cloudbase-Init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Diskhanteraren",
         "tail": " - bifoga befintliga fysiska diskar eller importera diskbilder till VM."

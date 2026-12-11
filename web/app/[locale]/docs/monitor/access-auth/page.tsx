@@ -5,6 +5,7 @@ import { ExternalLink } from "lucide-react"
 import { DocHeader } from "@/components/ui/doc-header"
 import { Callout } from "@/components/ui/callout"
 import CopyableCode from "@/components/CopyableCode"
+import { Screenshot } from "@/components/docs/Screenshot"
 
 export async function generateMetadata({
   params,
@@ -136,6 +137,9 @@ export default async function MonitorAccessAuthPage({
   const fail2banLink = (chunks: React.ReactNode) => (
     <Link href="/docs/security/fail2ban" className="text-blue-700 hover:underline">{chunks}</Link>
   )
+  const pbsMonitorLink = (chunks: React.ReactNode) => (
+    <Link href="/docs/pbs/monitor#access" className="text-blue-600 hover:underline">{chunks}</Link>
+  )
   const tailscaleAnchor = (chunks: React.ReactNode) => (
     <a href="https://tailscale.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center gap-1">
       {chunks}
@@ -187,7 +191,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       </p>
 
       <figure className="my-6">
-        <img src="/monitor/auth-setup.png" alt={t("firstLaunch.imageAlt")} className="rounded-lg border border-gray-200 shadow-xs w-full" />
+        <Screenshot src="/monitor/auth-setup.png" alt={t("firstLaunch.imageAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("firstLaunch.imageCaptionChoice")}</figcaption>
       </figure>
 
@@ -266,7 +270,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       </div>
 
       <figure className="my-6">
-        <img src="/monitor/security/create-user-form.png" alt={t("firstLaunch.createImageAlt")} className="rounded-lg border border-gray-200 shadow-xs w-full" />
+        <Screenshot src="/monitor/security/create-user-form.png" alt={t("firstLaunch.createImageAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("firstLaunch.createImageCaption")}</figcaption>
       </figure>
 
@@ -283,7 +287,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       <p className="mb-4 text-gray-800 leading-relaxed">{t("firstLaunch.avatarBody2")}</p>
 
       <figure className="my-6">
-        <img src="/monitor/security/profile-page.png" alt={t("firstLaunch.profileImageAlt")} className="rounded-lg border border-gray-200 shadow-xs w-full" />
+        <Screenshot src="/monitor/security/profile-page.png" alt={t("firstLaunch.profileImageAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("firstLaunch.profileImageCaption")}</figcaption>
       </figure>
 
@@ -321,7 +325,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       </ul>
 
       <figure className="my-6">
-        <img src="/monitor/login-screen.png" alt={t("password.loginImageAlt")} className="rounded-lg border border-gray-200 shadow-xs w-full" />
+        <Screenshot src="/monitor/login-screen.png" alt={t("password.loginImageAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("password.loginImageCaption")}</figcaption>
       </figure>
 
@@ -513,7 +517,7 @@ menu
       <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("twofa.setupTitle")}</h3>
 
       <figure className="my-6">
-        <img src="/monitor/2fa-setup.png" alt={t("twofa.setupImageAlt")} className="rounded-lg border border-gray-200 shadow-xs w-full" />
+        <Screenshot src="/monitor/2fa-setup.png" alt={t("twofa.setupImageAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("twofa.setupImageCaption")}</figcaption>
       </figure>
 
@@ -571,7 +575,7 @@ menu
       </p>
 
       <figure className="my-6">
-        <img src="/monitor/api-tokens.png" alt={t("apiTokens.imageAlt")} className="rounded-lg border border-gray-200 shadow-xs w-full" />
+        <Screenshot src="/monitor/api-tokens.png" alt={t("apiTokens.imageAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("apiTokens.imageCaption")}</figcaption>
       </figure>
 
@@ -634,7 +638,7 @@ curl -X DELETE http://<host>:8008/api/auth/api-tokens/<token-id> \\
       </p>
 
       <h2 id="proxmox-ve-accounts" className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("pveAccounts.heading")}</h2>
-      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("pveAccounts.intro", { strong, em })}</p>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("pveAccounts.intro", { strong, em, pbsMonitorLink })}</p>
       <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
         {pveItems.map((_, idx) => (
           <li key={idx}>{t.rich(`pveAccounts.items.${idx}`, { code })}</li>

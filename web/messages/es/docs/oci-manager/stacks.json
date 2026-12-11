@@ -381,6 +381,12 @@
               "rollback": "Restaurar todos los miembros"
             }
           }
+        },
+        {
+          "p": "Si la propia recuperación no puede terminar, la pila queda como la dejó la recuperación y el menú de gestión OCI ofrece recuperarla de nuevo. Cuando la recuperación ya había restaurado todos los miembros y alguno se cambió después en Proxmox, como un disco ampliado para hacer sitio, el menú ofrece cerrar la operación conservando el estado actual de cada miembro en lugar de volver a restaurar los backups. Una ejecución sin nadie delante, como una actualización programada desde ProxMenux Monitor, se detiene y deja esa decisión al usuario."
+        },
+        {
+          "p": "Antes de una actualización se nombra cualquier volumen de la pila ocupado por encima del 90 %. Si un miembro no llega a arrancar, el error nombra también cualquier volumen lleno de la pila: una base de datos que crece al arrancar, con una migración o la reconstrucción de sus índices, se detiene cuando su volumen se llena."
         }
       ]
     },

@@ -17,6 +17,7 @@ import { APP_VERSION } from "../lib/version"
 import { useT } from "@/lib/i18n/provider"
 import { useGroupDisksByController } from "../lib/storage-display"
 import { useAccess } from "../lib/access"
+import { ZfsBootDisks } from "./zfs-boot-disks"
 import {
   useDiskTempThresholds,
   loadDiskTempThresholds,
@@ -122,6 +123,13 @@ interface DiskObservation {
   device_name: string
   serial: string
   model: string
+  // How the disk was connected when it was recorded: the USB bridge of an
+  // enclosure (`usb:vendor:product` and its name) or `direct`.
+  transport?: string | null
+  transport_name?: string | null
+  // Recorded through another connection than the current one, such as an
+  // earlier USB enclosure: listed, not counted for the disk.
+  previous_connection?: boolean
 }
 
 // Pool layout from `zpool status -j` (OpenZFS 2.3+). Only present when
@@ -327,6 +335,7 @@ const zfsFragmentationColor = (pct: number) => (pct > 80 ? "#ef4444" : pct > 50 
 
 export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } = {}) {
   const t = useT()
+  const { capabilities } = useAccess()
 
   // User-configurable disk temperature thresholds (Settings → Health
   // Monitor Thresholds). Until the API responds the hook returns
@@ -2190,6 +2199,8 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                       </div>
                     </>
                   )}
+
+                  {capabilities.admin && <ZfsBootDisks pool={pool.name} />}
                 </div>
               </>
             )
@@ -2708,7 +2719,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                     <Info className="h-4 w-4 text-blue-400" />
                     {t("storage.observations")}
                     <Badge className="bg-blue-500/10 text-blue-400 border-blue-500/20">
-                      {diskObservations.length}
+                      {diskObservations.filter((obs) => !obs.previous_connection).length}
                     </Badge>
                   </h4>
                   <p className="text-xs text-muted-foreground mb-3">
@@ -2724,7 +2735,11 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                       {diskObservations.map((obs) => (
                         <div
                           key={obs.id}
-                          className="rounded-lg border p-3 text-sm bg-blue-500/5 border-blue-500/20"
+                          className={`rounded-lg border p-3 text-sm ${
+                            obs.previous_connection
+                              ? "bg-muted/30 border-border opacity-70"
+                              : "bg-blue-500/5 border-blue-500/20"
+                          }`}
                         >
                           {/* Header with type badge — always blue.
                               The earlier red/blue split-by-severity was
@@ -2737,7 +2752,17 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                             <Badge className="text-[10px] px-1.5 py-0 bg-blue-500/10 text-blue-400 border-blue-500/20">
                               {obsTypeLabel(obs.error_type)}
                             </Badge>
+                            {obs.transport_name && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground border-border">
+                                {t("storage.observationVia", { bridge: obs.transport_name })}
+                              </Badge>
+                            )}
                           </div>
+                          {obs.previous_connection && (
+                            <p className="text-[11px] text-muted-foreground mb-2">
+                              {t("storage.observationPreviousConnection")}
+                            </p>
+                          )}
                           
                           {/* Error message - responsive text wrap */}
                           <p className="text-xs whitespace-pre-wrap break-words opacity-90 font-mono leading-relaxed mb-1">

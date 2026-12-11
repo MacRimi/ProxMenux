@@ -10,6 +10,9 @@
     "featuredOpen": "Visa detaljer",
     "categories": "Appkategorier",
     "allApps": "Alla appar",
+    "newApps": "Nya de senaste {days} dagarna",
+    "noNewApps": "Inga just nu",
+    "noNewAppsDetail": "Inga appar har lagts till de senaste {days} dagarna.",
     "toolsPmx": "ProxMenux-verktyg",
     "thirdParty": "Tredje part",
     "publisherOfficial": "Officiell",
@@ -19,7 +22,6 @@
     "addonInGuest": "I en befintlig LXC eller VM",
     "addonOnHost": "På Proxmox-värden",
     "plugins": "ProxMenux-tillägg",
-    "pluginsSoon": "Kommer snart",
     "groups": {
       "apps": "Appar",
       "tools": "Verktyg"
@@ -30,7 +32,7 @@
     "emptyView": "Här finns inget än.",
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
-    "tested": "Testad",
+    "tested": "Verifierad",
     "updateable": "Uppdateringsbar",
     "stack": "Flera containrar",
     "oneContainer": "1 container",
@@ -255,6 +257,20 @@
     "kernel": "Kärna:",
     "availableUpdates": "Tillgängliga uppdateringar:",
     "packages": "paket",
+    "updates": {
+      "title": "Tillgängliga uppdateringar",
+      "description": "Lista över paket som väntar på uppdatering.",
+      "filterPlaceholder": "Filtrera paket",
+      "package": "Paket",
+      "installed": "Installerad",
+      "available": "Tillgänglig",
+      "security": "Säkerhet",
+      "none": "Inga paketuppdateringar väntar.",
+      "noMatches": "Inget paket matchar filtret.",
+      "loadFailed": "Det gick inte att läsa de tillgängliga uppdateringarna.",
+      "new": "Nytt",
+      "viewList": "Visa paket"
+    },
     "systemOverview": "Systemöversikt",
     "loadAverage1m": "Belastningsmedelvärde (1m):",
     "cpuThreads": "CPU-trådar:",
@@ -278,7 +294,10 @@
     "runningCountOne": "{count} körs",
     "runningCountFew": "{count} körs",
     "runningCountMany": "{count} körs",
-    "pbsVersion": "PBS-version:"
+    "pbsVersion": "PBS-version:",
+    "temperatureSensor": "Sensor: {sensor}",
+    "loadCpuSensorModule": "Ingen CPU-sensor: ladda {module}-modulen (modprobe {module})",
+    "notTheCpuSensor": "Från {sensor}, inte CPU-sensorn: ladda {module}-modulen"
   },
   "storage": {
     "loadingTitle": "Laddar lagringsdata...",
@@ -865,12 +884,12 @@
         "smrTitle": "SMR-enhet upptäckt - Skrivbegränsningar",
         "smrText": "SMR-diskar skriver slumpmässiga data långsammare och kan stanna under en tung blandad arbetsbelastning. De passar säkerhetskopior och arkiv, men rekommenderas inte som primär Proxmox-lagring eller ZFS vdevs.",
         "passedTitle": "Granska de rapporterade resultaten",
-        "passedText": "En PASSED-status kan samexistera med varningar eller registrerade fel.Granska rapportdetaljerna, fortsätt regelbunden övervakning och behåll aktuella säkerhetskopior."
+        "passedText": "En PASSED-status kan samexistera med varningar eller registrerade fel. Granska rapportdetaljerna, fortsätt regelbunden övervakning och behåll aktuella säkerhetskopior."
       },
-      "passedAssessment": "Den medföljande SMART-statusen har godkänts.Denna status ensam fastställer inte att varje attribut är inom räckhåll eller att disken är fri från fel.Starttid visas: {uptime}.Temperatur visad: {temperature}.{sectors}",
-      "noReallocatedSectorsReported": "Det angivna omfördelade värdet för sektorn är noll eller inte tillgängligt;detta slår inte fast att det inte finns några dåliga sektorer.",
+      "passedAssessment": "Den medföljande SMART-statusen har godkänts. Denna status ensam fastställer inte att varje attribut är inom räckhåll eller att disken är fri från fel. Starttid visas: {uptime}.Temperatur visad: {temperature}.{sectors}",
+      "noReallocatedSectorsReported": "Det angivna omfördelade värdet för sektorn är noll eller inte tillgängligt; detta slår inte fast att det inte finns några dåliga sektorer.",
       "passedMeaningTitle": "Vad betyder en godkänd status?",
-      "passedMeaning": "PASSED är den övergripande statusen som ges till denna rapport, inte bevis på ett genomfört självtest eller en garanti mot misslyckande.Granska attribut, felloggar och självtestresultat och behåll aktuella säkerhetskopior."
+      "passedMeaning": "PASSED är den övergripande statusen som ges till denna rapport, inte bevis på ett genomfört självtest eller en garanti mot misslyckande. Granska attribut, felloggar och självtestresultat och behåll aktuella säkerhetskopior."
     },
     "ataErrors": {
       "idnf": "Sektoradress hittades inte - möjligen dålig sektor eller kabelproblem",
@@ -994,7 +1013,82 @@
     "storageController": "Storage Controller",
     "noController": "Ingen kontroller upptäckt",
     "diskCountOne": "{count} disk",
-    "diskCountMany": "{count} diskar"
+    "diskCountMany": "{count} diskar",
+    "zfsBoot": {
+      "title": "Startdiskar",
+      "description": "Varje disk i värdens ZFS-rotpool har en egen startpartition, så värden kan starta från vilken som helst av dem.",
+      "legacyBios": "Legacy BIOS (GRUB)",
+      "boots": "Startbar · {mode}",
+      "notBootable": "Ingen startpartition",
+      "missingDisk": "Disk saknas",
+      "resilvering": "Resilver pågår.",
+      "canGrow": "Diskarna är större än poolen: den kan växa med {size}.",
+      "growsBy": "Poolen växer med {size}.",
+      "replaces": "Ersätter",
+      "newDisk": "Ny disk",
+      "copiedFrom": "Partitioner kopierade från",
+      "stepsTitle": "Steg",
+      "chooseDisk": "Välj den nya disken. Hela dess innehåll ersätts:",
+      "noCandidates": "Det finns ingen tom disk att använda. En disk erbjuds när den saknar partitioner, filsystem och användning i Proxmox.",
+      "confirm": "Skriv den nya diskens serienummer för att bekräfta:",
+      "review": "Granska",
+      "back": "Tillbaka",
+      "cancel": "Avbryt",
+      "close": "Stäng",
+      "keepsRunning": "Åtgärden körs på värden: att stänga det här fönstret stoppar den inte.",
+      "done": "Klart: varje disk i poolen kan starta värden.",
+      "leftAsIs": "Poolen och dess diskar lämnas som de är nu; granska dem innan du försöker igen.",
+      "titles": {
+        "replace": "Ersätt en disk i poolen",
+        "attach": "Lägg till en speglad disk",
+        "grow": "Utöka poolen till diskarnas storlek"
+      },
+      "actions": {
+        "replace": "Ersätt",
+        "attach": "Lägg till spegel",
+        "grow": "Utöka poolen"
+      },
+      "steps": {
+        "partition": "Kopiera partitionstabellen",
+        "stretch": "och utöka ZFS-partitionen till slutet av disken",
+        "replace": "Ersätt disken i poolen (zpool replace)",
+        "attach": "Lägg till disken i poolen som spegel (zpool attach)",
+        "boot": "Förbered dess startpartition (proxmox-boot-tool)",
+        "resilver": "Kopiera poolen till den nya disken (resilver)",
+        "clean": "Ta bort startposterna för diskar som inte längre finns i poolen",
+        "grow": "Utöka poolen till diskarnas storlek"
+      },
+      "phases": {
+        "partition": "Kopierar partitionstabellen...",
+        "replace": "Ersätter disken i poolen...",
+        "attach": "Lägger till disken som spegel...",
+        "boot": "Förbereder startpartitionen...",
+        "resilver": "Kopierar poolen till den nya disken (resilver)...",
+        "clean": "Rensar startposterna...",
+        "grow": "Utökar poolen..."
+      },
+      "warnings": {
+        "content_replaced": "Hela innehållet på den nya disken ersätts.",
+        "old_disk_stays_readable": "Den ersatta disken behåller sina data tills den raderas.",
+        "sector_size_slow": "Den nya disken har större fysiska sektorer än poolen använder: den fungerar, med lägre skrivprestanda."
+      },
+      "errors": {
+        "boot_mode_unknown": "Poolens startpartitioner är inte alla konfigurerade på samma sätt.",
+        "confirmation_required": "Det angivna serienumret stämmer inte med den nya disken.",
+        "disk_too_small": "Den nya disken är mindre än disken den kopierar sina partitioner från.",
+        "disk_unavailable": "Den disken är inte längre ledig.",
+        "no_healthy_disk": "Ingen frisk disk i poolen kan låna ut sina partitioner.",
+        "operation_running": "En annan åtgärd för startdiskar pågår.",
+        "operation_unavailable": "Den åtgärden är inte tillgänglig för den här poolen just nu.",
+        "plan_changed": "Poolen har ändrats sedan granskningen. Kontrollera den igen.",
+        "pool_busy": "Poolen kör en resilver. Vänta tills den är klar.",
+        "sector_size_unsupported": "Den nya diskens sektorer är större än poolen tillåter (ashift).",
+        "runner_stopped": "Åtgärden stoppades på värden innan den var klar.",
+        "generic": "Åtgärden kunde inte slutföras ({code})."
+      }
+    },
+    "observationVia": "via {bridge}",
+    "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken."
   },
   "details": {
     "temperature": {
@@ -1322,7 +1416,8 @@
       "removeCustomCommandConfirm": "Ta bort det anpassade uppdateringskommandot för \"{name}\"?",
       "removeCustomCommandFailed": "Kunde inte ta bort det anpassade uppdateringskommandot: {message}",
       "hideNoticeFailed": "Kunde inte dölja detta meddelande: {message}",
-      "controlNotConfirmed": "Det har inte bekräftats att åtgärden är slutförd. Kontrollera gästens status innan du försöker igen."
+      "controlNotConfirmed": "Det har inte bekräftats att åtgärden är slutförd. Kontrollera gästens status innan du försöker igen.",
+      "controlWarning": "Proxmox slutförde åtgärden med varningar ({count}). Se uppgiftsloggen i Proxmox för detaljer."
     },
     "backupModal": {
       "title": "Säkerhetskopiera {type} {vmid} ({name})",
@@ -1402,6 +1497,7 @@
       "terminalTitleUpdate": "Uppdatera OCI-applikation",
       "terminalTitleRecoverPrevious": "Återställ den tidigare OCI-installationen",
       "terminalTitleModify": "Ändra OCI-applikation",
+      "terminalTitleRemove": "Ta bort OCI-applikation",
       "terminalTitleRecover": "Återställ återställd OCI-applikation",
       "terminalDescription": "Samma process körs som i ProxMenux-menyn: OCI manager Apps → Hantera installerade OCI-applikationer.",
       "keepBackup": "Behåll säkerhetskopian som tas före uppdateringen",
@@ -1495,7 +1591,7 @@
     "cronChip": {
       "detected": "host cron upptäckt",
       "variantTteck": "teck (arv)",
-      "variantCustom": "beställnings-",
+      "variantCustom": "anpassad",
       "variantCommunityScripts": "community-skript",
       "scopeAptApk": "apt/apk på alla CT",
       "scopeUnknown": "omfattning okänt"
@@ -1911,7 +2007,7 @@
       "notifyUpstreamLabel": "Meddela mig när en ny uppströmsversion är tillgänglig",
       "notifyUpstreamHelp": "Skickar `app_update_available` till de kanaler som är aktiverade i Inställningar → Aviseringar. Stäng av om den här appen inte kan uppdateras på din box.",
       "excludeFromBadgeLabel": "Uteslut från LXC-uppdateringsräknaren",
-      "excludeFromBadgeHelp": "Räkna inte den här appen i det samlade uppdateringsmärket på LXC-listkortet. Användbart när du är fäst till en specifik version med avsikt (spårningskrav, frysning av kompatibilitet).Påverkar inte appflikens eget tillstånd eller det utgående meddelandet.",
+      "excludeFromBadgeHelp": "Räkna inte den här appen i det samlade uppdateringsmärket på LXC-listkortet. Användbart när du är fäst till en specifik version med avsikt (spårningskrav, frysning av kompatibilitet). Påverkar inte appflikens eget tillstånd eller det utgående meddelandet.",
       "ociLabelPlaceholder": "org.opencontainers.image.version",
       "portCategoryPlaceholder": "Kategori för Apps dashboard (tillval)",
       "portCategoryCustomPlaceholder": "Skriv en kategori och tryck på Enter (Esc för att avbryta)",
@@ -2110,7 +2206,7 @@
       "resizeColumn": "Ändra storlek {column}",
       "sortColumn": "Sortera efter {column}",
       "sortBy": "Sortera efter",
-      "originalOrder": "Ursprunglig beställning",
+      "originalOrder": "Ursprunglig ordning",
       "asc": "stigande",
       "desc": "fallande",
       "updatesShort": "Uppd.",
@@ -2118,13 +2214,80 @@
       "uptimeHour": "{count}h",
       "uptimeMinute": "{count}m",
       "uptimeRecent": "< 1 min",
-      "networkTransfer": "Mottog {first}, skickade {second} sedan start.Barer delar samma skala mellan gäster.",
-      "diskTransfer": "Läs {first}, skrev {second} sedan starten.Barer delar samma skala mellan gäster."
+      "networkTransfer": "Mottaget {first}, skickat {second} sedan start. Staplarna använder samma skala för alla VM och LXC.",
+      "diskTransfer": "Läst {first}, skrivet {second} sedan start. Staplarna använder samma skala för alla VM och LXC."
     },
     "typeFilter": {
       "ariaLabel": "Filtrera efter gästtyp",
       "all": "Alla typer",
       "empty": "Inga gäster av den valda typen"
+    },
+    "remove": {
+      "reasons": {
+        "container_running": "Behållaren körs. Stäng av den innan du tar bort den.",
+        "container_protected": "Proxmox borttagningsskydd är aktiverat.",
+        "container_locked": "Behållaren är låst av en annan operation.",
+        "container_template": "Detta är en LXC-mall. Mallar kan inte tas bort här.",
+        "attached_or_unassigned_disk": "Behållaren har en extra eller otilldelad disk.",
+        "bound_directory": "Behållaren har en värdkatalog eller hook konfigurerad.",
+        "custom_lxc_configuration": "Behållaren har anpassad LXC-konfiguration.",
+        "oci_managed": "Behållaren hanteras av OCI. Använd applikationshanteringsflödet OCI.",
+        "rootfs_ambiguous": "Rotdisken är inte en entydig lokal LXC-volym.",
+        "ha_managed": "Behållaren hanteras av Proxmox HA.",
+        "replication_configured": "Behållaren har Proxmox-replikering konfigurerad.",
+        "pending_changes": "Behållaren har väntande konfigurationsändringar."
+      },
+      "result": {
+        "running": "Borttagning pågår",
+        "succeeded": "LXC togs bort",
+        "failed": "Det gick inte att ta bort",
+        "warning": "Borttagningen slutfördes med en varning",
+        "unknown": "Borttagningsresultatet är inte känt ännu"
+      },
+      "resultReason": {
+        "running": "Proxmox accepterade den ursprungliga uppgiften. Du kan stänga den här dialogrutan och återgå till samma uppgift senare.",
+        "succeeded": "Behållaren och den ursprungliga rotvolymen saknas i Proxmox-inventeringen.",
+        "warning": "Skicka inte borttagning igen. Inspektera den ursprungliga Proxmox-uppgiften och lagringen innan du vidtar ytterligare åtgärder.",
+        "unknown": "Skicka inte borttagning igen. Kontrollera den ursprungliga Proxmox-uppgiften i Proxmox efter att anslutningen har återställts.",
+        "submission_unconfirmed": "Resultatet av begäran mottogs inte. Kontrollera denna operations status innan du vidtar en annan åtgärd.",
+        "task_status_unavailable": "Den ursprungliga uppgiften kan inte läsas just nu. Kontrollera dess status igen när anslutningen återgår.",
+        "dispatch_pending": "Väntar på den ursprungliga Proxmox-uppgiften.",
+        "checking_task": "Kontrollerar den ursprungliga borttagningen.",
+        "task_still_running": "Proxmox-uppgiften körs fortfarande. Kontrollera dess status igen senare.",
+        "not_started": "Borttagningen startade inte.",
+        "vmid_still_present": "VMID finns fortfarande i inventeringen. Inspektera den ursprungliga uppgiften före en annan åtgärd.",
+        "configuration_still_present": "LXC-konfigurationen finns fortfarande. Inspektera den ursprungliga uppgiften före en annan åtgärd.",
+        "root_volume_still_present": "Den ursprungliga rotvolymen finns fortfarande kvar på lagringen.",
+        "result_verification_unavailable": "Det slutliga tillståndet för behållaren eller rotvolymen kunde inte kontrolleras.",
+        "failed": "Proxmox rapporterade ett fel. Kontrollera LXC och dess rotdisk innan en annan åtgärd."
+      },
+      "moreActions": "Ytterligare åtgärder",
+      "action": "Ta bort LXC",
+      "title": "Ta bort LXC",
+      "description": "Proxmox borttagningsuppgift",
+      "target": "Ta bort {name} (LXC {vmid})?",
+      "checking": "Kontrollerar det aktuella LXC-tillståndet...",
+      "blocked": "Borttagning är blockerad:",
+      "ociManaged": "Den här containern är en applikation i OCI manager Apps. Den tas bort med OCI manager Apps, tillsammans med allt som skapades för den: dess volymer och, för en applikation med flera containrar, de övriga. Innan något tas bort visas vad som raderas och en bekräftelse begärs.",
+      "removeWithOci": "Ta bort med OCI manager Apps",
+      "reviewProtection": "Inaktivera skydd…",
+      "disableProtection": "Inaktivera skydd",
+      "disableProtectionHint": "Inaktivera borttagningsskydd för {name} (LXC {vmid})?Den här inställningen förblir avstängd om du stänger den här dialogrutan.",
+      "disableProtectionUnconfirmed": "Skyddsändringen kunde inte bekräftas. Kontrollera det aktuella läget innan du fortsätter.",
+      "purge": "Rensa från jobbkonfigurationer",
+      "purgeHint": "Ta bort från replikerings-, HA- och säkerhetskopieringsjobb.",
+      "destroyUnreferenced": "Förstör icke-refererade diskar som ägs av behållaren",
+      "destroyUnreferencedHint": "Sök i alla aktiverade lagringar efter dessa diskar.",
+      "referencedDisks": "Refererade diskar kommer alltid att förstöras.",
+      "typeVmid": "Ange behållar-ID {vmid} för att bekräfta:",
+      "checkAgain": "Kontrollera igen",
+      "checkTask": "Kontrollera borttagningsstatus",
+      "reviewAgain": "Granska nuvarande LXC",
+      "cancel": "Avbryt",
+      "confirm": "Ta bort LXC",
+      "previewUnavailable": "Det nuvarande säkerhetstillståndet för LXC kunde inte verifieras. Ingenting togs bort.",
+      "receiptUnavailable": "Webbläsaren kunde inte spara återställningskvittot. Borttagning skickades inte.",
+      "targetChanged": "LXC har ändrats sedan granskningen. Ingenting togs bort; kontrollera det igen innan du fortsätter."
     }
   },
   "settings": {
@@ -2184,7 +2347,7 @@
         "1w": "1 vecka",
         "1m": "1 månad",
         "1y": "1 år",
-        "custom": "Beställnings",
+        "custom": "Anpassad",
         "permanent": "Permanent"
       },
       "categories": {
@@ -2232,9 +2395,9 @@
       "footer": "VM/LXC som redan använder den tidigare lagringen fortsätter att fungera. Endast nya GPU-passthrough-åtgärder eller körning av \"sync hookscripts\" på värden använder det nya valet."
     },
     "lxcUpdateDetection": {
-      "title": "LXC Update Detection",
+      "title": "LXC-uppdateringsdetektering",
       "descriptionStart": "Kontrollera med jämna mellanrum körande Debian/Ubuntu/Alpine LXC-behållare för väntande paketuppdateringar",
-      "descriptionEnd": "och placera dem på instrumentbrädan. Motsvarande meddelandeväxling i Meddelanden -> Tjänster visas endast när upptäckten är aktiverad.",
+      "descriptionEnd": "och placera dem på instrumentbrädan. Motsvarande meddelandeväxling i Meddelanden -> VM / CT visas endast när upptäckten är aktiverad.",
       "enableLabel": "Aktivera LXC-uppdateringsdetektering",
       "loadFailed": "Det gick inte att ladda inställningen för LXC-uppdateringsdetektering.",
       "saveFailed": "Det gick inte att spara inställningen för upptäckt av LXC-uppdatering.",
@@ -2328,7 +2491,7 @@
         "error_resolved": "Återställningsmeddelande",
         "error_escalated": "Hälsoproblemet eskalerade",
         "health_degraded": "Hälsokontrollen försämrad",
-        "lxc_updates_available": "LXC-uppdateringar tillgängliga (experimentell)",
+        "lxc_updates_available": "LXC-uppdateringar tillgängliga",
         "vm_start": "VM startade",
         "vm_start_warning": "VM startade (varningar)",
         "vm_stop": "VM stannade",
@@ -2383,8 +2546,8 @@
         "burst_system": "Flera systemproblem",
         "burst_generic": "Flera relaterade händelser",
         "split_brain": "Klusterhändelser",
-        "node_disconnect": "Noden frånkopplad",
-        "node_reconnect": "Noden återansluten",
+        "node_disconnect": "Kontakt med nod förlorad",
+        "node_reconnect": "Kontakt med nod återställd",
         "system_startup": "Systemstartrapport",
         "system_shutdown": "Systemet stängs av",
         "system_reboot": "Systemet startar om",
@@ -2449,9 +2612,13 @@
         "botToken": "Bot Token",
         "chatId": "Chatt-ID",
         "topicId": "Ämnes-ID",
-        "optional": "frivillig",
+        "defaultTopicId": "Standardämnes-ID",
+        "optional": "valfritt",
         "topicHint": "För supergrupper med ämnen aktiverade. Lämna tomt för vanliga chattar.",
-        "richMessages": "Riktiga meddelanden",
+        "defaultTopicHint": "För supergrupper med ämnen aktiverade. Används när en kategori saknar ett eget ämnes-ID.",
+        "topicDefault": "standard",
+        "topicDefaultWithId": "standard ({id})",
+        "richMessages": "Formaterade meddelanden",
         "richMessagesDescription": "Berika meddelanden med kontextuella emojis och ikoner",
         "sendTest": "Skicka test",
         "enableGotify": "Aktivera Gotify",
@@ -2502,7 +2669,9 @@
         "appriseMatrixDocs": "URL-format och konfiguration för Matrix",
         "appriseServiceFinish": "Aktivera Apprise, ange din URL, välj aviseringskategorier eller enskilda händelser, spara och använd sedan Skicka test. Dessa exempel ändrar inte din sparade URL. Denna Apprise-kanal har ett mål; använd Apprise-API för flera tjänster samtidigt.",
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
-        "botTokenHelp": "Token kan anges med eller utan prefixet 'bot'."
+        "botTokenHelp": "Token kan anges med eller utan prefixet 'bot'.",
+        "richCards": "Rich cards (Telegram)",
+        "richCardsDescription": "Formatera aviseringar som infokort med tabeller, statusmärken och dragspel"
       },
       "ai": {
         "title": "AI-förbättring",
@@ -2747,7 +2916,9 @@
         "repo_cleanup": "Rensning av arkiv",
         "proxmox_repos": "Proxmox APT-arkiv",
         "entropy": "Entropigenerering (haveged)"
-      }
+      },
+      "activeCountOne": "{count} aktiv",
+      "updateCountOne": "{count} uppdatering"
     },
     "healthThresholds": {
       "title": "Health Monitor Trösklar",
@@ -2805,6 +2976,13 @@
         "zfs_pool": {
           "title": "ZFS poolkapacitet",
           "description": "ZFS-pooler på värdnivå, oberoende av PVE-registrering, så rpool och dedikerade backuppooler övervakas också."
+        },
+        "sampling_intervals": {
+          "title": "Samplingsintervall",
+          "description": "Hur ofta Monitor läser värdens CPU, temperatur och minne. Längre intervall använder mindre CPU, kortare uppdaterar värdena snabbare.",
+          "cpu": "CPU-intervall",
+          "temperature": "Temperaturintervall",
+          "memory": "Minnesintervall"
         }
       },
       "swapPressure": "Minnestryck",
@@ -3213,7 +3391,7 @@
       "httpNoSsl": "Instrumentpanelen använder vanlig HTTP.",
       "usingCertificate": "Använder certifikatet {source}.",
       "proxmoxHost": "Proxmox-värd",
-      "custom": "beställnings-",
+      "custom": "anpassat",
       "unencryptedHttp": "Trafiken är inte krypterad över HTTP.",
       "activeCertificate": "Aktivt certifikat",
       "cert": "Certifikat",
@@ -3361,7 +3539,8 @@
         "sshRemoteAccess": "SSH fjärråtkomst",
         "smtpMail": "SMTP-post",
         "icmpPing": "ICMP ping"
-      }
+      },
+      "rulesOne": "{count} regel"
     },
     "fail2ban": {
       "description": "Blockera upprepade misslyckade inloggningsförsök mot SSH, Proxmox och Monitor.",
@@ -3668,7 +3847,7 @@
         "authKeyRequired": "Ange en Tailscale auth-nyckel.",
         "updateAuthKeyFailed": "Det gick inte att uppdatera autentiseringsnyckeln",
         "couldNotLoadSetupData": "Det gick inte att ladda inställningsdata.",
-        "packageInstallFailed": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Behållaren togs bort. Detta betyder vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga;kontrollera det och försök igen.",
+        "packageInstallFailed": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Behållaren togs bort. Detta betyder vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga; kontrollera det och försök igen.",
         "packageInstallFailedKept": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Ta bort behållaren {vmid} innan du försöker igen. Detta innebär vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga."
       },
       "messages": {
@@ -3943,7 +4122,10 @@
       "byService": "Filtrera efter tjänst",
       "allServices": "Alla tjänster",
       "dateRange": "Datumintervall",
-      "daysAgo": "Senaste {count} dagarna"
+      "daysAgo": "Senaste {count} dagarna",
+      "excludePlaceholder": "Dölj poster som innehåller…",
+      "excludeRemove": "Visa posterna med {text} igen",
+      "hiddenTexts": "Dolda poster som innehåller"
     },
     "levels": {
       "error": "Fel",
@@ -4009,7 +4191,10 @@
       "backupTitle": "Säkerhetskopia detaljer",
       "backupDescription": "Komplett information om denna säkerhetskopia",
       "notificationTitle": "Aviseringsdetaljer",
-      "notificationDescription": "Fullständig information om detta meddelande"
+      "notificationDescription": "Fullständig information om detta meddelande",
+      "hideTitle": "Dölj posterna som innehåller den här texten",
+      "hideButton": "Dölj",
+      "hideHint": "Lämna bara den del som upprepas, till exempel felet. Listan och räknarna utesluter de här posterna i den här webbläsaren; journalen ändras inte."
     },
     "download": {
       "taskLog": "Proxmox uppgiftslogg",
@@ -4113,7 +4298,15 @@
       "ociNewApps": "Nytt i OCI-katalogen — Authentik, TeslaMate, Zigbee2MQTT, Scanopy, Umami, Scrypted, NetAlertX och tio program till, och Ollama och llama.cpp körs på integrerade GPU:er från Intel och AMD.",
       "hostUpdateJob": "Proxmox-uppdateringar som fortsätter efter utloggning — uppdateringen körs som ett jobb på servern och öppnas igen när du loggar in. Efter en ny kärna visas en väntande omstart, med en knapp som först kontrollerar värden.",
       "storageDetails": "Lagringsdetaljer — ZFS-pooler visar sin struktur, scrub och enheternas hälsa, och varje disk visar sin lagringskontroller, även på sidan Hårdvara. Tröskelvärden för VM-diskar finns nu i Inställningar.",
-      "log2ramV2": "Log2RAM 2.0 — journalen och Proxmox uppgiftsloggar stannar på disken med sin historik, och bara loggar som ändras hela tiden går till RAM. Värdar som redan använder det uppdateras med ProxMenux."
+      "log2ramV2": "Log2RAM 2.0 — journalen och Proxmox uppgiftsloggar stannar på disken med sin historik, och bara loggar som ändras hela tiden går till RAM. Värdar som redan använder det uppdateras med ProxMenux.",
+      "users": "Flera användare, var och en med sin profil — lokala användare, Proxmox VE-konton och inloggning med OpenID Connect, med fasta eller anpassade profiler som avgör vad var och en ser och får göra, och en åtkomstlogg som visar vem som gjorde vad.",
+      "menuxTab": "Fliken Menux — allt som ProxMenux kan installera eller köra på ett ställe: OCI-program, virtuella maskiner och Community Scripts, vart och ett med sitt eget faktablad och installation från Monitor.",
+      "lxcFromMonitor": "Skapa och ta bort LXC från Monitor — nya containrar från en officiell Proxmox-mall, OCI-containrar som en egen typ och en kompakt lista över VM och LXC.",
+      "pbsMonitor": "Proxmox Backup Server — Monitor körs på en PBS med dess egna konton och profiler och visar dess nätverk och hårdvara.",
+      "arm64": "ARM64 — ProxMenux Monitor körs nativt på ARM64-värdar (bidrag av @domotick och @jcastro), och en ARM-värd erbjuds bara det som fungerar på ARM.",
+      "ociEngine": "OCI manager Apps — Uppdatera och Ändra fungerar i Proxmox VE 9.2.33 och senare, uppdateringar går snabbare, en misslyckad uppdatering återställer den tidigare installationen av sig själv, och många nya program kommer till katalogen.",
+      "notifications": "Aviseringar — Rich cards för Telegram och ett eget ämne för varje kategori i en supergrupp (bidrag av @devil1210 och @ilopmar), och Formaterade meddelanden för Apprise.",
+      "russian": "Ryska — Monitor, dess aviseringar, konsolmenyerna och dokumentationen finns på ryska (föreslaget av @Umnov91)."
     }
   },
   "network": {
@@ -4402,9 +4595,15 @@
       "gpu": "{count} GPU",
       "devices": "{count} enheter",
       "psus": "{count} nätaggregat",
-      "fans": "{count} fans",
+      "fans": "{count} fläktar",
       "ups": "{count} UPS",
-      "interfaces": "{count} gränssnitt"
+      "interfaces": "{count} gränssnitt",
+      "installedOne": "{count} installerad",
+      "sensorsOne": "{count} sensor",
+      "devicesOne": "{count} enhet",
+      "psusOne": "{count} PSU",
+      "fansOne": "{count} fläkt",
+      "interfacesOne": "{count} gränssnitt"
     },
     "labels": {
       "model": "Modell",
@@ -4485,7 +4684,8 @@
       "classCode": "Klasskod",
       "serial": "Serie",
       "storageController": "Storage Controller",
-      "attachedDisks": "Attached Disks"
+      "attachedDisks": "Attached Disks",
+      "sharedMemory": "Delat minne"
     },
     "values": {
       "cores": "{count} kärnor",
@@ -4555,7 +4755,8 @@
       "virtualFunctions": "Virtuella funktioner",
       "switchModeVmTitle": "GPU i Switch Mode VM",
       "switchModeVmDescription": "Denna GPU tilldelas en virtuell maskin via VFIO-passthrough. Realtidsövervakning är inte tillgänglig från värden eftersom grafikprocessorn styrs av den virtuella datorn.",
-      "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig"
+      "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig",
+      "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -4754,7 +4955,7 @@
     },
     "deleteJob": {
       "attachedToStorage": "Kopplad till PVE-lagring",
-      "attachedWarning": "Detta jobb är fäst vid en PVE-lagringskrok. Om du raderar den tar du också bort monitorkroken från lagringen.",
+      "attachedWarning": "Det här jobbet körs när Proxmox-backupjobbet för dess lagring avslutas. Om du tar bort det slutar den här värdbackupen att göras; Proxmox-jobbet fortsätter att säkerhetskopiera sina gäster.",
       "description": "Timern och Monitor-metadata för det här jobbet kommer att tas bort.",
       "timerWarning": "Systemtimern kommer att tas bort. Redan skapade säkerhetskopior stannar på sin destination.",
       "title": "Ta bort backupjobb"
@@ -4826,10 +5027,10 @@
       "unmountTitle": "Avmontera denna destination",
       "whereIsBorgRepo": "Var finns Borgarkivet?",
       "backupsKeptMessage": "Befintliga säkerhetskopieringsarkiv tas inte bort.",
-      "localAttachHelpMessage": "Montera USB-enheter först.Lämna tomt för att använda PVE-lagringssökvägen + /dump (fallback: /var/lib/vz/dump).",
+      "localAttachHelpMessage": "Montera USB-enheter först. Lämna tomt för att använda PVE-lagringssökvägen + /dump (fallback: /var/lib/vz/dump).",
       "sshAuthorizedKeyHelp": "Granska raden nedan innan du lägger till den i ~/.ssh/authorized_keys för {user} på fjärrvärden.",
-      "sshKeyHelpMessage": "Privat nyckelsökväg på denna värd.Använd {action}, granska och lägg sedan till den offentliga nyckelraden som visas till fjärranvändarens ~/.ssh/authorized_keys.",
-      "sshKeySetupHelp": "Skapar en nyckel vid den angivna lokala sökvägen om ingen finns;annars läser dess publika nyckel.Ingen nyckel är installerad på fjärrvärden.",
+      "sshKeyHelpMessage": "Privat nyckelsökväg på denna värd. Använd {action}, granska och lägg sedan till den offentliga nyckelraden som visas till fjärranvändarens ~/.ssh/authorized_keys.",
+      "sshKeySetupHelp": "Skapar en nyckel vid den angivna lokala sökvägen om ingen finns; annars läser dess publika nyckel. Ingen nyckel är installerad på fjärrvärden.",
       "sshKeySetupTitle": "SSH-nyckelinställning",
       "sshUserHelpMessage": "Fjärrkonto som används för att komma åt Borg-förvaret, till exempel borg."
     },
@@ -4868,7 +5069,7 @@
       "savePassphraseNow": "Spara lösenordsfras för schemalagda körningar",
       "unrecoverable": "Utan nyckeln kan krypterade säkerhetskopior inte återställas.",
       "usesSharedKeyfileAt": "Använder delad nyckelfil på",
-      "pbsHelp": "Monitor använder {keyfile} med {option} för krypterade PBS-säkerhetskopior och -återställningar.Nyckelfilen lagras i läge {mode}.Förvara en säker kopia utanför denna värd."
+      "pbsHelp": "Monitor använder {keyfile} med {option} för krypterade PBS-säkerhetskopior och -återställningar. Nyckelfilen lagras i läge {mode}.Förvara en säker kopia utanför denna värd."
     },
     "errors": {
       "backendNoStagingPath": "Backend returnerade inte en mellanstationsbana.",
@@ -4898,7 +5099,7 @@
       "everyBackup": "varje säkerhetskopia",
       "missingOnDisk": "saknas på disken",
       "removeTitle": "Ta bort den här anpassade sökvägen",
-      "title": "Anpassade vägar"
+      "title": "Anpassade sökvägar"
     },
     "fields": {
       "absolutePathOnHost": "Absolut väg på värd",
@@ -5145,7 +5346,7 @@
       "inProgress": "Manuell säkerhetskopiering pågår",
       "oneShotDescription": "Engångssäkerhetskopior sparas som frysta jobb så att du kan inspektera deras logg senare.",
       "reopenLogTitle": "Öppna loggen igen",
-      "run": "Sikt",
+      "run": "Kör",
       "runBackup": "Kör säkerhetskopiering",
       "runOneShotBackup": "Kör en engångssäkerhetskopiering",
       "title": "Manuell säkerhetskopia",
@@ -5153,7 +5354,7 @@
     },
     "paths": {
       "count": "{count} sökvägar",
-      "title": "stigar"
+      "title": "Sökvägar"
     },
     "placeholders": {
       "autoFromPveStorage": "auto från PVE-lagring",
@@ -5202,7 +5403,7 @@
       "zfsPoolsCount": "{count} ZFS-pooler"
     },
     "profile": {
-      "custom": "Beställnings",
+      "custom": "Anpassad",
       "customDescription": "Välj exakt vilka vägar som ska inkluderas.",
       "default": "Standard",
       "defaultDescription": "Rekommenderad värdkonfiguration och ProxMenux-data.",
@@ -5232,7 +5433,7 @@
       "completeTitle": "Fullständig återställning",
       "crossKernelDescription": "Både komplett och anpassad återställning hoppar automatiskt över kärn-/startknutna sökvägar för att undvika kärnpanik vid nästa uppstart. Allt annat (VM, LXC, nätverk, komponenter, anpassade sökvägar) återställs normalt.",
       "crossKernelTitle": "Korskärnåterställning – endast säker delmängd",
-      "customByPaths": "Anpassad efter stigar",
+      "customByPaths": "Anpassad efter sökvägar",
       "customByPathsDescription": "Välj exakt vilka vägar som ska återställas. Listar vad som faktiskt finns i denna säkerhetskopia (standardprofil + dina anpassade sökvägar).",
       "customByPathsTitle": "Anpassad återställning av sökvägar",
       "customPickDescriptionAfter": "env var — samma nedströmskod som TUI. Omstartskrävda sökvägar (kärna, moduler, fstab, …) kommer att upptäckas av bash-flödet och du kan schemalägga dem för nästa uppstart därifrån.",
@@ -5335,7 +5536,7 @@
     "usb": {
       "description": "Montera USB-enheter så att de kan väljas som ett lokalt eller Borg-mål. Enheter som redan hade ett filsystem kan monteras om som de är; råenheter (ingen partitionstabell) kan torkas och formateras till",
       "drivesDetected": "{count} enheter har upptäckts",
-      "empty": "Inga USB-enheter upptäcktes. Anslut en och uppdatera — Monitor söker efter dem automatiskt var 30:e:e.",
+      "empty": "Inga USB-enheter upptäcktes. Anslut en och klicka på Uppdatera.",
       "formatAndUse": "Formatera och använda",
       "formatDescription": "Detta kommer att torka den valda disken och skapa en enda ext4-partition.",
       "formatDrive": "Formatera enheten",
@@ -5699,11 +5900,11 @@
       "cpuSustained": "CPU >{threshold} % bibehållen för {seconds}s",
       "cpuCheckFailed": "CPU-kontrollen misslyckades: {error}",
       "sensorHighSamplesSpan": "Sensortemperatur {temperature}°C >80°C; höga mätvärden under {duration}",
-      "noSwapConfigured": "Inget byte har konfigurerats",
+      "noSwapConfigured": "Ingen swap har konfigurerats",
       "ramHighSustained": "Hög RAM-användning bibehålls",
-      "swapRamPressure": "Byt nästan fullt med RAM-minne tätt",
+      "swapRamPressure": "Swap nästan full och ont om RAM",
       "ramSustained": "RAM >{threshold} % bibehållen för {seconds}s",
-      "memoryPressure": "Minnestryck: byt {swapPercent}% används och endast {ramAvailablePercent}% RAM tillgängligt",
+      "memoryPressure": "Minnestryck: {swapPercent}% swap används och endast {ramAvailablePercent}% RAM tillgängligt",
       "memoryCheckFailed": "Minneskontrollen misslyckades: {error}",
       "pendingSecurityUpdates": "Väntande säkerhetsuppdateringar: {count}",
       "pendingSecurityUpdatesUnpatched": "Väntande säkerhetsuppdateringar: {count} (dagar utan patch: {days})",
@@ -5731,7 +5932,9 @@
       "certificateExpired": "Certifikatet har gått ut",
       "certificateExpiresDays": "Certifikats utgång (dagar): {days}",
       "certificateInconclusive": "Certifikatkontrollen gav inget säkert resultat",
-      "noPendingUpdates": "Inga väntande uppdateringar"
+      "noPendingUpdates": "Inga väntande uppdateringar",
+      "storageUnconfirmed": "Kontrollerar Proxmox-lagring {storage}: dess status är inte bekräftad ännu",
+      "storageUnconfirmedLasting": "Proxmox-lagringen {storage} har inte svarat på statuskontrollen på {minutes} minuter"
     },
     "time": {
       "justNow": "just nu",
@@ -5776,8 +5979,8 @@
       "cancel": "Avbryt",
       "confirm": "Bekräfta omstart",
       "blocked": "Omstart kommer att vara tillgänglig när värduppdateringen är klar.",
-      "accepted": "Begäran om omstart accepteras.Kontrollera att servern återgår online.",
-      "unconfirmed": "Omstartsbegäran kunde inte verifieras.Kontrollera servern innan du försöker igen."
+      "accepted": "Begäran om omstart accepteras. Kontrollera att servern återgår online.",
+      "unconfirmed": "Omstartsbegäran kunde inte verifieras. Kontrollera servern innan du försöker igen."
     },
     "versions": {
       "title": "ProxMenux uppdatering",
@@ -5794,25 +5997,25 @@
       "checked": "Senaste lyckade kontroll: {time}"
     },
     "hostUpdate": {
-      "running": "Värduppdateringen fortsätter även om du loggar ut.Öppna den igen efter att ha loggat in.",
-      "finished": "Den senaste värduppdateringen har slutförts.Resultatet är tillgängligt.",
-      "attention": "Värduppdateringen behöver uppmärksamhet.Det har inte stoppats;återanslut för att inspektera den.",
+      "running": "Värduppdateringen fortsätter även om du loggar ut. Öppna den igen efter att ha loggat in.",
+      "finished": "Den senaste värduppdateringen har slutförts. Resultatet är tillgängligt.",
+      "attention": "Värduppdateringen behöver uppmärksamhet. Det har inte stoppats; återanslut för att inspektera den.",
       "view": "Visa uppdatering",
       "viewResult": "Visa resultat",
       "hideResult": "Dölj resultatet",
       "resultTitle": "Värduppdateringsresultat",
-      "resultReadOnly": "Sparad utdata från en slutförd uppdatering.Att öppna den kör inte en annan uppdatering.",
-      "resultUnavailable": "Det sparade resultatet kunde inte laddas.Ingen uppdatering startades.",
+      "resultReadOnly": "Sparad utdata från en slutförd uppdatering. Att öppna den kör inte en annan uppdatering.",
+      "resultUnavailable": "Det sparade resultatet kunde inte laddas. Ingen uppdatering startades.",
       "retryResult": "Ladda om resultatet",
       "loadingResult": "Laddar sparat resultat...",
       "closeResult": "Stäng resultat",
       "noReboot": "Ingen omstart krävs",
       "rebootMarker": "Operativsystemet kräver en omstart.",
       "rebootUnknown": "Kunde inte avgöra om en omstart krävs.",
-      "rebootKernel": "En omstart krävs för att aktivera {installed}.Körs för närvarande: {running}."
+      "rebootKernel": "En omstart krävs för att aktivera {installed}. Körs för närvarande: {running}.",
+      "rebootProxmenux": "ProxMenux-ändringar träder i kraft efter nästa omstart: {changes}."
     },
     "updateSystem": "Uppdatera systemet",
-    "packagePlanNote": "Planen innehåller också nya paket, till exempel en ny kärna.Översikten räknar endast uppdateringar av befintliga paket.",
     "snapshotUnavailable": "Nya hälsoresultat är inte tillgängliga ännu.",
     "lastKnownResults": "Visar de senaste tillgängliga resultaten med deras ursprungliga kontrolltid."
   },
@@ -7290,7 +7493,8 @@
       "scriptLabel": {
         "install_proxmenux": "ProxMenux-installerare",
         "monitor": "ProxMenux-övervakning"
-      }
+      },
+      "countOne": "{count} ändring"
     },
     "comparison": {
       "loading": "Jämför med referenskörningen…",
@@ -7338,8 +7542,10 @@
   "runtime": {
     "notifications": {
       "cluster": {
-        "rejoinedBody": "Noden {node_name} tappade kontakten med klustret och anslöt igen efter {seconds} s.",
-        "restartedBody": "Corosync, klustrets kommunikationstjänst, stoppades på noden {node_name} och startades igen. Noden anslöt till klustret igen efter {seconds} s."
+        "rejoinedBody": "Noden {node_name} saknades i klustermedlemskapet som den här noden ser i {seconds} s.",
+        "restartedBody": "Corosync, klustrets kommunikationstjänst, stoppades på noden {node_name} och startades igen. Noden anslöt till klustret igen efter {seconds} s.",
+        "localQuorumLost": "Den här noden är utanför klustrets kvorum, så orsaken kan finnas på den här noden eller i dess nätverk.",
+        "localQuorumWasLost": "Den här noden var utanför klustrets kvorum under den tiden, så orsaken kan finnas på den här noden eller i dess nätverk."
       },
       "templates": {
         "state_change": {
@@ -7370,7 +7576,7 @@
         "lxc_updates_available": {
           "title": "{hostname}: {count} LXC(s) med paketuppdateringar tillgängliga",
           "body": "📊 {count} LXC(s) med väntande paketuppdateringar (📦 {total_packages} totalt, 🔒 {security_count} säkerhet):\n\n{ct_list}",
-          "label": "LXC uppdateringar tillgängliga (experimentell)"
+          "label": "LXC uppdateringar tillgängliga"
         },
         "lxc_update_applied": {
           "title": "{hostname}: LXC {ct_name} ({vmid}) uppdatera {result}",
@@ -7658,14 +7864,14 @@
           "label": "Klusterhändelse"
         },
         "node_disconnect": {
-          "title": "{hostname}: Nod {node_name} frånkopplad",
-          "label": "Noden frånkopplad",
-          "body": "Nod {node_name} har kopplats från klustret."
+          "title": "{hostname}: Kontakten med noden {node_name} förlorad",
+          "label": "Kontakt med nod förlorad",
+          "body": "Noden {node_name} har i över en minut saknats i klustermedlemskapet som den här noden ser."
         },
         "node_reconnect": {
-          "title": "{hostname}: Noden {node_name} återansluten",
-          "body": "Noden {node_name} har gått med i klustret igen.",
-          "label": "Noden återansluten"
+          "title": "{hostname}: Kontakten med noden {node_name} återställd",
+          "body": "Noden {node_name} finns åter i klustermedlemskapet som den här noden ser.",
+          "label": "Kontakt med nod återställd"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",
@@ -7789,7 +7995,7 @@
         },
         "mount_readonly": {
           "title": "{hostname}: fjärrmontering {mount_target} är skrivskyddad",
-          "body": "Fjärrmontering {mount_target} ({fstype}) från {mount_source} är monterad skrivskyddad{lxc_scope}.Skriver misslyckas. Om detta var oavsiktligt, montera om med rw.",
+          "body": "Fjärrmonteringen {mount_target} ({fstype}) från {mount_source} är monterad skrivskyddad{lxc_scope}. Skrivningar misslyckas. Om detta inte var avsiktligt, montera om med rw.",
           "label": "Fjärrmontering skrivskyddad"
         },
         "lxc_disk_low": {
@@ -7859,7 +8065,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: +{count} fler tjänster misslyckades i {window}",
-          "body": "+{count} ytterligare tjänstefel upptäcktes i {window} ({total_count} totalt).\nDetta indikerar vanligtvis en omstart av noden eller omstart av PVE-tjänsten.\n\nYtterligare fel:\n{details}",
+          "body": "+{count} ytterligare tjänstefel upptäcktes i {window} ({total_count} totalt).\n\nYtterligare fel:\n{details}",
           "label": "Service fail burst"
         },
         "burst_system": {
@@ -7973,8 +8179,8 @@
       "healthDegraded": {
         "categories": {
           "cpu": "CPU-användning och temperatur",
-          "memory": "Minne och byt",
-          "storage": "Förvaringsfästen och utrymme",
+          "memory": "Minne och swap",
+          "storage": "Lagringsmonteringar och utrymme",
           "disks": "Disk I/O och fel",
           "network": "Nätverksgränssnitt",
           "vms": "Virtuella datorer och behållare",
@@ -8105,7 +8311,8 @@
             "kernelUpdates": "Kärnuppdateringar",
             "importantPackages": "Viktiga paket",
             "currentVersion": "Aktuell version",
-            "newVersion": "Ny version"
+            "newVersion": "Ny version",
+            "channel": "Kanal"
           },
           "status": {
             "failed": "Misslyckades",
@@ -8164,7 +8371,7 @@
         "arc": "ARC",
         "available": "avail",
         "zram": "ZRAM",
-        "swap": "byta",
+        "swap": "swap",
         "rx": "RX",
         "tx": "TX",
         "read": "R",
@@ -8599,7 +8806,7 @@
       "no_network": "Behållaren kommer inte att ha något nätverksgränssnitt.",
       "nesting_enabled": "Nesting tillåter körning av behållare inuti denna LXC och minskar isoleringen.",
       "storage_overcommit": "Den logiska diskstorleken överstiger det för närvarande tillgängliga lagringsutrymmet.",
-      "bind_mount": "Bind-montering exponerar värddata och ingår inte i behållarsäkerhetskopiorna. Behörigheterna hålls oförändrade;en oprivilegierad behållare kan behöva befintliga UID/GID-behörigheter.",
+      "bind_mount": "Bind-montering exponerar värddata och ingår inte i behållarsäkerhetskopiorna. Behörigheterna hålls oförändrade; en oprivilegierad behållare kan behöva befintliga UID/GID-behörigheter.",
       "device_passthrough": "Device passthrough använder de befintliga värddrivrutinerna och delar de valda enhetsnoderna. Nödvändig programvara inuti behållaren installeras inte automatiskt."
     },
     "error": {
@@ -8627,10 +8834,10 @@
     "description": "Skapa en oprivilegierad Linux-behållare från en officiell Proxmox-mall.",
     "steps": "Skapa steg",
     "system": "System",
-    "access": "Access",
+    "access": "Åtkomst",
     "resources": "Resurser",
     "network": "Nätverk och DNS",
-    "review": "Recension",
+    "review": "Granskning",
     "node": "Nod",
     "vmid": "Behållar-ID (VMID)",
     "template": "Systemmall",
@@ -8655,12 +8862,12 @@
     "confirmPassword": "Bekräfta root-lösenordet",
     "publicKeys": "SSH publika nycklar (en per rad)",
     "keyFile": "Ladda en publik nyckelfil",
-    "storage": "Containerförvaring",
+    "storage": "Behållarlagring",
     "selectStorage": "Välj lagring",
     "disk": "Rotdisk (GiB)",
     "cores": "CPU kärnor",
     "ram": "RAM (MiB)",
-    "swap": "Byt (MiB)",
+    "swap": "Swap (MiB)",
     "bridge": "Nätverksbrygga",
     "noNetwork": "Inget nätverksgränssnitt",
     "vlan": "VLAN-tagg",
@@ -8670,7 +8877,7 @@
     "dns": "IPv4 DNS-servrar",
     "domains": "DNS-sökdomäner",
     "hostDns": "Använd värdinställningar",
-    "start": "Börja efter skapandet",
+    "start": "Starta efter skapandet",
     "prepare": "Förbered systemet för dess första uppstart",
     "yes": "Ja",
     "no": "Nej",
@@ -8704,7 +8911,7 @@
       "download_failed": "Proxmox kunde inte ladda ner mallen.",
       "template_checksum_mismatch": "Den nedladdade mallen matchar inte dess officiella kontrollsumma."
     },
-    "mounts": "Montera punkter",
+    "mounts": "Monteringspunkter",
     "addMount": "Lägg till monteringspunkt",
     "mountType": "Typ",
     "mountVolume": "Ny lagringsvolym",
@@ -8727,5 +8934,281 @@
     "hideLog": "Dölj logg",
     "logUnavailable": "Loggen är inte tillgänglig ännu.",
     "prepareHelp": "Före den första starten justeras två kända systemd-enheter i mallen: certifikatet genereras om efter ssl-cert, och väntan på nätverket hoppas över när behållaren saknar nätverk. Inget installeras eller körs i behållaren."
+  },
+  "cloudVm": {
+    "phase": {
+      "submit": "Skicka förfrågan till Proxmox",
+      "download": "Ladda ner och kontrollera avbildningen",
+      "create": "Skapa den virtuella maskinen",
+      "createTemplate": "Skapa mallens maskin",
+      "template": "Göra den till en mall",
+      "start": "Starta den virtuella maskinen",
+      "clone": "Klona mallen",
+      "configure": "Tillämpa inställningarna",
+      "resize": "Utöka disken"
+    },
+    "status": {
+      "awaiting": "Skickar begäran till Proxmox...",
+      "running": "Skapar...",
+      "unknown": "Resultatet är inte känt ännu. Kontrollerar uppgiften i Proxmox...",
+      "succeeded": "Klart.",
+      "failed": "Det gick inte att skapa.",
+      "partial": "Maskinen skapades, men inte alla steg avslutades.",
+      "not_submitted": "Förfrågan nådde inte Proxmox."
+    },
+    "reason": {
+      "download_failed": "Avbildningen kunde inte laddas ner eller matchade inte dess kontrollsumma.",
+      "create_failed": "Proxmox kunde inte skapa den virtuella maskinen.",
+      "template_failed": "Maskinen skapades, men den kunde inte omvandlas till en mall.",
+      "start_failed": "Maskinen skapades, men den startade inte.",
+      "other": "Operationen avbröts innan den avslutades. Granska uppgiftsloggen i Proxmox.",
+      "clone_failed": "Mallen kunde inte klonas.",
+      "configure_failed": "Klonen skapades, men dess inställningar kunde inte tillämpas."
+    },
+    "warning": {
+      "agent_not_installed": "QEMU-gästagenten kommer inte att installeras: ingen lagring har snippets.",
+      "storage_space_low": "Lagringen har mindre ledigt utrymme än maskinens disk.",
+      "ssh_password_off": "SSH-inloggning med lösenordet förblir avstängd: ingen lagring innehåller snippets. Lösenordet fungerar i maskinens konsol.",
+      "password_kept_in_config": "Proxmox sparar lösenordet för en Windows-klon som det är i VM:ens konfiguration: Cloudbase-Init behöver det så."
+    },
+    "error": {
+      "unavailable": "Operationen är inte tillgänglig just nu. Försök igen.",
+      "password_mismatch": "Lösenorden stämmer inte överens.",
+      "invalid_field": "Granska värdena för det här steget.",
+      "invalid_ssh_key": "Klistra in en offentlig SSH-nyckel (en .pub-fil), aldrig en privat nyckel.",
+      "plan_changed": "Något har ändrats sedan granskningen: kontrollera det igen.",
+      "warnings_unaccepted": "Granska varningarna igen.",
+      "confirmation_required": "Bekräfta skapandet.",
+      "bridge_unavailable": "Bryggan är inte tillgänglig.",
+      "cpu_too_old_for_image": "Detta system behöver CPU-modellen x86-64-v3 eller host.",
+      "image_unavailable": "Avbildningen eller dess kontrollsumma kunde inte läsas från dess distribution.",
+      "import_storage_unavailable": "Ingen lagring kan behålla den nedladdade avbildningen.",
+      "node_not_local": "Maskinen skapas på noden där denna Monitor körs.",
+      "request_conflict": "Denna begäran har redan skickats med andra värden.",
+      "storage_unavailable": "Lagringen kan inte behålla virtuella maskindiskar.",
+      "target_operation_pending": "En annan operation skapar redan detta VM-ID.",
+      "vlan_unsupported": "Den här bryggan bär inte VLAN.",
+      "vmid_in_use": "Detta VM-ID används redan.",
+      "receipt_invalid": "Denna operation kan inte längre följas här.",
+      "storage_unavailable_browser": "Webbläsaren behåller inte förloppet för denna operation; tillåt webbplatslagring.",
+      "template_unavailable": "Den mallen är inte längre tillgänglig.",
+      "disk_too_small": "Disken kan inte vara mindre än mallens disk.",
+      "password_too_weak": "Windows kräver minst 8 tecken av tre slag: gemener, versaler, siffror och symboler.",
+      "vm_running": "VM:en körs fortfarande: låt Sysprep stänga av den först.",
+      "vm_not_prepared": "VM:en är inte en Windows-VM förberedd som mall."
+    },
+    "create": "Skapa VM från molnavbildning",
+    "description": "En virtuell maskin, eller en mall att klona dem från, redo på en minut: den officiella molnavbildningen av en Linux-distribution, kontrollerad mot kontrollsumman den publicerar och ställs in av cloud-init vid sin första uppstart.",
+    "steps": "Steg",
+    "system": "System",
+    "access": "Access",
+    "resources": "Resurser",
+    "network": "Nätverk",
+    "review": "Granskning",
+    "node": "Nod",
+    "vmid": "VM ID",
+    "image": "Molnavbildning",
+    "selectImage": "Välj ett system",
+    "imageHelp": "Laddas ner från dess distribution när maskinen skapas; Proxmox kontrollerar det mot den publicerade kontrollsumman.",
+    "mode": "Skapa",
+    "mode_vm": "En virtuell maskin",
+    "mode_template": "En mall att klona virtuella maskiner från",
+    "templateHelp": "En mall startas inte: klona den i Proxmox för att skapa virtuella maskiner på några sekunder.",
+    "template": "Mall",
+    "name": "Namn",
+    "start": "Starta efter skapandet",
+    "onboot": "Starta vid uppstart",
+    "agent": "Installera QEMU-gästagenten vid första uppstarten",
+    "snippetsAdded": "Inget lagringsutrymme behåller snippets: de kommer att läggas till det lokala lagringsutrymmet för cloud-init-filen som installerar det.",
+    "snippetsUnavailable": "Ingen lagring lagrar snippets och ingen kan ta dem: maskinen skapas utan agenten.",
+    "user": "Användare",
+    "access_ssh_key": "SSH-nyckel",
+    "access_password": "Lösenord",
+    "access_both": "SSH-nyckel och lösenord",
+    "password": "Lösenord",
+    "confirmPassword": "Bekräfta lösenord",
+    "publicKeys": "Offentliga SSH-nycklar, en per rad",
+    "keyFile": "Ladda en .pub-fil",
+    "keys": "nycklar",
+    "storage": "Lagring",
+    "selectStorage": "Välj en lagring",
+    "disk": "Disk (GiB)",
+    "cores": "Kärnor",
+    "ram": "RAM (MiB)",
+    "cpu": "CPU-modell",
+    "cpu_x86-64-v2-AES": "x86-64-v2-AES · fungerar på varje nod i ett kluster",
+    "cpu_x86-64-v3": "x86-64-v3 · Haswell och nyare",
+    "cpu_host": "host · alla funktioner i den här värdens CPU",
+    "bridge": "Bridge",
+    "vlan": "VLAN-tagg",
+    "staticIp": "Fast adress",
+    "cidr": "Adress/prefix",
+    "gateway": "Gateway",
+    "dns": "DNS-servrar",
+    "hostDns": "Värdens",
+    "agentInstalled": "installeras vid första start",
+    "agentNotInstalled": "inte installerat",
+    "contentAdded_import": "Den lokala lagringen kommer också att behålla importerade diskar, där Proxmox laddar ner avbildningen.",
+    "contentAdded_snippets": "Det lokala lagringsutrymmet kommer också att behålla snippets, för cloud-init-filen som installerar gästagenten.",
+    "checksumNote": "Proxmox laddar ner avbildningen och kontrollerar den mot kontrollsumman som dess distribution publicerar innan maskinen skapas; avbildningen tas bort efteråt.",
+    "yes": "ja",
+    "no": "nej",
+    "cancel": "Avbryt",
+    "close": "Stäng",
+    "back": "Tillbaka",
+    "next": "Nästa",
+    "edit": "Redigera",
+    "retry": "Försök igen",
+    "check": "Kontrollera",
+    "checking": "Kontrollerar...",
+    "confirmCreate": "Skapa den virtuella maskinen",
+    "confirmTemplate": "Skapa mallen",
+    "newDraft": "Skapa en till",
+    "loading": "Laddar...",
+    "closeHint": "Proxmox fortsätter arbetet om du stänger det här fönstret; det öppnas igen här med förloppet.",
+    "partialHelp": "Maskinen finns i Proxmox: granska den där, och loggen för steget som inte avslutades.",
+    "showLog": "Visa loggen",
+    "hideLog": "Göm loggen",
+    "logUnavailable": "Ingen logg ännu.",
+    "createVm": "Skapa VM från molnavbildning eller mall",
+    "sourceLabel": "Skapa från",
+    "sourceImage": "Molnavbildning (Linux)",
+    "sourceTemplate": "Mall (Linux eller Windows)",
+    "createFromTemplate": "Skapa VM från mall",
+    "templateDescription": "En fullständig klon av en mall med Cloud-Init-disk, Linux eller Windows, som startar med eget namn, användare, lösenord eller SSH-nycklar och nätverk.",
+    "templateSource": "Mall",
+    "selectTemplate": "Välj en mall",
+    "templateSourceHelp": "Mallar på den här noden med Cloud-Init-disk. Klonen är en fullständig kopia på den lagring du väljer.",
+    "noTemplates": "Den här noden har ännu ingen mall med Cloud-Init-disk.",
+    "noTemplatesLinux": "Linux: skapa en från en molnavbildning.",
+    "templateFromImage": "Skapa en mall från en molnavbildning",
+    "noTemplatesWindows": "Windows: i ProxMenux-menyn installerar Skapa VM > Windows > Förbered VM som mall Windows med ProxMenux-skivan. När dess skript har körts i Windows visas VM:en här för att konverteras.",
+    "preparedTitle": "Windows-VM:ar förberedda som mallar",
+    "preparedHelp": "När ProxMenux-skriptet har kört Sysprep i Windows stängs VM:en av och kan bli en mall.",
+    "preparedRunning": "Körs: kör ProxMenux-Template.cmd i Windows; den stängs av när det är klart.",
+    "convert": "Konvertera till mall",
+    "confirmConvert": "Bekräfta: konvertera",
+    "convertDetail": "Installations-, VirtIO- och ProxMenux-skivor borttagna · Cloud-Init-disk tillagd",
+    "windowsUserHelp": "Angavs när mallen förbereddes: Cloudbase-Init ger den här användaren lösenordet nedan.",
+    "windowsPasswordHelp": "Windows kräver minst 8 tecken av tre slag: gemener, versaler, siffror och symboler.",
+    "cloneNote": "Klonen är en fullständig kopia av mallen; Cloud-Init tillämpar namn, användare, lösenord, nycklar och nätverk vid första uppstarten."
+  },
+  "plugins": {
+    "back": "Tillbaka",
+    "status": {
+      "installing": "Installeras",
+      "updating": "Uppdateras",
+      "install_failed": "Installationen misslyckades",
+      "update_failed": "Uppdateringen misslyckades",
+      "installingNote": "Installationsprogrammet slutfördes inte. Kör det igen för att slutföra installationen.",
+      "updatingNote": "Uppdateringen slutfördes inte. Kör den igen för att slutföra den.",
+      "install_failedNote": "Installationsprogrammet misslyckades. Kontrollera utdata och kör det igen.",
+      "update_failedNote": "Uppdateringen misslyckades. Kontrollera utdata och kör den igen.",
+      "uninstalling": "Avinstalleras",
+      "uninstall_failed": "Avinstallationen ofullständig",
+      "uninstallingNote": "Avinstallationsprogrammet slutfördes inte. Kör det igen för att slutföra avinstallationen.",
+      "uninstall_failedNote": "Avinstallationsprogrammet misslyckades och avinstallationen är ofullständig. Kontrollera utdata och kör det igen."
+    },
+    "permissions": {
+      "root": "Körs som root, utan isolering",
+      "hostService": "Installerar en tjänst på värden",
+      "lxcApp": "Skapar en LXC-container för sin app",
+      "networkAny": "Ansluter till valfri nätverksadress",
+      "monitorApi": "Läser Monitor-API:t med en egen skrivskyddad token, som återkallas vid avinstallation"
+    },
+    "unsupported": {
+      "product": "Det här pluginet är inte för den här Proxmox-produkten.",
+      "architecture": "Det här pluginet är inte för den här serverns arkitektur.",
+      "monitor": "Det här pluginet behöver en nyare version av ProxMenux Monitor.",
+      "hardware": "Detta plugin är endast för {hardware}."
+    },
+    "catalog": {
+      "thirdParty": "Tredjepartsförråd",
+      "updateAvailable": "Uppdatering tillgänglig",
+      "installed": "Installerat",
+      "loadFailed": "Det gick inte att läsa in pluginen.",
+      "empty": "De tillagda förråden har inga giltiga plugin.",
+      "terminalInstall": "Installera {name}",
+      "terminalUpdate": "Uppdatera {name}",
+      "terminalDescription": "Pluginets installationsprogram, kört från dess mapp.",
+      "actionFailed": "Åtgärden misslyckades.",
+      "version": "Version",
+      "page": "Sida",
+      "size": "Storlek",
+      "author": "Författare",
+      "license": "Licens",
+      "port": "Port",
+      "repository": "Förråd",
+      "asks": "Vad det begär",
+      "runsOnHost": "Kör sin app på den här servern, på port {port}",
+      "keepsData": "Sparar sina data i",
+      "homepage": "Webbplats",
+      "thirdPartyNote": "ProxMenux granskar inte förrådet {name}. Att installera från det är ditt ansvar.",
+      "otherSource": "Ett plugin med det här id:t är redan installerat från en annan källa.",
+      "standalone": "Fristående app",
+      "standaloneHint": "Den behåller sin egen adress ({address}) och sin egen inloggning.",
+      "showTab": "Visa den även i en flik",
+      "showTabHint": "På sidan {page} i Monitor, med sin egen inloggning.",
+      "updateNote": "En ny version av pluginet finns: {from} → {to}.",
+      "confirmInstall": "Det här pluginet begär full åtkomst till värden. Skriv {id} för att bekräfta.",
+      "confirmUpdate": "Den nya versionen begär nya behörigheter eller en annan port. Skriv {id} för att bekräfta.",
+      "install": "Installera",
+      "update": "Uppdatera pluginet till {version}",
+      "retry": "Kör igen",
+      "enabled": "Aktiverat",
+      "disabled": "Avstängt",
+      "orphan": "Utan källa",
+      "orphanNote": "Dess förråd togs bort eller så kopierades det för hand: det fortsätter att fungera, utan uppdateringar.",
+      "invalidNote": "Dess manifest är inte giltigt: {problems}",
+      "filterAll": "Alla",
+      "pluginVersion": "Pluginversion",
+      "address": "Adress:",
+      "uninstall": "Avinstallera",
+      "uninstallTitle": "Avinstallera {name}?",
+      "uninstallRemoves": "Tar bort pluginet, dess flik och dess gateway från den här servern.",
+      "uninstallRuns": "Kör appens avinstallationsprogram i terminalen.",
+      "uninstallKeeps": "Behåller appens data i",
+      "terminalUninstall": "Avinstallera {name}",
+      "installsPackages": "Installerar paketen",
+      "hardware": "Hårdvara",
+      "service": "Tjänst",
+      "serviceHint": "Körs som en tjänst på den här servern, utan eget webbgränssnitt."
+    },
+    "repositories": {
+      "title": "Pluginförråd",
+      "description": "Var pluginen i Katalogen kommer ifrån: de officiella, som följer med ProxMenux, och git-förråden du lägger till.",
+      "refresh": "Sök efter uppdateringar",
+      "empty": "Inga förråd tillagda.",
+      "official": "Officiellt",
+      "unreviewed": "Ej granskat",
+      "count": "Plugin: {count}",
+      "officialNote": "Följer med varje uppdatering av ProxMenux",
+      "checked": "kontrollerat {date}",
+      "invalid": "{id} visas inte",
+      "remove": "Ta bort",
+      "removeNote": "Dess installerade plugin fortsätter att fungera, utan uppdateringar.",
+      "warning": "ProxMenux granskar inte förråden du lägger till. Att installera plugin från dem är ditt ansvar.",
+      "address": "Förrådets adress",
+      "add": "Lägg till",
+      "loadFailed": "Det gick inte att läsa in förråden.",
+      "failed": "Åtgärden misslyckades.",
+      "summary": "{count} tillagda",
+      "onlyOfficial": "Bara de officiella pluginen",
+      "manage": "Hantera"
+    },
+    "blocks": {
+      "yes": "Ja",
+      "no": "Nej",
+      "from": "Från pluginet {name}",
+      "waiting": "Väntar på första avläsningen…",
+      "updated": "Uppdaterat {date}",
+      "status": {
+        "ok": "OK",
+        "warning": "Varning",
+        "critical": "Kritisk",
+        "error": "Fel",
+        "off": "Av"
+      }
+    }
   }
 }

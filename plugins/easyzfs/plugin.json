@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "easyzfs",
+  "name": "EasyZFS",
+  "version": "1.0.0",
+  "description": "Web interface to manage ZFS pools, datasets, snapshots and shares.",
+  "author": "gnacho",
+  "license": "AGPL-3.0",
+  "homepage": "https://easyzfs.cloudless.club",
+  "screenshots": [
+    "https://raw.githubusercontent.com/gnacho/easyzfs/main/assets/hero-en-dark.png",
+    "https://raw.githubusercontent.com/gnacho/easyzfs/main/assets/screenshot-pools-en-dark.png",
+    "https://raw.githubusercontent.com/gnacho/easyzfs/main/assets/screenshot-disks-en-dark.png"
+  ],
+  "monitor_api": ">=1 <2",
+  "products": ["pve"],
+  "architectures": ["amd64", "arm64"],
+  "page": "storage",
+  "area": "node",
+  "permissions": ["host:service", "root"],
+  "app": {
+    "runtime": "host",
+    "port": 8880,
+    "modes": ["standalone"],
+    "install": ["app/install.sh", "--port", "8880"],
+    "update": ["app/install.sh", "--yes"],
+    "uninstall": ["app/install.sh", "--uninstall", "--yes"],
+    "version": "/api/public/version",
+    "data": ["/var/lib/easyzfs", "/etc/easyzfs"]
+  }
+}

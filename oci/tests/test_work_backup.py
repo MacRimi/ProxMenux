@@ -80,7 +80,8 @@ class Cleaning(unittest.TestCase):
             operation = Path(folder)
             (operation / "backup").mkdir()
             (operation / "backup-105").mkdir()
-            for name in ("backup/vzdump-lxc-104-x.tar.zst", "backup-105/vzdump-lxc-105-x.tar.zst", "transaction.json"):
+            for name in ("backup/vzdump-lxc-104-x.tar.zst", "backup-105/vzdump-lxc-105-x.tar.zst", "rootfs-carry.tar",
+                         "transaction.json"):
                 (operation / name).write_text("x")
             work.clear(operation)
             self.assertEqual(sorted(path.name for path in operation.rglob("*") if path.is_file()), ["transaction.json"])
@@ -93,6 +94,7 @@ class Cleaning(unittest.TestCase):
             base = storage / work.FOLDER / "104" / "abc"
             (base / "backup").mkdir(parents=True)
             (base / "backup" / "vzdump-lxc-104-x.tar.zst").write_text("x")
+            (base / "rootfs-carry.tar").write_text("x")
             (storage / "dump").mkdir()
             (storage / "dump" / "vzdump-lxc-104-kept.tar.zst").write_text("a backup of the user")
             other = storage / work.FOLDER / "200" / "zzz"

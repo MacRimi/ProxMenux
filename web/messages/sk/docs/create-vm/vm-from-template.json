@@ -1,0 +1,444 @@
+{
+  "meta": {
+    "title": "VM zo šablóny | Dokumentácia ProxMenux",
+    "description": "Vytvorenie virtuálnych strojov v Proxmox VE ako klonov šablóny Linuxu alebo Windows s jednotkou Cloud-Init a príprava šablón Windows pomocou Cloudbase-Init: názov, používateľ, heslo, kľúče SSH a sieť pre každý klon, z ProxMenux Monitor alebo z konzolového menu."
+  },
+  "header": {
+    "title": "VM zo šablóny",
+    "description": "Sprievodca, ktorý vytvorí virtuálny stroj ako úplný klon šablóny s jednotkou Cloud-Init, s Linuxom alebo Windows, a nastaví mu názov, používateľa, heslo alebo kľúče SSH a sieť. Šablóny Windows sa pripravujú pomocou Cloudbase-Init v sprievodcovi VM s Windows.",
+    "section": "Virtuálne stroje"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "Šablóna je virtuálny stroj premenený na model, ktorý sa nespúšťa: kopíruje sa a každá kópia je nový virtuálny stroj. Keď má šablóna <strong>jednotku Cloud-Init</strong>, každá kópia sa môže spustiť s vlastným názvom, používateľom, heslom, kľúčmi SSH a sieťou, ktoré Proxmox zapíše na túto jednotku a systém ich použije pri prvom spustení. Sprievodca vykoná túto kópiu aj túto konfiguráciu v jednom kroku."
+        },
+        {
+          "table": {
+            "headers": [
+              "Kde",
+              "Ako ho otvoriť"
+            ],
+            "rows": [
+              [
+                "ProxMenux Monitor",
+                "<strong>Vytvoriť VM z cloudového obrazu alebo šablóny</strong> v hlavičke karty <strong>Virtuálne stroje a kontajnery</strong> na karte <vmsLxcsLink>VM a LXC</vmsLxcsLink>. V prvom kroku sa vyberá <strong>Cloudový obraz (Linux)</strong> alebo <strong>Šablóna (Linux alebo Windows)</strong>."
+              ],
+              [
+                "Karta Menux v Monitore",
+                "Položka <strong>Vytvoriť VM zo šablóny</strong> na karte <catalogLink>Menux</catalogLink> otvorí toho istého sprievodcu."
+              ],
+              [
+                "Konzolové menu",
+                "Hlavné menu → <strong>Vytvoriť VM a LXC zo šablóny alebo skriptu</strong> → <strong>Vytvoriť VM s Linuxom</strong> alebo <strong>Vytvoriť VM s Windows</strong> → <strong>Vytvoriť VM zo šablóny</strong>. Konzola zobrazí zoznam šablón daného systému."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Kto ho môže použiť",
+            "body": "V Monitore sprievodca vyžaduje profil <strong>Administrátor</strong> a pri iných profiloch sa tlačidlo nezobrazí. Profily sú opísané v časti <accessLink>Používatelia a profily</accessLink>. Konzola beží ako root. Ani jeden nie je dostupný na hostiteľovi Proxmox Backup Server."
+          }
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "title": "Šablóny s jednotkou Cloud-Init",
+      "blocks": [
+        {
+          "p": "Sprievodca zobrazuje šablóny uzla, ktoré majú jednotku Cloud-Init. Linux a Windows čítajú túto jednotku rôznymi programami:"
+        },
+        {
+          "table": {
+            "headers": [
+              "",
+              "Linux",
+              "Windows"
+            ],
+            "rows": [
+              [
+                "Program v systéme",
+                "<strong>cloud-init</strong>, súčasť cloudových obrazov distribúcií.",
+                "<strong>Cloudbase-Init</strong>, nainštalovaný počas prípravy šablóny."
+              ],
+              [
+                "Odkiaľ pochádza šablóna",
+                "<cloudImageLink>VM z cloudového obrazu</cloudImageLink> s možnosťou <strong>Šablóna na klonovanie virtuálnych strojov</strong> alebo ktorákoľvek šablóna Linuxu s cloud-init a jednotkou Cloud-Init.",
+                "VM s Windows pripravená ako šablóna pomocou ProxMenux, ako je opísané nižšie."
+              ],
+              [
+                "Používateľ",
+                "Volí sa pre každý klon.",
+                "Nastaví sa pri príprave šablóny: každý klon má toho istého používateľa správcu s heslom zadaným pre každý z nich."
+              ],
+              [
+                "Použité pri prvom spustení",
+                "Používateľ, heslo, kľúče SSH, názov, sieť a DNS.",
+                "Názov, heslo, sieť a DNS, kľúče SSH, keď je vo Windows nainštalovaný OpenSSH, a veľkosť systémového oddielu."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Windows potrebuje Cloudbase-Init, pretože cloud-init existuje len pre Linux. Proxmox VE zapisuje jednotku Cloud-Init vo formáte, ktorý číta Cloudbase-Init, keď je operačným systémom VM niektorá verzia Windows, ako opisuje časť Cloud-Init on Windows dokumentácie Proxmox VE."
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": "Príprava šablóny Windows",
+      "blocks": [
+        {
+          "p": "Nedistribuujú sa žiadne hotové obrazy Windows: šablóna Windows začína ako bežná inštalácia, ktorá sa raz pripraví. Sprievodca <windowsLink>Systém Windows</windowsLink> v konzole túto prípravu vykoná, keď sa o ňu požiada:"
+        },
+        {
+          "steps": {
+            "items": [
+              {
+                "title": "Vytvoriť VM",
+                "body": "V <strong>Vytvoriť VM s Windows</strong> sa zvolí <strong>Pripraviť VM ako šablónu</strong> a pôvod ISO Windows: UUP Dump alebo vlastné ISO. VM sa vytvorí s ISO ovládačov VirtIO a zadá sa používateľ správca klonov, predvolene <code>Admin</code>. <strong>Inštalovať z ISO cez UUP Dump</strong> a <strong>Inštalovať z vlastného ISO</strong> ponúkajú rovnakú prípravu ako otázku po otázke na VirtIO."
+              },
+              {
+                "title": "Nainštalovať Windows",
+                "body": "Windows sa nainštaluje z konzoly VM; keď inštalátor požiada o disk, načítajú sa ovládače VirtIO."
+              },
+              {
+                "title": "Nastaviť ho",
+                "body": "Windows sa nastaví tak, ako sa má spúšťať každý klon: aktualizácie, programy a nastavenia."
+              },
+              {
+                "title": "Spustiť skript ProxMenux",
+                "body": "Vo Windows sa otvorí disk <strong>PROXMENUX</strong> a spustí sa <strong>ProxMenux-Template.cmd</strong> s potvrdením výzvy správcu. Po dokončení sa Windows vypne."
+              },
+              {
+                "title": "Premeniť na šablónu",
+                "body": "Zastavená VM sa premení na šablónu z Monitora alebo z konzoly, ako je opísané v nasledujúcej časti."
+              }
+            ]
+          }
+        },
+        {
+          "p": "V kroku 1 ProxMenux vytvorí disk <strong>PROXMENUX</strong>, malé ISO s názvom <code>proxmenux-windows-template-&lt;ID&gt;.iso</code> v lokálnom úložisku ISO, s aktuálnym stabilným inštalátorom Cloudbase-Init stiahnutým od jeho vydavateľa, prípravným skriptom a zvoleným používateľom. VM dostane tag <code>cloudbase-init</code>, ktorý ju označuje ako pripravenú, kým sa nestane šablónou."
+        },
+        {
+          "p": "<strong>ProxMenux-Template.cmd</strong> si vyžiada práva správcu a spustí <code>prepare-template.ps1</code>, ktorý vo Windows vykoná toto:"
+        },
+        {
+          "table": {
+            "headers": [
+              "Krok",
+              "Čo robí"
+            ],
+            "rows": [
+              [
+                "Ovládače VirtIO a agent hosťa QEMU",
+                "Spustí inštalátor VirtIO guest tools z disku VirtIO: ovládače úložiska, siete a displeja a agenta hosťa."
+              ],
+              [
+                "Cloudbase-Init",
+                "Overí, že jeho inštalátor je podpísaný spoločnosťou Cloudbase Solutions, nainštaluje ho ako službu systémového účtu a zapíše jeho konfiguráciu: používateľa a skupinu správcov s názvom v jazyku Windows, heslo z Proxmoxu, jednotku Cloud-Init ako jediný zdroj a kroky, ktoré vykoná pre každý klon."
+              ],
+              [
+                "Prvé spustenie klonov",
+                "Nastaví spúšťanie služby zo súboru <code>SetupComplete.cmd</code>, ktorý Windows spustí po skončení prvého spustenia po Sysprepe, takže používateľ a heslo sa použijú až po reštartoch tohto spustenia."
+              ],
+              [
+                "Iné edície ako Windows Server",
+                "Pri prvom spustení každého klonu zapne vstavaného správcu, ktorého tieto edície potrebujú, a odstráni balík Microsoft.OneDriveSync, ktorý vo Windows 11 zastavuje Sysprep."
+              ],
+              [
+                "Heslo správcu",
+                "Nahradí heslo, s ktorým bol Windows nainštalovaný, náhodným heslom, ktoré sa nezobrazí: každý klon si nastaví vlastné."
+              ],
+              [
+                "Sysprep",
+                "Zovšeobecní Windows so súborom odpovedí Cloudbase-Init a vypne stroj. Keď sa Sysprep zastaví, pretože niektorá aplikácia bola aktualizovaná len pre jedného používateľa, ako sa to často stáva pri Microsoft Edge, skript túto aplikáciu odstráni a spustí Sysprep znova, najviac trikrát."
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Keď Sysprep Windows nevypne",
+            "body": "Skript zobrazí posledné chyby Sysprepu a vlastný denník uchováva v <code>C:\\Windows\\Temp\\proxmenux-template.log</code>; Sysprep uchováva svoje denníky v <code>C:\\Windows\\System32\\Sysprep\\Panther</code>. Po odstránení príčiny sa skript dá spustiť znova: to, čo je už nainštalované, sa zachová."
+          }
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Premena pripravenej VM na šablónu",
+      "blocks": [
+        {
+          "p": "Pripravená VM sa po zastavení zobrazí v časti <strong>VM s Windows pripravené ako šablóny</strong> v prvom kroku sprievodcu v Monitore s tlačidlom <strong>Premeniť na šablónu</strong>, ktoré si na potvrdenie vyžaduje druhé kliknutie. V konzole je to <strong>Vytvoriť VM s Windows</strong> → <strong>Premeniť pripravenú VM na šablónu</strong>. VM, ktorá ešte beží, sa v zozname zobrazí, ale nedá sa premeniť, kým ju Sysprep nevypne."
+        },
+        {
+          "table": {
+            "headers": [
+              "Zmena",
+              "Podrobnosti"
+            ],
+            "rows": [
+              [
+                "Disky",
+                "Inštalačný disk, disk VirtIO a disk PROXMENUX sa z VM odstránia a ISO PROXMENUX sa vymaže z úložiska."
+              ],
+              [
+                "Jednotka Cloud-Init",
+                "Pridá sa do <code>ide2</code> v úložisku systémového disku; ak ju VM už má, ponechá sa."
+              ],
+              [
+                "Spúšťanie",
+                "Iba zo systémového disku."
+              ],
+              [
+                "Šablóna",
+                "Proxmox premení VM na šablónu a tag <code>cloudbase-init</code> sa odstráni."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Premena sa odmietne, ak sa VM od kontroly zmenila, takže VM, ktorá bola medzitým spustená alebo upravená, zostane nedotknutá."
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "title": "Systém",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Pole",
+              "Čo nastavuje"
+            ],
+            "rows": [
+              [
+                "Node",
+                "Uzol, na ktorom sa klon vytvorí: uzol Monitora."
+              ],
+              [
+                "VM ID",
+                "Začína nasledujúcim voľným ID klastra."
+              ],
+              [
+                "Šablóna",
+                "Šablóny uzla s jednotkou Cloud-Init, s ich ID, názvom a systémom. Výberom šablóny sa vyplnia jej zdroje a sieť."
+              ],
+              [
+                "Názov",
+                "Názov VM, ktorý prevezme aj systém. Začína názvom šablóny bez <code>tpl-</code>, za ktorým nasleduje <code>-1</code>."
+              ],
+              [
+                "Spustiť po vytvorení",
+                "Spustí klon, keď je pripravený."
+              ],
+              [
+                "Spustiť pri štarte uzla",
+                "Spúšťa klon spolu s uzlom."
+              ]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-system.png",
+            "alt": "Krok Systém sprievodcu Vytvoriť VM zo šablóny s uzlom, VM ID 120, šablónou 231 tpl-win2022 Windows, názvom win2022-1, zapnutou možnosťou Spustiť po vytvorení a pripravenou VM 239 win11-prep s tlačidlom Premeniť na šablónu",
+            "caption": "Zvolená šablóna Windows a pripravená VM, ktorá čaká na premenu."
+          }
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Prístup",
+      "blocks": [
+        {
+          "p": "Pri šablóne Linuxu začína pole <strong>Používateľ</strong> používateľom šablóny a dá sa zmeniť; prístupom je kľúč SSH, heslo alebo oboje, ako v časti <cloudImageLink>VM z cloudového obrazu</cloudImageLink>. Heslo sa do Proxmoxu dostane ako hash SHA-512."
+        },
+        {
+          "p": "Pri šablóne Windows je používateľom ten, s ktorým bola šablóna pripravená, a nedá sa zmeniť. Windows vyžaduje heslo s aspoň 8 znakmi z troch z týchto druhov: malé písmená, veľké písmená, číslice a symboly; sprievodca ho overí pred vytvorením klonu. Kľúče SSH sa používateľovi odovzdajú len vtedy, keď je v šablóne nainštalovaný OpenSSH Server."
+        },
+        {
+          "calloutWarning": {
+            "title": "Heslo klonu Windows",
+            "body": "Cloudbase-Init potrebuje samotné heslo, nie hash, preto ho Proxmox uchováva v konfigurácii VM tak, ako bolo napísané, a môžu ho čítať správcovia Proxmoxu. Kontrola to pred vytvorením klonu zobrazí ako upozornenie."
+          }
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-access.png",
+            "alt": "Krok Prístup pre šablónu Windows s pevne nastaveným používateľom Admin, prístupom Heslo, pravidlom Windows pre heslá a dvoma poľami hesla",
+            "caption": "Prístup pre klon Windows: používateľ šablóny a jeho heslo."
+          }
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "title": "Zdroje a sieť",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Pole",
+              "Predvolené",
+              "Limity"
+            ],
+            "rows": [
+              [
+                "Úložisko",
+                "Úložisko disku šablóny",
+                "Aktívne úložiská, ktoré uchovávajú disky virtuálnych strojov. Klon je úplná kópia, nezávislá od šablóny."
+              ],
+              [
+                "Disk (GiB)",
+                "Veľkosť disku šablóny",
+                "Nie menší ako disk šablóny. Väčší disk sa zväčší po klonovaní a systém rozšíri svoj oddiel pri prvom spustení."
+              ],
+              [
+                "Jadrá a RAM (MiB)",
+                "Hodnoty šablóny",
+                "1 až 512 jadier, od 256 MiB."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "<strong>Most</strong> a <strong>VLAN tag</strong> začínajú hodnotami šablóny. Klon získa adresu IPv4 cez DHCP alebo pevnú adresu cez <strong>Pevná adresa</strong>: adresu s predponou, bránu a najviac tri servery DNS. Bez serverov DNS klon používa servery hostiteľa."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Kontrola a vytvorenie",
+      "blocks": [
+        {
+          "p": "Pred zobrazením kontroly sa plán overí v Proxmoxe: uzol, VM ID, šablóna a jej disk, úložisko, most a VLAN. Každá sekcia kontroly má tlačidlo <strong>Upraviť</strong>, ktoré sa vráti k jej kroku."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-review.png",
+            "alt": "Krok Kontrola so sekciami Systém, Prístup, Zdroje a Sieť, upozornením na heslo klonu Windows a tlačidlom Vytvoriť virtuálny stroj",
+            "caption": "Kontrola klonu Windows s upozornením na jeho heslo."
+          }
+        },
+        {
+          "flow": {
+            "nodes": [
+              {
+                "label": "Klonovať šablónu",
+                "detail": "Úplný klon ako natívna úloha Proxmoxu"
+              },
+              {
+                "label": "Použiť nastavenia",
+                "detail": "Jadrá, RAM, most, VLAN, používateľ, heslo, kľúče SSH, adresa a DNS"
+              },
+              {
+                "label": "Zväčšiť disk",
+                "detail": "Len keď bol požadovaný väčší disk"
+              },
+              {
+                "label": "Spustiť virtuálny stroj",
+                "detail": "Keď je zapnutá možnosť Spustiť po vytvorení"
+              }
+            ]
+          }
+        },
+        {
+          "p": "Dialóg zobrazuje každý krok s jeho časom a <strong>Zobraziť denník</strong> otvorí denník úloh Proxmoxu pre klonovanie a spustenie. Zatvorenie dialógu vytváranie nezastaví. Keď krok po klonovaní zlyhá, VM zostane v Proxmoxe na kontrolu; sama sa nikdy neodstráni."
+        },
+        {
+          "figure": {
+            "src": "/vm/vm-from-template/vm-template-progress.png",
+            "alt": "Dokončené vytváranie VM 120 win2022-1 zo šablóny tpl-win2022 so štyrmi začiarknutými krokmi a ich časmi a správou Hotovo",
+            "caption": "Klon Windows vytvorený a spustený."
+          }
+        }
+      ]
+    },
+    {
+      "id": "firstboot",
+      "title": "Prvé spustenie klonu",
+      "blocks": [
+        {
+          "p": "Do klonu Linuxu sa prihlasuje tak, ako je opísané v časti <cloudImageLink>VM z cloudového obrazu</cloudImageLink>: cloud-init pri prvom spustení použije používateľa, prístup a sieť."
+        },
+        {
+          "p": "Klon Windows dokončí prvé spustenie po Sysprepe, potom mu Cloudbase-Init nastaví názov, sieť, heslo a veľkosť disku a Windows sa raz reštartuje, aby sa použil názov. Niekoľko minút po spustení sa dá prihlásiť používateľom šablóny a zadaným heslom na konzole VM alebo cez Vzdialenú pracovnú plochu, ak je v šablóne zapnutá. Adresa sa zobrazí v časti <strong>Summary</strong> VM v Proxmoxe, keď beží agent hosťa."
+        },
+        {
+          "p": "Hodnoty zostávajú na karte <strong>Cloud-Init</strong> VM v Proxmoxe. Heslo, adresa alebo kľúč SSH, ktoré sa tam zmenia, sa použijú pri nasledujúcom spustení VM."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "title": "Konzola",
+      "blocks": [
+        {
+          "p": "<strong>Vytvoriť VM zo šablóny</strong> sa vo forme dialógov pýta na šablónu, VM ID, názov, jadrá, RAM, disk, most, VLAN, na to, či sa má VM spustiť, na úložisko, prístup a sieť, zobrazí súhrn a vykoná rovnaké kroky ako Monitor. <strong>Premeniť pripravenú VM na šablónu</strong> zobrazí zoznam pripravených VM, uvedie, ktoré ešte bežia, a po potvrdení premení zvolenú VM."
+        }
+      ]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Riešenie problémov",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Čo sa deje",
+              "Čo skontrolovať"
+            ],
+            "rows": [
+              [
+                "Sprievodca nezobrazuje žiadnu šablónu",
+                "Šablóna potrebuje jednotku Cloud-Init v časti <strong>Hardware</strong>. Šablóny z <cloudImageLink>VM z cloudového obrazu</cloudImageLink> a šablóny Windows premenené pomocou ProxMenux ju majú."
+              ],
+              [
+                "Klon Windows neprijíma heslo",
+                "Cloudbase-Init uchováva svoj denník v <code>C:\\Program Files\\Cloudbase Solutions\\Cloudbase-Init\\log</code>. Nové heslo nastavené na karte Cloud-Init sa použije pri nasledujúcom spustení."
+              ],
+              [
+                "Klon Windows neodpovedá na ping",
+                "Windows Server predvolene blokuje ping vo svojom firewalle; k VM sa stále dá pristupovať cez Vzdialenú pracovnú plochu alebo konzolu."
+              ],
+              [
+                "Sysprep sa v šablóne zastaví",
+                "Jeho chyby sú v <code>C:\\Windows\\System32\\Sysprep\\Panther\\setuperr.log</code>. Po odstránení príčiny sa ProxMenux-Template.cmd spustí znova."
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Súvisiace stránky",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              {
+                "href": "/docs/create-vm/cloud-image",
+                "label": "VM z cloudového obrazu",
+                "tail": "virtuálne stroje a šablóny Linuxu z oficiálneho cloudového obrazu distribúcie."
+              },
+              {
+                "href": "/docs/create-vm/system-windows",
+                "label": "Systém Windows",
+                "tail": "virtuálne stroje s Windows z ISO a ich príprava ako šablón."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

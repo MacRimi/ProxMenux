@@ -29,7 +29,8 @@
       "<strong>Nivel</strong>: Todos los niveles, Error, Advertencia o Info.",
       "<strong>Rango temporal</strong>: 1 día / 3 días / 1 semana / 2 semanas / 1 mes, o un número personalizado de días (hasta 90).",
       "<strong>Búsqueda de texto libre</strong>: subcadena sin distinguir mayúsculas de minúsculas sobre mensaje, servicio, PID, hostname y unidad, aplicada en el navegador.",
-      "<strong>Filtro de servicio</strong>: restringe a un servicio (el <code>SYSLOG_IDENTIFIER</code> del journal)."
+      "<strong>Filtro de servicio</strong>: restringe a un servicio (el <code>SYSLOG_IDENTIFIER</code> del journal).",
+      "<strong>Ocultar entradas</strong>: textos cuyas entradas quedan fuera de la lista y de los contadores, como un mensaje que inunda el journal. Se añaden en el campo bajo los filtros o desde el modal <strong>Log Details</strong>; cada uno aparece como una etiqueta que, al quitarla, vuelve a mostrar sus entradas. Los aplica <code>journalctl</code> en el servidor, sin distinguir mayúsculas, y se guardan en este navegador."
     ],
     "logsRowsAfter": "Cada fila muestra timestamp, insignia de severidad, unidad de origen y el mensaje. Los mensajes largos se colapsan con un conmutador \"mostrar más\". La acción <strong>Download</strong> empaqueta el filtro actual en un único archivo <code>.txt</code> vía <code>GET /api/logs/download</code> — útil cuando quieres compartir un trozo del journal con alguien.",
     "logDetailsModalTitle": "Modal Log Details",

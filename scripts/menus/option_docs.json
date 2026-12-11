@@ -65,6 +65,17 @@
   "sk": "Plánované úlohy zálohovania hostiteľa ProxMenux. Dva režimy vytvorenia (vlastný časovač systemd alebo pripojenie k existujúcej úlohe vzdump PVE), pravidlá uchovávania pre jednotlivé úlohy cez proxmox-backup-client, Borg alebo lokálne čistenie, súbory v /var/lib/proxmenux/backup-jobs a spúšťací skript vytvárajúci rovnaké archívy ako interaktívny postup.",
   "sv": "Schemalagda ProxMenux-jobb för säkerhetskopiering av värden. Två sätt att skapa jobb (egen systemd-timer eller koppling till ett befintligt PVE vzdump-jobb), bevaranderegler per jobb via proxmox-backup-client, Borg eller lokal rensning, filer under /var/lib/proxmenux/backup-jobs och körningsskriptet som skapar samma arkiv som det interaktiva flödet."
  },
+ "create-vm/cloud-image": {
+  "de": "Eine virtuelle Maschine oder eine Vorlage in Proxmox VE aus dem offiziellen Cloud-Image einer Linux-Distribution erstellen, eingerichtet von cloud-init: Benutzer, Passwort, SSH-Schlüssel und Netzwerk, über ProxMenux Monitor oder das Konsolenmenü.",
+  "en": "Create a virtual machine or a template in Proxmox VE from the official cloud image of a Linux distribution, set up by cloud-init: user, password, SSH keys and network, from ProxMenux Monitor or the console menu.",
+  "es": "Crea una máquina virtual o una plantilla en Proxmox VE a partir de la imagen cloud oficial de una distribución Linux, configurada por cloud-init: usuario, contraseña, claves SSH y red, desde ProxMenux Monitor o el menú de consola.",
+  "fr": "Créer une machine virtuelle ou un modèle dans Proxmox VE à partir de l’image cloud officielle d’une distribution Linux, configurée par cloud-init : utilisateur, mot de passe, clés SSH et réseau, depuis ProxMenux Monitor ou le menu de la console.",
+  "it": "Creare una macchina virtuale o un modello in Proxmox VE dall’immagine cloud ufficiale di una distribuzione Linux, configurata da cloud-init: utente, password, chiavi SSH e rete, da ProxMenux Monitor o dal menu della console.",
+  "pt": "Criar uma máquina virtual ou um modelo no Proxmox VE a partir da imagem cloud oficial de uma distribuição Linux, configurada pelo cloud-init: usuário, senha, chaves SSH e rede, pelo ProxMenux Monitor ou pelo menu do console.",
+  "ru": "Создание виртуальной машины или шаблона в Proxmox VE из официального облачного образа дистрибутива Linux, настраиваемого с помощью cloud-init: пользователь, пароль, ключи SSH и сеть, в ProxMenux Monitor или в консольном меню.",
+  "sk": "Vytvorenie virtuálneho stroja alebo šablóny v Proxmox VE z oficiálneho cloudového obrazu distribúcie Linuxu, nastaveného pomocou cloud-init: používateľ, heslo, kľúče SSH a sieť, z ProxMenux Monitor alebo z konzolového menu.",
+  "sv": "Skapa en virtuell maskin eller en mall i Proxmox VE från den officiella molnavbildningen av en Linux-distribution, som ställs in av cloud-init: användare, lösenord, SSH-nycklar och nätverk, från ProxMenux Monitor eller konsolmenyn."
+ },
  "create-vm/index": {
   "de": "Erstellen und konfigurieren Sie VMs auf Proxmox VE mit ProxMenux. Assistenten für NAS-Systeme (Synology DSM, TrueNAS, OpenMediaVault, XigmaNAS usw.), Windows, Linux-Distributionen und ein externer macOS-Installer. Sinnvolle Voreinstellungen für Hardware, Speicher und Netzwerk.",
   "en": "Create and configure virtual machines on Proxmox VE with ProxMenux. Dedicated wizards for NAS appliances (Synology DSM, TrueNAS, OpenMediaVault, XigmaNAS, etc.), Windows, Linux distros, and an external macOS installer. Sensible defaults for VM hardware, storage and networking.",
@@ -130,6 +141,17 @@
   "ru": "Создание и настройка ВМ Windows на Proxmox VE с помощью ProxMenux. Описаны варианты с ISO-образом из UUP Dump и локальным ISO-образом, стандартная и расширенная настройка, единый план размещения данных, необязательный проброс GPU, настройка TPM 2.0 и установка драйверов VirtIO.",
   "sk": "Vytvárajte a nastavujte virtuálne stroje Windows na Proxmox VE pomocou ProxMenux. ISO cez UUP Dump alebo lokálny súbor, predvolené či pokročilé nastavenia, spoločný plán úložiska, voliteľný GPU passthrough, TPM 2.0 a inštalácia ovládačov VirtIO.",
   "sv": "Skapa och konfigurera virtuella Windows-maskiner på Proxmox VE med ProxMenux. ISO via UUP Dump eller lokal fil, standard- eller avancerad konfiguration, gemensam lagringsplan, valfri GPU-passthrough, TPM 2.0 och installation av VirtIO-drivrutiner."
+ },
+ "create-vm/vm-from-template": {
+  "de": "Virtuelle Maschinen in Proxmox VE als Klone einer Linux- oder Windows-Vorlage mit Cloud-Init-Laufwerk erstellen und Windows-Vorlagen mit Cloudbase-Init vorbereiten: Name, Benutzer, Passwort, SSH-Schlüssel und Netzwerk für jeden Klon, über ProxMenux Monitor oder das Konsolenmenü.",
+  "en": "Create virtual machines in Proxmox VE as clones of a Linux or Windows template with a Cloud-Init drive, and prepare Windows templates with Cloudbase-Init: name, user, password, SSH keys and network for each clone, from ProxMenux Monitor or the console menu.",
+  "es": "Crea máquinas virtuales en Proxmox VE como clones de una plantilla Linux o Windows con unidad Cloud-Init, y prepara plantillas de Windows con Cloudbase-Init: nombre, usuario, contraseña, claves SSH y red para cada clon, desde ProxMenux Monitor o el menú de consola.",
+  "fr": "Créer des machines virtuelles dans Proxmox VE comme clones d’un modèle Linux ou Windows doté d’un lecteur Cloud-Init, et préparer des modèles Windows avec Cloudbase-Init : nom, utilisateur, mot de passe, clés SSH et réseau pour chaque clone, depuis ProxMenux Monitor ou le menu de la console.",
+  "it": "Creare macchine virtuali in Proxmox VE come cloni di un modello Linux o Windows con un’unità Cloud-Init, e preparare modelli Windows con Cloudbase-Init: nome, utente, password, chiavi SSH e rete per ogni clone, da ProxMenux Monitor o dal menu della console.",
+  "pt": "Criar máquinas virtuais no Proxmox VE como clones de um modelo Linux ou Windows com unidade Cloud-Init, e preparar modelos Windows com o Cloudbase-Init: nome, usuário, senha, chaves SSH e rede para cada clone, pelo ProxMenux Monitor ou pelo menu do console.",
+  "ru": "Создание виртуальных машин в Proxmox VE как клонов шаблона Linux или Windows с диском Cloud-Init и подготовка шаблонов Windows с Cloudbase-Init: имя, пользователь, пароль, ключи SSH и сеть для каждого клона, в ProxMenux Monitor или в консольном меню.",
+  "sk": "Vytvorenie virtuálnych strojov v Proxmox VE ako klonov šablóny Linuxu alebo Windows s jednotkou Cloud-Init a príprava šablón Windows pomocou Cloudbase-Init: názov, používateľ, heslo, kľúče SSH a sieť pre každý klon, z ProxMenux Monitor alebo z konzolového menu.",
+  "sv": "Skapa virtuella maskiner i Proxmox VE som kloner av en Linux- eller Windows-mall med en Cloud-Init-disk, och förbered Windows-mallar med Cloudbase-Init: namn, användare, lösenord, SSH-nycklar och nätverk för varje klon, från ProxMenux Monitor eller konsolmenyn."
  },
  "disk-manager/add-controller-nvme-vm": {
   "de": "PCI-Passthrough eines Speichercontrollers (SATA-/SAS-HBA) oder NVMe-Geräts an eine Proxmox-VM mit ProxMenux. Das Werkzeug aktiviert IOMMU, erkennt Konflikte und richtet die Zuweisung mit qm set --hostpci ein.",

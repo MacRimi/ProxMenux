@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Was dieses Skript macht",
-    "body": "Die Linux-Auswahl bietet drei Optionen: eine offizielle ISO aus der kuratierten Liste (automatisch heruntergeladen), eine selbst hochgeladene lokale ISO oder ein Cloud-Init-Skript aus den Community Helper-Scripts (Arch, Debian, Ubuntu). Bei den ersten beiden führt danach der gemeinsame Assistent durch CPU, RAM und BIOS, den Speicherplan, optionales GPU-Passthrough und die VM-Erstellung."
+    "body": "Die Linux-Auswahl bietet vier Optionen: eine offizielle ISO aus der kuratierten Liste (automatisch heruntergeladen), eine virtuelle Maschine oder eine Vorlage aus dem offiziellen Cloud-Image einer Distribution, beschrieben unter <cloudLink>VM aus Cloud-Image</cloudLink>, eine selbst hochgeladene lokale ISO oder ein Cloud-Init-Skript aus den Community Helper-Scripts (Arch, Debian, Ubuntu). Bei den beiden ISO-Optionen führt danach der gemeinsame Assistent durch CPU, RAM und BIOS, den Speicherplan, optionales GPU-Passthrough und die VM-Erstellung."
   },
   "image": {
     "alt": "ProxMenux Linux Installationsoptionen",

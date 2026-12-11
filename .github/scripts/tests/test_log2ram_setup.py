@@ -13,6 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 KEEP = ROOT / "scripts/global/log2ram_keep_on_disk.sh"
 SETUP = ROOT / "scripts/global/log2ram_setup.sh"
+WATCH = ROOT / "scripts/global/log2ram_watch.sh"
 
 
 @unittest.skipUnless(shutil.which("bash"), "bash is needed")
@@ -305,6 +306,79 @@ class KeptSettingsTests(unittest.TestCase):
         self.assertIn('PMX_L2R_TAG="1.7.2"', text)
         self.assertIn('PMX_L2R_COMMIT="f171449530f8984374c8f69fff3c92af813a694b"', text)
         self.assertNotIn("install.sh", text.split("_pmx_log2ram_install_release() {", 1)[1].split("\n}\n", 1)[0])
+
+
+@unittest.skipUnless(shutil.which("bash") and shutil.which("flock"), "bash and flock are needed")
+class WatchTests(unittest.TestCase):
+    """The folder in RAM past 85%: one rotation, never a rotation that cannot help."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        stubs = {
+            "mountpoint": "exit 0",
+            "df": 'printf "Use%%\\n %s%%\\n" "$(cat "$T/used")"',
+            "logrotate": ('[ "$1" = --help ] && { [ -f "$T/wait" ] && echo "  --wait-for-state-lock"; exit 0; }\n'
+                          'echo "$*" >> "$T/rotations"\n[ -f "$T/after" ] && cp "$T/after" "$T/used"\nexit 0'),
+            "systemctl": '[ "$1" = is-active ] && { [ -f "$T/service_active" ]; exit; }\nexit 0',
+            "find": "exit 0",
+        }
+        for name, body in stubs.items():
+            stub = self.bin / name
+            stub.write_text("#!/bin/bash\n" + body + "\n")
+            stub.chmod(0o755)
+        self.state = self.dir / "state"
+
+    def run_watch(self, used, after=None):
+        (self.dir / "used").write_text(f"{used}\n")
+        (self.dir / "after").unlink(missing_ok=True)
+        if after is not None:
+            (self.dir / "after").write_text(f"{after}\n")
+        env = dict(os.environ, T=str(self.dir), PMX_L2R_WATCH_PATH=str(self.bin),
+                   PMX_L2R_WATCH_STATE=str(self.state), PMX_L2R_WATCH_LOCK=str(self.dir / "lock"))
+        result = subprocess.run(["bash", str(WATCH)], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def rotations(self):
+        path = self.dir / "rotations"
+        return path.read_text().splitlines() if path.exists() else []
+
+    def test_below_the_limit_nothing_rotates(self):
+        self.run_watch(70)
+        self.assertEqual(self.rotations(), [])
+
+    def test_a_rotation_that_frees_space_leaves_no_record(self):
+        self.run_watch(90, after=40)
+        self.assertEqual(len(self.rotations()), 1)
+        self.assertFalse(self.state.exists())
+
+    def test_a_rotation_that_cannot_free_space_is_not_repeated(self):
+        self.run_watch(89, after=89)
+        self.run_watch(89, after=89)
+        self.run_watch(92, after=92)
+        self.assertEqual(len(self.rotations()), 1)
+        self.run_watch(94, after=94)
+        self.assertEqual(len(self.rotations()), 2)
+
+    def test_back_below_the_limit_the_record_is_cleared(self):
+        self.run_watch(89, after=89)
+        self.run_watch(60)
+        self.assertFalse(self.state.exists())
+        self.run_watch(89, after=89)
+        self.assertEqual(len(self.rotations()), 2)
+
+    def test_the_daily_rotation_of_the_system_is_left_alone(self):
+        (self.dir / "service_active").write_text("")
+        self.run_watch(95)
+        self.assertEqual(self.rotations(), [])
+
+    def test_it_waits_for_the_state_file_when_logrotate_can(self):
+        (self.dir / "wait").write_text("")
+        self.run_watch(90, after=40)
+        self.assertEqual(self.rotations(), ["-f --wait-for-state-lock /etc/logrotate.conf"])
 
 
 if __name__ == "__main__":

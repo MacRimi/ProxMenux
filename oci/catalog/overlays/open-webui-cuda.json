@@ -8,13 +8,29 @@
           "owner_strategy": "mapped-root",
           "only_when_mount_type": "managed-volume"
         }
-      ]
+      ],
+      "generated_sensitive_environment": {
+        "WEBUI_SECRET_KEY": {
+          "strategy": "token-hex",
+          "bytes": 24,
+          "prompt": false
+        }
+      }
     },
     "defaults": {
       "cores": 2,
       "memory_mb": 4096
     }
   },
+  "environment_additions": [
+    {
+      "name": "WEBUI_SECRET_KEY",
+      "example": "",
+      "required": true,
+      "sensitive": true,
+      "source": "open-webui-docs"
+    }
+  ],
   "catalog_ui": {
     "tagline": {
       "en_US": "Open WebUI built with CUDA, to make the most of an NVIDIA GPU."

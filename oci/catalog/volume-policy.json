@@ -206,6 +206,13 @@
     ],
     "kutt": [
       "/kutt/custom"
+    ],
+    "opencloud": [
+      "/mnt/opencloud-users"
+    ],
+    "calibre-web-nextgen": [
+      "/calibre-library",
+      "/cwa-book-ingest"
     ]
   },
   "sizes": {
@@ -217,6 +224,36 @@
     },
     "sharecovex": {
       "/config": 1
+    },
+    "opencloud": {
+      "/etc/opencloud": 2
+    },
+    "papyra": {
+      "/data": 8
+    },
+    "joulenap": {
+      "/app/data": 4
+    },
+    "calibre-web-nextgen": {
+      "/config": 4
+    },
+    "opentodo": {
+      "/data": 4
+    },
+    "nextdash": {
+      "/app/data": 4
+    },
+    "wealthfolio": {
+      "/data": 4
+    },
+    "sitewatcher": {
+      "/data": 4
+    },
+    "homelable": {
+      "/app/data": 4
+    },
+    "privatebin": {
+      "/srv/data": 4
     }
   }
 }

@@ -19,10 +19,13 @@ import { Switch } from "./ui/switch"
 import { Textarea } from "./ui/textarea"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
-import useSWR from "swr"
+import useSWR, { mutate as revalidate } from "swr"
 import { MetricsView } from "./metrics-dialog"
 import { LxcTerminalModal } from "./lxc-terminal-modal"
+import { LxcRemoveDialog } from "./lxc-remove-dialog"
+import lxcFooterStyles from "./lxc-footer.module.css"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { CloudVmCreate } from "./cloud-vm-wizard"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { LxcUpdateJobs } from "./lxc-update-jobs"
 import { sortVmRows, useVmListLayout, VmCardTooltip, VmListActions, VmListColumnPicker, VmListGrid, VmListMetric, VmListRow, VmListToolbar, VmListTransfer } from "./vm-list-layout"
@@ -41,6 +44,7 @@ import { useAccess } from "../lib/access"
 import { useIsPbs } from "../lib/use-platform"
 import { waitForVmControlTask } from "../lib/vm-control"
 import { matchesVmSearch, normalizeVmSearchValue } from "../lib/vm-search"
+import { isOciGuest, type GuestTypeSource } from "../lib/guest-type"
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
@@ -292,8 +296,9 @@ interface VMData {
   modal_cache_revision?: number
 }
 
-const inventoryTypes = ["all", "lxc", "qemu"] as const
+const inventoryTypes = ["all", "lxc", "oci", "qemu"] as const
 type InventoryType = (typeof inventoryTypes)[number]
+const inventoryTypeOf = (vm: GuestTypeSource) => isOciGuest(vm) ? "oci" : vm.type
 const inventoryTypeKey = "proxmenux.vmListType"
 const inventoryFilterButton = "inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors md:w-auto"
 const inventoryFilterActive = "bg-blue-500 text-white shadow-sm"
@@ -456,12 +461,9 @@ const fetcher = async (url: string) => {
 }
 
 const formatBytes = (bytes: number | undefined, isNetwork: boolean = false): string => {
-  if (!bytes || bytes === 0) return isNetwork ? "0 B/s" : "0 B"
-  
-  if (isNetwork) {
-    const networkUnit = getNetworkUnit()
-    return formatNetworkTraffic(bytes, networkUnit, 2)
-  }
+  // Network values here are totals since the guest started, never rates.
+  if (isNetwork) return formatNetworkTraffic(bytes || 0, getNetworkUnit(), 2)
+  if (!bytes) return "0 B"
   
   // For non-network (disk), use standard bytes
   const k = 1024
@@ -916,6 +918,21 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const [controlLoading, setControlLoading] = useState(false)
   const controlRequestRef = useRef(false)
   const [controlAction, setControlAction] = useState<{ vmid: number; action: string } | null>(null)
+  const [controlWarning, setControlWarning] = useState<{ vmid: number; count: number } | null>(null)
+  const removalHintId = useId()
+  const [removeLxcOpen, setRemoveLxcOpen] = useState(false)
+  // A removed guest leaves the list and the caches of its modal, whichever
+  // way it was removed: the Remove LXC dialog or OCI manager Apps.
+  const forgetRemovedGuest = (vmid: number) => {
+    void revalidate("/api/apps/custom-links")
+    vmModalCacheRef.current.details.delete(vmid)
+    vmModalCacheRef.current.backups.delete(vmid)
+    vmModalCacheRef.current.schedule.delete(vmid)
+    vmModalCacheRef.current.mountPoints.delete(vmid)
+    void mutate(current => current?.filter(vm => vm.vmid !== vmid), { revalidate: true })
+    setSelectedVM(current => current?.vmid === vmid ? null : current)
+    setVMDetails(current => current?.vmid === vmid ? null : current)
+  }
   // Destructive control confirmation. `Force Stop` and `Reboot` skip the OS
   // shutdown sequence and can corrupt running guests; gate them behind a
   // typed-VMID match prompt to prevent misclicks. See audit Tier 2 #17.
@@ -1009,7 +1026,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // A container restored from a backup carries the mark of its installation
   // and has no record on this host until it is recovered from the menu.
   const [ociRestored, setOciRestored] = useState(false)
-  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover"; recoverPrevious?: boolean } | null>(null)
+  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove"; recoverPrevious?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
 
@@ -1790,6 +1807,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     controlRequestRef.current = true
     setControlAction({ vmid, action })
     setControlLoading(true)
+    setControlWarning(null)
     try {
       const accepted = await fetchApi<{ task: string }>(`/api/vms/${vmid}/control`, {
         method: "POST",
@@ -1820,6 +1838,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       // Keep the user's tab/scroll and last complete detail while revalidating.
       // Never resurrect a modal the user closed, or overwrite another guest.
       if (selectedVMRef.current?.vmid === vmid) {
+        if (completed.warning_count !== undefined) {
+          setControlWarning({ vmid, count: completed.warning_count })
+        }
         setSelectedVM(current => current?.vmid === vmid
           ? { ...current, status: completed.guest_status as VMData["status"] } : current)
         try {
@@ -1884,16 +1905,27 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     return uppercase ? label.toUpperCase() : label
   }
 
-  const getTypeBadge = (type: string) => {
-    if (type === "lxc") {
+  // A container created from an OCI image reads OCI, in its own colour.
+  const getTypeBadge = (vm: Pick<VMData, "type" | "update_check">) => {
+    if (isOciGuest(vm)) {
+      return {
+        color: "bg-orange-500/10 text-orange-500 border-orange-500/20",
+        text: "text-orange-600 dark:text-orange-400",
+        label: "OCI",
+        icon: <Container className="h-3 w-3 mr-1" />,
+      }
+    }
+    if (vm.type === "lxc") {
       return {
         color: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
+        text: "text-cyan-600 dark:text-cyan-400",
         label: "LXC",
         icon: <Container className="h-3 w-3 mr-1" />,
       }
     }
     return {
       color: "bg-purple-500/10 text-purple-500 border-purple-500/20",
+      text: "text-purple-600 dark:text-purple-400",
       label: "VM",
       icon: <Server className="h-3 w-3 mr-1" />,
     }
@@ -1905,7 +1937,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const [typeFilter, setTypeFilter] = useState<InventoryType>(() => {
     try {
       const saved = window.localStorage.getItem(inventoryTypeKey)
-      return saved === "qemu" || saved === "lxc" ? saved : "all"
+      return saved === "qemu" || saved === "lxc" || saved === "oci" ? saved : "all"
     } catch {
       return "all"
     }
@@ -1952,7 +1984,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
 
   const typeMatchedVMs = useMemo(() => typeFilter === "all"
     ? safeVMData
-    : safeVMData.filter((vm) => vm.type === typeFilter), [safeVMData, typeFilter])
+    : safeVMData.filter((vm) => inventoryTypeOf(vm) === typeFilter), [safeVMData, typeFilter])
   const statusCounts = useMemo(() => ({
     all: typeMatchedVMs.length,
     running: typeMatchedVMs.filter((vm) => vm.status === "running").length,
@@ -3214,7 +3246,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
           const stopped = safeVMData.filter((vm) => vm.status === "stopped").length
           const total = safeVMData.length
           const vms = safeVMData.filter((vm) => vm.type === "qemu" || vm.type === "vm").length
-          const lxc = safeVMData.filter((vm) => vm.type === "lxc").length
+          const oci = safeVMData.filter(isOciGuest).length
+          const lxc = safeVMData.filter((vm) => vm.type === "lxc").length - oci
           return (
             <Card className="bg-card border-border">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -3239,6 +3272,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   )}
                   {lxc > 0 && (
                     <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">{lxc} LXC</Badge>
+                  )}
+                  {oci > 0 && (
+                    <Badge variant="outline" className="bg-orange-500/10 text-orange-500 border-orange-500/20">{oci} OCI</Badge>
                   )}
                   {stopped > 0 && (
                     <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
@@ -3397,8 +3433,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               <Server className="h-6 w-6" />
               {t("vmLxc.listTitle")}
             </CardTitle>
-            {capabilities.admin && !isPbs && <PlainLxcCreate onCreated={() => void mutate()}
-              onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />}
+            {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              <CloudVmCreate onCreated={() => void mutate()} />
+              <PlainLxcCreate onCreated={() => void mutate()}
+                onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />
+            </div>}
           </div>
           <VmListToolbar
             actions={
@@ -3408,7 +3447,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 onTogglePicker={() => setColumnPickerOpen((current) => !current)} />
             }
             search={
-              <div key="search" className="relative min-w-0 flex-[1_1_10rem] max-sm:basis-24">
+              <div key="search" className="relative min-w-0 flex-[1_1_10rem] max-sm:basis-full">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text"
@@ -3433,12 +3472,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
             }
             types={
             <div key="types" role="group" aria-label={t("vmLxc.typeFilter.ariaLabel")}
-              className="grid w-full grid-cols-[auto_1fr_1fr] gap-1 rounded-lg border border-border bg-muted/40 p-1 md:inline-flex md:w-auto">
+              className="grid w-full grid-cols-[auto_1fr_1fr_1fr] gap-1 rounded-lg border border-border bg-muted/40 p-1 md:inline-flex md:w-auto">
               {inventoryTypes.map((type) => (
                 <button key={type} type="button" aria-pressed={typeFilter === type}
                   onClick={() => selectInventoryType(type)}
                   className={`${inventoryFilterButton} whitespace-nowrap ${typeFilter === type ? inventoryFilterActive : inventoryFilterIdle}`}>
-                  {type === "all" ? t("vmLxc.typeFilter.all") : type === "qemu" ? "VM" : "LXC"}
+                  {type === "all" ? t("vmLxc.typeFilter.all") : type === "qemu" ? "VM" : type === "oci" ? "OCI" : "LXC"}
                 </button>
               ))}
             </div>
@@ -3529,7 +3568,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 const diskPercent = vm.maxdisk > 0 ? ((vm.disk / vm.maxdisk) * 100).toFixed(1) : "0"
                 const diskGB = (vm.disk / 1024 ** 3).toFixed(1)
                 const maxDiskGB = (vm.maxdisk / 1024 ** 3).toFixed(1)
-                const typeBadge = getTypeBadge(vm.type)
+                const typeBadge = getTypeBadge(vm)
                 const additionalIpCount = lxcIP
                   ? (vm.ips || []).filter((ip) => ip !== lxcIP).length
                   : 0
@@ -3548,7 +3587,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     updates={values.updates}
                     layout={listLayout} onOpen={(trigger) => handleVMClick(vm, trigger)} onPreview={() => prefetchVM(vm)} cells={{
                     name: <span className="font-semibold">{vm.name}</span>,
-                    type: <span className={vm.type === "lxc" ? "text-cyan-600 dark:text-cyan-400" : "text-purple-600 dark:text-purple-400"}>{typeBadge.label} · {vm.vmid}</span>,
+                    type: <span className={typeBadge.text}>{typeBadge.label} · {vm.vmid}</span>,
                     state: <span className={getStatusColor(vm.status)}>{statusLabel}</span>,
                     tags: tags.length > 0 ? <span className="flex items-center gap-1.5" role="img" aria-label={values.tags}>{tagDots("size-2")}</span> : null,
                     ip: values.ip
@@ -3765,8 +3804,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                           <Square className="h-5 w-5 text-red-500 fill-current flex-shrink-0" />
                         )}
 
-                        <Badge variant="outline" className={`${getTypeBadge(vm.type).color} flex-shrink-0`}>
-                          {getTypeBadge(vm.type).label}
+                        <Badge variant="outline" className={`${getTypeBadge(vm).color} flex-shrink-0`}>
+                          {getTypeBadge(vm).label}
                         </Badge>
 
                         {/* Name and ID.
@@ -3865,8 +3904,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
           // user tapped the terminal's Close button and got kicked
           // all the way back to the guest list.
           if (open) return
-          if (applyOpen || terminalOpen || ociAction) return
+          if (applyOpen || terminalOpen || ociAction || removeLxcOpen) return
           setSelectedVM(null)
+          setControlWarning(null)
           setVMDetails(null)
           setCurrentView("main")
           setSelectedMetric(null)
@@ -3919,9 +3959,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     {selectedVM && (
                       <>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="outline" className={`${getTypeBadge(selectedVM.type).color} flex-shrink-0`}>
-                            {getTypeBadge(selectedVM.type).icon}
-                            {getTypeBadge(selectedVM.type).label}
+                          <Badge variant="outline" className={`${getTypeBadge(selectedVM).color} flex-shrink-0`}>
+                            {getTypeBadge(selectedVM).icon}
+                            {getTypeBadge(selectedVM).label}
                           </Badge>
                           <Badge variant="outline" className={`${getStatusColor(selectedVM.status)} flex-shrink-0`}>
                             {getStatusLabel(selectedVM.status)}
@@ -3971,9 +4011,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     </div>
                     {selectedVM && (
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className={`${getTypeBadge(selectedVM.type).color} flex-shrink-0`}>
-                          {getTypeBadge(selectedVM.type).icon}
-                          {getTypeBadge(selectedVM.type).label}
+                        <Badge variant="outline" className={`${getTypeBadge(selectedVM).color} flex-shrink-0`}>
+                          {getTypeBadge(selectedVM).icon}
+                          {getTypeBadge(selectedVM).label}
                         </Badge>
                         <Badge variant="outline" className={`${getStatusColor(selectedVM.status)} flex-shrink-0`}>
                           {getStatusLabel(selectedVM.status)}
@@ -4163,11 +4203,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                             <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                               {/* CPU Usage */}
                               <div>
-                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
-                                  <Cpu className="h-3.5 w-3.5" />
+                                <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground mb-2">
+                                  <Cpu className="h-3.5 w-3.5 shrink-0" />
                                   <span>{t("vmLxc.cpuUsage")}</span>
                                   {vmDetails?.config?.cores && (
-                                    <span className="text-muted-foreground/60">
+                                    <span className="whitespace-nowrap text-muted-foreground/60">
                                       ({formatCoreCount(Number(vmDetails.config.cores))})
                                     </span>
                                   )}
@@ -7622,34 +7662,35 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
               </div>
 
-              <div className="border-t border-border bg-background px-6 py-4 mt-auto shrink-0">
-                {/* Footer controls — responsive layout:
-                    • Mobile (<sm): 4-col grid. Terminal spans all 4
-                      in row 1; the 4 control buttons show as icon-only
-                      in row 2 (labels re-appear at sm+). Two rows max.
-                    • Tablet portrait (sm..lg): 4-col grid with labels
-                      back. Terminal still full-width row → 2 rows.
-                    • Desktop / tablet landscape (lg+): everything sits
-                      on a single 5-col row when Terminal is present,
-                      or a 4-col row when it isn't.
-                    Previously this stacked as 3 rows on mobile and 2
-                    rows on desktop, eating scroll space with each new
-                    tab we added. */}
-                {(capabilities.guests || capabilities.terminal) && (() => {
+              <div className={cn("border-t border-border bg-background mt-auto shrink-0",
+                selectedVM?.type === "lxc" ? lxcFooterStyles.footer : "px-6 py-4")}>
+                {controlWarning && controlWarning.vmid === selectedVM?.vmid && (
+                  <p role="status" className="mb-2 text-sm text-amber-500">
+                    {t("vmLxc.errors.controlWarning", { count: controlWarning.count })}
+                  </p>
+                )}
+                {(capabilities.guests || capabilities.terminal || capabilities.admin) && (() => {
                   const hasTerminal = selectedVM?.type === "lxc" && selectedVM?.status === "running" && capabilities.terminal
                   const controls = capabilities.guests
+                  const canRemove = capabilities.admin && selectedVM?.type === "lxc"
+                  // OCI manager Apps stops an application itself before removing it.
+                  const ociGuest = Boolean(selectedVM && isOciGuest(selectedVM))
+                  const showRemovalHint = canRemove && !ociGuest && selectedVM?.status === "running"
                   const pendingAction = controlAction?.vmid === selectedVM?.vmid ? controlAction?.action : null
                   const controlLabel = (action: string, key: string) => pendingAction === action
                     ? t(`vmLxc.actions.${action}Pending`) : t(key)
                   return (
-                    <div aria-busy={controlLoading} className={`grid gap-2 sm:gap-3 ${!controls ? "grid-cols-1" : hasTerminal ? "grid-cols-4 lg:grid-cols-5" : "grid-cols-4"}`}>
+                    <>
+                    <div aria-busy={controlLoading} className={selectedVM?.type === "lxc"
+                      ? lxcFooterStyles.actions : "grid grid-cols-4 gap-2 sm:gap-3"}>
                       {hasTerminal && (
                         <Button
-                          className={`w-full bg-zinc-600/20 border border-zinc-600/50 text-zinc-300 hover:bg-zinc-600/30 ${controls ? "col-span-4 lg:col-span-1" : ""}`}
+                          className="w-full bg-zinc-600/20 border border-zinc-600/50 text-zinc-300 hover:bg-zinc-600/30"
+                          aria-label={t("navigation.terminal")}
                           onClick={() => selectedVM && openLxcTerminal(selectedVM.vmid, selectedVM.name)}
                         >
-                          <Terminal className="h-4 w-4 mr-2" />
-                          {t("vmLxc.openTerminal")}
+                          <Terminal className="size-4 shrink-0" aria-hidden="true" />
+                          <span>{t("navigation.terminal")}</span>
                         </Button>
                       )}
                       {controls && (<>
@@ -7685,7 +7726,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                         <span className="hidden sm:inline">{controlLabel("reboot", "vmLxc.actions.reboot")}</span>
                       </Button>
                       <Button
-                        className="w-full bg-red-600/20 border border-red-600/50 text-red-400 hover:bg-red-600/30"
+                        className="w-full gap-1.5 px-2 whitespace-normal leading-tight bg-red-600/20 border border-red-600/50 text-red-400 hover:bg-red-600/30"
                         disabled={selectedVM?.status !== "running" || controlLoading}
                         onClick={() => selectedVM && setConfirmDestructive({
                           action: "stop",
@@ -7694,11 +7735,32 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                         })}
                         title={controlLabel("stop", "vmLxc.actions.forceStop")}
                       >
-                        {pendingAction === "stop" ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <StopCircle className="h-4 w-4 sm:mr-2" />}
+                        {pendingAction === "stop" ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <StopCircle className="size-4 shrink-0" />}
                         <span className="hidden sm:inline">{controlLabel("stop", "vmLxc.actions.forceStop")}</span>
                       </Button>
                       </>)}
+                      {canRemove && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full border-red-600/50 text-red-400 hover:text-red-300 disabled:pointer-events-auto disabled:cursor-not-allowed"
+                          disabled={(selectedVM?.status !== "stopped" && !ociGuest) || controlLoading}
+                          aria-describedby={showRemovalHint ? removalHintId : undefined}
+                          onClick={() => setRemoveLxcOpen(true)}
+                          aria-label={t("actions.remove")}
+                          title={showRemovalHint ? t("vmLxc.remove.reasons.container_running") : undefined}
+                        >
+                          <Trash2 className="size-4 shrink-0" aria-hidden="true" />
+                          <span>{t("actions.remove")}</span>
+                        </Button>
+                      )}
                     </div>
+                    {showRemovalHint && (
+                      <p id={removalHintId} className="sr-only">
+                        {t("vmLxc.remove.reasons.container_running")}
+                      </p>
+                    )}
+                    </>
                   )
                 })()}
               </div>
@@ -7715,6 +7777,15 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
           )}
         </DialogContent>
       </Dialog>
+
+      <LxcRemoveDialog
+        target={selectedVM?.type === "lxc" ? selectedVM : null}
+        open={removeLxcOpen}
+        onOpenChange={setRemoveLxcOpen}
+        onRemoved={forgetRemovedGuest}
+        // A container of OCI manager Apps is removed by it, with its volumes.
+        onRemoveOci={(vmid) => setOciAction({ vmid, action: "remove" })}
+      />
 
       {/* Destructive control confirmation (Force Stop / Reboot) */}
       <Dialog
@@ -8052,8 +8123,15 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
           open={!!ociAction}
           onClose={() => {
             const vmid = ociAction.vmid
+            const removal = ociAction.action === "remove"
             setOciAction(null)
             if (!shouldRefreshOciAfterCompletion(ociCompletionCodeRef.current)) return
+            if (removal) {
+              // Removed: the container is gone. Otherwise it stays as it was.
+              if (ociCompletionCodeRef.current === 0) forgetRemovedGuest(vmid)
+              else void mutate()
+              return
+            }
             // The image, the digest and the record changed: read them again.
             fetchApi(`/api/vms/${vmid}/apps/check`, { method: "POST" })
               .catch(() => undefined)
@@ -8072,6 +8150,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
           title={ociAction.action === "update" ? t(ociAction.recoverPrevious
             ? "vmLxc.ociUpdates.terminalTitleRecoverPrevious" : "vmLxc.ociUpdates.terminalTitleUpdate")
             : ociAction.action === "recover" ? t("vmLxc.ociUpdates.terminalTitleRecover")
+            : ociAction.action === "remove" ? t("vmLxc.ociUpdates.terminalTitleRemove")
             : t("vmLxc.ociUpdates.terminalTitleModify")}
           description={t("vmLxc.ociUpdates.terminalDescription")}
           params={{

@@ -9,6 +9,7 @@ import { Button } from "./ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import { SystemOverview } from "./system-overview"
 import { StorageOverview } from "./storage-overview"
+import { PluginPageTabs } from "./plugin-page-tabs"
 import { NetworkMetrics } from "./network-metrics"
 import { VirtualMachines } from "./virtual-machines"
 import { AppsDashboard } from "./apps-dashboard"
@@ -958,13 +959,17 @@ function MonitorDashboard({ product }: { product: Product }) {
               5 s / 59 s refresh intervals keep the data fresh in the
               background — reopening the tab is instant. */}
           {areas.general && <TabsContent value="overview" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
-            <SystemOverview key={`overview-${componentKey}`} product={product} active={activeTab === "overview"} />
+            <PluginPageTabs page="overview">
+              <SystemOverview key={`overview-${componentKey}`} product={product} active={activeTab === "overview"} />
+            </PluginPageTabs>
           </TabsContent>}
 
           {isPbs && (
             <TabsContent value="datastores" className="space-y-4 md:space-y-6 mt-0">
-              <PBSPanel key={`datastores-${componentKey}`} localOnly view="datastores" />
-              <StorageOverview key={`datastore-disks-${componentKey}`} disksOnly />
+              <PluginPageTabs page="datastores">
+                <PBSPanel key={`datastores-${componentKey}`} localOnly view="datastores" />
+                <StorageOverview key={`datastore-disks-${componentKey}`} disksOnly />
+              </PluginPageTabs>
             </TabsContent>
           )}
           {isPbs && (
@@ -974,16 +979,22 @@ function MonitorDashboard({ product }: { product: Product }) {
           )}
           {isPbs && <>
             <TabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
-              <NetworkMetrics key={`network-${componentKey}`} />
+              <PluginPageTabs page="network">
+                <NetworkMetrics key={`network-${componentKey}`} />
+              </PluginPageTabs>
             </TabsContent>
             <TabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
-              <Hardware key={`hardware-${componentKey}`} />
+              <PluginPageTabs page="hardware">
+                <Hardware key={`hardware-${componentKey}`} />
+              </PluginPageTabs>
             </TabsContent>
           </>}
 
           {!isPbs && <>
           <TabsContent value="apps" className="space-y-4 md:space-y-6 mt-0">
-            <AppsDashboard key={`apps-${componentKey}`} />
+            <PluginPageTabs page="apps">
+              <AppsDashboard key={`apps-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           <TabsContent value="catalog" className="space-y-4 md:space-y-6 mt-0">
@@ -991,11 +1002,15 @@ function MonitorDashboard({ product }: { product: Product }) {
           </TabsContent>
 
           <TabsContent value="storage" className="space-y-4 md:space-y-6 mt-0">
-            <StorageOverview key={`storage-${componentKey}`} />
+            <PluginPageTabs page="storage">
+              <StorageOverview key={`storage-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           <TabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
-            <NetworkMetrics key={`network-${componentKey}`} />
+            <PluginPageTabs page="network">
+              <NetworkMetrics key={`network-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           {/* forceMount so the modal-data prefetcher (inside VirtualMachines)
@@ -1005,19 +1020,25 @@ function MonitorDashboard({ product }: { product: Product }) {
               is inactive — mount cost is ~zero (no polling loop that
               other components run). */}
           {areas.guests && <TabsContent value="vms" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
-            <VirtualMachines key={`vms-${componentKey}`} onClusterFirewall={() => {
-              setFocusSecurityFirewall(true)
-              setActiveTab("security")
-            }} />
+            <PluginPageTabs page="vms">
+              <VirtualMachines key={`vms-${componentKey}`} onClusterFirewall={() => {
+                setFocusSecurityFirewall(true)
+                setActiveTab("security")
+              }} />
+            </PluginPageTabs>
           </TabsContent>}
 
           <TabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
-            <Hardware key={`hardware-${componentKey}`} />
+            <PluginPageTabs page="hardware">
+              <Hardware key={`hardware-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
           </>}
 
           <TabsContent value="logs" className="space-y-4 md:space-y-6 mt-0">
-            <SystemLogs key={`logs-${componentKey}`} />
+            <PluginPageTabs page="logs">
+              <SystemLogs key={`logs-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           {!isPbs && <>
@@ -1026,7 +1047,9 @@ function MonitorDashboard({ product }: { product: Product }) {
           </TabsContent>
 
           <TabsContent value="backup" className="space-y-4 md:space-y-6 mt-0">
-            <BackupTab key={`backup-${componentKey}`} />
+            <PluginPageTabs page="backup">
+              <BackupTab key={`backup-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
           </>}
 

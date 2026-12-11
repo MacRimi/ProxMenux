@@ -60,16 +60,23 @@ _lang_cache: dict[str, tuple[float, dict]] = {}
 def _translations(language: str) -> dict:
     """The translations the ProxMenux menu uses for the catalog texts, so the
     tab shows a tagline in the same words as the menu."""
-    if language == "en":
+    if language == "en" or not re.fullmatch(r"[a-z]{2}(?:_[A-Z]{2})?", str(language or "")):
         return {}
+    # The refreshed catalog carries the translations of its own texts, newer
+    # than the installed language file for the applications it added.
+    catalog = lxc_apps.oci_catalog_dir()
+    key = f"{language}:{catalog}"
     with _lang_lock:
-        cached = _lang_cache.get(language)
+        cached = _lang_cache.get(key)
         if cached and time.time() - cached[0] < 600:
             return cached[1]
     loaded = _read_json(os.path.join(_LANG_DIR, f"{language}.json"))
-    table = loaded if isinstance(loaded, dict) else {}
+    table = dict(loaded) if isinstance(loaded, dict) else {}
+    refreshed = _read_json(os.path.join(catalog, "lang", f"{language}.json"))
+    if isinstance(refreshed, dict):
+        table.update({k: v for k, v in refreshed.items() if isinstance(k, str) and isinstance(v, str) and v})
     with _lang_lock:
-        _lang_cache[language] = (time.time(), table)
+        _lang_cache[key] = (time.time(), table)
     return table
 
 
@@ -801,7 +808,9 @@ def _option_item(option: dict, language: str = "en") -> dict:
         "terms": option.get("terms") or "",
         # Opened at once instead of its sheet: in the terminal, or with the
         # Monitor's own LXC wizard.
-        "opens": option.get("catalog_opens") if option.get("catalog_opens") in ("terminal", "plain-lxc") else "",
+        "opens": option.get("catalog_opens") if option.get("catalog_opens") in ("terminal", "plain-lxc", "cloud-vm", "cloud-vm-template") else "",
+        # A symbol of the Catalog that says what a tool is, beside the mark of ProxMenux.
+        "symbol": symbol if re.fullmatch(r"[a-z][a-z-]{0,31}", symbol := str(option.get("symbol") or "")) else "",
     }
 
 
@@ -914,6 +923,37 @@ def _refresh_catalog() -> bool:
     return True
 
 
+# Which OCI applications are new is the engine's rule, the same the OCI menu
+# shows: the later of the day an application was added to the catalog and the
+# day this host first had it, for the days the engine says.
+_NEWS_CODE = ("import sys; sys.path.insert(0, sys.argv[1] + '/src'); "
+              "from proxmenux_oci import catalog_news; catalog_news.main([sys.argv[1]])")
+_news_cache: tuple | None = None
+
+
+def _news() -> dict:
+    """{"days": window, "dates": {id: day}}; no window when the engine cannot
+    say, as an engine older than this rule."""
+    global _news_cache
+    key = (lxc_apps.oci_catalog_dir(), time.strftime("%Y-%m-%d"))
+    if _news_cache and _news_cache[0] == key:
+        return _news_cache[1]
+    engine = lxc_apps._OCI_ENGINE_DIR
+    if not os.path.isfile(os.path.join(engine, "src", "proxmenux_oci", "catalog_news.py")):
+        return {"days": 0, "dates": {}}
+    try:
+        result = subprocess.run([sys.executable, "-c", _NEWS_CODE, engine],
+                                capture_output=True, text=True, timeout=30)
+        answer = json.loads(result.stdout) if result.returncode == 0 else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        answer = {}
+    if not (isinstance(answer, dict) and isinstance(answer.get("days"), int)
+            and isinstance(answer.get("dates"), dict)):
+        return {"days": 0, "dates": {}}
+    _news_cache = (key, answer)
+    return answer
+
+
 def list_items(language: str = "en", known: str | None = None) -> dict:
     """Every item of the tab and the sections of its tools, with what the
     search, the cards and the tiles need. `catalog` names the OCI catalog in
@@ -935,6 +975,10 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     oci = [_oci_item(i, table) for i in _oci_index()
            if i.get("id") and not i.get("hidden") and i.get("automatic_install_candidate")
            and _for_this_architecture(i.get("architectures"), architecture)]
+    news = _news()
+    for item in oci:
+        if news["dates"].get(item["id"]):
+            item["added"] = news["dates"][item["id"]]
     # A VM the menu creates with a Community Scripts installer, or an option
     # that runs one, is already listed as that script.
     sections = _sections(language)
@@ -948,7 +992,7 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     # The same application keeps one category in every source: that of its
     # OCI image. An installed script keeps the one Community Scripts gives it.
     items = [_as_same_app(item) for item in oci + scripts + options]
-    return {"items": items, "sections": pmx + cs,
+    return {"items": items, "sections": pmx + cs, "new_days": news["days"],
             "catalog": os.path.basename(lxc_apps.oci_catalog_dir()), "refreshing": _refresh_catalog()}
 
 

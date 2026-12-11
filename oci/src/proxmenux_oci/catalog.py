@@ -371,10 +371,16 @@ class Catalog:
                     "skipped_count": len(casaos_skipped),
                     "skipped": sorted(casaos_skipped, key=lambda item: item["path"]),
                 },
-                "curated_profiles": {"included_count": len(curated_items)},
             },
         }
         self._enrich_index_from_templates(payload)
+        # A regenerated index keeps the day each application was added.
+        from .catalog_news import stamp
+        try:
+            previous = json.loads(self.index_path.read_text(encoding="utf-8")).get("applications", [])
+        except (OSError, ValueError, AttributeError):
+            previous = []
+        stamp(payload["applications"], previous if isinstance(previous, list) else [])
         self.catalog_dir.mkdir(parents=True, exist_ok=True)
         self._write_json(self.index_path, payload)
         return payload

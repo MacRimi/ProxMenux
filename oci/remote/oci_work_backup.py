@@ -158,7 +158,8 @@ def clear(directory):
     base = recall(directory)
     if base != directory and not base.exists():
         return
-    for backup in list(base.glob('backup/vzdump-lxc-*')) + list(base.glob('backup-*/vzdump-lxc-*')):
+    # The content of the rootfs an update carried into the new container.
+    for backup in [base / 'rootfs-carry.tar', *base.glob('backup/vzdump-lxc-*'), *base.glob('backup-*/vzdump-lxc-*')]:
         if backup.is_file() and not backup.is_symlink():
             backup.unlink()
     if base == directory:

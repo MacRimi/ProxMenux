@@ -164,12 +164,14 @@ class UpdateWording(unittest.TestCase):
                                     read=lambda root, vmid: record, command=lambda *args: b'arch: amd64')
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
                                       external_changes=lambda *args: {}, preflight=lambda *args: None,
+                                      warn_nearly_full=lambda *args: [],
                                       require_backup_space=lambda *args: self.fail('backup space checked on no-op'),
                                       apply=lambda *args, **kwargs: self.fail('apply on no-op'))
         scope = {'instances': instances, 'transaction': transaction,
                  'native_reads': SimpleNamespace(session=lambda **kwargs: nullcontext()),
                  'translate': lambda text: text,
                  'msg_info': lambda text: events.append(text), 'msg_ok': lambda text: events.append(text),
+                 'adopt_proxmox_changes': lambda record, config, vmid: (record, config),
                  'resolve_archive': lambda desired, config, current, check, **kwargs: (None, current),
                  'kept_settings': lambda *args: self.fail('kept settings on no-op')}
         for enabled in (False, True):
@@ -184,7 +186,7 @@ class UpdateWording(unittest.TestCase):
         for key in (CONFIRM, GUARD, PREVIEW):
             self.assertIn(key, found)
         scope = {'json': json, 'Path': Path, 'BASE_DIR': ROOT,
-                 '_language': 'it', '_cache': None}
+                 '_language': 'it', '_cache': None, '_catalog_translations': lambda: {}}
         lookup = extracted(ROOT / 'oci/src/proxmenux_oci/i18n.py', 'translate', scope)
         scope['language'] = lambda: scope['_language']
         for path in sorted((ROOT / 'lang').glob('*.json')):

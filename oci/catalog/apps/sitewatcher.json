@@ -1,0 +1,528 @@
+{
+  "schema_version": "0.5.0",
+  "kind": "proxmenux.oci-template",
+  "id": "image-sitewatcher",
+  "status": "generated-unvalidated",
+  "catalog_ui": {
+    "title": {
+      "en_US": "SiteWatcher"
+    },
+    "tagline": {
+      "en_US": "Checks your websites, their certificates and domains, and alerts you when something goes wrong."
+    },
+    "description": {
+      "en_US": "SiteWatcher checks your websites and lets you know when something goes wrong. For each site it follows whether it opens, the HTTP status and the response time, when its HTTPS certificate and domain registration expire, whether a page still contains the words you expect or shows signs of defacement, and changes to its IP addresses, open ports, blocklist reports and route. Sites are grouped in a dashboard with their check history, can be shared on public or private status pages, and alerts go by email, Telegram or both."
+    },
+    "category": "monitoring",
+    "category_label": "Monitoring & Analytics",
+    "author": "Nik Kurkov",
+    "developer": "Nik Kurkov",
+    "icon": "https://raw.githubusercontent.com/NikKurkov/sitewatcher/07149a616df17ebfad14b6113b486865258a6e8e/assets/brand/icon-512.png",
+    "thumbnail": null,
+    "screenshots": [
+      "https://raw.githubusercontent.com/NikKurkov/sitewatcher/07149a616df17ebfad14b6113b486865258a6e8e/docs/screenshots/readme-overview-dark-en.png",
+      "https://raw.githubusercontent.com/NikKurkov/sitewatcher/07149a616df17ebfad14b6113b486865258a6e8e/docs/screenshots/readme-signals-dark-en.png",
+      "https://raw.githubusercontent.com/NikKurkov/sitewatcher/07149a616df17ebfad14b6113b486865258a6e8e/docs/screenshots/readme-history-dark-en.png"
+    ],
+    "architectures": [
+      "amd64",
+      "arm64"
+    ],
+    "launch": {
+      "scheme": "http",
+      "port": 8080,
+      "path": "/"
+    },
+    "website": "https://github.com/NikKurkov/sitewatcher",
+    "documentation": "https://github.com/NikKurkov/sitewatcher/blob/main/docs/usage.en.md",
+    "repository": "https://github.com/NikKurkov/sitewatcher",
+    "tips": [
+      "The installation creates the owner account admin with the password it shows at the end. To change it, open the console of the container and run sitewatcher password.",
+      "To open SiteWatcher at another name or address, such as one behind a reverse proxy, add it to SITEWATCHER_WEB_ALLOWED_HOSTS in Modify.",
+      "SiteWatcher publishes no versioned image yet: this one follows the image of a given revision, and a newer one arrives with a catalog update."
+    ],
+    "mini_changelog": [],
+    "display_version": null,
+    "updated_at": null
+  },
+  "source": {
+    "provider": "official",
+    "repository": "https://github.com/NikKurkov/sitewatcher",
+    "revision": "07149a616df17ebfad14b6113b486865258a6e8e",
+    "image_repository_url": "https://github.com/NikKurkov/sitewatcher/pkgs/container/sitewatcher",
+    "default_branch": "main",
+    "readme_raw_url": "https://raw.githubusercontent.com/NikKurkov/sitewatcher/07149a616df17ebfad14b6113b486865258a6e8e/README.md",
+    "compose_sha256": "1fc41f8371a243bc735dafd4acf399b4a64006e8412a5ef63a8cce6c39e38684",
+    "generated_at": "2026-12-04T00:00:00+00:00",
+    "readme_pushed_at": ""
+  },
+  "container_contract": {
+    "service_name": "sitewatcher",
+    "container_name": "sitewatcher",
+    "image": {
+      "reference": "ghcr.io/nikkurkov/sitewatcher:sha-07149a616df17ebfad14b6113b486865258a6e8e",
+      "registry": "ghcr.io",
+      "repository": "ghcr.io/nikkurkov/sitewatcher",
+      "tag": "sha-07149a616df17ebfad14b6113b486865258a6e8e",
+      "digest": null,
+      "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
+    },
+    "environment": [
+      {
+        "name": "DATABASE_PATH",
+        "example": "/data/sitewatcher.db",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "SITEWATCHER_WEB_BIND",
+        "example": "0.0.0.0",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "SITEWATCHER_WEB_ALLOWED_HOSTS",
+        "example": "",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose",
+        "prompt": "Names and addresses SiteWatcher answers to, separated by commas",
+        "container_address": "127.0.0.1,localhost,@CONTAINER_ADDRESS@"
+      },
+      {
+        "name": "PROXMENUX_ADMIN_PASSWORD",
+        "example": "",
+        "required": true,
+        "sensitive": true,
+        "source": "proxmenux-first-start",
+        "prompt": "SiteWatcher owner password"
+      }
+    ],
+    "volumes": [
+      {
+        "id": "volume-0",
+        "container_path": "/data",
+        "compose_source_example": "sitewatcher-data",
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 4
+        }
+      }
+    ],
+    "ports": [
+      {
+        "container_port": 8080,
+        "published_example": 8080,
+        "protocol": "tcp",
+        "required": true,
+        "proxmox_behavior": "listener-on-dedicated-lxc-address-no-nat"
+      }
+    ],
+    "related_services": [],
+    "restart": "unless-stopped",
+    "stop_grace_period": null,
+    "original_compose": "name: sitewatcher\nservices:\n  sitewatcher:\n    image: ghcr.io/nikkurkov/sitewatcher:sha-07149a616df17ebfad14b6113b486865258a6e8e\n    container_name: sitewatcher\n    restart: unless-stopped\n    entrypoint:\n    - /bin/sh\n    - /usr/local/bin/proxmenux-sitewatcher-start\n    ports:\n    - 8080:8080\n    volumes:\n    - sitewatcher-data:/data\n    environment:\n      DATABASE_PATH: /data/sitewatcher.db\n      SITEWATCHER_WEB_BIND: 0.0.0.0\n      SITEWATCHER_WEB_ALLOWED_HOSTS: ${SITEWATCHER_WEB_ALLOWED_HOSTS}\n      PROXMENUX_ADMIN_PASSWORD: ${GENERATED_ADMIN_PASSWORD}\n    healthcheck:\n      test:\n      - CMD\n      - python\n      - -c\n      - import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/healthz\",\n        timeout=3)\n      interval: 15s\n      timeout: 5s\n      start_period: 10s\nvolumes:\n  sitewatcher-data: {}\n"
+  },
+  "compose_stack": {
+    "project_name": "sitewatcher",
+    "deployment_model": "one-native-oci-lxc-per-compose-service",
+    "user_experience": "single-application-install",
+    "main_service": "sitewatcher",
+    "service_count": 1,
+    "services": [
+      {
+        "name": "sitewatcher",
+        "image": "ghcr.io/nikkurkov/sitewatcher:sha-07149a616df17ebfad14b6113b486865258a6e8e",
+        "is_main": true,
+        "role": "frontend",
+        "vmid_offset": 0,
+        "depends_on": [],
+        "frontend_network": true,
+        "private_network": false,
+        "compose": {
+          "image": "ghcr.io/nikkurkov/sitewatcher:sha-07149a616df17ebfad14b6113b486865258a6e8e",
+          "container_name": "sitewatcher",
+          "restart": "unless-stopped",
+          "entrypoint": [
+            "/bin/sh",
+            "/usr/local/bin/proxmenux-sitewatcher-start"
+          ],
+          "ports": [
+            "8080:8080"
+          ],
+          "volumes": [
+            "sitewatcher-data:/data"
+          ],
+          "environment": {
+            "DATABASE_PATH": "/data/sitewatcher.db",
+            "SITEWATCHER_WEB_BIND": "0.0.0.0",
+            "SITEWATCHER_WEB_ALLOWED_HOSTS": "${SITEWATCHER_WEB_ALLOWED_HOSTS}",
+            "PROXMENUX_ADMIN_PASSWORD": "${GENERATED_ADMIN_PASSWORD}"
+          },
+          "healthcheck": {
+            "test": [
+              "CMD",
+              "python",
+              "-c",
+              "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8080/healthz\", timeout=3)"
+            ],
+            "interval": "15s",
+            "timeout": "5s",
+            "start_period": "10s"
+          }
+        }
+      }
+    ],
+    "top_level": {
+      "name": "sitewatcher"
+    },
+    "networking": {
+      "frontend": "selected-proxmox-bridge",
+      "private_required": false,
+      "private_creation": "automatic-create-if-missing",
+      "private_address_allocation": "automatic-static-address-per-service",
+      "service_discovery": "private-addresses-with-compose-service-host-aliases",
+      "dependency_external_access": "disabled-unless-service-publishes-ports",
+      "prompt_user_for_private_network": false
+    },
+    "storage": [
+      {
+        "id": "sitewatcher-volume-0",
+        "service": "sitewatcher",
+        "container_path": "/data",
+        "mode": "managed-volume",
+        "user_selectable": false,
+        "backup": true,
+        "shared_with_other_lxc": false,
+        "source_path": null,
+        "source_path_prompt": null
+      }
+    ],
+    "orchestration": {
+      "reserve_vmids_atomically": 1,
+      "start_order": [
+        "sitewatcher"
+      ],
+      "stop_order": [
+        "sitewatcher"
+      ],
+      "dependency_readiness": "compose-healthcheck-then-port-or-process-fallback",
+      "rollback_on_failure": "remove-new-rootfs-preserve-created-persistent-volumes"
+    },
+    "installer_inputs": {
+      "prompted": [
+        "stack_name",
+        "base_vmid",
+        "rootfs_storage",
+        "persistent_data_destinations",
+        "frontend_bridge",
+        "frontend_ipv4_mode"
+      ],
+      "automatic": [
+        "dependent_vmids",
+        "private_bridge",
+        "private_subnet",
+        "private_service_addresses",
+        "compose_service_aliases",
+        "generated_secrets",
+        "dependency_start_and_stop_order"
+      ],
+      "generated_secrets": []
+    }
+  },
+  "first_run": {
+    "endpoints": [
+      {
+        "label": "SiteWatcher",
+        "scheme": "http",
+        "port": 8080,
+        "path": "/",
+        "source": "upstream-documentation"
+      }
+    ],
+    "credentials": [
+      {
+        "label": "SiteWatcher owner",
+        "type": "configured-or-installer-generated",
+        "username": "admin",
+        "password": null,
+        "password_environment": "PROXMENUX_ADMIN_PASSWORD",
+        "change_required": false,
+        "source": "Created on the first start of the container."
+      }
+    ]
+  },
+  "proxmox": {
+    "runtime": "native-oci-lxc",
+    "technology_status": "proxmox-technology-preview",
+    "defaults": {
+      "unprivileged": true,
+      "ostype": "auto-from-image",
+      "cores": 1,
+      "memory_mb": 1024,
+      "swap_mb": 512,
+      "rootfs_size_gb": 4,
+      "rootfs_storage": "local-lvm",
+      "volume_storage": "local-lvm",
+      "template_storage": "local",
+      "bridge": "vmbr0",
+      "ipv4": "dhcp",
+      "firewall": true,
+      "host_managed_network": true,
+      "onboot": false,
+      "features": [
+        "nesting=1"
+      ],
+      "shutdown_timeout_seconds": 30
+    },
+    "image_metadata_policy": {
+      "entrypoint": "import-from-oci-image",
+      "cmd": "import-from-oci-image",
+      "environment": "import-image-env-then-apply-compose-overrides",
+      "user": "import-from-oci-image",
+      "working_dir": "import-from-oci-image",
+      "stop_signal": "import-from-oci-image"
+    },
+    "adaptations": [
+      {
+        "id": "imported-compose-source",
+        "upstream_behavior": "The source definition deploys the complete Docker Compose application model.",
+        "native_lxc_behavior": "The source model is preserved and remains blocked until every service option has a reviewed native Proxmox mapping.",
+        "reason": "Catalog import must not imply runtime compatibility.",
+        "behavioral_impact": "No automatic installation before review.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "dedicated-lxc-network",
+        "upstream_behavior": "Docker publishes selected container ports on the Docker host.",
+        "native_lxc_behavior": "A reviewed native application will listen on its original container ports at a dedicated LXC address.",
+        "reason": "A native LXC has its own address and does not require Docker port NAT.",
+        "behavioral_impact": "Published ports are metadata; ProxMenux URLs use the matching container target port.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "compose-shm-size",
+        "upstream_behavior": "Compose sets the size of the container /dev/shm tmpfs.",
+        "native_lxc_behavior": "ProxMenux mounts a native LXC tmpfs at /dev/shm with the same requested capacity.",
+        "reason": "The OCI image runs directly as an LXC and therefore needs the equivalent Proxmox mount entry.",
+        "behavioral_impact": "None expected.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-command",
+        "upstream_behavior": "Compose replaces the image Cmd while retaining its Entrypoint.",
+        "native_lxc_behavior": "ProxMenux reads the official OCI Entrypoint and combines it with the Compose command as the native LXC init command.",
+        "reason": "Proxmox stores the effective OCI process as one entrypoint string.",
+        "behavioral_impact": "None expected.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-privileged-mode",
+        "upstream_behavior": "Compose selects whether the container runs in privileged mode.",
+        "native_lxc_behavior": "ProxMenux keeps the LXC unprivileged by default and exposes the broad Compose privilege request only as an explicit compatibility option.",
+        "reason": "A Compose privilege request is source metadata, not proof that the image technically requires a privileged LXC.",
+        "behavioral_impact": "A privileged LXC has weaker isolation from the Proxmox host.",
+        "validation": "native-equivalent"
+      },
+      {
+        "id": "compose-process-runtime",
+        "upstream_behavior": "Compose can replace Entrypoint, User and WorkingDir and request an init process or interactive terminal.",
+        "native_lxc_behavior": "ProxMenux applies the process overrides through native LXC init directives; lxc-init provides PID 1 supervision and the CT console provides terminal access.",
+        "reason": "The OCI process must start with the same identity, command and working directory without Docker.",
+        "behavioral_impact": "Compose stdin_open and tty become access through the Proxmox LXC console.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-healthcheck",
+        "upstream_behavior": "Docker periodically executes the declared container healthcheck.",
+        "native_lxc_behavior": "For a single-service LXC, ProxMenux translates HTTP localhost checks into a mandatory first-start service check.",
+        "reason": "Proxmox has no persistent Docker health state, while the installer still must detect a failed first boot.",
+        "behavioral_impact": "The check runs during installation rather than continuously after installation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-cpu-priority",
+        "upstream_behavior": "Docker cpu_shares sets a relative scheduling weight with 1024 as its neutral value.",
+        "native_lxc_behavior": "ProxMenux converts the relative weight to Proxmox cpuunits with 100 as its neutral value and lets the user review it.",
+        "reason": "Both settings express relative CPU priority on different scales.",
+        "behavioral_impact": "Rounding and Proxmox minimum limits can slightly change very low weights.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-resource-limits",
+        "upstream_behavior": "mem_limit sets the memory ceiling; ulimits sets process soft/hard resource limits.",
+        "native_lxc_behavior": "mem_limit supplies the editable Proxmox memory default, rounded up to MiB; ulimits maps to lxc.prlimit with -1 represented as unlimited.",
+        "reason": "Use native Proxmox memory and LXC prlimits, without a wrapper or changing the host kernel configuration.",
+        "behavioral_impact": "User-selected memory overrides Compose. Swap is a separate choice. Kernel restrictions still apply; nproc counts processes by real UID, not by container.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-network-identity",
+        "upstream_behavior": "Compose can set hostname, MAC address, extra hosts and attach a service to Docker networks.",
+        "native_lxc_behavior": "ProxMenux applies hostname and MAC to net0, writes additional host aliases into the LXC and uses its dedicated bridge connection for single-service networks.",
+        "reason": "A dedicated LXC has its own network namespace and does not need a Docker bridge per service.",
+        "behavioral_impact": "host-gateway resolves to the IPv4 address of the selected Proxmox bridge.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-network-mode",
+        "upstream_behavior": "Docker host mode removes Docker network isolation; bridge and default use a Docker-managed network.",
+        "native_lxc_behavior": "The OCI process uses the dedicated LXC network namespace directly, so host, bridge and default all listen on the LXC address without Docker NAT.",
+        "reason": "The LXC is the application host and already has its own address and port namespace.",
+        "behavioral_impact": "host means the LXC host, never the Proxmox host; this preserves Proxmox network isolation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-capabilities-and-sysctls",
+        "upstream_behavior": "Compose can add Linux capabilities and set kernel parameters in the container network namespace.",
+        "native_lxc_behavior": "ProxMenux validates requested capabilities against the native LXC capability set and writes namespaced network settings as lxc.sysctl directives.",
+        "reason": "A native OCI-LXC already starts with the namespaced capability set; lxc.cap.keep would incorrectly discard unrelated required capabilities.",
+        "behavioral_impact": "Host-global capabilities such as SYS_MODULE remain blocked until their host prerequisite is explicitly adapted.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "docker-engine-metadata",
+        "upstream_behavior": "Compose labels annotate Docker objects and the json-file logging driver rotates Docker-managed logs.",
+        "native_lxc_behavior": "Labels remain source metadata; Docker json-file settings are not applied because the OCI process runs directly under LXC.",
+        "reason": "There is no Docker object or Docker json-file log behind a native OCI-LXC application.",
+        "behavioral_impact": "Docker-only label consumers and Docker log-driver rotation do not exist in the native deployment.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-device-passthrough",
+        "upstream_behavior": "Compose passes host character devices or requests an NVIDIA runtime GPU.",
+        "native_lxc_behavior": "ProxMenux converts recognized device declarations to native Proxmox dev resources; NVIDIA profiles also inject compatible host driver libraries read-only.",
+        "reason": "Native OCI-LXC does not execute Docker device or NVIDIA runtime hooks.",
+        "behavioral_impact": "Hardware is exposed only after explicit user confirmation and host-path validation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-host-ipc",
+        "upstream_behavior": "ipc: host shares the Docker host IPC namespace, commonly to avoid Docker's small default shared-memory allocation.",
+        "native_lxc_behavior": "The application keeps the LXC IPC namespace and receives a configurable 1 GiB /dev/shm instead of sharing Proxmox host IPC.",
+        "reason": "Processes in a single native LXC already share one IPC namespace; retaining isolation is safer than exposing host IPC.",
+        "behavioral_impact": "The application cannot exchange IPC objects with processes on the Proxmox host.",
+        "validation": "not-requested-by-compose"
+      }
+    ],
+    "installer_profile": {
+      "runtime": {
+        "compose_entrypoint": [
+          "/bin/sh",
+          "/usr/local/bin/proxmenux-sitewatcher-start"
+        ]
+      },
+      "generated_sensitive_environment": {
+        "PROXMENUX_ADMIN_PASSWORD": {
+          "strategy": "token-hex",
+          "bytes": 12,
+          "prompt": false
+        }
+      },
+      "minimum_secret_length": {
+        "PROXMENUX_ADMIN_PASSWORD": 24
+      },
+      "generated_files": [
+        {
+          "container_path": "/usr/local/bin/proxmenux-sitewatcher-start",
+          "mode": "0755",
+          "owner": "mapped-root",
+          "only_if_missing": false,
+          "content": "#!/bin/sh\n# Written by ProxMenux. SiteWatcher runs a web process and a worker that share\n# the database in /data: both run here, and the container stops with the web.\n# The first start creates the owner account with the password the installation\n# shows; later starts keep the account as it is.\nset -eu\nmarker=/data/.proxmenux-owner-ready\nif [ ! -e \"$marker\" ]; then\n  python - <<'PY'\nimport builtins\nimport getpass\nimport os\nimport sys\n\npassword = os.environ.get(\"PROXMENUX_ADMIN_PASSWORD\", \"\")\nif not password:\n    sys.exit(\"ProxMenux did not provide the owner password\")\nbuiltins.input = lambda prompt=\"\": \"admin\"\ngetpass.getpass = lambda prompt=\"\": password\nsys.argv = [\"sitewatcher\", \"setup\"]\nfrom sitewatcher.main import main\ntry:\n    main()\nexcept SystemExit as result:\n    if result.code not in (None, 0) and \"already configured\" not in str(result.code):\n        raise\nPY\n  touch \"$marker\"\nfi\nunset PROXMENUX_ADMIN_PASSWORD\n\nstop() {\n  kill -TERM \"$web\" \"$worker\" 2>/dev/null || true\n}\n(\n  while :; do\n    sitewatcher worker || true\n    sleep 10\n  done\n) &\nworker=$!\nsitewatcher web &\nweb=$!\ntrap stop TERM INT\nstatus=0\nwait \"$web\" || status=$?\nstop\nexit \"$status\"\n"
+        }
+      ],
+      "volume_preparations": [
+        {
+          "container_path": "/data",
+          "remove_lost_found": true,
+          "owner_strategy": "mapped-application-user",
+          "only_when_mount_type": "managed-volume"
+        }
+      ],
+      "startup_healthcheck": {
+        "type": "http",
+        "scheme": "http",
+        "port": 8080,
+        "path": "/healthz",
+        "timeout_seconds": 180,
+        "request_timeout_seconds": 5,
+        "stability_seconds": 4,
+        "verify_tls": true,
+        "required": true,
+        "source": "upstream-documentation"
+      }
+    }
+  },
+  "compatibility": {
+    "automatic_install_candidate": true,
+    "validated": false,
+    "supported_compose_keys": [
+      "cap_add",
+      "command",
+      "container_name",
+      "cpu_shares",
+      "deploy",
+      "devices",
+      "entrypoint",
+      "environment",
+      "extra_hosts",
+      "group_add",
+      "healthcheck",
+      "hostname",
+      "image",
+      "init",
+      "ipc",
+      "labels",
+      "logging",
+      "mac_address",
+      "mem_limit",
+      "network_mode",
+      "networks",
+      "ports",
+      "privileged",
+      "restart",
+      "runtime",
+      "security_opt",
+      "shm_size",
+      "stdin_open",
+      "stop_grace_period",
+      "stop_signal",
+      "sysctls",
+      "tmpfs",
+      "tty",
+      "ulimits",
+      "user",
+      "volumes",
+      "working_dir"
+    ],
+    "untranslated_blockers": [],
+    "policy": "Single-image definitions are installable when every declared Compose option has a native Proxmox translation. Multi-image and unsupported runtime features remain blocked until their orchestrator or mapping is available."
+  },
+  "validation": {
+    "schema": "passed-at-generation",
+    "clean_install": "pending",
+    "service_health": "pending",
+    "restart_persistence": "pending",
+    "backup_restore": "pending",
+    "update_preserves_data": "pending"
+  },
+  "lifecycle": {
+    "update_strategy": "resolve-latest-image-then-apply-reviewed-native-lxc-update",
+    "registry_state": {
+      "resolved_architecture": null,
+      "resolved_digest": null,
+      "image_version_label": null,
+      "image_created": null
+    },
+    "change_detection": "compare-compose-sha256-and-resolved-latest-image-digest",
+    "automatic_unattended_updates": false
+  }
+}

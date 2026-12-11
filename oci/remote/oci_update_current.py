@@ -18,7 +18,7 @@ import oci_native_reads as native_reads
 import oci_instance_transaction as transaction
 import oci_work_backup as work_backup
 import oci_layer_cache as layer_cache
-from oci_installation_state import image_from_archive, same_image
+from oci_installation_state import image_from_archive, postgres_major, same_image, same_major_reference, sha
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, msg_progress
 
 # A registry login saved by ProxMenux lets skopeo read private images.
@@ -178,6 +178,18 @@ def resolve_archive(desired, config, current=None, check=None, required_digest=N
             'except (RuntimeError, ValueError, OSError) as error: sys.exit(str(error))')
     candidate = json.loads(run_quiet([sys.executable, '-c', code, lookup, architecture],
                                      translate('Could not query the image registry'), capture=True))
+    kept = None if required_digest else same_major_reference(reference, current or desired.get('observed', {}).get('image'), candidate)
+    if kept:
+        try:
+            same_major = json.loads(run_quiet([sys.executable, '-c', code, kept, architecture],
+                                              translate('Could not query the image registry'), capture=True))
+        except (RuntimeError, ValueError, subprocess.SubprocessError):
+            same_major = None
+        if same_major and postgres_major(same_major) == postgres_major(current or desired.get('observed', {}).get('image')):
+            transaction.log(f'{reference} moved to PostgreSQL {postgres_major(candidate)}; '
+                            f'the data is of PostgreSQL {postgres_major(same_major)}: {kept}')
+            msg_info2(f"{translate('The image moved to another PostgreSQL major version; the update stays on the one of the data:')} {kept}")
+            reference, candidate = kept, same_major
     digest = candidate['manifest_digest']
     if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
         raise ValueError(translate('Invalid registry digest'))
@@ -319,6 +331,29 @@ def backup_native_settings(vmid, storage):
                         'ProxMenux OCI: before modifying container settings')
 
 
+def adopt_proxmox_changes(record, config, vmid):
+    """Take into the record what the user changed in Proxmox since the last
+    operation, as OCI Manage does before it acts: disks moved or grown, host
+    directories, mounts and devices added or taken away, variables, detached
+    disks and raw lxc.* lines. The update then keeps them in the new container
+    instead of refusing them. A change that cannot be kept safely, such as a
+    data volume removed, still stops here and says which one."""
+    if (record.get('stack') or record.get('stack_member') or record.get('native_stack_intent')
+            or record.get('deployment', {}).get('stack_managed')
+            or sha(config) == record.get('observed', {}).get('config_sha256')):
+        return record, config
+    import oci_instance_reconcile as reconcile
+    adoption = reconcile.propose(record, config)
+    if not adoption:
+        return record, config
+    record = reconcile.commit_locked(instances.ROOT, vmid, adoption)
+    msg_ok(translate('Changes made in Proxmox kept in the application record'))
+    for line in adoption['details']:
+        msg_info2(line)
+        transaction.log(f'adopted from Proxmox: {line}')
+    return record, instances.command('pct', 'config', str(vmid))
+
+
 def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None):
     operation = 'recreate' if proposal is not None else 'update'
     msg_info(translate('Checking the container before the update...') if operation == 'update'
@@ -328,6 +363,10 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         if record['status'] != 'installed' or record.get('pending_transaction') or record.get('pending_stack_transaction'):
             raise ValueError(translate('The instance is not ready to be updated'))
         config = instances.command('pct', 'config', str(vmid))
+        if operation == 'update':
+            # A Modify proposal was prepared on the record as it is; it is not
+            # changed under it.
+            record, config = adopt_proxmox_changes(record, config, vmid)
         desired = transaction.candidate_contract(record, operation, proposal)
         changes = transaction.external_changes(record, config)
         resource_changes = None
@@ -359,6 +398,8 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         # Also refuses a container that HA manages, before the image is downloaded.
         transaction.preflight(record, desired, config)
         msg_ok(translate('Container checked'))
+        if operation == 'update':
+            transaction.warn_nearly_full([vmid])
         current = record['observed']['image'] if operation == 'update' else None
         check = lambda: work_backup.locate(
             instances.location(instances.ROOT, vmid).parent / 'transactions' / 'check', [vmid], record, vmid)

@@ -19,7 +19,8 @@ from collections import defaultdict
 import re
 
 from health_persistence import health_persistence, disk_base_name
-from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis
+from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis, oom_evidence
+
 from smartctl_resolver import (
     is_usb_disk as resolver_is_usb_disk,
     probe_smartctl_json,
@@ -204,6 +205,8 @@ class HealthMonitor:
     MEMORY_WARNING = 85
     MEMORY_CRITICAL = 95
     MEMORY_DURATION = 300  # 5 minutes sustained (aligned with CPU)
+    # A storage whose status the node cannot confirm is reported after this long.
+    STORAGE_UNCONFIRMED_GRACE = 900
     SWAP_WARNING_DURATION = 300
     # Swap CRITICAL now requires BOTH: swap file nearly full AND RAM
     # genuinely tight. Alerting on just one of them fired constantly on
@@ -633,10 +636,12 @@ class HealthMonitor:
             pass  # Sampling must never crash the thread
 
     def _sample_cpu_temperature(self):
-        """Temperature sample: the highest sensor reading, shared through vital_signs."""
+        """Temperature sample: the CPU sensor the temperature widget and its
+        history show, so a warning speaks of the temperature on screen. Disks
+        and NVMe drives have checks of their own, with their own limits."""
         try:
-            max_temp = vital_signs.highest_temperature(vital_signs.temperatures(max_age=0))
-            if max_temp is None:
+            max_temp = vital_signs.cpu_temperature(vital_signs.temperatures(max_age=0))
+            if not max_temp:
                 return
             current_time = time.time()
             state_key = 'cpu_temp_history'
@@ -1444,7 +1449,7 @@ class HealthMonitor:
     
     def _check_cpu_temperature(self) -> Optional[Dict[str, Any]]:
         """
-        Check the maximum reported sensor temperature with temporal logic:
+        Check the CPU sensor temperature with temporal logic:
         - WARNING if temp >80°C sustained for >3 minutes
         - Auto-clears if temp ≤80°C for 30 seconds
         - Recorded errors retain their current dismissable flag
@@ -1458,7 +1463,7 @@ class HealthMonitor:
                 return self.cached_results.get(cache_key)
         
         try:
-            # The readings of the vital-signs sampler, the highest sensor each time.
+            # The readings of the vital-signs sampler, the CPU sensor each time.
             temp_snapshot = list(self.state_history['cpu_temp_history'])
             recent = [entry for entry in temp_snapshot if current_time - entry['time'] <= 180]
             
@@ -1475,9 +1480,12 @@ class HealthMonitor:
                 ]
                 
                 # The readings above 80°C must cover the 3 minutes, give or take
-                # the reading on its edge.
+                # the reading on its edge, with none below it in between: a
+                # few hot readings now and then are not a sustained high
+                # temperature.
                 interval = vital_signs.TEMPERATURE_INTERVAL
-                if len(high_temp_samples) >= vital_signs.samples_for(180 - interval, interval):
+                sustained = len(high_temp_samples) == len(recent)
+                if sustained and len(high_temp_samples) >= vital_signs.samples_for(180 - interval, interval):
                     # Temperature has been >80°C for >3 minutes - calculate actual duration
                     oldest = min(s['time'] for s in high_temp_samples)
                     actual_duration = int(current_time - oldest)
@@ -1515,7 +1523,7 @@ class HealthMonitor:
                     if health_persistence.is_error_active('cpu_temperature', category='temperature'):
                         # Keep the warning active
                         status = 'WARNING'
-                        reason = f'Sensor temperature {max_temp}°C still elevated'
+                        reason = f'Sensor temperature {round(max(e["value"] for e in recent), 1)}°C still elevated'
                     else:
                         # No active warning yet
                         status = 'OK'
@@ -1686,7 +1694,7 @@ class HealthMonitor:
                 )
                 
                 if result.returncode != 0:
-                    issues.append(f'{mount_point}: Not mounted')
+                    issues.append(f'{self._filesystem_name(mount_point)}: Not mounted')
                     storage_details[mount_point] = {
                         'status': 'CRITICAL',
                         'reason': 'Not mounted'
@@ -1700,7 +1708,7 @@ class HealthMonitor:
                         if len(parts) >= 4 and parts[1] == mount_point:
                             options = parts[3].split(',')
                             if 'ro' in options:
-                                issues.append(f'{mount_point}: Mounted read-only')
+                                issues.append(f'{self._filesystem_name(mount_point)}: Mounted read-only')
                                 storage_details[mount_point] = {
                                     'status': 'CRITICAL',
                                     'reason': 'Mounted read-only'
@@ -1712,7 +1720,13 @@ class HealthMonitor:
                     fs_status = self._check_filesystem(mount_point)
                     error_key = f'disk_space_{mount_point}'
                     if fs_status['status'] != 'OK':
-                        issues.append(f"{mount_point}: {fs_status['reason']}")
+                        usage = psutil.disk_usage(mount_point)
+                        avail_gb = usage.free / (1024**3)
+                        if avail_gb >= 1:
+                            avail_str = f"{avail_gb:.1f} GiB"
+                        else:
+                            avail_str = f"{usage.free / (1024**2):.0f} MiB"
+                        issues.append(f"{self._filesystem_name(mount_point)}: {fs_status['reason']}, {avail_str} free")
                         # Carry error_key + dismissable into the check
                         # dict — the frontend gates the Dismiss dropdown
                         # on `dismissable === true` strictly, and the
@@ -1726,17 +1740,11 @@ class HealthMonitor:
                         fs_status['dismissable'] = True
                         storage_details[mount_point] = fs_status
                         # Record persistent error for notifications
-                        usage = psutil.disk_usage(mount_point)
-                        avail_gb = usage.free / (1024**3)
-                        if avail_gb >= 1:
-                            avail_str = f"{avail_gb:.1f} GiB"
-                        else:
-                            avail_str = f"{usage.free / (1024**2):.0f} MiB"
                         health_persistence.record_error(
                             error_key=error_key,
                             category='disk',
                             severity=fs_status['status'],
-                            reason=f'{mount_point}: {fs_status["reason"]}',
+                            reason=f'{self._filesystem_name(mount_point)}: {fs_status["reason"]}, {avail_str} free',
                             details={
                                 'mount': mount_point,
                                 'used': str(round(usage.percent, 1)),
@@ -2161,6 +2169,23 @@ class HealthMonitor:
             'checks': checks
         }
     
+    @staticmethod
+    def _filesystem_name(mount_point: str) -> str:
+        """A mount point as the reader knows it: the root of the host, or a
+        file system with the device or dataset it is mounted from."""
+        source = ''
+        try:
+            with open('/proc/mounts') as mounts:
+                for line in mounts:
+                    parts = line.split()
+                    if len(parts) > 1 and parts[1] == mount_point:
+                        source = parts[0]
+        except OSError:
+            pass
+        name = 'Host root filesystem (/)' if mount_point == '/' else f'Filesystem {mount_point}'
+        # A device or a dataset (/dev/mapper/pve-root, rpool/ROOT/pve-1), not tmpfs.
+        return f'{name} on {source}' if '/' in source else name
+
     def _check_filesystem(self, mount_point: str) -> Dict[str, Any]:
         """Check individual filesystem for space and mount status"""
         try:
@@ -4178,7 +4203,7 @@ class HealthMonitor:
             if result_recent.returncode == 0:
                 recent_lines = result_recent.stdout.strip().split('\n')
                 previous_lines = result_previous.stdout.strip().split('\n') if result_previous.returncode == 0 else []
-                recent_oom_analysis = analyze_oom_event(result_recent.stdout)
+                recent_oom_analysis = analyze_oom_event(oom_evidence(result_recent.stdout))
                 recent_oom_reason = format_oom_diagnosis(recent_oom_analysis)
                 processed_oom_patterns = set()
                 
@@ -4748,11 +4773,10 @@ class HealthMonitor:
             # — without dist-upgrade these updates never appeared in the
             # `Inst` list at all, so the Kernel/PVE sub-check stayed
             # green even when the running kernel had a patch waiting.
+            # The same plan the overview counts: one source for both.
             try:
-                result = subprocess.run(
-                    ['apt-get', 'dist-upgrade', '--dry-run'],
-                    capture_output=True, text=True, timeout=30
-                )
+                import apt_plan
+                result = apt_plan.dry_run()
             except subprocess.TimeoutExpired:
                 print("[HealthMonitor] apt-get upgrade --dry-run timed out")
                 return with_reboot_status({
@@ -5788,7 +5812,18 @@ class HealthMonitor:
             # Separate excluded storages from real issues
             excluded_unavailable = [s for s in unavailable_storages if s.get('name', '') in excluded_names]
             real_unavailable = [s for s in unavailable_storages if s.get('name', '') not in excluded_names]
-            
+
+            # A storage whose status the node could not confirm (its services
+            # restarting, a slow answer) is only reported once that lasts.
+            now = time.time()
+            since = getattr(self, '_storage_unconfirmed_since', {})
+            unconfirmed = {s['name'] for s in real_unavailable if s.get('status_detail') == 'unconfirmed'}
+            self._storage_unconfirmed_since = since = {name: since.get(name, now) for name in unconfirmed}
+            pending = [s for s in real_unavailable
+                       if s['name'] in unconfirmed and now - since[s['name']] < self.STORAGE_UNCONFIRMED_GRACE]
+            real_unavailable = [s for s in real_unavailable if s not in pending]
+            pending_names = {s['name'] for s in pending}
+
             if not real_unavailable:
                 # All non-excluded storages are available. Clear any previously recorded storage errors.
                 active_errors = health_persistence.get_active_errors()
@@ -5796,7 +5831,8 @@ class HealthMonitor:
                     if error.get('category') == 'storage' and error.get('error_key', '').startswith('storage_unavailable_'):
                         # Only clear if not an excluded storage
                         storage_name = error.get('error_key', '').replace('storage_unavailable_', '')
-                        if storage_name not in excluded_names:
+                        # Still unconfirmed is not recovered: its alert stays as it was.
+                        if storage_name not in excluded_names and storage_name not in pending_names:
                             health_persistence.clear_error(error['error_key'])
                 
                 # Build checks from all configured storages for descriptive display
@@ -5829,6 +5865,12 @@ class HealthMonitor:
                         'excluded': True
                     }
                 
+                for st in pending:
+                    checks[st['name']] = {
+                        'status': 'INFO',
+                        'detail': f"Storage '{st['name']}' status not confirmed yet (checking...)",
+                    }
+
                 if not checks:
                     checks['proxmox_storages'] = {'status': 'OK', 'detail': 'All storages available'}
                 return {'status': 'OK', 'checks': checks}
@@ -5845,6 +5887,9 @@ class HealthMonitor:
                     reason = f"Storage '{storage_name}' is configured but not found on the server."
                 elif status_detail == 'unavailable':
                     reason = f"Storage '{storage_name}' is not available (connection error or backend issue)."
+                elif status_detail == 'unconfirmed':
+                    minutes = self.STORAGE_UNCONFIRMED_GRACE // 60
+                    reason = f"Storage '{storage_name}' has not answered its status check for {minutes} minutes."
                 else:
                     reason = f"Storage '{storage_name}' has status: {status_detail}."
                 
@@ -5903,6 +5948,12 @@ class HealthMonitor:
                     'excluded': True
                 }
             
+            for st in pending:
+                checks[st['name']] = {
+                    'status': 'INFO',
+                    'detail': f"Storage '{st['name']}' status not confirmed yet (checking...)",
+                }
+
             # Also add available storages
             available_list = storage_status.get('available', [])
             unavail_names = {s['name'] for s in unavailable_storages}

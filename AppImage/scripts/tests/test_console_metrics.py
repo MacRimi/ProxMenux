@@ -148,8 +148,6 @@ class LocalSamplerTests(unittest.TestCase):
     def test_hwmon_priority_and_thermal_fallback(self):
         self.write("sys/class/hwmon/hwmon0/name", "other\n")
         self.write("sys/class/hwmon/hwmon0/temp1_input", "42000\n")
-        self.write("sys/class/hwmon/hwmon1/name", "coretemp\n")
-        self.write("sys/class/hwmon/hwmon1/temp1_input", "51000\n")
         self.write("sys/class/hwmon/hwmon2/name", "k10temp\n")
         self.write("sys/class/hwmon/hwmon2/temp1_input", "48000\n")
         self.write("sys/class/hwmon/hwmon2/temp1_label", "Tctl\n")
@@ -159,13 +157,18 @@ class LocalSamplerTests(unittest.TestCase):
         (self.root / "sys/class/hwmon/hwmon2/temp2_input").unlink()
         self.assertEqual(self.sampler().sample(1.0)["temp_c"], 48.0)
         (self.root / "sys/class/hwmon/hwmon2/temp1_input").unlink()
+        self.write("sys/class/hwmon/hwmon1/name", "coretemp\n")
+        self.write("sys/class/hwmon/hwmon1/temp1_input", "51000\n")
         self.assertEqual(self.sampler().sample(1.0)["temp_c"], 51.0)
         (self.root / "sys/class/hwmon/hwmon1/temp1_input").unlink()
-        self.assertEqual(self.sampler().sample(1.0)["temp_c"], 42.0)
-        (self.root / "sys/class/hwmon/hwmon0/temp1_input").unlink()
-        self.write("sys/class/thermal/thermal_zone0/temp", "39000\n")
+        # A sensor of another device is never the CPU temperature.
+        self.assertIsNone(self.sampler().sample(1.0)["temp_c"])
+        self.write("sys/class/thermal/thermal_zone0/type", "iwlwifi_1\n")
+        self.write("sys/class/thermal/thermal_zone0/temp", "55000\n")
+        self.write("sys/class/thermal/thermal_zone1/type", "x86_pkg_temp\n")
+        self.write("sys/class/thermal/thermal_zone1/temp", "39000\n")
         self.assertEqual(self.sampler().sample(1.0)["temp_c"], 39.0)
-        (self.root / "sys/class/thermal/thermal_zone0/temp").unlink()
+        (self.root / "sys/class/thermal/thermal_zone1/temp").unlink()
         self.assertIsNone(self.sampler().sample(1.0)["temp_c"])
 
     def test_zram_uses_injected_paths(self):

@@ -29,7 +29,8 @@
       "<strong>Level</strong>: All levels, Error, Warning or Info.",
       "<strong>Time range</strong>: 1 day / 3 days / 1 week / 2 weeks / 1 month, or a custom number of days (up to 90).",
       "<strong>Free-text search</strong>: case-insensitive substring over message, service, PID, hostname and unit, applied in the browser.",
-      "<strong>Service filter</strong>: restrict to one service (the journal <code>SYSLOG_IDENTIFIER</code>)."
+      "<strong>Service filter</strong>: restrict to one service (the journal <code>SYSLOG_IDENTIFIER</code>).",
+      "<strong>Hide entries</strong>: texts whose entries are left out of the list and the counters, such as a message that floods the journal. Add one in the field under the filters or from the <strong>Log Details</strong> modal; each one shows as a tag that brings its entries back when removed. <code>journalctl</code> applies them on the backend, ignoring case, and they are kept in this browser."
     ],
     "logsRowsAfter": "Each row shows timestamp, severity badge, source unit and the message. Long messages collapse with a \"show more\" toggle. The <strong>Download</strong> action bundles the current filter into a single <code>.txt</code> file via <code>GET /api/logs/download</code> — useful when you want to share a slice of journal with someone.",
     "logDetailsModalTitle": "Log Details modal",

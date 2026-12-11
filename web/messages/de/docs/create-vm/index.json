@@ -146,6 +146,21 @@
     "heading": "Verwandte Themen",
     "items": [
       {
+        "href": "/docs/create-vm/lxc",
+        "label": "LXC aus einer Vorlage erstellen",
+        "tail": " — erstellt einen unprivilegierten LXC-Container aus einer offiziellen Proxmox-Vorlage."
+      },
+      {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM aus Cloud-Image",
+        "tail": " — virtuelle Maschinen und Vorlagen aus dem offiziellen Cloud-Image einer Linux-Distribution, eingerichtet von cloud-init."
+      },
+      {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM aus Vorlage",
+        "tail": " — virtuelle Maschinen, geklont aus einer Linux- oder Windows-Vorlage mit Cloud-Init-Laufwerk, und mit Cloudbase-Init vorbereitete Windows-Vorlagen."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Festplattenmanager",
         "tail": "Anfügen vorhandener physischer Festplatten oder Importieren von Festplattenabbildern in VMs."

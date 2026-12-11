@@ -113,6 +113,31 @@ def can_write(path: str, uid: int, gid: int) -> bool:
     return False
 
 
+def zfs_datasets_without_acl(path: str) -> list[str]:
+    """The ZFS datasets under a directory that do not keep POSIX ACLs: the
+    one that holds it and those mounted inside it. Empty off ZFS."""
+    def run(*command: str) -> str:
+        try:
+            return subprocess.run(list(command), capture_output=True, text=True, check=False).stdout
+        except OSError:
+            return ""
+    if run("findmnt", "-n", "-o", "FSTYPE", "-T", path).strip() != "zfs":
+        return []
+    dataset = run("findmnt", "-n", "-o", "SOURCE", "-T", path).strip()
+    if not dataset:
+        return []
+    found = []
+    for line in run("zfs", "list", "-H", "-r", "-t", "filesystem", "-o", "name,mountpoint,acltype", dataset).splitlines():
+        fields = line.split("\t")
+        if len(fields) != 3:
+            continue
+        name, mountpoint, acltype = fields
+        inside = name == dataset or mountpoint == path or mountpoint.startswith(path.rstrip("/") + "/")
+        if inside and acltype in ("off", "noacl"):
+            found.append(name)
+    return found
+
+
 def timezone() -> str:
     try:
         value = Path("/etc/timezone").read_text(encoding="utf-8").strip()

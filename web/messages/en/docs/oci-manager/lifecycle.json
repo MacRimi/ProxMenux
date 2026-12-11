@@ -46,7 +46,7 @@
               ],
               [
                 "Modify: edit resources, network, paths and GPU",
-                "The editor opens with the current contract; the CT is rebuilt with the changes",
+                "The editor opens with the current contract; the CT is rebuilt with the changes. Variables can be edited one by one or all at once as NAME=value text, where lines can be pasted",
                 "The data of container disks and host directories"
               ],
               [
@@ -464,6 +464,10 @@
               [
                 "Container disks",
                 "Proxmox moves them with the container. HA needs their data available on the target node, through shared storage or a supported replication setup."
+              ],
+              [
+                "Storage replication",
+                "An update rebuilds the container on new disks. ProxMenux removes the replication job, with its copies on the target node, before the container is rebuilt, and creates it again with the same settings when the update or its recovery ends; its first sync copies the whole container. When the target node is offline, the update stops before anything is changed."
               ],
               [
                 "Host directories and devices",

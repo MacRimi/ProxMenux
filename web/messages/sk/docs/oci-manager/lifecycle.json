@@ -466,6 +466,10 @@
                 "Proxmox ich presúva s kontajnerom. HA potrebuje mať ich dáta dostupné na cieľovom uzle cez zdieľané úložisko alebo podporovanú konfiguráciu replikácie."
               ],
               [
+                "Replikácia úložiska",
+                "Aktualizácia znova vytvorí kontajner na nových diskoch. ProxMenux pred znovuvytvorením kontajnera odstráni replikačnú úlohu aj s jej kópiami na cieľovom uzle a po skončení aktualizácie alebo jej obnovy ju znova vytvorí s rovnakými nastaveniami; prvá synchronizácia skopíruje celý kontajner. Ak je cieľový uzol offline, aktualizácia sa zastaví skôr, ako sa čokoľvek zmení."
+              ],
+              [
                 "Hostiteľské adresáre a zariadenia",
                 "Rovnaké pravidlá ako všetky LXC: hostiteľský adresár musí existovať na cieľovom uzle a musí byť označený ako zdieľaný a musí tam byť prítomný GPU, Coral alebo NPU."
               ],

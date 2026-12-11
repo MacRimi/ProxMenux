@@ -57,6 +57,7 @@ class HighAvailabilityTests(unittest.TestCase):
             stack.enter_context(patch.object(update.instances, 'command', return_value=b''))
             stack.enter_context(patch.object(update.transaction, 'candidate_contract', return_value={}))
             stack.enter_context(patch.object(update.transaction, 'external_changes', return_value={}))
+            stack.enter_context(patch.object(update, 'adopt_proxmox_changes', side_effect=lambda r, c, v: (r, c)))
             stack.enter_context(patch.object(update.transaction, 'preflight',
                                              side_effect=ValueError('managed by high availability')))
             stack.enter_context(patch.object(update, 'resolve_archive', resolve))

@@ -54,7 +54,7 @@ class MonitorModifyContractTests(TestCase):
         run_lifecycle.assert_not_called()
 
     def test_cli_and_monitor_wrapper_accept_the_modify_action(self):
-        self.assertIn('choices=("update", "modify", "recreate")', CLI.read_text(encoding='utf-8'))
+        self.assertIn('choices=("update", "modify", "recreate", "remove")', CLI.read_text(encoding='utf-8'))
         self.assertIn('${ACTION:-} != "modify"', WRAPPER.read_text(encoding='utf-8'))
 
     def test_modify_device_filter_matches_the_device_prompt_contract(self):

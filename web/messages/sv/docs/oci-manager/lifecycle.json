@@ -466,6 +466,10 @@
                 "Proxmox flyttar dem med containern. HA behöver ha deras data tillgängliga på målnoden via delad lagring eller en replikering som stöds."
               ],
               [
+                "Lagringsreplikering",
+                "En uppdatering bygger om behållaren på nya diskar. ProxMenux tar bort replikeringsjobbet, med dess kopior på målnoden, innan behållaren byggs om och skapar det igen med samma inställningar när uppdateringen eller dess återställning är klar; den första synkroniseringen kopierar hela behållaren. Om målnoden är offline stoppas uppdateringen innan något ändras."
+              ],
+              [
                 "Värdkataloger och enheter",
                 "Samma regler som alla LXC: en värdkatalog måste finnas på målnoden och markeras som delad, och en GPU, Coral eller NPU måste finnas där."
               ],

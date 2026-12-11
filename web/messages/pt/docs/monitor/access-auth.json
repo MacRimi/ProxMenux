@@ -155,7 +155,7 @@
     "publicIntro": "O login, o estado da autenticação, a configuração inicial e o endpoint leve <code>/api/system-info</code> são públicos:",
     "publicItems": [
       "<code>/api/auth/login</code> e <code>/api/auth/status</code> são públicos. <code>/api/auth/setup</code> cria a primeira conta e recusa substituir credenciais existentes.",
-      "<code>/api/system-info</code> é um endpoint público com informações básicas do sistema, incluindo <code>health.status</code>. Não exige token. /api/auth/status também é público e permite verificar a disponibilidade."
+      "<code>/api/system-info</code> responde sem token apenas com <code>health.status</code>; o nome do host, o tempo de atividade e os demais campos exigem uma sessão ou um token. /api/auth/status também é público e permite verificar a disponibilidade."
     ],
     "cryptoTitle": "Criptografia e armazenamento",
     "cryptoIntro": "ProxMenux Monitor é código aberto — nada disso é secreto. Documentar a pilha aqui explicitamente é uma escolha deliberada: operadores que armazenam credenciais em seu host merecem saber como essas credenciais são protegidas antes de decidirem confiar nelas. Os algoritmos abaixo são os mesmos que o código em <code>scripts/auth_manager.py</code> usa; esta seção é um contrato, não uma promessa de marketing.",
@@ -391,7 +391,7 @@
   },
   "pveAccounts": {
     "heading": "Contas Proxmox VE",
-    "intro": "Os usuários e domínios de Proxmox VE podem entrar no Monitor, juntamente com contas locais ou em vez delas.<strong>Segurança</strong> → <strong>Contas do Proxmox VE</strong> → <strong>Editar</strong> as ativa. A tela de login possui então uma guia <em>Proxmox VE</em> com usuário, senha e domínio, seguido pelo segundo fator (código TOTP ou chave de recuperação) quando a conta tiver um.",
+    "intro": "Os usuários e domínios de Proxmox VE podem entrar no Monitor, juntamente com contas locais ou em vez delas.<strong>Segurança</strong> → <strong>Contas do Proxmox VE</strong> → <strong>Editar</strong> as ativa. A tela de login possui então uma guia <em>Proxmox VE</em> com usuário, senha e domínio, seguido pelo segundo fator (código TOTP ou chave de recuperação) quando a conta tiver um. Em um host Proxmox Backup Server, as contas são as do servidor de backup: veja <pbsMonitorLink>Login no Proxmox Backup Server</pbsMonitorLink>.",
     "items": [
       "O Monitor não mantém nenhuma sessão própria: o navegador mantém um ticket Proxmox VE e o Monitor o verifica em relação ao Proxmox VE API (<code>/access/permissions</code>) local no máximo uma vez por minuto. Expiração, domínios, 2FA e permissões permanecem como Proxmox VE, e um privilégio removido chega ao Monitor em um minuto.",
       "Contas que fazem login com uma chave de segurança (WebAuthn) ou por meio de um domínio OpenID Connect de Proxmox VE, fazem login na interface da web Proxmox VE.Com o Monitor aberto por HTTPS com o mesmo nome de host, essa sessão também faz login no Monitor.",

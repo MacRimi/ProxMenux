@@ -11,6 +11,7 @@ import re
 import subprocess
 import socket
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Any, Optional
 
 import pve_mirror
@@ -41,6 +42,38 @@ def classify_storage_state(storage_type: str, status: str, total: int) -> Dict[s
         'status_detail': 'available' if capacity_known else 'capacity_unreported',
         'capacity_known': capacity_known,
     }
+
+
+# How long the node may take to answer the status of one storage. A storage
+# that is down answers within a few seconds that it is not online.
+LIVE_STATUS_TIMEOUT = 20
+
+
+def live_storage_status(node: str, storage: str) -> Optional[Dict[str, Any]]:
+    """The status of a storage as the node checks it now, or None when the
+    check gives no answer (Proxmox services restarting, a timeout)."""
+    try:
+        result = subprocess.run(
+            ['pvesh', 'get', f'/nodes/{node}/storage/{storage}/status', '--output-format', 'json'],
+            capture_output=True, text=True, timeout=LIVE_STATUS_TIMEOUT,
+        )
+        if result.returncode != 0:
+            return None
+        data = json.loads(result.stdout)
+        return data if isinstance(data, dict) and 'active' in data else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def confirm_unknown_storages(node: str, entries: List[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
+    """The cluster resources say "unknown" both for a storage that is down and
+    for every storage of a node whose status service has not published yet,
+    as while pve-cluster or pvestatd restart. The node itself tells them
+    apart; the storages are checked at the same time."""
+    if not entries:
+        return []
+    with ThreadPoolExecutor(max_workers=min(8, len(entries))) as pool:
+        return list(pool.map(lambda entry: live_storage_status(node, entry['name']), entries))
 
 
 class ProxmoxStorageMonitor:
@@ -208,6 +241,26 @@ class ProxmoxStorageMonitor:
                     available_storages.append(storage_info)
                 else:
                     unavailable_storages.append(storage_info)
+
+            # An "unknown" status is only a missing report: the node confirms it.
+            unknown = [s for s in unavailable_storages if s.get('status_detail') == 'unknown']
+            for storage_info, live in zip(unknown, confirm_unknown_storages(local_node, unknown)):
+                if live is None:
+                    storage_info['status_detail'] = 'unconfirmed'
+                elif not live.get('active'):
+                    storage_info['status_detail'] = 'inactive'
+                else:
+                    total = int(live.get('total') or 0)
+                    used = int(live.get('used') or 0)
+                    storage_info.update({
+                        'total': round(total / (1024**3), 2),
+                        'used': round(used / (1024**3), 2),
+                        'available': round(int(live.get('avail') or 0) / (1024**3), 2),
+                        'percent': round(used / total * 100, 2) if total > 0 else 0.0,
+                    })
+                    storage_info.update(classify_storage_state(storage_info['type'], 'available', total))
+                    unavailable_storages.remove(storage_info)
+                    available_storages.append(storage_info)
             
             # Check for configured storages that are completely missing
             for storage_name, storage_config in self.configured_storages.items():

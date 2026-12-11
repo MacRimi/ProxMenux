@@ -51,6 +51,17 @@ acknowledged only after the menu displays it. Exiting during a download therefor
 preserves its news for the next visit. The new-app count remains visible throughout
 the current visit and becomes zero on the next visit after acknowledgement.
 
+The menu entry is named **New applications**, with the count above when there
+are some. It opens those applications, **Refresh catalog** and **Added in the last 30
+days**, newest first. An application is new for 30 days from the later of two
+dates: its `added` date in the index, which the catalog workflow sets on the
+day it reaches develop, and the day this host first had it in its catalog,
+recorded in `CHANNEL-first-seen.json`. The second one keeps an application new
+on a stable host that receives it with a later release. On the first run every
+application already present counts only by its `added` date, so a new
+installation does not list its whole catalog. The Monitor's Catalog tab reads
+the same dates from the engine.
+
 Downloaded recipes are also checked against the top-level `installer_profile`
 keys used by the engine's bundled apps, curated recipes and overlays. A new app
 using an unknown key is silently excluded; an existing app retains its previous

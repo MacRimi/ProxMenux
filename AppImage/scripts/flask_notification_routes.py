@@ -15,7 +15,7 @@ from notification_channels import CHANNEL_TYPES as _NOTIF_CHANNEL_TYPES
 from jwt_middleware import require_auth, require_admin_scope
 
 
-def _resolve_masked_api_key(provider, api_key):
+def _resolve_masked_api_key(provider, api_key, destination=''):
     """If the UI sent the masked placeholder back, fall back to the stored key.
 
     The settings endpoint masks sensitive values on GET (audit Tier 2 #17c).
@@ -23,13 +23,26 @@ def _resolve_masked_api_key(provider, api_key):
     without re-entering the key — so when we see the placeholder we look up
     the real stored key by provider name. Returns the resolved key or the
     original input if no substitution is needed.
+
+    A stored key goes only to the address it was saved with. For a provider
+    whose address the request names (Ollama, a custom OpenAI endpoint), a
+    different address returns None: the key has to be sent again, so a
+    request can never carry a saved key to a server of its own choosing.
     """
     if api_key != SENSITIVE_PLACEHOLDER:
         return api_key
     try:
         if not notification_manager._config:
             notification_manager._load_config()
-        return notification_manager._config.get(f'ai_api_key_{provider}', '') or ''
+        config = notification_manager._config
+        bound = {'ollama': ('ai_ollama_url', 'http://localhost:11434'),
+                 'openai': ('ai_openai_base_url', '')}.get(provider)
+        if bound:
+            name, default = bound
+            saved = str(config.get(name) or default).strip().rstrip('/')
+            if str(destination or default).strip().rstrip('/') != saved:
+                return None
+        return config.get(f'ai_api_key_{provider}', '') or ''
     except Exception:
         return ''
 
@@ -304,6 +317,8 @@ def save_notification_settings():
             return jsonify({'error': 'No data provided'}), 400
         
         result = notification_manager.save_settings(payload)
+        if result.get('key_address_changed'):
+            return jsonify({'error': result['error']}), 400
         return jsonify(result)
     except Exception as e:
         # Sanitize: include only the exception type, never the message,
@@ -462,12 +477,16 @@ def get_provider_models():
     try:
         data = request.get_json() or {}
         provider = data.get('provider', '')
-        api_key = _resolve_masked_api_key(provider, data.get('api_key', ''))
         ollama_url = data.get('ollama_url', 'http://localhost:11434')
         openai_base_url = data.get('openai_base_url', '')
+        api_key = _resolve_masked_api_key(provider, data.get('api_key', ''),
+                                          ollama_url if provider == 'ollama' else openai_base_url)
 
         if not provider:
             return jsonify({'success': False, 'models': [], 'message': 'Provider not specified'})
+        if api_key is None:
+            return jsonify({'success': False, 'models': [],
+                            'message': 'Enter the API key again to use it with this address'}), 400
 
         # SSRF guard before we touch the URL. Ollama is local-by-design so
         # loopback is allowed there; OpenAI base URL must be a real external
@@ -645,10 +664,14 @@ def test_ai_connection():
         data = request.get_json() or {}
 
         provider = data.get('provider', 'groq')
-        api_key = _resolve_masked_api_key(provider, data.get('api_key', ''))
         model = data.get('model', '')
         ollama_url = data.get('ollama_url', 'http://localhost:11434')
         openai_base_url = data.get('openai_base_url', '')
+        api_key = _resolve_masked_api_key(provider, data.get('api_key', ''),
+                                          ollama_url if provider == 'ollama' else openai_base_url)
+        if api_key is None:
+            return jsonify({'success': False, 'model': '',
+                            'message': 'Enter the API key again to use it with this address'}), 400
 
         # Provider whitelist + bounds. Without these `provider` flows into
         # `get_provider()` (importable name), `api_key` into HTTP headers

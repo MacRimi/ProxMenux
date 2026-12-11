@@ -1,0 +1,52 @@
+.footer {
+  container: lxc-footer / inline-size;
+  padding: 10px 12px 11px;
+}
+
+/* One row of buttons: icons only on a phone, icon and label from 722px. */
+.actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.actions > button {
+  gap: 4px;
+  padding: 4px 3px;
+  font-family: Arial, "Segoe UI", sans-serif;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.actions > button > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.actions > button > span {
+  display: none;
+}
+
+@container lxc-footer (min-width: 722px) {
+  .actions > button > svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .actions > button > span {
+    display: inline;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The Russian force-stop label needs a wider column to stay on one line. */
+  .actions:lang(ru) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr));
+  }
+}

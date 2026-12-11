@@ -10,6 +10,9 @@
     "featuredOpen": "Ver detalles",
     "categories": "Categorías de apps",
     "allApps": "Todas las apps",
+    "newApps": "Nuevas en los últimos {days} días",
+    "noNewApps": "Ninguna por ahora",
+    "noNewAppsDetail": "No se ha añadido ninguna aplicación en los últimos {days} días.",
     "toolsPmx": "Herramientas de ProxMenux",
     "thirdParty": "Terceros",
     "publisherOfficial": "Oficial",
@@ -19,7 +22,6 @@
     "addonInGuest": "En un LXC o VM existente",
     "addonOnHost": "En el host de Proxmox",
     "plugins": "Plugins de ProxMenux",
-    "pluginsSoon": "Próximamente",
     "groups": {
       "apps": "Apps",
       "tools": "Herramientas"
@@ -30,7 +32,7 @@
     "emptyView": "Aquí no hay nada todavía.",
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
-    "tested": "Probada",
+    "tested": "Verificado",
     "updateable": "Actualizable",
     "stack": "Varios contenedores",
     "oneContainer": "1 contenedor",
@@ -409,15 +411,29 @@
     "kernel": "Núcleo:",
     "availableUpdates": "Actualizaciones disponibles:",
     "packages": "paquetes",
+    "updates": {
+      "title": "Actualizaciones disponibles",
+      "description": "Lista de paquetes pendientes de actualizar.",
+      "filterPlaceholder": "Filtrar paquetes",
+      "package": "Paquete",
+      "installed": "Instalada",
+      "available": "Disponible",
+      "security": "Seguridad",
+      "none": "No hay actualizaciones de paquetes pendientes.",
+      "noMatches": "Ningún paquete coincide con el filtro.",
+      "loadFailed": "No se pudieron leer las actualizaciones disponibles.",
+      "new": "Nuevo",
+      "viewList": "Ver paquetes"
+    },
     "systemOverview": "Sistema",
     "loadAverage1m": "Carga Promedio (1m):",
     "cpuThreads": "Hilos de CPU:",
     "networkInterfaces": "Interfaces de red:",
     "timeframes": {
       "hour": "1 hora",
-      "day": "24 Horas",
-      "week": "7 dias",
-      "month": "30 dias",
+      "day": "24 horas",
+      "week": "7 días",
+      "month": "30 días",
       "year": "1 año"
     },
     "stats": {
@@ -431,7 +447,10 @@
     },
     "runningCountOne": "{count} en ejecución",
     "runningCountFew": "{count} en ejecución",
-    "runningCountMany": "{count} en ejecución"
+    "runningCountMany": "{count} en ejecución",
+    "temperatureSensor": "Sensor: {sensor}",
+    "loadCpuSensorModule": "Sin sensor de CPU: carga el módulo {module} (modprobe {module})",
+    "notTheCpuSensor": "De {sensor}, no del sensor de la CPU: carga el módulo {module}"
   },
   "storage": {
     "loadingTitle": "Cargando datos de almacenamiento...",
@@ -713,7 +732,7 @@
         "value": "Valor",
         "worst": "El peor",
         "thresholdShort": "tr",
-        "raw": "Crudo",
+        "raw": "Raw",
         "result": "Resultado",
         "completed": "Terminado",
         "atPowerOnHours": "En horas de encendido",
@@ -953,7 +972,7 @@
         "lifetimeReadsGib": "Datos totales leídos en GiB durante la vida útil de la unidad.",
         "totalWritesGib": "Datos totales escritos en GiB. Compare con la clasificación TBW para obtener una estimación de resistencia.",
         "totalReadsGib": "Datos totales leídos en GiB.",
-        "nandWritesGib": "NAND sin formato escribe en GiB. Mayor que las escrituras del host debido a la amplificación de escritura.",
+        "nandWritesGib": "Escrituras NAND brutas en GiB. Son mayores que las escrituras del host por la amplificación de escritura.",
         "hostWrites32Mib": "Datos totales escritos por el host en unidades de 32 MiB.",
         "hostReads32Mib": "Datos totales leídos por el host en unidades de 32 MiB.",
         "hostWritesMib": "Datos totales escritos por el host en MiB.",
@@ -1020,8 +1039,8 @@
         "passedTitle": "revisar los resultados informados",
         "passedText": "Un estado APROBADO puede coexistir con advertencias o errores registrados. Revisa los detalles del informe, continúa con la monitorización regular y mantén backups actualizados."
       },
-      "passedAssessment": "El estado SMART proporcionado es APROBADO.Este estado por sí solo no establece que todos los atributos estén dentro del rango o que el disco esté libre de fallos. Hora de encendido mostrada: {uptime}.Temperatura mostrada: {temperature}.{sectors}",
-      "noReallocatedSectorsReported": "el valor del sector reasignado proporcionado es cero o no está disponible;esto no establece que no haya sectores malos.",
+      "passedAssessment": "El estado SMART proporcionado es APROBADO. Este estado por sí solo no establece que todos los atributos estén dentro del rango o que el disco esté libre de fallos. Hora de encendido mostrada: {uptime}.Temperatura mostrada: {temperature}.{sectors}",
+      "noReallocatedSectorsReported": "el valor del sector reasignado proporcionado es cero o no está disponible; esto no establece que no haya sectores malos.",
       "passedMeaningTitle": "¿Qué significa un estado APROBADO?",
       "passedMeaning": "APROBADO es el estado general proporcionado en este informe, no una prueba de una autoprueba completa ni una garantía contra fallos. Revisa los atributos, los registros de errores y los resultados de las autopruebas, y mantén backups actualizados."
     },
@@ -1144,10 +1163,85 @@
       "slowIos": "E/S lentas",
       "via": "a través de {name}"
     },
+    "zfsBoot": {
+      "title": "Discos de arranque",
+      "description": "Cada disco del pool raíz ZFS del host lleva su propia partición de arranque, así que el host arranca desde cualquiera de ellos.",
+      "legacyBios": "BIOS heredada (GRUB)",
+      "boots": "Arranca · {mode}",
+      "notBootable": "Sin partición de arranque",
+      "missingDisk": "Disco ausente",
+      "resilvering": "Resilver en curso.",
+      "canGrow": "Los discos son más grandes que el pool: puede crecer {size}.",
+      "growsBy": "El pool crece {size}.",
+      "replaces": "Sustituye a",
+      "newDisk": "Disco nuevo",
+      "copiedFrom": "Particiones copiadas de",
+      "stepsTitle": "Pasos",
+      "chooseDisk": "Selecciona el disco nuevo. Todo su contenido se sustituye:",
+      "noCandidates": "No hay ningún disco vacío que usar. Se ofrece un disco cuando no tiene particiones, ni sistema de ficheros, ni uso en Proxmox.",
+      "confirm": "Introduce el número de serie del disco nuevo para confirmar:",
+      "review": "Revisar",
+      "back": "Atrás",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "keepsRunning": "La operación se ejecuta en el host: cerrar esta ventana no la detiene.",
+      "done": "Hecho: cualquier disco del pool puede arrancar el host.",
+      "leftAsIs": "El pool y sus discos se quedan como están ahora; revísalos antes de volver a intentarlo.",
+      "titles": {
+        "replace": "Reemplazar un disco del pool",
+        "attach": "Añadir un disco espejo",
+        "grow": "Ampliar el pool al tamaño de sus discos"
+      },
+      "actions": {
+        "replace": "Reemplazar",
+        "attach": "Añadir espejo",
+        "grow": "Ampliar el pool"
+      },
+      "steps": {
+        "partition": "Copiar la tabla de particiones",
+        "stretch": "y ampliar la partición ZFS hasta el final del disco",
+        "replace": "Reemplazar el disco en el pool (zpool replace)",
+        "attach": "Añadir el disco al pool como espejo (zpool attach)",
+        "boot": "Preparar su partición de arranque (proxmox-boot-tool)",
+        "resilver": "Copiar el pool al disco nuevo (resilver)",
+        "clean": "Eliminar las entradas de arranque de los discos que ya no están en el pool",
+        "grow": "Ampliar el pool al tamaño de sus discos"
+      },
+      "phases": {
+        "partition": "Copiando la tabla de particiones...",
+        "replace": "Reemplazando el disco en el pool...",
+        "attach": "Añadiendo el disco como espejo...",
+        "boot": "Preparando la partición de arranque...",
+        "resilver": "Copiando el pool al disco nuevo (resilver)...",
+        "clean": "Limpiando las entradas de arranque...",
+        "grow": "Ampliando el pool..."
+      },
+      "warnings": {
+        "content_replaced": "Todo el contenido del disco nuevo se sustituye.",
+        "old_disk_stays_readable": "El disco sustituido conserva sus datos hasta que se borre.",
+        "sector_size_slow": "El disco nuevo tiene sectores físicos más grandes de los que usa el pool: funciona, con menor rendimiento de escritura."
+      },
+      "errors": {
+        "boot_mode_unknown": "Las particiones de arranque del pool no están configuradas todas igual.",
+        "confirmation_required": "El número de serie introducido no coincide con el del disco nuevo.",
+        "disk_too_small": "El disco nuevo es más pequeño que el disco del que copia sus particiones.",
+        "disk_unavailable": "Ese disco ya no está libre.",
+        "no_healthy_disk": "Ningún disco sano del pool puede prestar sus particiones.",
+        "operation_running": "Hay otra operación de discos de arranque en curso.",
+        "operation_unavailable": "Esa operación no está disponible ahora para este pool.",
+        "plan_changed": "El pool ha cambiado desde la revisión. Compruébalo de nuevo.",
+        "pool_busy": "El pool está haciendo un resilver. Espera a que termine.",
+        "sector_size_unsupported": "Los sectores del disco nuevo son más grandes de lo que admite el pool (ashift).",
+        "runner_stopped": "La operación se detuvo en el host antes de terminar.",
+        "generic": "No se pudo completar la operación ({code})."
+      }
+    },
     "storageController": "Controlador de almacenamiento",
     "noController": "No se detectó ningún controlador",
     "diskCountOne": "disco {count}",
-    "diskCountMany": "discos {count}"
+    "diskCountMany": "discos {count}",
+    "observationVia": "a través de {bridge}",
+    "observationPreviousConnection": "Registrada a través de otra conexión, como una caja USB anterior: no cuenta para este disco."
   },
   "details": {
     "temperature": {
@@ -1165,9 +1259,9 @@
       "sampleInterval": "Las muestras se recogen cada 60 segundos.",
       "timeframes": {
         "hour": "1 hora",
-        "day": "24 Horas",
-        "week": "7 dias",
-        "month": "30 dias"
+        "day": "24 horas",
+        "week": "7 días",
+        "month": "30 días"
       },
       "status": {
         "hot": "Caliente",
@@ -1183,7 +1277,7 @@
       "filterPlaceholder": "Filtrar por línea de comando, usuario o PID...",
       "pid": "PID",
       "user": "Usuario",
-      "command": "Dominio",
+      "command": "Comando",
       "cpuPercent": "CPU %",
       "memory": "Memoria",
       "memPercent": "% memoria",
@@ -1209,7 +1303,7 @@
       "sections": {
         "overview": "Descripción general",
         "resources": "Recursos",
-        "command": "Dominio",
+        "command": "Comando",
         "lifetime": "Vida"
       },
       "labels": {
@@ -1317,7 +1411,7 @@
       "qemuAgent": "Agente QEMU",
       "tabletPointer": "Puntero de tableta",
       "localTime": "Hora local",
-      "rawConfig": "Configuración sin formato",
+      "rawConfig": "Configuración raw",
       "scsiController": "controlador SCSI",
       "dnsNameserver": "Servidor de nombres DNS",
       "searchDomain": "Dominio de búsqueda",
@@ -1339,7 +1433,7 @@
       "included": "incluido",
       "excluded": "excluido",
       "storage": "Almacenamiento",
-      "rootFilesystem": "sistema de archivos raíz",
+      "rootFilesystem": "Sistema de archivos raíz",
       "efiDisk": "disco EFI",
       "tpmState": "Estado del TPM",
       "mountPoint": "Punto de montaje",
@@ -1347,7 +1441,7 @@
       "network": "Red",
       "networkInterface": "Interfaz de red {index}",
       "hostInterface": "Host: {interface}",
-      "gateway": "Puerta",
+      "gateway": "Puerta de enlace",
       "gatewayV6": "Puerta de enlace v6",
       "type": "Tipo",
       "rateLimit": "Límite de tarifa",
@@ -1475,7 +1569,8 @@
       "removeCustomCommandConfirm": "¿Eliminar el comando de actualización personalizado para \"{name}\"?",
       "removeCustomCommandFailed": "No se pudo eliminar el comando de actualización personalizado: {message}",
       "hideNoticeFailed": "No se pudo ocultar este aviso: {message}",
-      "controlNotConfirmed": "No se ha confirmado que la operación haya terminado. Comprueba el estado de la VM o del contenedor antes de volver a intentarlo."
+      "controlNotConfirmed": "No se ha confirmado que la operación haya terminado. Comprueba el estado de la VM o del contenedor antes de volver a intentarlo.",
+      "controlWarning": "Proxmox completó la acción con advertencias ({count}). Consulta el registro de la tarea en Proxmox para ver los detalles."
     },
     "backupModal": {
       "title": "Backup de {type} {vmid} ({name})",
@@ -1555,6 +1650,7 @@
       "terminalTitleUpdate": "Actualizar aplicación OCI",
       "terminalTitleRecoverPrevious": "Recuperar la instalación OCI anterior",
       "terminalTitleModify": "Modificar aplicación OCI",
+      "terminalTitleRemove": "Eliminar aplicación OCI",
       "terminalTitleRecover": "Recuperar aplicación OCI restaurada",
       "terminalDescription": "Se ejecuta el mismo proceso que en el menú de ProxMenux: OCI manager Apps → Gestionar aplicaciones OCI instaladas.",
       "keepBackup": "Conservar el backup realizado antes de actualizar",
@@ -1916,10 +2012,10 @@
       "pipDistPlaceholder": "por ejemplo, <tu-paquete-pip>",
       "upstreamSourceLabel": "Fuente de la versión disponible (opcional)",
       "upstreamNone": "ninguna (no comprobar la versión disponible)",
-      "upstreamGithub": "repositorio de GitHub",
+      "upstreamGithub": "Repositorio de GitHub",
       "upstreamHttp": "Punto final HTTP JSON",
       "upstreamDocker": "Imagen de Docker Hub",
-      "githubRepoLabel": "repositorio de GitHub",
+      "githubRepoLabel": "Repositorio de GitHub",
       "githubRepoPlaceholder": "por ejemplo, propietario/nombre",
       "githubRepoAlt": "propietario/nombre",
       "githubSourceLabel": "fuente de GitHub",
@@ -2278,6 +2374,73 @@
       "ariaLabel": "Filtrar por tipo",
       "all": "Todos los tipos",
       "empty": "No hay máquinas virtuales ni contenedores de ese tipo"
+    },
+    "remove": {
+      "reasons": {
+        "container_running": "El contenedor está en marcha. Apágalo antes de eliminarlo.",
+        "container_protected": "La protección contra eliminación de Proxmox está activada.",
+        "container_locked": "El contenedor está bloqueado por otra operación.",
+        "container_template": "Es una plantilla LXC. Las plantillas no se pueden eliminar desde aquí.",
+        "attached_or_unassigned_disk": "El contenedor tiene un disco adicional o sin asignar.",
+        "bound_directory": "El contenedor tiene configurado un directorio del host o un hook.",
+        "custom_lxc_configuration": "El contenedor tiene configuración LXC personalizada.",
+        "oci_managed": "El contenedor lo gestiona OCI. Elimínalo desde la gestión de aplicaciones OCI.",
+        "rootfs_ambiguous": "El disco raíz no es un volumen LXC local inequívoco.",
+        "ha_managed": "El contenedor lo gestiona Proxmox HA.",
+        "replication_configured": "El contenedor tiene replicación de Proxmox configurada.",
+        "pending_changes": "El contenedor tiene cambios de configuración pendientes."
+      },
+      "result": {
+        "running": "Eliminación en curso",
+        "succeeded": "LXC eliminado",
+        "failed": "La eliminación ha fallado",
+        "warning": "Eliminación completada con una advertencia",
+        "unknown": "Aún no se conoce el resultado de la eliminación"
+      },
+      "resultReason": {
+        "running": "Proxmox ha aceptado la tarea nativa. Puedes cerrar este diálogo y volver a la misma tarea más tarde.",
+        "succeeded": "El contenedor y su volumen raíz original ya no están en el inventario de Proxmox.",
+        "warning": "No vuelvas a enviar la eliminación. Revisa la tarea original de Proxmox y el almacenamiento antes de hacer nada más.",
+        "unknown": "No vuelvas a enviar la eliminación. Revisa la tarea original en Proxmox cuando se recupere la conexión.",
+        "submission_unconfirmed": "No se recibió la respuesta a la solicitud. Comprueba el estado de esta operación antes de hacer nada más.",
+        "task_status_unavailable": "Ahora mismo no se puede leer la tarea original. Vuelve a comprobar su estado cuando se recupere la conexión.",
+        "dispatch_pending": "Esperando a la tarea original de Proxmox.",
+        "checking_task": "Comprobando la operación de eliminación original.",
+        "task_still_running": "La tarea de Proxmox sigue en marcha. Vuelve a comprobar su estado más tarde.",
+        "not_started": "La eliminación no llegó a empezar.",
+        "vmid_still_present": "El VMID sigue en el inventario. Revisa la tarea original antes de hacer nada más.",
+        "configuration_still_present": "La configuración del LXC sigue presente. Revisa la tarea original antes de hacer nada más.",
+        "root_volume_still_present": "El volumen raíz original sigue en el almacenamiento.",
+        "result_verification_unavailable": "No se ha podido comprobar el estado final del contenedor o de su volumen raíz.",
+        "failed": "Proxmox ha informado de un fallo. Revisa el LXC y su disco raíz antes de hacer nada más."
+      },
+      "moreActions": "Más acciones",
+      "action": "Eliminar LXC",
+      "title": "Eliminar LXC",
+      "description": "Tarea de eliminación de Proxmox",
+      "target": "¿Eliminar {name} (LXC {vmid})?",
+      "checking": "Comprobando el estado actual del LXC...",
+      "blocked": "No se puede eliminar:",
+      "ociManaged": "Este contenedor es una aplicación de OCI manager Apps. Se elimina con OCI manager Apps, junto con todo lo que creó para ella: sus volúmenes y, en una aplicación de varios contenedores, los demás. Antes de eliminar nada muestra lo que se va a borrar y pide confirmación.",
+      "removeWithOci": "Eliminar con OCI manager Apps",
+      "reviewProtection": "Desactivar la protección…",
+      "disableProtection": "Desactivar la protección",
+      "disableProtectionHint": "¿Desactivar la protección contra eliminación de {name} (LXC {vmid})? Seguirá desactivada aunque cierres este diálogo.",
+      "disableProtectionUnconfirmed": "No se ha podido confirmar el cambio de la protección. Comprueba el estado actual antes de continuar.",
+      "purge": "Quitar de las configuraciones de tareas",
+      "purgeHint": "Lo quita de las tareas de replicación, HA y backup.",
+      "destroyUnreferenced": "Destruir los discos sin referenciar que pertenecen al contenedor",
+      "destroyUnreferencedHint": "Busca estos discos en todos los almacenamientos activos.",
+      "referencedDisks": "Los discos referenciados se destruyen siempre.",
+      "typeVmid": "Escribe el ID del contenedor {vmid} para confirmar:",
+      "checkAgain": "Comprobar de nuevo",
+      "checkTask": "Comprobar el estado de la eliminación",
+      "reviewAgain": "Revisar el LXC actual",
+      "cancel": "Cancelar",
+      "confirm": "Eliminar LXC",
+      "previewUnavailable": "No se ha podido comprobar el estado de seguridad actual del LXC. No se ha eliminado nada.",
+      "receiptUnavailable": "El navegador no ha podido guardar el justificante de recuperación. No se ha enviado la eliminación.",
+      "targetChanged": "El LXC ha cambiado desde la revisión. No se ha eliminado nada; vuelve a comprobarlo antes de continuar."
     }
   },
   "settings": {
@@ -2298,8 +2461,8 @@
     },
     "networkUnits": {
       "title": "Unidades de red",
-      "description": "Cambiar cómo se muestra el tráfico de red",
-      "label": "Pantalla de unidad de red",
+      "description": "Cambia cómo se muestra el tráfico de red",
+      "label": "Unidad del tráfico de red",
       "bytes": "bytes",
       "bits": "bits"
     },
@@ -2314,12 +2477,12 @@
       "longSuppressionNotice": "Largo período de supresión. Las alertas descartadas en esta categoría permanecerán ocultas durante mucho tiempo.",
       "footerNote": "Esta configuración se aplica al descartar una advertencia del Monitor de salud. Las alertas de temperatura crítica de la CPU siempre aparecen para proteger el hardware.",
       "activeSuppressions": "Supresiones activas",
-      "activeSuppressionsDescription": "Alertas que ha ocultado del Health Monitor. Los despidos definitivos sólo podrán revertirse aquí. La edición requiere el Monitor de salud",
-      "noActiveSuppressions": "Sin supresiones activas. Las alertas descartadas del Health Monitor aparecerán aquí.",
+      "activeSuppressionsDescription": "Alertas que has ocultado en el Monitor de salud. Los descartes permanentes solo se pueden revertir aquí. Para cambiarlas, pulsa en el Monitor de salud el botón",
+      "noActiveSuppressions": "No hay supresiones activas. Aquí aparecerán las alertas descartadas del Monitor de salud.",
       "permanent": "Permanente",
       "daysRemaining": "{count}d restantes",
       "hoursRemaining": "{count}h restantes",
-      "reEnableDisabledTitle": "Activa el modo de edición de Health Monitor para volver a activarlo",
+      "reEnableDisabledTitle": "Activa el modo de edición del Monitor de salud para volver a activarla",
       "reEnableQueuedTitle": "Cancelar volver a activar; no se aplicará al guardar",
       "reEnableTitle": "Poner en cola esta alerta para volver a activarla al guardar",
       "reEnable": "Volver a activar",
@@ -2333,7 +2496,7 @@
       },
       "options": {
         "24h": "24 horas",
-        "3d": "3 dias",
+        "3d": "3 días",
         "1w": "1 semana",
         "1m": "1 mes",
         "1y": "1 año",
@@ -2363,7 +2526,7 @@
       "storage": "Almacenamiento",
       "offline": "Sin conexión o no disponible",
       "namespaceRestricted": "Accesible; tamaño del almacén de datos oculto por ACL",
-      "healthHelp": "Cuando está APAGADO, este almacenamiento no activará advertencias ni alertas críticas en Health Monitor.",
+      "healthHelp": "Cuando está APAGADO, este almacenamiento no activará advertencias ni alertas críticas en el Monitor de salud.",
       "alertsHelp": "Cuando esté APAGADO, no se enviarán notificaciones para este almacenamiento."
     },
     "networkInterfaces": {
@@ -2374,7 +2537,7 @@
       "down": "DOWN",
       "excluded": "excluido",
       "noIp": "Sin IP",
-      "healthHelp": "Cuando está APAGADA, esta interfaz no activará advertencias ni alertas críticas en Health Monitor.",
+      "healthHelp": "Cuando está APAGADA, esta interfaz no activará advertencias ni alertas críticas en el Monitor de salud.",
       "alertsHelp": "Cuando esté APAGADO, no se enviarán notificaciones para esta interfaz."
     },
     "snippets": {
@@ -2387,7 +2550,7 @@
     "lxcUpdateDetection": {
       "title": "Detección de actualización de LXC",
       "descriptionStart": "Comprobar periódicamente los contenedores de Debian/Ubuntu/Alpine LXC en ejecución para ver si hay actualizaciones de paquetes pendientes",
-      "descriptionEnd": " y mostrarlas en el panel. El interruptor de notificación correspondiente en Notificaciones -> Servicios aparece solo cuando la detección está activada.",
+      "descriptionEnd": " y mostrarlas en el panel. El interruptor de notificación correspondiente en Notificaciones -> VM / CT aparece solo cuando la detección está activada.",
       "enableLabel": "Habilitar la detección de actualizaciones de LXC",
       "loadFailed": "No se pudo cargar la configuración de detección de actualizaciones de LXC.",
       "saveFailed": "No se pudo guardar la configuración de detección de actualizaciones de LXC.",
@@ -2436,7 +2599,7 @@
       },
       "categories": {
         "vm_ct": {
-          "label": "VM / TC"
+          "label": "VM / CT"
         },
         "backup": {
           "label": "Backups"
@@ -2481,25 +2644,25 @@
         "error_resolved": "Notificación de recuperación",
         "error_escalated": "El problema de salud se agravó",
         "health_degraded": "Control de salud degradado",
-        "lxc_updates_available": "Actualizaciones de LXC disponibles (experimentales)",
+        "lxc_updates_available": "Actualizaciones de LXC disponibles",
         "vm_start": "VM iniciada",
         "vm_start_warning": "VM iniciada (advertencias)",
         "vm_stop": "VM detenida",
         "vm_shutdown": "VM apagada",
-        "vm_fail": "La máquina virtual falló",
+        "vm_fail": "Fallo de la VM",
         "vm_restart": "VM reiniciada",
-        "ct_start": "TC iniciada",
+        "ct_start": "CT iniciado",
         "ct_start_warning": "CT iniciado (advertencias)",
-        "ct_stop": "TC detenida",
-        "ct_shutdown": "TC apagado",
+        "ct_stop": "CT detenido",
+        "ct_shutdown": "CT apagado",
         "ct_restart": "CT reiniciado",
-        "ct_fail": "TC falló",
-        "migration_start": "La migración comenzó",
-        "migration_complete": "Migración completa",
-        "migration_warning": "Migración completada con advertencias.",
-        "migration_fail": "La migración falló",
-        "replication_fail": "La replicación falló",
-        "replication_complete": "Replicación completa",
+        "ct_fail": "Fallo del CT",
+        "migration_start": "Migración iniciada",
+        "migration_complete": "Migración completada",
+        "migration_warning": "Migración completada con advertencias",
+        "migration_fail": "Migración fallida",
+        "replication_fail": "Replicación fallida",
+        "replication_complete": "Replicación completada",
         "backup_start": "Backup iniciado",
         "backup_complete": "Backup completado",
         "backup_warning": "Backup completado con advertencias",
@@ -2507,8 +2670,8 @@
         "host_backup_start": "Backup del host iniciado",
         "host_backup_complete": "Backup del host completado",
         "host_backup_fail": "Backup del host fallido",
-        "snapshot_complete": "Instantánea creada",
-        "snapshot_fail": "El snapshot falló",
+        "snapshot_complete": "Snapshot creado",
+        "snapshot_fail": "Snapshot fallido",
         "cpu_high": "Alto uso de CPU",
         "ram_high": "Alto uso de memoria",
         "temp_high": "Temperatura alta",
@@ -2536,8 +2699,8 @@
         "burst_system": "Múltiples problemas del sistema",
         "burst_generic": "Múltiples eventos relacionados",
         "split_brain": "Eventos del clúster",
-        "node_disconnect": "Nodo del clúster desconectado",
-        "node_reconnect": "Nodo del clúster reconectado",
+        "node_disconnect": "Contacto con nodo del clúster perdido",
+        "node_reconnect": "Contacto con nodo del clúster restablecido",
         "system_startup": "Informe de inicio del sistema",
         "system_shutdown": "Sistema apagándose",
         "system_reboot": "Reinicio del sistema",
@@ -2573,7 +2736,7 @@
         "mount_stale": "El montaje remoto está obsoleto",
         "mount_readonly": "El montaje remoto es de solo lectura",
         "lxc_disk_low": "Rootfs de LXC casi llenos",
-        "vm_disk_low": "Sistemas de archivos VM casi llenos",
+        "vm_disk_low": "Sistemas de archivos de VM casi llenos",
         "lxc_mount_low": "Soporte LXC casi lleno",
         "pve_storage_full": "Almacenamiento PVE casi lleno",
         "zfs_pool_full": "Grupo ZFS casi lleno",
@@ -2597,13 +2760,17 @@
         "dailyDigestDescription": "Los eventos INFO se acumulan durante el día y llegan una vez como resumen. Los eventos CRÍTICOS y de ADVERTENCIA nunca se retrasan.",
         "sendAt": "Enviar a",
         "notificationCategories": "Categorías de notificación",
-        "enableTelegram": "Habilitar telegrama",
+        "enableTelegram": "Habilitar Telegram",
         "setupGuide": "+guía de configuración",
         "botToken": "Token del bot",
         "chatId": "ID de chat",
         "topicId": "ID de tema",
+        "defaultTopicId": "ID de tema predeterminado",
         "optional": "opcional",
         "topicHint": "Para supergrupos con temas habilitados. Déjalo vacío para chats habituales.",
+        "defaultTopicHint": "Para supergrupos con temas habilitados. Se usa cuando una categoría no tiene un ID de tema propio.",
+        "topicDefault": "predet.",
+        "topicDefaultWithId": "predet. ({id})",
         "richMessages": "Mensajes ricos",
         "richMessagesDescription": "Enriquece las notificaciones con emojis e íconos contextuales",
         "sendTest": "Enviar prueba",
@@ -2655,10 +2822,12 @@
         "appriseMatrixDocs": "Formatos de URL y configuración de Matrix",
         "appriseServiceFinish": "Activa Apprise, introduce tu URL, elige las categorías de notificación o los eventos individuales, guarda y utiliza Enviar prueba. Estos ejemplos no cambian tu URL guardada. Este canal de Apprise tiene un único destino; utiliza la API de Apprise para varios servicios a la vez.",
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
-        "botTokenHelp": "El token puede incluir el prefijo 'bot' o introducirse sin él."
+        "botTokenHelp": "El token puede incluir el prefijo 'bot' o introducirse sin él.",
+        "richCards": "Tarjetas enriquecidas (Telegram)",
+        "richCardsDescription": "Muestra las alertas como tarjetas nativas con tablas, etiquetas y secciones desplegables"
       },
       "ai": {
-        "title": "mejora de la IA",
+        "title": "Mejora con IA",
         "enhancedMessages": "Mensajes mejorados por IA",
         "enhancedMessagesDescription": "Utiliza IA para generar mensajes de notificación contextuales",
         "provider": "Proveedor",
@@ -2673,8 +2842,8 @@
         "language": "Idioma",
         "selectLanguage": "Seleccionar idioma",
         "detailLevel": "Nivel de detalle por canal",
-        "suggestions": "sugerencias de IA",
-        "suggestionsDescription": "Permitir que AI añada breves consejos para la solución de problemas según el contexto del registro",
+        "suggestions": "Sugerencias de IA",
+        "suggestionsDescription": "Permite que la IA añada consejos breves para resolver problemas según el contexto del registro",
         "customPromptPlaceholder": "Introduce tus instrucciones personalizadas para la IA...",
         "testing": "Pruebas…",
         "testConnection": "Conexión de prueba",
@@ -2685,7 +2854,7 @@
         "selectModel": "Seleccionar modelo",
         "noModelsLoaded": "No hay modelos cargados: haz clic en Cargar",
         "noModelSelected": "Selecciona un modelo primero. Haz clic en Cargar para buscar los modelos disponibles.",
-        "load": "Carga",
+        "load": "Cargar",
         "modelsAvailable": "{count} modelos disponibles",
         "detailHint": "La IA traduce y formatea las notificaciones en el idioma seleccionado. Cada canal puede utilizar un nivel de detalle diferente.",
         "beta": "BETA",
@@ -2784,9 +2953,11 @@
       "emptyTitle": "Aún no se han instalado optimizaciones de ProxMenux",
       "emptyDescription": "Ejecuta ProxMenux para configurar optimizaciones del sistema",
       "installedTools": "Herramientas instaladas",
-      "activeCount": "{count} activo",
+      "activeCount": "{count} activos",
+      "activeCountOne": "{count} activo",
       "viewUpdates": "Ver actualizaciones disponibles",
       "updateCount": "{count} actualizaciones",
+      "updateCountOne": "{count} actualización",
       "updateOneTitle": "Actualización: {name}",
       "updateManyTitle": "Actualizar {count} optimizaciones",
       "updateOneDescription": "Volver a ejecutar {functionName} desde el flujo {source}.",
@@ -2833,8 +3004,8 @@
       "updateToolTitle": "Actualizar {name} a v{version}",
       "availableUpdates": "Actualizaciones disponibles",
       "availableUpdatesDescription": "Las {count} optimizaciones se pueden actualizar a una versión más reciente.",
-      "selectedCount": "{selected} de {total} seleccionado",
-      "updateSelected": "Actualización seleccionada",
+      "selectedCount": "{selected} de {total} seleccionados",
+      "updateSelected": "Actualizar",
       "toolDescriptions": {
         "subscriptionAuto": "Parchea la interfaz web de Proxmox para suprimir el diálogo de suscripción y registra el parche aplicado correctamente.",
         "timeSync": "Detecta la zona horaria a partir de la IP pública y activa la sincronización horaria de systemd (NTP).",
@@ -2904,7 +3075,7 @@
     },
     "healthThresholds": {
       "title": "Umbrales del monitor de salud",
-      "description": "Health Monitor y las notificaciones reaccionan cuando se cruzan estos límites. Arrastra el controlador ámbar para el nivel de advertencia y el controlador rojo para el nivel crítico. Los valores diferentes a la recomendación aparecen en azul; Coloca el cursor sobre un controlador para ver la recomendación o usa Restablecer para restaurarla.",
+      "description": "El Monitor de salud y las notificaciones reaccionan cuando se superan estos límites. Arrastra el control ámbar para el nivel de advertencia y el rojo para el nivel crítico. Los valores distintos del recomendado aparecen en azul; pasa el cursor sobre un control para ver el recomendado o usa Restablecer para volver a él.",
       "loadFailed": "No se pudieron cargar los umbrales.",
       "invalidValue": "Valor no válido para {key}: debe ser un número",
       "resetFailed": "Error al restablecer",
@@ -2923,13 +3094,13 @@
       "swapCriticalOnly": "Swap (solo nivel crítico)",
       "sections": {
         "cpu": {
-          "title": "uso de CPU"
+          "title": "Uso de CPU"
         },
         "memory": {
           "title": "Memoria y swap"
         },
         "cpu_temperature": {
-          "title": "temperatura de la CPU"
+          "title": "Temperatura de la CPU"
         },
         "disk_temperature": {
           "title": "Temperatura del disco",
@@ -2958,6 +3129,13 @@
         "zfs_pool": {
           "title": "Capacidad del grupo ZFS",
           "description": "Pools ZFS a nivel de host, independientes del registro en PVE, por lo que también se monitorizan rpool y los pools dedicados a backup."
+        },
+        "sampling_intervals": {
+          "title": "Intervalos de lectura",
+          "description": "Cada cuánto lee el Monitor la CPU, la temperatura y la memoria del host. Con intervalos más largos usa menos CPU; con más cortos, las cifras se actualizan antes.",
+          "cpu": "Intervalo de CPU",
+          "temperature": "Intervalo de temperatura",
+          "memory": "Intervalo de memoria"
         }
       },
       "swapPressure": "Presión de memoria",
@@ -2984,9 +3162,9 @@
       "help": "Un disco excluido no recibe lecturas periódicas de temperatura ni de SMART —ni siquiera la consulta de su estado de energía—, así que el Monitor no lo consulta en absoluto. Abrir sus detalles SMART sí lo lee."
     },
     "storageDisplay": {
-      "title": "Pantalla de almacenamiento",
-      "description": "cambie la distribución de los discos en la página Almacenamiento",
-      "groupByController": "agrupar discos físicos por controlador de almacenamiento"
+      "title": "Vista de almacenamiento",
+      "description": "Cambia cómo se distribuyen los discos en la página Almacenamiento",
+      "groupByController": "Agrupar los discos físicos por controlador de almacenamiento"
     }
   },
   "login": {
@@ -3072,7 +3250,7 @@
     "description": "Inicia sesión con los usuarios y realms de {product}, incluido su segundo factor.",
     "enable": "Permitir el inicio de sesión con cuentas de {product}",
     "onlyWay": "Las cuentas de {product} son la forma de entrar al panel. Para dejar de usarlas, añade una contraseña local o elige el acceso de solo lectura o abierto más arriba.",
-    "whoGetsIn": "Los usuarios con el privilegio Sys.Modify en / tienen acceso completo; los que solo tienen Sys.Audit en /, acceso de solo lectura. El resto no puede iniciar sesión.",
+    "whoGetsIn": "Para iniciar sesión necesitas Sys.Modify o Sys.Audit en /. Sin una regla de perfil del Monitor, Sys.Modify da el perfil Administrador y Sys.Audit por sí solo, el perfil Observador.",
     "sharedSession": "¿Has iniciado sesión en la interfaz web de {product}? Abre el panel por HTTPS en la misma dirección y esa sesión también te da acceso aquí.",
     "saveFailed": "No se ha podido guardar el cambio.",
     "rulesTitle": "Perfiles de las cuentas de {product}",
@@ -3314,7 +3492,7 @@
     },
     "auth": {
       "title": "Acceso y autenticación",
-      "description": "Controle quién puede abrir el panel de Monitor.",
+      "description": "Controla quién puede abrir el Monitor.",
       "statusTitle": "Protección con contraseña",
       "passwordEnabled": "El inicio de sesión con contraseña está habilitado.",
       "noPasswordProtection": "El panel está actualmente abierto sin contraseña.",
@@ -3342,8 +3520,8 @@
       "readOnlyMode": "El panel es de solo lectura sin contraseña: se puede ver, pero no se puede ejecutar ni cambiar nada.",
       "useReadOnly": "Cambiar a solo lectura",
       "disableChoose": "Sin contraseña, ¿cómo se debería acceder al panel?",
-      "pveMode": "El panel inicia sesión con las cuentas de Proxmox VE.",
-      "pbsMode": "inicie sesión en el monitor con una cuenta Proxmox Backup Server."
+      "pveMode": "Inicia sesión en el Monitor con una cuenta de Proxmox VE.",
+      "pbsMode": "Inicia sesión en el Monitor con una cuenta de Proxmox Backup Server."
     },
     "twoFactor": {
       "title": "Autenticación de dos factores",
@@ -3449,25 +3627,26 @@
       "hostActive": "El cortafuegos del host está activo para este nodo.",
       "clusterRequiredHint": "Activa primero el cortafuegos del clúster y después el del host.",
       "quickAccessRules": "Reglas de acceso rápido",
-      "port8008": "Monitorizar el puerto 8008",
-      "port8006AlwaysAllowed": "El puerto Proxmox 8006 siempre está permitido.",
-      "builtIn": "Construido en",
-      "monitorPortWarning": "Mantén el puerto 8008 permitido si accedes al monitor desde otro dispositivo.",
-      "rulesOverview": "Descripción general de las reglas",
-      "totalRules": "reglas totales",
+      "port8008": "Puerto 8008 del Monitor",
+      "port8006AlwaysAllowed": "El puerto 8006 de Proxmox siempre está permitido.",
+      "builtIn": "Integrado",
+      "monitorPortWarning": "Mantén el puerto 8008 permitido si accedes al Monitor desde otro dispositivo.",
+      "rulesOverview": "Resumen de las reglas",
+      "totalRules": "Reglas totales",
       "accept": "Aceptar",
-      "blockReject": "Bloquear/rechazar",
+      "blockReject": "Descartar/rechazar",
       "portsCovered": "Puertos cubiertos",
       "drop": "Descartar",
       "reject": "Rechazar",
       "cluster": "Clúster",
       "host": "Host",
       "rules": "{count} reglas",
+      "rulesOne": "{count} regla",
       "addRule": "Añadir regla",
       "newRule": "Nueva regla",
       "quickPresets": "Preajustes rápidos",
       "incomingLower": "entrante",
-      "outgoingLower": "extrovertido",
+      "outgoingLower": "saliente",
       "allowLower": "permitir",
       "blockSilentlyLower": "bloquear silenciosamente",
       "blockWithResponseLower": "bloquear con respuesta",
@@ -3476,25 +3655,25 @@
       "anyInterface": "Cualquier interfaz",
       "hostFirewallThisNode": "Cortafuegos del host para este nodo",
       "clusterFirewallAllNodes": "Cortafuegos del clúster para todos los nodos",
-      "any": "Cualquier",
-      "anyLower": "cualquier",
+      "any": "Cualquiera",
+      "anyLower": "cualquiera",
       "incoming": "Entrante",
-      "outgoing": "Extrovertido",
+      "outgoing": "Saliente",
       "saveChanges": "Guardar cambios",
       "noRules": "Aún no hay reglas del cortafuegos.",
-      "noRulesHint": "Añade una regla o usa un ajuste preestablecido arriba.",
+      "noRulesHint": "Añade una regla o usa uno de los preajustes de arriba.",
       "fields": {
         "direction": "Dirección",
         "action": "Acción",
         "protocol": "Protocolo",
-        "proto": "prototipo",
+        "proto": "Proto",
         "destinationPort": "Puerto de destino",
         "sourceAddress": "Dirección de origen",
         "interfaceOptional": "Interfaz (opcional)",
-        "applyTo": "Referirse a",
+        "applyTo": "Aplicar a",
         "commentOptional": "Comentario (opcional)",
         "port": "Puerto",
-        "source": "Fuente",
+        "source": "Origen",
         "level": "Nivel",
         "interface": "Interfaz",
         "comment": "Comentario",
@@ -3509,11 +3688,11 @@
         "description": "Descripción"
       },
       "presets": {
-        "httpWeb": "red HTTP",
+        "httpWeb": "Web HTTP",
         "httpsWeb": "Web HTTPS",
         "sshRemoteAccess": "Acceso remoto SSH",
-        "smtpMail": "correo SMTP",
-        "icmpPing": "ping ICMP"
+        "smtpMail": "Correo SMTP",
+        "icmpPing": "Ping ICMP"
       }
     },
     "fail2ban": {
@@ -3741,7 +3920,7 @@
         "noActionableWarnings": "Sin advertencias procesables",
         "and": "y",
         "expectedBehavior": "Los resultados marcados como esperados para Proxmox suelen ser normales para los hosts Proxmox VE.",
-        "lynisRaw": "Lynis cruda",
+        "lynisRaw": "Lynis raw",
         "pveAdjusted": "Proxmox ajustado",
         "rangeCritical": "0-49 crítico",
         "rangeModerate": "50-69 moderado",
@@ -3762,7 +3941,7 @@
         "incompleteDescription": "Lynis creó un informe incompleto sin puntuación ni recuento de pruebas. Ejecuta la auditoría nuevamente para mostrar un resultado confiable.",
         "detailedChecks": "Controles detallados",
         "categoriesCount": "{count} categorías",
-        "detailedChecksDescription": "Raw Lynis verifica los grupos del informe de auditoría.",
+        "detailedChecksDescription": "Grupos de comprobaciones de Lynis tal como aparecen en el informe de auditoría.",
         "check": "Controlar",
         "status": "Estado",
         "generatedBy": "Generado por",
@@ -4034,7 +4213,7 @@
     },
     "links": {
       "repository": {
-        "label": "repositorio de GitHub",
+        "label": "Repositorio de GitHub",
         "description": "Código fuente, lanzamientos y seguimiento de problemas."
       },
       "documentation": {
@@ -4090,13 +4269,16 @@
       "twoWeeks": "hace 2 semanas",
       "oneMonth": "hace 1 mes",
       "customDays": "Número de días personalizado",
-      "daysAgoPlaceholder": "Hace dias",
+      "daysAgoPlaceholder": "Hace días",
       "byLevel": "Filtrar por nivel",
       "allLevels": "Todos los niveles",
       "byService": "Filtrar por servicio",
       "allServices": "Todos los servicios",
       "dateRange": "Rango de fechas",
-      "daysAgo": "Últimos {count} días"
+      "daysAgo": "Últimos {count} días",
+      "excludePlaceholder": "Ocultar entradas que contengan…",
+      "excludeRemove": "Volver a mostrar las entradas con {text}",
+      "hiddenTexts": "Entradas ocultas que contienen"
     },
     "levels": {
       "error": "Error",
@@ -4129,7 +4311,7 @@
       "host": "Host",
       "timestamp": "Marca de tiempo",
       "type": "Tipo",
-      "systemdUnit": "unidad del sistema",
+      "systemdUnit": "Unidad de systemd",
       "processId": "ID de proceso",
       "duration": "Duración",
       "startTime": "Hora de inicio",
@@ -4162,7 +4344,10 @@
       "backupTitle": "Detalles del backup",
       "backupDescription": "Información completa sobre este backup",
       "notificationTitle": "Detalles de notificación",
-      "notificationDescription": "Información completa sobre esta notificación"
+      "notificationDescription": "Información completa sobre esta notificación",
+      "hideTitle": "Ocultar las entradas que contengan este texto",
+      "hideButton": "Ocultar",
+      "hideHint": "Deja solo la parte que se repite, como el error. La lista y los contadores dejan fuera estas entradas en este navegador; el journal no cambia."
     },
     "download": {
       "taskLog": "Registro de tareas de Proxmox",
@@ -4266,7 +4451,15 @@
       "ociNewApps": "Novedades en el catálogo OCI — Authentik, TeslaMate, Zigbee2MQTT, Scanopy, Umami, Scrypted, NetAlertX y diez aplicaciones más, y Ollama y llama.cpp funcionan en GPU integradas Intel y AMD.",
       "hostUpdateJob": "Actualizaciones de Proxmox que continúan al cerrar la sesión — la actualización se ejecuta como una tarea en el servidor y se vuelve a abrir al entrar. Tras un kernel nuevo se muestra el reinicio pendiente, con un botón que comprueba antes el host.",
       "storageDetails": "Detalles de almacenamiento — los pools ZFS muestran su estructura, scrub y el estado de sus dispositivos, y cada disco muestra su controladora, también en la página de Hardware. Los umbrales de disco de VM llegan a Ajustes.",
-      "log2ramV2": "Log2RAM 2.0 — el journal y los registros de tareas de Proxmox se quedan en disco con su historial, y solo los registros que cambian constantemente van a la RAM. Los hosts que ya lo usan se actualizan con ProxMenux."
+      "log2ramV2": "Log2RAM 2.0 — el journal y los registros de tareas de Proxmox se quedan en disco con su historial, y solo los registros que cambian constantemente van a la RAM. Los hosts que ya lo usan se actualizan con ProxMenux.",
+      "users": "Varios usuarios, cada uno con su perfil — usuarios locales, cuentas de Proxmox VE e inicio de sesión con OpenID Connect, con perfiles fijos o personalizados que deciden lo que cada uno ve y hace, y un registro de accesos que indica quién hizo qué.",
+      "menuxTab": "Pestaña Menux — todo lo que ProxMenux puede instalar o ejecutar en un solo lugar: aplicaciones OCI, máquinas virtuales y Community Scripts, cada uno con su ficha y con instalación desde el Monitor.",
+      "lxcFromMonitor": "Crear y eliminar LXC desde el Monitor — contenedores nuevos a partir de una plantilla oficial de Proxmox, los contenedores OCI como tipo propio y una lista compacta de VMs y LXC.",
+      "pbsMonitor": "Proxmox Backup Server — el Monitor funciona en un PBS con sus propias cuentas y perfiles, y muestra su red y su hardware.",
+      "arm64": "ARM64 — ProxMenux Monitor funciona de forma nativa en hosts ARM64 (aportado por @domotick y @jcastro), y a un host ARM solo se le ofrece lo que funciona en ARM.",
+      "ociEngine": "OCI manager Apps — Actualizar y Modificar funcionan en Proxmox VE 9.2.33 y posteriores, las actualizaciones son más rápidas, una actualización fallida restaura sola la instalación anterior y llegan muchas aplicaciones nuevas al catálogo.",
+      "notifications": "Notificaciones — tarjetas enriquecidas de Telegram y un tema para cada categoría en un supergrupo (aportado por @devil1210 y @ilopmar), y Mensajes ricos para Apprise.",
+      "russian": "Ruso — el Monitor, sus notificaciones, los menús de la consola y la documentación están disponibles en ruso (sugerido por @Umnov91)."
     }
   },
   "network": {
@@ -4353,7 +4546,7 @@
       "interfaceName": "Nombre de la interfaz",
       "ipAddress": "Dirección IP",
       "latency": "Estado latente",
-      "macAddress": "dirección MAC",
+      "macAddress": "Dirección MAC",
       "max": "máx.",
       "maximum": "Máximo",
       "maxSpeed": "máximo {speed}",
@@ -4388,23 +4581,23 @@
     },
     "timeframes": {
       "hour": "1 hora",
-      "day": "24 Horas",
-      "week": "7 dias",
-      "month": "30 dias",
+      "day": "24 horas",
+      "week": "7 días",
+      "month": "30 días",
       "year": "1 año",
       "short": {
-        "hour": "Pasada 1 hora",
-        "day": "Pasadas 24h",
-        "week": "Pasados los 7 días",
-        "month": "Pasados los 30 días",
-        "year": "Último 1 año"
+        "hour": "Última hora",
+        "day": "Últimas 24 h",
+        "week": "Últimos 7 días",
+        "month": "Últimos 30 días",
+        "year": "Último año"
       },
       "last": {
-        "hour": "Última Hora",
+        "hour": "Última hora",
         "day": "Últimas 24 horas",
         "week": "Últimos 7 días",
         "month": "Últimos 30 días",
-        "year": "El año pasado"
+        "year": "Último año"
       }
     },
     "interfaceDetails": {
@@ -4412,7 +4605,7 @@
       "description": "Ver información detallada y estadísticas de tráfico de red para esta interfaz",
       "basicInformation": "Información básica",
       "ipAddresses": "Direcciones IP",
-      "trafficStatistics": "Estadísticas de tráfico de red ({timeframe})",
+      "trafficStatistics": "Tráfico de red · {timeframe}",
       "trafficSinceBoot": "Tráfico desde el último arranque",
       "inactiveTitle": "Interfaz inactiva",
       "inactiveDescription": "Esta interfaz está actualmente inactiva. Las estadísticas de tráfico de red no están disponibles.",
@@ -4436,13 +4629,13 @@
       "timeframes": {
         "hour": "1 hora",
         "sixHours": "6 horas",
-        "day": "24 Horas",
-        "threeDays": "3 dias",
-        "week": "7 dias"
+        "day": "24 horas",
+        "threeDays": "3 días",
+        "week": "7 días"
       },
       "targets": {
         "gateway": "Puerta de enlace (enrutador)",
-        "gatewayShort": "Puerta",
+        "gatewayShort": "Puerta de enlace",
         "cloudflare": "Llamarada de nube (1.1.1.1)",
         "cloudflareShort": "Llamarada de nube",
         "google": "DNS de Google (8.8.8.8)",
@@ -4565,14 +4758,20 @@
       "schematic": "Esquema de la placa base"
     },
     "counts": {
-      "installed": "{count} instalado",
+      "installed": "{count} instalados",
+      "installedOne": "{count} instalado",
       "sensors": "{count} sensores",
+      "sensorsOne": "{count} sensor",
       "gpu": "{count} GPU",
       "devices": "{count} dispositivos",
-      "psus": "{count} PSU",
-      "fans": "{count} fans",
+      "devicesOne": "{count} dispositivo",
+      "psus": "{count} fuentes de alimentación",
+      "psusOne": "{count} fuente de alimentación",
+      "fans": "{count} ventiladores",
+      "fansOne": "{count} ventilador",
       "ups": "{count} SAI",
-      "interfaces": "{count} interfaces"
+      "interfaces": "{count} interfaces",
+      "interfacesOne": "{count} interfaz"
     },
     "labels": {
       "model": "Modelo",
@@ -4653,7 +4852,8 @@
       "classCode": "Código de clase",
       "serial": "De serie",
       "storageController": "Controlador de almacenamiento",
-      "attachedDisks": "Discos adjuntos"
+      "attachedDisks": "Discos adjuntos",
+      "sharedMemory": "Memoria compartida"
     },
     "values": {
       "cores": "{count} núcleos",
@@ -4723,7 +4923,8 @@
       "virtualFunctions": "Funciones virtuales",
       "switchModeVmTitle": "GPU en modo de conmutación VM",
       "switchModeVmDescription": "Esta GPU se asigna a una máquina virtual mediante transferencia VFIO. La supervisión en tiempo real no está disponible desde el host porque la GPU está controlada por la VM.",
-      "extendedMonitoringUnavailable": "Monitorización extendida no disponible"
+      "extendedMonitoringUnavailable": "Monitorización extendida no disponible",
+      "sharedMemoryGtt": "GTT: memoria del sistema que la GPU puede usar además de la suya. En una Radeon integrada, la mayor parte de lo que usa la GPU está aquí."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -4817,7 +5018,7 @@
       "upload": "Subir",
       "use": "Usar",
       "viewContents": "Ver contenido",
-      "prepareSshKey": "preparar clave"
+      "prepareSshKey": "Preparar clave"
     },
     "archives": {
       "archive": "Archivo",
@@ -4907,7 +5108,7 @@
     },
     "deleteJob": {
       "attachedToStorage": "Adjunto al almacenamiento PVE",
-      "attachedWarning": "Esta tarea está conectada a un gancho de almacenamiento PVE. Al eliminarla, también se elimina el gancho del Monitor de ese almacenamiento.",
+      "attachedWarning": "Esta tarea se ejecuta cuando termina la tarea de backup de Proxmox de su almacenamiento. Al eliminarla deja de hacerse este backup del host; la tarea de Proxmox sigue haciendo el backup de sus invitados.",
       "description": "Se eliminarán los metadatos del temporizador y del monitor para esta tarea.",
       "timerWarning": "Se eliminará el temporizador de systemd. Los backups ya creados permanecen en su destino.",
       "title": "Eliminar trabajo de backup"
@@ -4921,8 +5122,8 @@
       "appendAuthorizedKeyBefore": "Añade la clave pública generada a",
       "backupsKeptBefore": "Los backups existentes se conservan en",
       "borgEncryptionInherited": "El cifrado Borg está controlado por el repositorio.",
-      "builtIn": "Incorporado",
-      "builtInDefault": "Valor predeterminado incorporado",
+      "builtIn": "Integrado",
+      "builtInDefault": "Valor integrado por defecto",
       "capacityUnavailable": "Capacidad no disponible",
       "configureDescription": "Elige dónde se deben almacenar los backups del host.",
       "configureDestination": "Configurar destino",
@@ -4979,7 +5180,7 @@
       "unmountTitle": "Desmontar este destino",
       "whereIsBorgRepo": "¿Dónde está el repositorio Borg?",
       "backupsKeptMessage": "Los archivos de backup existentes no se eliminan.",
-      "localAttachHelpMessage": "Monta primero las unidades USB.Déjalo en blanco para usar la ruta de almacenamiento PVE + /dump (alternativa: /var/lib/vz/dump).",
+      "localAttachHelpMessage": "Monta primero las unidades USB. Déjalo en blanco para usar la ruta de almacenamiento PVE + /dump (alternativa: /var/lib/vz/dump).",
       "sshAuthorizedKeyHelp": "revisa la línea siguiente antes de añadirla a ~/.ssh/authorized_keys para {user} en el host remoto.",
       "sshKeyHelpMessage": "ruta de clave privada en este host. Utiliza {action}, luego revisa y añade la línea de clave pública mostrada al ~/.ssh/authorized_keys del usuario remoto.",
       "sshKeySetupHelp": "crea una clave en la ruta local especificada si no existe ninguna; de lo contrario lee su clave pública. No hay ninguna clave instalada en el host remoto.",
@@ -5067,7 +5268,7 @@
       "createdLabel": "Creado",
       "datastore": "almacén de datos",
       "dayOfMonth": "Día del mes",
-      "daysOfWeek": "dias de la semana",
+      "daysOfWeek": "días de la semana",
       "destinationDirectory": "Directorio de destino",
       "detectedViaLabel": "Detectado mediante",
       "directoryPath": "Ruta del directorio",
@@ -5166,7 +5367,7 @@
       "loadingJob": "Cargando tarea...",
       "manualOneShot": "manual / de una sola vez",
       "manualOneShotDescription": "Backup puntual: capturado en el momento en que se lanzó. No se puede volver a ejecutar ni editar.",
-      "neverRun": "nunca corras",
+      "neverRun": "aún no se ha ejecutado",
       "newScheduledJob": "Nueva tarea programada",
       "newScheduledJobDescription": "Crea un trabajo de backup del host recurrente.",
       "nextRun": "Próxima ejecución",
@@ -5204,7 +5405,7 @@
       "downloadTitle": "Descargar archivo clave",
       "fingerprintTitle": "Mostrar huella digital clave",
       "installed": "Instalado",
-      "keyfileLabel": "archivo de claves PBS",
+      "keyfileLabel": "Archivo de claves PBS",
       "notInstalled": "No instalado",
       "orUploadFromMachine": "o cargar uno desde esta máquina.",
       "orUploadOwn": "o sube tu propio archivo de claves.",
@@ -5462,7 +5663,7 @@
       "pickAtLeastOneDay": "Elige al menos un día.",
       "pickFrequency": "Frecuencia de selección",
       "preview": "Avance",
-      "rawOnCalendar": "{value} (sistema en Calendario)",
+      "rawOnCalendar": "{value} (OnCalendar de systemd)",
       "title": "Programación",
       "weekdaysAt": "{days} en {time}",
       "weeklyOption": "Semanalmente"
@@ -5488,8 +5689,8 @@
     "usb": {
       "description": "Monta unidades USB para que puedan ser elegidas como objetivo local o Borg. Las unidades que ya tenían un sistema de archivos se pueden volver a montar tal como están; Las unidades sin formato (sin tabla de particiones) se pueden borrar y formatear para",
       "drivesDetected": "{count} unidades detectadas",
-      "empty": "No se detectaron unidades USB. Conecta una y actualiza: Monitor las busca automáticamente cada 30 segundos.",
-      "formatAndUse": "Formato y uso",
+      "empty": "No se detectaron unidades USB. Conecta una y pulsa Recargar.",
+      "formatAndUse": "Formatear y usar",
       "formatDescription": "Esto borrará el disco seleccionado y creará una única partición ext4.",
       "formatDrive": "Formatear unidad",
       "formatDriveQuestion": "¿Limpiar y formatear este disco?",
@@ -5772,11 +5973,11 @@
       "security": "Seguridad y certificados"
     },
     "checks": {
-      "cpu_usage": "uso de CPU",
+      "cpu_usage": "Uso de CPU",
       "cpu_temperature": "Temperatura",
       "ram_usage": "Uso de RAM",
       "swap_usage": "Uso de swap",
-      "root_filesystem": "sistema de archivos raíz",
+      "root_filesystem": "Sistema de archivos raíz",
       "smart_health": "Estado SMART",
       "io_errors": "errores de E/S",
       "zfs_pools": "grupos ZFS",
@@ -5846,6 +6047,8 @@
       "startupStorageNotFound": "Comprobando el almacenamiento Proxmox después del inicio: {storage} aún no está visible en el servidor",
       "startupStorageUnavailable": "Comprobando el almacenamiento Proxmox después del inicio: {storage} aún no está listo",
       "startupStorageStatus": "Comprobando el almacenamiento Proxmox después del inicio: {storage} (estado actual: {status})",
+      "storageUnconfirmed": "Comprobando el almacenamiento Proxmox {storage}: su estado aún no está confirmado",
+      "storageUnconfirmedLasting": "El almacenamiento Proxmox {storage} lleva {minutes} minutos sin responder a la comprobación de estado",
       "noTemperatureSensor": "No se detectó ningún sensor de temperatura: instala lm-sensors si el hardware lo admite",
       "cpuHighSustained": "Uso elevado y sostenido de CPU",
       "temperatureElevated": "Temperatura elevada",
@@ -5899,11 +6102,11 @@
     },
     "noIssues": "No se detectaron problemas",
     "updateNow": "Actualizar ahora",
-    "dismissedItems": "Artículos descartados ({count})",
+    "dismissedItems": "Elementos descartados ({count})",
     "permanent": "Permanente",
     "dismissed": "Descartado",
     "wasStatus": "era {status}",
-    "permanentlySuppressed": "Permanentemente suprimido",
+    "permanentlySuppressed": "Descartado de forma permanente",
     "suppressedForMore": "Suprimido por {duration} más",
     "customSuppressionSettings": "Configuración de supresión personalizada",
     "autoSuppressedHint": "Las alertas en estas categorías se suprimen automáticamente cuando se detectan.",
@@ -5920,7 +6123,7 @@
       "months": "{count} meses",
       "years": "{count} años",
       "24hours": "24 horas",
-      "7days": "7 dias"
+      "7days": "7 días"
     },
     "restart": {
       "button": "reiniciar el servidor",
@@ -5930,7 +6133,7 @@
       "confirm": "confirmar reinicio",
       "blocked": "el reinicio estará disponible una vez que finalice la actualización del host.",
       "accepted": "Solicitud de reinicio aceptada. Comprueba que el servidor vuelva a estar en línea.",
-      "unconfirmed": "No se pudo verificar la solicitud de reinicio.Verifique el servidor antes de volver a intentarlo."
+      "unconfirmed": "No se pudo verificar la solicitud de reinicio. Verifique el servidor antes de volver a intentarlo."
     },
     "versions": {
       "title": "actualización ProxMenux",
@@ -5947,25 +6150,25 @@
       "checked": "Última verificación exitosa: {time}"
     },
     "hostUpdate": {
-      "running": "la actualización del host continúa incluso si cierra sesión.Vuelva a abrirlo después de iniciar sesión.",
-      "finished": "La última actualización del host ha finalizado.Su resultado está disponible.",
-      "attention": "La actualización del host necesita atención.No ha sido detenido;Vuelva a conectarlo para inspeccionarlo.",
+      "running": "la actualización del host continúa incluso si cierra sesión. Vuelva a abrirlo después de iniciar sesión.",
+      "finished": "La última actualización del host ha finalizado. Su resultado está disponible.",
+      "attention": "La actualización del host necesita atención. No se ha detenido; vuelva a conectarse para revisarla.",
       "view": "Ver actualización",
       "viewResult": "Ver resultado",
       "hideResult": "Ocultar resultado",
       "resultTitle": "resultado de la actualización del host",
-      "resultReadOnly": "resultado guardado de una actualización completa.Al abrirlo no se ejecuta otra actualización.",
-      "resultUnavailable": "No se pudo cargar el resultado guardado.No se inició ninguna actualización.",
+      "resultReadOnly": "resultado guardado de una actualización completa. Al abrirlo no se ejecuta otra actualización.",
+      "resultUnavailable": "No se pudo cargar el resultado guardado. No se inició ninguna actualización.",
       "retryResult": "recargar resultado",
       "loadingResult": "Cargando resultado guardado…",
       "closeResult": "Cerrar resultado",
       "noReboot": "No es necesario reiniciar",
       "rebootMarker": "El sistema operativo requiere un reinicio.",
       "rebootUnknown": "No se pudo determinar si es necesario reiniciar.",
-      "rebootKernel": "Es necesario reiniciar para activar {installed}.Actualmente en ejecución: {running}."
+      "rebootKernel": "Es necesario reiniciar para activar {installed}. Actualmente en ejecución: {running}.",
+      "rebootProxmenux": "Los cambios de ProxMenux se aplican tras el próximo reinicio: {changes}."
     },
-    "updateSystem": "sistema de actualización",
-    "packagePlanNote": "el plan también incluye nuevos paquetes, como un nuevo kernel.La descripción general cuenta únicamente las actualizaciones de los paquetes existentes.",
+    "updateSystem": "Actualizar el sistema",
     "snapshotUnavailable": "Los nuevos resultados de salud aún no están disponibles.",
     "lastKnownResults": "muestra los últimos resultados disponibles con su hora de verificación original."
   },
@@ -6043,12 +6246,12 @@
     "timeframes": {
       "hour": "1 hora",
       "day": "24 horas",
-      "week": "7 dias",
-      "month": "30 dias",
+      "week": "7 días",
+      "month": "30 días",
       "year": "1 año"
     },
     "charts": {
-      "cpu": "uso de CPU",
+      "cpu": "Uso de CPU",
       "memory": "Uso de memoria",
       "diskIo": "E/S de disco",
       "networkIo": "E/S de red"
@@ -7394,6 +7597,7 @@
       "since": "Registrando desde el {date}.",
       "byFunction": "Por función",
       "count": "{count} cambios",
+      "countOne": "{count} cambio",
       "function": "Función",
       "source": "Script",
       "reversibility": "Deshacer esto",
@@ -7716,8 +7920,10 @@
     },
     "notifications": {
       "cluster": {
-        "rejoinedBody": "El nodo {node_name} perdió el contacto con el clúster y volvió a unirse tras {seconds} s.",
-        "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s."
+        "rejoinedBody": "El nodo {node_name} estuvo fuera de la membresía del clúster que ve este nodo durante {seconds} s.",
+        "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s.",
+        "localQuorumLost": "Este nodo está fuera del quórum del clúster, así que la causa puede estar en este nodo o en su red.",
+        "localQuorumWasLost": "Este nodo estuvo fuera del quórum del clúster durante ese tiempo, así que la causa puede estar en este nodo o en su red."
       },
       "templates": {
         "state_change": {
@@ -7748,7 +7954,7 @@
         "lxc_updates_available": {
           "title": "{hostname}: {count} LXC(s) con actualizaciones de paquetes disponibles",
           "body": "📊 {count} LXC con actualizaciones de paquetes pendientes (📦 {total_packages} en total, 🔒 {security_count} de seguridad):\n\n{ct_list}",
-          "label": "Actualizaciones de LXC disponibles (experimental)"
+          "label": "Actualizaciones de LXC disponibles"
         },
         "lxc_update_applied": {
           "title": "{hostname}: LXC {ct_name} ({vmid}) actualización {result}",
@@ -7932,13 +8138,13 @@
         },
         "snapshot_complete": {
           "title": "{hostname}: snapshot creado: {vmname} ({vmid})",
-          "body": "Instantánea \"{snapshot_name}\" creada para {vmname} (ID: {vmid}).",
-          "label": "Instantánea creada"
+          "body": "Snapshot \"{snapshot_name}\" creado para {vmname} (ID: {vmid}).",
+          "label": "Snapshot creado"
         },
         "snapshot_fail": {
           "title": "{hostname}: snapshot FALLIDO — {vmname} ({vmid})",
           "body": "Error al crear un snapshot para {vmname} (ID: {vmid}).\nMotivo: {reason}",
-          "label": "Instantánea FALLIDA"
+          "label": "Snapshot FALLIDO"
         },
         "cpu_high": {
           "title": "{hostname}: uso elevado de CPU: {value}%",
@@ -8036,14 +8242,14 @@
           "label": "Evento del clúster"
         },
         "node_disconnect": {
-          "title": "{hostname}: Nodo {node_name} desconectado",
-          "body": "El nodo {node_name} se ha desconectado del clúster.",
-          "label": "Nodo desconectado"
+          "title": "{hostname}: Se perdió el contacto con el nodo {node_name}",
+          "body": "El nodo {node_name} lleva más de un minuto fuera de la membresía del clúster que ve este nodo.",
+          "label": "Contacto con nodo perdido"
         },
         "node_reconnect": {
-          "title": "{hostname}: Nodo {node_name} reconectado",
-          "body": "El nodo {node_name} se ha reincorporado al clúster correctamente.",
-          "label": "Nodo reconectado"
+          "title": "{hostname}: Contacto con el nodo {node_name} restablecido",
+          "body": "El nodo {node_name} vuelve a estar en la membresía del clúster que ve este nodo.",
+          "label": "Contacto con nodo restablecido"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",
@@ -8237,7 +8443,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: +{count} servicios más han fallado en {window}",
-          "body": "+{count} fallos de servicio adicionales detectados en {window} ({total_count} en total).\nNormalmente, esto indica un reinicio del nodo o de un servicio de PVE.\n\nFallos adicionales:\n{details}",
+          "body": "+{count} fallos de servicio adicionales detectados en {window} ({total_count} en total).\n\nFallos adicionales:\n{details}",
           "label": "Ráfaga de fallos de servicio"
         },
         "burst_system": {
@@ -8483,7 +8689,8 @@
             "kernelUpdates": "Actualizaciones del kernel",
             "importantPackages": "Paquetes importantes",
             "currentVersion": "Versión actual",
-            "newVersion": "Nueva versión"
+            "newVersion": "Nueva versión",
+            "channel": "Canal"
           },
           "status": {
             "failed": "Fallido",
@@ -8726,6 +8933,282 @@
       "preparation_not_submitted": "El contenedor se ha creado, pero su preparación no llegó a enviarse a Proxmox.",
       "download_failed": "Proxmox no ha podido descargar la plantilla.",
       "template_checksum_mismatch": "La plantilla descargada no coincide con su suma de comprobación oficial."
+    }
+  },
+  "cloudVm": {
+    "create": "Crear VM desde imagen cloud",
+    "description": "Una máquina virtual, o una plantilla para clonarlas, lista en un minuto: la imagen cloud oficial de una distribución Linux, comprobada con la suma que publica y configurada por cloud-init en su primer arranque.",
+    "steps": "Pasos",
+    "system": "Sistema",
+    "access": "Acceso",
+    "resources": "Recursos",
+    "network": "Red",
+    "review": "Revisión",
+    "node": "Nodo",
+    "vmid": "ID de VM",
+    "image": "Imagen cloud",
+    "selectImage": "Selecciona un sistema",
+    "imageHelp": "Se descarga de su distribución al crear la máquina; Proxmox la comprueba con la suma publicada.",
+    "mode": "Crear",
+    "mode_vm": "Una máquina virtual",
+    "mode_template": "Una plantilla para clonar máquinas virtuales",
+    "templateHelp": "Una plantilla no se arranca: clónala en Proxmox para crear máquinas virtuales en segundos.",
+    "template": "Plantilla",
+    "name": "Nombre",
+    "start": "Arrancar al crearla",
+    "onboot": "Arrancar con el host",
+    "agent": "Instalar el agente QEMU en el primer arranque",
+    "snippetsAdded": "Ningún almacenamiento guarda snippets: se añadirán al almacenamiento local para el fichero de cloud-init que lo instala.",
+    "snippetsUnavailable": "Ningún almacenamiento guarda snippets ni puede guardarlos: la máquina se crea sin el agente.",
+    "user": "Usuario",
+    "access_ssh_key": "Clave SSH",
+    "access_password": "Contraseña",
+    "access_both": "Clave SSH y contraseña",
+    "password": "Contraseña",
+    "confirmPassword": "Confirmar contraseña",
+    "publicKeys": "Claves SSH públicas, una por línea",
+    "keyFile": "Cargar un fichero .pub",
+    "keys": "claves",
+    "storage": "Almacenamiento",
+    "selectStorage": "Selecciona un almacenamiento",
+    "disk": "Disco (GiB)",
+    "cores": "Núcleos",
+    "ram": "RAM (MiB)",
+    "cpu": "Modelo de CPU",
+    "cpu_x86-64-v2-AES": "x86-64-v2-AES · funciona en todos los nodos de un clúster",
+    "cpu_x86-64-v3": "x86-64-v3 · Haswell y posteriores",
+    "cpu_host": "host · todas las funciones de la CPU de este host",
+    "bridge": "Puente",
+    "vlan": "Etiqueta VLAN",
+    "staticIp": "Dirección fija",
+    "cidr": "Dirección/prefijo",
+    "gateway": "Puerta de enlace",
+    "dns": "Servidores DNS",
+    "hostDns": "Los del host",
+    "agentInstalled": "se instala en el primer arranque",
+    "agentNotInstalled": "no se instala",
+    "contentAdded_import": "El almacenamiento local guardará también discos importados, donde Proxmox descarga la imagen.",
+    "contentAdded_snippets": "El almacenamiento local guardará también snippets, para el fichero de cloud-init que instala el agente.",
+    "checksumNote": "Proxmox descarga la imagen y la comprueba con la suma que publica su distribución antes de crear la máquina; después la imagen se elimina.",
+    "yes": "sí",
+    "no": "no",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "edit": "Editar",
+    "retry": "Reintentar",
+    "check": "Comprobar",
+    "checking": "Comprobando…",
+    "confirmCreate": "Crear la máquina virtual",
+    "confirmTemplate": "Crear la plantilla",
+    "newDraft": "Crear otra",
+    "loading": "Cargando…",
+    "closeHint": "Proxmox sigue trabajando aunque cierres esta ventana; al volver a abrirla aquí verás su progreso.",
+    "partialHelp": "La máquina existe en Proxmox: revísala allí, y el registro del paso que no terminó.",
+    "showLog": "Ver el registro",
+    "hideLog": "Ocultar el registro",
+    "logUnavailable": "Aún no hay registro.",
+    "phase": {
+      "submit": "Enviar la petición a Proxmox",
+      "download": "Descargar y comprobar la imagen",
+      "create": "Crear la máquina virtual",
+      "createTemplate": "Crear la máquina de la plantilla",
+      "template": "Convertirla en plantilla",
+      "start": "Arrancar la máquina virtual",
+      "clone": "Clonar la plantilla",
+      "configure": "Aplicar los ajustes",
+      "resize": "Ampliar el disco"
+    },
+    "status": {
+      "awaiting": "Enviando la petición a Proxmox…",
+      "running": "Creando…",
+      "unknown": "Aún no se conoce el resultado. Comprobando la tarea en Proxmox…",
+      "succeeded": "Hecho.",
+      "failed": "No se ha podido crear.",
+      "partial": "La máquina se ha creado, pero no han terminado todos los pasos.",
+      "not_submitted": "La petición no ha llegado a Proxmox."
+    },
+    "reason": {
+      "download_failed": "No se ha podido descargar la imagen o no coincide con su suma.",
+      "create_failed": "Proxmox no ha podido crear la máquina virtual.",
+      "template_failed": "La máquina se ha creado, pero no se ha podido convertir en plantilla.",
+      "start_failed": "La máquina se ha creado, pero no ha arrancado.",
+      "other": "La operación se ha detenido antes de terminar. Revisa el registro de la tarea en Proxmox.",
+      "clone_failed": "No se pudo clonar la plantilla.",
+      "configure_failed": "El clon se creó, pero no se pudieron aplicar sus ajustes."
+    },
+    "warning": {
+      "agent_not_installed": "No se instalará el agente QEMU: ningún almacenamiento guarda snippets.",
+      "ssh_password_off": "El acceso por SSH con contraseña seguirá desactivado: ningún almacenamiento guarda snippets. La contraseña sirve en la consola de la máquina.",
+      "storage_space_low": "El almacenamiento tiene menos espacio libre que el disco de la máquina.",
+      "password_kept_in_config": "Proxmox guarda la contraseña de un clon de Windows tal cual en la configuración de la VM: Cloudbase-Init la necesita así."
+    },
+    "error": {
+      "unavailable": "La operación no está disponible ahora. Inténtalo de nuevo.",
+      "password_mismatch": "Las contraseñas no coinciden.",
+      "invalid_field": "Revisa los valores de este paso.",
+      "invalid_ssh_key": "Pega una clave SSH pública (un fichero .pub), nunca una privada.",
+      "plan_changed": "Algo ha cambiado desde la revisión: compruébala de nuevo.",
+      "warnings_unaccepted": "Revisa de nuevo los avisos.",
+      "confirmation_required": "Confirma la creación.",
+      "bridge_unavailable": "El puente no está disponible.",
+      "cpu_too_old_for_image": "Este sistema necesita el modelo de CPU x86-64-v3 o host.",
+      "image_unavailable": "No se ha podido leer la imagen o su suma desde su distribución.",
+      "import_storage_unavailable": "Ningún almacenamiento puede guardar la imagen descargada.",
+      "node_not_local": "La máquina se crea en el nodo donde funciona este Monitor.",
+      "request_conflict": "Esta petición ya se envió con otros valores.",
+      "storage_unavailable": "El almacenamiento no admite discos de máquinas virtuales.",
+      "target_operation_pending": "Otra operación está creando este ID de VM.",
+      "vlan_unsupported": "Este puente no admite VLAN.",
+      "vmid_in_use": "Este ID de VM ya está en uso.",
+      "receipt_invalid": "Esta operación ya no se puede seguir aquí.",
+      "storage_unavailable_browser": "El navegador no guarda el progreso de esta operación; permite el almacenamiento del sitio.",
+      "template_unavailable": "Esa plantilla ya no está disponible.",
+      "disk_too_small": "El disco no puede ser más pequeño que el de la plantilla.",
+      "password_too_weak": "Windows pide al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos.",
+      "vm_running": "La VM sigue encendida: deja que Sysprep la apague primero.",
+      "vm_not_prepared": "La VM no es una VM Windows preparada como plantilla."
+    },
+    "createVm": "Crear VM desde imagen cloud o plantilla",
+    "sourceLabel": "Crear desde",
+    "sourceImage": "Imagen cloud (Linux)",
+    "sourceTemplate": "Plantilla (Linux o Windows)",
+    "createFromTemplate": "Crear VM desde plantilla",
+    "templateDescription": "Un clon completo de una plantilla con unidad Cloud-Init, Linux o Windows, que arranca con su propio nombre, usuario, contraseña o claves SSH y red.",
+    "templateSource": "Plantilla",
+    "selectTemplate": "Selecciona una plantilla",
+    "templateSourceHelp": "Plantillas de este nodo con unidad Cloud-Init. El clon es una copia completa en el almacenamiento que elijas.",
+    "noTemplates": "Este nodo aún no tiene ninguna plantilla con unidad Cloud-Init.",
+    "noTemplatesLinux": "Linux: créala desde una imagen cloud.",
+    "templateFromImage": "Crear una plantilla desde una imagen cloud",
+    "noTemplatesWindows": "Windows: en el menú de ProxMenux, Crear VM > Windows > Preparar VM como plantilla instala Windows con el disco de ProxMenux. Cuando su script ha terminado dentro de Windows, la VM aparece aquí para convertirla.",
+    "preparedTitle": "VMs Windows preparadas como plantilla",
+    "preparedHelp": "Cuando el script de ProxMenux ha pasado Sysprep dentro de Windows, la VM se apaga y puede convertirse en plantilla.",
+    "preparedRunning": "En marcha: ejecuta ProxMenux-Template.cmd dentro de Windows; se apaga al terminar.",
+    "convert": "Convertir en plantilla",
+    "confirmConvert": "Confirmar: convertir",
+    "convertDetail": "Se quitan los discos de instalación, VirtIO y ProxMenux · se añade la unidad Cloud-Init",
+    "windowsUserHelp": "Se fijó al preparar la plantilla: Cloudbase-Init le pone a este usuario la contraseña de abajo.",
+    "windowsPasswordHelp": "Windows pide al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos.",
+    "cloneNote": "El clon es una copia completa de la plantilla; Cloud-Init aplica su nombre, usuario, contraseña, claves y red en el primer arranque."
+  },
+  "plugins": {
+    "back": "Volver",
+    "status": {
+      "installing": "Instalando",
+      "updating": "Actualizando",
+      "install_failed": "Instalación fallida",
+      "update_failed": "Actualización fallida",
+      "installingNote": "El instalador no terminó. Ejecútalo otra vez para completar la instalación.",
+      "updatingNote": "La actualización no terminó. Ejecútala otra vez para completarla.",
+      "install_failedNote": "El instalador falló. Revisa su salida y ejecútalo otra vez.",
+      "update_failedNote": "La actualización falló. Revisa su salida y ejecútala otra vez.",
+      "uninstalling": "Desinstalando",
+      "uninstall_failed": "Desinstalación incompleta",
+      "uninstallingNote": "El desinstalador no terminó. Ejecútalo otra vez para completar la desinstalación.",
+      "uninstall_failedNote": "El desinstalador falló y la desinstalación quedó incompleta. Revisa su salida y ejecútalo otra vez."
+    },
+    "permissions": {
+      "root": "Se ejecuta como root, sin aislamiento",
+      "hostService": "Instala un servicio en el host",
+      "lxcApp": "Crea un contenedor LXC para su app",
+      "networkAny": "Se conecta a cualquier dirección de red",
+      "monitorApi": "Lee la API del Monitor con un token propio de solo lectura, que se revoca al desinstalarlo"
+    },
+    "unsupported": {
+      "product": "Este plugin no es para este producto de Proxmox.",
+      "architecture": "Este plugin no es para la arquitectura de este servidor.",
+      "monitor": "Este plugin necesita una versión más reciente de ProxMenux Monitor.",
+      "hardware": "Este plugin es solo para {hardware}."
+    },
+    "catalog": {
+      "thirdParty": "Repositorio de terceros",
+      "updateAvailable": "Actualización disponible",
+      "installed": "Instalado",
+      "loadFailed": "No se pudo cargar la lista de plugins.",
+      "empty": "Los repositorios añadidos no tienen plugins válidos.",
+      "terminalInstall": "Instalar {name}",
+      "terminalUpdate": "Actualizar {name}",
+      "terminalDescription": "El instalador del plugin, ejecutado desde su carpeta.",
+      "actionFailed": "La acción falló.",
+      "version": "Versión",
+      "page": "Página",
+      "size": "Tamaño",
+      "author": "Autor",
+      "license": "Licencia",
+      "port": "Puerto",
+      "repository": "Repositorio",
+      "asks": "Qué pide",
+      "runsOnHost": "Ejecuta su app en este servidor, en el puerto {port}",
+      "keepsData": "Guarda sus datos en",
+      "homepage": "Web",
+      "thirdPartyNote": "ProxMenux no revisa el repositorio {name}. Instalar desde él es responsabilidad tuya.",
+      "otherSource": "Ya hay instalado un plugin con este identificador de otro origen.",
+      "standalone": "App independiente",
+      "standaloneHint": "Conserva su propia dirección ({address}) y su propio inicio de sesión.",
+      "showTab": "Mostrarla también en una pestaña",
+      "showTabHint": "En la página {page} del Monitor, con su propio inicio de sesión.",
+      "updateNote": "Hay una versión nueva del plugin: {from} → {to}.",
+      "confirmInstall": "Este plugin pide acceso total al host. Escribe {id} para confirmar.",
+      "confirmUpdate": "La versión nueva pide permisos nuevos o un puerto distinto. Escribe {id} para confirmar.",
+      "install": "Instalar",
+      "update": "Actualizar el plugin a {version}",
+      "retry": "Ejecutar otra vez",
+      "enabled": "Activado",
+      "disabled": "Desactivado",
+      "orphan": "Sin origen",
+      "orphanNote": "Su repositorio se eliminó o se copió a mano: sigue funcionando, sin actualizaciones.",
+      "invalidNote": "Su manifiesto no es válido: {problems}",
+      "filterAll": "Todos",
+      "pluginVersion": "Versión del plugin",
+      "address": "Dirección:",
+      "uninstall": "Desinstalar",
+      "uninstallTitle": "¿Desinstalar {name}?",
+      "uninstallRemoves": "Elimina el plugin, su pestaña y su entrada de este servidor.",
+      "uninstallRuns": "Ejecuta el desinstalador de su app en el terminal.",
+      "uninstallKeeps": "Conserva los datos de la app en",
+      "terminalUninstall": "Desinstalar {name}",
+      "installsPackages": "Instala los paquetes",
+      "hardware": "Hardware",
+      "service": "Servicio",
+      "serviceHint": "Funciona como un servicio en este servidor, sin interfaz web propia."
+    },
+    "repositories": {
+      "title": "Repositorios de plugins",
+      "description": "De dónde vienen los plugins del Catálogo: los oficiales, que llegan con ProxMenux, y los repositorios git que añadas.",
+      "refresh": "Buscar actualizaciones",
+      "empty": "No hay repositorios añadidos.",
+      "official": "Oficial",
+      "unreviewed": "Sin revisar",
+      "count": "Plugins: {count}",
+      "officialNote": "Llegan con cada actualización de ProxMenux",
+      "checked": "comprobado {date}",
+      "invalid": "{id} no se muestra",
+      "remove": "Eliminar",
+      "removeNote": "Sus plugins instalados siguen funcionando, sin actualizaciones.",
+      "warning": "ProxMenux no revisa los repositorios que añades. Instalar plugins desde ellos es responsabilidad tuya.",
+      "address": "Dirección del repositorio",
+      "add": "Añadir",
+      "loadFailed": "No se pudo cargar la lista de repositorios.",
+      "failed": "La acción falló.",
+      "summary": "{count} añadidos",
+      "onlyOfficial": "Solo los plugins oficiales",
+      "manage": "Gestionar"
+    },
+    "blocks": {
+      "yes": "Sí",
+      "no": "No",
+      "from": "Del plugin {name}",
+      "waiting": "Esperando su primera lectura…",
+      "updated": "Actualizado {date}",
+      "status": {
+        "ok": "Correcto",
+        "warning": "Aviso",
+        "critical": "Crítico",
+        "error": "Error",
+        "off": "Apagado"
+      }
     }
   }
 }

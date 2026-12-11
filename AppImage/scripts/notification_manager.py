@@ -68,7 +68,10 @@ ALLOWED_AI_LANGUAGES = (
     'en', 'sk', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'sv', 'no',
     'ja', 'zh', 'ko', 'pl', 'nl', 'tr', 'ar',
 )
-_AI_BYPASS_EVENTS = frozenset({'backup_complete', 'backup_fail'})
+# A burst summary lists every event it groups: a rewrite dropped lines from it.
+_AI_BYPASS_EVENTS = frozenset({'backup_complete', 'backup_fail', 'burst_auth_fail', 'burst_ip_block',
+                               'burst_disk_io', 'burst_cluster', 'burst_service_fail', 'burst_system',
+                               'burst_generic'})
 _AI_NO_SUGGESTION_EVENTS = frozenset({
     'update_available', 'update_summary', 'pve_update',
     'proxmenux_update', 'post_install_update', 'apt_listchanges',
@@ -117,6 +120,17 @@ SENSITIVE_KEYS = {
 # loaded the page (got placeholders), saved an unrelated field, and we wrote
 # the placeholder over the real key. See audit Tier 2 #17c.
 SENSITIVE_PLACEHOLDER = '************'
+
+# The address each saved AI key is bound to, with its default: Ollama and a
+# custom OpenAI endpoint are the providers whose server the user chooses.
+AI_KEY_ADDRESSES = (
+    ('ai_ollama_url', 'http://localhost:11434', 'ai_api_key_ollama'),
+    ('ai_openai_base_url', '', 'ai_api_key_openai'),
+)
+
+
+class KeyAddressChanged(ValueError):
+    """A saved key would go to an address it was not saved with."""
 
 
 def _mask_if_set(value):
@@ -653,6 +667,11 @@ class BurstAggregator:
                 self._dropped[bucket_key] = self._dropped.get(bucket_key, 0) + 1
                 return None
 
+            # The same event again (same subject, same kind) is not one more:
+            # the first one was already delivered.
+            if any(seen.fingerprint == event.fingerprint for seen in self._buckets[bucket_key]):
+                return None
+
             self._buckets[bucket_key].append(event)
             
             # First event in bucket: pass through immediately so user gets fast alert
@@ -681,8 +700,11 @@ class BurstAggregator:
                 rule = AGGREGATION_RULES.get(rule_type, {})
                 min_count = rule.get('min_count', 2)
                 
-                if len(events) < min_count:
-                    continue  # Not enough events for a summary
+                # One more event, or fewer than make a burst of this kind, is
+                # sent as itself: its own message says more than a summary.
+                if len(events) == 2 or len(events) < min_count:
+                    summaries.extend(events[1:])
+                    continue
                 
                 summary = self._create_summary(events, rule)
                 if summary:
@@ -779,7 +801,9 @@ class BurstAggregator:
 
         # Service failures: show service name
         if etype in ('service_fail', 'service_fail_batch'):
-            return d.get('service_name', d.get('display_name', etype))
+            name = d.get('service_name', d.get('display_name', etype))
+            output = str(d.get('output') or '').strip()
+            return f"{name}: {output}"[:160] if output else name
 
         # OCI operations: the application and its container
         app_name = str(d.get('app_name') or '').strip()
@@ -1061,6 +1085,17 @@ class NotificationManager:
             'ai_allow_suggestions': self._config.get('ai_allow_suggestions', 'false'),
         }
     
+    def _telegram_category_topics(self) -> Dict[str, str]:
+        """Return configured per-category Telegram topic IDs ({group: topic_id})."""
+        topics: Dict[str, str] = {}
+        for group_key in EVENT_GROUPS:
+            if group_key == 'other':
+                continue
+            val = str(self._config.get(f'telegram.topic_id.{group_key}', '') or '').strip()
+            if val:
+                topics[group_key] = val
+        return topics
+
     def _rebuild_channels(self):
         """Rebuild channel instances from current config.
 
@@ -1078,10 +1113,14 @@ class NotificationManager:
                 continue
 
             # Gather config keys for this channel
-            ch_config = {}
+            ch_config: Dict[str, Any] = {}
             for config_key in CHANNEL_TYPES[ch_type]['config_keys']:
                 full_key = f'{ch_type}.{config_key}'
                 ch_config[config_key] = self._config.get(full_key, '')
+            ch_config['rich_format'] = self._config.get(f'{ch_type}.rich_format', 'true')
+            ch_config['rich_cards'] = self._config.get(f'{ch_type}.rich_cards', 'false')
+            if ch_type == 'telegram':
+                ch_config['category_topics'] = self._telegram_category_topics()
 
             channel = create_channel(ch_type, ch_config)
             if channel:
@@ -1555,6 +1594,8 @@ class NotificationManager:
                 # Rich format (emojis) is a user preference per channel
                 rich_key = f'{ch_name}.rich_format'
                 use_rich_format = self._config.get(rich_key, 'false') == 'true'
+                rich_cards_key = f'{ch_name}.rich_cards'
+                use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
                 
                 # ── Per-channel AI enhancement ──
                 # Apply AI with channel-specific detail level and emoji setting
@@ -1624,7 +1665,11 @@ class NotificationManager:
                         event_type, ch_title, ch_body, data
                     )
                 
-                result = channel.send(ch_title, ch_body, severity, data)
+                ch_data = dict(data) if data else {}
+                ch_data['_topic_group'] = event_group
+                ch_data['_use_rich_format'] = use_rich_format
+                ch_data['_use_rich_cards'] = use_rich_cards
+                result = channel.send(ch_title, ch_body, severity, ch_data)
                 self._record_history(
                     event_type, ch_name, ch_title, ch_body, severity,
                     result.get('success', False),
@@ -1914,11 +1959,16 @@ class NotificationManager:
 
         summary_body = self._compose_digest_body(rows, use_icons=rich_format)
 
+        rich_cards_key = f'{ch_name}.rich_cards'
+        use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+
         result: dict = {'success': False, 'error': ''}
         try:
             result = channel.send(summary_title, summary_body, severity='INFO',
-                                  data={'_digest': True, '_count': len(rows),
-                                        '_notification_language': language}) or result
+                                  data={'_digest': True, '_count': len(rows), '_rows': rows,
+                                        '_notification_language': language,
+                                        '_use_rich_format': rich_format,
+                                        '_use_rich_cards': use_rich_cards}) or result
         except Exception as e:
             print(f"[NotificationManager] digest send failed for "
                   f"{ch_name}: {e}")
@@ -2165,14 +2215,19 @@ class NotificationManager:
                             for row in rows)
         summary_body = self._compose_digest_body(rows, use_icons=use_icons, quiet_release=quiet_details)
 
+        rich_cards_key = f'{ch_name}.rich_cards'
+        use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+
         result: dict = {'success': False, 'error': ''}
         try:
             result = channel.send(
                 summary_title, summary_body, severity='INFO',
-                data={'_quiet_hours_summary': True, '_count': len(rows),
+                data={'_quiet_hours_summary': True, '_count': len(rows), '_rows': rows,
                       '_restore_summary': any(row[1] == 'system_restore_completed' for row in rows),
                       '_backup_summary': any(row[1] in ('backup_complete', 'backup_fail') for row in rows),
-                      '_notification_language': language},
+                      '_notification_language': language,
+                      '_use_rich_format': use_icons,
+                      '_use_rich_cards': use_rich_cards},
             ) or result
         except Exception as e:
             print(f"[NotificationManager] quiet send failed for "
@@ -2691,6 +2746,7 @@ class NotificationManager:
                 runtime_data['_backup_analysis'] = rendered['backup_analysis']
 
         data = runtime_data
+        _, event_group = self._filter_event(event_type, data)
         
         # AI config for enhancement
         ai_config = self._build_ai_config()
@@ -2734,7 +2790,13 @@ class NotificationManager:
                     ch_title = ai_result.get('title', title)
                     ch_message = ai_result.get('body', message)
                 
-                result = channel.send(ch_title, ch_message, severity, data)
+                rich_cards_key = f'{ch_name}.rich_cards'
+                use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+                ch_data = dict(data) if data else {}
+                ch_data['_topic_group'] = event_group
+                ch_data['_use_rich_format'] = use_rich_format
+                ch_data['_use_rich_cards'] = use_rich_cards
+                result = channel.send(ch_title, ch_message, severity, ch_data)
                 results[ch_name] = result
                 
                 self._record_history(
@@ -2808,9 +2870,13 @@ class NotificationManager:
             targets = {channel_name: self._channels[channel_name]}
         else:
             # Try to create channel from config even if not enabled
-            ch_config = {}
+            ch_config: Dict[str, Any] = {}
             for config_key in CHANNEL_TYPES.get(channel_name, {}).get('config_keys', []):
                 ch_config[config_key] = self._config.get(f'{channel_name}.{config_key}', '')
+            ch_config['rich_format'] = self._config.get(f'{channel_name}.rich_format', 'true')
+            ch_config['rich_cards'] = self._config.get(f'{channel_name}.rich_cards', 'false')
+            if channel_name == 'telegram':
+                ch_config['category_topics'] = self._telegram_category_topics()
             
             channel = create_channel(channel_name, ch_config)
             if channel:
@@ -2861,11 +2927,16 @@ class NotificationManager:
                 enhanced_title = ai_result.get('title', base_title)
                 enhanced_message = ai_result.get('body', base_message)
                 
+                rich_cards_key = f'{ch_name}.rich_cards'
+                use_rich_cards = self._config.get(rich_cards_key, 'false') == 'true'
+                
                 # Send message
                 send_result = channel.send(
                     enhanced_title, enhanced_message, 'INFO',
                     data={'_notification_language': self._notification_language(),
-                          '_event_type': 'test', '_group': 'other'},
+                          '_event_type': 'test', '_group': 'other',
+                          '_use_rich_format': use_rich_format,
+                          '_use_rich_cards': use_rich_cards},
                 )
                 success = send_result.get('success', False)
                 error = send_result.get('error', '')
@@ -3103,6 +3174,7 @@ class NotificationManager:
             ch_cfg: Dict[str, Any] = {
                 'enabled': self._config.get(f'{ch_type}.enabled', 'false') == 'true',
                 'rich_format': self._config.get(f'{ch_type}.rich_format', 'false') == 'true',
+                'rich_cards': self._config.get(f'{ch_type}.rich_cards', 'false') == 'true',
                 # Quiet Hours + Daily Digest live in the same per-channel
                 # namespace but weren't being projected back to the UI —
                 # the toggles round-tripped through POST but the GET only
@@ -3134,7 +3206,7 @@ class NotificationManager:
         # Defaults: categories default to true, events default to template default_enabled.
         channel_overrides = {}
         for ch_type in CHANNEL_TYPES:
-            ch_overrides = {'categories': {}, 'events': {}}
+            ch_overrides: Dict[str, Any] = {'categories': {}, 'events': {}}
             for group_key in EVENT_GROUPS:
                 saved = self._config.get(f'{ch_type}.events.{group_key}')
                 ch_overrides['categories'][group_key] = (saved or 'true') == 'true'
@@ -3142,6 +3214,12 @@ class NotificationManager:
                 default = 'true' if tmpl.get('default_enabled', True) else 'false'
                 saved = self._config.get(f'{ch_type}.event.{event_type_key}')
                 ch_overrides['events'][event_type_key] = (saved or default) == 'true'
+            if ch_type == 'telegram':
+                ch_overrides['topics'] = {
+                    group_key: self._config.get(f'telegram.topic_id.{group_key}', '')
+                    for group_key in EVENT_GROUPS
+                    if group_key != 'other'
+                }
             channel_overrides[ch_type] = ch_overrides
         
         # Build AI detail levels per channel
@@ -3246,8 +3324,21 @@ class NotificationManager:
     
     def save_settings(self, settings: Dict[str, str]) -> Dict[str, Any]:
         """Save multiple notification settings at once."""
+        previous_config = dict(self._config)
+        conn = None
         try:
-            previous_config = dict(self._config)
+            # A saved AI key goes only to the address it was saved with: a new
+            # address needs the key written again, or the masked key would
+            # take the saved one to a server of the caller's choosing.
+            short = {(key[len(SETTINGS_PREFIX):] if key.startswith(SETTINGS_PREFIX) else key): value
+                     for key, value in settings.items()}
+            for address, default, key_name in AI_KEY_ADDRESSES:
+                if address not in short or not self._config.get(key_name):
+                    continue
+                before = str(self._config.get(address) or default).strip().rstrip('/')
+                after = str(short[address] or default).strip().rstrip('/')
+                if before != after and str(short.get(key_name, SENSITIVE_PLACEHOLDER)) == SENSITIVE_PLACEHOLDER:
+                    raise KeyAddressChanged('Enter the API key again to use it with the new address')
             conn = sqlite3.connect(str(DB_PATH), timeout=10)
             conn.execute('PRAGMA journal_mode=WAL')
             conn.execute('PRAGMA busy_timeout=5000')
@@ -3312,6 +3403,18 @@ class NotificationManager:
                         raise ValueError(
                             f"Invalid notification_language: must be one of {RUNTIME_NOTIFICATION_LANGUAGES}"
                         )
+
+                # Validate Telegram topic IDs (default and per-category):
+                # empty string clears the topic; otherwise require a positive integer.
+                if short_key == 'telegram.topic_id' or short_key.startswith('telegram.topic_id.'):
+                    if short_key.startswith('telegram.topic_id.'):
+                        topic_group = short_key[len('telegram.topic_id.'):]
+                        if topic_group not in EVENT_GROUPS or topic_group == 'other':
+                            raise ValueError(f"Invalid Telegram topic category: {topic_group}")
+                    raw_topic = str(value).strip() if value is not None else ''
+                    if raw_topic and (not raw_topic.isdigit() or int(raw_topic) <= 0):
+                        raise ValueError("Invalid Telegram topic ID: must be a positive integer")
+                    value = raw_topic
 
                 # Encrypt sensitive values before storing. Skip if the value is
                 # already in either encrypted form — `encrypt_sensitive_value`
@@ -3414,7 +3517,17 @@ class NotificationManager:
                 result['pve_webhook'] = pve_webhook_result
             return result
         except Exception as e:
-            return {'success': False, 'error': str(e)}
+            self._config = previous_config
+            if conn is not None:
+                try:
+                    conn.rollback()
+                    conn.close()
+                except Exception:
+                    pass
+            result = {'success': False, 'error': str(e)}
+            if isinstance(e, KeyAddressChanged):
+                result['key_address_changed'] = True
+            return result
 
 
     def verify_and_update_ai_model(self) -> Dict[str, Any]:

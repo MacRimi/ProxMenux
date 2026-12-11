@@ -3,10 +3,11 @@
 # ProxMenux - Run an item of the Monitor's Catalog tab
 # ==========================================================
 # Called by the Monitor's terminal with:
-#   KIND      oci (an OCI manager application), cs (a Community Scripts script)
-#             or pmx (an option of the ProxMenux menu)
-#   ITEM      the application id or the script slug
+#   KIND      oci (an OCI manager application), cs (a Community Scripts script),
+#             pmx (an option of the ProxMenux menu) or plugin (a Monitor plugin)
+#   ITEM      the application id, the script slug or the plugin id
 #   ADVANCED  1 for the advanced installation of an OCI application
+#   ACTION    install, update or uninstall, for a plugin
 # Each one runs the same flow as the menu.
 # ==========================================================
 
@@ -54,6 +55,45 @@ case "${KIND:-}" in
         # A ProxMenux option is opened by the menu search, which only opens
         # options of its own list and names the script it starts.
         run python3 "$LOCAL_SCRIPTS/menus/search_menu.py" --run "$ITEM"
+        ;;
+    plugin)
+        # The command of the plugin manifest that installs, updates or
+        # removes its app, run from the plugin folder with the mode the
+        # Monitor recorded and, for a plugin that reads the Monitor API, the
+        # address of the Monitor and the token it was given.
+        PLUGIN_DIR="$BASE_DIR/plugins/$ITEM"
+        if [[ ! ${ACTION:-} =~ ^(install|update|uninstall)$ || ! -f "$PLUGIN_DIR/plugin.json" ]]; then
+            msg_error "$(translate "Invalid application")"
+            exit 1
+        fi
+        mapfile -d '' -t command < <(python3 -I - "$PLUGIN_DIR" "$ACTION" <<'PY'
+import json, os, sys
+folder, action = os.path.realpath(sys.argv[1]), sys.argv[2]
+with open(os.path.join(folder, "plugin.json")) as handle:
+    command = (json.load(handle).get("app") or {}).get(action)
+if not isinstance(command, list) or not command or not all(isinstance(p, str) and p for p in command):
+    sys.exit(1)
+program = os.path.realpath(os.path.join(folder, command[0]))
+if os.path.commonpath([program, folder]) != folder or not os.path.isfile(program):
+    sys.exit(1)
+try:
+    with open(os.path.join(os.path.dirname(folder), "state.json")) as handle:
+        entry = json.load(handle).get(os.path.basename(folder)) or {}
+except (OSError, ValueError):
+    entry = {}
+context = [entry.get(key) or "" for key in ("mode", "monitor_url", "monitor_token")]
+runner = {".sh": ["bash"], ".py": ["python3"]}.get(os.path.splitext(program)[1], [])
+sys.stdout.write("\0".join(context + runner + [program] + command[1:]) + "\0")
+PY
+)
+        if (( ${#command[@]} < 4 )); then
+            msg_error "$(translate "Invalid application")"
+            exit 1
+        fi
+        cd "$PLUGIN_DIR" || exit 1
+        PROXMENUX_PLUGIN_ID="$ITEM" PROXMENUX_MODE="${command[0]}" PROXMENUX_MONITOR_URL="${command[1]}" \
+            PROXMENUX_MONITOR_TOKEN="${command[2]}" "${command[@]:3}"
+        exit $?
         ;;
     *)
         msg_error "$(translate "Invalid application")"

@@ -26,6 +26,8 @@ import {
   Mail,
   Menu,
   Terminal,
+  EyeOff,
+  X,
 } from "lucide-react"
 import { useState, useEffect, useMemo } from "react"
 import { API_PORT, fetchApi, getApiUrl, getAuthToken } from "@/lib/api-config"
@@ -88,6 +90,11 @@ interface CombinedLogEntry {
   sortTimestamp: number
 }
 
+const EXCLUSIONS_KEY = "proxmenux-log-exclusions"
+// The limits the server applies (log_exclusions.py).
+const MAX_EXCLUSIONS = 20
+const MAX_EXCLUSION_LENGTH = 200
+
 export function SystemLogs() {
   const { language, t } = useI18n()
   const [logs, setLogs] = useState<SystemLog[]>([])
@@ -98,6 +105,11 @@ export function SystemLogs() {
   const [error, setError] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState("")
+  // Texts whose entries are hidden (#781). The server leaves them out, so a
+  // flood of one message does not fill the entries loaded. Kept in this browser.
+  const [exclusions, setExclusions] = useState<string[]>([])
+  const [exclusionDraft, setExclusionDraft] = useState("")
+  const [modalExclusion, setModalExclusion] = useState("")
   const [levelFilter, setLevelFilter] = useState("all")
   const [serviceFilter, setServiceFilter] = useState("all")
   const [activeTab, setActiveTab] = useState("logs")
@@ -127,6 +139,32 @@ export function SystemLogs() {
   // /api/logs/counts which runs three lightweight `wc -l` queries.
   const [logsCounts, setLogsCounts] = useState<{ total: number; errors: number; warnings: number; info: number } | null>(null)
 
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(EXCLUSIONS_KEY) || "[]")
+      if (Array.isArray(saved)) setExclusions(saved.filter((text) => typeof text === "string" && text.trim()))
+    } catch {
+      // A damaged value is ignored.
+    }
+  }, [])
+
+  const saveExclusions = (next: string[]) => {
+    setExclusions(next)
+    try {
+      window.localStorage.setItem(EXCLUSIONS_KEY, JSON.stringify(next))
+    } catch {
+      // Without storage the exclusions last until the page is closed.
+    }
+  }
+
+  const addExclusion = (value: string) => {
+    const text = value.trim().slice(0, MAX_EXCLUSION_LENGTH)
+    if (!text || exclusions.some((item) => item.toLowerCase() === text.toLowerCase())) return
+    saveExclusions([...exclusions, text].slice(0, MAX_EXCLUSIONS))
+  }
+
+  const exclusionQuery = exclusions.map((text) => `&exclude=${encodeURIComponent(text)}`).join("")
+
   // Single unified useEffect for all data loading
   // Fires on mount, when filters change, or when refresh is triggered
   useEffect(() => {
@@ -138,11 +176,11 @@ export function SystemLogs() {
         const daysAgo = dateFilter === "custom" ? Number.parseInt(customDays) : Number.parseInt(dateFilter)
         const clampedDays = Math.max(1, Math.min(daysAgo || 1, 90))
         const [logsRes, backupsRes, eventsRes, notificationsRes, countsRes] = await Promise.all([
-          fetchSystemLogs(dateFilter, customDays),
+          fetchSystemLogs(dateFilter, customDays, exclusionQuery),
           fetchApi<{ backups?: Backup[] }>("/api/backups"),
           fetchApi<{ events?: Event[] }>("/api/events?limit=50"),
           fetchApi<{ notifications?: Notification[] }>("/api/notifications"),
-          fetchApi<{ total: number; errors: number; warnings: number; info: number }>(`/api/logs/counts?since_days=${clampedDays}`),
+          fetchApi<{ total: number; errors: number; warnings: number; info: number }>(`/api/logs/counts?since_days=${clampedDays}${exclusionQuery}`),
         ])
         if (cancelled) return
         setLogs(logsRes)
@@ -159,22 +197,22 @@ export function SystemLogs() {
     }
     loadData()
     return () => { cancelled = true }
-  }, [dateFilter, customDays, refreshCounter])
+  }, [dateFilter, customDays, refreshCounter, exclusionQuery])
 
   // Reset pagination when filters change
   useEffect(() => {
     setDisplayedLogsCount(100)
-  }, [searchTerm, levelFilter, serviceFilter, dateFilter, customDays])
+  }, [searchTerm, levelFilter, serviceFilter, dateFilter, customDays, exclusionQuery])
 
   const refreshData = () => {
     setRefreshCounter((prev) => prev + 1)
   }
 
-  const fetchSystemLogs = async (filterDays: string, filterCustom: string): Promise<SystemLog[]> => {
+  const fetchSystemLogs = async (filterDays: string, filterCustom: string, excluded: string): Promise<SystemLog[]> => {
     try {
       const daysAgo = filterDays === "custom" ? Number.parseInt(filterCustom) : Number.parseInt(filterDays)
       const clampedDays = Math.max(1, Math.min(daysAgo || 1, 90))
-      const apiUrl = `/api/logs?since_days=${clampedDays}`
+      const apiUrl = `/api/logs?since_days=${clampedDays}${excluded}`
 
       const data = await fetchApi<{ logs?: SystemLog[] } | SystemLog[]>(apiUrl)
       return Array.isArray(data) ? data : data.logs || []
@@ -214,6 +252,7 @@ export function SystemLogs() {
         `- ${t("systemLogs.fields.level")}: ${levelFilter === "all" ? t("systemLogs.filters.allLevels") : levelLabel(levelFilter)}`,
         `- ${t("systemLogs.fields.service")}: ${serviceFilter === "all" ? t("systemLogs.filters.allServices") : serviceFilter}`,
         `- ${t("systemLogs.fields.search")}: ${searchTerm || t("systemLogs.fields.none")}`,
+        `- ${t("systemLogs.filters.hiddenTexts")}: ${exclusions.length ? exclusions.join(" · ") : t("systemLogs.fields.none")}`,
         ``,
         `${"=".repeat(80)}`,
         ``,
@@ -366,10 +405,13 @@ export function SystemLogs() {
           safeToLowerCase(log.unit).includes(searchTermLower)
         const matchesLevel = levelFilter === "all" || log.level === levelFilter
         const matchesService = serviceFilter === "all" || log.service === serviceFilter
+        // Events are not read from the journal: they are hidden here.
+        const message = safeToLowerCase(log.message)
+        const excluded = exclusions.some((text) => message.includes(text.toLowerCase()))
 
-        return matchesSearch && matchesLevel && matchesService
+        return matchesSearch && matchesLevel && matchesService && !excluded
       }),
-    [combinedLogs, searchTerm, levelFilter, serviceFilter],
+    [combinedLogs, searchTerm, levelFilter, serviceFilter, exclusions],
   )
 
   const displayedLogs = filteredCombinedLogs.slice(0, displayedLogsCount)
@@ -650,12 +692,12 @@ export function SystemLogs() {
       {/* Main Content with Tabs */}
       <Card className="bg-card border-border w-full max-w-full overflow-hidden">
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-foreground flex items-center">
-              <Activity className="h-5 w-5 mr-2" />
+              <Activity className="h-5 w-5 mr-2 shrink-0" />
               {t("systemLogs.title")}
             </CardTitle>
-            <Button variant="outline" size="sm" onClick={refreshData} disabled={loading}>
+            <Button variant="outline" size="sm" onClick={refreshData} disabled={loading} className="self-start sm:self-auto">
               <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
               {t("actions.refresh")}
             </Button>
@@ -826,7 +868,45 @@ export function SystemLogs() {
                 </Button>
               </div>
 
-              <ScrollArea className="h-[600px] w-full rounded-md border border-border overflow-hidden [&>div]:!max-w-full [&>div>div]:!max-w-full">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 max-w-full">
+                <form
+                  className="relative flex-1 min-w-0 sm:max-w-md"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    addExclusion(exclusionDraft)
+                    setExclusionDraft("")
+                  }}
+                >
+                  <EyeOff className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder={t("systemLogs.filters.excludePlaceholder")}
+                    value={exclusionDraft}
+                    maxLength={MAX_EXCLUSION_LENGTH}
+                    disabled={exclusions.length >= MAX_EXCLUSIONS}
+                    onChange={(e) => setExclusionDraft(e.target.value)}
+                    className="pl-10 bg-background border-border"
+                  />
+                </form>
+                {exclusions.length > 0 && (
+                  <div className="flex flex-wrap gap-2 min-w-0">
+                    {exclusions.map((text) => (
+                      <Badge key={text} variant="outline" className="gap-1 max-w-full bg-muted/40 border-border">
+                        <span className="truncate max-w-[16rem]" title={text}>{text}</span>
+                        <button
+                          type="button"
+                          aria-label={t("systemLogs.filters.excludeRemove", { text })}
+                          className="rounded-sm opacity-70 hover:opacity-100"
+                          onClick={() => saveExclusions(exclusions.filter((item) => item !== text))}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <ScrollArea className="h-[600px] w-full rounded-md border border-border overflow-hidden [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4 w-full min-w-0">
                   {displayedLogs.map((log, index) => {
                     // Generate a more stable unique key
@@ -845,6 +925,8 @@ export function SystemLogs() {
                             setIsEventModalOpen(true)
                           } else {
                             setSelectedLog(log as SystemLog)
+                            // The first line of the message, ready to trim to what repeats.
+                            setModalExclusion(String(log.message || "").split("\n")[0].trim().slice(0, MAX_EXCLUSION_LENGTH))
                             setIsLogModalOpen(true)
                           }
                         }}
@@ -872,7 +954,7 @@ export function SystemLogs() {
                           <div className="text-sm text-foreground mb-1 line-clamp-2 break-words overflow-hidden">
                             {log.message}
                           </div>
-                          <div className="text-xs text-muted-foreground truncate overflow-hidden">
+                          <div className="text-xs text-muted-foreground break-words overflow-hidden sm:truncate">
                             {log.source}
                             {log.unit && log.unit !== log.service && ` • ${t("systemLogs.fields.unit")}: ${log.unit}`}
                             {log.pid && ` • PID: ${log.pid}`}
@@ -940,7 +1022,7 @@ export function SystemLogs() {
                 </Card>
               </div>
 
-              <ScrollArea className="h-[500px] w-full rounded-md border border-border">
+              <ScrollArea className="h-[500px] w-full rounded-md border border-border [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4">
                   {backups.map((backup, index) => {
                     const uniqueKey = `backup-${backup.volid.replace(/[/:]/g, "-")}-${backup.timestamp || index}`
@@ -997,7 +1079,7 @@ export function SystemLogs() {
 
             {/* Notifications Tab */}
             <TabsContent value="notifications" className="space-y-4">
-              <ScrollArea className="h-[600px] w-full rounded-md border border-border">
+              <ScrollArea className="h-[600px] w-full rounded-md border border-border [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4">
                   {notifications.map((notification, index) => {
                     const timestampMs = new Date(notification.timestamp).getTime()
@@ -1114,6 +1196,34 @@ export function SystemLogs() {
                   </pre>
                 </div>
               </div>
+              <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  addExclusion(modalExclusion)
+                  setIsLogModalOpen(false)
+                }}
+              >
+                <div className="text-sm font-medium text-muted-foreground">{t("systemLogs.modals.hideTitle")}</div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    value={modalExclusion}
+                    maxLength={MAX_EXCLUSION_LENGTH}
+                    onChange={(e) => setModalExclusion(e.target.value)}
+                    className="flex-1 bg-background border-border font-mono text-sm"
+                  />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="border-border bg-transparent"
+                    disabled={!modalExclusion.trim() || exclusions.length >= MAX_EXCLUSIONS}
+                  >
+                    <EyeOff className="h-4 w-4 mr-2" />
+                    {t("systemLogs.modals.hideButton")}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">{t("systemLogs.modals.hideHint")}</p>
+              </form>
             </div>
           )}
         </DialogContent>

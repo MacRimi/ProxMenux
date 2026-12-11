@@ -146,6 +146,21 @@
     "heading": "Súvisiace",
     "items": [
       {
+        "href": "/docs/create-vm/lxc",
+        "label": "Vytvoriť LXC zo šablóny",
+        "tail": " — vytvorí neprivilegovaný kontajner LXC z oficiálnej šablóny Proxmoxu."
+      },
+      {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM z cloudového obrazu",
+        "tail": " — virtuálne stroje a šablóny z oficiálneho cloudového obrazu distribúcie Linuxu, nastavené pomocou cloud-init."
+      },
+      {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM zo šablóny",
+        "tail": " — virtuálne stroje klonované zo šablóny Linux alebo Windows s jednotkou Cloud-Init a šablóny Windows pripravené s Cloudbase-Init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Správca diskov",
         "tail": " — pripojiť existujúce fyzické disky alebo importovať obrazy diskov do VM."

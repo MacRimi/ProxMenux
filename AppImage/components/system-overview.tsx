@@ -13,11 +13,13 @@ import { NodeMetricsCharts } from "./node-metrics-charts"
 import { NetworkTrafficChart } from "./network-traffic-chart"
 import { TemperatureDetailModal } from "./temperature-detail-modal"
 import { ProcessDetailModal } from "./process-detail-modal"
+import { AvailableUpdatesModal } from "./available-updates-modal"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
 import { formatBytes as formatByteSize, formatStorage } from "../lib/utils"
 import { getCountFormKey, useI18n, useT } from "../lib/i18n/provider"
+import { isOciGuest } from "../lib/guest-type"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 
 interface TempDataPoint {
@@ -48,6 +50,10 @@ interface SystemData {
   memory_cached?: number  // preview restyle
   zram?: { available: boolean; devices: ZramDevice[] }
   temperature: number
+  // The sensor the temperature comes from, and the module that would give
+  // the CPU's own sensor when it is not loaded (k10temp, coretemp).
+  temperature_sensor?: string | null
+  temperature_driver_hint?: string | null
   temperature_sparkline?: TempDataPoint[]
   uptime: string
   load_average: number[]
@@ -72,6 +78,7 @@ interface VMData {
   maxdisk: number
   uptime: number
   type?: string
+  update_check?: { is_oci_lxc?: boolean } | null
 }
 
 interface StorageData {
@@ -225,6 +232,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
   const [tempModalOpen, setTempModalOpen] = useState(false)
   const [cpuProcModalOpen, setCpuProcModalOpen] = useState(false)
   const [memProcModalOpen, setMemProcModalOpen] = useState(false)
+  const [updatesModalOpen, setUpdatesModalOpen] = useState(false)
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -347,7 +355,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
     total: vmData.length,
     running: vmData.filter((vm) => vm.status === "running").length,
     stopped: vmData.filter((vm) => vm.status === "stopped").length,
-    lxc: vmData.filter((vm) => vm.type === "lxc").length,
+    lxc: vmData.filter((vm) => vm.type === "lxc" && !isOciGuest(vm)).length,
+    oci: vmData.filter(isOciGuest).length,
     vms: vmData.filter((vm) => vm.type === "qemu" || !vm.type).length,
   }
 
@@ -615,7 +624,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                 <div className="flex items-end justify-between">
                   <div>
                     <span className="text-4xl font-bold leading-none text-foreground">{vmStats.running}</span>
-                    <span className="text-lg font-medium ml-1 text-muted-foreground">/ {vmStats.vms + vmStats.lxc}</span>
+                    <span className="text-lg font-medium ml-1 text-muted-foreground">/ {vmStats.vms + vmStats.lxc + vmStats.oci}</span>
                   </div>
                   <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
                     {t(getCountFormKey(language, "overview.runningCount", vmStats.running), { count: vmStats.running })}
@@ -626,6 +635,9 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                     {t("overview.vmsCount", { count: vmStats.vms })}
                   </Badge>
                   <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">{vmStats.lxc} LXC</Badge>
+                  {vmStats.oci > 0 && (
+                    <Badge variant="outline" className="bg-orange-500/10 text-orange-500 border-orange-500/20">{vmStats.oci} OCI</Badge>
+                  )}
                   {vmStats.stopped > 0 && (
                     <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
                       {t("overview.stoppedCount", { count: vmStats.stopped })}
@@ -653,7 +665,10 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <span className="text-xl lg:text-2xl font-bold text-foreground">
+              <span
+                className="text-xl lg:text-2xl font-bold text-foreground"
+                title={systemData.temperature_sensor ? t("overview.temperatureSensor", { sensor: systemData.temperature_sensor }) : undefined}
+              >
                 {systemData.temperature === 0 ? t("app.notAvailable") : `${Math.round(systemData.temperature * 10) / 10}°C`}
               </span>
               <Badge variant="outline" className={`${tempStatus.color}`}>
@@ -684,7 +699,16 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
               </div>
             ) : (
               <p className="text-xs text-muted-foreground mt-2">
-                {systemData.temperature === 0 ? t("overview.noSensorAvailable") : t("overview.collectingData")}
+                {systemData.temperature === 0
+                  ? systemData.temperature_driver_hint
+                    ? t("overview.loadCpuSensorModule", { module: systemData.temperature_driver_hint })
+                    : t("overview.noSensorAvailable")
+                  : t("overview.collectingData")}
+              </p>
+            )}
+            {systemData.temperature > 0 && systemData.temperature_driver_hint && systemData.temperature_sensor && (
+              <p className="text-xs text-amber-400 mt-1">
+                {t("overview.notTheCpuSensor", { sensor: systemData.temperature_sensor, module: systemData.temperature_driver_hint })}
               </p>
             )}
           </CardContent>
@@ -708,6 +732,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
         onOpenChange={setMemProcModalOpen}
         sort="mem"
       />
+
+      <AvailableUpdatesModal open={updatesModalOpen} onOpenChange={setUpdatesModalOpen} />
 
       <NodeMetricsCharts />
 
@@ -994,9 +1020,16 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
             {systemData.available_updates !== undefined && systemData.available_updates > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("overview.availableUpdates")}</span>
-                <Badge variant="outline" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">
-                  {systemData.available_updates} {t("overview.packages")}
-                </Badge>
+                <button
+                  type="button"
+                  onClick={() => setUpdatesModalOpen(true)}
+                  title={t("overview.updates.title")}
+                  className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
+                >
+                  <Badge variant="outline" className="cursor-pointer bg-yellow-500/10 text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/20">
+                    {systemData.available_updates} {t("overview.packages")}
+                  </Badge>
+                </button>
               </div>
             )}
           </CardContent>
