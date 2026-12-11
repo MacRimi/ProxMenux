@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "proxdnx",
+  "name": "ProxDnx",
+  "version": "1.0.0",
+  "description": "Publishes every app of your containers as https://<app>.local, with mDNS and a reverse proxy, from what ProxMenux Monitor knows about them.",
+  "author": "macedot",
+  "license": "AGPL-3.0",
+  "homepage": "https://github.com/macedot/ProxDnx",
+  "monitor_api": ">=1 <2",
+  "products": ["pve"],
+  "architectures": ["amd64", "arm64"],
+  "page": "apps",
+  "area": "apps",
+  "permissions": ["host:service", "root", "monitor:api:read"],
+  "packages": ["caddy", "avahi-daemon", "avahi-utils"],
+  "app": {
+    "runtime": "host",
+    "port": 9973,
+    "modes": ["standalone"],
+    "install": ["app/install.sh"],
+    "update": ["app/install.sh", "--update"],
+    "uninstall": ["app/install.sh", "--uninstall"],
+    "data": ["/root/.config/proxdnx", "/var/log/proxdnx"]
+  }
+}

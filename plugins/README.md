@@ -247,3 +247,4 @@ Every key given must match; within a key, any of its values is enough.
 - [`easyzfs`](easyzfs/): a web app on the host, with its tab in Storage. It runs the developer's own installer.
 - [`aoostar-lcd`](aoostar-lcd/): a service without a web interface, offered only when the AOOSTAR front LCD is connected, with a block that shows the state of the service, the panel and its cards. Its installer follows the steps of the project's README.
 - [`silux`](silux/): blocks only, in the Hardware page. Its collector runs as root in a read-only system and turns `silux --json` into four blocks.
+- [`proxdnx`](proxdnx/): a web app in a tab of the Apps page that reads the Monitor API with its own token. It installs the packages it needs only when they are missing, checks ports 80 and 443 first, and removes only what it installed.
