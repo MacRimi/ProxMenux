@@ -442,13 +442,15 @@ def refresh_template(candidate, ui):
     # and the one of its GPU profile.
     from .gpu import apply_profile_image
     from .image_choice import keep
-    keep(old, latest)
+    from .recommended import followed
+    current = followed(old)
+    keep(current, latest)
     apply_profile_image(latest, candidate['deployment'].get('hardware_profile'))
-    if latest == old:
+    if latest == current:
         return
     if not ui.confirm(translate('Apply options from the current catalog template? New required paths and settings may be requested. Review the resulting configuration before recreating the CT.'), True):
         return
-    if latest['id'] != old['id'] or latest['container_contract']['image']['repository'] != old['container_contract']['image']['repository']:
+    if latest['id'] != current['id'] or latest['container_contract']['image']['repository'] != current['container_contract']['image']['repository']:
         raise ValueError(translate('The current template changes the template identity or image repository; an explicit migration is required'))
     deployment = candidate['deployment']
     mounted = {m['container_path'] for m in deployment.get('mounts', [])}

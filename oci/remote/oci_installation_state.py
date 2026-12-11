@@ -215,6 +215,8 @@ def record_install(args):
 
 
 def resolve_candidate(reference, architecture, *, _known_metadata=None):
+    # Also for readers of a saved record that do not follow a moved image.
+    reference = moved_reference(reference)
     repo = reference.split('@', 1)[0]
     if ':' in repo.rsplit('/', 1)[-1]:
         repo = repo.rsplit(':', 1)[0]
@@ -275,6 +277,46 @@ def image_repository(reference):
     if ':' in repo.rsplit('/', 1)[-1]:
         repo = repo.rsplit(':', 1)[0]
     return repo
+
+
+# Images their publisher serves now from another repository: the same image,
+# with the same digests, under another name. The previous address no longer
+# answers anonymous requests, so saved recipes follow the image to the new one.
+MOVED_IMAGE_REPOSITORIES = {
+    'docker.stirlingpdf.com/stirlingtools/stirling-pdf': 'ghcr.io/stirling-tools/stirling-pdf',
+}
+
+
+def moved_reference(reference):
+    """The reference in the repository its image moved to, with its tag and digest."""
+    if not isinstance(reference, str):
+        return reference
+    old = image_repository(reference)
+    new = MOVED_IMAGE_REPOSITORIES.get(old)
+    return new + reference[len(old):] if new else reference
+
+
+def follow_moved_image(template):
+    """Point a saved recipe at the repository its image moved to."""
+    image = (template.get('container_contract') or {}).get('image')
+    if not isinstance(image, dict) or not isinstance(image.get('reference'), str):
+        return
+    old = image_repository(image['reference'])
+    new = MOVED_IMAGE_REPOSITORIES.get(old)
+    if not new:
+        return
+    image['reference'] = moved_reference(image['reference'])
+    if image.get('repository') == old:
+        image['repository'] = new
+    if image.get('registry') == old.split('/', 1)[0]:
+        image['registry'] = new.split('/', 1)[0]
+    for service in (template.get('compose_stack') or {}).get('services') or []:
+        for holder in (service, service.get('compose')) if isinstance(service, dict) else ():
+            if isinstance(holder, dict) and isinstance(holder.get('image'), str):
+                holder['image'] = moved_reference(holder['image'])
+    source = template.get('source')
+    if isinstance(source, dict) and source.get('image_repository_url') == 'https://' + old:
+        source['image_repository_url'] = 'https://' + new
 
 
 def postgres_major(image):

@@ -18,7 +18,7 @@ import oci_native_reads as native_reads
 import oci_instance_transaction as transaction
 import oci_work_backup as work_backup
 import oci_layer_cache as layer_cache
-from oci_installation_state import image_from_archive, postgres_major, same_image, same_major_reference, sha
+from oci_installation_state import image_from_archive, moved_reference, postgres_major, same_image, same_major_reference, sha
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, msg_progress
 
 # A registry login saved by ProxMenux lets skopeo read private images.
@@ -165,7 +165,8 @@ def verify_shown(verifier, path, error):
 def resolve_archive(desired, config, current=None, check=None, required_digest=None, local_archives=()):
     # Shared by individual and coordinated operations; no guest mutation here.
     # When the registry still serves the current digest nothing is downloaded.
-    reference = desired['template']['container_contract']['image']['reference']
+    # Stack members reach here with their saved record, not a candidate contract.
+    reference = moved_reference(desired['template']['container_contract']['image']['reference'])
     architecture = transaction.parse_config(config)['arch']
     msg_info(translate('Checking the image in the registry...'))
     transaction.log(f'image: {reference} ({architecture})')

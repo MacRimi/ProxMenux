@@ -29,8 +29,9 @@ from urllib.parse import unquote
 
 import oci_instances as instances
 import oci_native_reads as native_reads
-from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
-                                    transient_image_volumes, unmounted_image_volumes, without_guest_identity)
+from oci_installation_state import (container_curl, follow_moved_image, image_from_archive, parse_config,
+                                    private_directory, sha, transient_image_volumes, unmounted_image_volumes,
+                                    without_guest_identity)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -598,6 +599,7 @@ def current_recipe(template):
     if (template.get('id') == 'image-tailscale'
             and runtime.get('compose_entrypoint') == TAILSCALE_PREVIOUS_ENTRYPOINT):
         runtime['compose_entrypoint'] = TAILSCALE_ENTRYPOINT
+    follow_moved_image(template)
 
 
 def with_default_healthcheck(contract):
