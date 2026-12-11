@@ -7507,6 +7507,7 @@
   "Run a full security audit": "Esegui un controllo di sicurezza completo",
   "Run a job now": "Esegui un’attività adesso",
   "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and asks for the address Pocket ID will be opened at.": "Esegui un identity provider leggero che utilizza passkey per l'accesso e può fornire OpenID Connect ad altre applicazioni. ProxMenux crea una chiave di crittografia e chiede l'indirizzo a cui verrà aperto Pocket ID.",
+  "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and sets the application URL to this container address.": "Esegui un provider di identità leggero che utilizza passkey per l'accesso e può fornire OpenID Connect ad altre applicazioni. ProxMenux crea una chiave di crittografia e imposta l'URL dell'applicazione su questo indirizzo del contenitore.",
   "Run a macOS virtual machine with KVM acceleration inside a native OCI LXC.": "Esegue una macchina virtuale macOS con accelerazione KVM in un LXC OCI nativo.",
   "Run a self-hosted audio streaming server.": "Server self-hosted per lo streaming audio.",
   "Run a single ClickHouse server with a generated password, access management enabled and persistent database files.": "Esegui un singolo server ClickHouse con password generata, gestione degli accessi abilitata e file di database persistenti.",
