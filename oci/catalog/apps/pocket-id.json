@@ -54,10 +54,10 @@
     "service_name": "pocket-id",
     "container_name": "pocket-id",
     "image": {
-      "reference": "ghcr.io/pocket-id/pocket-id:latest",
+      "reference": "ghcr.io/pocket-id/pocket-id:v3-debian",
       "registry": "ghcr.io",
       "repository": "pocket-id/pocket-id",
-      "tag": "latest",
+      "tag": "v3-debian",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -68,8 +68,7 @@
         "required": true,
         "sensitive": false,
         "source": "upstream-documentation",
-        "container_address": "http://@CONTAINER_ADDRESS@:1411",
-        "prompt": "Address Pocket ID will be opened at; passkeys need HTTPS (for example https://id.example.com)"
+        "prompt": "Address Pocket ID will be opened at, with a domain name and not an IP address; passkeys need HTTPS (for example https://id.example.com)"
       },
       {
         "name": "ENCRYPTION_KEY",
@@ -94,6 +93,20 @@
         "managed_volume": {
           "backup": true,
           "default_size_gb": 2
+        }
+      },
+      {
+        "id": "volume-1",
+        "container_path": "/app/cache",
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 1
         }
       }
     ],
@@ -399,7 +412,24 @@
           "strategy": "token-hex",
           "bytes": 32
         }
-      }
+      },
+      "runtime": {
+        "user": "1000:1000"
+      },
+      "volume_preparations": [
+        {
+          "container_path": "/app/data",
+          "remove_lost_found": true,
+          "owner_strategy": "mapped-application-user",
+          "only_when_mount_type": "managed-volume"
+        },
+        {
+          "container_path": "/app/cache",
+          "remove_lost_found": true,
+          "owner_strategy": "mapped-application-user",
+          "only_when_mount_type": "managed-volume"
+        }
+      ]
     },
     "catalog": {
       "replaces_discovered_ids": []

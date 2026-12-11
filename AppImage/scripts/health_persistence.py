@@ -2807,6 +2807,14 @@ class HealthPersistence:
             return None, None
 
     @staticmethod
+    def _bridge_in_message(message):
+        try:
+            import disk_transport
+            return disk_transport.bridge_in_message(message)
+        except Exception:
+            return None
+
+    @staticmethod
     def _known_serial(serial: Optional[str]) -> str:
         serial = (serial or '').strip()
         return '' if serial.lower() in ('', 'unknown', 'n/a') else serial
@@ -2925,22 +2933,33 @@ class HealthPersistence:
             rows = cursor.fetchall()
             conn.close()
             
-            return [{
-                'id': r[0],
-                'error_type': r[1],
-                'error_signature': r[2],
-                'first_occurrence': r[3],
-                'last_occurrence': r[4],
-                'occurrence_count': r[5],
-                'raw_message': r[6] or '',
-                'severity': r[7],
-                'device_name': r[8],
-                'serial': r[9],
-                'model': r[10],
-                'transport': r[11],
-                'transport_name': r[12],
-                'previous_connection': bool(r[11] and now_transport and r[11] != now_transport),
-            } for r in rows]
+            observations = []
+            for r in rows:
+                transport_name, previous = r[12], bool(r[11] and now_transport and r[11] != now_transport)
+                if not r[11] and now_transport:
+                    # Recorded before the connection was kept: the bridge
+                    # smartd named in the message, if any, tells it.
+                    bridge = self._bridge_in_message(r[6])
+                    if bridge:
+                        transport_name = bridge[1]
+                        previous = not now_transport.startswith(f'usb:{bridge[0]}:')
+                observations.append({
+                    'id': r[0],
+                    'error_type': r[1],
+                    'error_signature': r[2],
+                    'first_occurrence': r[3],
+                    'last_occurrence': r[4],
+                    'occurrence_count': r[5],
+                    'raw_message': r[6] or '',
+                    'severity': r[7],
+                    'device_name': r[8],
+                    'serial': r[9],
+                    'model': r[10],
+                    'transport': r[11],
+                    'transport_name': transport_name,
+                    'previous_connection': previous,
+                })
+            return observations
         except Exception as e:
             print(f"[HealthPersistence] Error getting observations: {e}")
             return []
