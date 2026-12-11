@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from proxmenux_oci import recreation, stack_recreation
+from proxmenux_oci.catalog import Catalog
 from proxmenux_oci.ui import UserCancelled
 
 ENVIRONMENT = [
@@ -100,6 +101,29 @@ class Apply(unittest.TestCase):
 
 
 class Editor(unittest.TestCase):
+    def test_internxt_email_is_visible_in_both_editors_but_remains_sensitive(self):
+        contract = Catalog(ROOT).compose("internxt-webdav")["container_contract"]["environment"]
+        email = {"name": "INXT_USER", "value": "before@example.test", "sensitive": True}
+        password = {"name": "INXT_PASSWORD", "value": "private-value", "sensitive": True}
+        expected = [dict(email, value="after@example.test"), password]
+
+        deployment = {"environment": [email, password]}
+        ui = EditorUI(lambda text: text.replace(email["value"], expected[0]["value"]))
+        recreation.edit_environment(deployment, ui, contract)
+        self.assertIn("INXT_USER=before@example.test", ui.shown[0])
+        self.assertIn("INXT_PASSWORD=<unchanged>", ui.shown[0])
+        self.assertNotIn(password["value"], ui.shown[0])
+        self.assertEqual(deployment["environment"], expected)
+
+        deployment = {"environment": [email, password]}
+        ui = EditorUI(how="one")
+        with patch.object(ui, "confirm", create=True, side_effect=[True, False]), \
+                patch.object(ui, "ask", create=True, side_effect=["INXT_USER", "after@example.test"]), \
+                patch.object(ui, "password", create=True) as masked:
+            recreation.edit_environment(deployment, ui, contract)
+        masked.assert_not_called()
+        self.assertEqual(deployment["environment"], expected)
+
     def test_pasted_lines_are_added_and_a_mistake_reopens_the_text_as_left(self):
         deployment = {"environment": [dict(item) for item in ENVIRONMENT]}
         wrong = lambda text: text + "OIDC_ISSUER https://id\n"

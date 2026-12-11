@@ -862,7 +862,12 @@ def build_deployment(
             if default not in (None, "") or item["required"]:
                 environment.append({"name": name, "value": default or "", "sensitive": item["sensitive"]})
             continue
-        if not item["required"]:
+        required = item["required"]
+        if item.get("enable_prompt"):
+            if not ui.confirm(translate(item["enable_prompt"]), False):
+                continue
+            required = True
+        elif not required:
             # The image keeps its own default for every optional setting.
             if not advanced:
                 continue
@@ -889,10 +894,11 @@ def build_deployment(
                 value = ""
             else:
                 prompt = f"{label} ({translate('empty = generate')})" if generated else label
-                value = ui.password(prompt, required=item["required"] and not generated)
+                ask = ui.password if item.get("mask_input", True) else ui.ask
+                value = ask(prompt, required=required and not generated)
             if not value and generated:
                 value = generated_secret(name, generated)
-            if not value and item["required"]:
+            if not value and required:
                 raise InstallError(f"{name}: {translate('a value is required')}")
             minimum = installer_profile.get("minimum_secret_length", {}).get(name)
             if minimum and len(value) < int(minimum):
@@ -900,8 +906,8 @@ def build_deployment(
         elif not advanced and default not in (None, ""):
             value = default
         else:
-            value = ui.ask(label, default, required=item["required"])
-        if value or item["required"]:
+            value = ui.ask(label, default, required=required)
+        if value or required:
             environment.append({"name": name, "value": value, "sensitive": item["sensitive"]})
 
     devices, selected_hardware_profile, post_start_configurations, environment = configure_acceleration(

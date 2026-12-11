@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-109 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 46 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+110 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 47 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -35,6 +35,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Glances | [@Vaso73](https://github.com/Vaso73) | 2026-09-27 | — | — | [Report](https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868) |
 | HolyArrs | [@jcastro](https://github.com/jcastro) | 2026-11-11 | `112c3f03d8ce` | PVE 9.2 amd64/ZFS; default/advanced/PUID/PGID, managed/host media; owner login, Chrome setup/Explore/movie details and metadata; restart/Modify; 1.0.18 to 1.0.19/no-op; backup/restore/Manage and readiness rollback. Fresh install validates automatic DNS files. Downloads/playback/ARM not tested. | — |
 | Homarr | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `3ccdbdb8` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/homarr-labs/homarr:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/772) |
+| Internxt WebDAV | [@jcastro](https://github.com/jcastro) | 2026-12-11 | `b8fd9bdcdef3` | PVE 9.3.1 amd64/ZFS; real login and transfer, restart, Modify, update/rollback. With the upstream TLS helper and simulated login, the same certificate survived v1.6.12 to v1.6.13 and alternate-VMID backup/restore. ARM64 manifest only; live TOTP untested. | — |
 | Jellystat | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `e61c759ec706` | PVE 9.2.32 amd64/ZFS; default/advanced, private PostgreSQL, Chrome and login. Reboot, CPU/RAM Modify, host-bind app backup, native backup/restore of both CTs into OCI Manage and same-digest stack Update passed. Changed digest and rollback were not exercised. | — |
 | Joplin Server | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `e99c6fe49c78` | PVE 9.2.32 amd64/ZFS; default/advanced, Chrome admin login, API and profile edit, private PostgreSQL. Dependency-first restart and cold two-CT restore/Manage kept access and profile. CPU/RAM Modify and stock same-digest Update kept both native configs; Remove/PBS checked. | — |
 | Kutt | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `0ddd5ee76e21` | PVE 9.2.32 amd64/ZFS. Default/advanced, SQLite and host CSS, Chrome login via HTTPS; direct HTTP rejects Secure cookie. Link redirect, restart, CPU/RAM Modify, cold restore in Manage and image update 3.2.5 to 3.2.6 preserved login and data. | — |
