@@ -1,10 +1,11 @@
 "use client"
 
-import type { ReactNode } from "react"
-import { Check, Plus, Zap } from "lucide-react"
+import { useId, type ReactNode } from "react"
+import { Check, ChevronDown, Plus, Zap } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 
@@ -28,10 +29,18 @@ export type FirewallRuleDraft = {
   "icmp-type"?: string
 }
 
+type AddressReference = {
+  value: string
+  name: string
+  type: "alias" | "ipset"
+  scope: "guest" | "dc" | "sdn"
+}
+
 export type GuestRuleOptions = {
   macros: string[]
   protocols: { value: string; number: number; ports: boolean }[]
   icmp_types: Record<string, string[]>
+  address_references: AddressReference[] | null
 }
 
 type Props = {
@@ -47,6 +56,48 @@ type Props = {
   guestOptions?: GuestRuleOptions
   submitLabel?: string
   editing?: boolean
+}
+
+function RuleAddressField({ label, value, onChange, placeholder, hint, references, saving }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  hint: string
+  references: AddressReference[] | null
+  saving: boolean
+}) {
+  const t = useT()
+  const inputId = useId()
+  const hintId = useId()
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <Label htmlFor={inputId} className="text-xs text-muted-foreground">{label}</Label>
+      <Input id={inputId} aria-label={label} aria-describedby={hintId} placeholder={placeholder} value={value}
+        onChange={event => onChange(event.target.value)} disabled={saving} className="h-9 text-sm" />
+      <p id={hintId} className="text-[10px] text-muted-foreground">{hint}</p>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" size="sm" disabled={saving || !references?.length}
+            className="h-auto max-w-full gap-1.5 whitespace-normal px-2 py-1 text-xs"
+            aria-label={t("vmLxc.firewall.addressReferencesFor", { field: label })}>
+            {t("vmLxc.firewall.chooseAddressReference")} <ChevronDown aria-hidden className="size-3 shrink-0" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="max-h-64 max-w-[calc(100vw-2rem)] overflow-y-auto">
+          {references?.map(reference => (
+            <DropdownMenuItem key={reference.value} textValue={reference.name} onSelect={() => onChange(reference.value)}
+              className="flex flex-col items-start">
+              <span className="break-all font-medium">{reference.name}</span>
+              <span className="text-xs text-muted-foreground">
+                {t(`vmLxc.firewall.addressReferenceType.${reference.type}`)} · {t(`vmLxc.firewall.addressReferenceScope.${reference.scope}`)}
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
 }
 
 export function FirewallRuleForm({
@@ -88,6 +139,9 @@ export function FirewallRuleForm({
       </div>}
 
       {description}
+      {guestOptions && !guestOptions.address_references?.length &&
+        <p className="text-xs text-muted-foreground">{gt(guestOptions.address_references
+          ? "addressReferencesEmpty" : "addressReferencesUnavailable")}</p>}
       {!editing && <div className="space-y-1.5">
         <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{st("firewall.quickPresets")}</p>
         <div className="flex flex-wrap gap-1.5">
@@ -180,7 +234,9 @@ export function FirewallRuleForm({
           />
           <p className="text-[10px] text-muted-foreground">{st("firewall.destinationPortHint")}</p>
         </div>}
-        <div className="space-y-1.5">
+        {guestOptions ? <RuleAddressField label={st("firewall.fields.sourceAddress")} value={draft.source}
+          onChange={source => onChange({ ...draft, source })} placeholder={st("firewall.placeholders.sourceAddress")}
+          hint={st("firewall.sourceAddressHint")} references={guestOptions.address_references} saving={saving} /> : <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">{st("firewall.fields.sourceAddress")}</Label>
           <Input
             placeholder={st("firewall.placeholders.sourceAddress")}
@@ -189,14 +245,10 @@ export function FirewallRuleForm({
             className="h-9 text-sm"
           />
           <p className="text-[10px] text-muted-foreground">{st("firewall.sourceAddressHint")}</p>
-        </div>
-        {guestOptions && <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">{gt("destinationAddress")}</Label>
-          <Input aria-label={gt("destinationAddress")} placeholder={gt("destinationAddressPlaceholder")}
-            value={draft.dest ?? ""} onChange={event => onChange({ ...draft, dest: event.target.value })}
-            className="h-9 text-sm" />
-          <p className="text-[10px] text-muted-foreground">{gt("destinationAddressHint")}</p>
         </div>}
+        {guestOptions && <RuleAddressField label={gt("destinationAddress")} value={draft.dest ?? ""}
+          onChange={dest => onChange({ ...draft, dest })} placeholder={gt("destinationAddressPlaceholder")}
+          hint={gt("destinationAddressHint")} references={guestOptions.address_references} saving={saving} />}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

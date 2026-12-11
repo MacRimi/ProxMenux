@@ -16574,6 +16574,39 @@ def _firewall_rule_address(value):
     return ','.join(addresses), versions.pop()
 
 
+def _firewall_address_references(base, ticket):
+    rows = _firewall_pve_get(f'{base}/firewall/refs', ticket)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    references = {}
+    for row in rows:
+        kind, scope, name = (row.get(key) for key in ('type', 'scope', 'name'))
+        if (kind not in ('alias', 'ipset') or scope not in ('guest', 'dc', 'sdn')
+                or (scope == 'sdn' and kind != 'ipset') or not isinstance(name, str)
+                or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]+', name)):
+            continue
+        prefix = '+' if kind == 'ipset' else ''
+        value = f'{prefix}{scope}/{name}'
+        # Native refs can carry an unqualified value even when there are two
+        # objects with the same name. Preserve the native type and pin its scope.
+        if row.get('ref') in (f'{prefix}{name}', value):
+            references[value] = {'value': value, 'name': name, 'type': kind, 'scope': scope}
+    return sorted(references.values(), key=lambda row: (row['name'].casefold(), row['type'], row['scope']))
+
+
+def _firewall_check_address_references(base, values, ticket):
+    if not values:
+        return
+    available = _firewall_address_references(base, ticket)
+    for value in values:
+        kind = 'ipset' if value.startswith('+') else 'alias'
+        scope, _, name = value.removeprefix('+').rpartition('/')
+        if not any(row['type'] == kind and (not scope or row['scope'] == scope)
+                   and (row['name'] == name if kind == 'ipset' else row['name'].lower() == name.lower())
+                   for row in available):
+            raise _GuestFirewallError('firewall_reference_changed', 409)
+
+
 def _firewall_rule_parameters(body, current=None, ticket=None):
     limits = {'direction': 3, 'action': 6, 'protocol': 64, 'macro': 64, 'source': 512,
               'dest': 512, 'sport': 128, 'dport': 128, 'icmp-type': 64,
@@ -16912,6 +16945,9 @@ def api_write_vm_firewall_rule(vmid):
                     raise _GuestFirewallError('firewall_rule_invalid', 400)
             if creating or (method == 'PATCH' and not moving):
                 parameters['enable'] = int(enabled)
+            references = [parameters[key] for key in ('source', 'dest') if key in parameters
+                          and _firewall_rule_address(parameters[key])[1] is None]
+            _firewall_check_address_references(base, references, ticket)
             _firewall_write_rule(base, parameters, ticket, method, position)
             try:
                 readback = _firewall_rules(base, ticket, with_digest=moving)
@@ -16931,6 +16967,7 @@ def api_write_vm_firewall_rule(vmid):
                                  and after[1:] == [dict(row, pos=row['pos'] + 1) for row in before])
                 if _firewall_guest(vmid) != guest or not confirmed:
                     raise _GuestFirewallError('firewall_rule_uncertain', 502)
+                _firewall_check_address_references(base, references, ticket)
             except _GuestFirewallError:
                 raise _GuestFirewallError('firewall_rule_uncertain', 502) from None
         result_key = 'moved' if moving else {'POST': 'created', 'PUT': 'updated', 'PATCH': 'updated', 'DELETE': 'deleted'}[method]
@@ -17008,6 +17045,12 @@ def api_vm_firewall(vmid, section):
                               for value, number in sorted(protocols.items(), key=lambda item: (item[0].isdigit(), item[0]))],
                 'icmp_types': _FIREWALL_ICMP_TYPES,
             }
+            try:
+                result['address_references'] = _firewall_address_references(base, ticket)
+            except _GuestFirewallError:
+                # Keep the editor usable for manual IP/CIDR input if the
+                # scoped catalogue is denied or unavailable.
+                result['address_references'] = None
         else:
             result = _firewall_status(base, node_path, ticket)
             result['can_configure'] = _firewall_can_add(ticket, privileges)

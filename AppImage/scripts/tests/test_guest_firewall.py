@@ -58,6 +58,7 @@ class GuestFirewallReadTests(unittest.TestCase):
                 base + "/pending": [{"key": "net1", "value": "bridge=vmbr0,firewall=1"},
                                     {"key": "net0", "value": "bridge=vmbr0,firewall=1"}],
                 base + "/firewall/rules": [],
+                base + "/firewall/refs": [],
                 base + "/firewall/log": [{"n": 1, "t": "no content"}],
             })
         source = SCRIPTS / "flask_server.py"
@@ -445,6 +446,78 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.get_json())
         self.assertEqual(self.pve_create.call_args.args[1], {"comment": "rename only", "digest": "a" * 40})
         self.assertEqual(self.maps[path][0], dict(original, comment="rename only"))
+
+    def test_scoped_references_are_listed_and_preserved_for_vm_and_lxc(self):
+        self.grants["VM.Config.Network"] = 0
+        rows = [
+            {"type": kind, "scope": scope, "name": "shared", "ref": prefix + "shared", "comment": "private"}
+            for kind, prefix in (("alias", ""), ("ipset", "+")) for scope in ("guest", "dc")
+        ] + [
+            {"type": "ipset", "scope": "sdn", "name": "services", "ref": "+sdn/services"},
+            {"type": "alias", "scope": "guest", "name": "bogus", "ref": "dc/other"},
+        ]
+        for vmid, guest_type, token in ((105, "qemu", "local"), (106, "lxc", self.ticket)):
+            with self.subTest(guest_type=guest_type):
+                args = (vmid, guest_type, token)
+                base = f"{self.start}/{guest_type}/{vmid}/firewall"
+                self.maps[base + "/refs"] = rows
+                code, options = self.read("rule-options", *args[:2], token=token)
+                self.assertEqual(code, 200)
+                refs = options["address_references"]
+                self.assertEqual({row["value"] for row in refs},
+                                 {"guest/shared", "dc/shared", "+guest/shared", "+dc/shared", "+sdn/services"})
+                self.assertTrue(all(set(row) == {"value", "type", "scope", "name"} for row in refs))
+                result = self.add_rule(*args, source="dc/shared", dest="+guest/shared", enabled=True)
+                self.assertEqual(result.status_code, 201)
+                row = self.maps[base + "/rules"][0]
+                self.assertEqual((row["source"], row["dest"]), ("dc/shared", "+guest/shared"))
+                row["digest"] = "a" * 40
+                result = self.add_rule(*args, position=0, source="guest/shared", dest="+dc/shared")
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual((row["source"], row["dest"], row["enable"]), ("guest/shared", "+dc/shared", 1))
+
+    def test_missing_scope_or_denied_reference_catalogue_never_writes(self):
+        self.grants["VM.Config.Network"] = 0
+        args = (106, "lxc", self.ticket)
+        base = f"{self.start}/lxc/106/firewall"
+        self.maps[base + "/refs"] = [{"type": "ipset", "scope": "dc", "name": "shared", "ref": "+shared"}]
+        code, options = self.read("rule-options", *args[:2], token=self.ticket)
+        self.assertEqual(code, 200)
+        self.assertEqual(options["address_references"][0]["value"], "+dc/shared")
+        for value in ("+guest/shared", "dc/shared", "+dc/missing"):
+            result = self.add_rule(*args, source=value)
+            self.assertEqual((result.status_code, result.get_json()["error"]), (409, "firewall_reference_changed"))
+
+        def denied_refs(method, url, ticket=None, **options):
+            if url == base + "/refs":
+                return 403, None
+            return self.pve_request(method, url, ticket, **options)
+
+        self.pve.side_effect = denied_refs
+        result = self.add_rule(*args, source="+dc/shared")
+        self.assertEqual(result.status_code, 403)
+        self.pve_create.assert_not_called()
+        code, options = self.read("rule-options", *args[:2], token=self.ticket)
+        self.assertEqual(code, 200)
+        self.assertIsNone(options["address_references"])
+        for address in ("192.0.2.0/24", "2001:db8::/64"):
+            self.assertEqual(self.add_rule(*args, dest=address).status_code, 201)
+
+    def test_reference_disappearing_during_write_is_uncertain_without_retry(self):
+        self.grants["VM.Config.Network"] = 0
+        args = (106, "lxc", self.ticket)
+        base = f"{self.start}/lxc/106/firewall"
+        self.maps[base + "/refs"] = [{"type": "alias", "scope": "guest", "name": "shared", "ref": "shared"}]
+
+        def concurrent_removal(path, parameters, token, *, method):
+            result = self.native_create(path, parameters, token, method=method)
+            self.maps[base + "/refs"] = []
+            return result
+
+        self.pve_create.side_effect = concurrent_removal
+        result = self.add_rule(*args, dest="guest/shared")
+        self.assertEqual((result.status_code, result.get_json()["error"]), (502, "firewall_rule_uncertain"))
+        self.pve_create.assert_called_once()
 
     def test_rule_log_level_can_be_set_preserved_and_cleared(self):
         self.grants["VM.Config.Network"] = 0

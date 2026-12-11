@@ -2083,6 +2083,20 @@
       "destinationAddress": "Destination address",
       "destinationAddressPlaceholder": "e.g. 192.0.2.0/24 or 2001:db8::/64",
       "destinationAddressHint": "Leave blank to match any destination.",
+      "chooseAddressReference": "Choose an alias or IP set",
+      "addressReferencesFor": "Choose an alias or IP set for {field}",
+      "addressReferencesEmpty": "This guest has no available aliases or IP sets.",
+      "addressReferencesUnavailable": "Could not load aliases and IP sets. You can still enter an address manually.",
+      "addressReferenceChanged": "The selected alias or IP set is no longer available. Choose an available item or enter an address manually.",
+      "addressReferenceType": {
+        "alias": "Alias",
+        "ipset": "IP set"
+      },
+      "addressReferenceScope": {
+        "guest": "This guest",
+        "dc": "Datacenter",
+        "sdn": "SDN"
+      },
       "icmpType": "ICMP type",
       "icmpv6Type": "ICMPv6 type",
       "anyIcmpType": "Any type",

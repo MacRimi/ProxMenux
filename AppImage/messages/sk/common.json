@@ -1800,6 +1800,20 @@
       "destinationAddress": "Cieľová adresa",
       "destinationAddressPlaceholder": "napr. 192.0.2.0/24 alebo 2001:db8::/64",
       "destinationAddressHint": "Ak pole necháte prázdne, pravidlo platí pre ľubovoľný cieľ.",
+      "chooseAddressReference": "Vybrať alias alebo IP sadu",
+      "addressReferencesFor": "Výber aliasu alebo IP sady pre pole {field}",
+      "addressReferencesEmpty": "Pre tento stroj nie sú dostupné žiadne aliasy ani IP sady.",
+      "addressReferencesUnavailable": "Aliasy a IP sady sa nepodarilo načítať. Adresu môžete zadať ručne.",
+      "addressReferenceChanged": "Vybraný alias alebo IP sada už nie sú dostupné. Vyberte inú položku alebo zadajte adresu ručne.",
+      "addressReferenceType": {
+        "alias": "Alias",
+        "ipset": "IP sada"
+      },
+      "addressReferenceScope": {
+        "guest": "Tento stroj",
+        "dc": "Dátové centrum",
+        "sdn": "SDN"
+      },
       "icmpType": "Typ ICMP",
       "icmpv6Type": "Typ ICMPv6",
       "anyIcmpType": "Ľubovoľný typ",

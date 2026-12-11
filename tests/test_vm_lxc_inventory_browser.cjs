@@ -49,7 +49,14 @@ const fixtureRuleOptions = {
     { value: "icmp", number: 1, ports: false }, { value: "ipv6-icmp", number: 58, ports: false },
     { value: "sctp", number: 132, ports: true }, { value: "gre", number: 47, ports: false }],
   icmp_types: { icmp: ["echo-request"], "ipv6-icmp": ["packet-too-big", "neighbor-solicitation"] },
+  address_references: [
+    { value: "guest/shared", name: "shared", type: "alias", scope: "guest" },
+    { value: "dc/shared", name: "shared", type: "alias", scope: "dc" },
+    { value: "+guest/shared", name: "shared", type: "ipset", scope: "guest" },
+    { value: "+dc/shared", name: "shared", type: "ipset", scope: "dc" },
+  ],
 }
+let removedAddressReference
 const removalRequests = []
 const startRequests = []
 const startTask = "UPID:fixture:0000000A:0000000B:0000000C:vzstart:302:root@pam:"
@@ -203,6 +210,9 @@ async function respond({ requestId, request }) {
       ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
     const payload = JSON.parse(request.postData)
     firewallWrites.push({ method: request.method, payload })
+    if (removedAddressReference && payload.rule?.source === removedAddressReference) {
+      return reply(409, JSON.stringify({ error: "firewall_reference_changed" }), "application/json")
+    }
     const result = { vmid: 202, node: "fixture", type: "qemu" }
     const nativeValues = payload.rule && {
       ...Object.fromEntries(["macro", "source", "dest", "sport", "dport", "icmp-type", "iface", "comment", "log"]
@@ -283,7 +293,10 @@ async function respond({ requestId, request }) {
         add_rule_revision: firewallEditor && vmid === "202" ? fixtureRuleRevision : null,
         editable_rule_positions: firewallEditor && vmid === "202" ? [0] : [],
         writable_rule_positions: firewallEditor && vmid === "202" ? fixtureFirewallRules.map(rule => rule.pos) : [] },
-      "rule-options": fixtureRuleOptions,
+      "rule-options": {
+        ...fixtureRuleOptions,
+        address_references: fixtureRuleOptions.address_references.filter(row => row.value !== removedAddressReference),
+      },
       log: { logs: firewallHasLogs ? Array.from({ length: 70 }, (_, index) =>
         ({ n: index + 1, t: `${vmid} ${index % 3 === 0 ? 4 : index % 3 === 1 ? 6 : 3} tap${vmid}i0-IN DROP firewall sample ${index + 1}` })) : [] },
     }[section]
@@ -687,9 +700,49 @@ async function verifyGuestFirewall() {
   assert.equal(firewallWrites.at(-1).payload.rule.protocol, "")
   assert.equal(firewallWrites.at(-1).payload.rule["icmp-type"], "")
   assert.equal(firewallWrites.at(-1).payload.rule.dest, "2001:db8::/64")
+
+  const chooseReference = async (field, label) => {
+    const trigger = labelled(`Choose an alias or IP set for ${field}`)
+    await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const menu = `document.getElementById((${trigger}).getAttribute('aria-controls'))`
+    await waitFor(`(${menu})?.getAttribute('data-state') === 'open'`)
+    const item = `[...(${menu}).querySelectorAll('[role=menuitem]')].find(el =>
+      el.textContent.includes('shared') && el.textContent.includes(${JSON.stringify(label)}))`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`(${trigger}).getAttribute('aria-expanded') === 'false'`)
+  }
+  await waitFor(`Boolean(${button("Edit")})`)
+  await click(button("Edit"))
+  await waitFor(`Boolean(${labelled("Source address")})`)
+  await chooseReference("Source address", "Alias · This guest")
+  assert.equal(await evaluate(`${labelled("Source address")}.value`), "guest/shared")
+  await chooseReference("Destination address", "IP set · Datacenter")
+  assert.equal(await evaluate(`${labelled("Source address")}.value`), "guest/shared")
+  assert.equal(await evaluate(`${labelled("Destination address")}.value`), "+dc/shared")
+  await click(saveRule)
+  await waitFor(firewallText("Rule changes were saved."))
+  assert.equal(firewallWrites.at(-1).payload.rule.source, "guest/shared")
+  assert.equal(firewallWrites.at(-1).payload.rule.dest, "+dc/shared")
+  await waitFor(`Boolean(${button("Edit")})`)
+  await click(button("Edit"))
+  await waitFor(`Boolean(${labelled("Source address")})`)
+  assert.equal(await evaluate(`${labelled("Source address")}.value`), "guest/shared")
+  await chooseReference("Source address", "Alias · Datacenter")
+  removedAddressReference = "dc/shared"
+  await click(saveRule)
+  await waitFor(firewallText("The selected alias or IP set is no longer available."))
+  assert.equal(await evaluate(`${labelled("Destination address")}.value`), "+dc/shared")
+  await changeField("Source address", "192.0.2.0/24")
+  await waitFor(`!${saveRule}.disabled`)
+  await click(saveRule)
+  await waitFor(firewallText("Rule changes were saved."))
+  assert.equal(firewallWrites.at(-1).payload.rule.source, "192.0.2.0/24")
+  assert.equal(firewallWrites.at(-1).payload.rule.dest, "+dc/shared")
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   await waitFor("innerWidth === 1440")
   console.log("Guest firewall editor: native protocol and macro selection, ports, ICMPv6, any protocol and 320 px layout")
+  console.log("Guest firewall address picker: duplicate scopes, stored references and manual recovery")
 
   firewallEditor = false
   firewallRulesReply = 403

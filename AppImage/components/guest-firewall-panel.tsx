@@ -524,6 +524,9 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
       const code = failure.body?.error
       if (code === "firewall_rule_invalid") {
         setRuleFeedback({ key: "ruleInvalid", success: false })
+      } else if (code === "firewall_reference_changed") {
+        setRuleFeedback({ key: "addressReferenceChanged", success: false })
+        ruleOptions.refresh()
       } else {
         const key = code === "guest_changed" ? "guestChanged" : code === "firewall_rules_changed" ? "rulesChanged"
           : code === "firewall_rule_not_editable" ? "ruleNotEditable"
@@ -575,7 +578,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
       description={<p className="text-sm text-muted-foreground">{t(`${scope}.${
         ruleForm.original ? ruleForm.original.enabled ? "activeEditHelp" : "inactiveEditHelp" : "activeRuleHelp"
       }`)}</p>}
-      submitDisabled={revision !== ruleForm.revision ||
+      submitDisabled={revision !== ruleForm.revision || ruleOptions.loading ||
         (ruleForm.original ? !ruleHasChanges(ruleForm.draft, ruleForm.original) : !ruleForm.touched)}
       editing={Boolean(ruleForm.original)}
       submitLabel={ruleForm.original ? t("securityPage.firewall.saveChanges") : undefined}
