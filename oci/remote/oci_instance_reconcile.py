@@ -55,15 +55,19 @@ def _mount(key, value, vmid):
                 **({'idmap': mount_idmap.normalize_idmap(options['idmap'])} if options.get('idmap') else {})}
     if options.get('idmap'):
         raise ValueError(translate('Mount ID mapping currently supports host directory mounts only'))
-    if options.get('backup') != '1' or ':' not in source:
-        raise ValueError(f'{key}: {translate("Proxmox volume adoption requires backup=1 and a volume ID")}')
+    # A volume left out of backups (backup=0, or no flag as Proxmox writes
+    # it) is kept as the user set it.
+    if options.get('backup', '0') not in ('0', '1'):
+        raise ValueError(f'{key}: {translate("Unsupported mount options")}')
+    if ':' not in source:
+        raise ValueError(f'{key}: {translate("Invalid Proxmox volume ID")}')
     storage, volume = source.split(':', 1)
     if not re.fullmatch(r'[A-Za-z0-9_-]+', storage) or not volume:
         raise ValueError(f'{key}: {translate("Invalid Proxmox volume ID")}')
     if not re.search(rf'(?:^|/)(?:vm|subvol)-{vmid}-disk-[0-9]+(?:\.|$)', volume):
         raise ValueError(f'{key}: {translate("The volume ID does not contain a disk name for this CT; automatic adoption is unsafe")}')
     return {'type': 'managed-volume', 'container_path': target, 'source': storage,
-            'size_gb': _managed_size(options.get('size')), 'backup': True,
+            'size_gb': _managed_size(options.get('size')), 'backup': options.get('backup', '0') == '1',
             'read_only': read_only, **kept}
 
 
@@ -151,7 +155,7 @@ def _storage_change(key, value, deployment, vmid):
             if mount.get('type') != current['type']:
                 mounts[index] = current
                 return current
-            mount.update({field: current[field] for field in ('source', 'size_gb', 'read_only')})
+            mount.update({field: current[field] for field in ('source', 'size_gb', 'read_only', 'backup')})
             for field in ('idmap', 'proxmox_options'):
                 mount.pop(field, None)
                 if current.get(field):
@@ -256,9 +260,14 @@ def propose(record, config, member=False):
             details.append(f"{key}: {mount['container_path']} <- {current[key].split(',', 1)[0]} "
                            f"({mount['type']}, backup={int(mount['backup'])})")
             continue
-        # Where the disk or directory is now, and its size: never a secret.
-        size = dict(part.split('=', 1) for part in current[key].split(',')[1:] if '=' in part).get('size')
-        details.append(f"{key}: {current[key].split(',', 1)[0]}" + (f" ({size})" if size else ''))
+        # Where the disk or directory is now, its size and a backup flag
+        # changed in Proxmox: never a secret.
+        fields = dict(part.split('=', 1) for part in current[key].split(',')[1:] if '=' in part)
+        shown = [fields['size']] if fields.get('size') else []
+        previous = dict(part.split('=', 1) for part in before[key].split(',')[1:] if '=' in part)
+        if key != 'rootfs' and fields.get('backup', '0') != previous.get('backup', '0'):
+            shown.append(f"backup={fields.get('backup', '0')}")
+        details.append(f"{key}: {current[key].split(',', 1)[0]}" + (f" ({', '.join(shown)})" if shown else ''))
     # A host directory or a device taken away in Proxmox holds no data of the container.
     for key in detached:
         fields = dict(part.split('=', 1) for part in before[key].split(',') if '=' in part)

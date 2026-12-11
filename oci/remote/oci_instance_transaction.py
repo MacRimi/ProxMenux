@@ -410,6 +410,18 @@ def unused_volumes(config):
             if re.fullmatch(r'unused[0-9]+', key)}
 
 
+def unbacked_paths(state):
+    """Container paths of the Proxmox volumes left out of backups before the
+    operation. The backup does not hold their content: a recovery gives the
+    volume itself back."""
+    deployment = (state.get('record') or {}).get('deployment', {})
+    paths = {m['container_path'] for m in deployment.get('mounts', [])
+             if m.get('type') == 'managed-volume' and m.get('backup') is False}
+    paths |= {target for target, mount in mounts(state.get('before_config', '').encode()).items()
+              if not mount['volume'].startswith('/') and mount.get('backup', '0') != '1'}
+    return paths
+
+
 def move_retained_unused(state, to_stage):
     """Unused disks are not in vzdump. Park and return them separately, using
     PVE's volume reassignment API, never --delete (which frees an unused disk).
@@ -1138,8 +1150,8 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
             if other:
                 raise ValueError(f"{translate('Mount paths must not overlap')}: {target} - {other}")
             if mount['type'] == 'managed-volume':
-                if mount.get('backup') is not True or not isinstance(mount.get('size_gb'), int) or mount['size_gb'] < 1:
-                    raise ValueError(translate('Managed disks must have backup enabled and a valid size'))
+                if not isinstance(mount.get('backup'), bool) or not isinstance(mount.get('size_gb'), int) or mount['size_gb'] < 1:
+                    raise ValueError(translate('Managed disks must have a valid backup setting and size'))
             elif mount['type'] == 'host-bind':
                 if mount.get('backup') is not False:
                     raise ValueError(translate('Host directories cannot be part of the vzdump backup'))
@@ -1168,7 +1180,8 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     for target, mount in actual.items():
         host_bind = old[target]['type'] == 'host-bind'
         if ((host_bind and (not same_directory(mount['volume'], old[target]['source']) or mount.get('backup', '0') != '0'))
-                or (not host_bind and (mount.get('backup') != '1' or not mount['volume'].startswith(old[target]['source'] + ':')))
+                or (not host_bind and (mount.get('backup', '0') != ('1' if old[target].get('backup') else '0')
+                                       or not mount['volume'].startswith(old[target]['source'] + ':')))
                 or mount.get('ro', '0') != ('1' if old[target].get('read_only') else '0')
                 or not mount_idmap.same_mapping(mount, old[target])):
             raise ValueError(translate('A container mount has a source, backup or permission different from the saved record'))
@@ -1587,7 +1600,8 @@ def release_stage(state, discard=False):
     """After a commit the holder CT only keeps its own rootfs: every parked
     volume went back to the application. After a verified recovery it holds
     the disks of the failed attempt, which the restored backup replaced:
-    `discard` removes them with it. Otherwise anything still attached keeps it.
+    `discard` removes them with it, unless it still holds a volume left out of
+    backups. Otherwise anything still attached keeps it.
     Returns whether the holder CT was removed."""
     stage = state.get('stage')
     if not stage:
@@ -1599,10 +1613,53 @@ def release_stage(state, discard=False):
     held = mounts(config) or any(re.fullmatch(r'unused[0-9]+', key) for key in parse_config(config))
     if held and not discard:
         return False
+    # A volume left out of backups has no other copy: it is never discarded.
+    unbacked = unbacked_paths(state)
+    kept = sorted(target for target, mount in mounts(config).items()
+                  if target in unbacked and not mount['volume'].startswith('/'))
+    if kept:
+        log(f'temporary container kept, it holds volumes left out of backups: {", ".join(kept)}')
+        msg_warn(f"{translate('A volume left out of backups is still in the temporary container, which is kept:')} "
+                 f"CT {stage} ({', '.join(kept)})")
+        return False
     if discard:
         stop(stage)
     run('pct', 'destroy', str(stage))
     return True
+
+
+def return_unbacked(state):
+    """After a restore, give back the volumes left out of backups. Proxmox
+    restores each one as a new empty volume: that one goes to the temporary
+    container, removed with it, and the original takes its place with the
+    options it had. Safe to repeat after an interruption."""
+    paths = unbacked_paths(state)
+    stage = state.get('stage')
+    if not paths or not stage or not Path(f'/etc/pve/lxc/{stage}.conf').exists():
+        return
+    vmid = state['vmid']
+    guest, holder = state['record']['installation_id'], 'proxmenux-transaction=' + state['id']
+    before = mounts(state['before_config'].encode())
+    for path in sorted(paths & before.keys()):
+        original = mounts(owned(stage, holder)).get(path)
+        if original is None:
+            continue
+        restored = mounts(owned(vmid, guest)).get(path)
+        if restored is not None:
+            used = {m['key'] for m in mounts(owned(stage, holder)).values()}
+            key = next(f'mp{i}' for i in range(256) if f'mp{i}' not in used)
+            run('pct', 'set', str(vmid), '--' + restored['key'],
+                f"{restored['volume']},mp=/transaction-retained/{uuid.uuid4().hex},backup=1")
+            run('pct', 'move-volume', str(vmid), restored['key'], '--target-vmid', str(stage), '--target-volume', key)
+            target = restored['key']
+        else:
+            taken = parse_config(owned(vmid, guest))
+            target = before[path]['key'] if before[path]['key'] not in taken else next(
+                f'mp{i}' for i in range(256) if f'mp{i}' not in taken)
+        run('pct', 'move-volume', str(stage), original['key'], '--target-vmid', str(vmid), '--target-volume', target)
+        volume = parse_config(owned(vmid, guest))[target].split(',', 1)[0]
+        run('pct', 'set', str(vmid), '--' + target, volume + ',' + before[path]['value'].split(',', 1)[1])
+        log(f'volume left out of backups returned: {path}')
 
 
 def discard_stage(state):
@@ -2109,6 +2166,9 @@ def restore_volume_owners(rootfs, deployment, template, config, archived=None):
 def cleanup_restored_format_dirs(vmid, deployment, installation_id, template=None, archive=None,
                                  compression='zstd'):
     config = owned(vmid, installation_id)
+    # A volume left out of backups is the original one again: its root keeps its owner.
+    deployment = dict(deployment, mounts=[m for m in deployment.get('mounts', [])
+                                          if m.get('type') != 'managed-volume' or m.get('backup') is not False])
     archived = archived_volume_owners(archive, compression, deployment)
     run('pct', 'mount', str(vmid))
     try:
@@ -2212,6 +2272,8 @@ def complete_recovery(root, journal, state):
                          f"CT {state['stage']}")
         if state.get('original_host_sources') or state.get('desired_host_sources'):
             msg_info2(translate('Shared host files are kept as they are; the backup does not restore their content.'))
+        if unbacked_paths(state):
+            msg_info2(translate('Volumes left out of backups keep their current content; the backup does not restore them.'))
 
 
 def check_recovery_runtime(config, state):
@@ -2359,13 +2421,21 @@ def recover(root, journal):
         check_rollback_mounts(current, state, held)
         move_retained_unused(state, to_stage=True)
         used = {m['key'] for m in mounts(held or b'').values()}
-        for mount in mounts(current).values():
+        unbacked = unbacked_paths(state) - set(mounts(held or b''))
+        for target, mount in mounts(current).items():
             if mount['volume'].startswith('/'):
                 run('pct', 'set', str(vmid), '--delete', mount['key'])
                 continue
             index = next(i for i in range(256) if f'mp{i}' not in used)
             key = f'mp{index}'
             owned(stage, 'proxmenux-transaction=' + state['id'])
+            if target in unbacked:
+                # Left out of the backup: the temporary container keeps this
+                # volume at its path until the restored container takes it back.
+                run('pct', 'move-volume', str(vmid), mount['key'], '--target-vmid', str(stage), '--target-volume', key)
+                unbacked.discard(target)
+                used.add(key)
+                continue
             # Unique inert targets make repeated recovery safe even when both the
             # failed candidate and a restored backup contain the same app paths.
             retained_target = '/transaction-retained/' + uuid.uuid4().hex
@@ -2390,6 +2460,7 @@ def recover(root, journal):
     run('pct', 'restore', str(vmid), str(restore_archive), '--force', '1', '--storage',
         state['record']['deployment']['rootfs']['storage'], *restore_args)
     move_retained_unused(state, to_stage=False)
+    return_unbacked(state)
     state['restore_config_sha256'] = sha(owned(vmid, state['record']['installation_id']))
     checkpoint(journal, state, 'checking-recovery')
     if show:

@@ -400,7 +400,7 @@ def compare(record, current, candidate=None):
         options = dict(p.split('=', 1) for p in parts[1:] if '=' in p)
         managed = not source.startswith('/') and ':' in source
         mounts.append(options.get('mp'))
-        if not managed or options.get('backup') != '1':
+        if not managed or options.get('backup', '0') not in ('0', '1'):
             blockers.append('persistent-mount-needs-backup:' + key)
     declared = set(record['image']['defaults'].get('Volumes') or {})
     declared -= set(record['template'].get('proxmox', {}).get('installer_profile', {})
