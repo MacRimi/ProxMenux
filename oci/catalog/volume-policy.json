@@ -237,6 +237,9 @@
     "calibre-web-nextgen": {
       "/config": 4
     },
+    "cups": {
+      "/etc/cups": 1
+    },
     "headscale": {
       "/var/lib/headplane": 2,
       "/var/lib/headscale": 4
