@@ -16760,8 +16760,9 @@ def _firewall_write_native(path, parameters, ticket, native_method, *, settings=
         if status != 200:
             raise _GuestFirewallError(uncertain, 502)
         return
+    # Separate arguments: pvesh rejects an empty value written as --key=.
     command = ['pvesh', {'POST': 'create', 'PUT': 'set', 'DELETE': 'delete'}[native_method], path,
-               *(f'--{key}={value}' for key, value in parameters.items())]
+               *(arg for key, value in parameters.items() for arg in (f'--{key}', str(value)))]
     try:
         subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
     except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError):

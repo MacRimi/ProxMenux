@@ -315,9 +315,9 @@ function FirewallRules({ rules, expanded, onExpand, editable, writable, onAction
                   <span>{direction}</span>
                   <Badge variant="outline" className={`max-w-full break-all ${rule.type !== "group" ? ruleActionTone[rule.action] ?? "" : ""}`}>{action}</Badge>
                 </span>
-                <span className="hidden font-mono text-blue-600 dark:text-blue-400 sm:block">{rule.proto ?? "—"}</span>
+                <span className="hidden font-mono text-blue-600 dark:text-blue-400 sm:block">{[rule.macro, rule.proto].filter(Boolean).join(" ") || "—"}</span>
                 <span className="hidden break-all font-mono sm:block">{rule.dport ?? "—"}</span>
-                <span className="hidden break-all font-mono text-muted-foreground sm:block">{rule.source ?? detail}</span>
+                <span className="hidden break-all font-mono text-muted-foreground sm:block">{rule.source ?? detail}{rule.dest && ` → ${rule.dest}`}</span>
                 <Badge variant="outline" className={`justify-self-start ${rule.enabled
                   ? "border-green-500/25 text-green-700 dark:text-green-400" : "text-muted-foreground"}`}>{state}</Badge>
                 <ChevronRight className={`size-4 justify-self-end text-muted-foreground ${open ? "rotate-90" : ""}`} aria-hidden />
@@ -824,8 +824,9 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
               {t(`${scope}.confirmRuleTarget`, {
                 guest: `${guest.type === "lxc" ? "LXC" : "VM"} ${guest.vmid}`,
                 position: confirmation.rule.pos + 1,
-                rule: [confirmation.rule.type.toUpperCase(), confirmation.rule.action, confirmation.rule.proto,
-                  confirmation.rule.dport, confirmation.rule.source].filter(Boolean).join(" · "),
+                rule: [confirmation.rule.type.toUpperCase(), confirmation.rule.action, confirmation.rule.macro, confirmation.rule.proto,
+                  confirmation.rule.dport, confirmation.rule.source, confirmation.rule.dest && `→ ${confirmation.rule.dest}`]
+                  .filter(Boolean).join(" · "),
               })}
               {confirmation.action === "move" && (
                 <> {t(`${scope}.confirmMovePosition`, { from: confirmation.rule.pos + 1, to: confirmation.to + 1 })}</>

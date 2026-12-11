@@ -138,7 +138,8 @@ export function GuestFirewallObjects({ guest, onClose, onChanged }: {
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !submitting.current) onClose() }}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto p-4 sm:p-6" hideClose>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto p-4 sm:p-6" hideClose
+        overlayClassName="bg-black/40">
         <DialogHeader>
           <DialogTitle>{text("title")}</DialogTitle>
           <DialogDescription>{t(`${scope}.description`, { id: vmid })}</DialogDescription>

@@ -227,7 +227,7 @@ export function FirewallRuleForm({
         </div>}
         {showPorts && !macro && <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">{st("firewall.fields.destinationPort")}</Label>
-          <Input
+          <Input aria-label={st("firewall.fields.destinationPort")}
             placeholder={st("firewall.placeholders.destinationPort")}
             value={draft.dport}
             onChange={(e) => onChange({...draft, dport: e.target.value})}
@@ -274,7 +274,7 @@ export function FirewallRuleForm({
 
       <div className="space-y-1.5">
         <Label className="text-xs text-muted-foreground">{st("firewall.fields.commentOptional")}</Label>
-        <Input
+        <Input aria-label={st("firewall.fields.commentOptional")}
           placeholder={st("firewall.placeholders.comment")}
           value={draft.comment}
           onChange={(e) => onChange({...draft, comment: e.target.value})}

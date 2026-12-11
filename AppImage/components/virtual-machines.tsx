@@ -7649,7 +7649,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     vm.vmid === selectedVM.vmid && vm.node === selectedVM.node && vm.type === selectedVM.type
                   ) ? (
                     <GuestFirewallPanel
-                      key={`${selectedVM.node}:${selectedVM.type}:${selectedVM.vmid}:${selectedVM.modal_cache_revision ?? 0}`}
+                      key={`${selectedVM.node}:${selectedVM.type}:${selectedVM.vmid}`}
                       guest={{ vmid: selectedVM.vmid, node: selectedVM.node, type: selectedVM.type }}
                       onClusterFirewall={onClusterFirewall && (() => {
                         closeGuestDetails()

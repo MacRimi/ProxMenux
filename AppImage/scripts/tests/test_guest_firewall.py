@@ -127,7 +127,10 @@ class GuestFirewallReadTests(unittest.TestCase):
                                                        guest_firewall_reads._pvesh_read)
             return SimpleNamespace(stdout=json.dumps(result))
         if command[0] == "pvesh" and command[1] in ("create", "set", "delete"):
-            options = dict(item[2:].split("=", 1) for item in command[3:])
+            arguments = command[3:]
+            self.assertTrue(len(arguments) % 2 == 0 and all(key.startswith("--") for key in arguments[::2]))
+            # pvesh (Getopt::Long) rejects "--key=" with an empty value.
+            options = {key[2:]: value for key, value in zip(arguments[::2], arguments[1::2])}
             if "enable" in options:
                 options["enable"] = int(options["enable"])
             self.native_create(command[2], options, None, method={"create": "POST", "set": "PUT", "delete": "DELETE"}[command[1]])
@@ -287,6 +290,11 @@ class GuestFirewallReadTests(unittest.TestCase):
                 result = self.objects(*guest, selected="allowed").get_json()
                 result = change(result, "entry", "create", cidr="192.0.2.24/24", comment="network", nomatch=False)
                 result = change(result, "entry", "create", cidr="2001:db8:20::/64", comment="", nomatch=False)
+                if token != self.ticket:
+                    # pvesh rejects "--comment=": an empty value must be its own argument.
+                    write = next(call.args[0] for call in reversed(self.process.call_args_list)
+                                 if call.args[0][:2] == ["pvesh", "create"])
+                    self.assertEqual(write[3:], ["--comment", "", "--cidr", "2001:db8:20::/64", "--nomatch", "0"])
                 result = change(result, "entry", "update", "192.0.2.0/24", cidr="192.0.2.0/24", comment="exception", nomatch=True)
                 self.assertIn({"cidr": "192.0.2.0/24", "comment": "exception", "nomatch": True}, result["entries"])
                 result = change(result, "ipset", "update", "allowed", name="renamed", comment="kept entries")
@@ -427,7 +435,7 @@ class GuestFirewallReadTests(unittest.TestCase):
                     writes = [call.args[0] for call in self.process.call_args_list if call.args[0][:2] == ["pvesh", "set"]]
                     self.assertEqual(len(writes), 1)
                     self.assertEqual(writes[0][2], path)
-                    self.assertEqual(set(writes[0][3:]), {f"--{key}={value}" for key, value in params.items()})
+                    self.assertEqual(dict(zip(writes[0][3::2], writes[0][4::2])), {f"--{key}": str(value) for key, value in params.items()})
                 else:
                     self.pve_create.assert_called_once_with(path, params, token, method="PUT")
                 self.assertNotIn("ndp", self.maps[path])
@@ -877,7 +885,7 @@ class GuestFirewallReadTests(unittest.TestCase):
                                                            self.ticket, method="PUT")
                     else:
                         self.assertTrue(any(call.args[0] == ["pvesh", "set", f"{path}/{source}",
-                                                             "--digest=" + "a" * 40, f"--moveto={slot}"]
+                                                             "--digest", "a" * 40, "--moveto", str(slot)]
                                             for call in self.process.call_args_list))
 
     def test_rule_move_rejects_mixed_stale_or_missing_confirmation_results(self):
