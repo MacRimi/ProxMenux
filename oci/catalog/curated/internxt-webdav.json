@@ -35,6 +35,7 @@
     "tips": [
       "Use a WebDAV client with the separate WebDAV credentials shown after installation.",
       "If you use two-factor authentication, enter your Internxt Base32 TOTP secret when prompted.",
+      "Internxt WebDAV currently requires an Internxt account password without whitespace.",
       "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client."
     ],
     "mini_changelog": [],
@@ -130,7 +131,23 @@
         "prompt": "WebDAV password"
       }
     ],
-    "volumes": [],
+    "volumes": [
+      {
+        "id": "certs",
+        "container_path": "/root/.internxt-cli/certs",
+        "compose_source_example": null,
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 1
+        }
+      }
+    ],
     "ports": [
       {
         "container_port": 3005,
@@ -338,13 +355,14 @@
       "completion_notes": [
         "Use a WebDAV client with the separate WebDAV credentials shown after installation.",
         "If you use two-factor authentication, enter your Internxt Base32 TOTP secret when prompted.",
+        "Internxt WebDAV currently requires an Internxt account password without whitespace.",
         "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client."
       ],
       "runtime": {
         "compose_entrypoint": [
           "/bin/sh",
           "-c",
-          "stop() { kill -TERM $child 2>/dev/null || true; exit 0; }; /app/docker/entrypoint.sh & child=$!; trap stop TERM INT; wait $child"
+          "stop() { kill -TERM \"$child\" 2>/dev/null || true; exit 0; }; if [ -n \"${INXT_OTPTOKEN:-}\" ]; then INXT_OTPTOKEN=$(printf \"%s\" \"$INXT_OTPTOKEN\" | tr -d \"[:space:]\" | tr \"[:lower:]\" \"[:upper:]\"); export INXT_OTPTOKEN; fi; /app/docker/entrypoint.sh & child=$!; trap stop TERM INT; wait \"$child\""
         ],
         "working_directory": "/app",
         "halt_signal": "SIGTERM"

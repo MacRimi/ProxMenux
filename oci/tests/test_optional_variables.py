@@ -1,16 +1,23 @@
 """Optional image variables are asked with what identifies them, and stay unset by default."""
 
+import copy
+import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "remote"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from proxmenux_oci.catalog import Catalog
+from proxmenux_oci.converter import ConversionError
 from proxmenux_oci.installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment
+from oci_runtime import effective_entrypoint
 from test_advanced_flow_order import RecordingUI, addresses, storages
 
 
@@ -87,6 +94,45 @@ class OptionalVariableTests(unittest.TestCase):
                 password.assert_any_call("Internxt account password", required=True)
                 self.assertEqual(next(entry for entry in plan["environment"] if entry["name"] == "INXT_USER"),
                                  {"name": "INXT_USER", "value": "user@example.test", "sensitive": True})
+
+    def test_internxt_certificate_mount_is_included_in_backups(self, *_):
+        template = Catalog(ROOT).compose("internxt-webdav")
+        for mode in (DEFAULT_MODE, ADVANCED_MODE):
+            with self.subTest(mode=mode):
+                plan = build_deployment(template, RecordingUI({"Internxt account email": "user@example.test"}), mode)
+                mount, = plan["mounts"]
+                self.assertEqual(mount["container_path"], "/root/.internxt-cli/certs")
+                self.assertEqual(mount["type"], "managed-volume")
+                self.assertTrue(mount["backup"])
+
+
+class InternxtSecretContractTests(unittest.TestCase):
+    def test_only_sensitive_fields_can_override_masking_and_opt_in_secrets_stay_masked(self):
+        catalog = Catalog(ROOT)
+        template = catalog.compose("internxt-webdav")
+        for name, changes in (("INXT_USER", {"sensitive": False}), ("INXT_OTPTOKEN", {"mask_input": False})):
+            with self.subTest(name=name):
+                bad = copy.deepcopy(template)
+                item = next(item for item in bad["container_contract"]["environment"] if item["name"] == name)
+                item.update(changes)
+                with self.assertRaises(ConversionError):
+                    catalog.validate(bad)
+
+    def test_runtime_normalizes_totp_without_changing_the_account_password(self):
+        template = Catalog(ROOT).compose("internxt-webdav")
+        entrypoint = template["proxmox"]["installer_profile"]["runtime"]["compose_entrypoint"]
+        self.assertIn("INXT_OTPTOKEN", effective_entrypoint(Path("unused.tar"), None, entrypoint))
+        shell, flag, wrapper = entrypoint
+        with tempfile.TemporaryDirectory() as directory:
+            stub = Path(directory) / "entrypoint.sh"
+            stub.write_text('#!/bin/sh\nprintf "%s\\n" "${INXT_OTPTOKEN:-}" "$INXT_PASSWORD"\n')
+            stub.chmod(0o700)
+            for token, expected in ((" jbsw y3dp\t ehpk3pxp ", "JBSWY3DPEHPK3PXP"), ("", "")):
+                with self.subTest(token_set=bool(token)):
+                    result = subprocess.run([shell, flag, wrapper.replace("/app/docker/entrypoint.sh", str(stub))],
+                                            env={**os.environ, "INXT_OTPTOKEN": token, "INXT_PASSWORD": "original-value"},
+                                            capture_output=True, check=True, text=True, timeout=5)
+                    self.assertEqual(result.stdout.splitlines(), [expected, "original-value"])
 
 if __name__ == "__main__":
     unittest.main()

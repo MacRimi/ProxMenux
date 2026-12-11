@@ -452,8 +452,9 @@ The first TCP port is taken as the web address unless `first_run.endpoints` says
 |---|---|---|
 | `name` | — | The name of the variable |
 | `example` | empty | The value proposed. A variable with a value is installed with it in default mode and can be changed in advanced mode |
-| `required` | `true` | A required variable with no value is asked in both modes. An optional one is offered only in advanced mode |
-| `sensitive` | `false` | `true` asks the value hidden, asks it twice and masks it in the summary |
+| `required` | `true` | A required variable with no value is asked in both modes. An optional one is offered in advanced mode, or in both modes with `enable_prompt` |
+| `sensitive` | `false` | `true` marks the value as sensitive and redacts it in the installation and modification summaries |
+| `mask_input` | `true` | For a sensitive variable, `false` makes the value visible while entering or editing it. The summaries still redact it |
 | `prompt` | the name | The text of the question |
 | `container_address` | — | A value built from the address the container gets, written with the mark `@CONTAINER_ADDRESS@`, for example `"http://@CONTAINER_ADDRESS@"`. With a static address it is known before the installation; with DHCP it is resolved when the container gets its lease |
 

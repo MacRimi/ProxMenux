@@ -165,9 +165,12 @@
                 "not": {"required": ["container_address"]}
               }
             }, {
+              "if": {"required": ["mask_input"]},
+              "then": {"properties": {"sensitive": {"const": true}}}
+            }, {
               "if": {"required": ["enable_prompt"]},
               "then": {
-                "properties": {"required": {"const": false}, "sensitive": {"const": true}, "prompt_user": {"const": true}},
+                "properties": {"required": {"const": false}, "sensitive": {"const": true}, "prompt_user": {"const": true}, "mask_input": {"const": true}},
                 "not": {"anyOf": [{"required": ["choices"]}, {"required": ["container_address"]}, {"required": ["default_by_memory_mb"]}]}
               }
             }]
