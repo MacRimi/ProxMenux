@@ -11,7 +11,7 @@
       "en_US": "Passkey-based identity provider for self-hosted apps."
     },
     "description": {
-      "en_US": "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and sets the application URL to this container address."
+      "en_US": "Run a lightweight identity provider that uses passkeys for sign-in and can provide OpenID Connect to other applications. ProxMenux creates an encryption key and asks for the address Pocket ID will be opened at."
     },
     "category": "security",
     "category_label": "Authentication & Security",
