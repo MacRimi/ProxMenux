@@ -16457,6 +16457,35 @@ def _firewall_rules(base, ticket, *, with_digest=False):
 
 _FIREWALL_WRITE_LOCKS = tuple(threading.Lock() for _ in range(16))
 _FIREWALL_LOG_LEVELS = ('nolog', 'emerg', 'alert', 'crit', 'err', 'warning', 'notice', 'info', 'debug')
+_FIREWALL_PORT_PROTOCOLS = {'tcp', '6', 'udp', '17', 'dccp', '33', 'sctp', '132', 'udplite', '136'}
+# Names accepted by PVE::Firewall for the icmp-type property. Numeric types
+# from older rules are stored in dport and must survive an unrelated edit.
+_FIREWALL_ICMP_TYPES = {
+    'icmp': (
+        'echo-reply', 'destination-unreachable', 'network-unreachable', 'host-unreachable',
+        'protocol-unreachable', 'port-unreachable', 'fragmentation-needed', 'source-route-failed',
+        'network-unknown', 'host-unknown', 'network-prohibited', 'host-prohibited',
+        'TOS-network-unreachable', 'TOS-host-unreachable', 'communication-prohibited',
+        'host-precedence-violation', 'precedence-cutoff', 'source-quench', 'redirect',
+        'network-redirect', 'host-redirect', 'TOS-network-redirect', 'TOS-host-redirect',
+        'echo-request', 'router-advertisement', 'router-solicitation', 'time-exceeded',
+        'ttl-zero-during-transit', 'ttl-zero-during-reassembly', 'parameter-problem',
+        'ip-header-bad', 'required-option-missing', 'timestamp-request', 'timestamp-reply',
+        'address-mask-request', 'address-mask-reply', 'any',
+    ),
+    'ipv6-icmp': (
+        'destination-unreachable', 'no-route', 'communication-prohibited', 'beyond-scope',
+        'address-unreachable', 'port-unreachable', 'failed-policy', 'reject-route', 'packet-too-big',
+        'time-exceeded', 'ttl-zero-during-transit', 'ttl-zero-during-reassembly', 'parameter-problem',
+        'bad-header', 'unknown-header-type', 'unknown-option', 'echo-request', 'echo-reply',
+        'router-solicitation', 'router-advertisement', 'neighbor-solicitation', 'neighbour-solicitation',
+        'neighbor-advertisement', 'neighbour-advertisement', 'redirect',
+    ),
+}
+_FIREWALL_RULE_OPTIONAL = {
+    'protocol': 'proto', 'macro': 'macro', 'source': 'source', 'dest': 'dest', 'sport': 'sport',
+    'dport': 'dport', 'icmp-type': 'icmp-type', 'iface': 'iface', 'comment': 'comment', 'log': 'log',
+}
 
 
 def _firewall_can_add(ticket, privileges):
@@ -16482,61 +16511,148 @@ def _firewall_rules_snapshot(guest, native, can_write):
     }
 
 
-def _firewall_rule_parameters(body):
-    from ipaddress import ip_network
+def _firewall_protocols():
+    try:
+        with open('/usr/share/proxmox-firewall/data/protocols.json', encoding='utf-8') as file:
+            data = json.load(file)
+        return ({name: int(row['id']) for name, row in data['byname'].items()}
+                | {number: int(number) for number in data['byid']})
+    except FileNotFoundError:
+        # Older PVE versions read the operating system's protocol table.
+        with open('/etc/protocols', encoding='utf-8') as file:
+            rows = [line.partition('#')[0].split() for line in file]
+        protocols = {row[0]: int(row[1]) for row in rows if len(row) >= 2 and row[1].isdecimal()}
+        return protocols | {str(number): number for number in protocols.values()} | {'icmpv6': 58}
 
-    limits = {'direction': 3, 'action': 6, 'protocol': 4, 'source': 100,
-              'dport': 128, 'iface': 16, 'comment': 240, 'log': 7}
+
+def _firewall_macros(ticket):
+    rows = _firewall_pve_get('/cluster/firewall/macros', ticket)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and isinstance(row.get('macro'), str) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return {row['macro'].lower(): row['macro'] for row in rows}
+
+
+def _firewall_port_list(value):
+    import socket
+
+    value = re.sub(r' *(,|:) *', r'\1', value)
+    count = 0
+    for item in value.split(','):
+        if re.fullmatch(r'[0-9]{1,5}(?::[0-9]{1,5})?', item):
+            start, *end = map(int, item.split(':'))
+            if not 1 <= start <= (end[0] if end else start) <= 65535:
+                raise ValueError
+            count += 1 + len(end)
+        elif re.fullmatch(r'[A-Za-z][A-Za-z0-9_.+-]*', item):
+            try:
+                socket.getservbyname(item)
+            except OSError:
+                raise ValueError from None
+        else:
+            raise ValueError
+    if count > 15:
+        raise ValueError
+    return value
+
+
+def _firewall_rule_address(value):
+    from ipaddress import ip_address, ip_network
+
+    # Keep existing address references intact. PVE resolves them using the
+    # caller's privileges. Managing or listing those objects is a separate API.
+    if re.fullmatch(r'\+(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+|(?:(?:dc|guest)/)?[A-Za-z][A-Za-z0-9_-]+', value):
+        return value, None
+    if '-' in value:
+        start, end = map(ip_address, (item.strip() for item in value.split('-')))
+        if start.version != end.version or start > end:
+            raise ValueError
+        return f'{start}-{end}', start.version
+    addresses = [item.strip() for item in value.split(',')]
+    versions = {ip_network(item, strict=False).version for item in addresses}
+    if len(versions) != 1:
+        raise ValueError
+    return ','.join(addresses), versions.pop()
+
+
+def _firewall_rule_parameters(body, current=None, ticket=None):
+    limits = {'direction': 3, 'action': 6, 'protocol': 64, 'macro': 64, 'source': 512,
+              'dest': 512, 'sport': 128, 'dport': 128, 'icmp-type': 64,
+              'iface': 16, 'comment': 240, 'log': 7}
     if not isinstance(body, dict) or not body.keys() <= limits.keys():
         raise _GuestFirewallError('firewall_rule_invalid', 400)
     rule = {}
+    preserved = ('macro', 'dest', 'sport', 'icmp-type', 'log')
+    previous_fields = current or {}
     for key, limit in limits.items():
-        value = body.get(key, '')
+        # Older editors sent no expansion fields and could omit the log.
+        # Keep their existing values unless the caller explicitly includes them.
+        value = body.get(key, previous_fields.get(key, '') if key in preserved else '')
         if not isinstance(value, str) or len(value) > limit or any(not char.isprintable() for char in value):
             raise _GuestFirewallError('firewall_rule_invalid', 400)
         rule[key] = value.strip()
     direction, action, protocol = (rule.pop(key) for key in ('direction', 'action', 'protocol'))
-    if (direction not in ('IN', 'OUT') or action not in ('ACCEPT', 'DROP', 'REJECT')
-            or protocol not in ('tcp', 'udp', 'icmp')):
+    if direction not in ('IN', 'OUT') or action not in ('ACCEPT', 'DROP', 'REJECT'):
         raise _GuestFirewallError('firewall_rule_invalid', 400)
-    if rule['dport']:
-        rule['dport'] = re.sub(r' *(,|:) *', r'\1', rule['dport'])
-        if protocol == 'icmp' or not re.fullmatch(r'[0-9]{1,5}(?::[0-9]{1,5})?(?:,[0-9]{1,5}(?::[0-9]{1,5})?)*', rule['dport']):
-            raise _GuestFirewallError('firewall_rule_invalid', 400)
-        # Proxmox counts a port range as two numbers in the list.
-        if 1 + rule['dport'].count(',') + rule['dport'].count(':') > 15:
-            raise _GuestFirewallError('firewall_rule_invalid', 400)
-        for interval in rule['dport'].split(','):
-            start, *end = map(int, interval.split(':'))
-            if not 1 <= start <= (end[0] if end else start) <= 65535:
-                raise _GuestFirewallError('firewall_rule_invalid', 400)
-    elif not rule['source'] and protocol != 'icmp':
-        raise _GuestFirewallError('firewall_rule_invalid', 400)
-    if rule['source']:
-        try:
-            ip_network(rule['source'], strict=False)
-        except ValueError:
-            raise _GuestFirewallError('firewall_rule_invalid', 400) from None
+    family = 'ipv6-icmp' if protocol == 'icmpv6' else protocol
+    icmp_types = _FIREWALL_ICMP_TYPES.get(family, ())
+    try:
+        if protocol and protocol not in _firewall_protocols():
+            raise ValueError
+        match = {key: rule[key] for key in ('macro', 'sport', 'dport', 'icmp-type')} | {'proto': protocol}
+        existing_match = all(previous_fields.get(key, '') == value for key, value in match.items())
+        if rule['macro'] and (protocol or rule['sport'] or rule['dport'] or rule['icmp-type']) and not existing_match:
+            raise ValueError
+        if rule['icmp-type'] and (rule['icmp-type'] not in icmp_types or rule['dport']):
+            raise ValueError
+        if rule['sport'] and protocol not in _FIREWALL_PORT_PROTOCOLS:
+            raise ValueError
+        if rule['dport'] and protocol not in _FIREWALL_PORT_PROTOCOLS:
+            # Only legacy ICMP rules use this parameter for an ICMP type.
+            legacy = rule['dport']
+            if not icmp_types or (legacy not in icmp_types and not (
+                    re.fullmatch(r'0|[1-9][0-9]{0,2}', legacy) and int(legacy) <= 255)):
+                raise ValueError
+        if protocol in _FIREWALL_PORT_PROTOCOLS:
+            for key in ('sport', 'dport'):
+                if rule[key] and rule[key] != previous_fields.get(key):
+                    rule[key] = _firewall_port_list(rule[key])
+        versions = {4 if family == 'icmp' else 6} if icmp_types else set()
+        for key in ('source', 'dest'):
+            if rule[key]:
+                address, version = _firewall_rule_address(rule[key])
+                if rule[key] != previous_fields.get(key):
+                    rule[key] = address
+                if version:
+                    versions.add(version)
+        if len(versions) > 1:
+            raise ValueError
+    except ValueError:
+        raise _GuestFirewallError('firewall_rule_invalid', 400) from None
     if rule['iface'] and not re.fullmatch(r'net[0-9]+', rule['iface']):
         raise _GuestFirewallError('firewall_rule_invalid', 400)
     if 'log' in body and rule['log'] not in _FIREWALL_LOG_LEVELS:
         raise _GuestFirewallError('firewall_rule_invalid', 400)
     if rule['log'] == 'nolog':
         rule.pop('log')
-    return {'type': direction.lower(), 'action': action, 'proto': protocol,
-            **{key: value for key, value in rule.items() if value}}
+    if rule['macro'] and rule['macro'] != previous_fields.get('macro'):
+        rule['macro'] = _firewall_macros(ticket).get(rule['macro'].lower())
+        if rule['macro'] is None:
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+    expected = {'type': direction.lower(), 'action': action,
+                **{key: value for key, value in dict(rule, proto=protocol).items() if value}}
+    if current is not None:
+        # The editor displays existing values verbatim. Keep formatting on
+        # untouched fields while still normalizing a user's changed input.
+        for client_key, native_key in _FIREWALL_RULE_OPTIONAL.items():
+            previous = current.get(native_key)
+            if previous is not None and body.get(client_key) == previous:
+                expected[native_key] = previous
+    return expected
 
 
 def _firewall_editable(rule):
-    if rule['enabled'] is None or any(key in rule for key in ('macro', 'sport', 'icmp-type')):
-        return False
-    try:
-        _firewall_rule_parameters({'direction': rule['type'].upper(), 'action': rule['action'],
-                                 'protocol': rule.get('proto', ''),
-                                 **{key: rule[key] for key in ('dport', 'source', 'iface', 'comment', 'log') if key in rule}})
-    except _GuestFirewallError:
-        return False
-    return True
+    return (rule['enabled'] is not None and rule['type'] in ('in', 'out')
+            and rule['action'] in ('ACCEPT', 'DROP', 'REJECT'))
 
 
 def _firewall_write_rule(base, parameters, ticket, method, position):
@@ -16739,7 +16855,7 @@ def api_write_vm_firewall_rule(vmid):
         target = body.get('to')
         if moving and (type(target) is not int or target < 0 or target == position):
             raise _GuestFirewallError('firewall_rule_invalid', 400)
-        parameters = _firewall_rule_parameters(body['rule']) if 'rule' in body else {}
+        parameters = _firewall_rule_parameters(body['rule'], ticket=ticket) if creating else {}
         # Serialise writes from this Monitor. Native PVE takes its own lock;
         # it does not support a conditional digest for an insertion.
         with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
@@ -16748,12 +16864,6 @@ def api_write_vm_firewall_rule(vmid):
             if (node, vm_type) != (body['node'], body['type']):
                 raise _GuestFirewallError('guest_changed', 409)
             base = f'/nodes/{node}/{vm_type}/{vmid}'
-            if 'iface' in parameters:
-                config = _firewall_pve_get(f'{base}/pending', ticket)
-                if not isinstance(config, list) or not any(
-                        isinstance(row, dict) and row.get('key') == parameters['iface']
-                        and isinstance(row.get('value'), str) for row in config):
-                    raise _GuestFirewallError('firewall_rule_invalid', 400)
             native = _firewall_rules(base, ticket, with_digest=True)
             before = native['rules']
             if body['revision'] != _firewall_rule_revision(guest, native):
@@ -16781,20 +16891,26 @@ def api_write_vm_firewall_rule(vmid):
                     if not _firewall_editable(current):
                         raise _GuestFirewallError('firewall_rule_not_editable', 409)
                     enabled = current['enabled']
-                    cleared = {key for key in ('dport', 'source', 'iface', 'comment')
-                               if key in current and key not in expected}
-                    # An older client may omit log; only an explicit Off clears it.
-                    if 'log' in body['rule'] and 'log' in current and 'log' not in expected:
-                        cleared.add('log')
-                    expected = {key: value for key, value in current.items()
-                                if key not in cleared and key != 'ipversion'} | expected
+                    requested = _firewall_rule_parameters(body['rule'], current, ticket)
+                    cleared = set(_FIREWALL_RULE_OPTIONAL.values()) & (current.keys() - requested.keys())
+                    changes = {key: value for key, value in requested.items() if current.get(key) != value}
+                    if not cleared and not changes:
+                        return jsonify({'vmid': vmid, 'node': node, 'type': vm_type, 'updated': True})
+                    parameters.update(changes)
+                    expected = dict(requested, pos=position, enabled=enabled)
                     if cleared:
                         parameters['delete'] = ','.join(sorted(cleared))
                 elif method == 'PATCH':
                     if current['enabled'] is None:
                         raise _GuestFirewallError('firewall_rule_not_editable', 409)
                     expected = {key: value for key, value in current.items() if key != 'ipversion'} | {'enabled': enabled}
-            if method != 'DELETE' and not moving:
+            if 'iface' in parameters:
+                config = _firewall_pve_get(f'{base}/pending', ticket)
+                if not isinstance(config, list) or not any(
+                        isinstance(row, dict) and row.get('key') == parameters['iface']
+                        and isinstance(row.get('value'), str) for row in config):
+                    raise _GuestFirewallError('firewall_rule_invalid', 400)
+            if creating or (method == 'PATCH' and not moving):
                 parameters['enable'] = int(enabled)
             _firewall_write_rule(base, parameters, ticket, method, position)
             try:
@@ -16847,7 +16963,7 @@ def _firewall_log(base, vmid, ticket, start, limit):
 @app.route('/api/vms/<int:vmid>/firewall/<section>', methods=['GET'])
 @require_auth
 def api_vm_firewall(vmid, section):
-    if section not in ('status', 'rules', 'log'):
+    if section not in ('status', 'rules', 'log', 'rule-options'):
         return jsonify({'error': 'firewall_read_failed'}), 404
     expected_node, expected_type = request.args.get('node'), request.args.get('type')
     # The documented log endpoint also accepts its original VMID-only URL.
@@ -16882,6 +16998,16 @@ def api_vm_firewall(vmid, section):
         elif section == 'rules':
             native = _firewall_rules(base, ticket, with_digest=True)
             result = _firewall_rules_snapshot((node, vm_type, signature), native, _firewall_can_add(ticket, privileges))
+        elif section == 'rule-options':
+            if not _firewall_can_add(ticket, privileges):
+                raise _GuestFirewallError('permission_denied', 403)
+            protocols = _firewall_protocols()
+            result = {
+                'macros': sorted(_firewall_macros(ticket).values(), key=str.casefold),
+                'protocols': [{'value': value, 'number': number, 'ports': value in _FIREWALL_PORT_PROTOCOLS}
+                              for value, number in sorted(protocols.items(), key=lambda item: (item[0].isdigit(), item[0]))],
+                'icmp_types': _FIREWALL_ICMP_TYPES,
+            }
         else:
             result = _firewall_status(base, node_path, ticket)
             result['can_configure'] = _firewall_can_add(ticket, privileges)

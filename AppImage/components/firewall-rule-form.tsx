@@ -22,6 +22,16 @@ export type FirewallRuleDraft = {
   iface: string
   comment: string
   log?: string
+  macro?: string
+  dest?: string
+  sport?: string
+  "icmp-type"?: string
+}
+
+export type GuestRuleOptions = {
+  macros: string[]
+  protocols: { value: string; number: number; ports: boolean }[]
+  icmp_types: Record<string, string[]>
 }
 
 type Props = {
@@ -34,17 +44,42 @@ type Props = {
   targetField?: ReactNode
   description?: ReactNode
   submitDisabled?: boolean
-  hideIcmpPort?: boolean
+  guestOptions?: GuestRuleOptions
   submitLabel?: string
   editing?: boolean
 }
 
 export function FirewallRuleForm({
   draft, onChange, onCancel, onSubmit, saving, interfaces, targetField,
-  description, submitDisabled, hideIcmpPort, submitLabel, editing,
+  description, submitDisabled, guestOptions, submitLabel, editing,
 }: Props) {
   const t = useT()
   const st = (key: string) => t(`securityPage.${key}`)
+  const gt = (key: string) => t(`vmLxc.firewall.${key}`)
+  const icmpFamily = (protocol: string) => protocol === "icmpv6" ? "ipv6-icmp" : protocol
+  const icmpTypes = guestOptions?.icmp_types[icmpFamily(draft.protocol)]
+  const showPorts = !guestOptions || guestOptions.protocols.some(option => option.value === draft.protocol && option.ports)
+  const setProtocol = (protocol: string, changes: Partial<FirewallRuleDraft> = {}) => {
+    if (!guestOptions) {
+      onChange({ ...draft, protocol, ...changes })
+      return
+    }
+    const keepsPorts = guestOptions.protocols.some(option => option.value === protocol && option.ports) && showPorts
+    const keepsIcmp = Boolean(icmpTypes) && icmpFamily(protocol) === icmpFamily(draft.protocol)
+    onChange({
+      ...draft, protocol, macro: "", dport: keepsPorts || keepsIcmp ? draft.dport : "",
+      sport: keepsPorts ? draft.sport : "", "icmp-type": keepsIcmp ? draft["icmp-type"] : "",
+      ...changes,
+    })
+  }
+  const protocols = guestOptions ? [
+    { value: "", label: gt("anyProtocol") },
+    ...guestOptions.protocols.map(({ value, number }) => ({
+      value, label: value === String(number) ? value : `${value} (${number})`,
+    })),
+  ] : [{ value: "tcp", label: "TCP" }, { value: "udp", label: "UDP" }, { value: "icmp", label: "ICMP (ping)" }]
+  const macro = draft.macro ?? ""
+  const icmpType = draft["icmp-type"] || draft.dport
   return (
     <div className={editing ? "space-y-3" : "border border-orange-500/30 rounded-lg p-4 bg-orange-500/5 space-y-4"}>
       {!editing && <div className="flex items-center gap-2 mb-1">
@@ -71,10 +106,8 @@ export function FirewallRuleForm({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => onChange({
-                ...draft,
+              onClick={() => setProtocol(preset.proto, {
                 dport: preset.port,
-                protocol: preset.proto,
                 comment: preset.comment,
                 direction: "IN",
                 action: "ACCEPT",
@@ -106,24 +139,47 @@ export function FirewallRuleForm({
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">{st("firewall.fields.protocol")}</Label>
-          <OptionSelect value={draft.protocol} onChange={protocol => onChange({ ...draft, protocol, dport: hideIcmpPort && protocol === "icmp" ? "" : draft.dport })}
+          <OptionSelect value={draft.protocol} onChange={setProtocol} disabled={Boolean(macro)}
             ariaLabel={st("firewall.fields.protocol")} className="bg-card"
-            options={[{ value: "tcp", label: "TCP" }, { value: "udp", label: "UDP" }, { value: "icmp", label: "ICMP (ping)" }]} />
+            options={protocols} />
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
+        {guestOptions && <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">{gt("ruleMacro")}</Label>
+          <OptionSelect value={macro} onChange={value => {
+            if (value) setProtocol("", { macro: value })
+            else onChange({ ...draft, macro: "" })
+          }}
+            ariaLabel={gt("ruleMacro")} className="bg-card"
+            options={[{ value: "", label: gt("noMacro") }, ...guestOptions.macros.map(value => ({ value, label: value }))]} />
+        </div>}
+        {icmpTypes && !macro && <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">{gt(icmpFamily(draft.protocol) === "icmp" ? "icmpType" : "icmpv6Type")}</Label>
+          <OptionSelect value={icmpType} onChange={value => onChange({ ...draft, dport: "", "icmp-type": value })}
+            ariaLabel={gt(icmpFamily(draft.protocol) === "icmp" ? "icmpType" : "icmpv6Type")} className="bg-card"
+            options={[{ value: "", label: gt("anyIcmpType") },
+                      ...icmpTypes.map(value => ({ value, label: value })),
+                      ...(icmpType && !icmpTypes.includes(icmpType) ? [{ value: icmpType, label: icmpType }] : [])]} />
+        </div>}
+        {guestOptions && showPorts && !macro && <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">{gt("sourcePort")}</Label>
+          <Input aria-label={gt("sourcePort")} placeholder={st("firewall.placeholders.destinationPort")}
+            value={draft.sport ?? ""} onChange={event => onChange({ ...draft, sport: event.target.value })}
+            className="h-9 text-sm" />
+          <p className="text-[10px] text-muted-foreground">{st("firewall.destinationPortHint")}</p>
+        </div>}
+        {showPorts && !macro && <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">{st("firewall.fields.destinationPort")}</Label>
           <Input
             placeholder={st("firewall.placeholders.destinationPort")}
             value={draft.dport}
             onChange={(e) => onChange({...draft, dport: e.target.value})}
             className="h-9 text-sm"
-            disabled={hideIcmpPort && draft.protocol === "icmp"}
           />
           <p className="text-[10px] text-muted-foreground">{st("firewall.destinationPortHint")}</p>
-        </div>
+        </div>}
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">{st("firewall.fields.sourceAddress")}</Label>
           <Input
@@ -134,6 +190,13 @@ export function FirewallRuleForm({
           />
           <p className="text-[10px] text-muted-foreground">{st("firewall.sourceAddressHint")}</p>
         </div>
+        {guestOptions && <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">{gt("destinationAddress")}</Label>
+          <Input aria-label={gt("destinationAddress")} placeholder={gt("destinationAddressPlaceholder")}
+            value={draft.dest ?? ""} onChange={event => onChange({ ...draft, dest: event.target.value })}
+            className="h-9 text-sm" />
+          <p className="text-[10px] text-muted-foreground">{gt("destinationAddressHint")}</p>
+        </div>}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -165,6 +228,9 @@ export function FirewallRuleForm({
           className="h-9 text-sm"
         />
       </div>
+
+      {guestOptions && !macro && !draft.protocol && !draft.source.trim() && !draft.dest?.trim() &&
+        <p className="text-xs text-amber-700 dark:text-amber-300">{gt("ruleAllTraffic")}</p>}
 
       <div className="flex gap-2 justify-end">
         <Button

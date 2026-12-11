@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowDownLeft, ArrowDownToLine, ArrowUp, ArrowUpDown, ArrowUpRight, ArrowUpToLine, Check, ChevronRight, GripVertical, Loader2, Pencil, Plus, Power, RefreshCw, Settings2, Shield, Trash2 } from "lucide-react"
-import { FIREWALL_LOG_LEVELS, FirewallRuleForm, type FirewallRuleDraft } from "./firewall-rule-form"
+import { FIREWALL_LOG_LEVELS, FirewallRuleForm, type FirewallRuleDraft, type GuestRuleOptions } from "./firewall-rule-form"
 import { GuestFirewallSettings, type FirewallGuest } from "./guest-firewall-settings"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
@@ -46,6 +46,7 @@ function draftFromRule(rule: Rule): FirewallRuleDraft {
   return {
     direction: rule.type.toUpperCase(), action: rule.action, protocol: rule.proto ?? "",
     dport: rule.dport ?? "", source: rule.source ?? "", iface: rule.iface ?? "", comment: rule.comment ?? "",
+    macro: rule.macro ?? "", dest: rule.dest ?? "", sport: rule.sport ?? "", "icmp-type": rule["icmp-type"] ?? "",
     log: rule.log ?? "nolog",
   }
 }
@@ -83,7 +84,7 @@ const coverageTone: Record<Status["status"], string> = {
 const emptyStateClass = "rounded-lg border border-dashed border-border px-4 py-5 text-center"
 const ruleButtonClass = "h-7 shrink-0 gap-1.5 whitespace-nowrap text-xs max-sm:size-8 max-sm:px-0"
 
-function useFirewallRead<T>(guest: Guest, section: Section, active: boolean) {
+function useFirewallRead<T>(guest: Guest, section: Section | "rule-options", active: boolean) {
   const { vmid, node, type } = guest
   const [version, setVersion] = useState(0)
   const [reading, setReading] = useState<Reading<T>>({ loading: true })
@@ -460,7 +461,8 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
   const log = useFirewallRead<Logs>(guest, "log", section === "log")
   const active = { status, rules, log }[section]
   const scrollRegion = useRef<HTMLDivElement>(null)
-  const [ruleForm, setRuleForm] = useState<{ draft: FirewallRuleDraft; revision: string; original?: Rule }>()
+  const [ruleForm, setRuleForm] = useState<{ draft: FirewallRuleDraft; revision: string; original?: Rule; touched?: boolean }>()
+  const ruleOptions = useFirewallRead<GuestRuleOptions>(guest, "rule-options", Boolean(ruleForm))
   const [expandedRule, setExpandedRule] = useState<number>()
   const [confirmation, setConfirmation] = useState<RuleConfirmation>()
   const [saving, setSaving] = useState(false)
@@ -546,10 +548,19 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
   if (ruleForm?.original?.iface && !usableInterfaces.some(item => item.value === ruleForm.original?.iface)) {
     usableInterfaces.push({ value: ruleForm.original.iface, label: ruleForm.original.iface })
   }
-  const editor = ruleForm && (
+  const editor = ruleForm && (!ruleOptions.data || ruleOptions.error ? (
+    <div className="space-y-2 rounded-md border p-3 text-sm">
+      <p role={ruleOptions.error ? "alert" : "status"}>{t(`${scope}.${ruleOptions.error ?? "reading"}`)}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => setRuleForm(undefined)}>{t("actions.cancel")}</Button>
+        {ruleOptions.error === "readError" &&
+          <Button size="sm" variant="outline" onClick={ruleOptions.refresh}>{t(`${scope}.refresh`)}</Button>}
+      </div>
+    </div>
+  ) : (
     <FirewallRuleForm
       draft={ruleForm.draft}
-      onChange={draft => setRuleForm({ ...ruleForm, draft })}
+      onChange={draft => setRuleForm({ ...ruleForm, draft, touched: true })}
       onCancel={() => {
         if (submitting.current) return
         setRuleForm(undefined)
@@ -560,17 +571,16 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
       }, ruleForm.original ? "ruleUpdated" : "activeRuleSaved")}
       saving={saving}
       interfaces={usableInterfaces}
+      guestOptions={ruleOptions.data}
       description={<p className="text-sm text-muted-foreground">{t(`${scope}.${
         ruleForm.original ? ruleForm.original.enabled ? "activeEditHelp" : "inactiveEditHelp" : "activeRuleHelp"
       }`)}</p>}
       submitDisabled={revision !== ruleForm.revision ||
-        (ruleForm.original !== undefined && !ruleHasChanges(ruleForm.draft, ruleForm.original)) ||
-        (ruleForm.draft.protocol !== "icmp" && !ruleForm.draft.dport.trim() && !ruleForm.draft.source.trim())}
-      hideIcmpPort
+        (ruleForm.original ? !ruleHasChanges(ruleForm.draft, ruleForm.original) : !ruleForm.touched)}
       editing={Boolean(ruleForm.original)}
       submitLabel={ruleForm.original ? t("securityPage.firewall.saveChanges") : undefined}
     />
-  )
+  ))
 
   return (
     <Tabs className="flex min-h-0 flex-1 flex-col" value={section} onValueChange={value => {
@@ -603,7 +613,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
                 setExpandedRule(undefined)
                 setRuleForm({ revision, draft: {
                   direction: "IN", action: "ACCEPT", protocol: "tcp", dport: "", source: "", iface: "", comment: "",
-                  log: "nolog",
+                  log: "nolog", macro: "", dest: "", sport: "", "icmp-type": "",
                 } })
               }}>
               <Plus className="size-3.5" />{t("securityPage.firewall.addRule")}

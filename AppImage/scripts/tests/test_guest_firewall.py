@@ -46,6 +46,7 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.profile = "admin"
         self.start = "/nodes/test-node"
         self.maps = {"/cluster/firewall/options": {"enable": 1},
+                     "/cluster/firewall/macros": [{"macro": "SSH", "descr": "SSH"}, {"macro": "Ping"}],
                      self.start + "/firewall/options": {"enable": 0},
                      self.start + "/services/pve-firewall/state": {
                          "service": "pve-firewall", "state": "running", "active-state": "active"}}
@@ -65,7 +66,8 @@ class GuestFirewallReadTests(unittest.TestCase):
                  or getattr(item, "name", "") in ("_GuestFirewallError", "api_vm_firewall", "api_write_vm_firewall_rule",
                                                   "api_vm_firewall_settings")
                  or isinstance(item, ast.Assign) and isinstance(item.targets[0], ast.Name)
-                 and item.targets[0].id in ("_FIREWALL_WRITE_LOCKS", "_FIREWALL_LOG_LEVELS")]
+                 and item.targets[0].id in ("_FIREWALL_WRITE_LOCKS", "_FIREWALL_LOG_LEVELS",
+                                            "_FIREWALL_RULE_OPTIONAL", "_FIREWALL_PORT_PROTOCOLS", "_FIREWALL_ICMP_TYPES")]
         scope = dict(app=self.app, require_auth=jwt_middleware.require_auth, jsonify=jsonify,
                      request=request, g=g, re=re, json=json, urllib=urllib,
                      time=SimpleNamespace(time=lambda: 1000),
@@ -359,6 +361,90 @@ class GuestFirewallReadTests(unittest.TestCase):
             "dport": "53,5353:5355", "enable": 1,
         })
         self.assertEqual(self.add_rule(*args, dport=fifteen_ports, enabled=True).status_code, 201)
+
+    def test_expanded_rule_transitions_preserve_native_fields_and_order(self):
+        self.grants["VM.Config.Network"] = 0
+        for vmid, guest_type, token, enabled in ((105, "qemu", "local", 0), (106, "lxc", self.ticket, 1)):
+            with self.subTest(guest_type=guest_type):
+                args = (vmid, guest_type, token)
+                path = f"{self.start}/{guest_type}/{vmid}/firewall/rules"
+                sibling = {"pos": 0, "type": "group", "action": "keep", "enable": 1, "digest": "a" * 40}
+                self.maps[path] = [sibling]
+                result = self.add_rule(*args, protocol="sctp", sport="10, 20 : 30", dport="1200",
+                                       source="2001:db8:1::/64", dest="2001:db8:2::/64",
+                                       iface="net1", comment="preserve", log="warning", enabled=bool(enabled))
+                self.assertEqual(result.status_code, 201, result.get_json())
+                row = self.maps[path][0]
+                row['digest'] = "a" * 40
+                self.assertEqual((row["proto"], row["sport"], row["dest"]), ("sctp", "10,20:30", "2001:db8:2::/64"))
+                default = dict(source="2001:db8:1::/64", dest="2001:db8:2::/64", iface="net1",
+                               comment="preserve", log="warning", dport="", sport="", macro="", **{"icmp-type": ""})
+                revision = self.read("rules", vmid, guest_type, token=token)[1]["add_rule_revision"]
+                updates = [
+                    dict(default, protocol="", macro="ssh"),
+                    dict(default, protocol="ipv6-icmp", **{"icmp-type": "packet-too-big"}),
+                    dict(default, protocol=""),
+                ]
+                for draft in updates:
+                    result = self.add_rule(*args, position=0, **draft)
+                    self.assertEqual(result.status_code, 200, (draft, result.get_json()))
+                    self.assertEqual((row["pos"], row["enable"], row["iface"], row["comment"], row["log"]),
+                                     (0, enabled, "net1", "preserve", "warning"))
+                    self.assertEqual(row["dest"], default["dest"])
+                    self.assertEqual(self.maps[path][1], dict(sibling, pos=1))
+                    self.assertNotIn("sport", row)
+                    self.assertNotIn("dport", row)
+                    self.assertEqual(row.get("proto", ""), draft["protocol"])
+                    self.assertEqual(row.get("macro", ""), draft["macro"].upper())
+                    self.assertEqual(row.get("icmp-type", ""), draft.get("icmp-type", ""))
+                self.assertEqual(self.add_rule(*args, position=0, revision=revision, **updates[0]).status_code, 409)
+                writes = (self.pve_create.call_count, sum(call.args[0][:2] == ["pvesh", "set"]
+                                                         for call in self.process.call_args_list))
+                self.assertEqual(self.add_rule(*args, position=0, **updates[-1]).status_code, 200)
+                self.assertEqual(writes, (self.pve_create.call_count, sum(call.args[0][:2] == ["pvesh", "set"]
+                                                                       for call in self.process.call_args_list)))
+
+    def test_options_and_incompatible_rule_fields(self):
+        self.grants["VM.Config.Network"] = 0
+        args = (106, "lxc", self.ticket)
+        code, options = self.read("rule-options", *args[:2], token=self.ticket)
+        self.assertEqual(code, 200)
+        self.assertEqual(options["macros"], ["Ping", "SSH"])
+        self.assertIn({"value": "132", "number": 132, "ports": True}, options["protocols"])
+        self.assertIn("packet-too-big", options["icmp_types"]["ipv6-icmp"])
+        for changes in (dict(protocol="", sport="22"), dict(protocol="gre", dport="80"),
+                        dict(macro="SSH", protocol="tcp"), dict(protocol="", macro="invented", dport=""),
+                        dict(protocol="icmp", dport="", **{"icmp-type": "packet-too-big"}),
+                        dict(protocol="ipv6-icmp", dport="", dest="192.0.2.1"),
+                        dict(protocol="", dport="", source="192.0.2.4", dest="2001:db8::1")):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.add_rule(*args, **changes).status_code, 400)
+        self.pve_create.assert_not_called()
+        self.grants.pop("VM.Config.Network")
+        self.assertEqual(self.read("rule-options", *args[:2], token=self.ticket)[0], 403)
+
+    def test_edit_legacy_numeric_icmp_without_rewriting_match(self):
+        self.grants["VM.Config.Network"] = 0
+        path = self.start + "/lxc/106/firewall/rules"
+        self.maps[path] = [{"pos": 0, "type": "in", "action": "ACCEPT", "proto": "icmp",
+                           "dport": "8", "enable": 1, "digest": "a" * 40}]
+        response = self.add_rule(106, "lxc", self.ticket, position=0, protocol="icmp", dport="8",
+                                 comment="rename only", **{"icmp-type": ""})
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(self.pve_create.call_args.args[1], {"comment": "rename only", "digest": "a" * 40})
+        self.assertEqual(self.maps[path][0]["dport"], "8")
+
+    def test_edit_preserves_an_existing_native_macro_and_scoped_reference(self):
+        self.grants["VM.Config.Network"] = 0
+        path = self.start + "/lxc/106/firewall/rules"
+        original = {"pos": 0, "type": "in", "action": "ACCEPT", "macro": "SSH", "proto": "tcp",
+                    "dport": "22", "dest": "+sdn/vnet/example", "enable": 0, "digest": "a" * 40}
+        self.maps[path] = [original.copy()]
+        result = self.add_rule(106, "lxc", self.ticket, position=0, macro="SSH", dest=original["dest"],
+                               comment="rename only")
+        self.assertEqual(result.status_code, 200, result.get_json())
+        self.assertEqual(self.pve_create.call_args.args[1], {"comment": "rename only", "digest": "a" * 40})
+        self.assertEqual(self.maps[path][0], dict(original, comment="rename only"))
 
     def test_rule_log_level_can_be_set_preserved_and_cleared(self):
         self.grants["VM.Config.Network"] = 0

@@ -26,6 +26,7 @@ const firewallRequests = []
 const firewallWrites = []
 const firewallSettingsRequests = []
 const firewallSettingsWrites = []
+const hostFirewallWrites = []
 let wizardSwitchColors
 let firewallEditor = false
 let firewallSettingsEditor = false
@@ -42,6 +43,13 @@ let firewallRulesReply = 200
 let fixtureRuleRevision = "fixture-revision"
 let legacyMoveResponse = false
 let firewallHasLogs = false
+const fixtureRuleOptions = {
+  macros: ["Ping", "SSH"],
+  protocols: [{ value: "tcp", number: 6, ports: true }, { value: "udp", number: 17, ports: true },
+    { value: "icmp", number: 1, ports: false }, { value: "ipv6-icmp", number: 58, ports: false },
+    { value: "sctp", number: 132, ports: true }, { value: "gre", number: 47, ports: false }],
+  icmp_types: { icmp: ["echo-request"], "ipv6-icmp": ["packet-too-big", "neighbor-solicitation"] },
+}
 const removalRequests = []
 const startRequests = []
 const startTask = "UPID:fixture:0000000A:0000000B:0000000C:vzstart:302:root@pam:"
@@ -87,6 +95,10 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (url.origin === origin && url.pathname === "/api/security/firewall/rules" && request.method === "POST") {
+    hostFirewallWrites.push(JSON.parse(request.postData))
+    return reply(200, JSON.stringify({ success: true }), "application/json")
+  }
   const removal = url.origin === origin && /^\/api\/vms\/(100|300|301|302)\/(remove-preview|remove-operation|remove|disable-removal-protection)$/.exec(url.pathname)
   if (removal) {
     const vmid = Number(removal[1])
@@ -192,10 +204,14 @@ async function respond({ requestId, request }) {
     const payload = JSON.parse(request.postData)
     firewallWrites.push({ method: request.method, payload })
     const result = { vmid: 202, node: "fixture", type: "qemu" }
+    const nativeValues = payload.rule && {
+      ...Object.fromEntries(["macro", "source", "dest", "sport", "dport", "icmp-type", "iface", "comment", "log"]
+        .map(key => [key, payload.rule[key] || undefined])),
+      type: payload.rule.direction.toLowerCase(), action: payload.rule.action, proto: payload.rule.protocol || undefined,
+    }
     if (request.method === "POST") {
-      const { direction, action, protocol, dport, comment, log } = payload.rule
-      fixtureFirewallRules = [{ pos: 0, type: direction.toLowerCase(), action, proto: protocol, dport,
-        comment, log, enabled: payload.enabled }, ...fixtureFirewallRules.map(row => ({ ...row, pos: row.pos + 1 }))]
+      fixtureFirewallRules = [{ pos: 0, ...nativeValues, enabled: payload.enabled },
+        ...fixtureFirewallRules.map(row => ({ ...row, pos: row.pos + 1 }))]
       return reply(201, JSON.stringify({ ...result, created: true }), "application/json")
     }
     if (request.method === "DELETE") {
@@ -217,7 +233,7 @@ async function respond({ requestId, request }) {
       return reply(200, JSON.stringify({ ...result, moved: true, rules_snapshot }), "application/json")
     }
     if (request.method === "PATCH") fixtureFirewallRules[payload.pos].enabled = payload.enabled
-    else Object.assign(fixtureFirewallRules[payload.pos], { comment: payload.rule.comment, log: payload.rule.log })
+    else Object.assign(fixtureFirewallRules[payload.pos], nativeValues)
     return reply(200, JSON.stringify({ ...result, updated: true }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/vms/100/firewall/settings" && firewallSettingsEditor) {
@@ -247,7 +263,7 @@ async function respond({ requestId, request }) {
     return reply(403, "", "text/plain")
   }
   if (url.origin !== origin) return reply(404, "", "text/plain")
-  const firewall = /^\/api\/vms\/(\d+)\/firewall\/(status|rules|log)$/.exec(url.pathname)
+  const firewall = /^\/api\/vms\/(\d+)\/firewall\/(status|rules|log|rule-options)$/.exec(url.pathname)
   if (firewall) {
     const [, vmid, section] = firewall
     const guest = guests.find(item => String(item.vmid) === vmid)
@@ -267,6 +283,7 @@ async function respond({ requestId, request }) {
         add_rule_revision: firewallEditor && vmid === "202" ? fixtureRuleRevision : null,
         editable_rule_positions: firewallEditor && vmid === "202" ? [0] : [],
         writable_rule_positions: firewallEditor && vmid === "202" ? fixtureFirewallRules.map(rule => rule.pos) : [] },
+      "rule-options": fixtureRuleOptions,
       log: { logs: firewallHasLogs ? Array.from({ length: 70 }, (_, index) =>
         ({ n: index + 1, t: `${vmid} ${index % 3 === 0 ? 4 : index % 3 === 1 ? 6 : 3} tap${vmid}i0-IN DROP firewall sample ${index + 1}` })) : [] },
     }[section]
@@ -292,6 +309,8 @@ async function respond({ requestId, request }) {
     "/api/system-info": { hostname: "fixture", uptime: "1d", product: "pve" },
     "/api/vms": guests,
     "/api/backups/storages": [],
+    "/api/security/firewall/status": { success: true, pve_firewall_installed: true, pve_firewall_active: true,
+      cluster_fw_enabled: true, host_fw_enabled: true, rules_count: 0, rules: [], monitor_port_open: true },
   }[url.pathname] ?? (guest && { ...guest, config: {} })
   if (url.pathname.startsWith("/api/")) return reply(data ? 200 : 404, JSON.stringify(data ?? {}), "application/json")
   const file = path.join(output, url.pathname === "/" ? "index.html" : url.pathname)
@@ -465,7 +484,8 @@ async function verifyGuestFirewall() {
   const { payload } = firewallWrites[0]
   assert.deepEqual({ ...payload, rule: { ...payload.rule, comment: "" } }, {
     node: "fixture", type: "qemu", revision: "fixture-revision", enabled: true,
-    rule: { direction: "IN", action: "ACCEPT", protocol: "tcp", dport: "443", source: "", iface: "", comment: "", log: "info" },
+    rule: { direction: "IN", action: "ACCEPT", protocol: "tcp", dport: "443", source: "", iface: "", comment: "",
+      log: "info", macro: "", dest: "", sport: "", "icmp-type": "" },
   })
   const firstRule = `(${firewallPanel}).querySelector('ol li button[aria-expanded]')`
   await waitFor(`Boolean(${button("Add rule")})`)
@@ -621,6 +641,56 @@ async function verifyGuestFirewall() {
   await waitFor(`Boolean(${lastGrip}) && (${firstRule}).textContent.includes('0.0.0.0/0')`)
   assert.equal(ruleReads(), readsBeforeMove + 1, "Legacy move response must refresh once")
   console.log("Guest firewall rules: move with verified response and no extra GET, cancel, drag and legacy refresh")
+
+  const choose = async (label, text) => {
+    const trigger = labelled(label)
+    await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const option = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(text)})`
+    await waitFor(`Boolean(${option})`)
+    await click(option)
+  }
+  const changeField = (label, value) => evaluate(`(() => {
+    const input = ${labelled(label)};
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, ${JSON.stringify(value)});
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`)
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth === 320")
+  await click(button("Add rule"))
+  await waitFor(`Boolean(${labelled("Proxmox macro")})`)
+  assert.ok(await evaluate(`(${firewallPanel}).scrollWidth <= (${firewallPanel}).clientWidth + 1`))
+  await choose("Protocol", "sctp (132)")
+  await changeField("Source port", "1024:2048")
+  await changeField("Destination address", "2001:db8::/64")
+  await choose("Proxmox macro", "SSH")
+  assert.equal(await evaluate(`Boolean(${labelled("Source port")})`), false)
+  assert.equal(await evaluate(`${labelled("Protocol")}.disabled`), true)
+  await choose("Proxmox macro", "No macro")
+  await choose("Protocol", "ipv6-icmp (58)")
+  await choose("ICMPv6 type", "packet-too-big")
+  await click(button("Add rule"))
+  await waitFor(firewallText("The rule was added and enabled."))
+  assert.deepEqual(firewallWrites.at(-1).payload.rule, {
+    direction: "IN", action: "ACCEPT", protocol: "ipv6-icmp", dport: "", source: "", iface: "", comment: "",
+    log: "nolog", macro: "", dest: "2001:db8::/64", sport: "", "icmp-type": "packet-too-big",
+  })
+  await waitFor(`Boolean(${button("Add rule")})`)
+  await click(firstRule)
+  await click(button("Edit"))
+  await waitFor(`Boolean(${labelled("ICMPv6 type")})`)
+  assert.equal(await evaluate(`${labelled("ICMPv6 type")}.textContent`), "packet-too-big")
+  await choose("Protocol", "Any protocol")
+  assert.equal(await evaluate(`Boolean(${labelled("ICMPv6 type")})`), false)
+  assert.equal(await evaluate(`${labelled("Destination address")}.value`), "2001:db8::/64")
+  await click(saveRule)
+  await waitFor(firewallText("Rule changes were saved."))
+  assert.equal(firewallWrites.at(-1).payload.rule.protocol, "")
+  assert.equal(firewallWrites.at(-1).payload.rule["icmp-type"], "")
+  assert.equal(firewallWrites.at(-1).payload.rule.dest, "2001:db8::/64")
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth === 1440")
+  console.log("Guest firewall editor: native protocol and macro selection, ports, ICMPv6, any protocol and 320 px layout")
+
   firewallEditor = false
   firewallRulesReply = 403
   await click(button("Refresh"))
@@ -1069,6 +1139,35 @@ async function verifyLxcRemoval() {
   console.log("LXC removal: direct button, running guard and hint, exact ID, native options, mobile, task recovery, and cancel then start with warnings")
 }
 
+async function verifyHostFirewallForm() {
+  const control = (selector, label) =>
+    `[...document.querySelectorAll(${JSON.stringify(selector)})].find(el => el.textContent.trim() === ${JSON.stringify(label)})`
+  const admin = control("button[aria-haspopup=menu]", "Admin")
+  await waitFor(`Boolean(${admin})`)
+  await evaluate(`(${admin}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+  const security = control("[role=menuitem]", "Security")
+  await waitFor(`Boolean(${security})`)
+  await click(security)
+  const addRule = control("button", "Add rule")
+  await waitFor(`Boolean(${addRule})`)
+  await click(addRule)
+  await waitFor(`Boolean(${labelled("Apply to")})`)
+  assert.equal(await evaluate(`Boolean(${labelled("Proxmox macro")} || ${labelled("Destination address")})`), false)
+  assert.equal(await evaluate(`${labelled("Protocol")}.textContent`), "TCP")
+  await click(control("button", "HTTPS"))
+  await click(`[...document.querySelectorAll('button')].filter(el => el.textContent.trim() === 'Add rule').at(-1)`)
+  for (let attempt = 0; hostFirewallWrites.length === 0 && attempt < 30; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.equal(hostFirewallWrites.length, 1)
+  assert.deepEqual({ ...hostFirewallWrites[0], comment: "" }, {
+    direction: "IN", action: "ACCEPT", protocol: "tcp", dport: "443", sport: "",
+    source: "", iface: "", comment: "", level: "host",
+  })
+  await openInventory()
+  console.log("Host Security firewall: existing form, HTTPS preset and legacy payload")
+}
+
 async function run() {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" })
   sessionId = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId
@@ -1087,6 +1186,7 @@ async function run() {
   await verifyPlainLxcWizard()
   await verifyGuestFirewall()
   await verifyGuestFirewallSettings()
+  await verifyHostFirewallForm()
   await verifyLxcRemoval()
   await waitFor("Boolean(localStorage.getItem('proxmenux.vmListLayout.v1'))")
   const initialSettings = await evaluate("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1'))")
