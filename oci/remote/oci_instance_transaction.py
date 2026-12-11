@@ -2266,7 +2266,7 @@ def check_rollback_mounts(current, state, held):
     if any(m['volume'].startswith('/') and (m['volume'], target) not in known_binds
            for target, m in attached.items()):
         raise ValueError(translate('A host mount is not part of the journal; recovery blocked'))
-    if held is None and (retained or any(not m['volume'].startswith('/') for m in attached.values())):
+    if held is None and any(not m['volume'].startswith('/') for m in attached.values()):
         raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
 
 
@@ -2333,6 +2333,9 @@ def recover(root, journal):
     stage = state.get('stage')
     held = owned(stage, 'proxmenux-transaction=' + state['id']) if (
         stage and Path(f'/etc/pve/lxc/{stage}.conf').exists()) else None
+    # Detached disks are not in the backup, even if the candidate is absent.
+    if held is None and state.get('retained_unused'):
+        raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
     if current_path.exists():
         current = owned(vmid, record['installation_id'])
         check_rollback_mounts(current, state, held)

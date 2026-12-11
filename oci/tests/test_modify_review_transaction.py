@@ -196,13 +196,25 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         state['phase'] = 'installing-candidate'
         instances.write(journal, state)
         self.configs[115] += b'mp0: local-zfs:subvol-115-disk-3,mp=/config,backup=1\n'
+        candidate = self.configs[115]
         pending = instances.read(self.root, 115)
-        for reused in (False, True):
-            with self.subTest(reused=reused):
-                if reused:
+        self.configs.pop(900)
+        for scenario in ('absent holder', 'reused holder', 'detached disks only', 'no candidate'):
+            with self.subTest(scenario=scenario):
+                self.configs.pop(900, None)
+                self.configs[115] = candidate
+                if scenario == 'reused holder':
                     self.configs[900] = b'hostname: unrelated\n'
-                else:
-                    del self.configs[900]
+                elif scenario == 'detached disks only':
+                    self.configs[115] = self.base_config
+                elif scenario == 'no candidate':
+                    del self.configs[115]
+                journal_state = copy.deepcopy(state)
+                if scenario == 'absent holder':
+                    journal_state['retained_unused'] = {}
+                    self.configs[115] = b''.join(line for line in candidate.splitlines(keepends=True)
+                                                 if not line.startswith(b'unused'))
+                instances.write(journal, journal_state)
                 before = dict(self.configs)
                 self.commands.clear()
                 transaction.stop.reset_mock()
@@ -215,7 +227,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
                                                   ('pct', 'restore'), ('pct', 'destroy'))
                                      for args in self.commands))
                 self.assertEqual(instances.read(self.root, 115), pending)
-                self.assertEqual(json.loads(journal.read_text()), state)
+                self.assertEqual(json.loads(journal.read_text()), journal_state)
                 self.assertTrue(self.backup.is_file())
 
     def test_recovery_restores_verified_backup_over_recreated_pve_93_guest(self):
