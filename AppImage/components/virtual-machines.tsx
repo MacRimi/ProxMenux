@@ -1017,6 +1017,18 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs">("status")
+  const closeGuestDetails = () => {
+    setSelectedVM(null)
+    setControlWarning(null)
+    setVMDetails(null)
+    setCurrentView("main")
+    setSelectedMetric(null)
+    setShowAdditionalInfo(false)
+    setShowNotes(false)
+    setIsEditingNotes(false)
+    setEditedNotes("")
+    setActiveModalTab("status")
+  }
   // OCI containers keep their console output on the host; the Logs tab is
   // offered only when the backend finds that log for the open container.
   const [consoleLogAvailable, setConsoleLogAvailable] = useState(false)
@@ -3905,16 +3917,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
           // all the way back to the guest list.
           if (open) return
           if (applyOpen || terminalOpen || ociAction || removeLxcOpen) return
-          setSelectedVM(null)
-          setControlWarning(null)
-          setVMDetails(null)
-          setCurrentView("main")
-          setSelectedMetric(null)
-          setShowAdditionalInfo(false)
-          setShowNotes(false)
-          setIsEditingNotes(false)
-          setEditedNotes("")
-          setActiveModalTab("status")
+          closeGuestDetails()
         }}
       >
         <DialogContent
@@ -7648,7 +7651,10 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     <GuestFirewallPanel
                       key={`${selectedVM.node}:${selectedVM.type}:${selectedVM.vmid}:${selectedVM.modal_cache_revision ?? 0}`}
                       guest={{ vmid: selectedVM.vmid, node: selectedVM.node, type: selectedVM.type }}
-                      onClusterFirewall={onClusterFirewall}
+                      onClusterFirewall={onClusterFirewall && (() => {
+                        closeGuestDetails()
+                        onClusterFirewall()
+                      })}
                     />
                   ) : <p className="text-sm text-muted-foreground">{t("vmLxc.firewall.guestChanged")}</p>
                 )}
