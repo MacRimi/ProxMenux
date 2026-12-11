@@ -70,7 +70,12 @@ install_app() {
         set_key token "${PROXMENUX_MONITOR_TOKEN:-}"
         echo "Monitor: $PROXMENUX_MONITOR_URL"
         [[ -n ${PROXMENUX_MONITOR_TOKEN:-} ]] && echo "Token: the read-only token \"Plugin proxdnx\" of the Monitor."
-        [[ $PROXMENUX_MONITOR_URL == https://* ]] && echo "Warning: the Monitor uses HTTPS with its own certificate, which ProxDnx may not accept yet."
+        if [[ $PROXMENUX_MONITOR_URL == https://* ]]; then
+            # The certificate of Proxmox covers 127.0.0.1 and is signed by the
+            # CA of the cluster, which ProxDnx trusts next to the system roots.
+            set_key ca_file /etc/pve/pve-root-ca.pem
+            [[ -f /etc/pve/local/pveproxy-ssl.pem ]] && echo "Warning: the Monitor uses the certificate uploaded to Proxmox, issued for the name of the host and not for 127.0.0.1, so ProxDnx may not accept it."
+        fi
         systemctl restart proxdnx.service
     fi
     sleep 3
