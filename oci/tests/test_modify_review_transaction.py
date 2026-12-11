@@ -12,6 +12,7 @@ import socket
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from unittest.mock import Mock, patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'remote'))
@@ -188,6 +189,48 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         restore, = (args for args in self.commands if args[:2] == ('pct', 'restore'))
         self.assertNotIn('--allow-identity-mismatch', restore)
 
+    def test_recovery_without_its_own_holder_leaves_the_running_candidate_untouched(self):
+        with self.assertRaisesRegex(RuntimeError, 'Lab interruption'):
+            self.apply(interrupt_after='candidate-installed')
+        journal = self.journal()
+        state = json.loads(journal.read_text())
+        state['phase'] = 'installing-candidate'
+        instances.write(journal, state)
+        self.configs[115] += b'mp0: local-zfs:subvol-115-disk-3,mp=/config,backup=1\n'
+        candidate = self.configs[115]
+        pending = instances.read(self.root, 115)
+        self.configs.pop(900)
+        for scenario in ('absent holder', 'reused holder', 'detached disks only', 'no candidate'):
+            with self.subTest(scenario=scenario):
+                self.configs.pop(900, None)
+                self.configs[115] = candidate
+                if scenario == 'reused holder':
+                    self.configs[900] = b'hostname: unrelated\n'
+                elif scenario == 'detached disks only':
+                    self.configs[115] = self.base_config
+                elif scenario == 'no candidate':
+                    del self.configs[115]
+                journal_state = copy.deepcopy(state)
+                if scenario == 'absent holder':
+                    journal_state['retained_unused'] = {}
+                    self.configs[115] = b''.join(line for line in candidate.splitlines(keepends=True)
+                                                 if not line.startswith(b'unused'))
+                instances.write(journal, journal_state)
+                before = dict(self.configs)
+                self.commands.clear()
+                transaction.stop.reset_mock()
+                with self.assertRaisesRegex(ValueError, 'no temporary container|VMID was reused'):
+                    transaction.recover(self.root, journal)
+                transaction.stop.assert_not_called()
+                transaction.healthcheck.assert_not_called()
+                self.assertEqual(self.configs, before)
+                self.assertFalse(any(args[:2] in (('pct', 'set'), ('pct', 'move-volume'),
+                                                  ('pct', 'restore'), ('pct', 'destroy'))
+                                     for args in self.commands))
+                self.assertEqual(instances.read(self.root, 115), pending)
+                self.assertEqual(json.loads(journal.read_text()), journal_state)
+                self.assertTrue(self.backup.is_file())
+
     def test_recovery_restores_verified_backup_over_recreated_pve_93_guest(self):
         original_meta = b'meta: ctime=1,uid=original\n'
         self.configs[115] += original_meta
@@ -233,10 +276,19 @@ class AutomaticRecoveryGuardTests(unittest.TestCase):
             recover.assert_not_called()
 
     def test_a_busy_registry_does_not_start_recovery(self):
-        with patch.object(instances,'locked',side_effect=BlockingIOError('busy')), \
-                patch.object(transaction,'recover') as recover, patch.object(transaction,'log'):
-            self.assertFalse(transaction.recover_failed_update(Path('/unused'),Path('/unused/journal')))
-        recover.assert_not_called()
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)/'instances'; journal=Path(directory)/'journal.json'
+            # A journal that would be recovered if the registry were free.
+            journal.write_text(json.dumps({'phase':'installing-candidate','vmid':101,'before_config':'unchanged'}))
+            with patch.object(instances,'locked',side_effect=BlockingIOError('busy')) as locked, \
+                    patch.object(transaction,'run',return_value=b'unchanged') as run, \
+                    patch.object(transaction,'recover') as recover, patch.object(transaction,'log'):
+                self.assertFalse(transaction.recover_failed_update(root,journal))
+                self.assertFalse(transaction.recover_untouched(root,journal))
+            recover.assert_not_called()
+            run.assert_not_called()
+            # The untouched recovery waits a short hold out instead of giving up at once.
+            self.assertIn(unittest.mock.call(root,timeout=30),locked.call_args_list)
 
 
 if __name__=='__main__':unittest.main()

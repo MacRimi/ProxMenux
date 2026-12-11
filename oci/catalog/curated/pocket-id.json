@@ -54,10 +54,10 @@
     "service_name": "pocket-id",
     "container_name": "pocket-id",
     "image": {
-      "reference": "ghcr.io/pocket-id/pocket-id:v3-debian",
+      "reference": "ghcr.io/pocket-id/pocket-id:latest-debian",
       "registry": "ghcr.io",
       "repository": "pocket-id/pocket-id",
-      "tag": "v3-debian",
+      "tag": "latest-debian",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
