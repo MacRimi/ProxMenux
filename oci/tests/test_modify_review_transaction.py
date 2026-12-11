@@ -278,6 +278,7 @@ class AutomaticRecoveryGuardTests(unittest.TestCase):
         with patch.object(instances,'locked',side_effect=BlockingIOError('busy')), \
                 patch.object(transaction,'recover') as recover, patch.object(transaction,'log'):
             self.assertFalse(transaction.recover_failed_update(Path('/unused'),Path('/unused/journal')))
+            self.assertFalse(transaction.recover_untouched(Path('/unused'),Path('/unused/journal')))
         recover.assert_not_called()
 
 

@@ -241,13 +241,14 @@ def recover_untouched(root, journal):
     start the container again and restore its record, so nothing is left to
     recover by hand. Returns whether it did."""
     try:
-        state = json.loads(Path(journal).read_text())
-        if state.get('coordinated') or state.get('phase') in TERMINAL:
-            return False
-        if run('pct', 'config', str(state['vmid'])).decode() != state['before_config']:
-            return False
-        recover(root, Path(journal))
-        return True
+        with native_reads.session(log=log), instances.locked(root):
+            state = json.loads(Path(journal).read_text())
+            if state.get('coordinated') or state.get('phase') in TERMINAL:
+                return False
+            if run('pct', 'config', str(state['vmid'])).decode() != state['before_config']:
+                return False
+            recover(root, Path(journal))
+            return True
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         log(f'automatic recovery skipped: {error}')
         return False
