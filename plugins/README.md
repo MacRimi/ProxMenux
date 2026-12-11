@@ -56,7 +56,7 @@ The icon is shown only as an image, never as part of the page, so an SVG with sc
     "runtime": "host",
     "port": 8880,
     "modes": ["standalone"],
-    "install": ["app/install.sh"],
+    "install": ["app/install.sh", "--port", "8880"],
     "update": ["app/install.sh", "--yes"],
     "uninstall": ["app/install.sh", "--uninstall", "--yes"],
     "version": "/api/public/version",
