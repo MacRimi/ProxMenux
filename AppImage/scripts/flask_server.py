@@ -16488,9 +16488,11 @@ _FIREWALL_RULE_OPTIONAL = {
 }
 
 
-def _firewall_can_add(ticket, privileges):
+def _firewall_can_manage(ticket, privileges):
     identity = getattr(g, 'identity', {})
-    return (bool(identity.get('username')) and 'admin' in identity.get('permissions', ())
+    # The Monitor gives an anonymous request an admin profile only in open
+    # mode. A signed-in PVE admin also needs the ACL on this exact guest.
+    return ('admin' in identity.get('permissions', ())
             and (not ticket or 'VM.Config.Network' in privileges))
 
 
@@ -16995,7 +16997,7 @@ def api_vm_firewall_objects(vmid):
         if selected != '' and not _firewall_object_name(selected):
             raise _GuestFirewallError('firewall_objects_invalid', 400)
         ticket, privileges = _firewall_session(vmid, 'VM.Audit')
-        can_write = _firewall_can_add(ticket, privileges)
+        can_write = _firewall_can_manage(ticket, privileges)
         if writing and not can_write:
             raise _GuestFirewallError('permission_denied', 403)
         with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
@@ -17080,7 +17082,7 @@ def api_vm_firewall_settings(vmid):
     applied = []
     try:
         ticket, privileges = _firewall_session(vmid, 'VM.Audit')
-        if not _firewall_can_add(ticket, privileges):
+        if not _firewall_can_manage(ticket, privileges):
             raise _GuestFirewallError('permission_denied', 403)
         updating = request.method == 'PUT'
         body = request.get_json(silent=True) if updating else request.args
@@ -17200,7 +17202,7 @@ def _firewall_interface_matches(definition, actual):
 def api_write_vm_firewall_rule(vmid):
     try:
         ticket, privileges = _firewall_session(vmid, 'VM.Audit')
-        if not _firewall_can_add(ticket, privileges):
+        if not _firewall_can_manage(ticket, privileges):
             raise _GuestFirewallError('permission_denied', 403)
         body = request.get_json(silent=True)
         method = request.method
@@ -17373,9 +17375,9 @@ def api_vm_firewall(vmid, section):
                 result.update(name=name, firewall_enabled=True)
         elif section == 'rules':
             native = _firewall_rules(base, ticket, with_digest=True)
-            result = _firewall_rules_snapshot((node, vm_type, signature), native, _firewall_can_add(ticket, privileges))
+            result = _firewall_rules_snapshot((node, vm_type, signature), native, _firewall_can_manage(ticket, privileges))
         elif section == 'rule-options':
-            if not _firewall_can_add(ticket, privileges):
+            if not _firewall_can_manage(ticket, privileges):
                 raise _GuestFirewallError('permission_denied', 403)
             protocols = _firewall_protocols()
             result = {
@@ -17396,7 +17398,7 @@ def api_vm_firewall(vmid, section):
                 result['security_groups'] = None
         else:
             result = _firewall_status(base, node_path, ticket)
-            result['can_configure'] = _firewall_can_add(ticket, privileges)
+            result['can_configure'] = _firewall_can_manage(ticket, privileges)
         if _firewall_guest(vmid) != (node, vm_type, signature):
             raise _GuestFirewallError('guest_changed', 409)
         return jsonify({'vmid': vmid, 'node': node, 'type': vm_type, **result})

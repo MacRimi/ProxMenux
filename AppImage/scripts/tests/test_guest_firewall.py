@@ -43,6 +43,8 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.pve = Mock(side_effect=self.pve_request)
         self.pve_create = Mock(side_effect=self.native_create)
         self.grants = {"VM.Audit": 0, "VM.Console": 0}
+        self.guest_grants = {}
+        self.monitor_config = {"enabled": True}
         self.profile = "admin"
         self.start = "/nodes/test-node"
         self.maps = {"/cluster/firewall/options": {"enable": 1},
@@ -87,10 +89,13 @@ class GuestFirewallReadTests(unittest.TestCase):
                      subprocess=SimpleNamespace(run=self.process, TimeoutExpired=subprocess.TimeoutExpired,
                                                 CalledProcessError=subprocess.CalledProcessError))
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), "exec"), scope)
-        config = patch.object(jwt_middleware, "load_auth_config", return_value={"enabled": True})
-        verify = patch.object(jwt_middleware, "verify_token_full", side_effect=lambda token:
-                              ("fixture@pve", "full_admin") if token in (self.ticket, "local") else (None, None))
-        profile = patch.object(jwt_middleware, "profile_for", side_effect=lambda *args: self.profile)
+        config = patch.object(jwt_middleware, "load_auth_config", side_effect=lambda: self.monitor_config)
+        self.verify_token = Mock(side_effect=lambda token:
+                                 ("fixture@pve", "full_admin") if token in (self.ticket, "local") else (None, None))
+        verify = patch.object(jwt_middleware, "verify_token_full", self.verify_token)
+        profile_for = jwt_middleware.profile_for
+        profile = patch.object(jwt_middleware, "profile_for", side_effect=lambda mode, *args:
+                               self.profile if mode in ("password", "proxmox") else profile_for(mode, *args))
         refused = patch("access_log.refused")
         for replacement in (config, verify, profile, refused):
             replacement.start()
@@ -140,7 +145,7 @@ class GuestFirewallReadTests(unittest.TestCase):
             self.assertEqual(options, {"max_response_bytes": 8 * 1024 * 1024})
         if path == "/access/permissions":
             guest_path, = parse_qs(urlsplit(url).query)["path"]
-            return 200, {guest_path: self.grants}
+            return 200, {guest_path: self.guest_grants.get(guest_path, self.grants)}
         return 200, json.loads(json.dumps(self.native_data(path)))
 
     def native_create(self, path, parameters, ticket, *, method="POST"):
@@ -247,19 +252,23 @@ class GuestFirewallReadTests(unittest.TestCase):
     def objects(self, vmid, vm_type, token, selected=""):
         return self.client.get(f"/api/vms/{vmid}/firewall/objects",
                                query_string={"node": "test-node", "type": vm_type, "selected": selected},
-                               headers={"Authorization": f"Bearer {token}"})
+                               headers={"Authorization": f"Bearer {token}"} if token else {})
 
     def object_change(self, guest, snapshot, kind, action, target="", **data):
         vmid, vm_type, token = guest
-        return self.client.post(f"/api/vms/{vmid}/firewall/objects", headers={"Authorization": f"Bearer {token}"}, json={
+        return self.client.post(f"/api/vms/{vmid}/firewall/objects",
+                                headers={"Authorization": f"Bearer {token}"} if token else {}, json={
             "node": "test-node", "type": vm_type, "selected": snapshot["selected"], "revision": snapshot["revision"],
             "kind": kind, "action": action, "target": target, "data": data,
         })
 
     def test_guest_objects_crud_for_qemu_and_lxc(self):
         self.grants["VM.Config.Network"] = 0
-        for guest in ((105, "qemu", "local"), (106, "lxc", self.ticket)):
-            with self.subTest(guest=guest):
+        for vmid, kind, token in ((105, "qemu", "local"), (106, "lxc", self.ticket),
+                                  (105, "qemu", None), (106, "lxc", None)):
+            self.monitor_config = {"enabled": True} if token else {"access_mode": "open"}
+            guest = (vmid, kind, token)
+            with self.subTest(kind=kind, authenticated=bool(token)):
                 initial = self.objects(*guest).get_json()
 
                 def change(snapshot, kind, action, target="", **data):
@@ -319,7 +328,7 @@ class GuestFirewallReadTests(unittest.TestCase):
     def settings(self, vmid, guest_type, token="local"):
         response = self.client.get(f"/api/vms/{vmid}/firewall/settings", query_string={
             "node": "test-node", "type": guest_type,
-        }, headers={"Authorization": f"Bearer {token}"})
+        }, headers={"Authorization": f"Bearer {token}"} if token else {})
         self.assertEqual(response.status_code, 200)
         return response.get_json()
 
@@ -501,7 +510,7 @@ class GuestFirewallReadTests(unittest.TestCase):
             "rule": rule,
             **({"enabled": enabled} if enabled is not None else {}),
             **({"pos": position} if position is not None else {}),
-        }, headers={"Authorization": f"Bearer {token}"})
+        }, headers={"Authorization": f"Bearer {token}"} if token else {})
 
     def test_add_disabled_to_both_guest_types_and_preserve_rule_order(self):
         self.grants["VM.Config.Network"] = 0
@@ -1076,6 +1085,145 @@ class GuestFirewallReadTests(unittest.TestCase):
         self.pve.assert_not_called()
         self.stat.assert_not_called()
         self.read_inventory.assert_not_called()
+        self.process.assert_not_called()
+
+    def test_explicit_open_mode_manages_firewall_without_an_account_on_vm_and_lxc(self):
+        self.monitor_config = {"access_mode": "open"}
+        self.maps["/cluster/firewall/groups"] = [{"group": "web-access"}, {"group": "admin-net"}]
+        for vmid, kind in ((105, "qemu"), (106, "lxc")):
+            with self.subTest(kind=kind):
+                guest = (vmid, kind, None)
+                base = f"{self.start}/{kind}/{vmid}/firewall"
+                self.maps[base + "/rules"] = [
+                    {"pos": 0, "type": "in", "action": "ACCEPT", "enable": 1, "digest": "a" * 40},
+                    {"pos": 1, "type": "group", "action": "admin-net", "enable": 0, "digest": "a" * 40},
+                ]
+                self.assertTrue(self.read("status", *guest[:2], token=None)[1]["can_configure"])
+                self.assertTrue(self.read("status", *guest[:2], token=self.ticket)[1]["can_configure"])
+                self.assertEqual(self.read("log", *guest[:2], token=None), (200, {
+                    "vmid": vmid, "node": "test-node", "type": kind, "logs": [], "log_lines": 0,
+                }))
+                self.assertEqual(self.read("rule-options", *guest[:2], token=None)[1]["security_groups"],
+                                 ["admin-net", "web-access"])
+                first = self.read("rules", *guest[:2], token=None)[1]
+                self.assertEqual(first["editable_rule_positions"], [0, 1])
+                self.assertEqual(self.add_rule(*guest, enabled=True).status_code, 201)
+                group_draft = {"direction": "GROUP", "action": "web-access", "iface": "net1"}
+                self.assertEqual(self.submit_rule(*guest, rule=group_draft).status_code, 201)
+                stale = self.add_rule(*guest, revision=first["add_rule_revision"])
+                self.assertEqual(stale.get_json()["error"], "firewall_rules_changed")
+                self.assertEqual(self.add_rule(*guest, position=2, dport="443").status_code, 200)
+                self.assertEqual(self.submit_rule(*guest, position=3, rule=group_draft).status_code, 200)
+                self.assertEqual(self.maps[base + "/rules"][2]["dport"], "443")
+                self.assertEqual(self.maps[base + "/rules"][3]["enable"], 0)
+                self.assertEqual(self.maps[base + "/rules"][3]["action"], "web-access")
+
+                def change_rule(method, position, **fields):
+                    view = self.read("rules", *guest[:2], token=None)[1]
+                    return self.client.open(f"/api/vms/{vmid}/firewall/rules", method=method, json={
+                        "node": "test-node", "type": kind, "revision": view["add_rule_revision"], "pos": position, **fields,
+                    })
+
+                self.assertEqual(change_rule("PATCH", 3, enabled=True).status_code, 200)
+                moved = change_rule("PATCH", 3, to=2)
+                self.assertEqual(moved.status_code, 200, moved.get_json())
+                self.assertEqual(moved.get_json()["rules_snapshot"]["rules"][2]["action"], "web-access")
+                self.assertEqual(change_rule("DELETE", 2).status_code, 200)
+
+                initial = self.settings(*guest)
+                update = self.save_settings(initial, None, options={"dhcp": False, "radv": True},
+                                            interfaces={"net0": False})
+                self.assertEqual(update.status_code, 200, update.get_json())
+                self.assertEqual(update.get_json()["applied"], ["interfaces", "settings"])
+                saved = self.settings(*guest)
+                self.assertIs(saved["settings"]["dhcp"], False)
+                self.assertIs(saved["settings"]["radv"], True)
+                self.assertIs(next(row["flag"] for row in saved["interfaces"] if row["name"] == "net0"), False)
+                self.assertEqual(self.save_settings(initial, None, options={"dhcp": True}, interfaces={}).status_code, 409)
+                resolved = self.save_settings(saved, None, options={"dhcp": None}, interfaces={})
+                self.assertEqual(resolved.get_json()["applied"], ["settings"])
+                self.assertIsNone(self.settings(*guest)["settings"]["dhcp"])
+        self.verify_token.assert_not_called()
+        self.pve.assert_not_called()
+        self.pve_create.assert_not_called()
+        self.assertTrue(any(call.args[0][:2] == ["pvesh", "set"] for call in self.process.call_args_list))
+
+    def firewall_write_requests(self, vmid, kind, token):
+        guest = {"node": "test-node", "type": kind, "revision": "stale"}
+        options = {"options": {"dhcp": True}, "interfaces": {}}
+        rule = {"rule": {"direction": "GROUP", "action": "web-access"}}
+        objects = {"selected": "", "kind": "ipset", "action": "create", "target": "", "data": {"name": "sample"}}
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        return [
+            self.client.open(f"/api/vms/{vmid}/firewall/{section}", method=method, json={**guest, **body}, headers=headers)
+            for section, method, body in (
+                ("settings", "PUT", options), ("rules", "POST", rule), ("rules", "PUT", {"pos": 0, **rule}),
+                ("rules", "PATCH", {"pos": 0, "enabled": False}), ("rules", "DELETE", {"pos": 0}),
+                ("objects", "POST", objects),
+            )
+        ]
+
+    def test_non_admin_and_non_authenticated_modes_block_direct_firewall_writes(self):
+        original = json.dumps(self.maps)
+        for config, token, profile, expected in (
+            ({}, None, "admin", 403),
+            ({"configured": True}, "local", "admin", 403),
+            ({"access_mode": "read_only"}, None, "admin", 403),
+            ({"access_mode": "read_only", "declined": True}, self.ticket, "admin", 403),
+            ({"enabled": True, "access_mode": "open"}, None, "admin", 401),
+            ({"enabled": True}, "expired", "admin", 401),
+            ({"pve_auth": True, "access_mode": "open"}, None, "admin", 401),
+            ({"pve_auth": True}, "expired", "admin", 401),
+            ({"enabled": True}, "local", "observer", 403),
+            ({"pve_auth": True}, self.ticket, "operator", 403),
+        ):
+            with self.subTest(mode=config, profile=profile, expected=expected):
+                self.monitor_config, self.profile = config, profile
+                for vmid, kind in ((105, "qemu"), (106, "lxc")):
+                    self.assertEqual([result.status_code for result in self.firewall_write_requests(vmid, kind, token)],
+                                     [expected] * 6)
+        self.assertEqual(json.dumps(self.maps), original)
+        self.pve.assert_not_called()
+        self.pve_create.assert_not_called()
+        self.read_inventory.assert_not_called()
+        self.process.assert_not_called()
+
+    def test_read_only_has_no_firewall_management_capabilities_even_with_a_ticket_header(self):
+        self.monitor_config = {"access_mode": "read_only"}
+        for vmid, kind in ((105, "qemu"), (106, "lxc")):
+            with self.subTest(kind=kind):
+                self.assertFalse(self.read("status", vmid, kind, token=self.ticket)[1]["can_configure"])
+                rules = self.read("rules", vmid, kind, token=self.ticket)[1]
+                self.assertIsNone(rules["add_rule_revision"])
+                self.assertEqual(rules["editable_rule_positions"], [])
+                self.assertEqual(rules["writable_rule_positions"], [])
+                self.assertIsNone(self.objects(vmid, kind, self.ticket).get_json()["revision"])
+                self.assertEqual(self.read("settings", vmid, kind, token=self.ticket)[0], 403)
+                self.assertEqual(self.read("rule-options", vmid, kind, token=self.ticket)[0], 403)
+                self.assertEqual(self.read("log", vmid, kind, token=self.ticket)[0], 200)
+        self.verify_token.assert_not_called()
+        self.pve.assert_not_called()
+        self.pve_create.assert_not_called()
+        self.assertFalse(any(call.args[0][0] == "pvesh" and call.args[0][1] != "get"
+                             for call in self.process.call_args_list))
+
+    def test_pve_admin_needs_the_network_privilege_on_the_requested_guest_for_every_write(self):
+        self.monitor_config = {"pve_auth": True}
+        for vmid, kind, other in ((105, "qemu", 106), (106, "lxc", 105)):
+            with self.subTest(kind=kind):
+                self.guest_grants = {
+                    f"/vms/{vmid}": {"VM.Audit": 0, "VM.Console": 0},
+                    f"/vms/{other}": {"VM.Audit": 0, "VM.Config.Network": 0},
+                }
+                self.assertFalse(self.read("status", vmid, kind, token=self.ticket)[1]["can_configure"])
+                self.assertIsNone(self.read("rules", vmid, kind, token=self.ticket)[1]["add_rule_revision"])
+                self.assertIsNone(self.objects(vmid, kind, self.ticket).get_json()["revision"])
+                self.pve.reset_mock()
+                self.assertEqual([result.status_code for result in self.firewall_write_requests(vmid, kind, self.ticket)],
+                                 [403] * 6)
+                self.assertEqual([call.args[1] for call in self.pve.call_args_list],
+                                 [f"/access/permissions?path=%2Fvms%2F{vmid}"] * 6)
+        self.pve_create.assert_not_called()
         self.process.assert_not_called()
 
     def test_native_audit_and_console_are_independent_and_precede_lookup(self):

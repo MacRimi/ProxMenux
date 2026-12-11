@@ -109,6 +109,12 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (url.origin === origin && /^\/api\/vms\/\d+\/firewall\//.test(url.pathname)) {
+    if (accessMode === "open" || accessMode === "read_only") {
+      assert.ok(!Object.keys(request.headers).some(key => key.toLowerCase() === "authorization"))
+    }
+    if (accessMode === "read_only") assert.equal(request.method, "GET")
+  }
   if (url.origin === origin && url.pathname === "/api/vms/202/firewall/objects") {
     let selected = url.searchParams.get("selected") || ""
     if (request.method === "POST") {
@@ -126,7 +132,8 @@ async function respond({ requestId, request }) {
       if (payload.action === "delete") rows.splice(index, 1)
     }
     return reply(200, JSON.stringify({
-      vmid: 202, node: "fixture", type: "qemu", ...guestObjects, selected, revision: `objects-${guestObjectWrites.length}`,
+      vmid: 202, node: "fixture", type: "qemu", ...guestObjects, selected,
+      revision: isAdmin ? `objects-${guestObjectWrites.length}` : null,
     }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/security/firewall/rules" && request.method === "POST") {
@@ -346,7 +353,7 @@ async function respond({ requestId, request }) {
     if (section === "rules" && firewallRulesReply === 403) return json(403, { error: "permission_denied" })
     const lxc = guest.type === "lxc"
     const rows = lxc ? fixtureLxcRules : fixtureFirewallRules
-    const canEdit = (firewallEditor && vmid === "202") || (groupRuleEditor && vmid === "100")
+    const canEdit = isAdmin && ((firewallEditor && vmid === "202") || (groupRuleEditor && vmid === "100"))
     const data = {
       status: { status: lxc ? "disabled" : "partial", cluster_enabled: true, guest_enabled: !lxc,
         backend: "iptables", service: "running", log_levels: { in: "nolog", out: "nolog" },
@@ -363,7 +370,7 @@ async function respond({ requestId, request }) {
       log: { logs: firewallHasLogs ? Array.from({ length: 70 }, (_, index) =>
         ({ n: index + 1, t: `${vmid} ${index % 3 === 0 ? 4 : index % 3 === 1 ? 6 : 3} tap${vmid}i0-IN DROP firewall sample ${index + 1}` })) : [] },
     }[section]
-    if (section === "status" && lxc && firewallSettingsEditor) Object.assign(data, {
+    if (section === "status" && lxc && firewallSettingsEditor && isAdmin) Object.assign(data, {
       can_configure: true, guest_enabled: firewallSettingsEnabled,
       status: firewallSettingsEnabled ? (firewallSettingsHasInterface ? "partial" : "noInterfaces") : "disabled",
       interfaces: firewallSettingsHasInterface ? [
@@ -372,14 +379,17 @@ async function respond({ requestId, request }) {
         { name: "net1", flag: true, coverage: "configured", pending: "change", pending_flag: false },
       ] : [],
     })
-    if (section === "status" && !lxc && firewallSettingsEditor) data.can_configure = true
+    if (section === "status" && !lxc && firewallSettingsEditor && isAdmin) data.can_configure = true
     return json(200, { vmid: guest.vmid, type: guest.type, node: guest.node, ...data })
   }
   const guestId = /^\/api\/vms\/(\d+)$/.exec(url.pathname)?.[1]
   const guest = guests.find(item => String(item.vmid) === guestId)
   const data = {
-    "/api/auth/status": { auth_configured: true, auth_enabled: accessMode !== "open", authenticated: true,
-      access_mode: accessMode, capabilities: { admin: isAdmin } },
+    "/api/auth/status": { auth_configured: true, auth_enabled: ["password", "proxmox"].includes(accessMode),
+      authenticated: ["password", "proxmox"].includes(accessMode), access_mode: accessMode,
+      capabilities: accessMode === "read_only"
+        ? { admin: false, guests: false, terminal: false, backup: false, update: false, execute: false, view: true }
+        : { admin: isAdmin } },
     "/api/auth/me": { username: "fixture", authenticated: true, role: "admin" },
     "/api/health": { status: "OK", health: { status: "OK", details: {} } },
     "/api/system": { hostname: "fixture", platform: "pve", cpu_cores: 8, memory_total: 32, memory_used: 5, memory_usage: 16, load_average: [0, 0, 0] },
@@ -885,6 +895,46 @@ async function verifyGuestFirewall() {
   fixtureLxcRules.length = 0
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   console.log("Guest detail: stable dialog, header, main tabs, content and footer across VM and LXC sections")
+}
+
+async function setFirewallAccessMode(mode) {
+  accessMode = mode
+  isAdmin = mode !== "read_only"
+  await evaluate(mode === "password"
+    ? 'sessionStorage.removeItem("fixture-firewall-no-token"); localStorage.setItem("proxmenux-auth-token", "fixture")'
+    : 'sessionStorage.setItem("fixture-firewall-no-token", "true"); localStorage.removeItem("proxmenux-auth-token")')
+  await send("Page.reload")
+  await openInventory()
+  assert.equal(await evaluate('localStorage.getItem("proxmenux-auth-token")'), mode === "password" ? "fixture" : null)
+}
+
+async function verifyReadOnlyGuestFirewall() {
+  const writes = [firewallWrites.length, guestObjectWrites.length, firewallSettingsWrites.length]
+  firewallEditor = firewallSettingsEditor = groupRuleEditor = true
+  for (const [guest, vmid] of [["demo-running-vm", "202"], ["demo-container-with-a-long-name", "100"]]) {
+    await click(labelled(`View details for ${guest}`))
+    await waitFor(`Boolean(${labelled("Firewall")})`)
+    await click(labelled("Firewall"))
+    await waitFor(firewallText("net0"))
+    assert.equal(await evaluate(firewallText("Configure firewall")), false)
+    await openFirewallSection("Rules")
+    await waitFor(vmid === "202" ? `Boolean((${firewallPanel}).querySelector("ol li"))`
+      : firewallText("This guest has no firewall rules of its own."))
+    for (const text of ["Add rule", "Add group rule", "Aliases and IP sets"]) {
+      assert.equal(await evaluate(firewallText(text)), false)
+    }
+    if (vmid === "202") {
+      await click(`(${firewallPanel}).querySelector('ol li button[aria-expanded]')`)
+      assert.equal(await evaluate(`Boolean((${firewallPanel}).querySelector('[aria-label="Edit"]'))`), false)
+    }
+    await openFirewallSection("Logs")
+    await waitFor(firewallText("No firewall events recorded yet."))
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+    await waitFor(`!${firewallDialog}`)
+  }
+  firewallEditor = firewallSettingsEditor = groupRuleEditor = false
+  assert.deepEqual([firewallWrites.length, guestObjectWrites.length, firewallSettingsWrites.length], writes)
+  console.log("Guest firewall: read-only views with no management controls for VM and LXC")
 }
 
 async function verifyGuestSecurityGroup(type) {
@@ -1476,13 +1526,18 @@ async function run() {
     if (!localStorage.getItem('proxmenux-ui-language')) localStorage.setItem('proxmenux-ui-language','en');
     localStorage.setItem('proxmenux-onboarding-seen','true');
     localStorage.setItem('proxmenux-last-seen-version',${JSON.stringify(version)});
-    localStorage.setItem('proxmenux-auth-token','fixture');
+    if (!sessionStorage.getItem('fixture-firewall-no-token')) localStorage.setItem('proxmenux-auth-token','fixture');
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
   await verifyPlainLxcWizard()
+  await setFirewallAccessMode("open")
   await verifyGuestFirewall()
   await verifyGuestFirewallSettings()
+  console.log("Guest firewall: full open-mode flow without an authorization header")
+  await setFirewallAccessMode("read_only")
+  await verifyReadOnlyGuestFirewall()
+  await setFirewallAccessMode("password")
   await verifyHostFirewallForm()
   await verifyLxcRemoval()
   await waitFor("Boolean(localStorage.getItem('proxmenux.vmListLayout.v1'))")
