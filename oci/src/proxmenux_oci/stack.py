@@ -268,6 +268,17 @@ def service_endpoint(service, include_expose=False):
     return None
 
 
+def main_endpoint(template, service):
+    """The address of the main service: its published port, at the path the
+    recipe declares for that port, such as an interface served at /admin/."""
+    endpoint = service_endpoint(service)
+    declared = (template.get('first_run', {}).get('endpoints') or [None])[0]
+    if endpoint and isinstance(declared, dict) and declared.get('port') == endpoint['port']:
+        return {**endpoint, 'scheme': declared.get('scheme') or endpoint['scheme'],
+                'path': declared.get('path') or endpoint['path']}
+    return endpoint
+
+
 def public_environment_bindings(services, main_name, environments=None, *, static_frontends=None):
     """Bind loopback URL origins to the service publishing their Compose host port."""
     frontends = [service for service in services if service_endpoint(service)]
@@ -778,7 +789,7 @@ def build_stack(template, ui, mode='advanced'):
         elif explicit_check:
             health = explicit_check
             if main:
-                endpoint = service_endpoint(s)
+                endpoint = main_endpoint(template, s)
                 if endpoint is None:
                     raise StackError(f"{s['name']}: {translate('Main endpoint not yet defined')}")
                 health['endpoint'] = endpoint
@@ -802,7 +813,8 @@ def build_stack(template, ui, mode='advanced'):
                 check = "REDISCLI_AUTH=${REDISCLI_AUTH:-$(tr '\\000' '\\n' < /proc/1/environ | sed -n 's/^REDISCLI_AUTH=//p')}; export REDISCLI_AUTH; " + check
             health = {'type':'exec','timeout_seconds':90,'argv':['sh','-c',check]}
         else:
-            endpoint = service_endpoint(s, include_expose=not main) if custom else template['first_run']['endpoints'][0]
+            endpoint = ((main_endpoint(template, s) if main else service_endpoint(s, include_expose=True))
+                        if custom else template['first_run']['endpoints'][0])
             if endpoint is None:
                 if main or not custom:
                     raise StackError(f"{s['name']}: {translate('Main endpoint not yet defined')}")

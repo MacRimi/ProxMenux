@@ -6694,6 +6694,39 @@
       "added": "2026-09-22"
     },
     {
+      "id": "headscale",
+      "provider": "official",
+      "template_family": "curated-profile",
+      "title": "Headscale",
+      "repository": "https://github.com/juanfont/headscale",
+      "description": "Run your own Tailscale control server, with Headplane to manage users, machines and access rules from the browser.",
+      "website": "https://headscale.net",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/headscale.webp",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "ghcr.io/tale/headplane:latest",
+      "category": "remote",
+      "category_label": "Remote Access & VPN",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/headscale.json",
+      "template": "apps/headscale.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false,
+      "template_id": "image-headscale",
+      "added": "2026-12-11"
+    },
+    {
       "id": "healthchecks",
       "provider": "linuxserver.io",
       "title": "Healthchecks",
@@ -14782,7 +14815,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "ghcr.io/pocket-id/pocket-id:v3-debian",
+      "main_image": "ghcr.io/pocket-id/pocket-id:latest-debian",
       "category": "security",
       "category_label": "Authentication & Security",
       "replaces_discovered_ids": [],
