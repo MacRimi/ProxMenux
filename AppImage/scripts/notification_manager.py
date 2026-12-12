@@ -907,7 +907,8 @@ def _process_cpu_sample(proc: Path, deadline: float) -> dict:
             raw = (entry / 'stat').read_bytes()
             label, _, rest = raw.rpartition(b') ')
             name = label.split(b'(', 1)[1].decode('ascii')
-            if not re.fullmatch(r'[A-Za-z0-9._+:-]{1,15}', name):
+            # Kernel threads such as ksoftirqd/5 and kworker/u48:1 include a slash.
+            if not re.fullmatch(r'[A-Za-z0-9._+:/-]{1,15}', name):
                 continue
             fields = rest.split()
             # Fields 14 and 15 are user/system ticks, 22 identifies PID reuse.

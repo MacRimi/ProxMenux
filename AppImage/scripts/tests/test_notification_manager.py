@@ -232,7 +232,8 @@ class TestCPUProcessSample(unittest.TestCase):
     def test_snapshot_uses_only_stat_and_skips_missing_or_malformed_processes(self):
         with tempfile.TemporaryDirectory() as folder:
             proc = Path(folder)
-            for pid, name in [(101, 'ffmpeg'), (102, 'bad\nname'), (103, '<html>')]:
+            for pid, name in [(101, 'ffmpeg'), (102, 'bad\nname'), (103, '<html>'),
+                              (106, 'ksoftirqd/5'), (107, 'kworker/u48:1')]:
                 entry = proc / str(pid)
                 entry.mkdir()
                 stat = ['R'] + ['0'] * 19
@@ -242,8 +243,11 @@ class TestCPUProcessSample(unittest.TestCase):
             (proc / '104').mkdir()
             (proc / '105').mkdir()
             (proc / '105' / 'stat').write_text('incomplete')
-            self.assertEqual(notification_manager._process_cpu_sample(proc, float('inf')),
-                             {('101', 9435, 'ffmpeg'): 25})
+            self.assertEqual(notification_manager._process_cpu_sample(proc, float('inf')), {
+                ('101', 9435, 'ffmpeg'): 25,
+                ('106', 9435, 'ksoftirqd/5'): 25,
+                ('107', 9435, 'kworker/u48:1'): 25,
+            })
             self.assertEqual(notification_manager._process_cpu_sample(proc, 0), {})
         self.assertEqual(notification_manager._top_cpu_processes(proc), '')
 
