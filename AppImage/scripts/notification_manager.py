@@ -3193,6 +3193,8 @@ class NotificationManager:
                 raw = self._config.get(full_key, '')
                 if full_key in SENSITIVE_KEYS:
                     ch_cfg[config_key] = _mask_if_set(raw)
+                elif full_key == 'telegram.silent_noncritical':
+                    ch_cfg[config_key] = str(raw).lower() == 'true'
                 else:
                     ch_cfg[config_key] = raw
             channels[ch_type] = ch_cfg

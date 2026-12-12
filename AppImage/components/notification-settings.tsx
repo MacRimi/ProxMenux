@@ -27,6 +27,7 @@ interface ChannelConfig {
   enabled: boolean
   rich_format?: boolean
   rich_cards?: boolean
+  silent_noncritical?: boolean
   bot_token?: string
   chat_id?: string
   topic_id?: string  // Telegram topic ID for supergroups with topics
@@ -1662,6 +1663,28 @@ export function NotificationSettings() {
                         >
                           <span className={`absolute top-[1px] left-[1px] h-4 w-4 rounded-full bg-white shadow transition-transform ${
                             config.channels.telegram?.rich_cards ? "translate-x-[18px]" : "translate-x-0"
+                          }`} />
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-1">
+                        <div>
+                          <Label htmlFor="telegram-silent" className="text-xs font-medium">{t("settings.notifications.ui.telegramSilent")}</Label>
+                          <p id="telegram-silent-hint" className="text-[10px] text-muted-foreground">{t("settings.notifications.ui.telegramSilentHint")}</p>
+                        </div>
+                        <button
+                          id="telegram-silent"
+                          type="button"
+                          role="switch"
+                          aria-describedby="telegram-silent-hint"
+                          aria-checked={config.channels.telegram?.silent_noncritical || false}
+                          disabled={!editMode}
+                          className={`relative w-9 h-[18px] shrink-0 rounded-full transition-colors ${
+                            !editMode ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                          } ${config.channels.telegram?.silent_noncritical ? "bg-blue-600" : "bg-muted-foreground/20 border border-muted-foreground/40"}`}
+                          onClick={() => updateChannel("telegram", "silent_noncritical", !config.channels.telegram?.silent_noncritical)}
+                        >
+                          <span className={`absolute top-[1px] left-[1px] h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                            config.channels.telegram?.silent_noncritical ? "translate-x-[18px]" : "translate-x-0"
                           }`} />
                         </button>
                       </div>

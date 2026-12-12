@@ -3270,6 +3270,8 @@
         "topicDefaultWithId": "default ({id})",
         "richMessages": "Rich messages",
         "richMessagesDescription": "Enrich notifications with contextual emojis and icons",
+        "telegramSilent": "Silent notifications",
+        "telegramSilentHint": "Send information and warnings without sound. Critical alerts keep their usual sound settings.",
         "richCards": "Rich cards (Telegram)",
         "richCardsDescription": "Format alerts as native cards with tables, badges and accordions",
         "sendTest": "Send test",

@@ -2893,6 +2893,8 @@
         "appriseServiceFinish": "Aktivera Apprise, ange din URL, välj aviseringskategorier eller enskilda händelser, spara och använd sedan Skicka test. Dessa exempel ändrar inte din sparade URL. Denna Apprise-kanal har ett mål; använd Apprise-API för flera tjänster samtidigt.",
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
         "botTokenHelp": "Token kan anges med eller utan prefixet 'bot'.",
+        "telegramSilent": "Tysta aviseringar",
+        "telegramSilentHint": "Informationsmeddelanden och varningar skickas utan ljud. Kritiska larm behåller sina vanliga ljudinställningar.",
         "richCards": "Rich cards (Telegram)",
         "richCardsDescription": "Formatera aviseringar som infokort med tabeller, statusmärken och dragspel"
       },

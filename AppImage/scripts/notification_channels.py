@@ -240,7 +240,8 @@ class TelegramChannel(NotificationChannel):
     
     def __init__(self, bot_token: str, chat_id: str, topic_id: str = '',
                  rich_format: bool = True, rich_cards: bool = False,
-                 category_topics: Optional[Dict[str, str]] = None):
+                 category_topics: Optional[Dict[str, str]] = None,
+                 silent_noncritical: bool = False):
         super().__init__()
         token = bot_token.strip()
         if token.lower().startswith('bot') and ':' in token[3:]:
@@ -250,12 +251,17 @@ class TelegramChannel(NotificationChannel):
         self.topic_id = topic_id.strip() if topic_id else ''
         self.rich_format = str(rich_format).lower() in ('true', '1', 'yes') if isinstance(rich_format, str) else bool(rich_format)
         self.rich_cards = str(rich_cards).lower() in ('true', '1', 'yes') if isinstance(rich_cards, str) else bool(rich_cards)
+        self.silent_noncritical = str(silent_noncritical).lower() == 'true'
         self.category_topics: Dict[str, str] = {}
         if category_topics:
             for group_key, raw_topic in category_topics.items():
                 cleaned = str(raw_topic).strip() if raw_topic is not None else ''
                 if group_key and cleaned:
                     self.category_topics[str(group_key).strip()] = cleaned
+
+    def _silent(self, severity: str) -> bool:
+        # Leave critical and unrecognised severities on Telegram's normal delivery.
+        return self.silent_noncritical and severity in ('INFO', 'WARNING')
 
     def _resolve_topic_id(self, data: Optional[Dict] = None) -> str:
         """Resolve Telegram message_thread_id for an outgoing notification.
@@ -291,16 +297,19 @@ class TelegramChannel(NotificationChannel):
              data: Optional[Dict] = None) -> Dict[str, Any]:
         data = data or {}
         topic_id = self._resolve_topic_id(data)
+        # Keep delivery options per message across retries, chunks and the text fallback.
+        delivery = {}
+        if topic_id != self.topic_id:
+            delivery['topic_id'] = topic_id
+        if self._silent(severity):
+            delivery['silent'] = True
         
         # 1. Attempt to send native Rich Cards first if rich_cards is enabled
         use_rich_cards = data.get('_use_rich_cards', self.rich_cards)
         if use_rich_cards:
             try:
                 rich_html, keyboard = self._build_rich_content(title, message, severity, data)
-                if topic_id == self.topic_id:
-                    res = self._post_rich_message(rich_html, keyboard)
-                else:
-                    res = self._post_rich_message(rich_html, keyboard, topic_id=topic_id)
+                res = self._post_rich_message(rich_html, keyboard, **delivery)
                 if res.get('success'):
                     return {'success': True, 'error': None, 'channel': 'telegram'}
                 logger.warning("[Telegram] Rich card delivery failed (%s), falling back to standard message", res.get('error'))
@@ -320,10 +329,7 @@ class TelegramChannel(NotificationChannel):
         result = {'success': True, 'error': None, 'channel': 'telegram'}
         
         for chunk in chunks:
-            if topic_id == self.topic_id:
-                res = self._send_with_retry(lambda c=chunk: self._post_message(c))
-            else:
-                res = self._send_with_retry(lambda c=chunk, tid=topic_id: self._post_message(c, topic_id=tid))
+            res = self._send_with_retry(lambda c=chunk: self._post_message(c, **delivery))
             if not res['success']:
                 result = {**res, 'channel': 'telegram'}
                 break
@@ -721,7 +727,7 @@ class TelegramChannel(NotificationChannel):
 
 
     def _post_rich_message(self, html_content: str, keyboard: Optional[List] = None,
-                           topic_id: Any = _UNSET) -> Dict[str, Any]:
+                           topic_id: Any = _UNSET, silent: bool = False) -> Dict[str, Any]:
         url = self.API_RICH.format(token=self.bot_token)
         rich_obj = {'html': html_content}
         
@@ -750,6 +756,8 @@ class TelegramChannel(NotificationChannel):
             body.extend(b'\r\n')
             
         add_field('chat_id', self.chat_id)
+        if silent:
+            add_field('disable_notification', 'true')
         resolved_topic = self.topic_id if topic_id is _UNSET else (topic_id or '')
         if resolved_topic:
             try:
@@ -780,13 +788,16 @@ class TelegramChannel(NotificationChannel):
             return {'success': True, 'error': None}
         return {'success': False, 'error': f'HTTP {status_code}: {resp_text}'}
     
-    def send_photo(self, photo_url: str, caption: str = '', topic_id: Any = _UNSET) -> Dict[str, Any]:
+    def send_photo(self, photo_url: str, caption: str = '', topic_id: Any = _UNSET,
+                   severity: str = 'INFO') -> Dict[str, Any]:
         """Send a photo to Telegram chat."""
         url = self.API_PHOTO.format(token=self.bot_token)
         payload = {
             'chat_id': self.chat_id,
             'photo': photo_url,
         }
+        if self._silent(severity):
+            payload['disable_notification'] = True
         resolved_topic = self.topic_id if topic_id is _UNSET else (topic_id or '')
         if resolved_topic:
             try:
@@ -821,7 +832,7 @@ class TelegramChannel(NotificationChannel):
         )
         return result['success'], result.get('error', '')
     
-    def _post_message(self, text: str, topic_id: Any = _UNSET) -> Tuple[int, str]:
+    def _post_message(self, text: str, topic_id: Any = _UNSET, silent: bool = False) -> Tuple[int, str]:
         url = self.API_BASE.format(token=self.bot_token)
         payload_dict = {
             'chat_id': self.chat_id,
@@ -829,6 +840,8 @@ class TelegramChannel(NotificationChannel):
             'parse_mode': 'HTML',
             'disable_web_page_preview': True,
         }
+        if silent:
+            payload_dict['disable_notification'] = True
         resolved_topic = self.topic_id if topic_id is _UNSET else (topic_id or '')
         if resolved_topic:
             try:
@@ -2180,7 +2193,7 @@ class AppriseChannel(NotificationChannel):
 CHANNEL_TYPES = {
     'telegram': {
         'name': 'Telegram',
-        'config_keys': ['bot_token', 'chat_id', 'topic_id'],
+        'config_keys': ['bot_token', 'chat_id', 'topic_id', 'silent_noncritical'],
         # The topic is only for groups with topics.
         'required_keys': ['bot_token', 'chat_id'],
         'class': TelegramChannel,
@@ -2242,6 +2255,7 @@ def create_channel(channel_type: str, config: Dict[str, str]) -> Optional[Notifi
                 rich_format=is_rf,
                 rich_cards=is_rc,
                 category_topics=config.get('category_topics'),
+                silent_noncritical=config.get('silent_noncritical', False),
             )
         elif channel_type == 'gotify':
             return GotifyChannel(

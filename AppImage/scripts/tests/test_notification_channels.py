@@ -89,6 +89,55 @@ class TelegramChannelTopicTests(unittest.TestCase):
         self.assertEqual(channel._resolve_topic_id({}), '50')
         self.assertEqual(channel._resolve_topic_id(None), '50')
 
+    def test_silent_notifications_are_opt_in_and_apply_only_to_info_and_warning(self):
+        for enabled in (False, True):
+            channel = self.make_channel(silent_noncritical=enabled)
+            sent = []
+
+            def capture(url, body, headers):
+                sent.append(json.loads(body))
+                return 200, '{}'
+
+            channel._http_request = capture
+            for severity in ('WARNING', 'CRITICAL', 'INFO', 'UNKNOWN'):
+                with self.subTest(enabled=enabled, severity=severity):
+                    self.assertTrue(channel.send('Title', 'Message', severity)['success'])
+                    self.assertTrue(channel.send_photo('https://example.org/logo', severity=severity)['success'])
+                    for payload in sent[-2:]:
+                        if enabled and severity in ('INFO', 'WARNING'):
+                            self.assertIs(payload['disable_notification'], True)
+                        else:
+                            self.assertNotIn('disable_notification', payload)
+
+    def test_rich_failure_preserves_sound_policy_and_topic_on_every_chunk_and_retry(self):
+        channel = self.make_channel(rich_cards=True, silent_noncritical=True,
+                                    category_topics={'storage': '301'})
+        channel.MAX_LENGTH = 100
+        channel.MAX_RETRIES = 2
+        channel.RETRY_DELAYS = [0]
+        cards, texts = [], []
+
+        def capture(url, body, headers):
+            if url.endswith('/sendRichMessage'):
+                cards.append(_parse_multipart_fields(body))
+                return 400, '{}'
+            texts.append(json.loads(body))
+            return (503 if len(texts) == 1 else 200), '{}'
+
+        channel._http_request = capture
+        for severity in ('WARNING', 'CRITICAL'):
+            texts.clear()
+            result = channel.send('Disk', 'x' * 200, severity, {'_group': 'storage'})
+            self.assertTrue(result['success'])
+            self.assertGreaterEqual(len(texts), 4)
+            self.assertEqual(texts[0], texts[1])
+            self.assertEqual(cards[-1]['message_thread_id'], '301')
+            self.assertEqual(cards[-1].get('disable_notification'),
+                             'true' if severity == 'WARNING' else None)
+            for payload in texts:
+                self.assertEqual(payload['message_thread_id'], 301)
+                self.assertIs(payload.get('disable_notification'), True if severity == 'WARNING' else None)
+
     def test_send_standard_message_routes_by_category_default_and_main_chat(self):
         sent_payloads = []
         channel = self.make_channel(

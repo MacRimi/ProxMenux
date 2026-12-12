@@ -3046,6 +3046,8 @@
         "appriseServiceFinish": "Activa Apprise, introduce tu URL, elige las categorías de notificación o los eventos individuales, guarda y utiliza Enviar prueba. Estos ejemplos no cambian tu URL guardada. Este canal de Apprise tiene un único destino; utiliza la API de Apprise para varios servicios a la vez.",
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
         "botTokenHelp": "El token puede incluir el prefijo 'bot' o introducirse sin él.",
+        "telegramSilent": "Notificaciones silenciosas",
+        "telegramSilentHint": "Los avisos informativos y las advertencias llegan sin sonido. Las alertas críticas conservan la configuración de sonido habitual.",
         "richCards": "Tarjetas enriquecidas (Telegram)",
         "richCardsDescription": "Muestra las alertas como tarjetas nativas con tablas, etiquetas y secciones desplegables"
       },
