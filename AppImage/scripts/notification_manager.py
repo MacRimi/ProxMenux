@@ -1331,7 +1331,7 @@ class NotificationManager:
             delivered = False
             try:
                 if self._enabled and self.is_event_enabled(event.event_type):
-                    delivered = bool(self._dispatch_event(event))
+                    delivered = bool(self._dispatch_event(event, snapshot_keys=event.keys))
             finally:
                 event.delivered = delivered
             return
@@ -1354,7 +1354,7 @@ class NotificationManager:
         
         self._dispatch_event(event)
     
-    def _dispatch_event(self, event: NotificationEvent):
+    def _dispatch_event(self, event: NotificationEvent, *, snapshot_keys=()):
         """Shared dispatch pipeline: cooldown -> rate limit -> render -> send."""
         # Every route, including the direct shutdown/reboot notice, stops here
         # when the user has turned notifications off.
@@ -1448,7 +1448,7 @@ class NotificationManager:
         finally:
             self._finish_delivery_claim(
                 event.fingerprint, claim_token, delivered=delivered,
-                snapshot_keys=event.keys if isinstance(event, SnapshotBatch) else (),
+                snapshot_keys=snapshot_keys,
             )
         return delivered
     
