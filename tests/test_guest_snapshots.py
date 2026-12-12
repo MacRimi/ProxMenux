@@ -8,7 +8,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "AppImage" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -139,6 +139,56 @@ class SnapshotTests(unittest.TestCase):
             check(monitor, [])
             self.assertEqual(scan.call_args.args[0], 0)
 
+    def test_modal_dismissal_and_real_storage_failure_after_snapshot_warning(self):
+        baseline = {"status": "OK", "checks": {}}
+        report = self.check()
+        only = snapshots.with_warnings(baseline, report)
+        self.assertTrue(only["snapshot_only"])
+        self.assertEqual(only["reason"], "Snapshots older than 7 days: 2")
+        self.assertEqual(baseline["checks"], {})
+        for check in only["checks"].values():
+            self.assertTrue(check["dismissable"])
+            self.assertIn(check["created"], check["detail"])
+        acknowledged = set()
+        persistence = SimpleNamespace(is_error_acknowledged=acknowledged.__contains__,
+                                      is_error_permanently_acknowledged=lambda _: True)
+        dismiss = extract("health_monitor.py", "_apply_dismiss_aware_status",
+                          {"health_persistence": persistence, "Dict": dict, "Any": object})
+        acknowledged.add(next(iter(self.active)))
+        dismiss(None, report)
+        self.assertEqual(snapshots.with_warnings(baseline, report)["reason"],
+                         "Snapshots older than 7 days: 1")
+        acknowledged.update(self.active)
+        dismiss(None, report)
+        self.assertEqual(snapshots.with_warnings(baseline, report)["status"], "OK")
+
+        # A snapshot must not leak via 'storage_unavailable'. A later real
+        # warning of the same severity must still reach that switch.
+        warning = {"status": "WARNING", "reason": "NFS unavailable"}
+        mixed = snapshots.with_warnings(warning, self.check())
+        self.assertNotIn("snapshot_only", mixed)
+        self.assertEqual(mixed["reason"], warning["reason"])
+        self.assertEqual(snapshots.with_warnings(dict(warning, status="CRITICAL"),
+                                                 self.check())["status"], "CRITICAL")
+        results = [{"hostname": "lab", "details": {"storage": item}} for item in (only, mixed)]
+        monitor = SimpleNamespace(get_detailed_status=Mock(side_effect=results),
+                                  cached_results={}, last_check_times={})
+        manager = Mock(_enabled=True, _config={})
+        clock = SimpleNamespace(sleep=Mock(side_effect=[None, None, StopIteration]), time=lambda: 1)
+        loop = extract("flask_server.py", "_health_collector_loop", {
+            "notification_manager": manager, "time": clock,
+            "health_linked_event": templates.health_linked_event,
+            "_capture_health_journal_context": lambda *_: "",
+            "resolve_notification_hostname": lambda name, *_: name,
+        })
+        with patch.dict(sys.modules, health_monitor=SimpleNamespace(health_monitor=monitor)), \
+                patch.object(events.startup_grace, "should_suppress_category", return_value=False), \
+                self.assertRaises(StopIteration):
+            loop()
+        manager.is_event_enabled.assert_called_once_with("storage_unavailable")
+        manager.emit_event.assert_called_once()
+        self.assertEqual(manager.emit_event.call_args.kwargs["data"]["reason"], warning["reason"])
+
     def test_real_notification_poller_deduplicates_and_does_not_announce_removal(self):
         queue = Queue()
         self.check()
@@ -151,15 +201,18 @@ class SnapshotTests(unittest.TestCase):
                 patch.object(thresholds, "get", return_value=7), \
                 patch.object(events.time, "time", return_value=STAMP + 8 * DAY) as now:
             collector._check_persistent_health()
-            self.assertEqual(queue.qsize(), 2)
-            event = queue.get()
+            self.assertEqual(queue.qsize(), 1)
+            event = queue.get_nowait()
             self.assertEqual(event.event_type, "guest_snapshot_old")
-            self.assertNotEqual(queue.get().fingerprint, event.fingerprint)
+            self.assertEqual(set(event.keys), set(self.active))
             for language in ("en", "es", "de", "fr", "it", "pt", "ru", "sv", "sk"):
                 message = templates.render_template(event.event_type, event.data, language=language)
-                self.assertIn("before-upgrade", message["body"])
-                self.assertIn("UTC", message["body"])
-                self.assertNotIn("{", message["body"])
+                self.assertEqual(message["body"].count("before-upgrade"), 2)
+                self.assertEqual(message["body"].count("UTC"), 2)
+                self.assertIn("CT 101", message["body"])
+                self.assertIn("VM 102", message["body"])
+                self.assertNotIn("{", message["title"] + message["body"])
+            event.delivered = True
             now.return_value += 2 * DAY
             collector._check_persistent_health()
             self.check(0)
@@ -189,8 +242,10 @@ class SnapshotTests(unittest.TestCase):
                 patch.object(thresholds, "get", return_value=7), \
                 patch.object(events.time, "time", return_value=STAMP + 8 * DAY) as now:
             events.PollingCollector(queue)._check_persistent_health()
-            self.assertEqual(queue.qsize(), 2)
+            self.assertEqual(queue.qsize(), 1)
             sent_at = now.return_value
+            db.executemany("INSERT INTO notification_last_sent VALUES (?, ?, 1)",
+                           [("health_" + key, sent_at) for key in queue.get_nowait().keys])
             now.return_value += 60 * 3600
             db.executemany("INSERT INTO notification_last_sent VALUES (?, ?, 1)", [
                 ("health_guest_snapshot_removed", sent_at), ("health_cpu_usage", sent_at),
@@ -201,7 +256,7 @@ class SnapshotTests(unittest.TestCase):
             restarted = events.PollingCollector(queue)
             restarted._load_last_notified()
             restarted._check_persistent_health()
-            self.assertEqual(queue.qsize(), 2)
+            self.assertTrue(queue.empty())
             self.assertEqual(set(restarted._last_notified), set(self.active) | {"memory_usage"})
 
             db.execute("UPDATE errors SET resolved_at = 'now' WHERE error_key GLOB 'guest_snapshot_CT_*'")

@@ -6114,6 +6114,7 @@
       "uptimeDays": "Drifttid: {count} dagar",
       "pendingPackages": "{count} paket väntar",
       "updatedDaysAgo": "Senast uppdaterad för {count} dagar sedan",
+      "guestSnapshotAge": "Skapad {created} · Åldersgräns {days} d",
       "storageAvailable": "{type} lagringsutrymme är tillgängligt",
       "storageUsage": "{percent} % använt",
       "mountReachable": "{type}-monteringen kan nåbar",
@@ -7775,6 +7776,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Ögonblicksbilder äldre än {days} d ({count})",
       "cluster": {
         "rejoinedBody": "Noden {node_name} saknades i klustermedlemskapet som den här noden ser i {seconds} s.",
         "restartedBody": "Corosync, klustrets kommunikationstjänst, stoppades på noden {node_name} och startades igen. Noden anslöt till klustret igen efter {seconds} s.",

@@ -1019,11 +1019,8 @@ class HealthMonitor:
                 return False
 
             for sub_key in ('pve_storage_capacity', 'zfs_pool_capacity',
-                            'lxc_disk', 'lxc_mounts', 'remote_mounts', 'guest_snapshots'):
-                # Snapshot age belongs to Storage only. Adding another
-                # top-level category would double-count the same warning.
-                sub = (self._check_guest_snapshots(active_errors) if sub_key == 'guest_snapshots'
-                       else details.get(sub_key))
+                            'lxc_disk', 'lxc_mounts', 'remote_mounts'):
+                sub = details.get(sub_key)
                 if not isinstance(sub, dict):
                     continue
                 sub_status = sub.get('status', 'OK')
@@ -1225,6 +1222,12 @@ class HealthMonitor:
             if not isinstance(block, dict):
                 continue
             self._apply_dismiss_aware_status(block)
+            if cat_key == 'storage':
+                snapshots = self._check_guest_snapshots(active_errors)
+                if snapshots:
+                    import guest_snapshots
+                    self._apply_dismiss_aware_status(snapshots)
+                    block = details[cat_key] = guest_snapshots.with_warnings(block, snapshots)
             status = block.get('status', 'OK')
             reason = (block.get('reason') or '').strip()
             label = cat_key.replace('_', ' ').capitalize()

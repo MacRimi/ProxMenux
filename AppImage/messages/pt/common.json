@@ -6114,6 +6114,7 @@
       "uptimeDays": "Tempo de atividade: {count} dias",
       "pendingPackages": "{count} pacotes pendentes",
       "updatedDaysAgo": "Última atualização há {count} dias",
+      "guestSnapshotAge": "Criado em {created} · Limite de {days} d",
       "storageAvailable": "O armazenamento {type} está disponível",
       "storageUsage": "{percent}% em uso",
       "mountReachable": "A montagem {type} está acessível",
@@ -7775,6 +7776,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Instantâneos com mais de {days} d ({count})",
       "cluster": {
         "rejoinedBody": "O nó {node_name} esteve ausente da associação ao cluster vista por este nó durante {seconds} s.",
         "restartedBody": "O Corosync, o serviço de comunicação do cluster, foi parado no nó {node_name} e iniciado novamente. O nó voltou a entrar no cluster após {seconds} s.",

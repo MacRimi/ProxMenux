@@ -142,6 +142,20 @@ class NotificationEvent:
         return f"NotificationEvent({self.event_type}, {self.severity}, fp={self.fingerprint[:40]})"
 
 
+class SnapshotBatch(NotificationEvent):
+    """One bounded, deterministic inventory per poll, with a delivery receipt."""
+
+    def __init__(self, hostname, rows):
+        # Leave additional snapshots for the next poll rather than truncating
+        # the inventory or consuming all the Storage notification slots.
+        self.keys = tuple(sorted(rows)[:12])
+        self.delivered = None  # Only the dispatcher sets this, after its DB commit.
+        batch_id = hashlib.sha256('\n'.join(self.keys).encode()).hexdigest()
+        data = {'hostname': hostname, 'snapshots': [rows[key] for key in self.keys]}
+        super().__init__('guest_snapshot_old', 'WARNING', data, source='health',
+                         entity='storage', entity_id=batch_id)
+
+
 _HOSTNAME_CACHE: Dict[str, Any] = {'value': None, 'ts': 0.0}
 _HOSTNAME_CACHE_TTL = 5.0  # seconds
 
@@ -2948,6 +2962,7 @@ class PollingCollector:
         self._notified_proxmenux_beta_version: str | None = None
         # In-memory cache: error_key -> last notification timestamp
         self._last_notified: Dict[str, float] = {}
+        self._snapshot_batch: Optional[SnapshotBatch] = None
         # In-memory cache: error_key -> severity actually sent in the last
         # notification. Decoupled from `_known_errors[k].severity` (which
         # always reflects the most-recent DB row) so a recovery message
@@ -3182,6 +3197,12 @@ class PollingCollector:
         
         now = time.time()
         current_keys: Dict[str, dict] = {}
+        snapshots = {}
+        pending = self._snapshot_batch
+        if pending is not None and pending.delivered is not None:
+            if pending.delivered:
+                self._last_notified.update(dict.fromkeys(pending.keys, now))
+            self._snapshot_batch = None
         
         for error in errors:
             error_key = error.get('error_key', '')
@@ -3224,10 +3245,11 @@ class PollingCollector:
             is_snapshot = error_key.startswith('guest_snapshot_')
             if is_snapshot:
                 import guest_snapshots
+                if self._snapshot_batch is not None or error_key in self._last_notified:
+                    continue
                 days = guest_snapshots.age_limit()
                 stamp = error_key.rsplit('_', 1)[-1]
-                if (not days or not stamp.isdecimal() or now - int(stamp) <= days * 86400
-                        or error_key in self._last_notified):
+                if not days or not stamp.isdecimal() or now - int(stamp) <= days * 86400:
                     continue
 
             # On first poll, seed _last_notified for all existing errors so we
@@ -3357,6 +3379,14 @@ class PollingCollector:
                 except (json.JSONDecodeError, TypeError):
                     pass
             
+            if is_snapshot:
+                # Only expose public snapshot metadata, not arbitrary fields
+                # from health history or a stale threshold from a previous scan.
+                if data.get('guest') and data.get('snapshot') and data.get('created'):
+                    snapshots[error_key] = dict(guest=data['guest'], snapshot=data['snapshot'],
+                                                created=data['created'], days=days)
+                continue
+
             self._queue.put(NotificationEvent(
                 event_type, emit_severity, data, source='health',
                 entity=entity, entity_id=eid or error_key,
@@ -3371,6 +3401,10 @@ class PollingCollector:
             # during the same-key 24h cooldown window.
             self._notified_severity[error_key] = emit_severity
         
+        if snapshots:
+            self._snapshot_batch = SnapshotBatch(self._hostname, snapshots)
+            self._queue.put(self._snapshot_batch)
+
         # ── Emit recovery notifications for errors that resolved ──
         resolved_keys = set(self._known_errors.keys()) - set(current_keys.keys())
         for key in resolved_keys:

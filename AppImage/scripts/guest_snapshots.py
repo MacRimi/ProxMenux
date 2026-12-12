@@ -80,9 +80,11 @@ def check_age(days, now, active_errors, persistence, root=Path("/etc/pve")):
                     "created": datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
                     "days": days,
                 }
-                reason = f"{label} is older than {days} d"
+                detail = f"Snapshot created {metadata['created']} (limit: {days} d)"
+                reason = f"{label}: {detail}"
                 persistence.record_error(key, "storage", "WARNING", reason, details=metadata)
-                checks[label] = {"status": "WARNING", "reason": reason, "error_key": key, **metadata}
+                checks[label] = {"status": "WARNING", "detail": detail, "error_key": key,
+                                 "dismissable": True, **metadata}
         for key in stale:
             if key[len(prefix):].partition("_")[0] not in unreadable:
                 persistence.clear_error(key)
@@ -90,3 +92,17 @@ def check_age(days, now, active_errors, persistence, root=Path("/etc/pve")):
         return {"status": "WARNING", "reason": f"Snapshots older than {days} days: {len(checks)}",
                 "checks": checks}
     return None
+
+
+def with_warnings(storage, snapshots):
+    """Keep regular storage failures and their notification switches independent."""
+    checks = snapshots["checks"]
+    merged = dict(storage, checks={**(storage.get("checks") or {}), **checks})
+    active = [row for row in checks.values() if not row.get("dismissed")]
+    if active and storage.get("status") not in ("WARNING", "CRITICAL"):
+        # The poller reports each snapshot once. Do not send the same warning
+        # through 'storage_unavailable' or mask a later storage degradation.
+        merged.pop("all_dismissed", None)
+        merged.update(status="WARNING", snapshot_only=True,
+                      reason=f"Snapshots older than {active[0]['days']} days: {len(active)}")
+    return merged

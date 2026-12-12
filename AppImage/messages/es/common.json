@@ -6267,6 +6267,7 @@
       "uptimeDays": "Uptime: {count} días",
       "pendingPackages": "{count} paquetes pendientes",
       "updatedDaysAgo": "Última actualización hace {count} días",
+      "guestSnapshotAge": "Creada el {created} · Límite de {days} d",
       "storageAvailable": "Almacenamiento {type} disponible",
       "storageUsage": "{percent} % en uso",
       "mountReachable": "Montaje {type} accesible",
@@ -8153,6 +8154,7 @@
       }
     },
     "notifications": {
+      "guestSnapshotSummary": "Instantáneas de más de {days} d ({count})",
       "cluster": {
         "rejoinedBody": "El nodo {node_name} estuvo fuera de la membresía del clúster que ve este nodo durante {seconds} s.",
         "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s.",

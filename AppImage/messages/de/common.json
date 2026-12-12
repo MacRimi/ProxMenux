@@ -6114,6 +6114,7 @@
       "uptimeDays": "Betriebszeit: {count} Tage",
       "pendingPackages": "{count} Pakete stehen aus",
       "updatedDaysAgo": "Zuletzt aktualisiert vor {count} Tagen",
+      "guestSnapshotAge": "Erstellt am {created} · Altersgrenze {days} T.",
       "storageAvailable": "{type} Speicher ist verfügbar",
       "storageUsage": "{percent} % belegt",
       "mountReachable": "{type} Mount ist erreichbar",
@@ -7775,6 +7776,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Snapshots älter als {days} T. ({count})",
       "cluster": {
         "rejoinedBody": "Knoten {node_name} fehlte {seconds} s lang in der Cluster-Mitgliedschaft, die dieser Knoten sieht.",
         "restartedBody": "Corosync, der Kommunikationsdienst des Clusters, wurde auf dem Knoten {node_name} gestoppt und wieder gestartet. Der Knoten ist dem Cluster nach {seconds} s wieder beigetreten.",

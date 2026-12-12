@@ -6353,6 +6353,7 @@
       "startupStorageNotFound": "Проверка хранилища Proxmox после запуска: {storage} пока не отображается на сервере",
       "startupStorageUnavailable": "Проверка хранилища Proxmox после запуска: {storage} пока не готово",
       "startupStorageStatus": "Проверка хранилища Proxmox после запуска: {storage} (текущий статус: {status})",
+      "guestSnapshotAge": "Создан {created} · Порог возраста {days} дн.",
       "storageAvailable": "Хранилище {type} доступно",
       "storageUsage": "Использовано {percent}%",
       "mountReachable": "Точка монтирования {type} доступна",
@@ -7927,6 +7928,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Снимки старше {days} дн. ({count})",
       "cluster": {
         "rejoinedBody": "Узел {node_name} отсутствовал в составе кластера, видимом с этого узла, {seconds} с.",
         "restartedBody": "Corosync, служба связи кластера, была остановлена на узле {node_name} и запущена снова. Узел снова присоединился к кластеру через {seconds} с.",

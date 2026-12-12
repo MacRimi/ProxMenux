@@ -2282,6 +2282,17 @@ def render_template(event_type: str, data: Dict[str, Any],
                 body_text = template['body'].format_map(safe_vars)
             except (ValueError, IndexError):
                 body_text = template['body']
+    elif event_type == 'guest_snapshot_old' and data.get('snapshots'):
+        # Render only after the channel language has been selected. Preserve
+        # every guest, snapshot name and creation time, including in a batch.
+        rows = data['snapshots']
+        if len(rows) == 1:
+            title = template['title'].format_map(_SafeDict(safe_vars, **rows[0]))
+        else:
+            summary = runtime_message('guestSnapshotSummary', language,
+                                      days=rows[0]['days'], count=len(rows))
+            title = f"{safe_vars['hostname']} · {summary or template['label']}"
+        body_text = '\n'.join(template['body'].format_map(_SafeDict(row)) for row in rows)
     elif event_type in ('backup_complete', 'backup_fail') and pve_message:
         parsed = _parse_vzdump_message(pve_message)
         if parsed:

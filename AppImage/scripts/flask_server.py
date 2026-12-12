@@ -1564,6 +1564,11 @@ def _health_collector_loop():
             }
 
             for cat_key, cat_data in details.items():
+                if cat_key == 'storage' and cat_data.get('snapshot_only'):
+                    # The snapshot event has its own channel switches. A real
+                    # Storage warning on the next cycle must still be detected.
+                    _prev_statuses[cat_key] = 'OK'
+                    continue
                 cur_status = cat_data.get('status', 'OK')
                 prev_status = _prev_statuses.get(cat_key, 'OK')
                 cur_rank = _SEV_RANK.get(cur_status, 0)

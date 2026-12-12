@@ -6301,6 +6301,7 @@
       "startupStorageNotFound": "Po štarte sa ešte overuje úložisko {storage}; zatiaľ ho server nevidí",
       "startupStorageUnavailable": "Po štarte sa ešte overuje úložisko {storage}; zatiaľ nie je pripravené",
       "startupStorageStatus": "Po štarte sa ešte overuje úložisko {storage} (aktuálny stav: {status})",
+      "guestSnapshotAge": "Vytvorená {created} · Vekový limit v dňoch {days}",
       "storageAvailable": "Úložisko {type} je dostupné",
       "storageUsage": "{percent} % využité",
       "mountReachable": "Pripojenie {type} je dostupné",
@@ -7914,6 +7915,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Snímky staršie ako {days} d. ({count})",
       "cluster": {
         "rejoinedBody": "Uzol {node_name} chýbal v členstve klastra, ako ho vidí tento uzol, {seconds} s.",
         "restartedBody": "Corosync, komunikačná služba klastra, sa na uzle {node_name} zastavil a znova spustil. Uzol sa po {seconds} s znova pripojil ku klastru.",

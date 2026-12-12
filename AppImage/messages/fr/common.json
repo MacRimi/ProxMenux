@@ -6114,6 +6114,7 @@
       "uptimeDays": "Temps de fonctionnement : {count} jours",
       "pendingPackages": "Paquets planifiés : {count} (y compris les nouveaux paquets)",
       "updatedDaysAgo": "Dernière mise à jour il y a {count} jours",
+      "guestSnapshotAge": "Créé le {created} · Limite de {days} j",
       "storageAvailable": "Le stockage {type} est disponible",
       "storageUsage": "{percent} % utilisé",
       "mountReachable": "Le montage {type} est accessible",
@@ -7775,6 +7776,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Instantanés de plus de {days} j ({count})",
       "cluster": {
         "rejoinedBody": "Le nœud {node_name} a perdu le contact avec le cluster et l'a rejoint à nouveau après {seconds} s.",
         "restartedBody": "Corosync, le service de communication du cluster, a été arrêté sur le nœud {node_name} puis redémarré. Le nœud a rejoint le cluster après {seconds} s.",
