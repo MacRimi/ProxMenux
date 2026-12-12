@@ -268,15 +268,6 @@
       ]
     },
     "omniroute": {
-      "operational": true,
-      "name": "OmniRoute",
-      "install_scope": [
-        "community-script",
-        "manual-if-same-package"
-      ],
-      "evidence": [
-        "community-confirmed:github-discussion-306"
-      ],
       "detector": {
         "installed_via": "command",
         "command_argv": [
@@ -291,11 +282,7 @@
         "upstream_url": "https://registry.npmjs.org/-/package/omniroute/dist-tags",
         "upstream_json_path": "latest",
         "tag_regex": "^v?(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)$"
-      },
-      "default_ports": [
-        20128
-      ],
-      "website": "https://omniroute.online"
+      }
     },
     "openwebui": {
       "operational": true,
