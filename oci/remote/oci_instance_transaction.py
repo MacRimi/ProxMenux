@@ -2433,7 +2433,7 @@ def archived_volume_owners(archive, compression, deployment):
     process = subprocess.Popen(['gzip' if compression == 'gzip' else 'zstd', '-dc', str(archive)],
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
-        with tarfile.open(fileobj=process.stdout, mode='r|') as content:
+        with process.stdout, tarfile.open(fileobj=process.stdout, mode='r|') as content:
             for member in content:
                 target = wanted.get(member.name.removeprefix('./').strip('/'))
                 if target and member.isdir() and target not in found:
