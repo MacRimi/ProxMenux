@@ -64,7 +64,7 @@ from pathlib import Path
 
 import jwt
 import psutil
-from flask import Flask, jsonify, request, send_file, send_from_directory, Response, after_this_request
+from flask import Flask, g, jsonify, request, send_file, send_from_directory, Response, after_this_request
 from flask_cors import CORS
 
 # AppRun runs this file as __main__. Modules that `import flask_server`
@@ -80,6 +80,8 @@ if BASE_DIR not in sys.path:
 import pve_mirror  # noqa: E402
 import guest_exec  # noqa: E402
 import vital_signs  # noqa: E402
+import guest_firewall_reads  # noqa: E402
+import pve_auth  # noqa: E402
 
 from smartctl_resolver import (  # noqa: E402
     is_usb_disk as resolver_is_usb_disk,
@@ -7204,6 +7206,7 @@ def get_proxmox_vms():
                                  if vm_type == 'lxc' else resource.get('status', 'unknown'))
                     vm_data = {
                         'vmid': resource.get('vmid'),
+                        'node': node,
                         'name': resource.get('name', f"VM-{resource.get('vmid')}"),
                         'status': vm_status,
                         'type': vm_type,
@@ -16217,103 +16220,1191 @@ def api_vm_logs(vmid):
         pass
         return jsonify({'error': str(e)}), 500
 
-@app.route('/api/vms/<int:vmid>/firewall/log', methods=['GET'])
-@require_auth
-def api_vm_firewall_log(vmid):
-    """Per-VM/CT firewall log entries — proxies the official PVE API:
-    `/nodes/<node>/{lxc,qemu}/<vmid>/firewall/log`. Returns the matching
-    lines from `/var/log/pve-firewall.log` already filtered by VMID so
-    the frontend doesn't have to parse the host-wide log itself.
+class _GuestFirewallError(Exception):
+    def __init__(self, code, status):
+        super().__init__(code)
+        self.code = code
+        self.status = status
 
-    Implements issue #14554 from the helper-scripts discussions —
-    "view individual VM/CT firewall logs" — without writing any custom
-    log parsing: PVE's API does it natively.
 
-    Query string:
-      * `start` — 0-based offset into the log (default 0).
-      * `limit` — number of lines to return (default 500, cap 5000).
+def _firewall_pve_get(endpoint, ticket=None, **params):
+    """Read only, using the caller's own PVE session when one exists."""
+    if ticket:
+        query = urllib.parse.urlencode(params)
+        # A page of up to 5,000 native firewall log entries can exceed
+        # the usual session API response limit.
+        size = {'max_response_bytes': 8 * 1024 * 1024} if endpoint.endswith('/firewall/log') else {}
+        status, data = pve_auth._request('GET', endpoint + ('?' + query if query else ''), ticket=ticket, **size)
+        if status in (401, 403):
+            raise _GuestFirewallError('permission_denied', status)
+        if status == 200:
+            return data
+        raise _GuestFirewallError('firewall_read_failed', 502)
 
-    Response shape mirrors the `/api/vms/<vmid>/logs` endpoint so the
-    frontend log viewer can reuse the same renderer.
-    """
+    command = ['pvesh', 'get', endpoint, '--output-format', 'json']
+    for key, value in params.items():
+        command.extend((f'--{key}', str(value)))
     try:
-        start = max(int(request.args.get('start', 0)), 0)
-        limit = min(max(int(request.args.get('limit', 500)), 1), 5000)
-    except (TypeError, ValueError):
-        return jsonify({'error': 'start/limit must be integers'}), 400
-
-    try:
-        resources = get_cached_pvesh_cluster_resources_vm()
-        if not resources:
-            return jsonify({'error': 'Failed to enumerate cluster VMs'}), 500
-
-        vm_info = next((r for r in resources if r.get('vmid') == vmid), None)
-        if not vm_info:
-            return jsonify({'error': f'VM/LXC {vmid} not found'}), 404
-
-        vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
-        node = vm_info.get('node', 'pve')
-
-        log_result = subprocess.run(
-            [
-                'pvesh', 'get',
-                f'/nodes/{node}/{vm_type}/{vmid}/firewall/log',
-                '--start', str(start),
-                '--limit', str(limit),
-                '--output-format', 'json',
-            ],
-            capture_output=True, text=True, timeout=10,
-        )
-
-        if log_result.returncode != 0:
-            stderr = (log_result.stderr or '').strip()
-            # PVE returns this exact wording when the firewall is OFF
-            # for the guest — surface it as a structured flag so the
-            # frontend can render a "firewall disabled" callout instead
-            # of a generic error toast.
-            firewall_disabled = (
-                'firewall' in stderr.lower() and 'disable' in stderr.lower()
-            ) or '404' in stderr
-            return jsonify({
-                'vmid': vmid,
-                'name': vm_info.get('name'),
-                'type': vm_type,
-                'node': node,
-                'firewall_enabled': not firewall_disabled,
-                'logs': [],
-                'error': stderr[:300] if stderr else 'pvesh returned non-zero',
-            }), 200 if firewall_disabled else 500
-
-        entries = []
-        try:
-            data = json.loads(log_result.stdout or '[]')
-            if isinstance(data, list):
-                for row in data:
-                    if isinstance(row, dict):
-                        entries.append({
-                            'n': row.get('n'),
-                            't': row.get('t', ''),
-                        })
-        except (json.JSONDecodeError, ValueError):
-            # Older PVE versions or oddly-shaped output: fall back to
-            # plain text parsing, one entry per line.
-            for i, line in enumerate(log_result.stdout.split('\n')):
-                if line.strip():
-                    entries.append({'n': start + i, 't': line})
-
-        return jsonify({
-            'vmid': vmid,
-            'name': vm_info.get('name'),
-            'type': vm_type,
-            'node': node,
-            'firewall_enabled': True,
-            'log_lines': len(entries),
-            'logs': entries,
-        })
+        result = subprocess.run(command, capture_output=True, text=True, timeout=6, check=True)
+        return json.loads(result.stdout)
     except subprocess.TimeoutExpired:
-        return jsonify({'error': 'pvesh timed out reading firewall log'}), 504
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        raise _GuestFirewallError('firewall_read_failed', 504) from None
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        raise _GuestFirewallError('firewall_read_failed', 502) from None
+
+
+def _firewall_session(vmid, privilege):
+    # The Monitor's route permission has already run. A PVE profile can
+    # grant Monitor areas, but cannot stand in for the effective guest ACL.
+    parts = request.headers.get('Authorization', '').split()
+    if not getattr(g, 'identity', {}).get('username') or len(parts) != 2:
+        return None, {}
+    ticket = parts[1]
+    if not pve_auth.is_ticket(ticket):
+        return None, {}
+    path = f'/vms/{vmid}'
+    grants = _firewall_pve_get('/access/permissions', ticket, path=path)
+    if not isinstance(grants, dict):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    privileges = grants.get(path, {})
+    # The value is the propagation flag. A present key with value 0 grants
+    # this privilege on this exact path.
+    if not isinstance(privileges, dict) or privilege not in privileges:
+        raise _GuestFirewallError('permission_denied', 403)
+    return ticket, privileges
+
+
+def _firewall_guest(vmid):
+    guests = pve_mirror.read_vmlist()
+    if guests is None:
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    guest = guests.get(str(vmid))
+    if guest is None:
+        raise _GuestFirewallError('guest_changed', 404)
+    node = guest['node']
+    vm_type = guest['type']
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*', node):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    try:
+        config = os.stat(pve_mirror.guest_config_path(node, vm_type, vmid))
+    except FileNotFoundError:
+        raise _GuestFirewallError('guest_changed', 409) from None
+    except OSError:
+        raise _GuestFirewallError('firewall_read_failed', 502) from None
+    return node, vm_type, (config.st_ino, config.st_mtime_ns, config.st_size)
+
+
+def _firewall_optional_get(path, expected_type, ticket):
+    try:
+        data = _firewall_pve_get(path, ticket)
+    except _GuestFirewallError as error:
+        if error.status == 401:
+            raise
+        return None
+    return data if isinstance(data, expected_type) else None
+
+
+def _firewall_switch(value):
+    if value in (1, '1'):
+        return True
+    if value in (0, '0'):
+        return False
+    return None
+
+
+def _firewall_nic_flag(config):
+    if not isinstance(config, str) or not config:
+        return None
+    flags = [value for key, _, value in (item.partition('=') for item in config.split(','))
+             if key == 'firewall']
+    if len(flags) > 1:
+        return None
+    return _firewall_switch(flags[0]) if flags else False
+
+
+def _firewall_interfaces(config, prerequisites):
+    if config is None:
+        return None
+    interfaces = []
+    names = set()
+    for row in config:
+        if not isinstance(row, dict) or not isinstance(row.get('key'), str):
+            return None
+        name = row['key']
+        if not re.fullmatch(r'net[0-9]+', name):
+            continue
+        if name in names or not any(key in row for key in ('value', 'pending', 'delete')):
+            return None
+        names.add(name)
+        active = 'value' in row
+        flag = _firewall_nic_flag(row.get('value'))
+        conditions = (*prerequisites, flag)
+        coverage = 'absent'
+        if active:
+            coverage = 'disabled' if False in conditions else 'configured' if all(conditions) else 'unknown'
+        pending = None
+        if row.get('delete') in (1, 2, '1', '2'):
+            pending = 'remove'
+        elif 'pending' in row:
+            pending = 'change' if active else 'add'
+        interfaces.append({'name': name, 'flag': flag, 'coverage': coverage, 'pending': pending,
+                           'pending_flag': _firewall_nic_flag(row.get('pending'))})
+    return sorted(interfaces, key=lambda row: int(row['name'][3:]))
+
+
+def _firewall_service(backend, state):
+    service = {'iptables': 'pve-firewall', 'nftables': 'proxmox-firewall'}.get(backend)
+    if service is None or state is None or state.get('service') != service:
+        return 'unknown'
+    if state.get('unit-state') == 'not-found':
+        return 'unavailable'
+    if state.get('active-state') == 'active' or (
+            'active-state' not in state and state.get('state') == 'running'):
+        return 'running'
+    if state.get('active-state') in ('inactive', 'failed') or (
+            'active-state' not in state and state.get('state') in ('dead', 'failed')):
+        return 'stopped'
+    return 'unknown'
+
+
+def _firewall_overview_native(base, node_path, ticket):
+    guest_path = f'{base}/firewall/options'
+    if ticket:
+        def read(path, expected_type):
+            if path == guest_path:
+                return _firewall_pve_get(path, ticket)
+            return _firewall_optional_get(path, expected_type, ticket)
+
+        return guest_firewall_reads.collect(base, node_path, read)
+
+    # gevent's subprocess implementation can time out in threaded HTTP mode
+    # when several PVE commands are spawned concurrently in the Monitor.
+    helper = os.path.join(os.path.dirname(__file__), 'guest_firewall_reads.py')
+    command = [sys.executable, '-I', '-B', helper, *base.split('/')[2:]]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=18, check=True)
+        overview = json.loads(result.stdout)
+        if not isinstance(overview, dict):
+            raise _GuestFirewallError('firewall_read_failed', 502)
+    except subprocess.TimeoutExpired:
+        raise _GuestFirewallError('firewall_read_failed', 504) from None
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        raise _GuestFirewallError('firewall_read_failed', 502) from None
+    if overview.get('guest') is None:
+        overview['guest'] = _firewall_pve_get(guest_path)
+    return overview
+
+
+def _firewall_status(base, node_path, ticket):
+    overview = _firewall_overview_native(base, node_path, ticket)
+    guest, cluster, host, config, service_state = (overview[key] for key in ('guest', 'cluster', 'host', 'config', 'service'))
+    if not isinstance(guest, dict):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    nft = _firewall_switch(host.get('nftables', 0)) if host is not None else None
+    backend = {True: 'nftables', False: 'iptables', None: None}[nft]
+    service = _firewall_service(backend, service_state)
+
+    # Cluster enable can be a timestamp (the native timed preview setting).
+    cluster_value = cluster.get('enable', 0) if cluster is not None else None
+    cluster_enabled = _firewall_switch(cluster_value)
+    if type(cluster_value) is int and cluster_value > 1:
+        # Match the integer-second timeout in PVE's cluster option parser.
+        cluster_enabled = int(time.time()) - cluster_value <= 60
+    guest_enabled = _firewall_switch(guest.get('enable', 0))
+    # PVE may fall back to the legacy backend when nftables is configured
+    # but its package is unavailable. A service reading cannot prove that.
+    service_running = {'running': True, 'stopped': False}.get(service)
+    prerequisites = (cluster_enabled, guest_enabled, service_running)
+    interfaces = _firewall_interfaces(config, prerequisites)
+    coverage = {row['coverage'] for row in interfaces or []} - {'absent'}
+    if False in prerequisites or coverage == {'disabled'}:
+        status = 'disabled'
+    elif None in prerequisites or interfaces is None or 'unknown' in coverage:
+        status = 'unknown'
+    elif not coverage:
+        status = 'noInterfaces'
+    elif coverage == {'configured', 'disabled'}:
+        status = 'partial'
+    else:
+        status = 'configured'
+    return {'status': status, 'cluster_enabled': cluster_enabled, 'guest_enabled': guest_enabled,
+            'backend': backend, 'service': service, 'interfaces': interfaces,
+            'log_levels': {direction: guest.get(f'log_level_{direction}', 'nolog')
+                           for direction in ('in', 'out')}}
+
+
+def _firewall_rules(base, ticket, *, with_digest=False):
+    data = _firewall_pve_get(f'{base}/firewall/rules', ticket)
+    if not isinstance(data, list) or any(
+        not isinstance(row, dict) or type(row.get('pos')) is not int
+        or not isinstance(row.get('type'), str) or not isinstance(row.get('action'), str)
+        for row in data
+    ):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    fields = ('type', 'action', 'macro', 'iface', 'proto', 'source', 'dest', 'sport', 'dport',
+              'icmp-type', 'ipversion', 'log', 'comment')
+    result = {'rules': [
+        {'pos': row['pos'], 'enabled': _firewall_switch(row.get('enable')),
+         **{key: str(row[key]) for key in fields
+            if isinstance(row.get(key), (str, int)) and (key != 'log' or row[key] != 'nolog')}}
+        for row in data
+    ]}
+    if with_digest:
+        result['digests'] = {row['pos']: row['digest'] for row in data
+                             if isinstance(row.get('digest'), str) and re.fullmatch(r'[0-9a-f]{40}', row['digest'])}
+    return result
+
+
+_FIREWALL_WRITE_LOCKS = tuple(threading.Lock() for _ in range(16))
+_FIREWALL_LOG_LEVELS = ('nolog', 'emerg', 'alert', 'crit', 'err', 'warning', 'notice', 'info', 'debug')
+_FIREWALL_PORT_PROTOCOLS = {'tcp', '6', 'udp', '17', 'dccp', '33', 'sctp', '132', 'udplite', '136'}
+# Names accepted by PVE::Firewall for the icmp-type property. Numeric types
+# from older rules are stored in dport and must survive an unrelated edit.
+_FIREWALL_ICMP_TYPES = {
+    'icmp': (
+        'echo-reply', 'destination-unreachable', 'network-unreachable', 'host-unreachable',
+        'protocol-unreachable', 'port-unreachable', 'fragmentation-needed', 'source-route-failed',
+        'network-unknown', 'host-unknown', 'network-prohibited', 'host-prohibited',
+        'TOS-network-unreachable', 'TOS-host-unreachable', 'communication-prohibited',
+        'host-precedence-violation', 'precedence-cutoff', 'source-quench', 'redirect',
+        'network-redirect', 'host-redirect', 'TOS-network-redirect', 'TOS-host-redirect',
+        'echo-request', 'router-advertisement', 'router-solicitation', 'time-exceeded',
+        'ttl-zero-during-transit', 'ttl-zero-during-reassembly', 'parameter-problem',
+        'ip-header-bad', 'required-option-missing', 'timestamp-request', 'timestamp-reply',
+        'address-mask-request', 'address-mask-reply', 'any',
+    ),
+    'ipv6-icmp': (
+        'destination-unreachable', 'no-route', 'communication-prohibited', 'beyond-scope',
+        'address-unreachable', 'port-unreachable', 'failed-policy', 'reject-route', 'packet-too-big',
+        'time-exceeded', 'ttl-zero-during-transit', 'ttl-zero-during-reassembly', 'parameter-problem',
+        'bad-header', 'unknown-header-type', 'unknown-option', 'echo-request', 'echo-reply',
+        'router-solicitation', 'router-advertisement', 'neighbor-solicitation', 'neighbour-solicitation',
+        'neighbor-advertisement', 'neighbour-advertisement', 'redirect',
+    ),
+}
+_FIREWALL_RULE_OPTIONAL = {
+    'protocol': 'proto', 'macro': 'macro', 'source': 'source', 'dest': 'dest', 'sport': 'sport',
+    'dport': 'dport', 'icmp-type': 'icmp-type', 'iface': 'iface', 'comment': 'comment', 'log': 'log',
+}
+
+
+def _firewall_can_manage(ticket, privileges):
+    identity = getattr(g, 'identity', {})
+    # The Monitor gives an anonymous request an admin profile only in open
+    # mode. A signed-in PVE admin also needs the ACL on this exact guest.
+    return ('admin' in identity.get('permissions', ())
+            and (not ticket or 'VM.Config.Network' in privileges))
+
+
+def _firewall_rule_revision(guest, rules):
+    data = json.dumps((guest, rules), sort_keys=True, separators=(',', ':')).encode()
+    return hashlib.sha256(data).hexdigest()
+
+
+def _firewall_rules_snapshot(guest, native, can_write):
+    rules = native['rules']
+    digests = native['digests']
+    return {
+        'rules': rules,
+        'add_rule_revision': _firewall_rule_revision(guest, native) if can_write else None,
+        'editable_rule_positions': [rule['pos'] for rule in rules
+                                    if can_write and rule['pos'] in digests and _firewall_editable(rule)],
+        'writable_rule_positions': list(digests) if can_write else [],
+    }
+
+
+def _firewall_protocols():
+    try:
+        with open('/usr/share/proxmox-firewall/data/protocols.json', encoding='utf-8') as file:
+            data = json.load(file)
+        return ({name: int(row['id']) for name, row in data['byname'].items()}
+                | {number: int(number) for number in data['byid']})
+    except FileNotFoundError:
+        # Older PVE versions read the operating system's protocol table.
+        with open('/etc/protocols', encoding='utf-8') as file:
+            rows = [line.partition('#')[0].split() for line in file]
+        protocols = {row[0]: int(row[1]) for row in rows if len(row) >= 2 and row[1].isdecimal()}
+        return protocols | {str(number): number for number in protocols.values()} | {'icmpv6': 58}
+
+
+def _firewall_macros(ticket):
+    rows = _firewall_pve_get('/cluster/firewall/macros', ticket)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and isinstance(row.get('macro'), str) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return {row['macro'].lower(): row['macro'] for row in rows}
+
+
+def _firewall_port_list(value):
+    import socket
+
+    value = re.sub(r' *(,|:) *', r'\1', value)
+    count = 0
+    for item in value.split(','):
+        if re.fullmatch(r'[0-9]{1,5}(?::[0-9]{1,5})?', item):
+            start, *end = map(int, item.split(':'))
+            if not 1 <= start <= (end[0] if end else start) <= 65535:
+                raise ValueError
+            count += 1 + len(end)
+        elif re.fullmatch(r'[A-Za-z][A-Za-z0-9_.+-]*', item):
+            try:
+                socket.getservbyname(item)
+            except OSError:
+                raise ValueError from None
+        else:
+            raise ValueError
+    if count > 15:
+        raise ValueError
+    return value
+
+
+def _firewall_rule_address(value):
+    from ipaddress import ip_address, ip_network
+
+    # Keep existing address references intact. PVE resolves them using the
+    # caller's privileges. Managing or listing those objects is a separate API.
+    if re.fullmatch(r'\+(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+|(?:(?:dc|guest)/)?[A-Za-z][A-Za-z0-9_-]+', value):
+        return value, None
+    if '-' in value:
+        start, end = map(ip_address, (item.strip() for item in value.split('-')))
+        if start.version != end.version or start > end:
+            raise ValueError
+        return f'{start}-{end}', start.version
+    addresses = [item.strip() for item in value.split(',')]
+    versions = {ip_network(item, strict=False).version for item in addresses}
+    if len(versions) != 1:
+        raise ValueError
+    return ','.join(addresses), versions.pop()
+
+
+def _firewall_address_references(base, ticket):
+    rows = _firewall_pve_get(f'{base}/firewall/refs', ticket)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    references = {}
+    for row in rows:
+        kind, scope, name = (row.get(key) for key in ('type', 'scope', 'name'))
+        if (kind not in ('alias', 'ipset') or scope not in ('guest', 'dc', 'sdn')
+                or (scope == 'sdn' and kind != 'ipset') or not isinstance(name, str)
+                or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]+', name)):
+            continue
+        prefix = '+' if kind == 'ipset' else ''
+        value = f'{prefix}{scope}/{name}'
+        # Native refs can carry an unqualified value even when there are two
+        # objects with the same name. Preserve the native type and pin its scope.
+        if row.get('ref') in (f'{prefix}{name}', value):
+            references[value] = {'value': value, 'name': name, 'type': kind, 'scope': scope}
+    return sorted(references.values(), key=lambda row: (row['name'].casefold(), row['type'], row['scope']))
+
+
+def _firewall_check_address_references(base, values, ticket):
+    if not values:
+        return
+    available = _firewall_address_references(base, ticket)
+    for value in values:
+        kind = 'ipset' if value.startswith('+') else 'alias'
+        scope, _, name = value.removeprefix('+').rpartition('/')
+        if not any(row['type'] == kind and (not scope or row['scope'] == scope)
+                   and (row['name'] == name if kind == 'ipset' else row['name'].lower() == name.lower())
+                   for row in available):
+            raise _GuestFirewallError('firewall_reference_changed', 409)
+
+
+def _firewall_security_group_name(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{1,17}', value) is not None
+
+
+def _firewall_security_groups(ticket):
+    rows = _firewall_pve_get('/cluster/firewall/groups', ticket)
+    if not isinstance(rows, list) or not all(
+            isinstance(row, dict) and _firewall_security_group_name(row.get('group')) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return sorted({row['group'] for row in rows}, key=lambda name: (name.casefold(), name))
+
+
+def _firewall_check_security_group(name, ticket):
+    if name is None:
+        return
+    try:
+        groups = _firewall_security_groups(ticket)
+    except _GuestFirewallError:
+        raise _GuestFirewallError('firewall_groups_unavailable', 502) from None
+    if name not in groups:
+        raise _GuestFirewallError('firewall_group_changed', 409)
+
+
+def _firewall_group_rule_parameters(body, current):
+    if (not body.keys() <= {'direction', 'action', 'iface', 'comment'}
+            or not _firewall_security_group_name(body.get('action'))):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    iface, comment = (body.get(key, '') for key in ('iface', 'comment'))
+    if (not isinstance(iface, str) or not re.fullmatch(r'(?:net[0-9]{1,13})?', iface)
+            or not isinstance(comment, str) or len(comment) > 240
+            or any(not char.isprintable() for char in comment)):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    if comment != (current or {}).get('comment'):
+        comment = comment.strip()
+    # Keep any native fields exposed by an existing rule that this form
+    # cannot edit. The write below sends only changed values.
+    preserved = {key: value for key, value in (current or {}).items()
+                 if key in _FIREWALL_RULE_OPTIONAL.values() and key not in ('iface', 'comment')}
+    return {**preserved, 'type': 'group', 'action': body['action'],
+            **({'iface': iface} if iface else {}), **({'comment': comment} if comment else {})}
+
+
+def _firewall_rule_parameters(body, current=None, ticket=None):
+    group = isinstance(body, dict) and body.get('direction') == 'GROUP'
+    if current is not None and (current['type'] == 'group') != group:
+        raise _GuestFirewallError('firewall_rule_not_editable', 409)
+    if group:
+        return _firewall_group_rule_parameters(body, current)
+    limits = {'direction': 3, 'action': 6, 'protocol': 64, 'macro': 64, 'source': 512,
+              'dest': 512, 'sport': 128, 'dport': 128, 'icmp-type': 64,
+              'iface': 16, 'comment': 240, 'log': 7}
+    if not isinstance(body, dict) or not body.keys() <= limits.keys():
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    rule = {}
+    preserved = ('macro', 'dest', 'sport', 'icmp-type', 'log')
+    previous_fields = current or {}
+    for key, limit in limits.items():
+        # Older editors sent no expansion fields and could omit the log.
+        # Keep their existing values unless the caller explicitly includes them.
+        value = body.get(key, previous_fields.get(key, '') if key in preserved else '')
+        if not isinstance(value, str) or len(value) > limit or any(not char.isprintable() for char in value):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        rule[key] = value.strip()
+    direction, action, protocol = (rule.pop(key) for key in ('direction', 'action', 'protocol'))
+    if direction not in ('IN', 'OUT') or action not in ('ACCEPT', 'DROP', 'REJECT'):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    family = 'ipv6-icmp' if protocol == 'icmpv6' else protocol
+    icmp_types = _FIREWALL_ICMP_TYPES.get(family, ())
+    try:
+        if protocol and protocol not in _firewall_protocols():
+            raise ValueError
+        match = {key: rule[key] for key in ('macro', 'sport', 'dport', 'icmp-type')} | {'proto': protocol}
+        existing_match = all(previous_fields.get(key, '') == value for key, value in match.items())
+        if rule['macro'] and (protocol or rule['sport'] or rule['dport'] or rule['icmp-type']) and not existing_match:
+            raise ValueError
+        if rule['icmp-type'] and (rule['icmp-type'] not in icmp_types or rule['dport']):
+            raise ValueError
+        if rule['sport'] and protocol not in _FIREWALL_PORT_PROTOCOLS:
+            raise ValueError
+        if rule['dport'] and protocol not in _FIREWALL_PORT_PROTOCOLS:
+            # Only legacy ICMP rules use this parameter for an ICMP type.
+            legacy = rule['dport']
+            if not icmp_types or (legacy not in icmp_types and not (
+                    re.fullmatch(r'0|[1-9][0-9]{0,2}', legacy) and int(legacy) <= 255)):
+                raise ValueError
+        if protocol in _FIREWALL_PORT_PROTOCOLS:
+            for key in ('sport', 'dport'):
+                if rule[key] and rule[key] != previous_fields.get(key):
+                    rule[key] = _firewall_port_list(rule[key])
+        versions = {4 if family == 'icmp' else 6} if icmp_types else set()
+        for key in ('source', 'dest'):
+            if rule[key]:
+                address, version = _firewall_rule_address(rule[key])
+                if rule[key] != previous_fields.get(key):
+                    rule[key] = address
+                if version:
+                    versions.add(version)
+        if len(versions) > 1:
+            raise ValueError
+    except ValueError:
+        raise _GuestFirewallError('firewall_rule_invalid', 400) from None
+    if rule['iface'] and not re.fullmatch(r'net[0-9]+', rule['iface']):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    if 'log' in body and rule['log'] not in _FIREWALL_LOG_LEVELS:
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    if rule['log'] == 'nolog':
+        rule.pop('log')
+    if rule['macro'] and rule['macro'] != previous_fields.get('macro'):
+        rule['macro'] = _firewall_macros(ticket).get(rule['macro'].lower())
+        if rule['macro'] is None:
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+    expected = {'type': direction.lower(), 'action': action,
+                **{key: value for key, value in dict(rule, proto=protocol).items() if value}}
+    if current is not None:
+        # The editor displays existing values verbatim. Keep formatting on
+        # untouched fields while still normalizing a user's changed input.
+        for client_key, native_key in _FIREWALL_RULE_OPTIONAL.items():
+            previous = current.get(native_key)
+            if previous is not None and body.get(client_key) == previous:
+                expected[native_key] = previous
+    return expected
+
+
+def _firewall_editable(rule):
+    return rule['enabled'] is not None and (
+        (rule['type'] in ('in', 'out') and rule['action'] in ('ACCEPT', 'DROP', 'REJECT'))
+        or (rule['type'] == 'group' and _firewall_security_group_name(rule['action'])))
+
+
+def _firewall_write_rule(base, parameters, ticket, method, position):
+    path = f'{base}/firewall/rules' if position is None else f'{base}/firewall/rules/{position}'
+    native_method = 'PUT' if method == 'PATCH' else method
+    _firewall_write_native(path, parameters, ticket, native_method)
+
+
+def _firewall_write_native(path, parameters, ticket, native_method, *, settings=False, objects=False):
+    domain = 'objects' if objects else 'settings' if settings else 'rule'
+    invalid = f'firewall_{domain}_invalid'
+    changed = f'firewall_{"rules" if domain == "rule" else domain}_changed'
+    uncertain = f'firewall_{domain}_uncertain'
+    if ticket:
+        status = pve_auth.write_firewall_rule(path, parameters, ticket, method=native_method)
+        if status in (401, 403):
+            raise _GuestFirewallError('permission_denied', status)
+        if status in (400, 422):
+            raise _GuestFirewallError(invalid, 400)
+        if status == 409:
+            raise _GuestFirewallError(changed, 409)
+        if status != 200:
+            raise _GuestFirewallError(uncertain, 502)
+        return
+    # Separate arguments: pvesh rejects an empty value written as --key=.
+    command = ['pvesh', {'POST': 'create', 'PUT': 'set', 'DELETE': 'delete'}[native_method], path,
+               *(arg for key, value in parameters.items() for arg in (f'--{key}', str(value)))]
+    try:
+        subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
+    except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        raise _GuestFirewallError(uncertain, 502) from None
+
+
+def _firewall_object_name(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{1,63}', value)
+
+
+def _firewall_object_address(value, *, entry=False):
+    from ipaddress import ip_interface
+
+    if not isinstance(value, str) or len(value) > 128 or '%' in value:
+        raise _GuestFirewallError('firewall_objects_invalid', 400)
+    if entry and re.fullmatch(r'(?:(?:guest|dc)/)?[A-Za-z][A-Za-z0-9_-]{1,63}', value):
+        return value
+    try:
+        address = ip_interface(value)
+    except ValueError:
+        raise _GuestFirewallError('firewall_objects_invalid', 400) from None
+    if entry:
+        if address.network.prefixlen == 0:
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        if address.network.prefixlen != address.max_prefixlen:
+            return str(address.network)
+    return str(address.ip) if '/' not in value or address.network.prefixlen == address.max_prefixlen else str(address)
+
+
+def _firewall_object_rows(path, ticket, kind):
+    key = 'cidr' if kind == 'entry' else 'name'
+    data = _firewall_pve_get(path, ticket)
+    if not isinstance(data, list) or not all(isinstance(row, dict) and isinstance(row.get(key), str) for row in data):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    if kind != 'entry' and not all(_firewall_object_name(row[key])
+                                  and (kind != 'alias' or isinstance(row.get('cidr'), str)) for row in data):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return data
+
+
+def _firewall_objects_read(base, ticket, selected):
+    aliases = _firewall_object_rows(f'{base}/firewall/aliases', ticket, 'alias')
+    sets = _firewall_object_rows(f'{base}/firewall/ipset', ticket, 'ipset')
+    selected = selected if any(row['name'] == selected for row in sets) else ''
+    entries = _firewall_object_rows(f'{base}/firewall/ipset/{selected}', ticket, 'entry') if selected else []
+    return {'alias': aliases, 'ipset': sets, 'entry': entries}, selected
+
+
+def _firewall_object_row(row, kind):
+    key = 'cidr' if kind == 'entry' else 'name'
+    comment = row.get('comment')
+    result = {key: row[key], 'comment': comment if isinstance(comment, str) else ''}
+    if kind == 'alias':
+        result['cidr'] = row['cidr']
+    if kind == 'entry':
+        result['nomatch'] = _firewall_switch(row.get('nomatch', 0)) is True
+    return result
+
+
+def _firewall_objects_view(guest, native, selected, can_write):
+    return {
+        'aliases': [_firewall_object_row(row, 'alias') for row in native['alias']],
+        'ipsets': [_firewall_object_row(row, 'ipset') for row in native['ipset']],
+        'entries': [_firewall_object_row(row, 'entry') for row in native['entry']],
+        'selected': selected,
+        'revision': _firewall_rule_revision(guest, (selected, native)) if can_write else None,
+    }
+
+
+def _firewall_object_is_used(base, ticket, kind, name, sets):
+    prefix = '+' if kind == 'ipset' else ''
+    targets = {f'{prefix}{name}', f'{prefix}guest/{name}'}
+    if kind == 'alias':
+        targets = {value.lower() for value in targets}
+
+    def refers(value):
+        return isinstance(value, str) and (value.lower() if kind == 'alias' else value) in targets
+
+    rules = _firewall_rules(base, ticket)['rules']
+    if any(refers(rule.get(key)) for rule in rules for key in ('source', 'dest')):
+        return True
+    return kind == 'alias' and any(
+        refers(member['cidr']) for row in sets
+        for member in _firewall_object_rows(f'{base}/firewall/ipset/{row["name"]}', ticket, 'entry')
+    )
+
+
+def _firewall_objects_comparable(rows, kind):
+    normalized = []
+    for row in rows:
+        row = row.copy()
+        if kind != 'ipset':
+            row['cidr'] = _firewall_object_address(row['cidr'], entry=kind == 'entry')
+        normalized.append(json.dumps(row, sort_keys=True))
+    return sorted(normalized)
+
+
+def _firewall_objects_operation(base, ticket, guest, native, selected, body):
+    kind, action, target = (body.get(key) for key in ('kind', 'action', 'target'))
+    data = body.get('data')
+    invalid = _GuestFirewallError('firewall_objects_invalid', 400)
+    changed = _GuestFirewallError('firewall_objects_changed', 409)
+    if (kind not in ('alias', 'ipset', 'entry') or action not in ('create', 'update', 'delete')
+            or not isinstance(data, dict) or not isinstance(target, str)):
+        raise invalid
+    if kind == 'entry':
+        if not selected:
+            raise changed
+        if target:
+            _firewall_object_address(target, entry=True)
+    elif target and not _firewall_object_name(target):
+        raise invalid
+    key = 'cidr' if kind == 'entry' else 'name'
+    rows = native[kind]
+    current = next((row for row in rows if row[key] == target), None)
+    if action == 'create' and target:
+        raise invalid
+    if action != 'create' and current is None:
+        raise changed
+    if action == 'delete':
+        if data:
+            raise invalid
+        desired = None
+    else:
+        fields = {'comment', key} | {'alias': {'cidr'}, 'ipset': set(), 'entry': {'nomatch'}}[kind]
+        if set(data) != fields:
+            raise invalid
+        comment = data['comment']
+        if not isinstance(comment, str) or len(comment) > 240 or not all(char.isprintable() for char in comment):
+            raise invalid
+        desired = {'comment': comment.strip()}
+        if kind == 'entry':
+            if type(data['nomatch']) is not bool or (current and data['cidr'] != target):
+                raise invalid
+            desired.update(cidr=_firewall_object_address(data['cidr'], entry=True), nomatch=data['nomatch'])
+        else:
+            if not _firewall_object_name(data['name']):
+                raise invalid
+            desired['name'] = data['name']
+            if kind == 'alias':
+                desired['cidr'] = _firewall_object_address(data['cidr'])
+
+    # Native Proxmox protects individual updates with a collection digest.
+    # The outer revision also protects changes on empty lists and set deletes.
+    digest = current.get('digest') if current else None
+    if current and not (kind == 'ipset' and action == 'delete'):
+        if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{40}', digest):
+            raise changed
+    previous = _firewall_object_row(current, kind) if current else None
+    case_only = bool(kind == 'alias' and current and desired and target.lower() == desired[key].lower())
+    renamed = bool(current and desired and kind != 'entry' and target != desired[key] and not case_only)
+    if desired and (action == 'create' or renamed):
+        desired_key = desired[key].lower() if kind == 'alias' else desired[key]
+        existing_keys = {row[key].lower() if kind == 'alias' else
+                         _firewall_object_address(row[key], entry=True) if kind == 'entry' else row[key]
+                         for row in rows}
+        if desired_key in existing_keys:
+            raise _GuestFirewallError('firewall_object_exists', 409)
+    if kind != 'entry' and (action == 'delete' or renamed):
+        if _firewall_object_is_used(base, ticket, kind, target, native['ipset']):
+            raise _GuestFirewallError('firewall_object_in_use', 409)
+    contents = None
+    if kind == 'ipset' and (action == 'delete' or renamed):
+        contents = native['entry'] if selected == target else _firewall_object_rows(
+            f'{base}/firewall/ipset/{target}', ticket, 'entry')
+        if action == 'delete' and contents:
+            raise _GuestFirewallError('firewall_ipset_not_empty', 409)
+
+    path = f'{base}/firewall/' + {'alias': 'aliases', 'ipset': 'ipset', 'entry': f'ipset/{selected}'}[kind]
+    method = {'create': 'POST', 'update': 'PUT', 'delete': 'DELETE'}[action]
+    if action == 'create':
+        parameters = desired.copy()
+        if kind == 'entry' and re.match(r'[A-Za-z][A-Za-z0-9_-]+(?:/|$)', desired['cidr']):
+            _firewall_check_address_references(base, [desired['cidr']], ticket)
+    elif kind == 'ipset' and action == 'update':
+        method = 'POST'  # PVE updates an IP set comment by renaming it to itself.
+        parameters = {**desired, 'rename': target, 'digest': digest}
+    else:
+        # Native alias PUT resolves the path case-insensitively and uses its
+        # spelling as the display name for a case-only edit.
+        path += f'/{desired[key] if case_only else target}'
+        parameters = {} if kind == 'ipset' else {'digest': digest}
+        if desired:
+            parameters.update({field: value for field, value in desired.items() if field != key})
+            if renamed:
+                parameters['rename'] = desired[key]
+    if 'nomatch' in parameters:
+        parameters['nomatch'] = int(parameters['nomatch'])
+
+    if _firewall_guest(body['vmid']) != guest:
+        raise _GuestFirewallError('guest_changed', 409)
+    if previous != desired:
+        _firewall_write_native(path, parameters, ticket, method, objects=True)
+    try:
+        resulting_set = selected
+        if kind == 'ipset' and selected == target and (renamed or action == 'delete'):
+            resulting_set = desired['name'] if desired else ''
+        readback, resulting_set = _firewall_objects_read(base, ticket, resulting_set)
+        for group, original in native.items():
+            expected = [_firewall_object_row(row, group) for row in original]
+            if kind == group:
+                if previous:
+                    expected.remove(previous)
+                if desired:
+                    expected.append(desired)
+            actual = [_firewall_object_row(row, group) for row in readback[group]]
+            if _firewall_objects_comparable(expected, group) != _firewall_objects_comparable(actual, group):
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if renamed and kind == 'ipset' and selected != target:
+            members = _firewall_object_rows(f'{base}/firewall/ipset/{desired["name"]}', ticket, 'entry')
+            if members != contents:
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if kind != 'entry' and (action == 'delete' or renamed):
+            if _firewall_object_is_used(base, ticket, kind, target, readback['ipset']):
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if _firewall_guest(body['vmid']) != guest:
+            raise _GuestFirewallError('guest_changed', 409)
+        return _firewall_objects_view(guest, readback, resulting_set, True)
+    except _GuestFirewallError:
+        raise _GuestFirewallError('firewall_objects_uncertain', 502) from None
+
+
+@app.route('/api/vms/<int:vmid>/firewall/objects', methods=['GET', 'POST'])
+@require_auth
+def api_vm_firewall_objects(vmid):
+    try:
+        writing = request.method == 'POST'
+        body = request.get_json(silent=True) if writing else request.args
+        if writing and (not isinstance(body, dict)
+                        or body.keys() != {'node', 'type', 'selected', 'revision', 'kind', 'action', 'target', 'data'}):
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        selected = body.get('selected', '')
+        if selected != '' and not _firewall_object_name(selected):
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        ticket, privileges = _firewall_session(vmid, 'VM.Audit')
+        can_write = _firewall_can_manage(ticket, privileges)
+        if writing and not can_write:
+            raise _GuestFirewallError('permission_denied', 403)
+        with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
+            guest = _firewall_guest(vmid)
+            node, kind, _ = guest
+            if (node, kind) != (body.get('node'), body.get('type')):
+                raise _GuestFirewallError('guest_changed', 409)
+            base = f'/nodes/{node}/{kind}/{vmid}'
+            native, selected = _firewall_objects_read(base, ticket, selected)
+            result = _firewall_objects_view(guest, native, selected, can_write)
+            if writing:
+                if body['revision'] != result['revision'] or body['selected'] != selected:
+                    raise _GuestFirewallError('firewall_objects_changed', 409)
+                result = _firewall_objects_operation(base, ticket, guest, native, selected, dict(body, vmid=vmid))
+            elif _firewall_guest(vmid) != guest:
+                raise _GuestFirewallError('guest_changed', 409)
+        return jsonify({'vmid': vmid, 'node': node, 'type': kind, **result})
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code}), error.status
+
+
+def _firewall_settings_native(base, ticket):
+    node, vm_type, vmid = base.split('/')[2:]
+    if not ticket:
+        helper = os.path.join(os.path.dirname(__file__), 'guest_firewall_overview.pl')
+        try:
+            result = subprocess.run(['perl', helper, node, vm_type, vmid, 'settings'],
+                                    capture_output=True, text=True, timeout=4, check=True)
+            data = json.loads(result.stdout)
+            if isinstance(data, dict) and data.keys() == {'options', 'config', 'pending'}:
+                return data['options'], data['config'], data['pending']
+        except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError, ValueError):
+            pass
+
+    options = _firewall_pve_get(f'{base}/firewall/options', ticket)
+    config = _firewall_pve_get(f'{base}/config', ticket)
+    pending = _firewall_pve_get(f'{base}/pending', ticket)
+    return options, config, pending
+
+
+_FIREWALL_GUEST_OPTION_OVERRIDES = ('dhcp', 'ndp', 'radv', 'macfilter', 'ipfilter')
+
+
+def _firewall_settings_values(options):
+    if not isinstance(options, dict):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    values = {'enabled': _firewall_switch(options.get('enable', 0)),
+              'policy_in': options.get('policy_in', 'DROP'), 'policy_out': options.get('policy_out', 'ACCEPT'),
+              'log_level_in': options.get('log_level_in', 'nolog'),
+              'log_level_out': options.get('log_level_out', 'nolog')}
+    if values['enabled'] is None:
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    for key in _FIREWALL_GUEST_OPTION_OVERRIDES:
+        # An absent flag delegates to the native firewall, whose defaults
+        # are not necessarily the defaults advertised by the API schema.
+        values[key] = None
+        if key in options:
+            raw = options[key]
+            flag = _firewall_switch(raw) if type(raw) in (bool, int, str) else None
+            if flag is None:
+                raise _GuestFirewallError('firewall_read_failed', 502)
+            values[key] = flag
+    return values
+
+
+def _firewall_settings_snapshot(guest, options, config, pending):
+    if not all(isinstance(value, dict) and isinstance(value.get('digest'), str)
+               and re.fullmatch(r'[0-9a-f]{40}', value['digest']) for value in (options, config)):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    interfaces = _firewall_interfaces(pending, ()) if isinstance(pending, list) else None
+    if interfaces is None:
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    values = _firewall_settings_values(options)
+    nets = {row['key']: row for row in pending if re.fullmatch(r'net[0-9]+', row['key'])}
+    revision = _firewall_rule_revision(guest, (options['digest'], config['digest'], nets))
+    return values, interfaces, revision, options['digest'], config['digest'], nets
+
+
+@app.route('/api/vms/<int:vmid>/firewall/settings', methods=['GET', 'PUT'])
+@require_auth
+def api_vm_firewall_settings(vmid):
+    applied = []
+    try:
+        ticket, privileges = _firewall_session(vmid, 'VM.Audit')
+        if not _firewall_can_manage(ticket, privileges):
+            raise _GuestFirewallError('permission_denied', 403)
+        updating = request.method == 'PUT'
+        body = request.get_json(silent=True) if updating else request.args
+        if updating and (not isinstance(body, dict) or set(body) != {'node', 'type', 'revision', 'options', 'interfaces'}):
+            raise _GuestFirewallError('firewall_settings_invalid', 400)
+        if not updating and 'network' in body:
+            raise _GuestFirewallError('firewall_settings_invalid', 400)
+        with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
+            guest = _firewall_guest(vmid)
+            node, vm_type, _ = guest
+            if (node, vm_type) != (body.get('node'), body.get('type')):
+                raise _GuestFirewallError('guest_changed', 409)
+            base = f'/nodes/{node}/{vm_type}/{vmid}'
+            native_options, config, pending = _firewall_settings_native(base, ticket)
+            values, interfaces, revision, options_digest, config_digest, nets = _firewall_settings_snapshot(
+                guest, native_options, config, pending)
+            identity = {'vmid': vmid, 'node': node, 'type': vm_type}
+            if not updating:
+                if _firewall_guest(vmid) != guest:
+                    raise _GuestFirewallError('guest_changed', 409)
+                # An older Monitor tab reads this field even in the normal settings dialog.
+                return jsonify({**identity, 'settings': values, 'interfaces': interfaces, 'revision': revision, 'bridges': []})
+            if body['revision'] != revision:
+                raise _GuestFirewallError('firewall_settings_changed', 409)
+
+            invalid = _GuestFirewallError('firewall_settings_invalid', 400)
+            options = body['options']
+            policy = ('ACCEPT', 'DROP', 'REJECT')
+            choices = {'policy_in': policy, 'policy_out': policy,
+                       'log_level_in': _FIREWALL_LOG_LEVELS, 'log_level_out': _FIREWALL_LOG_LEVELS}
+            if not isinstance(options, dict):
+                raise invalid
+            for key, value in options.items():
+                if key == 'enabled':
+                    valid = type(value) is bool
+                elif key in _FIREWALL_GUEST_OPTION_OVERRIDES:
+                    valid = value is None or type(value) is bool
+                else:
+                    valid = key in choices and value in choices[key]
+                if not valid:
+                    raise invalid
+            network = {}
+            flags = body['interfaces']
+            available = {row['name']: row['flag'] for row in interfaces if not row['pending'] and row['flag'] is not None}
+            if not isinstance(flags, dict) or any(key not in available or type(flag) is not bool for key, flag in flags.items()):
+                raise invalid
+            for key, flag in flags.items():
+                if flag != available[key]:
+                    fields = [item for item in nets[key]['value'].split(',') if not item.startswith('firewall=')]
+                    network[key] = ','.join([*fields, f'firewall={int(flag)}'])
+
+            changed = {key: value for key, value in options.items() if values[key] != value}
+            option_params = {('enable' if key == 'enabled' else key): int(value) if type(value) is bool else value
+                             for key, value in changed.items() if value is not None}
+            resets = sorted(key for key, value in changed.items() if value is None)
+            if resets:
+                option_params['delete'] = ','.join(resets)
+            if _firewall_guest(vmid) != guest:
+                raise _GuestFirewallError('guest_changed', 409)
+            writes = []
+            if option_params:
+                writes.append(('settings', f'{base}/firewall/options', {**option_params, 'digest': options_digest}))
+            if network:
+                writes.append(('interfaces', f'{base}/config', {**network, 'digest': config_digest}))
+            # Disable before changing NIC flags. When enabling, prepare the NICs first.
+            if changed.get('enabled') is not False:
+                writes.reverse()
+            for part, path, parameters in writes:
+                if _firewall_guest(vmid)[:2] != guest[:2]:
+                    raise _GuestFirewallError('guest_changed', 409)
+                _firewall_write_native(path, parameters, ticket, 'PUT', settings=True)
+                if part == 'settings':
+                    try:
+                        readback = _firewall_settings_values(_firewall_pve_get(path, ticket))
+                    except _GuestFirewallError:
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502) from None
+                    if any(readback[key] != value for key, value in changed.items()):
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502)
+                else:
+                    try:
+                        pending = _firewall_pve_get(f'{base}/pending', ticket)
+                    except _GuestFirewallError:
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502) from None
+                    rows = _firewall_interfaces(pending, ()) if isinstance(pending, list) else None
+                    observed = {row['key']: row.get('pending', row.get('value')) for row in pending
+                                if row.get('delete') not in (1, 2, '1', '2')} if rows is not None else {}
+                    if any(not _firewall_interface_matches(definition, observed.get(name))
+                           for name, definition in network.items()):
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502)
+                applied.append(part)
+            if _firewall_guest(vmid)[:2] != guest[:2]:
+                raise _GuestFirewallError('guest_changed', 409)
+            return jsonify({**identity, 'saved': True, 'applied': applied, 'interface': None,
+                            'pending': [row['name'] for row in (rows if network else [])
+                                        if row['name'] in network and row['pending']]})
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code, 'applied': applied}), error.status
+
+
+def _firewall_interface_matches(definition, actual):
+    if not isinstance(actual, str):
+        return False
+    expected = set(definition.split(','))
+    observed = set(actual.split(','))
+    for field in expected - observed:
+        if field == 'firewall=0' and _firewall_nic_flag(actual) is False:
+            continue
+        if '=' not in field and any(item.startswith(f'{field}=') for item in observed):
+            # PVE can include the generated MAC in a model returned on readback.
+            continue
+        return False
+    return True
+
+
+@app.route('/api/vms/<int:vmid>/firewall/rules', methods=['POST', 'PUT', 'PATCH', 'DELETE'])
+@require_auth
+def api_write_vm_firewall_rule(vmid):
+    try:
+        ticket, privileges = _firewall_session(vmid, 'VM.Audit')
+        if not _firewall_can_manage(ticket, privileges):
+            raise _GuestFirewallError('permission_denied', 403)
+        body = request.get_json(silent=True)
+        method = request.method
+        creating = method == 'POST'
+        moving = method == 'PATCH' and isinstance(body, dict) and 'to' in body
+        fields = {'node', 'type', 'revision'} | {
+            'POST': {'rule'}, 'PUT': {'pos', 'rule'},
+            'PATCH': {'pos', 'to' if moving else 'enabled'}, 'DELETE': {'pos'},
+        }[method]
+        if not isinstance(body, dict) or (set(body) != fields and (not creating or set(body) != fields | {'enabled'})):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        # Clients that opened the previous form may still be submitting a draft for a disabled rule.
+        enabled = body.get('enabled', False)
+        if type(enabled) is not bool:
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        position = body.get('pos')
+        if not creating and (type(position) is not int or position < 0):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        target = body.get('to')
+        if moving and (type(target) is not int or target < 0 or target == position):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        parameters = _firewall_rule_parameters(body['rule'], ticket=ticket) if creating else {}
+        # Serialise writes from this Monitor. Native PVE takes its own lock;
+        # it does not support a conditional digest for an insertion.
+        with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
+            guest = _firewall_guest(vmid)
+            node, vm_type, _ = guest
+            if (node, vm_type) != (body['node'], body['type']):
+                raise _GuestFirewallError('guest_changed', 409)
+            base = f'/nodes/{node}/{vm_type}/{vmid}'
+            native = _firewall_rules(base, ticket, with_digest=True)
+            before = native['rules']
+            if body['revision'] != _firewall_rule_revision(guest, native):
+                raise _GuestFirewallError('firewall_rules_changed', 409)
+            if _firewall_guest(vmid) != guest:
+                raise _GuestFirewallError('guest_changed', 409)
+            expected = parameters.copy()
+            group = parameters['action'] if parameters.get('type') == 'group' else None
+            if not creating:
+                index = next((i for i, row in enumerate(before) if row['pos'] == position), None)
+                digest = native['digests'].get(position)
+                if index is None or not digest:
+                    raise _GuestFirewallError('firewall_rule_not_editable', 409)
+                current = before[index]
+                parameters['digest'] = digest
+                if moving:
+                    if target >= len(before) or any(row['pos'] != i for i, row in enumerate(before)):
+                        raise _GuestFirewallError('firewall_rule_invalid', 400)
+                    # PVE inserts before the original slot. Convert the
+                    # requested final position, including an append.
+                    parameters['moveto'] = target + int(position < target)
+                    order = before.copy()
+                    order.insert(target, order.pop(index))
+                    expected = [dict(row, pos=i) for i, row in enumerate(order)]
+                elif method == 'PUT':
+                    if not _firewall_editable(current):
+                        raise _GuestFirewallError('firewall_rule_not_editable', 409)
+                    enabled = current['enabled']
+                    requested = _firewall_rule_parameters(body['rule'], current, ticket)
+                    if requested['type'] == 'group':
+                        group = requested['action']
+                    cleared = set(_FIREWALL_RULE_OPTIONAL.values()) & (current.keys() - requested.keys())
+                    changes = {key: value for key, value in requested.items() if current.get(key) != value}
+                    if not cleared and not changes:
+                        return jsonify({'vmid': vmid, 'node': node, 'type': vm_type, 'updated': True})
+                    parameters.update(changes)
+                    expected = dict(requested, pos=position, enabled=enabled)
+                    if cleared:
+                        parameters['delete'] = ','.join(sorted(cleared))
+                elif method == 'PATCH':
+                    if current['enabled'] is None:
+                        raise _GuestFirewallError('firewall_rule_not_editable', 409)
+                    expected = {key: value for key, value in current.items() if key != 'ipversion'} | {'enabled': enabled}
+            if 'iface' in parameters:
+                config = _firewall_pve_get(f'{base}/pending', ticket)
+                if not isinstance(config, list) or not any(
+                        isinstance(row, dict) and row.get('key') == parameters['iface']
+                        and isinstance(row.get('value'), str) for row in config):
+                    raise _GuestFirewallError('firewall_rule_invalid', 400)
+            if creating or (method == 'PATCH' and not moving):
+                parameters['enable'] = int(enabled)
+            references = [parameters[key] for key in ('source', 'dest') if key in parameters
+                          and _firewall_rule_address(parameters[key])[1] is None]
+            _firewall_check_address_references(base, references, ticket)
+            _firewall_check_security_group(group, ticket)
+            _firewall_write_rule(base, parameters, ticket, method, position)
+            try:
+                readback = _firewall_rules(base, ticket, with_digest=moving)
+                after = readback['rules']
+                if moving:
+                    confirmed = after == expected
+                elif method == 'DELETE':
+                    confirmed = after == before[:index] + [dict(row, pos=row['pos'] - 1) for row in before[index + 1:]]
+                elif not creating:
+                    confirmed = (len(after) == len(before)
+                                 and after[:index] == before[:index] and after[index + 1:] == before[index + 1:]
+                                 and {key: value for key, value in after[index].items() if key != 'ipversion'} == expected)
+                else:
+                    confirmed = (len(after) == len(before) + 1 and after[0]['pos'] == 0
+                                 and after[0]['enabled'] is enabled
+                                 and all(after[0].get(key) == value for key, value in expected.items())
+                                 and after[1:] == [dict(row, pos=row['pos'] + 1) for row in before])
+                if _firewall_guest(vmid) != guest or not confirmed:
+                    raise _GuestFirewallError('firewall_rule_uncertain', 502)
+                _firewall_check_address_references(base, references, ticket)
+                _firewall_check_security_group(group, ticket)
+            except _GuestFirewallError:
+                raise _GuestFirewallError('firewall_rule_uncertain', 502) from None
+        result_key = 'moved' if moving else {'POST': 'created', 'PUT': 'updated', 'PATCH': 'updated', 'DELETE': 'deleted'}[method]
+        result = {'vmid': vmid, 'node': node, 'type': vm_type, result_key: True}
+        if moving:
+            result['rules_snapshot'] = _firewall_rules_snapshot(guest, readback, can_write=True)
+        return jsonify(result), 201 if creating else 200
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code}), error.status
+
+
+def _firewall_log(base, vmid, ticket, start, limit):
+    data = _firewall_pve_get(f'{base}/firewall/log', ticket, start=start, limit=limit)
+    if not isinstance(data, list):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    entries = []
+    for row in data:
+        if not isinstance(row, dict) or not isinstance(row.get('t'), str):
+            raise _GuestFirewallError('firewall_read_failed', 502)
+        if row['t'] == 'no content':
+            continue
+        # Native log lines start with the guest VMID. This also rejects PVE's
+        # in-band log-file read error instead of showing it as a packet.
+        if not row['t'].startswith(f'{vmid} ') or type(row.get('n')) is not int:
+            raise _GuestFirewallError('firewall_read_failed', 502)
+        entries.append({'n': row['n'], 't': row['t']})
+    return {'log_lines': len(entries), 'logs': entries}
+
+
+@app.route('/api/vms/<int:vmid>/firewall/<section>', methods=['GET'])
+@require_auth
+def api_vm_firewall(vmid, section):
+    if section not in ('status', 'rules', 'log', 'rule-options'):
+        return jsonify({'error': 'firewall_read_failed'}), 404
+    expected_node, expected_type = request.args.get('node'), request.args.get('type')
+    # The documented log endpoint also accepts its original VMID-only URL.
+    legacy_log = section == 'log' and expected_node is None and expected_type is None
+    if not legacy_log and (not expected_node or expected_type not in ('qemu', 'lxc')):
+        return jsonify({'error': 'guest_changed'}), 400
+    if section == 'log':
+        try:
+            start = max(int(request.args.get('start', 0)), 0)
+            limit = min(max(int(request.args.get('limit', 500)), 1), 5000)
+        except ValueError:
+            return jsonify({'error': 'start/limit must be integers'}), 400
+    try:
+        ticket, privileges = _firewall_session(vmid, 'VM.Console' if section == 'log' else 'VM.Audit')
+        node, vm_type, signature = _firewall_guest(vmid)
+        if expected_node and (node, vm_type) != (expected_node, expected_type):
+            raise _GuestFirewallError('guest_changed', 409)
+        node_path = f'/nodes/{node}'
+        base = f'{node_path}/{vm_type}/{vmid}'
+        if section == 'log':
+            result = _firewall_log(base, vmid, ticket, start, limit)
+            if legacy_log:
+                # Old consumers expect these fields on a successful log GET.
+                # The scoped route uses the separate coverage endpoint.
+                name_key = 'hostname' if vm_type == 'lxc' else 'name'
+                try:
+                    config = pve_mirror.read_guest_config(node, vm_type, vmid)
+                except OSError:
+                    config = None
+                name = pve_mirror.config_properties(config, (name_key,)).get(name_key) if config else None
+                result.update(name=name, firewall_enabled=True)
+        elif section == 'rules':
+            native = _firewall_rules(base, ticket, with_digest=True)
+            result = _firewall_rules_snapshot((node, vm_type, signature), native, _firewall_can_manage(ticket, privileges))
+        elif section == 'rule-options':
+            if not _firewall_can_manage(ticket, privileges):
+                raise _GuestFirewallError('permission_denied', 403)
+            protocols = _firewall_protocols()
+            result = {
+                'macros': sorted(_firewall_macros(ticket).values(), key=str.casefold),
+                'protocols': [{'value': value, 'number': number, 'ports': value in _FIREWALL_PORT_PROTOCOLS}
+                              for value, number in sorted(protocols.items(), key=lambda item: (item[0].isdigit(), item[0]))],
+                'icmp_types': _FIREWALL_ICMP_TYPES,
+            }
+            try:
+                result['address_references'] = _firewall_address_references(base, ticket)
+            except _GuestFirewallError:
+                # Keep the editor usable for manual IP/CIDR input if the
+                # scoped catalogue is denied or unavailable.
+                result['address_references'] = None
+            try:
+                result['security_groups'] = _firewall_security_groups(ticket)
+            except _GuestFirewallError:
+                result['security_groups'] = None
+        else:
+            result = _firewall_status(base, node_path, ticket)
+            result['can_configure'] = _firewall_can_manage(ticket, privileges)
+        if _firewall_guest(vmid) != (node, vm_type, signature):
+            raise _GuestFirewallError('guest_changed', 409)
+        return jsonify({'vmid': vmid, 'node': node, 'type': vm_type, **result})
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code}), error.status
 
 
 @app.route('/api/vms/<int:vmid>/config', methods=['POST'])

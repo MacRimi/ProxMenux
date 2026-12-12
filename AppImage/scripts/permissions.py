@@ -229,6 +229,9 @@ _ACTION = {
     # VMs, LXC and their apps.
     "/api/vms/<int:vmid>/remove": "admin",
     "/api/vms/<int:vmid>/disable-removal-protection": "admin",
+    "/api/vms/<int:vmid>/firewall/objects": "admin",
+    "/api/vms/<int:vmid>/firewall/rules": "admin",
+    "/api/vms/<int:vmid>/firewall/settings": "admin",
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
     "/api/oci/installed/": "guests",
