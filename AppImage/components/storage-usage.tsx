@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Progress } from "./ui/progress"
 
 type Report = {
+  scanned?: boolean
+  cached_only?: boolean
   filesystem?: { used: number; total: number }
   largest?: { path: string; bytes: number }[]
   sizes?: Record<string, number>
@@ -18,7 +20,7 @@ type Report = {
   docker?: { images?: string; build?: string }
 }
 
-const errors = new Set(["stopped", "busy", "target", "agent", "unavailable"])
+const errors = new Set(["stopped", "busy", "target", "agent", "vmUnavailable", "unavailable"])
 
 export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc" | "qemu"; vmid?: number }) {
   const { capabilities } = useAccess()
@@ -32,7 +34,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
 
   if (!capabilities.admin) return null
 
-  async function inspect() {
+  async function inspect(scanVm = false) {
     const controller = new AbortController()
     request.current?.abort()
     request.current = controller
@@ -40,7 +42,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
     setError("")
     setOpen(true)
     try {
-      const result = await fetchApi<Report>(`/api/storage/analysis/${kind}/${vmid}`, {
+      const result = await fetchApi<Report>(`/api/storage/analysis/${kind}/${vmid}${scanVm ? "?scan=1" : ""}`, {
         method: "POST", signal: controller.signal,
       })
       if (!controller.signal.aborted) setReport(result)
@@ -68,7 +70,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
         <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("title")} · {kind === "host" ? t("host") : `${kind === "lxc" ? "LXC" : "VM"} ${vmid}`}</DialogTitle>
-            <DialogDescription>{t(kind === "qemu" ? "guest" : "scope")}</DialogDescription>
+            <DialogDescription>{t(kind === "qemu" && !report?.scanned ? "guest" : "scope")}</DialogDescription>
           </DialogHeader>
           {error ? <p role="alert" className="text-sm text-amber-500">{t(error)}</p> : !report ? (
             <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />{t("loading")}</p>
@@ -80,7 +82,8 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
                 </div>
                 <Progress value={Math.min(100, 100 * fs.used / fs.total)} className="h-2" />
               </div>}
-              {kind !== "qemu" && !report.largest && <p className="text-amber-500">{t("partial")}</p>}
+              {report.cached_only && <p role="alert" className="text-amber-500">{t("vmUnavailable")}</p>}
+              {(kind !== "qemu" || report.scanned) && !report.largest && <p className="text-amber-500">{t("partial")}</p>}
               {!!report.largest?.length && <section>
                 <h3 className="font-semibold mb-2">{t("largest")}</h3>
                 {report.largest.map(row => (
@@ -105,6 +108,12 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
               </section>}
               {report.split_store && report.sizes?.["/var/lib/containerd"] !== undefined &&
                 <p className="text-amber-500">{t("split")}</p>}
+            </div>
+          )}
+          {kind === "qemu" && !report?.scanned && (report || error === "agent" || error === "vmUnavailable") && (
+            <div className="space-y-2 text-sm">
+              <p>{t("vmHint")}</p>
+              <Button type="button" variant="outline" onClick={() => void inspect(true)}>{t("vmScan")}</Button>
             </div>
           )}
         </DialogContent>

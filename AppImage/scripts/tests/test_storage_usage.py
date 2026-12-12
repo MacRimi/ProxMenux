@@ -1,5 +1,6 @@
 """The storage analyzer never starts guests, changes data or follows guest mounts."""
 from pathlib import Path
+import json
 import sys
 import tempfile
 import time
@@ -54,6 +55,63 @@ class StorageUsage(unittest.TestCase):
             self.disk.return_value = None
             self.assertEqual(self.analyze("qemu", 103), {"error": "agent"})
             run.assert_not_called()
+
+    def scan_vm(self):
+        return usage.analyze("qemu", 103, self.target, self.state, self.disk, scan_vm=True)
+
+    def test_explicit_scan_uses_bounded_guest_commands_and_excludes_mounts(self):
+        self.target.return_value = "qemu"
+
+        def respond(host, argv, deadline, limit):
+            self.assertEqual(host, 0)
+            self.assertEqual(argv[:5], ["qm", "guest", "exec", "103", "--timeout"])
+            self.assertEqual(argv[6:10], ["--", "/usr/bin/timeout", "-k", "1"])
+            tool = argv[11]
+            self.assertGreaterEqual(int(argv[10]), 1)
+            self.assertGreater(deadline, time.monotonic())
+            if tool == "/usr/bin/du":
+                self.assertIn("--exclude=/srv/pinned", argv)
+                self.assertIn("--exclude=/mnt/a b", argv)
+                self.assertEqual(argv[-2:], ["--", "/"])
+            rows = {"/usr/bin/df": "disk 100 30 70 30% /\n",
+                    "/usr/bin/cat": MOUNTS, "/usr/bin/docker": "",
+                    "/usr/bin/du": "6\t/var\0" "6\t/\0"}
+            return json.dumps({"exited": 1, "exitcode": 0, "out-data": rows[tool]})
+
+        with patch.object(usage, "_run", side_effect=respond) as run:
+            result = self.scan_vm()
+            self.assertTrue(result["scanned"])
+            self.assertEqual(result["filesystem"], {"used": 30720, "total": 102400})
+            self.assertEqual(result["largest"], [{"path": "/var", "bytes": 6144}])
+            self.assertEqual(run.call_count, 4)
+            self.disk.assert_not_called()
+
+    def test_explicit_scan_never_runs_on_the_wrong_or_stopped_guest(self):
+        with patch.object(usage, "_run") as run:
+            self.assertEqual(self.scan_vm(), {"error": "target"})
+            self.target.return_value = "qemu"
+            self.state.return_value = "stopped"
+            self.assertEqual(self.scan_vm(), {"error": "stopped"})
+            run.assert_not_called()
+
+    def test_missing_agent_or_incomplete_output_falls_back_to_cache(self):
+        self.target.return_value = "qemu"
+        for reply in ("bad json", "[]", "{}", '{"exited":0}',
+                      '{"exited":1,"exitcode":0,"out-truncated":1,"out-data":"d 100 30 70 30% /"}',
+                      '{"exited":1,"exitcode":124,"out-data":"d 100 30 70 30% /"}'):
+            with patch.object(usage, "_run", return_value=reply) as run:
+                self.assertEqual(self.scan_vm(), {"cached_only": True, "filesystem": {"used": 40, "total": 100}})
+                run.assert_called_once()
+        self.disk.return_value = None
+        with patch.object(usage, "_run", side_effect=usage.Unavailable):
+            self.assertEqual(self.scan_vm(), {"error": "vmUnavailable"})
+
+    def test_guest_output_and_command_limits(self):
+        with patch.object(usage, "_run", return_value='{"exited":1,"exitcode":0,"out-data":"12345"}') as run:
+            for name, seconds in (("id", 5), ("df", 0), ("du", 5)):
+                with self.assertRaises(usage.Unavailable):
+                    usage._vm_read(103, [name], time.monotonic() + seconds, 4)
+            run.assert_called_once()
 
     def test_only_one_walk_at_a_time_and_cleanup_after_failure(self):
         with usage._scan_lock:

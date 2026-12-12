@@ -150,16 +150,42 @@ def _excludes(mounts):
     return ["--exclude=" + path.translate(quote) for path in sorted(mounts)]
 
 
-def _inspect(vmid):
+def _vm_read(vmid, argv, deadline, limit):
+    """Only invoked for an explicit scan. Bound the job inside the VM too."""
+    seconds = int(deadline - time.monotonic()) - 1
+    if seconds < 1 or argv[0] not in ("df", "cat", "docker", "du"):
+        raise Unavailable
+    cmd = ["qm", "guest", "exec", str(vmid), "--timeout", str(seconds + 1), "--",
+           "/usr/bin/timeout", "-k", "1", str(seconds), "/usr/bin/" + argv[0], *argv[1:]]
+    try:
+        # qm serializes the result as JSON. NULs from du are escaped.
+        reply = json.loads(_run(0, cmd, deadline, 2 * limit + 4096))
+    except (ValueError, RecursionError) as exc:
+        raise Unavailable from exc
+    if (not isinstance(reply, dict) or reply.get("exited") != 1
+            or reply.get("exitcode") != 0 or reply.get("out-truncated")):
+        raise Unavailable
+    data = reply.get("out-data")
+    if not isinstance(data, str) or len(data.encode("utf-8", "replace")) > limit:
+        raise Unavailable
+    return data
+
+
+def _inspect(vmid, *, vm=False):
     deadline = time.monotonic() + 24
 
     def read(argv, seconds=2, limit=256 * 1024):
+        if vm:
+            return _vm_read(vmid, argv, min(deadline, time.monotonic() + seconds + 2), limit)
         return _run(vmid, argv, min(deadline, time.monotonic() + seconds), limit)
 
     result = {}
     try:
         result["filesystem"] = _df(read(["df", "-Pk", "/"]))
     except Unavailable:
+        if vm:
+            # Missing/disabled agent or Linux tools. Don't try further commands.
+            return result
         pass
     try:
         mounts = _mounts(read(["cat", "/proc/self/mountinfo"], limit=2 * 1024 * 1024))
@@ -187,7 +213,7 @@ def _inspect(vmid):
     return result
 
 
-def analyze(kind, vmid, local_type, status, cached_disk):
+def analyze(kind, vmid, local_type, status, cached_disk, *, scan_vm=False):
     """Return a short error key or a report. Never start or wake a guest."""
     if kind == "host":
         if vmid != 0:
@@ -195,7 +221,7 @@ def analyze(kind, vmid, local_type, status, cached_disk):
     elif kind in ("lxc", "qemu") and 100 <= vmid <= 999999999 and local_type(vmid) == kind:
         if status(vmid, kind) != "running":
             return {"error": "stopped"}
-        if kind == "qemu":
+        if kind == "qemu" and not scan_vm:
             usage = cached_disk(vmid)
             if not usage:
                 return {"error": "agent"}
@@ -206,7 +232,16 @@ def analyze(kind, vmid, local_type, status, cached_disk):
     if not _scan_lock.acquire(blocking=False):
         return {"error": "busy"}
     try:
-        result = _inspect(vmid)
+        if kind == "qemu":
+            result = _inspect(vmid, vm=True)
+            if not result:
+                cached = cached_disk(vmid)
+                if not cached:
+                    return {"error": "vmUnavailable"}
+                return {"filesystem": {"used": cached[0], "total": cached[1]}, "cached_only": True}
+            result["scanned"] = True
+        else:
+            result = _inspect(vmid)
         if not any(k in result for k in ("filesystem", "largest", "docker")):
             return {"error": "unavailable"}
         return result

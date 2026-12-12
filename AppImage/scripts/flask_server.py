@@ -6072,8 +6072,9 @@ def storage_usage_analysis(kind, vmid):
     if is_pbs_host():
         return jsonify({"error": "target"}), 404
     import storage_usage
-    result = storage_usage.analyze(kind, vmid, _detect_vm_type_local, _fast_guest_status, get_cached_vm_disk)
-    code = {"target": 404, "stopped": 409, "busy": 409, "agent": 503, "unavailable": 503}
+    result = storage_usage.analyze(kind, vmid, _detect_vm_type_local, _fast_guest_status,
+                                   get_cached_vm_disk, scan_vm=request.args.get("scan") == "1")
+    code = {"target": 404, "stopped": 409, "busy": 409, "agent": 503, "vmUnavailable": 503, "unavailable": 503}
     return jsonify(result), code.get(result.get("error"), 200)
 
 
