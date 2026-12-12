@@ -44,7 +44,10 @@ class TrailingSlash(unittest.TestCase):
 class TransientImageVolumes(unittest.TestCase):
     def test_a_volume_the_user_could_leave_out_does_not_block_the_update(self):
         self.assertEqual(state.transient_image_volumes(PLEX_128), {"/transcode"})
-        self.assertEqual(transaction.non_persistent_image_volumes(PLEX_128), {"/transcode"})
+        # Left out, it may still hold data: an update carries it (see
+        # test_update_carries_rootfs_image_data).
+        self.assertEqual(transaction.non_persistent_image_volumes(PLEX_128), set())
+        self.assertEqual(transaction.skipped_image_volumes(PLEX_128), {"/transcode"})
         declared = {"/config", "/transcode", "/data"} - state.transient_image_volumes(PLEX_128)
         self.assertEqual(state.unmounted_image_volumes(declared, ["/config", "/data"]), [])
 

@@ -31,7 +31,7 @@ import oci_zfs_recovery as zfs_recovery
 from oci_installation_state import (container_curl, container_namespace, image_from_archive, parse_config,
                                     private_directory, sha, transient_image_volumes, unmounted_image_volumes)
 from oci_update_current import resolve_archive
-from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error
+from oci_ui import translate, msg_info, msg_info2, msg_ok, msg_warn, msg_error
 import oci_mount_lock
 
 
@@ -192,6 +192,8 @@ class NativeAdapter:
         # The checks learned from the running applications before the
         # operation, by member; read from the journal when not known yet.
         self.learned = None
+        # Members rebuilt even when their image is unchanged.
+        self.forced = set()
 
     def state(self):
         return json.loads(self.journal.read_text())
@@ -358,9 +360,17 @@ class NativeAdapter:
                 kwargs['required_digest'] = required_digest
             archive, digest = resolve_archive(record, config, **kwargs)
             if archive is None:
+                if int(record['vmid']) in self.forced:
+                    # The same image, for a container that runs with
+                    # variables its record no longer holds.
+                    return self.prepare(record, operation, force=True, required_digest=digest)
                 return {'archive': None, 'digest': digest, 'unchanged': True}
         image = image_from_archive(str(archive))
         member_tx.refuse_missing_member_start_file(record, archive)
+        # A member is rebuilt without the rootfs of the one it replaces.
+        if kept := member_tx.skipped_paths_with_data(record['vmid'], record):
+            raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: "
+                             f"{', '.join(kept)} ({self.describe(record['vmid'])})")
         old = record['observed']['image']
         validate_database_transition(old, image)
         if image['architecture'] != old['architecture'] or image['os'] != 'linux':
@@ -423,6 +433,15 @@ class NativeAdapter:
                 member_tx.owned(vmid, marker)
                 member_tx.run('pct', 'destroy', str(vmid))
             descriptor.unlink()
+
+    def check_restore_room(self):
+        """Room on each storage for the restore of every member, added up,
+        should the operation fail. A fast ZFS recovery restores clones, which
+        take no room of their own."""
+        keep = getattr(self, 'keep_backup', None) or getattr(self, 'keep_backup_requested', False)
+        if not keep and zfs_recovery.plan(self.records):
+            return
+        member_tx.check_restore_rooms({vmid: instances.command('pct', 'config', str(vmid)) for vmid in self.records})
 
     def stop(self, vmid):
         self.validate(self.plan, [vmid])
@@ -693,6 +712,8 @@ class NativeAdapter:
                             'if p=="openvino" else ctypes.CDLL("libcuda.so.1").cuInit(0)==0)', acceleration)
                 return
             except (RuntimeError, OSError):
+                if member_tx.init_ended(vmid):
+                    raise stopped() from None
                 time.sleep(2)
         raise ValueError(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
                          + member_tx.space_note(list(self.records), self.describe))
@@ -1007,6 +1028,45 @@ class NativeAdapter:
 _current = {'journal': None, 'primary': None}
 
 
+def frontend_lan_address(vmid):
+    """The fixed address of a frontend on the local network (its net1) as it
+    is in Proxmox; None without one."""
+    net1 = parse_config(instances.command('pct', 'config', str(vmid))).get('net1', '')
+    fields = dict(part.split('=', 1) for part in net1.split(',') if '=' in part)
+    return instances.fixed_address(fields.get('ip'))
+
+
+def follow_frontend_addresses(root, primary_id):
+    """A frontend given another fixed address on the local network: the
+    variables of the other members built from it take the new one. Returns
+    the members whose container still runs with another value, which the
+    operation rebuilds even when their image is unchanged. The caller holds
+    the registry lock."""
+    import oci_stack_modify
+    primary = instances.read(root, primary_id)
+    services = primary.get('stack', {}).get('deployment', {}).get('services', [])
+    if not any(service.get('public_environment_bindings') for service in services):
+        return set()
+    records = {int(member['vmid']): instances.read(root, int(member['vmid']))
+               for member in primary['stack']['members']}
+    before = copy.deepcopy(records)
+    followed = instances.follow_stack_addresses(services, records, frontend_lan_address)
+    for member_id, record in records.items():
+        if record != before[member_id]:
+            instances.write(instances.location(root, member_id), record)
+            oci_stack_modify.snapshot(root, member_id)
+    for member_id, names in followed.items():
+        member_tx.log(f'CT {member_id}: variables following the address of a frontend: {", ".join(names)}')
+        msg_info2(f"{translate('Variables built from the address of a frontend of the stack take its new address:')} "
+                  f"{', '.join(names)} (CT {member_id})")
+    stale = instances.stale_stack_addresses(
+        services, records,
+        lambda member_id: member_tx.config_environment(instances.command('pct', 'config', str(member_id))))
+    for member_id in sorted(stale):
+        member_tx.log(f'CT {member_id}: rebuilt to run with the address of its frontend')
+    return stale
+
+
 def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False):
     if operation not in ('update', 'recreate'):
         raise ValueError(translate('Invalid stack operation'))
@@ -1057,6 +1117,7 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
         import oci_stack_modify
         for member in primary['stack']['members']:
             oci_stack_modify.adopt(root, member['vmid'])
+        followed = follow_frontend_addresses(root, primary_id)
         primary = instances.read(root, primary_id)
         records, inventory = {}, {}
         for snapshot in primary['stack']['members']:
@@ -1080,6 +1141,7 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
         _current['journal'] = journal
         adapter = NativeAdapter(root, journal, plan, acknowledge_external_data)
         adapter.keep_backup_requested = bool(keep_backup)
+        adapter.forced = followed
         adapter.preflight()
         msg_ok(f"{translate('Stack checked:')} {len(plan['members'])} {translate('containers')}")
         if keep_backup:

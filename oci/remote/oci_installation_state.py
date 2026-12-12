@@ -411,6 +411,41 @@ def same_image(candidate, image):
                 and candidate['layers'] == image.get('layers') and candidate['created'] == image.get('created'))
 
 
+def is_port_variable(name):
+    """A variable named after a port: PORT, WEBUI_PORT, HTTP_PORT_1 or
+    webUIPort, and not SUPPORT_EMAIL or REPORT_INTERVAL."""
+    return bool(re.search(r'(^|_)PORT($|_)', name.upper()) or re.search(r'Port($|[A-Z0-9_])', name))
+
+
+def told_port(template, port, environment):
+    """The port the container was told to use in place of a port of its
+    recipe: the value of a port variable of the recipe whose example is that
+    port. 0 turns it off; None when no variable moves it."""
+    port = str(port)
+    if not environment or not port.isdigit():
+        return None
+    for variable in ((template or {}).get('container_contract') or {}).get('environment') or []:
+        if not isinstance(variable, dict):
+            continue
+        name = str(variable.get('name') or '')
+        default = variable.get('example', variable.get('default'))
+        if not is_port_variable(name) or str(default).strip() != port:
+            continue
+        value = str(environment.get(name, '')).strip()
+        if not value.isdigit() or int(value) == int(port):
+            continue
+        if int(value) <= 65535:
+            return int(value)
+    return None
+
+
+def stated_image_volumes(template):
+    """Image volumes the recipe states hold no data."""
+    stated = ((template or {}).get('proxmox', {}).get('installer_profile', {})
+              .get('non_persistent_image_volumes', []))
+    return {path for path in stated if isinstance(path, str)}
+
+
 def transient_image_volumes(template):
     """Image volumes that do not block an update when they are not mounted:
     those the recipe states hold no data, and those it lets the installation

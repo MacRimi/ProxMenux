@@ -155,7 +155,7 @@ def finalize(root, primary):
         vmid = member['vmid']
         record = instances.read(root, vmid)
         plan = record['deployment']
-        from oci_description import render
+        from oci_description import deployment_environment, render
         presentation = copy.deepcopy(record['template'])
         if vmid == primary:
             stack_ui = intent['template'].get('catalog_ui') or {}
@@ -164,7 +164,7 @@ def finalize(root, primary):
                 presentation['first_run'] = intent['template'].get('first_run') or {}
         ip = access_address(vmid)
         description = render(presentation, plan['image']['manifest_digest'],
-                             record['installation_id'], ip)
+                             record['installation_id'], ip, deployment_environment(plan))
         subprocess.run(['pct', 'set', str(vmid), '--description', description], check=True)
         instances.finish(root, vmid, plan['archive_path'], plan['image']['manifest_digest'])
         record = instances.read(root, vmid)

@@ -46,6 +46,32 @@ def kept(rootfs, path):
         return any(entries)
 
 
+def size(rootfs, paths):
+    """About the bytes archiving the paths writes: a header for each entry and
+    each regular file rounded up to the blocks of the archive. Links are not
+    followed."""
+    block = 512
+    total = 0
+    for path in paths:
+        if not kept(rootfs, path):
+            continue
+        top = Path(rootfs, *components(path))
+        for directory, folders, files in os.walk(top):
+            for entry in (directory, *(os.path.join(directory, name) for name in files)):
+                try:
+                    info = os.lstat(entry)
+                except FileNotFoundError:
+                    continue
+                total += block
+                if stat.S_ISREG(info.st_mode):
+                    total += -(-info.st_size // block) * block
+            # A link to a folder is listed with the folders and not entered.
+            total += block * sum(1 for name in folders if os.path.islink(os.path.join(directory, name)))
+        if top.is_file():
+            total += block + -(-top.stat().st_size // block) * block
+    return total
+
+
 def save(rootfs, paths, archive):
     """Archive the content of the paths with their owners, permissions,
     extended attributes and ACLs. Returns the paths archived."""

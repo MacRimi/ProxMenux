@@ -5,12 +5,39 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'remote'))
 
-from oci_description import render
+from oci_description import render, urls
 from oci_instances import identity
 
 
 CATALOG = Path(__file__).resolve().parents[1] / 'catalog' / 'apps'
 INSTANCE = '978b58f3-d8b1-41a6-b7aa-a7ecac76b57f'
+
+
+QBITTORRENT = {'id': 'image-qbittorrent',
+               'first_run': {'endpoints': [{'label': 'Web UI', 'scheme': 'http', 'port': 8080, 'path': '/'}]},
+               'container_contract': {'image': {'reference': 'lscr.io/linuxserver/qbittorrent:latest'},
+                                      'environment': [{'name': 'WEBUI_PORT', 'example': '8080'}]}}
+
+
+class PortVariableTests(unittest.TestCase):
+    def test_the_links_follow_the_port_the_container_was_told_to_use(self):
+        notes = render(QBITTORRENT, '', INSTANCE, '192.168.0.42', {'WEBUI_PORT': '8090'})
+        self.assertIn('http://192.168.0.42:8090/', notes)
+        self.assertNotIn(':8080/', notes)
+        self.assertEqual(urls(QBITTORRENT, '192.168.0.42', {'WEBUI_PORT': '8090'}),
+                         [{'label': 'Web UI', 'url': 'http://192.168.0.42:8090/'}])
+
+    def test_without_the_variable_or_with_the_port_turned_off_the_recipe_port_stays(self):
+        for environment in (None, {}, {'WEBUI_PORT': '8080'}, {'WEBUI_PORT': '0'}, {'WEBUI_PORT': 'x'}):
+            with self.subTest(environment=environment):
+                self.assertEqual(urls(QBITTORRENT, '192.168.0.42', environment),
+                                 [{'label': 'Web UI', 'url': 'http://192.168.0.42:8080/'}])
+        self.assertEqual(urls(QBITTORRENT, '', {'WEBUI_PORT': '8090'}), [])
+
+    def test_the_installer_gives_both_the_variables_of_the_container(self):
+        installer = (Path(__file__).resolve().parents[1] / 'remote/install_oci.sh').read_text()
+        self.assertIn('oci_description.py" --template "$TEMPLATE_FILE" \\\n  --deployment "$DEPLOYMENT_FILE"', installer)
+        self.assertIn('oci_description.py" --urls --template "$TEMPLATE_FILE" \\\n  --deployment "$DEPLOYMENT_FILE"', installer)
 
 
 class DescriptionTests(unittest.TestCase):

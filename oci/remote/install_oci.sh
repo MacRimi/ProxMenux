@@ -24,12 +24,26 @@ die() {
   exit 1
 }
 
+# Proxmox may still report a container as running while LXC stops it, once
+# its application has ended. LXC saying so twice, a second apart, is the
+# end of the application: a check stops waiting for it at once.
+container_init_ended() {
+  local state attempt
+  for (( attempt=1; attempt<=2; attempt++ )); do
+    state=$(lxc-info -n "$VMID" -sH 2>/dev/null) || return 1
+    [[ $state == STOPPING || $state == STOPPED || $state == ABORTING ]] || return 1
+    (( attempt < 2 )) && sleep 1
+  done
+  oci_log "LXC reports CT $VMID as $state although Proxmox still lists it as running"
+  return 0
+}
+
 container_is_running() {
   local status attempt
   for (( attempt=1; attempt<=3; attempt++ )); do
     if status=$(pct status "$VMID" 2>/dev/null); then
       case "$status" in
-        'status: running') return 0 ;;
+        'status: running') ! container_init_ended; return ;;
         'status: stopped') return 1 ;;
       esac
     fi
@@ -509,10 +523,10 @@ is_reused_managed_mount() {
     "$DEPLOYMENT_FILE" >/dev/null
 }
 
-# Whether a path still has the owner the previous container gave its
-# application user, which the operation passes when that user changed.
-owned_by_previous_application_user() {
-  local path=$1 previous uid gid
+# The host uid and gid of the previous application user, which the operation
+# passes when that user changed.
+previous_application_host_ids() {
+  local previous uid gid
   previous=$(jq -r '.transaction_application_ids // [] | map(tostring) | join(" ")' "$DEPLOYMENT_FILE") || return 1
   read -r uid gid <<<"$previous"
   [[ $uid =~ ^[0-9]+$ && $gid =~ ^[0-9]+$ ]] || return 1
@@ -521,7 +535,57 @@ owned_by_previous_application_user() {
     uid=$((100000 + uid))
     gid=$((100000 + gid))
   fi
+  echo "$uid $gid"
+}
+
+# Whether a path still has the owner the previous container gave its
+# application user.
+owned_by_previous_application_user() {
+  local path=$1 uid gid
+  read -r uid gid < <(previous_application_host_ids) || return 1
   [[ $(stat -c '%u:%g' -- "$path") == "$uid:$gid" ]]
+}
+
+# $1: a directory. The mount points below it, NUL-separated, as find patterns
+# that match them literally. A bind mount of the same filesystem keeps its
+# device, so -xdev alone does not stop at it.
+mount_points_below() {
+  local root=$1 mount_point
+  while read -r _ _ _ _ mount_point _; do
+    printf -v mount_point '%b' "${mount_point//\\/\\0}"
+    [[ $mount_point == "$root"/* ]] || continue
+    printf '%s\0' "$(sed 's/[][\\*?]/\\&/g' <<<"$mount_point")"
+  done <"${MOUNTINFO:-/proc/self/mountinfo}"
+}
+
+# $1: volume path on the host; $2: its path in the container.
+# What the previous application user still owns in the volume follows the new
+# one. Other owners stay, links are changed and not followed, and other
+# mounts below it are not entered.
+follow_previous_application_user() {
+  local root uid gid owners=0 groups=0 pattern
+  local -a skip=()
+  read -r uid gid < <(previous_application_host_ids) || return 1
+  # A link on the way would lead out of the container.
+  root=$(cd -P -- "$1" && pwd -P) || return 1
+  if [[ $root != "$(cd -P -- "${1%"$2"}" && pwd -P)$2" ]]; then
+    oci_log "Keeping the owner of the reused volume: $2 (its path is a link)"
+    return 0
+  fi
+  while IFS= read -r -d '' pattern; do
+    (( ${#skip[@]} )) && skip+=(-o)
+    skip+=(-path "$pattern")
+  done < <(mount_points_below "$root")
+  (( ${#skip[@]} )) && skip=(\( "${skip[@]}" \) -prune -o)
+  if [[ $uid != "$HOST_BIND_UID" ]]; then
+    owners=$(find "$root" -xdev ${skip[@]+"${skip[@]}"} -uid "$uid" -exec chown -h -- "$HOST_BIND_UID" {} + -print0 \
+      | tr -cd '\0' | wc -c) || return 1
+  fi
+  if [[ $gid != "$HOST_BIND_GID" ]]; then
+    groups=$(find "$root" -xdev ${skip[@]+"${skip[@]}"} -gid "$gid" -exec chgrp -h -- "$HOST_BIND_GID" {} + -print0 \
+      | tr -cd '\0' | wc -c) || return 1
+  fi
+  oci_log "The reused volume follows the new application user: $2 ($((owners)) owners, $((groups)) groups changed)"
 }
 
 cleanup_volume_seed_staging() {
@@ -893,6 +957,13 @@ own_ipv4() {
   grep -m1 -Fx -f <(sed '/^$/d' <<<"$own") <<<"$listed" || true
 }
 
+# $1: the error. The last console messages go to the log first.
+die_container_stopped() {
+  oci_log "The container stopped during its first start. Last console messages:"
+  [[ -s ${RUNTIME_CONSOLE_LOG:-} ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+  die "$1"
+}
+
 # $1: optional result label shown before the address.
 detect_container_ipv4() {
   local attempt addresses label=${1:-}
@@ -903,6 +974,7 @@ detect_container_ipv4() {
   fi
   IP=""
   for attempt in $(seq 1 15); do
+    container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
     if ! IP=$(own_ipv4); then
       IP=$(lxc-info -n "$VMID" -iH 2>/dev/null | grep -m1 -E '^[0-9]+\.' || true)
       if [[ -z $IP ]]; then
@@ -1440,8 +1512,7 @@ apply_installer_profile() {
         | sort_by(.container_path | length) | last | .container_path // empty' \
         "$DEPLOYMENT_FILE")"; then
         if [[ $owner_strategy == mapped-application-user ]] && owned_by_previous_application_user "${rootfs}${target}"; then
-          chown "$HOST_BIND_UID:$HOST_BIND_GID" "${rootfs}${target}" || { failed=1; break; }
-          oci_log "The reused volume follows the new application user: $target"
+          follow_previous_application_user "${rootfs}${target}" "$target" || { failed=1; break; }
         else
           oci_log "Keeping the owner of the reused volume: $target"
         fi
@@ -2021,6 +2092,17 @@ fi
 CT_CREATED=1
 msg_ok "$(translate "Container created:") CT $VMID ($HOSTNAME)"
 
+# pct destroy removed the guest firewall of the container this one replaces:
+# it is back before anything starts, the check of the application included.
+restore_transaction_firewall() {
+  [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  jq -e '.firewall_config | type == "string"' "$PROXMENUX_OCI_TRANSACTION" >/dev/null 2>&1 || return 0
+  jq -j '.firewall_config' "$PROXMENUX_OCI_TRANSACTION" >"/etc/pve/firewall/${VMID}.fw" \
+    || die "$(translate "Could not restore the container setting:") firewall"
+  oci_log "Guest firewall of CT $VMID restored before its first start"
+}
+restore_transaction_firewall
+
 CONF="/etc/pve/lxc/${VMID}.conf"
 if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
   msg_info "$(translate "Converting the container to privileged...")"
@@ -2597,11 +2679,7 @@ if [[ $START_AFTER == 1 ]]; then
   # Without a health check, the application at least has to stay up.
   if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]]; then
     for attempt in 1 2 3 4 5; do
-      if ! container_is_running; then
-        oci_log "The container stopped during its first start. Last console messages:"
-        [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-        die "$(translate "The application stopped during its first start:") CT $VMID"
-      fi
+      container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
       sleep 1
     done
   fi
@@ -2682,11 +2760,8 @@ if [[ $START_AFTER == 1 && $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
   oci_log "Waiting for the service: $HC_URL"
   msg_info "$(translate "Waiting for the application to respond...")"
   while (( HC_ELAPSED < HC_TIMEOUT )); do
-    if ! container_is_running; then
-      oci_log "The container stopped during its first start. Last console messages:"
-      [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-      die "$(translate "The container stopped before the application responded:") CT $VMID"
-    fi
+    container_is_running \
+      || die_container_stopped "$(translate "The container stopped before the application responded:") CT $VMID"
     if healthcheck_probe; then
       if (( HC_STABILITY == 0 )); then
         HC_OK=1
@@ -2752,25 +2827,15 @@ fi
 cleanup_runtime_console_log
 
 UPDATED_DESCRIPTION=$(python3 "${SCRIPT_DIR}/oci_description.py" --template "$TEMPLATE_FILE" \
-  --digest "$DIGEST" --instance "$INSTANCE_ID" --ip "$IP") \
+  --deployment "$DEPLOYMENT_FILE" --digest "$DIGEST" --instance "$INSTANCE_ID" --ip "$IP") \
   || die "Could not prepare the OCI notes"
 oci_quiet pct set "$VMID" --description "$UPDATED_DESCRIPTION" \
   || die "Could not write the OCI notes in Proxmox"
 
-URLS=$(jq -c --arg ip "$IP" '
-  if $ip == "" then []
-  elif (.first_run.endpoints? // []) | length > 0 then
-    [.first_run.endpoints[] | {
-      label: .label,
-      url: (.scheme + "://" + $ip + ":" + (.port | tostring) + .path)
-    }]
-  elif .catalog_ui.launch.port != null then
-    [{
-      label: "Web UI",
-      url: (.catalog_ui.launch.scheme + "://" + $ip + ":" + (.catalog_ui.launch.port | tostring) + .catalog_ui.launch.path)
-    }]
-  else [] end
-' "$TEMPLATE_FILE")
+# On the port the container was told to use, as in its notes.
+URLS=$(python3 "${SCRIPT_DIR}/oci_description.py" --urls --template "$TEMPLATE_FILE" \
+  --deployment "$DEPLOYMENT_FILE" --ip "$IP") \
+  || die "Could not prepare the OCI notes"
 # An application with no web address is reached on the ports of its container.
 SERVICE_ADDRESSES=$(jq -c --arg ip "$IP" '
   if $ip == "" or ((.first_run.endpoints? // []) | length) > 0 or .catalog_ui.launch.port != null then []

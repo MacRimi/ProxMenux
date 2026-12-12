@@ -41,6 +41,22 @@ class Location(unittest.TestCase):
             self.assertEqual(base, Path(folder) / "proxmenux-oci-work" / "104" / "abc")
             self.assertFalse((Path(folder) / "proxmenux-oci-work").exists())
 
+    def test_what_is_written_next_to_the_backup_is_counted(self):
+        with patch("oci_instance_transaction.backup_size", return_value=10 * GIB):
+            self.assertEqual(work.required([104]), 12 * GIB)
+            self.assertEqual(work.required([104], 3 * GIB), 15 * GIB)
+        with patch.object(work, "required", side_effect=lambda vmids, extra=0: 10 * GIB + extra), \
+                patch.object(work, "available", return_value=11 * GIB), self.assertRaises(ValueError) as failure:
+            work.locate(Path("/registry/104/transactions/abc"), [104], {}, 104, 2 * GIB)
+        self.assertIn("12.0 GB", str(failure.exception))
+
+    def test_sizes_below_one_gb_are_shown_in_mb(self):
+        self.assertEqual(work.gib(0), "0 MB")
+        self.assertEqual(work.gib(300 * 1024**2), "300 MB")
+        self.assertEqual(work.gib(1), "1 MB")
+        self.assertEqual(work.gib(GIB), "1.0 GB")
+        self.assertEqual(work.gib(5.5 * GIB), "5.5 GB")
+
     def test_a_chosen_storage_without_room_is_named(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(ValueError) as failure:
             self.locate(free=2 * GIB, record={"deployment": {"work_storage": "nas"}},
