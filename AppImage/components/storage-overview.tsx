@@ -1,5 +1,6 @@
 "use client"
 
+import { StorageUsage } from "./storage-usage"
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { HardDrive, Database, AlertTriangle, CheckCircle2, XCircle, Square, Thermometer, Archive, Info, Clock, Usb, Server, Activity, FileText, Play, Loader2, Download, Plus, Trash2, Settings, Power, EyeOff } from "lucide-react"
@@ -1272,6 +1273,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
 
   return (
     <div className="space-y-6">
+      {!disksOnly && <div className="flex justify-end"><StorageUsage /></div>}
       {/* Storage Summary */}
       {!disksOnly && <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 xl:gap-6">
         {/* ── Total Storage (preview restyle: headline + stacked bar Local·Remote·Free) ── */}

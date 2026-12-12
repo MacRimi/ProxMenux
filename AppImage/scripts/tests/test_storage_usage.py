@@ -1,0 +1,142 @@
+"""The storage analyzer never starts guests, changes data or follows guest mounts."""
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import storage_usage as usage
+import permissions
+
+MOUNTS = ("1 2 0:1 / / rw - zfs pool rw\n"
+          "3 1 0:1 /old /srv/pinned rw - zfs pool rw\n"
+          "4 1 0:2 / /var/lib/docker rw - zfs store rw\n"
+          "5 1 0:3 / /mnt/a\\040b rw - nfs remote rw\n"
+          "6 1 0:4 / /var/lib/docker/tmp rw - overlay overlay rw\n")
+
+
+class StorageUsage(unittest.TestCase):
+    def setUp(self):
+        self.target = Mock(return_value="lxc")
+        self.state = Mock(return_value="running")
+        self.disk = Mock(return_value=(40, 100))
+
+    def analyze(self, kind, vmid):
+        return usage.analyze(kind, vmid, self.target, self.state, self.disk)
+
+    def test_only_admin_can_start_a_scan(self):
+        rule = "/api/storage/analysis/<kind>/<int:vmid>"
+        self.assertEqual(permissions.classify(rule, "POST"), "admin")
+        for profile in ("operator", "observer", "operator_no_terminal"):
+            self.assertFalse(permissions.allows(permissions.permissions_of(profile), "admin"))
+
+    def test_no_probing_invalid_or_nonlocal_targets(self):
+        with patch.object(usage, "_run") as run:
+            for pair in (("lxc", 1), ("host", 104), ("qemu", 104), ("other", 0)):
+                self.assertEqual(self.analyze(*pair), {"error": "target"})
+            self.target.return_value = None
+            self.assertEqual(self.analyze("lxc", 104), {"error": "target"})
+            self.state.assert_not_called()
+            run.assert_not_called()
+
+    def test_stopped_guests_are_never_started(self):
+        self.state.return_value = "stopped"
+        with patch.object(usage, "_run") as run:
+            self.assertEqual(self.analyze("lxc", 106), {"error": "stopped"})
+            run.assert_not_called()
+
+    def test_vm_uses_only_cached_agent_data(self):
+        self.target.return_value = "qemu"
+        with patch.object(usage, "_run") as run:
+            self.assertEqual(self.analyze("qemu", 103), {"filesystem": {"used": 40, "total": 100}})
+            self.disk.return_value = None
+            self.assertEqual(self.analyze("qemu", 103), {"error": "agent"})
+            run.assert_not_called()
+
+    def test_only_one_walk_at_a_time_and_cleanup_after_failure(self):
+        with usage._scan_lock:
+            self.assertEqual(self.analyze("host", 0), {"error": "busy"})
+        with patch.object(usage, "_run", side_effect=usage.Unavailable):
+            self.assertEqual(self.analyze("host", 0), {"error": "unavailable"})
+        self.assertFalse(usage._scan_lock.locked())
+
+    def test_exclude_same_device_bind_and_nas_and_identify_split_store(self):
+        def answer(vmid, argv, deadline, limit):
+            self.assertEqual(vmid, 123)
+            if argv[0] == "df":
+                return "/dev/root 500 400 100 80% /\n"
+            if argv[0] == "cat":
+                return MOUNTS
+            if argv[0] == "docker":
+                if "info" in argv:
+                    return "/var/lib/docker\n"
+                return ('{"Type":"Images","Reclaimable":"1.2GB (65%)"}\n'
+                        '{"Type":"Build Cache","Reclaimable":"30MB (99%)"}\n'
+                        '{"Type":"Local Volumes","Reclaimable":"9GB (90%)"}\n')
+            self.assertEqual(argv[0], "du")
+            for path in ("/var/lib/docker", "/mnt/a b", "/srv/pinned"):
+                self.assertIn("--exclude=" + path, argv)
+            self.assertNotIn("--exclude=/var/lib/docker/tmp", argv)
+            return ("3\t/root\0" "9\t/root/private\0" "2\t/etc\0" "300\t/var\0"
+                    "200\t/var/lib/containerd\0" "31\t/var/cache/apt/archives\0"
+                    "99\t/var/lib/docker\0" "400\t/\0")
+        with patch.object(usage, "_run", side_effect=answer):
+            report = self.analyze("lxc", 123)
+        self.assertTrue(report["split_store"])
+        self.assertEqual(report["filesystem"]["used"], 400 * 1024)
+        self.assertEqual(report["sizes"], {"/var/lib/containerd": 200 * 1024,
+                                           "/var/cache/apt/archives": 31 * 1024})
+        self.assertEqual([x["path"] for x in report["largest"]], ["/var", "/root", "/etc"])
+        self.assertEqual(report["docker"], {"images": "1.2GB", "build": "30MB"})
+        self.assertNotIn("private", str(report))
+
+    def test_do_not_walk_without_a_mount_table(self):
+        for table in ("", "short", MOUNTS.splitlines()[1]):
+            with patch.object(usage, "_run", side_effect=["root 500 300 200 60% /", table]) as run:
+                self.assertEqual(self.analyze("host", 0), {"filesystem": {"used": 307200, "total": 512000}})
+                self.assertEqual(run.call_count, 2)
+
+    def test_unavailable_tools_keep_the_disk_totals(self):
+        with patch.object(usage, "_run", side_effect=["root 150 100 50 67% /", MOUNTS,
+                                                    usage.Unavailable, usage.Unavailable]):
+            data = self.analyze("host", 0)
+        self.assertEqual(data["filesystem"]["total"], 153600)
+        self.assertNotIn("largest", data)
+
+    def test_no_invented_zeroes_or_arbitrary_docker_text(self):
+        for output in ("", "root ??? 10 5 1% /", "fake 1 5 2 100% /", "a 100 50 50 50% /dev"):
+            with self.assertRaises(usage.Unavailable):
+                usage._df(output)
+        self.assertEqual(usage._docker_estimates('[]\nnot-json\n{"Type":"Images","Reclaimable":"error"}'), {})
+        with self.assertRaises(usage.Unavailable):
+            usage._breakdown("3\t/usr\0", set())
+
+    def test_output_size_and_time_are_bounded(self):
+        self.assertEqual(usage._run(0, ["printf", "ok"], time.monotonic() + 2), "ok")
+        with self.assertRaises(usage.Unavailable):
+            usage._run(0, ["printf", "oversized"], time.monotonic() + 2, limit=1)
+        with self.assertRaises(usage.Unavailable):
+            usage._run(0, ["sleep", "3"], time.monotonic() + 0.1)
+        with self.assertRaises(usage.Unavailable):
+            usage._run(0, ["false"], time.monotonic() + 2)
+
+    @unittest.skipUnless(sys.platform == "linux", "GNU du")
+    def test_real_du_skips_same_device_directory_with_glob_in_its_name(self):
+        with tempfile.TemporaryDirectory() as root:
+            top = Path(root)
+            for name in ("data", "data[1]", "kept"):
+                (top / name).mkdir()
+                (top / name / "file").write_bytes(b"x" * 8192)
+            (top / "link").symlink_to(top / "data")
+            excluded = usage._excludes({str(top / "data[1]")})
+            raw = usage._run(0, ["du", "-kx", "--null", "--max-depth=4", *excluded, "--", root],
+                             time.monotonic() + 3)
+            self.assertIn(str(top / "data") + "\0", raw)
+            self.assertNotIn("data[1]", raw)
+            self.assertNotIn("link", raw)
+
+
+if __name__ == "__main__":
+    unittest.main()

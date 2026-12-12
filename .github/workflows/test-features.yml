@@ -336,6 +336,8 @@ jobs:
           python -I -B -m unittest discover -s tests -p test_ata_ssd_endurance.py -v
       - name: Test backup node ownership and former jobs
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_host_backup_node.py -v
+      - name: Test on-demand storage analysis with synthetic mount tables
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_usage.py -v
       - name: Test local node lookup without Proxmox API commands
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_proxmox_node_name.py -v
       - name: Test notification configuration writes against a cluster filesystem fixture

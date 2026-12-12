@@ -299,6 +299,27 @@
     "loadCpuSensorModule": "Nessun sensore CPU: carica il modulo {module} (modprobe {module})",
     "notTheCpuSensor": "Da {sensor}, non dal sensore della CPU: carica il modulo {module}"
   },
+  "storageAnalysis": {
+    "open": "Analizza spazio",
+    "title": "Utilizzo dello spazio",
+    "host": "Host",
+    "scope": "Sola lettura. Il calcolo esclude gli altri punti di montaggio. Non verrà eliminato nulla.",
+    "guest": "Totali forniti dal guest agent QEMU. Non vengono eseguiti comandi nella VM.",
+    "loading": "Calcolo dello spazio utilizzato…",
+    "largest": "Directory più grandi in /",
+    "used": "In uso",
+    "detail": "Dettaglio delle directory precedenti",
+    "estimate": "Spazio recuperabile stimato da Docker",
+    "images": "Immagini",
+    "build": "Cache di compilazione",
+    "split": "Docker usa un altro punto di montaggio. La directory di containerd continua a occupare spazio sul file system radice.",
+    "partial": "Non è stato possibile calcolare le dimensioni delle directory entro i limiti dell’analisi.",
+    "busy": "È già in corso un’analisi. Riprova tra poco.",
+    "stopped": "Il sistema ospite è arrestato.",
+    "agent": "Il guest agent QEMU non ha fornito dati recenti sul disco.",
+    "target": "Il sistema ospite selezionato non si trova su questo nodo.",
+    "unavailable": "I dati di utilizzo del disco non sono disponibili."
+  },
   "storage": {
     "loadingTitle": "Caricamento dati storage...",
     "loadingDescription": "Scansione dischi, partizioni e pool storage",

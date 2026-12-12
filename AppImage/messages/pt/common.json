@@ -299,6 +299,27 @@
     "loadCpuSensorModule": "Sem sensor de CPU: carregue o módulo {module} (modprobe {module})",
     "notTheCpuSensor": "De {sensor}, não do sensor da CPU: carregue o módulo {module}"
   },
+  "storageAnalysis": {
+    "open": "Analisar espaço",
+    "title": "Uso do armazenamento",
+    "host": "Host",
+    "scope": "Somente leitura. O cálculo exclui outros pontos de montagem. Nada será excluído.",
+    "guest": "Totais informados pelo agente convidado QEMU. Nenhum comando é executado na VM.",
+    "loading": "Calculando o uso do disco…",
+    "largest": "Maiores diretórios em /",
+    "used": "Em uso",
+    "detail": "Detalhes dos diretórios acima",
+    "estimate": "Espaço recuperável estimado pelo Docker",
+    "images": "Imagens",
+    "build": "Cache de compilação",
+    "split": "O Docker usa outro ponto de montagem. O diretório do containerd continua ocupando espaço no sistema de arquivos raiz.",
+    "partial": "Não foi possível calcular o tamanho dos diretórios dentro dos limites da análise.",
+    "busy": "Já existe uma análise em andamento. Tente novamente em instantes.",
+    "stopped": "O sistema convidado está parado.",
+    "agent": "O agente convidado QEMU não forneceu dados recentes do disco.",
+    "target": "O sistema convidado selecionado não está neste nó.",
+    "unavailable": "Não foi possível consultar o uso do disco."
+  },
   "storage": {
     "loadingTitle": "Carregando dados de armazenamento...",
     "loadingDescription": "Verificando discos, partições e pools de armazenamento",

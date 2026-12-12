@@ -733,6 +733,27 @@
       "serverUnavailableDescription": "Unable to connect to the Monitor server. Make sure the service is running and try again."
     },"temperatureSensor":"Sensor: {sensor}","loadCpuSensorModule":"No CPU sensor: load the {module} module (modprobe {module})","notTheCpuSensor":"From {sensor}, not the CPU sensor: load the {module} module"
   },
+  "storageAnalysis": {
+    "open": "Analyze space",
+    "title": "Storage usage",
+    "host": "Host",
+    "scope": "Read-only. Directory sizes exclude other mounts. Nothing will be deleted.",
+    "guest": "Filesystem totals reported by the QEMU guest agent. No commands run inside the VM.",
+    "loading": "Checking disk usage…",
+    "largest": "Largest directories on /",
+    "used": "Used",
+    "detail": "Included in the directories above",
+    "estimate": "Potential savings estimated by Docker",
+    "images": "Images",
+    "build": "Build cache",
+    "split": "Docker uses a separate mount. The containerd directory still takes up space on the root filesystem.",
+    "partial": "Directory sizes could not be collected within the limits of this scan.",
+    "busy": "A scan is already running. Try again shortly.",
+    "stopped": "The guest is stopped.",
+    "agent": "No recent disk data from the QEMU guest agent.",
+    "target": "The selected guest is not on this node.",
+    "unavailable": "Disk usage is unavailable."
+  },
   "storage": {
     "loadingTitle": "Loading storage data...",
     "loadingDescription": "Scanning disks, partitions and storage pools",
