@@ -21,6 +21,7 @@ import oci_stack_public_routes as public_routes
 import oci_compose_jobs as compose_jobs
 import oci_instances as instances
 import oci_native_reads as native_reads
+import oci_instance_reconcile as reconcile
 import oci_instance_transaction as member_tx
 import oci_stack_plan
 import oci_stack_transaction as stack_tx
@@ -895,13 +896,20 @@ class NativeAdapter:
         member_tx.recover(self.root, journal)
 
     def restore_contracts(self, plan, identity):
-        self.validate(plan)
+        checked = self.validate(plan)
+        recovered = {}
         for vmid, original in self.original_records.items():
             record = copy.deepcopy(original)
             config = member_tx.owned(vmid, record['installation_id'])
+            if self.keep_current:
+                if checked.get(vmid) != config:
+                    raise ValueError(translate('The configuration evidence does not match'))
+                reconcile.keep_recovered_disks(record, config)
             record['observed'] = instances.observe(vmid, record['installation_id'],
                 original['observed']['archive_path'], original['observed']['resolved_registry_digest'],
                 original['observed']['image'])
+            if self.keep_current and record['observed']['config_sha256'] != sha(config):
+                raise ValueError(translate('The configuration evidence does not match'))
             if any(self.plan.get(flag) for flag in adapters.REPLAY_FLAGS):
                 record['deployment']['native_config'] = record['observed']['config']
                 record['deployment']['member_replay_projection'] = replay.normalize(record)
@@ -909,6 +917,9 @@ class NativeAdapter:
                 # Restored database contents invalidate an earlier completion proof too.
                 record['recovered_at'] = instances.now()
             record['pending_stack_transaction'] = str(self.journal)
+            recovered[vmid] = record
+        # Validate all members before publishing any recovered contract.
+        for vmid, record in recovered.items():
             instances.write(instances.location(self.root, vmid), record)
         self._job_contract(rollback=True)
         primary_id = plan['primary_vmid']
@@ -920,7 +931,15 @@ class NativeAdapter:
             snapshot.pop('pending_stack_transaction', None)
             snapshots.append(snapshot)
         primary['stack']['members'] = snapshots
-        primary['stack']['deployment']['services'] = copy.deepcopy(list(self.services.values()))
+        services = copy.deepcopy(list(self.services.values()))
+        if self.keep_current:
+            for service in services:
+                if 'deployment' in service:
+                    kept = recovered[service['vmid']]['deployment']
+                    for key in ('rootfs', 'mounts'):
+                        if key in kept:
+                            service['deployment'][key] = copy.deepcopy(kept[key])
+        primary['stack']['deployment']['services'] = services
         instances.write(instances.location(self.root, primary_id), primary)
 
     def finalize(self, state):
