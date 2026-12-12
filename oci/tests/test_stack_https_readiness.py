@@ -34,6 +34,8 @@ class HTTPSReadiness(unittest.TestCase):
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(503 if self.path == '/unhealthy' else 200)
+                # Delimit the empty response even when TLS closes without close_notify.
+                self.send_header("Content-Length", "0")
                 self.end_headers()
             def log_message(self, *args):
                 pass
