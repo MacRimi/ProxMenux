@@ -248,7 +248,8 @@ class Session:
                 os.chdir(test.other_cwd)
                 os.environ["TERM"] = term
                 os.environ["LANG"] = "C.UTF-8"
-                for name in ("APPDIR", "LC_ALL", "LC_CTYPE"):
+                # ncurses can prefer the caller's dimensions over the PTY above.
+                for name in ("APPDIR", "LC_ALL", "LC_CTYPE", "LINES", "COLUMNS"):
                     os.environ.pop(name, None)
                 os.execv(sys.executable, [sys.executable, "-I", str(SCRIPTS / "console_tui.py"),
                                           *args])
