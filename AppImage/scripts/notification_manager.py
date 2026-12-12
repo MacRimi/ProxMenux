@@ -21,6 +21,7 @@ import concurrent.futures
 import ipaddress
 import json
 import os
+import re
 import sys
 import time
 import socket
@@ -894,6 +895,55 @@ def _format_backup_with_ai_bounded(*args, **kwargs):
     return format_backup_diagnostics_with_ai(*args, **kwargs, fallback_only=True)
 
 
+def _process_cpu_sample(proc: Path, deadline: float) -> dict:
+    """Read CPU ticks per process, never command lines, users or environment."""
+    snapshot = {}
+    for entry in proc.iterdir():
+        if time.monotonic() > deadline:
+            return {}  # Discard partial samples on very busy hosts.
+        if not entry.name.isdigit():
+            continue
+        try:
+            raw = (entry / 'stat').read_bytes()
+            label, _, rest = raw.rpartition(b') ')
+            name = label.split(b'(', 1)[1].decode('ascii')
+            # Kernel threads such as ksoftirqd/5 and kworker/u48:1 include a slash.
+            if not re.fullmatch(r'[A-Za-z0-9._+:/-]{1,15}', name):
+                continue
+            fields = rest.split()
+            # Fields 14 and 15 are user/system ticks, 22 identifies PID reuse.
+            ticks = int(fields[11]) + int(fields[12])
+            snapshot[(entry.name, int(fields[19]), name)] = ticks
+        except (OSError, ValueError, IndexError):
+            continue  # Exited, unreadable or malformed process.
+    return snapshot
+
+
+def _top_cpu_processes(proc: Path = Path('/proc')) -> str:
+    """Sample once per alert, normalized to the whole host like the CPU panel."""
+    try:
+        deadline = time.monotonic() + 0.75
+        before = _process_cpu_sample(proc, deadline)
+        if not before:
+            return ''
+        start = time.monotonic()
+        time.sleep(0.25)
+        after = _process_cpu_sample(proc, deadline)
+        elapsed = time.monotonic() - start
+        capacity = elapsed * os.sysconf('SC_CLK_TCK') * (os.cpu_count() or 1)
+        if capacity <= 0:
+            return ''
+        busy = [(ticks - before[key], key) for key, ticks in after.items()
+                if key in before and ticks > before[key]]
+        rows = []
+        for delta, (pid, _, name) in sorted(busy, reverse=True)[:3]:
+            share = min(100.0, 100 * delta / capacity)
+            rows.append(f'{name} (PID {pid}) · {share:.1f}%')
+        return '\n'.join(rows)
+    except (OSError, ValueError):
+        return ''  # Missing procfs must not prevent a high CPU warning.
+
+
 class NotificationManager:
     """Central notification orchestrator.
     
@@ -1539,6 +1589,7 @@ class NotificationManager:
             buffer_title, _ = enrich_with_emojis(event_type, title, '', data)
         
         base_title, base_body, base_severity = title, body, severity
+        cpu_processes = None
         for ch_name, channel in channels.items():
             title, body, severity = base_title, base_body, base_severity
             if not self._channel_allows(ch_name, event_type, data):
@@ -1581,6 +1632,10 @@ class NotificationManager:
                 self._buffer_digest_event(ch_name, event_type, event_group,
                                           severity, channel_buffer_title, body)
                 continue
+
+            # Only sample alerts that will be sent, once across all channels.
+            if cpu_processes is None and source == 'health' and event_type == 'cpu_high':
+                cpu_processes = _top_cpu_processes()
             
             try:
                 ch_title, ch_body = title, body
@@ -1665,6 +1720,11 @@ class NotificationManager:
                         event_type, ch_title, ch_body, data
                     )
                 
+                # Append after enrichment to keep process names out of AI requests.
+                if cpu_processes:
+                    label = runtime_message('topProcessesCpu', self._notification_language()) or 'CPU'
+                    ch_body += f'\n\n{label}\n{cpu_processes}'
+
                 ch_data = dict(data) if data else {}
                 ch_data['_topic_group'] = event_group
                 ch_data['_use_rich_format'] = use_rich_format
