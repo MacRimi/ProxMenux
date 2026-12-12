@@ -226,7 +226,8 @@
     "togglesIntro": "Chaque canal contrôle séparément ses catégories et événements. Une catégorie désactivée supprime ses événements pour ce canal. Les réglages individuels s’appliquent aux catégories actives ; aucun interrupteur global d’événement n’existe dans le répartiteur.",
     "togglesItems": [
       "<strong>Contrôle de catégorie par canal.</strong> Désactiver VM/CT supprime <code>vm_start</code> et ses équivalents. Stockage : <code>&lt;channel&gt;.events.&lt;group&gt;</code>.",
-      "<strong>Contrôle d’événement par canal.</strong> Dans une catégorie active, choisissez par exemple <em>envoyer <code>backup_complete</code> à Discord, pas à Telegram</em>. Stockage : <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>."
+      "<strong>Contrôle d’événement par canal.</strong> Dans une catégorie active, choisissez par exemple <em>envoyer <code>backup_complete</code> à Discord, pas à Telegram</em>. Stockage : <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>.",
+      "<strong>Identifiant de sujet Telegram par catégorie.</strong> Pour chaque catégorie activée, vous pouvez indiquer un sujet du supergroupe Telegram (<code>telegram.topic_id.&lt;group&gt;</code>). Les alertes de cette catégorie arrivent dans ce sujet. Si le champ reste vide, Telegram utilise l’<em>identifiant de sujet par défaut</em> du canal."
     ],
     "togglesOutro": "Chaque catégorie affiche <em>activés</em> / <em>total</em> et un interrupteur pour tout le groupe, tel les sauvegardes <code>info</code> ou mises à jour, sans l’ouvrir."
   },
