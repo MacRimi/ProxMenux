@@ -261,9 +261,9 @@ class RuntimeCatalogTests(unittest.TestCase):
         _title, body = notification_templates.enrich_with_emojis(
             'pve_update', rendered['title'], rendered['body'], versions,
         )
-        self.assertIn('Une nouvelle version Proxmox VE est disponible.', body.splitlines())
-        self.assertIn('📦 Actuel\u00a0: 9.2.18', body.splitlines())
-        self.assertIn('🆕 Nouveau\u00a0: 9.2.20', body.splitlines())
+        self.assertIn('Une nouvelle version de Proxmox VE est disponible.', body.splitlines())
+        self.assertIn('📦 Actuelle\u00a0: 9.2.18', body.splitlines())
+        self.assertIn('🆕 Nouvelle\u00a0: 9.2.20', body.splitlines())
         self.assertIn('🔧 pve-manager 9.2.18 → 9.2.20', body.splitlines())
 
     def test_field_icons_preserve_horizontal_colon_spacing_and_literal_labels(self):
