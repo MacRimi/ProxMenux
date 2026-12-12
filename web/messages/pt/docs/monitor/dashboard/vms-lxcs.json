@@ -56,7 +56,7 @@
     "statusTitle": "Página 1 — Estado",
     "statusImageAlt": "Detalhes do sistema — Estado com CPU, memória e disco em tempo real, E/S de disco e rede, logotipo do sistema e Recursos / Endereços IP",
     "statusImageCaption": "Estado: CPU, memória e disco com barras no topo; totais de E/S (disco lido/escrito, rede recebida/enviada); depois Recursos com Notas, + Info e lista de endereços IP.",
-    "statusIntro": "A aba inicial permite verificar o estado do sistema. Três blocos:",
+    "statusIntro": "No separador Status, pode consultar a data de criação e a idade de cada instantâneo de uma VM ou de um contentor LXC. Em Configurações → Limites do Monitor de Integridade → Instantâneos de VM e LXC, defina a idade máxima em dias. O monitor verifica os instantâneos a cada 15 minutos e assinala uma única vez cada um que ultrapasse o limite. Cada aviso agrupa até 12 instantâneos. O valor predefinido 0 desativa os avisos sem eliminar os instantâneos.",
     "liveTitle": "1. Linha de métricas ao vivo",
     "liveItems": [
       "<strong>Utilização CPU (X núcleos)</strong> — porcentagem com barra. O número de núcleos configurados no cabeçalho esclarece o que significa 100 %.",

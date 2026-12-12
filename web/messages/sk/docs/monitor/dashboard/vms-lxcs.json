@@ -56,7 +56,7 @@
     "statusTitle": "Karta 1 — Stav",
     "statusImageAlt": "Podrobnosti systému — Stav so živými údajmi CPU, pamäte a disku, diskovým a sieťovým I/O, logom systému a blokom Zdroje / IP adresy",
     "statusImageCaption": "Stav: CPU, pamäť a disk s ukazovateľmi hore; celkové I/O (disk čítanie/zápis, sieť príjem/odoslanie); potom Zdroje s Poznámkami, + Info a zoznamom IP adries.",
-    "statusIntro": "Predvolená karta na overenie stavu systému. Tri bloky:",
+    "statusIntro": "Na karte Stav vidíte dátum vytvorenia a vek každej snímky virtuálneho počítača alebo kontajnera LXC. V časti Nastavenia → Hranice kontroly stavu → Snímky virtuálnych počítačov a kontajnerov LXC nastavte maximálny vek v dňoch. Monitor kontroluje snímky každých 15 minút a na každú snímku, ktorá prekročí limit, upozorní len raz. Jedno upozornenie môže zahŕňať až 12 snímok. Predvolená hodnota 0 vypne upozornenia bez odstránenia snímok.",
     "liveTitle": "1. Riadok živých metrík",
     "liveItems": [
       "<strong>Využitie CPU (X jadier)</strong> — percento s ukazovateľom. Nastavený počet jadier v hlavičke vysvetľuje, čo znamená 100 %.",

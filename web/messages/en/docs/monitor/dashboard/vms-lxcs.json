@@ -56,7 +56,7 @@
     "statusTitle": "Tab 1 — Status",
     "statusImageAlt": "Per-guest drill-in modal — Status tab with CPU / Memory / Disk live cards, Disk and Network I/O totals, the OS distro logo, and the Resources / IP Addresses block",
     "statusImageCaption": "Status tab — live CPU / Memory / Disk with progress bars at the top, accumulated I/O totals (disk read/write, network down/up) below, then the static Resources block with Notes and + Info expansions and the IP Addresses pill list.",
-    "statusIntro": "The default tab — the \"is this guest behaving?\" view. Three blocks:",
+    "statusIntro": "The Status tab shows when each VM or LXC snapshot was created and how old it is. Set the age limit in days under Settings → Health Monitor Thresholds → VM and LXC snapshots. The Monitor checks every 15 minutes and reports each snapshot over the limit only once. Each alert lists up to 12 snapshots. Set the limit to 0 (the default) to turn off alerts without removing any snapshots.",
     "liveTitle": "1. Live metrics row",
     "liveItems": [
       "<strong>CPU Usage (X cores)</strong> — current percentage with a progress bar. The header shows the configured core count so you know what 100 % would mean.",
