@@ -125,7 +125,7 @@
     "groupAlt": "Modulo Telegram per un supergruppo: token nascosto, ID chat negativo con prefisso -100 e ID argomento predefinito impostato su 3",
     "groupCaption": "Supergruppo: l’ID chat inizia con <code>-100…</code>. Il campo <em>ID argomento predefinito</em> indica dove inviare le notifiche delle categorie che non hanno un ID argomento specifico.",
     "step3Title": "3 · Salva e prova",
-    "step3Body": "Inserisci token e ID chat, salva e premi <em>Invia prova</em>. Se non arriva, consulta la cronologia per l’errore: token non valido, bot assente dal gruppo o bloccato, ecc."
+    "step3Body": "Inserisci token e ID chat, salva e premi <em>Invia prova</em>. Se non arriva, consulta la cronologia per l’errore: token non valido, bot assente dal gruppo o bloccato, ecc. In Telegram l’opzione <em>Notifiche silenziose</em> è disattivata per impostazione predefinita. Se la attivi, i messaggi INFO e WARNING arrivano senza suono e gli avvisi CRITICAL mantengono le normali impostazioni audio."
   },
   "discord": {
     "heading": "Discord",

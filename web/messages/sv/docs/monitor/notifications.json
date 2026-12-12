@@ -125,7 +125,7 @@
     "groupAlt": "Telegram-formulär med maskerad bottoken, negativt chatt-ID som börjar med -100 för en supergrupp och standardämnes-ID 3 som allmänt mål",
     "groupCaption": "Supergrupp: chatt-ID börjar med <code>-100…</code>. <em>Standardämnes-ID</em> anger den allmänna tråden, och varje kategori kan använda ett eget ämne.",
     "step3Title": "3 · Spara och testa",
-    "step3Body": "Klistra in token och chatt-ID, spara och välj <em>Skicka test</em> längst ned. Testet bör komma inom en sekund. Annars visar Historik orsaken, till exempel ogiltig token, boten saknas i gruppen eller användaren har blockerat den."
+    "step3Body": "Klistra in token och chatt-ID, spara och välj <em>Skicka test</em> längst ned. Testet bör komma inom en sekund. Annars visar Historik orsaken, till exempel ogiltig token, boten saknas i gruppen eller användaren har blockerat den. Alternativet <em>Tysta aviseringar</em> är avstängt som standard. Om du aktiverar det skickas INFO och WARNING utan ljud, medan CRITICAL behåller de vanliga ljudinställningarna."
   },
   "discord": {
     "heading": "Discord",

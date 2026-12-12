@@ -125,7 +125,7 @@
     "groupAlt": "Formulário Telegram para supergrupo: token oculto, ID da conversa negativo com prefixo -100 e ID do tópico padrão 3 como destino geral",
     "groupCaption": "Supergrupo: o ID da conversa começa com <code>-100…</code>; o <em>ID do tópico padrão</em> define o tópico geral, e cada categoria pode usar seu próprio tópico.",
     "step3Title": "3 · Salvar e testar",
-    "step3Body": "Insira token e ID da conversa, salve e pressione <em>Enviar teste</em>. Se não chegar, consulte o histórico: token inválido, bot ausente do grupo ou bloqueado, etc."
+    "step3Body": "Insira token e ID da conversa, salve e pressione <em>Enviar teste</em>. Se não chegar, consulte o histórico: token inválido, bot ausente do grupo ou bloqueado, etc. A opção <em>Notificações silenciosas</em> vem desativada por padrão. Se ativada, silencia as mensagens INFO e WARNING e mantém as configurações de som habituais dos alertas CRITICAL."
   },
   "discord": {
     "heading": "Discord",

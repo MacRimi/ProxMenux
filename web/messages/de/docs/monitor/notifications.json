@@ -125,7 +125,7 @@
     "groupAlt": "Telegram-Formular mit maskiertem Bot-Token, negativer Supergruppen-ID beginnend mit -100 und Standard-Themen-ID 3 als allgemeines Ziel",
     "groupCaption": "Die Chat-ID beginnt mit <code>-100…</code>, die <em>Standard-Themen-ID</em> legt den allgemeinen Thread fest, und einzelne Kategorien können ein eigenes Thema verwenden.",
     "step3Title": "3 · Speichern und Testen",
-    "step3Body": "Bot-Token und Chat-ID eintragen, speichern und <em>Test senden</em> wählen. Die Nachricht sollte binnen einer Sekunde eintreffen. Bei Fehlern zeigt der Verlauf den Grund, etwa ungültiges Token, fehlende Gruppenmitgliedschaft oder Blockierung durch den Benutzer."
+    "step3Body": "Bot-Token und Chat-ID eintragen, speichern und <em>Test senden</em> wählen. Die Nachricht sollte binnen einer Sekunde eintreffen. Bei Fehlern zeigt der Verlauf den Grund, etwa ungültiges Token, fehlende Gruppenmitgliedschaft oder Blockierung durch den Benutzer. Die Option <em>Lautlose Benachrichtigungen</em> ist standardmäßig deaktiviert. Sie schaltet INFO- und WARNING-Meldungen stumm. Für CRITICAL-Meldungen gelten die üblichen Toneinstellungen."
   },
   "discord": {
     "heading": "Discord",
