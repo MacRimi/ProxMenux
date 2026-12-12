@@ -51,7 +51,8 @@ The icon is shown only as an image, never as part of the page, so an SVG with sc
   "architectures": ["amd64", "arm64"],
   "page": "storage",
   "area": "node",
-  "permissions": ["host:service", "root"],
+  "permissions": ["host:service"],
+  "packages": ["zfsutils-linux", "smartmontools", "util-linux", "curl", "ca-certificates"],
   "app": {
     "runtime": "host",
     "port": 8880,
@@ -79,7 +80,7 @@ The icon is shown only as an image, never as part of the page, so an SVG with sc
 | `architectures` | yes | `amd64`, `arm64` or both. |
 | `page` | yes | The Monitor page it belongs to: `overview`, `apps`, `storage`, `network`, `hardware`, `vms`, `backup`, `logs` or `datastores` (Proxmox Backup Server). |
 | `area` | yes | The permission area it falls under: `general`, `apps`, `guests`, `node`, `backup`, `logs` (on Proxmox Backup Server, `datastores` or `tasks`). Users whose profile cannot see that area do not see its tab. |
-| `permissions` | no | What it needs, shown before installing: `host:service` (installs a service on the host), `root` (runs as root; its collector too, in a read-only system), `network:any` (its collector may use the network) and `monitor:api:read` (reads the Monitor API, see [Reading the Monitor API](#reading-the-monitor-api)). `host:service` and `root` make the administrator type the plugin id to confirm. |
+| `permissions` | no | What it needs, shown before installing: `host:service` (installs a service on the host), `root` (its service or its collector runs as root; the collector still in a read-only system), `network:any` (its collector may use the network) and `monitor:api:read` (reads the Monitor API, see [Reading the Monitor API](#reading-the-monitor-api)). `host:service` and `root` make the administrator type the plugin id to confirm. The commands always run as root, so a plugin whose service runs under a user of its own, and that has no collector, does not declare `root`. |
 | `packages` | no | Debian packages its installer adds, shown before installing. |
 | `requires` | no | The hardware it is for. See [Hardware requirements](#hardware-requirements). |
 | `app` | no | The app it installs. See [The app](#the-app). |
@@ -106,10 +107,10 @@ Each command is a list: a program inside the plugin folder, as a relative path, 
 ```json
 "install": ["app/install.sh"],
 "update": ["app/install.sh", "--yes"],
-"uninstall": ["app/install.sh", "--uninstall"]
+"uninstall": ["app/install.sh", "--uninstall", "--yes"]
 ```
 
-- They run as root in the Catalog terminal, from the plugin folder, so they can ask the user questions (a password, a choice) and the user sees their output.
+- They run as root in the Catalog terminal, from the plugin folder, so they can ask the user questions (a password, a choice) and the user sees their output. The user has already confirmed in the plugin sheet before `uninstall` runs, so `uninstall` should not ask again.
 - They receive `PROXMENUX_PLUGIN_ID` and `PROXMENUX_MODE` (`standalone` today), and `PROXMENUX_MONITOR_URL` and `PROXMENUX_MONITOR_TOKEN` when the plugin reads the Monitor API.
 - Exit code `0` means it worked; anything else means it failed. After a failed install or update, or a terminal closed too early, the plugin sheet offers to run it again, so a command must be safe to run twice.
 - `update` runs only when a new version of the plugin package arrives. The app can keep its own update mechanism: the plugin does not need a new version for every app release.

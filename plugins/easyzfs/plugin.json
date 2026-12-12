@@ -17,7 +17,8 @@
   "architectures": ["amd64", "arm64"],
   "page": "storage",
   "area": "node",
-  "permissions": ["host:service", "root"],
+  "permissions": ["host:service"],
+  "packages": ["zfsutils-linux", "smartmontools", "util-linux", "curl", "ca-certificates"],
   "app": {
     "runtime": "host",
     "port": 8880,
