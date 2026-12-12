@@ -203,9 +203,12 @@ def _inspect(vmid, *, vm=False):
     except Unavailable:
         pass
     try:
-        report = read(["du", "-kx", "--null", "--max-depth=4", *_excludes(mounts), "--", "/"],
+        # On an unprivileged ext4 CT the filesystem's recovery directory
+        # belongs to the host. Don't walk it or change its ownership.
+        skipped = mounts | {"/lost+found"} if vmid and not vm else mounts
+        report = read(["du", "-kx", "--null", "--max-depth=4", *_excludes(skipped), "--", "/"],
                       seconds=18, limit=4 * 1024 * 1024)
-        result.update(_breakdown(report, mounts))
+        result.update(_breakdown(report, skipped))
         if docker_root and _external(docker_root, mounts) and result["sizes"].get("/var/lib/containerd", 0) > 0:
             result["split_store"] = True
     except Unavailable:

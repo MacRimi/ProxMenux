@@ -70,6 +70,7 @@ class StorageUsage(unittest.TestCase):
             self.assertGreaterEqual(int(argv[10]), 1)
             self.assertGreater(deadline, time.monotonic())
             if tool == "/usr/bin/du":
+                self.assertNotIn("--exclude=/lost+found", argv)
                 self.assertIn("--exclude=/srv/pinned", argv)
                 self.assertIn("--exclude=/mnt/a b", argv)
                 self.assertEqual(argv[-2:], ["--", "/"])
@@ -149,6 +150,22 @@ class StorageUsage(unittest.TestCase):
         self.assertEqual([x["path"] for x in report["largest"]], ["/var", "/root", "/etc"])
         self.assertEqual(report["docker"], {"images": "1.2GB", "build": "30MB"})
         self.assertNotIn("private", str(report))
+
+    def test_host_owned_ext4_recovery_directory_does_not_break_lxc_breakdown(self):
+        def answer(vmid, argv, deadline, limit):
+            if argv[0] == "df":
+                return "disk 100 30 70 30% /"
+            if argv[0] == "cat":
+                return MOUNTS
+            if argv[0] == "du":
+                if vmid and "--exclude=/lost+found" not in argv:
+                    raise usage.Unavailable
+                self.assertEqual("--exclude=/lost+found" in argv, bool(vmid))
+                return "21\t/usr\0" "30\t/\0"
+            raise usage.Unavailable
+        with patch.object(usage, "_run", side_effect=answer):
+            for kind, vmid in (("lxc", 123), ("host", 0)):
+                self.assertEqual(self.analyze(kind, vmid)["largest"], [{"path": "/usr", "bytes": 21504}])
 
     def test_no_split_store_warning_on_an_unverified_docker_root_or_empty_containerd(self):
         for docker, size in (([usage.Unavailable], 10), (["/var/lib/docker", ""], 0)):
