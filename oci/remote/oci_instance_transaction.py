@@ -1494,11 +1494,13 @@ def install_candidate(root, journal, state, progress=None):
     with os.fdopen(fd, 'w') as output:
         # The supervisor keeps the registry locked if the coordinator is killed.
         # The installer and any PVE daemons it starts must not inherit that FD.
+        # In its own session the terminal is no longer the controlling one, and
+        # pct start fails when it tries to give it to its worker.
         supervisor = 'lock_fd=$1; shift; "$@" {lock_fd}>&-; result=$?; exit "$result"'
         process = subprocess.Popen(['bash', '-c', supervisor, 'oci-candidate', str(lock_fd),
                                     'bash', str(Path(__file__).with_name('install_oci.sh')),
                                     str(template), str(deployment)],
-                                   stdout=output, stderr=subprocess.STDOUT, env=env,
+                                   stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, env=env,
                                    pass_fds=(lock_fd,), start_new_session=True, umask=0o022)
         position, shown = 0, None
         while process.poll() is None:
