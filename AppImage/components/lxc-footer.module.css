@@ -3,7 +3,7 @@
   padding: 10px 12px 11px;
 }
 
-/* Keep labels hidden until the force-stop text fits alongside its icon. */
+/* One row of buttons: icons only on a phone, icon and label from 722px. */
 .actions {
   display: grid;
   grid-auto-flow: column;
@@ -31,7 +31,7 @@
   display: none;
 }
 
-@container lxc-footer (min-width: 800px) {
+@container lxc-footer (min-width: 722px) {
   .actions > button > svg {
     width: 12px;
     height: 12px;
