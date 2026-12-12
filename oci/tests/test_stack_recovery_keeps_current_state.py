@@ -152,7 +152,8 @@ class InterruptedStackRecovery(unittest.TestCase):
             journal = root / "310/stack-transactions/op/transaction.json"
             pgdata = root / "311/rootfs/var/lib/postgresql"
             pgdata.mkdir(parents=True)
-            volume = {"type": "managed-volume", "container_path": "/var/lib/postgresql", "backup": True}
+            volume = {"type": "managed-volume", "container_path": "/var/lib/postgresql",
+                      "source": "local", "size_gb": 8, "backup": True}
             services = [{"vmid": 310, "name": "immich-server"}, {"vmid": 311, "name": "database"}]
             plan = {"primary_vmid": 310, "operation": "update", "members": [],
                     "start_order": [311, 310], "stop_order": [310, 311]}
@@ -166,7 +167,7 @@ class InterruptedStackRecovery(unittest.TestCase):
                 if vmid == 310:
                     record["stack"] = {"deployment": {"services": services}}
                 else:
-                    configs[vmid] += b"mp0: local:v,mp=/var/lib/postgresql,backup=1,size=8G\n"
+                    configs[vmid] += b"mp0: local:vm-311-disk-1,mp=/var/lib/postgresql,backup=1,size=8G\n"
                 plan["members"].append(record)
                 native.instances.write(native.instances.location(root, vmid),
                                        dict(record, pending_stack_transaction=str(journal)))
