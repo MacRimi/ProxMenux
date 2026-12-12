@@ -166,6 +166,14 @@
     "immich": {
       "status": "laboratory-validated"
     },
+    "internxt-webdav": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-11",
+        "digest": "b8fd9bdcdef36bb0eb0de659170b2015bde5729ecd57cf5961dd3e06415a14d9",
+        "scenario": "PVE 9.3.1 amd64/ZFS; real login and transfer, restart, Modify, update/rollback. With the upstream TLS helper and simulated login, the same certificate survived v1.6.12 to v1.6.13 and alternate-VMID backup/restore. ARM64 manifest only; live TOTP untested."
+      }
+    },
     "jdownloader": {
       "status": "laboratory-validated"
     },

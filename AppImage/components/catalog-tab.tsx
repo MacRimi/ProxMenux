@@ -14,7 +14,7 @@ import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
 import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/category-color"
 import { getCategoryLabel } from "../lib/category-label"
-import { ThemeAwareLogo } from "./lxc-app-panel"
+import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
 import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
 import { Button } from "./ui/button"
@@ -964,6 +964,7 @@ export function CatalogTab() {
       return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; new_days?: number; refreshing?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
         .then(data => {
           if (!active || data.unchanged) return
+          followIconThemes(data.catalog)
           const previous = itemsCache.get(language)
           // A quiet reload only replaces the cards when a newer catalog arrived.
           if (quiet && previous?.catalog === data.catalog) return

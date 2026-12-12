@@ -1051,11 +1051,7 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
             for env in env_vars:
                 _run_pve_cmd(["pct", "set", str(vmid), f"--lxc.environment", env])
     
-    # Step 5: Enable IP forwarding if needed (for VPN containers)
-    if container_def.get("requires_ip_forward"):
-        _enable_host_ip_forwarding()
-    
-    # Step 6: Start the container
+    # Step 5: Start the container
     print(f"[*] Starting container...")
     rc, _, err = _run_pve_cmd(["pct", "start", str(vmid)])
     
@@ -1064,7 +1060,7 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
         logger.error(f"pct start failed: {err}")
         return result
     
-    # Step 7: For LXC containers, install packages and configure
+    # Step 6: For LXC containers, install packages and configure
     if not use_oci:
         packages = container_def.get("packages", [])
         install_method = container_def.get("install_method", "apk")
@@ -1086,12 +1082,15 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
         services = container_def.get("services", [])
         if services:
             _enable_services_in_lxc(vmid, services, install_method)
-        
+
+        if container_def.get("requires_ip_forward"):
+            _ensure_forwarding_in_lxc(vmid)
+
         # Special handling for Tailscale
         if "tailscale" in packages:
             _configure_tailscale(vmid, config)
     
-    # Step 8: Save instance data
+    # Step 7: Save instance data
     instance_dir = os.path.join(INSTANCES_DIR, app_id)
     os.makedirs(instance_dir, exist_ok=True)
     
@@ -1216,34 +1215,65 @@ Hostname: {hostname}
     return html_desc
 
 
-def _enable_host_ip_forwarding() -> bool:
-    """Enable IP forwarding on the Proxmox host."""
-    logger.info("Enabling IP forwarding on host")
-    print("[*] Enabling IP forwarding...")
-    
-    try:
-        # Enable IPv4 forwarding
-        with open("/proc/sys/net/ipv4/ip_forward", 'w') as f:
-            f.write('1')
-        
-        # Enable IPv6 forwarding
-        ipv6_path = "/proc/sys/net/ipv6/conf/all/forwarding"
-        if os.path.exists(ipv6_path):
-            with open(ipv6_path, 'w') as f:
-                f.write('1')
-        
-        # Make persistent
-        sysctl_d = "/etc/sysctl.d/99-proxmenux-ip-forward.conf"
-        with open(sysctl_d, 'w') as f:
-            f.write("net.ipv4.ip_forward = 1\n")
-            f.write("net.ipv6.conf.all.forwarding = 1\n")
-        
-        subprocess.run(["sysctl", "-p", sysctl_d], capture_output=True)
-        return True
-        
-    except Exception as e:
-        logger.warning(f"Could not enable IP forwarding: {e}")
+# A container has its own network settings: forwarding turned on in the host
+# does not reach IPv6 in it, so the gateway turns it on itself at every boot.
+FORWARDING_SERVICE = "proxmenux-forwarding"
+FORWARDING_SCRIPT = """#!/sbin/openrc-run
+description="IP forwarding for the ProxMenux Secure Gateway"
+
+depend() {
+	after networking
+	before tailscale
+}
+
+start() {
+	ebegin "Enabling IP forwarding"
+	echo 1 > /proc/sys/net/ipv4/ip_forward || { eend 1; return 1; }
+	if [ -d /proc/sys/net/ipv6/conf ]; then
+		echo 1 > /proc/sys/net/ipv6/conf/all/forwarding
+		# A forwarding interface ignores router advertisements unless
+		# accept_ra is 2, and would lose the IPv6 route of the LAN.
+		for setting in /proc/sys/net/ipv6/conf/*/accept_ra; do
+			[ "$(cat "$setting")" = 1 ] && echo 2 > "$setting"
+		done
+	fi
+	eend 0
+}
+"""
+
+
+def _ensure_forwarding_in_lxc(vmid: int) -> bool:
+    """Install the boot service that turns on IP forwarding in the container
+    and run it now. True when the service was added or changed."""
+    path = f"/etc/init.d/{FORWARDING_SERVICE}"
+    encoded = base64.b64encode(FORWARDING_SCRIPT.encode()).decode()
+    script = (
+        f'new="$(echo {encoded} | base64 -d)" || exit 1; '
+        f'if [ "$(cat {path} 2>/dev/null)" != "$new" ]; then '
+        f'printf "%s\\n" "$new" > {path} && chmod 755 {path} || exit 1; changed=1; fi; '
+        f'rc-update add {FORWARDING_SERVICE} boot >/dev/null 2>&1; '
+        f'{path} --nodeps restart >/dev/null 2>&1 || exit 1; '
+        'if [ -n "$changed" ]; then echo changed; fi'
+    )
+    rc, out, err = _run_pve_cmd(["pct", "exec", str(vmid), "--", "sh", "-c", script], timeout=30)
+    if rc != 0:
+        logger.warning(f"Could not turn on IP forwarding in CT {vmid}: {err or out}")
         return False
+    return out.strip() == "changed"
+
+
+def _gateway_forwarding(app_id: str, vmid: int, restart_tailscale: bool = True) -> bool:
+    """Bring a running gateway to the forwarding it needs; earlier versions
+    only turned it on in the host. True when the service was added or
+    changed, after restarting tailscale so it notices unless told not to."""
+    container_def = (get_app_definition(app_id) or {}).get("container", {})
+    if container_def.get("type") != "lxc" or not container_def.get("requires_ip_forward"):
+        return False
+    if not _ensure_forwarding_in_lxc(vmid):
+        return False
+    if restart_tailscale:
+        _run_pve_cmd(["pct", "exec", str(vmid), "--", "rc-service", "tailscale", "restart"], timeout=60)
+    return True
 
 
 # =================================================================
@@ -1261,6 +1291,7 @@ def start_app(app_id: str) -> Dict[str, Any]:
     rc, _, err = _run_pve_cmd(["pct", "start", str(vmid)])
     
     if rc == 0:
+        _gateway_forwarding(app_id, vmid)
         result["success"] = True
         result["message"] = f"Container {vmid} started"
     else:
@@ -1301,6 +1332,7 @@ def restart_app(app_id: str) -> Dict[str, Any]:
     rc, _, err = _run_pve_cmd(["pct", "reboot", str(vmid)])
     
     if rc == 0:
+        _gateway_forwarding(app_id, vmid)
         result["success"] = True
         result["message"] = f"Container {vmid} restarted"
     else:
@@ -1652,6 +1684,10 @@ def update_app(app_id: str) -> Dict[str, Any]:
         result["message"] = msg
         return result
 
+    # Installs from earlier versions get the forwarding of the gateway here,
+    # also when no package is pending; tailscale restarts once below.
+    forwarding_changed = _gateway_forwarding(app_id, vmid, restart_tailscale=False)
+
     # Snapshot of what's about to change so we can report back.
     pre = check_app_update_available(app_id, force=True)
     if pre.get("error"):
@@ -1665,6 +1701,12 @@ def update_app(app_id: str) -> Dict[str, Any]:
         # process or admin upgraded the CT manually — invalidating
         # ensures the next probe rebuilds from reality.
         _app_update_cache.pop(app_id, None)
+        if forwarding_changed:
+            rc2, _, _ = _run_pve_cmd(
+                ["pct", "exec", str(vmid), "--", "rc-service", "tailscale", "restart"],
+                timeout=60,
+            )
+            result["tailscale_restarted"] = rc2 == 0
         result["success"] = True
         result["message"] = "No updates pending"
         return result
@@ -1688,7 +1730,7 @@ def update_app(app_id: str) -> Dict[str, Any]:
     # Restart only when tailscale was the one that moved. Restarting
     # always would force a brief disconnect every cycle even when only
     # libs changed.
-    if tailscale_changed:
+    if tailscale_changed or forwarding_changed:
         rc2, _, err2 = _run_pve_cmd(
             ["pct", "exec", str(vmid), "--", "rc-service", "tailscale", "restart"],
             timeout=60,
@@ -1732,6 +1774,7 @@ def update_auth_key(app_id: str, auth_key: str) -> Dict[str, Any]:
         return result
     
     logger.info(f"Updating auth key for {app_id} (VMID: {vmid})")
+    _gateway_forwarding(app_id, vmid, restart_tailscale=False)
     print(f"[*] Updating auth key for {app_id}...")
     
     # Run tailscale logout first to clear existing state

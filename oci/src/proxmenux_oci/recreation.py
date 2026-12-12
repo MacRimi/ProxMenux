@@ -110,8 +110,12 @@ def environment_text(environment, contract=()):
     lines = [f"# {translate('One variable per line: NAME=value. Lines that start with # are ignored.')}",
              f"# {translate('Delete a line to remove its variable. A secret shows as <unchanged>: leave it to keep its value.')}",
              '']
-    lines += [f"{item['name']}={KEPT_SECRET if item.get('sensitive') else _shown_value(item.get('value', ''))}"
-              for item in environment]
+    visible = {item['name'] for item in contract if item.get('mask_input') is False}
+    for item in environment:
+        name = item['name']
+        hidden = item.get('sensitive') and name not in visible
+        value = KEPT_SECRET if hidden else _shown_value(item.get('value', ''))
+        lines.append(f'{name}={value}')
     names = {item['name'] for item in environment}
     unset = [item for item in contract
              if item['name'] not in names and not item.get('container_address') and item.get('prompt_user', True)]
@@ -149,7 +153,7 @@ def parse_environment_text(text):
     return values
 
 
-def apply_environment_text(environment, values, required=()):
+def apply_environment_text(environment, values, required=(), contract=()):
     """The variables after the editor: changed and kept in their order, new
     ones added and the lines deleted removed."""
     old = {item['name']: item for item in environment}
@@ -164,7 +168,8 @@ def apply_environment_text(environment, values, required=()):
     from .converter import SENSITIVE_NAME
     result = [item if values[item['name']] == KEPT_SECRET else dict(item, value=values[item['name']])
               for item in environment if item['name'] in values]
-    result += [{'name': name, 'value': value, 'sensitive': bool(SENSITIVE_NAME.search(name))}
+    declared_secrets = {item['name'] for item in contract if item.get('sensitive')}
+    result += [{'name': name, 'value': value, 'sensitive': name in declared_secrets or bool(SENSITIVE_NAME.search(name))}
                for name, value in values.items() if name not in old]
     return result
 
@@ -177,7 +182,7 @@ def edit_environment_text(environment, ui, contract=()):
     while True:
         text = ui.edit_text(text, translate('Environment variables'))
         try:
-            return apply_environment_text(environment, parse_environment_text(text), required)
+            return apply_environment_text(environment, parse_environment_text(text), required, contract)
         except ValueError as error:
             ui.message(f"{error}\n\n{translate('Correct it in the editor.')}", translate('Environment variables'))
 
@@ -192,6 +197,7 @@ def edit_environment(deployment, ui, contract=()):
     if how == 'editor':
         deployment['environment'] = edit_environment_text(environment, ui, contract)
         return
+    declared = {item['name']: item for item in contract}
     while ui.confirm(translate('Change or add an environment variable?'), False):
         name = ui.ask(translate('Variable name'))
         if not VARIABLE_NAME.fullmatch(name):
@@ -200,10 +206,12 @@ def edit_environment(deployment, ui, contract=()):
         if len(matches) > 1:
             raise ValueError(translate('Duplicate variable in the contract; review it before editing'))
         old = matches[0] if matches else None
-        sensitive = bool(old and old.get('sensitive'))
+        definition = declared.get(name, {})
+        sensitive = bool((old or {}).get('sensitive') or definition.get('sensitive'))
         if not sensitive:
             sensitive = ui.confirm(translate('Is the value a password or secret?'), True)
-        value = ui.password(f"{translate('New value for')} {name}") if sensitive else ui.ask(
+        masked = sensitive and definition.get('mask_input', True)
+        value = ui.password(f"{translate('New value for')} {name}") if masked else ui.ask(
             f"{translate('Value for')} {name}", old.get('value', '') if old else '', required=False)
         if '\x00' in value:
             raise ValueError(translate('The value contains an unsupported character'))
@@ -442,13 +450,15 @@ def refresh_template(candidate, ui):
     # and the one of its GPU profile.
     from .gpu import apply_profile_image
     from .image_choice import keep
-    keep(old, latest)
+    from .recommended import followed
+    current = followed(old)
+    keep(current, latest)
     apply_profile_image(latest, candidate['deployment'].get('hardware_profile'))
-    if latest == old:
+    if latest == current:
         return
     if not ui.confirm(translate('Apply options from the current catalog template? New required paths and settings may be requested. Review the resulting configuration before recreating the CT.'), True):
         return
-    if latest['id'] != old['id'] or latest['container_contract']['image']['repository'] != old['container_contract']['image']['repository']:
+    if latest['id'] != current['id'] or latest['container_contract']['image']['repository'] != current['container_contract']['image']['repository']:
         raise ValueError(translate('The current template changes the template identity or image repository; an explicit migration is required'))
     deployment = candidate['deployment']
     mounted = {m['container_path'] for m in deployment.get('mounts', [])}
@@ -477,7 +487,8 @@ def refresh_template(candidate, ui):
         if not item.get('required') or any(e['name'] == item['name'] for e in deployment.get('environment', [])):
             continue
         prompt = translate(item.get('prompt', item['name']))
-        value = ui.password(prompt) if item['sensitive'] else ui.ask(prompt, item.get('example') or '')
+        masked = item['sensitive'] and item.get('mask_input', True)
+        value = ui.password(prompt) if masked else ui.ask(prompt, item.get('example') or '')
         deployment.setdefault('environment', []).append({'name': item['name'], 'value': value, 'sensitive': item['sensitive']})
     profile = latest.get('proxmox', {}).get('installer_profile', {})
     tmpfs = deployment.get('tmpfs_mounts', [])

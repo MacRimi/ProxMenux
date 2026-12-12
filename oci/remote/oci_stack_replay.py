@@ -598,9 +598,12 @@ def normalize(record):
                 raise ValueError(translate('A host bind mount cannot be included in vzdump'))
             mount.update(type='host-bind', source=source, backup=False, create_if_missing=False)
         else:
-            if ':' not in source or opts.get('backup') != '1':
-                raise ValueError(translate('A managed volume with backup enabled is required'))
-            mount.update(type='managed-volume', source=source.split(':', 1)[0], backup=True,
+            if ':' not in source:
+                raise ValueError(translate('Invalid Proxmox volume ID'))
+            # A volume left out of backups keeps that choice.
+            if opts.get('backup', '0') not in ('0', '1'):
+                raise ValueError(translate('Unsupported mount options'))
+            mount.update(type='managed-volume', source=source.split(':', 1)[0], backup=opts.get('backup', '0') == '1',
                          size_gb=size(opts.get('size')), existing_volume_id=source)
         mounts.append(mount)
     quota = recipe['adapter'] == 'install_immich_stack.sh' and 'cores' not in values

@@ -3728,6 +3728,7 @@
       "replaces_discovered_ids": [],
       "curated_path": "catalog/curated/documenso.json",
       "template_id": "image-documenso",
+      "icon_dark": "invert",
       "template": "apps/documenso.json",
       "template_status": "generated-unvalidated",
       "automatic_install_candidate": true,
@@ -7808,6 +7809,38 @@
       "hidden": false,
       "template_id": "linuxserver-intellij-idea",
       "added": "2026-09-22"
+    },
+    {
+      "id": "internxt-webdav",
+      "provider": "github",
+      "template_family": "curated-profile",
+      "title": "Internxt WebDAV",
+      "repository": "https://github.com/internxt/cli",
+      "description": "Access your Internxt Drive files from WebDAV clients over HTTPS.",
+      "website": "https://internxt.com/webdav-rclone",
+      "icon": "https://avatars.githubusercontent.com/u/30803427?v=4",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "docker.io/internxt/webdav:latest",
+      "category": "sharing",
+      "category_label": "Files & Sharing",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/internxt-webdav.json",
+      "template_id": "image-internxt-webdav",
+      "template": "apps/internxt-webdav.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false,
+      "added": "2026-12-11"
     },
     {
       "id": "invoiceshelf",
@@ -11909,6 +11942,7 @@
       "replaces_discovered_ids": [],
       "curated_path": "catalog/curated/netbootxyz.json",
       "template_id": "image-netbootxyz",
+      "icon_dark": "invert",
       "template": "apps/netbootxyz.json",
       "template_status": "generated-unvalidated",
       "hidden": false,
@@ -12163,6 +12197,7 @@
       "requires_security_confirmation": false,
       "hidden": false,
       "template_id": "image-nextdash",
+      "icon_dark": "invert",
       "added": "2026-12-01"
     },
     {
@@ -12346,7 +12381,7 @@
       "repository": "https://github.com/DnzzL/notara",
       "description": "Self-hosted collaborative notes and knowledge base with pages, inline databases, and SQLite storage.",
       "website": "https://github.com/DnzzL/notara",
-      "icon": "https://raw.githubusercontent.com/DnzzL/notara/main/packages/app/public/icon-512.svg",
+      "icon": "https://raw.githubusercontent.com/DnzzL/notara/09a4b0eafa31d7ee520c6799030818fac54a612e/apps/web/public/icon-512.svg",
       "architectures": [
         "amd64",
         "arm64"

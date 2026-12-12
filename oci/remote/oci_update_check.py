@@ -17,7 +17,7 @@ import sys
 import time
 
 import oci_instances as instances
-from oci_installation_state import parse_config
+from oci_installation_state import moved_reference, parse_config
 from oci_ui import translate
 
 APPS = Path('/etc/proxmenux/apps')
@@ -59,7 +59,7 @@ def snapshot(root=instances.ROOT, configs=Path('/etc/pve/lxc')):
             description = '\n'.join(line[1:] for line in current.decode().splitlines() if line.startswith('#'))
             identity = instances.identity(json.dumps({'description': description}).encode())
             architecture = parse_config(current).get('arch')
-            reference = record['template']['container_contract']['image']['reference']
+            reference = moved_reference(record['template']['container_contract']['image']['reference'])
             image = (record.get('observed') or {}).get('image') or {}
             ready = (record.get('status') == 'installed'
                      and not record.get('pending_transaction')
@@ -120,9 +120,10 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
             state = candidates[0]['state']
             stamp = datetime.datetime.strptime(state['checked_at'], '%Y-%m-%dT%H:%M:%SZ')
             age = instant - stamp.replace(tzinfo=datetime.timezone.utc).timestamp()
+            # The Monitor names the image as the record saved it, before or after it moved.
             if (not 0 <= age <= MAX_AGE or state.get('error')
                     or state.get('installed_digest') != main['image']['manifest_digest']
-                    or state.get('image_reference') != main['reference']
+                    or moved_reference(state.get('image_reference')) != main['reference']
                     or type(state.get('update_available')) is not bool
                     or not DIGEST.fullmatch(str(state.get('latest_digest', '')))):
                 raise ValueError('Unusable result')

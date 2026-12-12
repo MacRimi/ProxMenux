@@ -5771,7 +5771,7 @@ def _helper_slug_meta(vmid) -> Optional[dict]:
 _OCI_INSTANCE_ROOT = "/usr/local/share/proxmenux/oci/instances"
 _OCI_CATALOG_INDEX = "/usr/local/share/proxmenux/oci/engine/catalog/index.json"
 _OCI_ENGINE_DIR = "/usr/local/share/proxmenux/oci/engine"
-_oci_catalog_cache: tuple[float, dict, dict] | None = None
+_oci_catalog_cache: tuple[float, dict, dict, tuple] | None = None
 _oci_catalog_dir_cache: tuple[float, tuple[str, float], str] | None = None
 
 
@@ -5821,6 +5821,16 @@ def _oci_catalog_index_path() -> str:
     return os.path.join(oci_catalog_dir(), "index.json")
 
 
+def _oci_catalog_stamp() -> tuple:
+    """The active catalog index and when it was written: what is read from it
+    is read again as soon as a refresh brings another one."""
+    path = _oci_catalog_index_path()
+    try:
+        return path, os.stat(path).st_mtime
+    except OSError:
+        return path, 0.0
+
+
 def _oci_catalog_icons() -> dict:
     """Current icon per catalog application, keyed by template id.
 
@@ -5838,12 +5848,13 @@ def _oci_catalog_entries() -> tuple[dict, dict]:
     application id."""
     global _oci_catalog_cache
     now = time.time()
-    if _oci_catalog_cache and now - _oci_catalog_cache[0] < 600:
+    stamp = _oci_catalog_stamp()
+    if _oci_catalog_cache and _oci_catalog_cache[3] == stamp and now - _oci_catalog_cache[0] < 600:
         return _oci_catalog_cache[1], _oci_catalog_cache[2]
     icons: dict = {}
     templates: dict = {}
     try:
-        with open(_oci_catalog_index_path(), encoding="utf-8") as handle:
+        with open(stamp[0], encoding="utf-8") as handle:
             for item in (json.load(handle) or {}).get("applications", []):
                 item = item or {}
                 icon = item.get("icon")
@@ -5859,11 +5870,11 @@ def _oci_catalog_entries() -> tuple[dict, dict]:
                         templates.setdefault(key, template)
     except (OSError, ValueError, TypeError):
         pass
-    _oci_catalog_cache = (now, icons, templates)
+    _oci_catalog_cache = (now, icons, templates, stamp)
     return icons, templates
 
 
-_oci_icon_themes_cache: tuple[float, dict] | None = None
+_oci_icon_themes_cache: tuple[float, dict, tuple] | None = None
 
 
 def oci_icon_themes() -> dict:
@@ -5876,11 +5887,13 @@ def oci_icon_themes() -> dict:
     """
     global _oci_icon_themes_cache
     now = time.time()
-    if _oci_icon_themes_cache and now - _oci_icon_themes_cache[0] < 600:
+    stamp = _oci_catalog_stamp()
+    if (_oci_icon_themes_cache and _oci_icon_themes_cache[2] == stamp
+            and now - _oci_icon_themes_cache[0] < 600):
         return _oci_icon_themes_cache[1]
     themes: dict = {}
     try:
-        with open(_oci_catalog_index_path(), encoding="utf-8") as handle:
+        with open(stamp[0], encoding="utf-8") as handle:
             for item in (json.load(handle) or {}).get("applications", []):
                 icon = (item or {}).get("icon")
                 dark = (item or {}).get("icon_dark")
@@ -5901,7 +5914,7 @@ def oci_icon_themes() -> dict:
                 themes.setdefault(logo, dark)
     except Exception:
         pass
-    _oci_icon_themes_cache = (now, themes)
+    _oci_icon_themes_cache = (now, themes, stamp)
     return themes
 
 

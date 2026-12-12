@@ -452,8 +452,9 @@ The first TCP port is taken as the web address unless `first_run.endpoints` says
 |---|---|---|
 | `name` | — | The name of the variable |
 | `example` | empty | The value proposed. A variable with a value is installed with it in default mode and can be changed in advanced mode |
-| `required` | `true` | A required variable with no value is asked in both modes. An optional one is offered only in advanced mode |
-| `sensitive` | `false` | `true` asks the value hidden, asks it twice and masks it in the summary |
+| `required` | `true` | A required variable with no value is asked in both modes. An optional one is offered in advanced mode, or in both modes with `enable_prompt` |
+| `sensitive` | `false` | `true` asks the value hidden, asks it twice and redacts it in the installation and modification summaries |
+| `mask_input` | `true` | For a sensitive variable, `false` asks the value visible and once, also when editing it. The summaries still redact it |
 | `prompt` | the name | The text of the question |
 | `container_address` | — | A value built from the address the container gets, written with the mark `@CONTAINER_ADDRESS@`, for example `"http://@CONTAINER_ADDRESS@"`. With a static address it is known before the installation; with DHCP it is resolved when the container gets its lease |
 
@@ -488,6 +489,10 @@ These become the proposed values of variables declared **after** the selector;
 advanced mode can still change them. They cannot target undeclared variables,
 secrets, fixed variables, address substitutions or another selector. The saved
 recipe is not modified by the choice.
+
+For an optional secret, `enable_prompt` supplies a yes/no question in both
+installation modes. Answering Yes requires the secret through a masked field;
+answering No leaves it unset.
 
 **`volumes`**. One entry for each path that has to survive an update.
 

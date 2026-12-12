@@ -452,14 +452,31 @@ let iconThemes: Record<string, string> | null = null
 let iconThemesRequest: Promise<void> | null = null
 const iconThemeListeners = new Set<() => void>()
 
+let iconThemesCatalog: string | undefined
+let iconThemesGeneration = 0
+
 function loadIconThemes() {
   if (iconThemes || iconThemesRequest) return
+  const generation = iconThemesGeneration
   iconThemesRequest = fetchApi<Record<string, string>>("/api/apps/icon-themes")
     .then(map => {
+      if (generation !== iconThemesGeneration) return
       iconThemes = map && typeof map === "object" && !Array.isArray(map) ? map : {}
     })
-    .catch(() => { iconThemes = {} })
+    .catch(() => { if (generation === iconThemesGeneration) iconThemes = {} })
     .finally(() => iconThemeListeners.forEach(listener => listener()))
+}
+
+// A catalog refresh can bring new black icons: the Catalog tab names the
+// catalog it shows, and the map is read again when that catalog changes.
+export function followIconThemes(catalog?: string) {
+  if (!catalog || catalog === iconThemesCatalog) return
+  iconThemesCatalog = catalog
+  if (!iconThemes && !iconThemesRequest) return
+  iconThemesGeneration += 1
+  iconThemes = null
+  iconThemesRequest = null
+  loadIconThemes()
 }
 
 function useIconThemes() {

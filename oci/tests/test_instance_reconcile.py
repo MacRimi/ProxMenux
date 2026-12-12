@@ -23,13 +23,20 @@ class MountTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reconcile._mount('mp2', 'local-lvm:vm-201-disk-3,mp=/media,size=8G,backup=1', 200)
 
-    def test_mount_rejects_missing_backup_and_unsupported_options(self):
+    def test_mount_rejects_an_invalid_backup_flag_and_unsupported_options(self):
         for value in (
-            'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=0',
+            'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=2',
             'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=1,acl=1',
         ):
-            with self.subTest(value=value), self.assertRaises(ValueError):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'Unsupported mount options'):
                 reconcile._mount('mp2', value, 200)
+
+    def test_a_volume_left_out_of_backups_keeps_that_choice(self):
+        for value in ('local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=0',
+                      'local-lvm:vm-200-disk-3,mp=/media,size=8G'):
+            with self.subTest(value=value):
+                mount = reconcile._mount('mp2', value, 200)
+                self.assertEqual((mount['type'], mount['backup']), ('managed-volume', False))
 
     def test_non_integral_disk_size_rejected(self):
         with self.assertRaises(ValueError):

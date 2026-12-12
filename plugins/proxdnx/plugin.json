@@ -21,6 +21,7 @@
     "install": ["app/install.sh"],
     "update": ["app/install.sh", "--update"],
     "uninstall": ["app/install.sh", "--uninstall"],
+    "version": "/api/public/version",
     "data": ["/root/.config/proxdnx", "/var/log/proxdnx"]
   }
 }
