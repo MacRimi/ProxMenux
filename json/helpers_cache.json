@@ -5041,7 +5041,7 @@
     "website": "https://www.comfy.org/",
     "documentation": "https://github.com/comfyanonymous/ComfyUI",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/comfyui.webp",
-    "updateable": true,
+    "updateable": false,
     "privileged": false,
     "has_arm": true,
     "is_dev": false,
