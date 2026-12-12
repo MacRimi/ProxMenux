@@ -849,12 +849,18 @@ class NativeAdapter:
         self.validate(self.plan)
         original = self.records[vmid]
         journal, child = self.member_journal(vmid, identity)
+        if self.keep_current and (not journal or child['phase'] != 'rolled-back'):
+            raise ValueError(translate('The current state can only be kept when every member was already recovered'))
         if journal:
             if child['phase'] == 'rolled-back':
                 if sha(member_tx.owned(vmid, original['installation_id'])) != child['restore_config_sha256']:
                     if not self.keep_current:
                         raise ValueError(translate('A member was modified after it was recovered'))
                     member_tx.log(f'keeping the current state of CT {vmid}, changed after its recovery')
+                if self.keep_current:
+                    # These volumes are already in use. Preparing them again would
+                    # reapply owners and modes from before the operator's repairs.
+                    return
                 member_tx.cleanup_restored_format_dirs(vmid, original['deployment'], original['installation_id'],
                                                        original.get('template'), child.get('backup'),
                                                        child.get('backup_compression', 'zstd'))
