@@ -1,5 +1,6 @@
 "use client"
 
+import { StorageUsage } from "./storage-usage"
 import type React from "react"
 
 import { useState, useMemo, useEffect, useRef, useId } from "react"
@@ -4258,6 +4259,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   value={(selectedVM.disk / selectedVM.maxdisk) * 100}
                                   className={`h-2 max-sm:bg-background sm:group-hover:bg-background/50 transition-colors ${getModalProgressColor((selectedVM.disk / selectedVM.maxdisk) * 100)}`}
                                 />
+                                {capabilities.admin && !isPbs && selectedVM.status === "running" && (
+                                  <div className="mt-2" onClick={event => event.stopPropagation()}>
+                                    <StorageUsage key={selectedVM.vmid}
+                                      kind={selectedVM.type === "lxc" ? "lxc" : "qemu"} vmid={selectedVM.vmid} />
+                                  </div>
+                                )}
                               </div>
 
                               {/* Disk I/O — cumulative counters from Proxmox

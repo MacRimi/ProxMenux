@@ -23,7 +23,7 @@
   },
   "topRow": {
     "heading": "Obere Reihe: Speicherübersicht",
-    "intro": "Vier Karten fassen beim Öffnen Gesamtkapazität, lokale Nutzung, entfernte Nutzung und physische Laufwerke zusammen. Sie geben schnelle Antworten; die Karten darunter enthalten die Details.",
+    "intro": "Vier Karten fassen beim Öffnen Gesamtkapazität, lokale Nutzung, entfernte Nutzung und physische Laufwerke zusammen. Sie geben schnelle Antworten; die Karten darunter enthalten die Details. Als Administrator können Sie den Host über „Speicher analysieren“ oberhalb der Karten prüfen. Bei laufenden LXC-Containern und VMs finden Sie die Schaltfläche in der Detailansicht unter der Anzeige zur Festplattenbelegung.",
     "imageAlt": "Registerkarte Speicher mit vier Karten: Gesamtspeicher, lokale Nutzung, entfernte Nutzung und physische Laufwerke",
     "imageCaption": "Obere Reihe: Gesamtkapazität und Laufwerksanzahl, lokal und entfernt belegte Bytes sowie physische Laufwerke nach Typ mit Zustandsübersicht.",
     "headerCard": "Karte",
@@ -224,6 +224,26 @@
         "section": "Dauerhafte Beobachtungen",
         "endpoint": "/api/storage/observations",
         "source": "SQLite-Tabelle, die Health Monitor in jedem Zyklus aktualisiert und nach Auflösung aktiver Fehler beibehält."
+      },
+      {
+        "section": "Speicher analysieren · Host",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "Die Analyse liest nur Daten und zeigt bis zu acht der größten Verzeichnisse direkt unter <code>/</code> an. Weitere Einhängepunkte bleiben ausgespart. Die Begrenzung auf 24 Sekunden und die maximale Ausgabegröße können zu unvollständigen Ergebnissen führen."
+      },
+      {
+        "section": "Speicher analysieren · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "Im Container läuft dieselbe Analyse. Falls Docker verfügbar ist, kann es außerdem schätzen, wie viel Speicher sich bei Images und im Build-Cache freigeben ließe. Es wird nichts gelöscht."
+      },
+      {
+        "section": "Speicher analysieren · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Standardmäßig zeigt der Bericht nur die zwischengespeicherten Gesamtwerte des QEMU-Gastagenten. Beim Öffnen werden in der VM keine Befehle ausgeführt."
+      },
+      {
+        "section": "Linux-VM untersuchen",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Die Analyse mit reinem Lesezugriff in der Linux-VM startet nur auf ausdrückliche Anforderung durch einen Administrator. Sie erfordert den QEMU-Gastagenten mit aktiviertem <code>guest-exec</code> und die GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> und <code>du</code>) unter <code>/usr/bin</code>."
       }
     ],
     "outro": "Überprüfung der Sammelkette auf dem Host:",
