@@ -33,6 +33,7 @@ import { markUpdateJobViewed, type LxcUpdateJob } from "../lib/lxc-update-jobs"
 import { OCI_CANCELLED_EXIT_CODE, shouldRefreshOciAfterCompletion } from "@/lib/script-completion"
 import { LxcAppPanel, ThemeAwareLogo, ociImageLabel } from "./lxc-app-panel"
 import { GuestBackupList } from "./guest-backup-list"
+import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
@@ -389,6 +390,7 @@ interface VMConfig {
 }
 
 interface VMDetails extends VMData {
+  snapshots?: GuestSnapshot[]
   config?: VMConfig
   node?: string
   vm_type?: string
@@ -4842,6 +4844,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   from the resources grid was dropped too;
                                   the plain `mt-6` gives enough visual air. */}
                               <div className="mt-6 space-y-6">
+                                  <GuestSnapshotList snapshots={vmDetails.snapshots ?? []} />
                                   {selectedVM?.type === "lxc" && vmDetails?.hardware_info && (
                                     <div>
                                       <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground mb-3 uppercase tracking-wide">

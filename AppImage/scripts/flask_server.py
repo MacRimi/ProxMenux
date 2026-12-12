@@ -479,7 +479,7 @@ _NUMERIC_CONF_KEYS = frozenset({
 })
 
 
-def _read_pve_conf_fast(path: str) -> dict:
+def _read_pve_conf_fast(path: str, *, snapshots=None) -> dict:
     """Parse a PVE guest config file into the same dict shape that
     `pvesh get /nodes/<node>/{qemu,lxc}/<vmid>/config` returns.
 
@@ -506,8 +506,13 @@ def _read_pve_conf_fast(path: str) -> dict:
     except (FileNotFoundError, PermissionError, OSError):
         return {}
 
-    for line in raw_bytes.decode('utf-8', errors='replace').splitlines():
-        if line.startswith('[') and line.endswith(']'):
+    text = raw_bytes.decode('utf-8', errors='replace')
+    if snapshots is not None:
+        import guest_snapshots
+        snapshots.extend(guest_snapshots.completed(text))
+
+    for line in text.splitlines():
+        if line.startswith('[') and line.rstrip().endswith(']'):
             in_snapshot = True
             continue
         if in_snapshot:
@@ -16022,13 +16027,15 @@ def get_vm_config(vmid):
             f'/etc/pve/qemu-server/{vmid}.conf' if vm_type == 'qemu'
             else f'/etc/pve/lxc/{vmid}.conf'
         )
-        config = _read_pve_conf_fast(conf_path)
+        snapshots = []
+        config = _read_pve_conf_fast(conf_path, snapshots=snapshots)
         if not config:
             return jsonify({'error': 'VM/LXC not found'}), 404
 
         response_data = {
             'vmid': vmid,
             'config': config,
+            'snapshots': snapshots,
             'node': node,
             'vm_type': vm_type,
         }

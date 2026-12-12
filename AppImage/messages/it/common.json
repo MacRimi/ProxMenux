@@ -1188,6 +1188,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Snapshot",
+      "unknown": "Data di creazione sconosciuta",
+      "future": "Data futura"
+    },
     "loadingTitle": "Caricamento VM e LXC...",
     "loadingDescription": "Recupero stato VM e container LXC",
     "loadingError": "Errore nel caricamento delle macchine virtuali: {error}",
@@ -2797,6 +2802,7 @@
         "mount_stale": "Montaggio remoto non raggiungibile",
         "mount_readonly": "Montaggio remoto in sola lettura",
         "lxc_disk_low": "rootfs LXC quasi pieno",
+        "guest_snapshot_old": "Snapshot oltre il limite di età",
         "vm_disk_low": "Filesystem VM quasi pieni",
         "lxc_mount_low": "Filesystem montato nel LXC quasi pieno",
         "pve_storage_full": "Storage PVE quasi pieno",
@@ -3183,6 +3189,11 @@
         "lxc_rootfs": {
           "title": "Spazio disco: rootfs LXC",
           "description": "Disco root di ciascun container, valutato rispetto alla dimensione rootfs indicata da PVE."
+        },
+        "guest_snapshots": {
+          "title": "Snapshot di VM e container LXC",
+          "description": "Ricevi un solo avviso per ogni snapshot che supera questo limite. Imposta 0 per disattivare gli avvisi.",
+          "days": "Età massima in giorni"
         },
         "vm_disk": {
           "title": "Spazio su disco - VM",
@@ -8225,6 +8236,11 @@
           "title": "{hostname}: rootfs CT {vmid} al {usage_percent}%",
           "body": "Il rootfs del CT {vmid} ({name}) è utilizzato al {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nUn rootfs LXC pieno impedisce il corretto avvio del container. Espandere il rootfs (pct resize {vmid} rootfs +1G) oppure liberare spazio nel container.",
           "label": "Rootfs LXC quasi pieno"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname}: snapshot datato su {guest}",
+          "body": "Lo snapshot {snapshot} di {guest} è stato creato il {created}. Ha superato il limite di {days} gg.",
+          "label": "Snapshot oltre il limite di età"
         },
         "vm_disk_low": {
           "title": "{hostname}: filesystem VM {vmid} al {usage_percent}%",

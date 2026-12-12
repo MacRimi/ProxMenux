@@ -1188,6 +1188,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Instantanés",
+      "unknown": "Date de création inconnue",
+      "future": "Date future"
+    },
     "loadingTitle": "Chargement des VM et des LXC…",
     "loadingDescription": "Récupération de l'état des VM et des conteneurs LXC",
     "loadingError": "Erreur lors du chargement des machines virtuelles : {error}",
@@ -2797,6 +2802,7 @@
         "mount_stale": "Montage distant obsolète (stale)",
         "mount_readonly": "Montage distant en lecture seule",
         "lxc_disk_low": "Rootfs LXC presque plein",
+        "guest_snapshot_old": "Instantané trop ancien",
         "vm_disk_low": "Systèmes de fichiers VM presque pleins",
         "lxc_mount_low": "Point de montage LXC presque plein",
         "pve_storage_full": "Stockage PVE presque plein",
@@ -3183,6 +3189,11 @@
         "lxc_rootfs": {
           "title": "Espace disque - rootfs LXC",
           "description": "Disque racine de chaque conteneur, évalué par rapport à la taille du rootfs indiquée par PVE."
+        },
+        "guest_snapshots": {
+          "title": "Instantanés des VM et des conteneurs LXC",
+          "description": "Recevoir une seule alerte par instantané dépassant cette limite. Saisissez 0 pour désactiver les alertes.",
+          "days": "Âge maximal en jours"
         },
         "vm_disk": {
           "title": "Espace disque - VM",
@@ -8225,6 +8236,11 @@
           "title": "{hostname} : rootfs du CT {vmid} à {usage_percent} %",
           "body": "Le rootfs du CT {vmid} ({name}) est à {usage_percent} % ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nUn rootfs LXC plein empêche le conteneur de démarrer proprement. Agrandissez le rootfs (pct resize {vmid} rootfs +1G) ou libérez de l'espace à l'intérieur du conteneur.",
           "label": "Rootfs LXC presque plein"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname} : instantané ancien sur {guest}",
+          "body": "L’instantané {snapshot} de {guest} a été créé le {created}. Il dépasse la limite de {days} j.",
+          "label": "Instantané trop ancien"
         },
         "vm_disk_low": {
           "title": "{hostname} : systèmes de fichiers de la VM {vmid} à {usage_percent} %",

@@ -1188,6 +1188,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Instantâneos",
+      "unknown": "Data de criação desconhecida",
+      "future": "Data futura"
+    },
     "loadingTitle": "Carregando VMs e LXCs...",
     "loadingDescription": "Buscando o status do contêiner VM e LXC",
     "loadingError": "Erro ao carregar máquinas virtuais: {error}",
@@ -2797,6 +2802,7 @@
         "mount_stale": "A montagem remota está obsoleta",
         "mount_readonly": "A montagem remota é somente leitura",
         "lxc_disk_low": "Rootfs LXC quase cheios",
+        "guest_snapshot_old": "Instantâneo acima da idade máxima",
         "vm_disk_low": "Sistemas de arquivos VM quase cheios",
         "lxc_mount_low": "Montagem LXC quase cheia",
         "pve_storage_full": "Armazenamento PVE quase cheio",
@@ -3183,6 +3189,11 @@
         "lxc_rootfs": {
           "title": "Espaço em disco - rootfs LXC",
           "description": "Disco raiz por contêiner, avaliado em relação ao tamanho do rootfs do PVE."
+        },
+        "guest_snapshots": {
+          "title": "Instantâneos de VM e LXC",
+          "description": "Receba um único aviso quando um instantâneo ultrapassar este limite. Defina 0 para desativar os avisos.",
+          "days": "Idade máxima em dias"
         },
         "vm_disk": {
           "title": "Espaço em disco - VMs",
@@ -8225,6 +8236,11 @@
           "title": "{hostname}: CT {vmid} rootfs em {usage_percent}%",
           "body": "CT {vmid} ({name}) rootfs está em {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nUm rootfs LXC completo impede que o contêiner seja inicializado corretamente. Expanda o rootfs (pct resize {vmid} rootfs +1G) ou libere espaço dentro do contêiner.",
           "label": "LXC rootfs quase cheio"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname}: instantâneo antigo em {guest}",
+          "body": "O instantâneo {snapshot} de {guest} foi criado em {created}. Ultrapassou o limite de {days} d.",
+          "label": "Instantâneo acima da idade máxima"
         },
         "vm_disk_low": {
           "title": "{hostname}: sistemas de arquivos VM {vmid} em {usage_percent}%",

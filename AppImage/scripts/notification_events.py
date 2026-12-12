@@ -3143,6 +3143,7 @@ class PollingCollector:
     _STORAGE_EVENT_PREFIXES = (
         ('lxc_disk_', 'lxc_disk_low'),
         ('vm_disk_', 'vm_disk_low'),
+        ('guest_snapshot_', 'guest_snapshot_old'),
         ('lxc_mount_', 'lxc_mount_low'),
         ('pve_storage_full_', 'pve_storage_full'),
         ('zfs_pool_full_', 'zfs_pool_full'),
@@ -3218,11 +3219,22 @@ class PollingCollector:
             if startup_grace.should_suppress_category(category):
                 continue
             
+            # Snapshot keys include the creation timestamp. Notify once per
+            # snapshot, even across a restart, without a daily reminder.
+            is_snapshot = error_key.startswith('guest_snapshot_')
+            if is_snapshot:
+                import guest_snapshots
+                days = guest_snapshots.age_limit()
+                stamp = error_key.rsplit('_', 1)[-1]
+                if (not days or not stamp.isdecimal() or now - int(stamp) <= days * 86400
+                        or error_key in self._last_notified):
+                    continue
+
             # On first poll, seed _last_notified for all existing errors so we
             # don't re-notify old persistent errors that were already sent before
             # a service restart.  Only genuinely NEW errors (appearing after the
             # first poll) will trigger immediate notifications.
-            if not self._first_poll_done:
+            if not self._first_poll_done and not is_snapshot:
                 if error_key not in self._last_notified:
                     self._last_notified[error_key] = now
                 continue
@@ -3366,6 +3378,13 @@ class PollingCollector:
             category = old_meta.get('category', '')
             reason = old_meta.get('reason', '')
             first_seen = old_meta.get('first_seen', '')
+
+            # Removing a snapshot, migrating the guest or disabling the rule
+            # should not cause a second "recovered" message.
+            if key.startswith('guest_snapshot_'):
+                self._last_notified.pop(key, None)
+                self._notified_severity.pop(key, None)
+                continue
 
             # A guest moving to another cluster node — or a legacy foreign
             # record created by the old cluster-wide capacity scan — has not

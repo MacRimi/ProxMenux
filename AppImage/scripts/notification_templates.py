@@ -1648,6 +1648,14 @@ TEMPLATES = {
         'default_enabled': True,
     },
 
+    'guest_snapshot_old': {
+        'title': '{hostname}: old snapshot on {guest}',
+        'body': 'Snapshot {snapshot} on {guest} was created on {created}. The age limit is {days} d.',
+        'label': 'Guest snapshot older than the limit',
+        'group': 'storage',
+        'default_enabled': True,
+    },
+
     # Aggregate filesystem usage reported by the QEMU guest agent for a
     # running VM. Fires when the guest is filling up regardless of
     # whether the storage is a virtual disk or a PCI-passthrough drive
@@ -2545,6 +2553,7 @@ EVENT_EMOJI = {
     'mount_stale':          '\U0001F517',         # link (broken connection feel)
     'mount_readonly':       '\U0001F512',         # lock
     'lxc_disk_low':         '\U0001F4BE',         # floppy disk (near-full)
+    'guest_snapshot_old':   '🕒',
     'vm_disk_low':          '\U0001F4BE',         # floppy disk — same shape as LXC counterpart
     'lxc_mount_low':        '\U0001F4C2',         # 📂 folder near-full
     'pve_storage_full':     '\U0001F4E6',         # 📦 package (running out)

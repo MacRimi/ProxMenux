@@ -21,6 +21,7 @@ import {
   Waves,
   Monitor,
   Timer,
+  History,
 } from "lucide-react"
 import { getApiUrl, getAuthToken } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
@@ -88,6 +89,7 @@ interface ThresholdsTree {
   memory: { warning: ThresholdLeaf; critical: ThresholdLeaf; swap_high: ThresholdLeaf; available_min: ThresholdLeaf }
   host_storage: { warning: ThresholdLeaf; critical: ThresholdLeaf }
   lxc_rootfs: { warning: ThresholdLeaf; critical: ThresholdLeaf }
+  guest_snapshots?: { days: ThresholdLeaf }
   vm_disk: { warning: ThresholdLeaf; critical: ThresholdLeaf }
   cpu_temperature: { warning: ThresholdLeaf; critical: ThresholdLeaf }
   disk_temperature: {
@@ -210,6 +212,13 @@ const SECTIONS: SectionDef[] = [
       { path: ["lxc_rootfs", "warning"], label: "Warning" },
       { path: ["lxc_rootfs", "critical"], label: "Critical" },
     ],
+  },
+  {
+    id: "guest_snapshots",
+    title: "VM and LXC snapshots",
+    icon: History,
+    description: "Notify once when a snapshot is older than this limit. Set it to 0 to turn off alerts.",
+    fields: [{ path: ["guest_snapshots", "days"], label: "Age limit in days" }],
   },
   {
     id: "vm_disk",
@@ -382,7 +391,7 @@ function RangeValueLabels({
 // ─── Component ───────────────────────────────────────────────────────────────
 
 // Guests and PVE storages do not exist on a Proxmox Backup Server.
-const PVE_ONLY_SECTIONS = new Set(["lxc_rootfs", "vm_disk", "lxc_mount", "pve_storage"])
+const PVE_ONLY_SECTIONS = new Set(["lxc_rootfs", "vm_disk", "guest_snapshots", "lxc_mount", "pve_storage"])
 
 export function HealthThresholds() {
   const { capabilities } = useAccess()

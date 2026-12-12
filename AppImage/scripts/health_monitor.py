@@ -1019,8 +1019,11 @@ class HealthMonitor:
                 return False
 
             for sub_key in ('pve_storage_capacity', 'zfs_pool_capacity',
-                            'lxc_disk', 'lxc_mounts', 'remote_mounts'):
-                sub = details.get(sub_key)
+                            'lxc_disk', 'lxc_mounts', 'remote_mounts', 'guest_snapshots'):
+                # Snapshot age belongs to Storage only. Adding another
+                # top-level category would double-count the same warning.
+                sub = (self._check_guest_snapshots(active_errors) if sub_key == 'guest_snapshots'
+                       else details.get(sub_key))
                 if not isinstance(sub, dict):
                     continue
                 sub_status = sub.get('status', 'OK')
@@ -6386,6 +6389,27 @@ class HealthMonitor:
             'reason': f'{len(checks)} running CT(s) within safe rootfs usage',
             'checks': checks,
         }
+
+    def _check_guest_snapshots(self, active_errors):
+        """Check local snapshot ages every 15 minutes or after a threshold edit."""
+        if getattr(self, "platform_type", "pve") == "pbs":
+            return None
+        import guest_snapshots
+        key = 'guest_snapshots'
+        days = guest_snapshots.age_limit()
+        now = time.time()
+        if (self.cached_results.get('snapshot_days') == days
+                and 0 <= now - self.last_check_times.get(key, 0) < 900):
+            result = self.cached_results.get(key)
+        else:
+            result = guest_snapshots.check_age(days, now, active_errors, health_persistence)
+            self.cached_results[key] = result
+            self.cached_results['snapshot_days'] = days
+            self.last_check_times[key] = now
+        # The aggregation step annotates dismissed checks in-place.
+        if result:
+            return dict(result, checks={name: row.copy() for name, row in result['checks'].items()})
+        return None
 
     def _check_vm_disk_usage(self) -> Optional[Dict[str, Any]]:
         """QEMU VM filesystem usage via the guest agent.
