@@ -108,6 +108,27 @@ class SmartStatusTests(unittest.TestCase):
         self.assertEqual(result["last_test"]["status"], "failed")
         self.assertEqual(len(result["smart_data"]["self_test_history"]), 1)
 
+    def test_abort_reset_or_reserved_result_cannot_replace_the_last_completed_test(self):
+        for value in (1, 2, *range(8, 15)):
+            with self.subTest(value=value):
+                result = self.sas(scsi_self_test_0={"result": {"value": value}}, scsi_self_test_1=DONE)
+                self.assertEqual(result["status"], "idle")
+                self.assertEqual(result["last_test"]["status"], "passed")
+                self.assertEqual(len(result["smart_data"]["self_test_history"]), 1)
+
+    def test_only_aborted_tests_have_no_verdict(self):
+        result = self.sas(scsi_self_test_log={"table": [{"result": {"value": 1}},
+                                                       {"result": {"value": 2}}]})
+        self.assertNotIn("last_test", result)
+        self.assertEqual(result["smart_data"]["self_test_history"], [])
+
+    def test_scsi_errors_and_failed_segments_still_fail(self):
+        for value in range(3, 8):
+            with self.subTest(value=value):
+                result = self.sas(scsi_self_test_0={"result": {"value": value}}, scsi_self_test_1=DONE)
+                self.assertEqual(result["last_test"]["status"], "failed")
+                self.assertEqual(len(result["smart_data"]["self_test_history"]), 2)
+
     def test_incomplete_entries_and_invalid_percentages_are_not_invented(self):
         result = self.sas(scsi_self_test_status={"in_progress": True, "completion_percent": 255},
                           scsi_self_test_0={"code": {"value": 2}}, scsi_self_test_1=None)

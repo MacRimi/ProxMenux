@@ -10952,18 +10952,21 @@ def _scsi_self_tests(data):
             kind = 'short'
         elif code.get('value') in (2, 6) or 'long' in label.lower() or 'extended' in label.lower():
             kind = 'long'
-        if row.get('self_test_in_progress') or outcome.get('value') == 15:
+        result_code = outcome.get('value')
+        if row.get('self_test_in_progress') or result_code == 15:
             if index == 0:
                 active['status'] = 'running'
                 if kind != 'other':
                     active['test_type'] = kind
             continue
-        if outcome.get('value') is None:
+        # smartctl reports SCSI failures as codes 3–7. Aborted tests
+        # (1–2) and reserved codes have no pass/fail verdict.
+        if type(result_code) is not int or result_code not in (0, 3, 4, 5, 6, 7):
             continue
         history.append({
             'type': kind,
             'type_str': label,
-            'status': 'passed' if outcome['value'] == 0 else 'failed',
+            'status': 'passed' if result_code == 0 else 'failed',
             'status_str': outcome.get('string', ''),
             'lifetime_hours': (row.get('power_on_time') or {}).get('hours'),
         })
