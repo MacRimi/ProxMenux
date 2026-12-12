@@ -127,6 +127,16 @@ class RestoredMember(unittest.TestCase):
                     adapter.restore(311, {"archive": "b"}, "op")
         native.member_tx.cleanup_restored_format_dirs.assert_not_called()
 
+    def test_keep_current_does_not_start_a_previously_stopped_service(self):
+        adapter, _ = self.adapter()
+        adapter.keep_current = True
+        adapter.state.return_value.update(phase="recovering", replacement_intent=True)
+        with (patch.object(adapter, "start") as start, patch.object(adapter, "stop"),
+              patch.object(adapter, "healthcheck") as check):
+            adapter.restore_running_state({"310": False, "311": True}, [311, 310])
+        start.assert_called_once_with(311)
+        check.assert_called_once_with(311)
+
     def test_an_ordinary_retry_still_finishes_the_restored_volume_preparation(self):
         adapter, native = self.adapter()
         adapter.restore(310, {"archive": "b"}, "op")
@@ -221,6 +231,19 @@ class InterruptedStackRecovery(unittest.TestCase):
             owner.reset_mock()
             with self.assertRaisesRegex(ValueError, "Changed in Proxmox"):
                 native.run(310, recover=True)
+            # Neither declining the second confirmation nor an unattended
+            # attempt may start a service the operator has left stopped.
+            with patch.object(sys, "path", [str(ROOT / "src"), *sys.path]):
+                from proxmenux_oci import management
+                ui = MagicMock()
+                ui.review.side_effect = [True, False]
+                with patch.object(management, "_run_lifecycle") as lifecycle:
+                    for client in (ui, management.UnattendedUI()):
+                        self.assertIs(management._manage_stack(ROOT, client, {"vmid": 310}), management.CANCELLED)
+                    lifecycle.assert_not_called()
+                self.assertFalse(ui.review.call_args.kwargs["default"])
+            self.assertEqual(actions, [])
+            self.assertEqual(running, {311})
             result = native.run(310, recover=True, keep_current=True)
             self.assertEqual(result["phase"], "rolled-back")
             self.assertEqual(marker.read_bytes(), b"new data")
