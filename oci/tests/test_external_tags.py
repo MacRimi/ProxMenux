@@ -167,6 +167,7 @@ class TagReplayTests(unittest.TestCase):
               patch.object(transaction, 'image_from_archive', return_value=image),
               patch.object(transaction.work_backup, 'locate', side_effect=lambda directory, *_: directory),
               patch.object(transaction, 'check_restore_room'),
+              patch.object(transaction, 'check_host_network'),
               patch.object(transaction, 'open_log'),
               patch.object(transaction, 'checkpoint', side_effect=checkpoint),
               redirect_stdout(io.StringIO()), self.assertRaises(Prepared)):

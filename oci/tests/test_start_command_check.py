@@ -116,7 +116,10 @@ class StartCommandCheck(unittest.TestCase):
             transaction.refuse_missing_start_file(4021, self.archive, candidate(), SSHD)
         message = str(refused.exception)
         self.assertIn(SSHD, message)
-        self.assertIn('pct set 4021 --entrypoint "bash start.sh"', message)
+        # Deleting the command is what lets the container follow the image;
+        # setting the image's command by hand would fix it again.
+        self.assertIn('pct set 4021 --delete entrypoint', message)
+        self.assertNotIn('--entrypoint', message)
 
     def test_a_file_in_a_kept_volume_or_no_custom_command_passes(self):
         transaction.refuse_missing_start_file(4021, self.archive, candidate(["/usr/local/bin"]), SSHD)

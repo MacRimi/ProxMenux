@@ -69,8 +69,8 @@ def verify(expected):
         nvidia.verify(expected[nvidia.KEY])
 
 
-def check(config, deployment):
-    config = runtime_settings.filter_config(config, deployment)
+def check(config, deployment, *ids_configs):
+    config = runtime_settings.filter_config(config, deployment, *ids_configs)
     expected = planned(deployment)
     value = expected.get(nvidia.KEY)
     if value:
@@ -122,7 +122,8 @@ def validate_runtime(vmid, deployment):
 def check_recovery_entries(config, state):
     runtime_settings.check_recovery(config, state)
     for key in ('record', 'candidate_contract'):
-        config = runtime_settings.filter_config(config, state.get(key, {}).get('deployment', {}))
+        config = runtime_settings.filter_config(config, state.get(key, {}).get('deployment', {}),
+                                                *runtime_settings.recovery_ids(state))
     entries = nvidia.mount_lines(config)
     if not entries:
         return

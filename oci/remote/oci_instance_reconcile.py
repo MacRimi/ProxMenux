@@ -235,10 +235,12 @@ def adopt_settings(record, config, deployment, owned=()):
     filtered += b''.join(b'\n' + line for line in record['observed']['config'].encode().splitlines()
                          if any(line.startswith(key.encode() + b': ') for key in skipped))
     filtered += b'\n'
+    # Before the address the container had is replaced by the adopted one.
+    instances.record_address_templates(deployment, record.get('template'), record)
     for key, value in transaction.external_changes(record, filtered).items():
         section, name = transaction.ADOPTABLE[key]
         target = deployment.setdefault(section, {}) if section else deployment
-        target[name] = value
+        transaction.take_adopted(target, name, value)
     return details
 
 
@@ -284,6 +286,7 @@ def propose(record, config, member=False):
     unsupported = [key for key in changed if key not in new_keys and key not in storage and key not in detached
                    and key != 'net0'
                    and key not in transaction.ADOPTABLE and key not in transaction.KEPT_AS_IS]
+    transaction.refuse_container_idmap(unsupported)
     if unsupported:
         raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unsupported)}")
     if not member and not (new_keys or storage or detached or unused or custom_changed or environment is not None

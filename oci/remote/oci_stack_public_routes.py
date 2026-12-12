@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 import uuid
 
@@ -233,7 +234,11 @@ def _config(vmid):
 
 
 def live_contract(spec):
-    """Validate actual PVE ownership and both ends of every generated route."""
+    """Validate actual PVE ownership and the private end of every generated
+    route. The public end follows the frontend's net1 as it is in Proxmox:
+    a changed fixed address is routed, and a frontend without one has no
+    route, so a change there never stops the member from starting.
+    Returns the MAC address of the owner and the routes to install."""
     vmid = spec['vmid']
     identity, networks, text = _config(vmid)
     check(text, {'stack_public_routes': spec}, vmid, identity)
@@ -243,22 +248,32 @@ def live_contract(spec):
     primary_identity, primary_networks, _ = _config(spec['primary_vmid'])
     if primary_identity != spec['stack_id'] or primary_networks.get('net0', {}).get('bridge') != spec['private_bridge']:
         raise RouteError('Public route stack ownership differs')
+    network = ipaddress.IPv4Interface(spec['private_address']).network
+    routes, destinations = [], set()
     for route in spec['routes']:
         target_identity, target_networks, _ = _config(route['target_vmid'])
         private, frontend = target_networks.get('net0', {}), target_networks.get('net1', {})
         try:
             private_ip = ipaddress.IPv4Interface(private.get('ip'))
-            public_ip = ipaddress.IPv4Interface(frontend.get('ip'))
         except (ValueError, TypeError) as error:
-            raise RouteError('Public route target is not a static frontend') from error
+            raise RouteError('Public route target ownership or addresses differ') from error
         if (target_identity != route['target_installation_id'] or private.get('bridge') != spec['private_bridge']
-                or private_ip.network != ipaddress.IPv4Interface(spec['private_address']).network
-                or str(private_ip.ip) != route['via'] or str(public_ip.ip) != route['destination']):
+                or private_ip.network != network or str(private_ip.ip) != route['via']):
             raise RouteError('Public route target ownership or addresses differ')
+        try:
+            destination = _address(str(ipaddress.IPv4Interface(frontend.get('ip')).ip))
+        except (ValueError, TypeError):
+            destination = None
+        if destination is None or destination in network or destination in destinations:
+            print(f"Public route skipped: CT {route['target_vmid']} has no usable fixed address on net1",
+                  file=sys.stderr)
+            continue
+        destinations.add(destination)
+        routes.append(dict(route, destination=str(destination)))
     mac = source.get('hwaddr', '').lower()
     if not re.fullmatch(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}', mac):
         raise RouteError('Public route private hardware address is unknown')
-    return mac
+    return mac, routes
 
 
 def namespace_fd(path):
@@ -283,7 +298,7 @@ def _namespace_command(fd, *args):
     return process.stdout
 
 
-def apply(spec, fd, mac):
+def apply(spec, fd, mac, routes=None):
     source = ipaddress.IPv4Interface(spec['private_address'])
     interfaces = json.loads(_namespace_command(fd, '-j', 'address', 'show', 'dev', 'eth0'))
     if (len(interfaces) != 1 or interfaces[0].get('address', '').lower() != mac
@@ -291,7 +306,7 @@ def apply(spec, fd, mac):
                        and item.get('prefixlen') == source.network.prefixlen
                        for item in interfaces[0].get('addr_info', []))):
         raise RouteError('Network namespace does not belong to the public route owner')
-    for route in spec['routes']:
+    for route in spec['routes'] if routes is None else routes:
         _namespace_command(fd, '-4', 'route', 'replace', route['destination'] + '/32',
                            'via', route['via'], 'dev', 'eth0', 'src', str(source.ip))
 
@@ -305,13 +320,13 @@ def start():
     vmid = _vmid(int(name))
     spec = json.loads(_read(contract_path(vmid)))
     validate({'stack_public_routes': spec}, vmid)
-    mac = live_contract(spec)
+    mac, routes = live_contract(spec)
     pid = os.environ.get('LXC_PID', '')
     if not re.fullmatch(r'[1-9][0-9]*', pid):
         raise RouteError('LXC did not provide its init process identity')
     fd = namespace_fd(f'/proc/{pid}/ns/net')
     try:
-        apply(spec, fd, mac)
+        apply(spec, fd, mac, routes)
     finally:
         os.close(fd)
 

@@ -1,6 +1,7 @@
 """A volume prepared for the application belongs to the user the application
-writes with: the user of the image unless the oci-compose, its PUID/PGID-style
-variables or volume_owner name another one. It is never root by default."""
+writes with: the user of the image unless the oci-compose, volume_owner, a user
+set in Proxmox or PUID/PGID-style variables name another one, the last of them
+winning. It is never root by default."""
 
 import json
 from pathlib import Path
@@ -40,12 +41,31 @@ class ApplicationVolumeOwnerTests(unittest.TestCase):
         environment = {"environment": [{"name": "PUID", "value": "1500"}, {"name": "PGID", "value": "1501"}]}
         self.assertEqual(application_ids(environment, {}, config), (1500, 1501))
         template = {"proxmox": {"installer_profile": {"volume_owner": {"uid": 2000, "gid": 2001}}}}
-        self.assertEqual(application_ids(environment, template, config), (2000, 2001))
+        self.assertEqual(application_ids({}, template, config), (2000, 2001))
+
+    def test_what_the_user_set_wins_over_the_volume_owner_of_the_recipe(self):
+        config = "lxc.init.uid: 1000\nlxc.init.gid: 1000\n"
+        template = {"proxmox": {"installer_profile": {"volume_owner": {"uid": 2000, "gid": 2001}}}}
+        environment = {"environment": [{"name": "PUID", "value": "1500"}, {"name": "PGID", "value": "1501"}]}
+        self.assertEqual(application_ids(environment, template, config), (1500, 1501))
+        overridden = {"custom_lxc": ["lxc.init.uid: 3000", "lxc.init.gid: 3001"]}
+        self.assertEqual(application_ids(overridden, template, config), (3000, 3001))
+        # A variable set for the application still has the last word.
+        self.assertEqual(application_ids(dict(overridden, **environment), template, config), (1500, 1501))
+
+    def test_a_user_set_in_proxmox_outside_the_container_ids_is_refused(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            application_ids({"custom_lxc": ["lxc.init.uid: 70000"]}, {}, "arch: amd64\n")
 
     def test_the_installer_takes_the_owner_from_the_same_resolution(self):
         text = INSTALLER.read_text(encoding="utf-8")
         self.assertIn('oci_mount_idmap.py" application-ids', text)
         self.assertNotIn('| last // "0"', text)
+        # The user set in Proxmox replaces the recipe's before the tmpfs owners
+        # and HOME are worked out from it.
+        flow = text[text.index("apply_installer_profile\napply_lxc_overrides\n"):]
+        self.assertLess(flow.index("apply_lxc_overrides\n"), flow.index("--render-tmpfs"))
+        self.assertLess(flow.index("apply_lxc_overrides\n"), flow.index("ensure_runtime_home\n"))
 
 
 if __name__ == "__main__":

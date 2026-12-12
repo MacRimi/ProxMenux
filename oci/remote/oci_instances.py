@@ -173,6 +173,59 @@ def prepare(root, vmid, template, deployment):
     return value
 
 
+def fixed_address(ipv4):
+    """The address of a fixed IPv4 setting, None for dhcp, manual or host."""
+    ipv4 = str(ipv4 or '')
+    return ipv4.split('/', 1)[0] if re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}(?:/[0-9]+)?', ipv4) else None
+
+
+def record_address_templates(deployment, template, record):
+    """An installation made before the pattern of a variable built from the
+    address of the container was recorded: a variable whose value is still
+    that pattern filled with the fixed address the container had gets it,
+    so it can follow a new address. Values are not changed."""
+    observed = (record.get('observed') or {}).get('config') or ''
+    net0 = re.search(r'^net0: (.*)$', observed, re.MULTILINE)
+    fields = dict(part.split('=', 1) for part in (net0.group(1) if net0 else '').split(',') if '=' in part)
+    previous = [address for address in dict.fromkeys((
+        fixed_address(fields.get('ip')), fixed_address((record.get('deployment', {}).get('network') or {}).get('ipv4'))))
+        if address]
+    patterns = {item.get('name'): item['container_address']
+                for item in ((template or {}).get('container_contract') or {}).get('environment') or []
+                if isinstance(item.get('container_address'), str) and ADDRESS_MARK in item['container_address']}
+    for item in deployment.get('environment', []):
+        pattern = patterns.get(item.get('name'))
+        if pattern is None or 'address_template' in item:
+            continue
+        address = next((address for address in previous if item.get('value') == pattern.replace(ADDRESS_MARK, address)),
+                       None)
+        if address:
+            item.update(address_template=pattern, address=address)
+
+
+def follow_address(deployment, template=None, record=None):
+    """Variables built from the address of the container take its new fixed
+    address. A variable changed by hand since it was built is left as the
+    user wrote it. Returns the names of the variables changed."""
+    if record is not None:
+        record_address_templates(deployment, template, record)
+    address = fixed_address((deployment.get('network') or {}).get('ipv4'))
+    if address is None:
+        return []
+    followed = []
+    for item in deployment.get('environment', []):
+        template, built = item.get('address_template'), item.get('address')
+        if not isinstance(template, str) or ADDRESS_MARK not in template or not isinstance(built, str) or built == address:
+            continue
+        if item.get('value') == template.replace(ADDRESS_MARK, address):
+            # Set to the new address already: it goes on following.
+            item['address'] = address
+        elif item.get('value') == template.replace(ADDRESS_MARK, built):
+            item.update(value=template.replace(ADDRESS_MARK, address), address=address)
+            followed.append(item['name'])
+    return followed
+
+
 def observe(vmid, installation_id, archive, digest, image=None):
     """Collect evidence before changing the current desired-state contract.
     An installation observed again passes its saved image metadata, since the
@@ -200,9 +253,13 @@ def finish(root, vmid, archive, digest, address=None):
     value = read(root, vmid)
     if address:
         # The address the installation gave the application is recorded as the
-        # value it is, the way one typed by the user would be.
+        # value it is, the way one typed by the user would be, with what it
+        # was built from, so it can follow a new address of the container.
         for item in value['deployment'].get('environment', []):
-            item['value'] = item['value'].replace(ADDRESS_MARK, address)
+            if ADDRESS_MARK in item['value']:
+                item.setdefault('address_template', item['value'])
+                item['address'] = address
+                item['value'] = item['value'].replace(ADDRESS_MARK, address)
     observed = observe(vmid, value['installation_id'], archive, digest)
     value.update(status='assembling' if value['deployment'].get('stack_managed') else 'installed',
                  completed_at=now(), observed=observed)

@@ -278,6 +278,7 @@ class NativeAdapter:
             # Reuse this read-only preflight snapshot, never destructive checks.
             config = checked_configs.get(vmid) or instances.command('pct', 'config', str(vmid))
             member_tx.preflight(record, record, config, coordinated=True)
+            member_tx.check_host_network(record['template'], record['deployment'])
             member_tx.freeze_host_sources(record, record, self.acknowledge)
             check = self.services[vmid].get('healthcheck', {})
             if check.get('type') not in ('exec', 'http', 'running', 'tcp', 'completed'):
@@ -360,6 +361,7 @@ class NativeAdapter:
             if archive is None:
                 return {'archive': None, 'digest': digest, 'unchanged': True}
         image = image_from_archive(str(archive))
+        member_tx.refuse_missing_member_start_file(record, archive)
         old = record['observed']['image']
         validate_database_transition(old, image)
         if image['architecture'] != old['architecture'] or image['os'] != 'linux':
@@ -703,8 +705,9 @@ class NativeAdapter:
                 config = member_tx.owned(vmid, original['installation_id'])
                 if not instances.same_config_except_notes(original, config, ignore_tags=True):
                     raise ValueError(translate('A member configuration changed after the stack was checked'))
-                member_tx.check_runtime_mounts(config, original['deployment'])
-                member_tx.gpu_devices.check(config, original['deployment'])
+                rendered_ids = member_tx.runtime_settings.rendered_ids(config)
+                member_tx.check_runtime_mounts(config, original['deployment'], *rendered_ids)
+                member_tx.gpu_devices.check(config, original['deployment'], *rendered_ids)
                 continue
             current = instances.read(self.root, vmid)
             journal = Path(current['pending_transaction'])
@@ -769,8 +772,9 @@ class NativeAdapter:
                 config = member_tx.owned(vmid, original['installation_id'])
                 if not instances.same_config_except_notes(original, config, ignore_tags=True):
                     raise ValueError(translate('A member configuration changed after the stack was checked'))
-                member_tx.check_runtime_mounts(config, original['deployment'])
-                member_tx.gpu_devices.check(config, original['deployment'])
+                rendered_ids = member_tx.runtime_settings.rendered_ids(config)
+                member_tx.check_runtime_mounts(config, original['deployment'], *rendered_ids)
+                member_tx.gpu_devices.check(config, original['deployment'], *rendered_ids)
                 continue
             current = instances.read(self.root, vmid)
             journal = Path(current['pending_transaction'])
