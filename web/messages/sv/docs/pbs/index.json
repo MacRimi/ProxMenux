@@ -26,7 +26,7 @@
           }
         },
         {
-          "p": "Med alla andra kombinationer öppnas PBS-menyn ändå, men paketuppdateringen och kontrollen av paketförråd stoppar med <strong>Denna åtgärd stöder PBS 3 på Debian 12 och PBS 4 på Debian 13.</strong> Installationsprogrammet för systemverktyg öppnas fortfarande, men dess installationer stoppar med samma meddelande."
+          "p": "Med alla andra kombinationer öppnas PBS-menyn ändå, men paketuppdateringen, kontrollen av paketförråd och säkerhetskopieringen av PBS-konfigurationen avbryts med <strong>Denna åtgärd stöder PBS 3 på Debian 12 och PBS 4 på Debian 13.</strong> Installationsprogrammet för systemverktyg öppnas fortfarande, men dess installationer stoppar med samma meddelande."
         }
       ]
     },
@@ -61,6 +61,7 @@
               ["4", "<strong>Senaste PBS-uppgifter</strong>", "Visar utdata från <code>proxmox-backup-manager task list --all true --limit 20</code>."],
               ["5", "<strong>Installationsprogram för systemverktyg</strong>", "Samma installationsprogram som på Proxmox VE, beskrivet i <utilsLink>Installera systemverktyg</utilsLink>. På PBS installerar det från de paketförråd som redan är konfigurerade och ändrar dem aldrig."],
               ["6", "<strong>Uppdatera PBS med de konfigurerade paketförråden</strong>", "Uppdaterar serverns paket. Se Uppdatera servern nedan."],
+              ["7", "<strong>Säkerhetskopiera PBS-konfigurationen</strong>", "Sparar och verifierar en kopia av <code>/etc/proxmox-backup</code> i <code>/root</code> som krypterats med <code>age</code>. Spara filen utanför servern och förvara lösenfrasen separat. Innehållet i datalagren ingår inte. Sökvägen till arkivet visas tills du trycker på Enter."],
               ["s", "<strong>Inställningar</strong>", "ProxMenux inställningsmeny. Se Inställningar nedan."],
               ["0", "<strong>Utgång</strong>", "Stänger ProxMenux."]
             ]

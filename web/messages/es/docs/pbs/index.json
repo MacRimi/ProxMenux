@@ -26,7 +26,7 @@
           }
         },
         {
-          "p": "Con cualquier otra combinación el menú de PBS se abre igual, pero la actualización de paquetes y la comprobación de repositorios se detienen con <strong>Esta operación admite PBS 3 en Debian 12 y PBS 4 en Debian 13.</strong> El instalador de utilidades del sistema se sigue abriendo, pero sus instalaciones se detienen con el mismo mensaje."
+          "p": "Con cualquier otra combinación el menú de PBS se abre igual, pero la actualización de paquetes, la comprobación de repositorios y la copia de seguridad de la configuración de PBS se detienen con <strong>Esta operación admite PBS 3 en Debian 12 y PBS 4 en Debian 13.</strong> El instalador de utilidades del sistema se sigue abriendo, pero sus instalaciones se detienen con el mismo mensaje."
         }
       ]
     },
@@ -61,6 +61,7 @@
               ["4", "<strong>Tareas recientes de PBS</strong>", "Muestra la salida de <code>proxmox-backup-manager task list --all true --limit 20</code>."],
               ["5", "<strong>Instalador de utilidades del sistema</strong>", "El mismo instalador que en Proxmox VE, descrito en <utilsLink>Instalador de utilidades del sistema</utilsLink>. En PBS instala desde los repositorios ya configurados y nunca los cambia."],
               ["6", "<strong>Actualizar PBS con los repositorios configurados</strong>", "Actualiza los paquetes del servidor. Consulta Actualizar el servidor más abajo."],
+              ["7", "<strong>Guardar una copia de la configuración de PBS</strong>", "Cifra y verifica una copia de <code>/etc/proxmox-backup</code> en <code>/root</code> mediante <code>age</code>. Guarda el archivo fuera del servidor y la frase de contraseña por separado. Se excluye el contenido de los almacenes de datos. La ruta del archivo queda en pantalla hasta que pulses Intro."],
               ["s", "<strong>Ajustes</strong>", "El menú de ajustes de ProxMenux. Consulta Ajustes más abajo."],
               ["0", "<strong>Volver</strong>", "Cierra ProxMenux."]
             ]
