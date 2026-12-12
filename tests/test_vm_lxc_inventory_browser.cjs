@@ -21,6 +21,8 @@ const browserClosed = new Promise(resolve => browser.once("close", resolve))
 const pending = new Map()
 const rejectedWrites = []
 const errors = []
+const failedInterceptions = []
+const canceledRequests = new Set()
 const lxcRequests = []
 const firewallRequests = []
 const firewallWrites = []
@@ -425,7 +427,13 @@ browser.stdio[4].on("data", data => {
       if (message.error) reply?.reject(Error(message.error.message))
       else reply?.resolve(message.result)
     } else if (message.method === "Fetch.requestPaused") {
-      respond(message.params).catch(error => errors.push(error.message))
+      const { networkId, request } = message.params
+      respond(message.params).catch(error => {
+        failedInterceptions.push({ networkId, method: request.method, url: request.url, error: error.message })
+      })
+    } else if (message.method === "Network.loadingFailed") {
+      const { canceled, requestId } = message.params
+      if (canceled) canceledRequests.add(requestId)
     } else if (message.method === "Runtime.exceptionThrown") {
       errors.push(message.params.exceptionDetails.text)
     } else if (message.method === "Page.javascriptDialogOpening") {
@@ -1520,6 +1528,7 @@ async function run() {
   sessionId = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId
   await send("Runtime.enable")
   await send("Page.enable")
+  await send("Network.enable")
   await send("Fetch.enable", { patterns: [{ urlPattern: "*" }] })
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `
@@ -1886,6 +1895,11 @@ async function run() {
   console.log("Optional metrics, legacy settings, tag colors, transfer scales, sorting and persisted column settings passed")
   assert.deepEqual(rejectedWrites, [])
   assert.deepEqual(errors, [])
+  // Chromium can discard an interception when the page cancels a request,
+  // for example during reload. Still fail on all writes and unrelated errors.
+  const unexpectedInterceptions = failedInterceptions.filter(({ networkId, method, error }) =>
+    !(method === "GET" && canceledRequests.has(networkId) && error === "Invalid InterceptionId."))
+  assert.deepEqual(unexpectedInterceptions.map(({ method, url, error }) => `${method} ${url}: ${error}`), [])
   console.log("VM/LXC filters, saved selection, scoped expansion, rows and cards opening the details, tablet toolbar and mobile cards passed")
 }
 
