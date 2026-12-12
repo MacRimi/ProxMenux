@@ -32,23 +32,39 @@ contents of external paths referenced by the configuration.
 
 ## Test recovery in isolation
 
-Use your own trusted archive on an isolated machine with a private, encrypted
-staging area. The following Bash commands prompt for the passphrase twice.
-They first check the complete archive, then extract it into a new directory.
-Replace the example path with the file you copied.
+Run the following in Bash as root on an isolated Debian machine. Use only a
+trusted archive you created. First mount the encrypted storage and prepare a
+private directory on it owned by root with mode `0700`. Verify the mount
+yourself. The commands can check permissions but cannot detect encryption.
+
+Enter both absolute paths when prompted. The first passphrase prompt checks
+the whole archive. The second extracts it into a new private directory on
+the selected storage, preserving numeric owners, groups and file modes.
 
 ```bash
-set -o pipefail
-umask 077
-archive=/path/to/pbs-config-example.tar.gz.age
-age -d "$archive" | tar -tzf - >/dev/null || exit 1
-stage=$(mktemp -d) || exit 1
-printf 'Private staging directory: %s\n' "$stage"
-age -d "$archive" | tar --numeric-owner -xzf - -C "$stage" || exit 1
+(
+    set -o pipefail
+    umask 077
+    fail() { printf '%s\n' "$1" >&2; exit 1; }
+    [[ $EUID -eq 0 ]] || fail 'Run as root on the isolated machine.'
+    read -r -p 'Absolute path to the encrypted archive: ' archive </dev/tty || exit 1
+    [[ $archive == /* && -f $archive && -r $archive ]] || fail 'Cannot read that archive.'
+    read -r -p 'Private directory on the encrypted storage: ' parent </dev/tty || exit 1
+    [[ $parent == /* ]] || fail 'Enter an absolute directory path.'
+    cd -P -- "$parent" || fail 'Choose an existing directory.'
+    case "$PWD/" in
+        //*|/tmp/*|/var/tmp/*|/etc/proxmox-backup/*) fail 'Choose a separate private directory.' ;;
+    esac
+    [[ $(stat -c '%u:%a' .) == 0:700 ]] || fail 'The directory must belong to root with mode 0700.'
+    age -d "$archive" | tar -tzf - >/dev/null || fail 'Archive verification failed.'
+    stage=$(mktemp -d "$PWD/pbs-restore.XXXXXXXX") || exit 1
+    printf 'Private staging directory: %s\n' "$stage"
+    age -d "$archive" | tar --numeric-owner --same-owner --same-permissions -xzf - -C "$stage" || exit 1
+)
 ```
 
-Check file contents, owners, permissions and symlinks under
-`$stage/proxmox-backup`. Review datastore paths, authentication settings and
+Check file contents, owners, permissions and symlinks in `proxmox-backup`
+under the printed directory. Review datastore paths, authentication settings and
 scheduled jobs against the target installation. Remove the private staging
 directory after inspection, including any partial extraction on failure.
 These commands never replace the running server's configuration or restart
