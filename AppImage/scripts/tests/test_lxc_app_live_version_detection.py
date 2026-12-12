@@ -25,6 +25,31 @@ TRAEFIK_LIVE_RE = r"(?m)^Version:\s*(\d+(?:\.\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)
 
 
 class LiveVersionDetectionTests(unittest.TestCase):
+    def test_omniroute_compares_only_the_global_package_to_the_npm_latest_tag(self):
+        path = SCRIPTS_DIR.parents[1] / "json" / "runtime_verified_overrides.json"
+        catalog = {}
+        app_tracking_generator.apply_runtime_overrides(catalog, {"apps": {}}, path)
+        hint = catalog["omniroute"]
+        self.assertEqual(hint["command_argv"], ["npm", "ls", "-g", "--depth=0", "omniroute"])
+        self.assertEqual(hint["upstream_url"], "https://registry.npmjs.org/-/package/omniroute/dist-tags")
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = b'{"next":"3.9.0-beta.1","latest":"3.8.55"}'
+        for rc, output, version, available in (
+            (0, "└── omniroute@3.8.54", "3.8.54", True),
+            (0, "└── omniroute@3.8.55", "3.8.55", False),
+            (1, "└── (empty)", None, None),
+            (0, "└── other-omniroute@1.2.3", None, None),
+        ):
+            with self.subTest(output=output), \
+                    mock.patch.object(lxc_apps, "_pct_exec", return_value=(rc, output, "")), \
+                    mock.patch.object(lxc_apps.urllib.request, "urlopen", return_value=response):
+                ok, result = lxc_apps.test_config(123, dict(hint, name="OmniRoute"))
+                self.assertTrue(ok, result)
+                self.assertEqual(result["installed"]["version"], version)
+                self.assertEqual(result["upstream"]["version"], "3.8.55")
+                self.assertIs(result["update_available"], available)
+
     def test_runtime_override_wins_over_stale_remote_helper_marker(self):
         """A live detector must survive an older remote catalog entry."""
         stale_remote = {
