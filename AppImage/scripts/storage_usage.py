@@ -68,9 +68,11 @@ def _mounts(text):
         if len(fields) < 10 or "-" not in fields:
             raise Unavailable
         path = re.sub(r"\\(040|011|012|134)", lambda m: chr(int(m.group(1), 8)), fields[4])
-        if not path.startswith("/") or "\ufffd" in path:
+        if not path.startswith("/") or "\ufffd" in path or len(path) > 4096:
             raise Unavailable
         paths.add(path)
+        if len(paths) > 8192:
+            raise Unavailable
     if "/" not in paths:
         raise Unavailable
     paths.remove("/")
@@ -83,7 +85,11 @@ def _mounts(text):
 
 
 def _external(path, mounts):
-    return any(path == p or path.startswith(p + "/") for p in mounts)
+    while path:
+        if path in mounts:
+            return True
+        path = path.rpartition("/")[0]
+    return False
 
 
 def _df(text):
@@ -160,7 +166,7 @@ def _inspect(vmid):
         # Without the mount table we cannot safely start du.
         return result
 
-    docker_root = "/var/lib/docker"
+    docker_root = None
     try:
         location = read(_DOCKER + ["info", "--format", "{{.DockerRootDir}}"]).strip()
         if location.startswith("/") and "\n" not in location:
@@ -169,12 +175,12 @@ def _inspect(vmid):
                 _DOCKER + ["system", "df", "--format", "{{json .}}"], seconds=4))
     except Unavailable:
         pass
-    result["split_store"] = (_external(docker_root, mounts)
-                             and not _external("/var/lib/containerd", mounts))
     try:
         report = read(["du", "-kx", "--null", "--max-depth=4", *_excludes(mounts), "--", "/"],
                       seconds=18, limit=4 * 1024 * 1024)
         result.update(_breakdown(report, mounts))
+        if docker_root and _external(docker_root, mounts) and result["sizes"].get("/var/lib/containerd", 0) > 0:
+            result["split_store"] = True
     except Unavailable:
         pass
     return result

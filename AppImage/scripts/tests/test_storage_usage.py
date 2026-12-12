@@ -92,6 +92,20 @@ class StorageUsage(unittest.TestCase):
         self.assertEqual(report["docker"], {"images": "1.2GB", "build": "30MB"})
         self.assertNotIn("private", str(report))
 
+    def test_no_split_store_warning_on_an_unverified_docker_root_or_empty_containerd(self):
+        for docker, size in (([usage.Unavailable], 10), (["/var/lib/docker", ""], 0)):
+            values = ["root 150 100 50 67% /", MOUNTS, *docker,
+                      f"{size}\t/var/lib/containerd\0" "100\t/\0"]
+            with patch.object(usage, "_run", side_effect=values):
+                self.assertFalse(self.analyze("host", 0).get("split_store"))
+
+    def test_nested_mounts_use_path_components_and_the_table_is_bounded(self):
+        self.assertTrue(usage._external("/srv/pinned/a/b/c", {"/srv/pinned"}))
+        self.assertFalse(usage._external("/srv/pinned2/cache", {"/srv/pinned"}))
+        extra = "".join(f"1 2 0:1 / /m{i} rw - zfs pool rw\n" for i in range(8200))
+        with self.assertRaises(usage.Unavailable):
+            usage._mounts(MOUNTS + extra)
+
     def test_do_not_walk_without_a_mount_table(self):
         for table in ("", "short", MOUNTS.splitlines()[1]):
             with patch.object(usage, "_run", side_effect=["root 500 300 200 60% /", table]) as run:
