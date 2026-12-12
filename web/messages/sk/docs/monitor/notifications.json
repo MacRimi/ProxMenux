@@ -125,7 +125,7 @@
     "groupAlt": "Formulár Telegramu s maskovaným tokenom, záporným ID chatu začínajúcim na -100 a predvoleným ID témy 3",
     "groupCaption": "ID chatu superskupiny začína na <code>-100…</code>. <em>Predvolené ID témy</em> určuje vlákno pre kategórie bez vlastného ID. V jednotlivých kategóriách môžete zadať iné ID témy.",
     "step3Title": "3 · Uložte a otestujte",
-    "step3Body": "Vložte token a ID chatu, uložte a vyberte <em>Odoslať test</em>. Správa má prísť do sekundy. Pri chybe História uvedie dôvod, napríklad neplatný token, chýbajúce členstvo v skupine alebo blokovanie používateľom."
+    "step3Body": "Vložte token a ID chatu, uložte a vyberte <em>Odoslať test</em>. Správa má prísť do sekundy. Pri chybe História uvedie dôvod, napríklad neplatný token, chýbajúce členstvo v skupine alebo blokovanie používateľom. V Telegrame je možnosť <em>Tiché upozornenia</em> predvolene vypnutá. Ak ju zapnete, správy INFO a WARNING prídu bez zvuku a pre upozornenia CRITICAL zostanú v platnosti bežné nastavenia zvuku."
   },
   "discord": {
     "heading": "Discord",

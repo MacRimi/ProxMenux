@@ -125,7 +125,7 @@
     "groupAlt": "Formulaire Telegram avec jeton masqué, ID négatif commençant par -100 pour un supergroupe et ID de sujet 3",
     "groupCaption": "Supergroupe — Chat ID commence par <code>-100…</code> et l'option <em>Topic ID</em> cible un thread spécifique.",
     "step3Title": "3 · Enregistrer et tester",
-    "step3Body": "Collez jeton et ID, enregistrez, puis <em>Envoyer un test</em>. Le message devrait arriver en une seconde. Sinon, l’Historique indique la cause : jeton invalide, bot absent du groupe ou bloqué par l’utilisateur."
+    "step3Body": "Collez jeton et ID, enregistrez, puis <em>Envoyer un test</em>. Le message devrait arriver en une seconde. Sinon, l’Historique indique la cause : jeton invalide, bot absent du groupe ou bloqué par l’utilisateur. Dans Telegram, l’option <em>Notifications silencieuses</em> est désactivée par défaut. Si vous l’activez, les messages INFO et WARNING arrivent sans son et les alertes CRITICAL conservent leurs réglages sonores habituels."
   },
   "discord": {
     "heading": "Discord",

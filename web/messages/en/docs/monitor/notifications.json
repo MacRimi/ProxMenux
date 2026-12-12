@@ -125,7 +125,7 @@
     "groupAlt": "Telegram channel form with Bot Token (masked), negative Chat ID prefixed with -100 indicating a supergroup, and Default Topic ID 3 set as fallback",
     "groupCaption": "Supergroup — Chat ID starts with <code>-100…</code>, <em>Default Topic ID</em> sets the fallback thread, and individual categories can override it with their own Topic ID.",
     "step3Title": "3 · Save and test",
-    "step3Body": "Paste the Bot Token and Chat ID into the Telegram tab, save, and press <em>Send Test</em> at the bottom of the panel. A test message should arrive within a second; if it doesn't, the History section records the failure with the exact reason (invalid token, bot not in group, blocked by user, etc.)."
+    "step3Body": "Paste the Bot Token and Chat ID into the Telegram tab, save, and press <em>Send Test</em> at the bottom of the panel. A test message should arrive within a second; if it doesn't, the History section records the failure with the exact reason (invalid token, bot not in group, blocked by user, etc.). <em>Silent notifications</em> is off by default. When enabled, it mutes INFO and WARNING messages while CRITICAL alerts keep their usual sound settings."
   },
   "discord": {
     "heading": "Discord",

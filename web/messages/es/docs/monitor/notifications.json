@@ -125,7 +125,7 @@
     "groupAlt": "Formulario de canal Telegram con Bot Token (enmascarado), Chat ID negativo prefijado con -100 indicando un supergrupo, e ID de tema predeterminado 3 como destino general",
     "groupCaption": "Supergrupo — el Chat ID empieza con <code>-100…</code>, el <em>ID de tema predeterminado</em> fija el hilo general y cada categoría puede usar su propio tema.",
     "step3Title": "3 · Guarda y prueba",
-    "step3Body": "Pega el token del bot y el ID del chat en Telegram, guarda y pulsa <em>Enviar prueba</em>. El mensaje debería llegar en un segundo; si no, el Historial muestra el motivo del fallo, como token inválido, bot fuera del grupo o bloqueo por el usuario."
+    "step3Body": "Pega el token del bot y el ID del chat en Telegram, guarda y pulsa <em>Enviar prueba</em>. El mensaje debería llegar en un segundo; si no, el Historial muestra el motivo del fallo, como token inválido, bot fuera del grupo o bloqueo por el usuario. La opción <em>Notificaciones silenciosas</em> está desactivada por defecto. Si la activas, los mensajes INFO y WARNING llegan sin sonido y las alertas CRITICAL mantienen el ajuste de sonido habitual."
   },
   "discord": {
     "heading": "Discord",
