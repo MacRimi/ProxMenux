@@ -1339,6 +1339,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Snímky",
+      "unknown": "Dátum vytvorenia nie je známy",
+      "future": "Dátum v budúcnosti"
+    },
     "loadingTitle": "Načítavajú sa VM a LXC...",
     "loadingDescription": "Zisťujem stav virtuálnych strojov a LXC kontajnerov",
     "loadingError": "Nepodarilo sa načítať virtuálne stroje: {error}",
@@ -2938,6 +2943,7 @@
         "mount_stale": "Vzdialené pripojenie neodpovedá",
         "mount_readonly": "Vzdialené pripojenie je iba na čítanie",
         "lxc_disk_low": "Rootfs LXC je takmer plný",
+        "guest_snapshot_old": "Snímka prekročila vekový limit",
         "vm_disk_low": "Súborové systémy VM sú takmer plné",
         "lxc_mount_low": "Pripojenie LXC je takmer plné",
         "pve_storage_full": "Úložisko PVE je takmer plné",
@@ -3322,6 +3328,11 @@
         "lxc_rootfs": {
           "title": "Miesto na disku - LXC rootfs",
           "description": "Koreňový disk každého kontajnera, hodnotený podľa veľkosti rootfs z PVE."
+        },
+        "guest_snapshots": {
+          "title": "Snímky virtuálnych počítačov a kontajnerov LXC",
+          "description": "Keď vek snímky prekročí limit, dostanete jedno upozornenie. Ak chcete upozornenia vypnúť, nastavte hodnotu 0.",
+          "days": "Maximálny vek v dňoch"
         },
         "vm_disk": {
           "title": "Miesto na disku - VM",
@@ -6290,6 +6301,7 @@
       "startupStorageNotFound": "Po štarte sa ešte overuje úložisko {storage}; zatiaľ ho server nevidí",
       "startupStorageUnavailable": "Po štarte sa ešte overuje úložisko {storage}; zatiaľ nie je pripravené",
       "startupStorageStatus": "Po štarte sa ešte overuje úložisko {storage} (aktuálny stav: {status})",
+      "guestSnapshotAge": "Vytvorená {created} · Vekový limit v dňoch {days}",
       "storageAvailable": "Úložisko {type} je dostupné",
       "storageUsage": "{percent} % využité",
       "mountReachable": "Pripojenie {type} je dostupné",
@@ -7903,6 +7915,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Snímky staršie ako {days} d. ({count})",
       "cluster": {
         "rejoinedBody": "Uzol {node_name} chýbal v členstve klastra, ako ho vidí tento uzol, {seconds} s.",
         "restartedBody": "Corosync, komunikačná služba klastra, sa na uzle {node_name} zastavil a znova spustil. Uzol sa po {seconds} s znova pripojil ku klastru.",
@@ -8364,6 +8377,11 @@
           "title": "{hostname}: CT {vmid} koreňový systém na {usage_percent}%",
           "body": "Koreňový súborový systém CT {vmid} ({name}) je zaplnený na {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nPlný rootfs LXC bráni korektnému spusteniu kontajnera. Zväčšite rootfs (pct resize {vmid} rootfs +1G) alebo uvoľnite miesto v kontajneri.",
           "label": "Rootfs LXC je takmer plný"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname}: stará snímka na {guest}",
+          "body": "Snímka {snapshot} pre {guest} bola vytvorená {created}. Prekročila povolený vek (počet dní: {days}).",
+          "label": "Snímka prekročila vekový limit"
         },
         "vm_disk_low": {
           "title": "{hostname}: VM {vmid} súborové systémy na {usage_percent}%",

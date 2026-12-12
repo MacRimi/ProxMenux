@@ -46,7 +46,7 @@ from notification_templates import (
     health_linked_event,
 )
 from notification_events import (
-    JournalWatcher, TaskWatcher, PollingCollector, NotificationEvent,
+    JournalWatcher, TaskWatcher, PollingCollector, NotificationEvent, SnapshotBatch,
     ProxmoxHookWatcher,
 )
 
@@ -69,7 +69,7 @@ ALLOWED_AI_LANGUAGES = (
     'ja', 'zh', 'ko', 'pl', 'nl', 'tr', 'ar',
 )
 # A burst summary lists every event it groups: a rewrite dropped lines from it.
-_AI_BYPASS_EVENTS = frozenset({'backup_complete', 'backup_fail', 'burst_auth_fail', 'burst_ip_block',
+_AI_BYPASS_EVENTS = frozenset({'guest_snapshot_old', 'backup_complete', 'backup_fail', 'burst_auth_fail', 'burst_ip_block',
                                'burst_disk_io', 'burst_cluster', 'burst_service_fail', 'burst_system',
                                'burst_generic'})
 _AI_NO_SUGGESTION_EVENTS = frozenset({
@@ -1325,6 +1325,16 @@ class NotificationManager:
         Per-channel category/event filters are applied in _dispatch_to_channels().
         No global category/event filter exists -- each channel decides independently.
         """
+        if isinstance(event, SnapshotBatch):
+            # Already grouped by the collector. Keep the actual identities
+            # through cooldown and the per-channel storage / event switches.
+            delivered = False
+            try:
+                if self._enabled and self.is_event_enabled(event.event_type):
+                    delivered = bool(self._dispatch_event(event, snapshot_keys=event.keys))
+            finally:
+                event.delivered = delivered
+            return
         if not self._enabled:
             return
         
@@ -1344,7 +1354,7 @@ class NotificationManager:
         
         self._dispatch_event(event)
     
-    def _dispatch_event(self, event: NotificationEvent):
+    def _dispatch_event(self, event: NotificationEvent, *, snapshot_keys=()):
         """Shared dispatch pipeline: cooldown -> rate limit -> render -> send."""
         # Every route, including the direct shutdown/reboot notice, stops here
         # when the user has turned notifications off.
@@ -1438,7 +1448,9 @@ class NotificationManager:
         finally:
             self._finish_delivery_claim(
                 event.fingerprint, claim_token, delivered=delivered,
+                snapshot_keys=snapshot_keys,
             )
+        return delivered
     
     def _filter_event(self, event_type: str, data: Optional[Dict] = None) -> tuple:
         """The event type and category whose switches decide a delivery.
@@ -1565,8 +1577,11 @@ class NotificationManager:
             # by the dispatch loop's broad except → no notifications EVER
             # delivered after Quiet Hours + Daily Digest were merged.
             if severity != 'CRITICAL' and self._in_quiet_hours(ch_name):
-                self._buffer_quiet_event(ch_name, event_type, event_group,
-                                          severity, channel_buffer_title, body)
+                buffered = self._buffer_quiet_event(ch_name, event_type, event_group,
+                                                    severity, channel_buffer_title, body)
+                if buffered and event_type == 'guest_snapshot_old':
+                    # Durable handoff. Do not enqueue it again every quiet minute.
+                    delivered = True
                 continue
 
             # ── Per-channel daily digest ──
@@ -2046,11 +2061,11 @@ class NotificationManager:
             group_icon = CATEGORY_EMOJI.get(group, '') if use_icons else ''
             group_prefix = f'{group_icon} ' if group_icon else ''
             lines.append(f"{group_prefix}{group_label}: {len(items)}")
-            # Quiet hours can buffer restore warnings, unlike the daily INFO
-            # digest. Keep their complete recorded body, even past the usual
-            # title preview limit, without changing either delivery policy.
+            # Keep restore warnings and snapshot inventories intact even
+            # beyond the title preview limit of the daily INFO digest.
+            inventories = ('system_restore_completed', 'guest_snapshot_old')
             visible_items = [item for index, item in enumerate(items)
-                             if index < 8 or (quiet_release and item[1] == 'system_restore_completed')]
+                             if index < 8 or (quiet_release and item[1] in inventories)]
             for ts, ev_type, title, body in visible_items:
                 hhmm = datetime.fromtimestamp(ts).strftime('%H:%M')
                 backup_icon = ''
@@ -2067,7 +2082,7 @@ class NotificationManager:
                 ) if use_icons else ''
                 event_prefix = f'{event_icon} ' if event_icon else ''
                 lines.append(f"  • {event_prefix}{hhmm}  {short_title}")
-                if quiet_release and ev_type == 'system_restore_completed' and body:
+                if quiet_release and ev_type in inventories and body:
                     lines.extend('    ' + line.strip() for line in body.splitlines() if line.strip())
             if len(items) > len(visible_items):
                 lines.append(runtime_message('digest.more', language, count=len(items) - len(visible_items)))
@@ -2088,7 +2103,7 @@ class NotificationManager:
 
     def _buffer_quiet_event(self, ch_name: str, event_type: str,
                             event_group: str, severity: str,
-                            title: str, body: str) -> None:
+                            title: str, body: str) -> bool:
         """Append a sub-CRITICAL event to the channel's quiet-hours
         buffer in SQLite. Mirrors `_buffer_digest_event` — same shape,
         different table.
@@ -2106,8 +2121,10 @@ class NotificationManager:
             )
             conn.commit()
             conn.close()
+            return True
         except Exception as e:
             print(f"[NotificationManager] quiet_pending write failed: {e}")
+            return False
 
     def _maybe_flush_quiet_hours(self) -> None:
         """Detect per-channel quiet-hours close (in→out transition) and
@@ -2211,7 +2228,8 @@ class NotificationManager:
             'digest.quietTitle', language, hostname=host, count=len(rows),
         )
         use_icons = self._config.get(f'{ch_name}.rich_format', 'false') == 'true'
-        quiet_details = any(row[1] in ('backup_complete', 'backup_fail', 'system_restore_completed')
+        quiet_details = any(row[1] in ('backup_complete', 'backup_fail', 'system_restore_completed',
+                                      'guest_snapshot_old')
                             for row in rows)
         summary_body = self._compose_digest_body(rows, use_icons=use_icons, quiet_release=quiet_details)
 
@@ -2406,7 +2424,7 @@ class NotificationManager:
         return token
 
     def _finish_delivery_claim(self, fingerprint: str, token: str,
-                               *, delivered: bool) -> None:
+                               *, delivered: bool, snapshot_keys=()) -> None:
         """Commit a delivered cooldown or release an unsuccessful claim."""
         now = time.time()
         conn = None
@@ -2423,6 +2441,13 @@ class NotificationManager:
                         (SELECT count + 1 FROM notification_last_sent WHERE fingerprint = ?), 1
                     ))
                 ''', (fingerprint, int(now), fingerprint))
+                if snapshot_keys:
+                    # Persist the per-snapshot receipts with the batch claim.
+                    # Throttled or failed batches stay eligible on the next poll.
+                    conn.executemany('''
+                        INSERT OR REPLACE INTO notification_last_sent
+                            (fingerprint, last_sent_ts, count) VALUES (?, ?, 1)
+                    ''', [(f'health_{key}', int(now)) for key in snapshot_keys])
             conn.execute('''
                 DELETE FROM notification_delivery_claims
                 WHERE fingerprint = ? AND claim_token = ?
@@ -2592,13 +2617,24 @@ class NotificationManager:
             pass  # Non-critical, in-memory cooldown still works
     
     def _cleanup_old_cooldowns(self):
-        """Remove cooldown entries older than 48h from both memory and DB."""
+        """Expire 48h cooldowns, but keep the markers for active snapshot alerts."""
         cutoff = time.time() - 172800  # 48h
         self._cooldowns = {k: v for k, v in self._cooldowns.items() if v > cutoff}
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=10)
             conn.execute('PRAGMA journal_mode=WAL')
-            conn.execute('DELETE FROM notification_last_sent WHERE last_sent_ts < ?', (int(cutoff),))
+            # PollingCollector shares this table. Dropping an active snapshot's
+            # marker would send the same warning after the Monitor restarts.
+            sql = 'DELETE FROM notification_last_sent WHERE last_sent_ts < ?'
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='errors'").fetchone():
+                sql += """
+                    AND fingerprint NOT IN (
+                        SELECT 'health_' || error_key FROM errors
+                        WHERE error_key GLOB 'guest_snapshot_*'
+                          AND resolved_at IS NULL AND acknowledged = 0
+                    )
+                """
+            conn.execute(sql, (int(cutoff),))
             conn.commit()
             conn.close()
         except Exception:

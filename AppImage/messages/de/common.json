@@ -1188,6 +1188,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Snapshots",
+      "unknown": "Erstellungsdatum unbekannt",
+      "future": "Datum liegt in der Zukunft"
+    },
     "loadingTitle": "VMs und LXCs werden geladen...",
     "loadingDescription": "Abrufen des VM- und LXC-Containerstatus",
     "loadingError": "Fehler beim Laden virtueller Maschinen: {error}",
@@ -2797,6 +2802,7 @@
         "mount_stale": "Remote Mount ist veraltet",
         "mount_readonly": "Der Remote-Mount ist schreibgeschützt",
         "lxc_disk_low": "LXC-Rootfs fast voll",
+        "guest_snapshot_old": "Snapshot hat das Höchstalter überschritten",
         "vm_disk_low": "VM-Dateisysteme fast voll",
         "lxc_mount_low": "LXC-Halterung fast voll",
         "pve_storage_full": "PVE-Speicher fast voll",
@@ -3183,6 +3189,11 @@
         "lxc_rootfs": {
           "title": "Speicherplatz – LXC rootfs",
           "description": "Root-Laufwerk pro Container, bewertet anhand der Rootfs-Größe von PVE."
+        },
+        "guest_snapshots": {
+          "title": "Snapshots von VMs und LXC-Containern",
+          "description": "Einmal pro Snapshot benachrichtigen, sobald er das Höchstalter überschreitet. Mit 0 werden die Meldungen deaktiviert.",
+          "days": "Höchstalter in Tagen"
         },
         "vm_disk": {
           "title": "Speicherplatz - VMs",
@@ -6103,6 +6114,7 @@
       "uptimeDays": "Betriebszeit: {count} Tage",
       "pendingPackages": "{count} Pakete stehen aus",
       "updatedDaysAgo": "Zuletzt aktualisiert vor {count} Tagen",
+      "guestSnapshotAge": "Erstellt am {created} · Altersgrenze {days} T.",
       "storageAvailable": "{type} Speicher ist verfügbar",
       "storageUsage": "{percent} % belegt",
       "mountReachable": "{type} Mount ist erreichbar",
@@ -7764,6 +7776,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Snapshots älter als {days} T. ({count})",
       "cluster": {
         "rejoinedBody": "Knoten {node_name} fehlte {seconds} s lang in der Cluster-Mitgliedschaft, die dieser Knoten sieht.",
         "restartedBody": "Corosync, der Kommunikationsdienst des Clusters, wurde auf dem Knoten {node_name} gestoppt und wieder gestartet. Der Knoten ist dem Cluster nach {seconds} s wieder beigetreten.",
@@ -8225,6 +8238,11 @@
           "title": "{hostname}: CT {vmid} Rootfs bei {usage_percent} %",
           "body": "CT {vmid} ({name}) Rootfs liegt bei {usage_percent} % ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nEin vollständiges LXC Rootfs verhindert, dass der Container sauber startet. Erweitern Sie entweder die Rootfs (pct resize {vmid} rootfs +1G) oder geben Sie Speicherplatz im Container frei.",
           "label": "LXC rootfs fast voll"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname}: alter Snapshot auf {guest}",
+          "body": "Der Snapshot {snapshot} von {guest} wurde am {created} erstellt. Er hat das Höchstalter überschritten (Tage: {days}).",
+          "label": "Snapshot hat das Höchstalter überschritten"
         },
         "vm_disk_low": {
           "title": "{hostname}: VM {vmid} Dateisysteme bei {usage_percent} %",

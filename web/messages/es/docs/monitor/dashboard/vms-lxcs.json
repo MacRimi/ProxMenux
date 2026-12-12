@@ -56,7 +56,7 @@
     "statusTitle": "Pestaña 1 — Estado",
     "statusImageAlt": "Detalles del invitado: Estado con CPU, memoria y disco en vivo, E/S de disco y red, logotipo del SO y Recursos / Direcciones IP",
     "statusImageCaption": "Estado: CPU, memoria y disco con barras arriba; totales acumulados de E/S (disco leído/escrito, red recibida/enviada); Recursos con Notas, + Info y lista de direcciones IP.",
-    "statusIntro": "La pestaña inicial permite comprobar el estado del invitado. Tres bloques:",
+    "statusIntro": "En Estado puedes ver la fecha de creación y la antigüedad de cada instantánea de una VM o un LXC. En Ajustes → Umbrales del monitor de salud → Instantáneas de VM y LXC, indica la antigüedad máxima en días. El monitor revisa las instantáneas cada 15 minutos y avisa una sola vez por cada una que supere el límite. Agrupa hasta 12 por aviso. El valor 0, que es el predeterminado, desactiva los avisos sin borrar las instantáneas.",
     "liveTitle": "1. Fila de métricas en vivo",
     "liveItems": [
       "<strong>Uso CPU (X núcleos)</strong>: porcentaje con barra. La cabecera muestra los núcleos configurados para interpretar qué significa 100 %.",

@@ -1341,6 +1341,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Instantáneas",
+      "unknown": "Fecha de creación desconocida",
+      "future": "Fecha futura"
+    },
     "loadingTitle": "Cargando máquinas virtuales y LXC...",
     "loadingDescription": "Obteniendo el estado del contenedor VM y LXC",
     "loadingError": "Error al cargar máquinas virtuales: {error}",
@@ -2959,6 +2964,7 @@
         "mount_stale": "El montaje remoto está obsoleto",
         "mount_readonly": "El montaje remoto es de solo lectura",
         "lxc_disk_low": "Rootfs de LXC casi llenos",
+        "guest_snapshot_old": "Instantánea demasiado antigua",
         "vm_disk_low": "Sistemas de archivos de VM casi llenos",
         "lxc_mount_low": "Soporte LXC casi lleno",
         "pve_storage_full": "Almacenamiento PVE casi lleno",
@@ -3336,6 +3342,11 @@
         "lxc_rootfs": {
           "title": "Espacio en disco - rootfs LXC",
           "description": "Disco raíz por contenedor, evaluado con respecto al tamaño de rootfs de PVE."
+        },
+        "guest_snapshots": {
+          "title": "Instantáneas de VM y LXC",
+          "description": "Recibe un único aviso cuando una instantánea supere este límite. Pon 0 para desactivar los avisos.",
+          "days": "Antigüedad máxima en días"
         },
         "vm_disk": {
           "title": "Espacio en disco - VMs",
@@ -6256,6 +6267,7 @@
       "uptimeDays": "Uptime: {count} días",
       "pendingPackages": "{count} paquetes pendientes",
       "updatedDaysAgo": "Última actualización hace {count} días",
+      "guestSnapshotAge": "Creada el {created} · Límite de {days} d",
       "storageAvailable": "Almacenamiento {type} disponible",
       "storageUsage": "{percent} % en uso",
       "mountReachable": "Montaje {type} accesible",
@@ -8142,6 +8154,7 @@
       }
     },
     "notifications": {
+      "guestSnapshotSummary": "Instantáneas de más de {days} d ({count})",
       "cluster": {
         "rejoinedBody": "El nodo {node_name} estuvo fuera de la membresía del clúster que ve este nodo durante {seconds} s.",
         "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s.",
@@ -8603,6 +8616,11 @@
           "title": "{hostname}: rootfs del CT {vmid} al {usage_percent}%",
           "body": "El rootfs del CT {vmid} ({name}) está al {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nUn rootfs LXC lleno impide que el contenedor arranque correctamente. Amplíe el rootfs (pct resize {vmid} rootfs +1G) o libere espacio dentro del contenedor.",
           "label": "Rootfs de LXC casi lleno"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname}: instantánea antigua en {guest}",
+          "body": "La instantánea {snapshot} de {guest} se creó el {created}. Ha superado el límite de {days} d.",
+          "label": "Instantánea demasiado antigua"
         },
         "vm_disk_low": {
           "title": "{hostname}: sistemas de archivos de la VM {vmid} al {usage_percent}%",

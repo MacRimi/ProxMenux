@@ -56,7 +56,7 @@
     "statusTitle": "Tab. 1 — Status",
     "statusImageAlt": "Gastdetails — Status mit Live-Werten für CPU, Arbeitsspeicher und Datenträger, Datenträger-/Netzwerk-I/O, Betriebssystemlogo und Ressourcen/IP-Adressen",
     "statusImageCaption": "Status: oben CPU, Arbeitsspeicher und Datenträger mit Balken; darunter gesamte I/O-Daten (Datenträger gelesen/geschrieben, Netzwerk empfangen/gesendet); anschließend Ressourcen mit Notizen, + Info und IP-Adressliste.",
-    "statusIntro": "Der Standardreiter zum Prüfen des Gastzustands. Drei Bereiche:",
+    "statusIntro": "Unter Status sehen Sie für jeden Snapshot einer VM oder eines LXC-Containers den Erstellungszeitpunkt und das Alter. Legen Sie unter Einstellungen → Schwellenwerte für den Health-Monitor → Snapshots von VMs und LXC-Containern das Höchstalter in Tagen fest. Der Monitor prüft alle 15 Minuten und meldet jeden zu alten Snapshot einmal. Eine Meldung umfasst bis zu 12 Snapshots. Der Standardwert 0 schaltet die Meldungen aus, ohne Snapshots zu löschen.",
     "liveTitle": "1. Zeile Live-Metriken",
     "liveItems": [
       "<strong>CPU-Auslastung (X Kerne)</strong> — Prozentsatz mit Balken. Die konfigurierte Kernzahl im Kopf erklärt, worauf sich 100 % bezieht.",

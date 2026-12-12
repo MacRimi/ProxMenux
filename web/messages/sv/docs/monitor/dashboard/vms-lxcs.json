@@ -56,7 +56,7 @@
     "statusTitle": "Tab 1 - Status",
     "statusImageAlt": "Gästdetaljer — Status med CPU, minne och disk i realtid, disk- och nätverks-I/O, OS-logotyp och Resurser / IP-adresser",
     "statusImageCaption": "Status: CPU, minne och disk med staplar överst; total I/O (disk läst/skrivet, nätverk mottaget/skickat); sedan Resurser med Anteckningar, + Info och IP-adresslista.",
-    "statusIntro": "Standardfliken för att kontrollera gästens tillstånd. Tre block:",
+    "statusIntro": "På fliken Status ser du när varje ögonblicksbild av en virtuell maskin eller LXC-behållare skapades och hur gammal den är. Ange åldersgränsen i dagar under Inställningar → Health Monitor Trösklar → Ögonblicksbilder av virtuella maskiner och LXC. Monitorn kontrollerar åldern var 15:e minut och meddelar dig en gång per ögonblicksbild som passerar gränsen. Ett meddelande kan innehålla upp till 12 ögonblicksbilder. Standardvärdet 0 stänger av aviseringarna utan att ta bort ögonblicksbilderna.",
     "liveTitle": "1. Rad med aktuella mätvärden",
     "liveItems": [
       "<strong>CPU-användning (X kärnor)</strong> — procentandel med stapel. Antalet inställda kärnor i rubriken förklarar vad 100 % motsvarar.",

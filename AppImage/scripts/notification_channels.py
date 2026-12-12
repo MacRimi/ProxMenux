@@ -395,7 +395,9 @@ class TelegramChannel(NotificationChannel):
         # ── A. Digest / 24h & Quiet Hours Summary ──
         if data.get('_digest') or data.get('_quiet_hours_summary') or event_type in ('digest', 'quiet_hours_summary'):
             raw_rows = data.get('_rows') or []
-            if not raw_rows:
+            # Digest tables contain only titles. Snapshot names and creation
+            # dates live in the localized quiet-hours message.
+            if not raw_rows or any(row[1] == 'guest_snapshot_old' for row in raw_rows):
                 html_out = f"""<b>📊 {_html.escape(clean_title or 'Digest')}</b><br>
 🖥️ {host_lbl}: {hostname}<br>
 

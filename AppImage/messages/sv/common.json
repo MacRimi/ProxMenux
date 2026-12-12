@@ -1188,6 +1188,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Ögonblicksbilder",
+      "unknown": "Okänt skapandedatum",
+      "future": "Framtida datum"
+    },
     "loadingTitle": "Laddar virtuella datorer och LXC:er...",
     "loadingDescription": "Hämtar VM- och LXC-behållarestatus",
     "loadingError": "Fel vid laddning av virtuella maskiner: {error}",
@@ -2797,6 +2802,7 @@
         "mount_stale": "Fjärrmonteringen är gammalt",
         "mount_readonly": "Fjärrmontering är skrivskyddad",
         "lxc_disk_low": "LXC rootfs nästan full",
+        "guest_snapshot_old": "Ögonblicksbilden har passerat åldersgränsen",
         "vm_disk_low": "VM-filsystemen är nästan fulla",
         "lxc_mount_low": "LXC-fäste nästan fullt",
         "pve_storage_full": "PVE-lagring nästan full",
@@ -3183,6 +3189,11 @@
         "lxc_rootfs": {
           "title": "Diskutrymme - LXC rootfs",
           "description": "Rotskiva per behållare, utvärderad mot rootfs-storleken från PVE."
+        },
+        "guest_snapshots": {
+          "title": "Ögonblicksbilder av virtuella maskiner och LXC",
+          "description": "Få en avisering en gång per ögonblicksbild när den passerar åldersgränsen. Ange 0 för att stänga av aviseringarna.",
+          "days": "Åldersgräns i dagar"
         },
         "vm_disk": {
           "title": "Diskutrymme - VM",
@@ -6103,6 +6114,7 @@
       "uptimeDays": "Drifttid: {count} dagar",
       "pendingPackages": "{count} paket väntar",
       "updatedDaysAgo": "Senast uppdaterad för {count} dagar sedan",
+      "guestSnapshotAge": "Skapad {created} · Åldersgräns {days} d",
       "storageAvailable": "{type} lagringsutrymme är tillgängligt",
       "storageUsage": "{percent} % använt",
       "mountReachable": "{type}-monteringen kan nåbar",
@@ -7764,6 +7776,7 @@
   },
   "runtime": {
     "notifications": {
+      "guestSnapshotSummary": "Ögonblicksbilder äldre än {days} d ({count})",
       "cluster": {
         "rejoinedBody": "Noden {node_name} saknades i klustermedlemskapet som den här noden ser i {seconds} s.",
         "restartedBody": "Corosync, klustrets kommunikationstjänst, stoppades på noden {node_name} och startades igen. Noden anslöt till klustret igen efter {seconds} s.",
@@ -8225,6 +8238,11 @@
           "title": "{hostname}: CT {vmid} rootfs vid {usage_percent}%",
           "body": "CT {vmid} ({name}) rootfs är på {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nEn fullständig LXC rootfs hindrar behållaren från att starta upp rent. Expandera antingen rootfs (pct resize {vmid} rootfs +1G) eller ledigt utrymme inuti behållaren.",
           "label": "LXC rootfs nästan full"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname}: gammal ögonblicksbild på {guest}",
+          "body": "Ögonblicksbilden {snapshot} av {guest} skapades {created}. Den har passerat åldersgränsen (antal dagar: {days}).",
+          "label": "Ögonblicksbilden har passerat åldersgränsen"
         },
         "vm_disk_low": {
           "title": "{hostname}: VM {vmid} filsystem på {usage_percent}%",

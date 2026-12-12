@@ -1648,6 +1648,14 @@ TEMPLATES = {
         'default_enabled': True,
     },
 
+    'guest_snapshot_old': {
+        'title': '{hostname}: old snapshot on {guest}',
+        'body': 'Snapshot {snapshot} on {guest} was created on {created}. The age limit is {days} d.',
+        'label': 'Guest snapshot older than the limit',
+        'group': 'storage',
+        'default_enabled': True,
+    },
+
     # Aggregate filesystem usage reported by the QEMU guest agent for a
     # running VM. Fires when the guest is filling up regardless of
     # whether the storage is a virtual disk or a PCI-passthrough drive
@@ -2274,6 +2282,17 @@ def render_template(event_type: str, data: Dict[str, Any],
                 body_text = template['body'].format_map(safe_vars)
             except (ValueError, IndexError):
                 body_text = template['body']
+    elif event_type == 'guest_snapshot_old' and data.get('snapshots'):
+        # Render only after the channel language has been selected. Preserve
+        # every guest, snapshot name and creation time, including in a batch.
+        rows = data['snapshots']
+        if len(rows) == 1:
+            title = template['title'].format_map(_SafeDict(safe_vars, **rows[0]))
+        else:
+            summary = runtime_message('guestSnapshotSummary', language,
+                                      days=rows[0]['days'], count=len(rows))
+            title = f"{safe_vars['hostname']} · {summary or template['label']}"
+        body_text = '\n'.join(template['body'].format_map(_SafeDict(row)) for row in rows)
     elif event_type in ('backup_complete', 'backup_fail') and pve_message:
         parsed = _parse_vzdump_message(pve_message)
         if parsed:
@@ -2545,6 +2564,7 @@ EVENT_EMOJI = {
     'mount_stale':          '\U0001F517',         # link (broken connection feel)
     'mount_readonly':       '\U0001F512',         # lock
     'lxc_disk_low':         '\U0001F4BE',         # floppy disk (near-full)
+    'guest_snapshot_old':   '🕒',
     'vm_disk_low':          '\U0001F4BE',         # floppy disk — same shape as LXC counterpart
     'lxc_mount_low':        '\U0001F4C2',         # 📂 folder near-full
     'pve_storage_full':     '\U0001F4E6',         # 📦 package (running out)

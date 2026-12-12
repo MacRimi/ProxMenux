@@ -56,7 +56,7 @@
     "statusTitle": "Tab 1 — Stato",
     "statusImageAlt": "Dettagli del guest — Stato con CPU, memoria e disco in tempo reale, I/O disco e rete, logo del sistema e Risorse / Indirizzi IP",
     "statusImageCaption": "Stato: CPU, memoria e disco con barre in alto; totali I/O (disco letto/scritto, rete ricevuta/inviata); poi Risorse con Note, + Info ed elenco degli indirizzi IP.",
-    "statusIntro": "La scheda iniziale permette di verificare lo stato del guest. Tre blocchi:",
+    "statusIntro": "La scheda Stato mostra la data di creazione e l’età di ogni snapshot delle VM e dei container LXC. Imposta l’età massima in giorni in Impostazioni → Soglie monitoraggio integrità → Snapshot di VM e container LXC. Il monitor controlla gli snapshot ogni 15 minuti e segnala una sola volta quelli che superano il limite. Ogni avviso può raggruppare fino a 12 snapshot. Il valore predefinito 0 disattiva gli avvisi senza eliminare gli snapshot.",
     "liveTitle": "1. Riga delle metriche in tempo reale",
     "liveItems": [
       "<strong>Utilizzo CPU (X core)</strong> — percentuale con barra. I core configurati nell'intestazione spiegano a cosa corrisponde il 100 %.",

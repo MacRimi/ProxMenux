@@ -56,7 +56,7 @@
     "statusTitle": "Onglet 1 — État",
     "statusImageAlt": "Détails de l'invité — État avec CPU, mémoire et disque en direct, E/S disque et réseau, logo système et Ressources / Adresses IP",
     "statusImageCaption": "État : CPU, mémoire et disque avec barres en haut ; totaux d'E/S (disque lu/écrit, réseau reçu/envoyé) ; puis Ressources avec Notes, + Info et liste des adresses IP.",
-    "statusIntro": "Onglet initial pour vérifier le comportement de l'invité. Trois blocs :",
+    "statusIntro": "L’onglet Statut affiche la date de création et l’âge de chaque instantané de VM ou de conteneur LXC. Définissez l’âge maximal en jours dans Paramètres → Seuils du moniteur de santé → Instantanés des VM et des conteneurs LXC. Le moniteur effectue une vérification toutes les 15 minutes et signale une seule fois chaque instantané qui dépasse le seuil. Une alerte peut regrouper jusqu’à 12 instantanés. La valeur par défaut, 0, désactive les alertes sans supprimer les instantanés.",
     "liveTitle": "1. Ligne de mesures en direct",
     "liveItems": [
       "<strong>Utilisation CPU (X cœurs)</strong> — pourcentage avec barre. Le nombre de cœurs configurés dans l'en-tête précise ce que représente 100 %.",
