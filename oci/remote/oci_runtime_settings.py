@@ -162,11 +162,23 @@ def seccomp_path(vmid):
     return Path(f'/etc/pve/lxc/{int(vmid)}.proxmenux-seccomp')
 
 
-def check(config, deployment, vmid):
-    expected = tmpfs_lines(deployment, config)
+def rendered_ids(config):
+    """The users the tmpfs mounts of a running container were rendered with,
+    each as a configuration: a tmpfs owned by the image user keeps the one it
+    was mounted with until a user set in Proxmox since reaches it on the
+    next rebuild."""
+    pairs = dict.fromkeys(re.findall(r'^lxc\.mount\.entry: tmpfs .*[ ,]uid=([0-9]+),gid=([0-9]+)[ ,]',
+                                     config.decode(), re.MULTILINE))
+    return [f'lxc.init.uid: {uid}\nlxc.init.gid: {gid}\n'.encode() for uid, gid in pairs]
+
+
+def check(config, deployment, vmid, *ids_configs):
+    """The tmpfs mounts and includes of a container. A tmpfs owned by the
+    image user follows the user of the configuration, or the one of any of
+    the ids_configs."""
     lines = config.decode().splitlines()
-    actual = [line.split(': ',1)[1] for line in lines if line.startswith('lxc.mount.entry: tmpfs ')]
-    if sorted(actual) != sorted(expected):
+    actual = sorted(line.split(': ',1)[1] for line in lines if line.startswith('lxc.mount.entry: tmpfs '))
+    if not any(actual == sorted(tmpfs_lines(deployment, source)) for source in (config, *ids_configs)):
         raise ValueError(translate('The tmpfs mounts of the container differ from the saved record'))
     includes = [line.split(': ',1)[1] for line in lines if line.startswith('lxc.include: ')]
     if deployment.get('host_monitor'):
@@ -186,14 +198,25 @@ def check(config, deployment, vmid):
             raise ValueError(translate('The sysctl content was modified outside the saved record'))
 
 
+# Lines a user can set in Proxmox in place of the engine's: who the
+# application runs as, where it starts and how it is stopped.
+LXC_OVERRIDES = ('lxc.init.uid', 'lxc.init.gid', 'lxc.init.groups', 'lxc.init.cwd', 'lxc.signal.halt')
+
+
+def lxc_key(line):
+    return line.split(':', 1)[0].strip()
+
+
 def without_custom_lxc(config, *deployments):
     """The configuration without the raw lxc.* lines the user added in Proxmox
     and the deployments carry: a new container gets them back as they are, and
     they are not part of what is checked. Each is taken out as many times as
-    a deployment carries it: the same line written by the engine stays."""
+    a deployment carries it: the same line written by the engine stays. A
+    line in place of the engine's (LXC_OVERRIDES) stays as well: the container
+    runs with it, its tmpfs owners included."""
     custom = Counter()
     for deployment in deployments:
-        custom |= Counter(deployment.get('custom_lxc', []))
+        custom |= Counter(line for line in deployment.get('custom_lxc', []) if lxc_key(line) not in LXC_OVERRIDES)
     if not custom:
         return config
     kept = []
@@ -235,13 +258,13 @@ def file_binds(config):
     return found
 
 
-def filter_config(config, deployment, runtime_config=None):
+def filter_config(config, deployment, *ids_configs):
     """The configuration without the entries of the mounts the deployment
     declares itself: what is left belongs to the acceleration profile."""
     import oci_console
     config = without_custom_lxc(oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(config))),
                                 deployment)
-    declared = set(tmpfs_lines(deployment, runtime_config if runtime_config is not None else config))
+    declared = {line for source in (config, *ids_configs) for line in tmpfs_lines(deployment, source)}
     files = {m['source'] for m in deployment.get('mounts', []) if m.get('type') == 'host-bind'}
 
     def own(line):
@@ -253,13 +276,20 @@ def filter_config(config, deployment, runtime_config=None):
                         line.startswith(b'lxc.mount.entry: ') and own(line)))
 
 
+def recovery_ids(state):
+    """The configurations a tmpfs owned by the image user of a journal can
+    have been rendered with: the one before the operation, and the owners its
+    tmpfs mounts had then."""
+    before_config = state.get('before_config')
+    if not isinstance(before_config, str):
+        return []
+    return [before_config.encode(), *rendered_ids(before_config.encode())]
+
+
 def check_recovery(config, state):
     plans = [state.get(key, {}).get('deployment', {}) for key in ('record', 'candidate_contract')]
     config = without_custom_lxc(config, *plans)
-    configs = [config]
-    before_config = state.get('before_config')
-    if isinstance(before_config, str):
-        configs.append(before_config.encode())
+    configs = [config, *recovery_ids(state)]
     permitted = {line for plan in plans for source in configs for line in tmpfs_lines(plan, source)}
     for line in config.decode().splitlines():
         if line.startswith('lxc.mount.entry: tmpfs ') and line.split(': ', 1)[1] not in permitted:

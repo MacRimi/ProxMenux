@@ -52,6 +52,14 @@ def immich_prerequisites(rootfs, role, image):
     return adapter_prerequisites(rootfs, role, image, 'install_immich_stack.sh', required)
 
 
+def adapted_startup(arguments, expected, refused):
+    """The startup of a member as its adapter declares it, followed by the
+    arguments the user added in Proxmox: the new container gets them too."""
+    if arguments[:len(expected)] != expected:
+        raise ValueError(refused)
+    return arguments
+
+
 def immich_record(record):
     projection = normalize(record)
     recipe = record['deployment']['rootfs_replay']
@@ -70,8 +78,8 @@ def immich_record(record):
                              'python', '-m', 'immich_ml'],
     }
     runtime = projection['runtime']
-    if shlex.split(runtime.get('entrypoint', '')) != expected[role]:
-        raise ValueError(translate('The Immich startup was modified or cannot be reproduced'))
+    startup = adapted_startup(shlex.split(runtime.get('entrypoint', '')), expected[role],
+                              translate('The Immich startup was modified or cannot be reproduced'))
     acceleration = record['deployment'].get('machine_learning', {}).get('acceleration', 'cpu')
     if role == 'machine-learning' and acceleration not in ('cpu', 'openvino', 'cuda', 'rocm'):
         raise ValueError(translate('Immich GPU profile not validated'))
@@ -108,7 +116,7 @@ def immich_record(record):
         candidate = {'devices': devices, 'environment': [
             {'name': 'NVIDIA_DRIVER_CAPABILITIES', 'value': capabilities}]}
         oci_accelerators.check(record['observed']['config'].encode(), candidate)
-    translated = {'compose_entrypoint': expected[role], 'command': []}
+    translated = {'compose_entrypoint': startup, 'command': []}
     for native, target in (('lxc.init.cwd', 'working_directory'), ('lxc.signal.halt', 'halt_signal')):
         if native in runtime:
             translated[target] = runtime[native]
@@ -395,10 +403,11 @@ def official_application_profile(record, adapter, adapted_entrypoints):
         expected = inherited + command
         if not expected or any(not isinstance(arg, str) for arg in expected):
             raise ValueError(translate('The official startup of the application is missing'))
-    if arguments != expected:
-        raise ValueError(translate('The startup differs from the declared adapter'))
-    # The application follows the new image defaults, not the old entrypoint.
-    translated = {} if role == 'application' else {'compose_entrypoint': arguments, 'command': []}
+    adapted_startup(arguments, expected, translate('The startup differs from the declared adapter'))
+    # The application follows the new image defaults, not the old entrypoint,
+    # unless the user added arguments to it: then it keeps the whole command.
+    translated = ({} if role == 'application' and arguments == expected
+                  else {'compose_entrypoint': arguments, 'command': []})
     for native, target in (('lxc.init.cwd', 'working_directory'),
                            ('lxc.signal.halt', 'halt_signal')):
         if native in runtime:
@@ -434,8 +443,7 @@ def nextcloud_installer_profile(record):
         'database': ['/usr/local/bin/nextcloud-postgres-lxc-start'],
         'cache': ['docker-entrypoint.sh', 'redis-server'],
     }[role]
-    if arguments != expected:
-        raise ValueError(translate('The startup differs from the declared Nextcloud adapter'))
+    adapted_startup(arguments, expected, translate('The startup differs from the declared Nextcloud adapter'))
     translated = {'compose_entrypoint': arguments, 'command': []}
     for native, target in (('lxc.init.cwd', 'working_directory'),
                            ('lxc.signal.halt', 'halt_signal')):

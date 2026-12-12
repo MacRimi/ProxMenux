@@ -23,6 +23,7 @@ import socket
 import subprocess
 import stat
 import tarfile
+import tempfile
 import sys
 import time
 import uuid
@@ -731,7 +732,7 @@ def candidate_contract(record, operation, proposal=None):
     if operation == 'update':
         if proposal is not None:
             raise ValueError(translate('An update does not accept configuration changes'))
-        return without_engine_lxc(with_usb_identity(with_default_healthcheck(copy.deepcopy(record))))
+        return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record))))
     if not isinstance(proposal, dict) or proposal.get('operation') != 'recreate':
         raise ValueError(translate('Recreating requires a confirmed proposal'))
     if (proposal.get('base_config_sha256') is not None
@@ -754,7 +755,14 @@ def candidate_contract(record, operation, proposal=None):
             result['deployment'][key] = copy.deepcopy(record['deployment'][key])
         else:
             result['deployment'].pop(key, None)
-    return without_engine_lxc(with_usb_identity(with_default_healthcheck(result)))
+    return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(result, record))))
+
+
+def with_own_address(candidate, record):
+    """A container given another fixed address, in Proxmox or in Modify: the
+    variables built from its address take the new one."""
+    instances.follow_address(candidate['deployment'], candidate.get('template'), record)
+    return candidate
 
 
 def without_engine_lxc(candidate):
@@ -797,17 +805,63 @@ ADOPTABLE = {'memory': ('resources', 'memory_mb'), 'swap': ('resources', 'swap_m
              'vlan_tag': ('network', 'vlan_tag')}
 
 
+def take_adopted(target, name, value):
+    """Store a setting adopted from Proxmox. A start command no longer set by
+    the user is not kept: the container follows the image."""
+    if name == 'custom_entrypoint' and value is None:
+        target.pop(name, None)
+    else:
+        target[name] = value
+
+
 def network_fields(net):
     """What a network line says that the record of an application keeps."""
     fields = dict(item.split('=', 1) for item in (net or '').split(',') if '=' in item)
     tag = fields.get('tag')
-    return {'bridge': fields.get('bridge'), 'ipv4': fields.get('ip'), 'gateway': fields.get('gw'),
+    # A line without ip= sets no IPv4 address, the same as ip=manual.
+    return {'bridge': fields.get('bridge'), 'ipv4': fields.get('ip') or ('manual' if fields else None),
+            'gateway': fields.get('gw'),
             'firewall': fields.get('firewall', '0') == '1', 'vlan_tag': int(tag) if tag else None}
 
 
 # What the engine writes itself among the lxc.* lines of a container.
 ENGINE_LXC = ('lxc.environment', 'lxc.init.', 'lxc.signal.', 'lxc.console.', 'lxc.hook.', 'lxc.include',
               'lxc.idmap', 'lxc.mount.auto')
+# Of those, the ones a user can set in Proxmox in place of what the recipe
+# says. The rebuilt container gets the user's value instead of the recipe's.
+LXC_OVERRIDES = runtime_settings.LXC_OVERRIDES
+lxc_key = runtime_settings.lxc_key
+
+
+def check_lxc_overrides(deployment):
+    """The values a user set in place of the recipe's, checked as the
+    installer checks them, before anything is stopped. A user or group takes
+    the range the installer gives the application user; the groups of an
+    unprivileged container, the IDs it maps."""
+    unprivileged = deployment.get('security', {}).get('unprivileged', True) is not False
+    for line in deployment.get('custom_lxc', []):
+        key = lxc_key(line)
+        if key not in LXC_OVERRIDES:
+            continue
+        value = line.split(':', 1)[1].strip()
+        if key in ('lxc.init.uid', 'lxc.init.gid'):
+            valid = re.fullmatch(r'[0-9]{1,10}', value) and int(value) < mount_idmap.CONTAINER_IDS
+        elif key == 'lxc.init.groups':
+            valid = re.fullmatch(r'[0-9]+(?:,[0-9]+)*', value) and not (
+                unprivileged and any(int(group) >= mount_idmap.CONTAINER_IDS for group in value.split(',')))
+        elif key == 'lxc.init.cwd':
+            valid = value.startswith('/') and not any(c.isspace() for c in value)
+        else:
+            valid = re.fullmatch(r'SIG[A-Z0-9]+', value)
+        if not valid:
+            raise ValueError(f"{translate('A setting changed in Proxmox has a value the new container cannot use:')} {line}")
+
+
+def refuse_container_idmap(keys):
+    """The ID map of the whole container is the engine's: a mapping for a
+    host directory is set per mount, in OCI Modify."""
+    if any(key == 'lxc.idmap' for key in keys):
+        raise ValueError(translate('The user ID map of the container (lxc.idmap) was changed in Proxmox. ProxMenux cannot keep that change: remove those lines and map the IDs of a host directory in OCI Modify, Mount user mapping (idmap).'))
 
 
 def without_backup_snapshot(config):
@@ -855,6 +909,8 @@ def settings(config):
 def custom_lxc(record, config):
     """The raw lxc.* lines the user added in Proxmox: the ones saved before that
     are still there, and the new ones. A rebuilt container gets them back.
+    A user, group, working directory or stop signal set there takes the place
+    of the recipe's.
     Of the lines that pass USB devices, only those the recorded devices need
     are the engine's: one the user wrote by hand is kept like any other."""
     before = record['observed']['config'].splitlines()
@@ -865,20 +921,33 @@ def custom_lxc(record, config):
         usb_lines = None
     lines = config.decode().splitlines()
     return [line for line in lines if line.startswith('lxc.') and ': ' in line
-            and not line.startswith(ENGINE_LXC) and not nested_mounts.own(line)
+            and (not line.startswith(ENGINE_LXC) or lxc_key(line) in LXC_OVERRIDES)
+            and not nested_mounts.own(line)
             and not (line.strip() in usb_lines if usb_lines is not None else usb_passthrough.own(line))
             and (line in saved or line not in before)]
 
 
+def with_features(features, added):
+    """A features line with the ones a recipe adds; each takes the place of the
+    same feature already there."""
+    items = [item for item in features.split(',') if item]
+    for item in added:
+        name = item.split('=', 1)[0]
+        items = [old for old in items if old.split('=', 1)[0] != name] + [item]
+    return ','.join(items)
+
+
 def kept_settings(record, candidate, cfg):
-    """What a rebuilt container takes from the one it replaces. The network and
-    the features go back as they are unless Modify has just changed them.
+    """What a rebuilt container takes from the one it replaces. The network goes
+    back as it is unless Modify has just changed it. The features go back as
+    the user left them, absent too; a newer recipe only adds the ones it needs.
     Protection comes back at the end: a protected container cannot be replaced."""
     kept = {key: cfg[key] for key in KEPT_AS_IS if key in cfg and key != 'protection'}
     if 'cores' not in cfg:
         kept.pop('cpulimit', None)
-    if candidate['deployment'].get('security') != record['deployment'].get('security'):
-        kept.pop('features', None)
+    kept['features'] = with_features(cfg.get('features', ''), [
+        item for item in candidate['deployment'].get('features') or []
+        if item not in (record['deployment'].get('features') or [])])
     if 'net0' in cfg and candidate['deployment'].get('network') == record['deployment'].get('network'):
         kept['net0'] = cfg['net0']
     # Only a command the user set: the one of the image changes with the image.
@@ -1009,14 +1078,70 @@ def refuse_missing_start_file(vmid, archive, candidate, command):
         return
     message = (f"{translate('The start command set in Proxmox runs a file that is not in the new image:')} {missing}\n"
                f"{translate('Files added inside the container are replaced on every update. Set the start command back to the one of the image, or keep that file in a data volume, and update again.')}")
-    try:
-        image_command = oci_runtime.image_start_command(Path(archive))
-    except (OSError, ValueError, KeyError, tarfile.TarError, oci_runtime.RuntimeResolutionError):
-        image_command = []
-    if image_command and all(word and not any(c.isspace() or c in '"\'\\$`' for c in word) for word in image_command):
-        message += f"\n{translate('To set the start command of the image back:')} pct set {vmid} --entrypoint \"{' '.join(image_command)}\""
+    # Deleting it is what makes the container follow the start command of
+    # each new image; setting one by hand would fix it again.
+    message += (f"\n{translate('To stop setting the start command and follow the one of each new image:')} "
+                f"pct set {vmid} --delete entrypoint")
     log(f'start command refused: {command}')
     raise ValueError(message)
+
+
+def refuse_missing_member_start_file(record, archive):
+    """A member of a stack that keeps the startup of its image, as with the
+    arguments the user added to it, runs the program of the image it was
+    built from. Refuse before the stack is stopped when the new image does
+    not have that program."""
+    command = ((record.get('template') or {}).get('proxmox', {}).get('installer_profile', {})
+               .get('runtime') or {}).get('compose_entrypoint')
+    defaults = (record.get('observed') or {}).get('image', {}).get('defaults') or {}
+    image_start = [*(defaults.get('Entrypoint') or []), *(defaults.get('Cmd') or [])]
+    if (not isinstance(command, list) or not command or not all(isinstance(word, str) for word in command)
+            or not image_start or command[0] != image_start[0]):
+        return
+    mounts = [m.get('container_path') or '' for m in record.get('deployment', {}).get('mounts', [])]
+    if any(path and (command[0] == path or command[0].startswith(path.rstrip('/') + '/')) for path in mounts):
+        return
+    try:
+        missing = oci_runtime.missing_start_file(Path(archive), shlex.join(command))
+    except (OSError, ValueError, KeyError, tarfile.TarError, oci_runtime.RuntimeResolutionError) as error:
+        log(f'start command check skipped: {error}')
+        return
+    if missing:
+        log(f'member start command refused: {shlex.join(command)}')
+        raise ValueError(f"{translate('The start command set in Proxmox runs a file that is not in the new image:')} {missing}\n"
+                         f"{translate('Files added inside the container are replaced on every update. Set the start command back to the one of the image, or keep that file in a data volume, and update again.')}")
+
+
+def installer_start_command(template, archive):
+    """The start command the installer gives a new container of this image,
+    as words: the one of the recipe, or the one of the image. None when it
+    cannot be told."""
+    runtime = (template or {}).get('proxmox', {}).get('installer_profile', {}).get('runtime') or {}
+    try:
+        if runtime.get('entrypoint'):
+            return shlex.split(runtime['entrypoint'])
+        if not archive:
+            return None
+        command = runtime.get('command')
+        if isinstance(command, list) and not command:
+            command = None
+        compose_entrypoint = runtime.get('compose_entrypoint')
+        if command is not None or compose_entrypoint is not None:
+            return shlex.split(oci_runtime.effective_entrypoint(Path(archive), command, compose_entrypoint))
+        return oci_runtime.image_start_command(Path(archive)) or None
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, oci_runtime.RuntimeResolutionError):
+        return None
+
+
+def follows_image(record, command):
+    """Whether a start command set in Proxmox is the one the installer gives the
+    image anyway: the container then follows the image again."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return False
+    return words == installer_start_command(record.get('template'),
+                                            record.get('observed', {}).get('archive_path'))
 
 
 def external_changes(record, config, adopt=True):
@@ -1043,7 +1168,11 @@ def external_changes(record, config, adopt=True):
         value = now.get(key)
         if key == 'onboot':
             values[key] = value == '1'
-        elif key in ('hostname', 'entrypoint') and value:
+        elif key == 'entrypoint':
+            # Deleted in Proxmox, or set back to the one of the image: the
+            # container follows the image again.
+            values[key] = None if not value or follows_image(record, value) else value
+        elif key == 'hostname' and value:
             values[key] = value
         elif key == 'cpuunits' and value is None:
             values[key] = None
@@ -1051,6 +1180,7 @@ def external_changes(record, config, adopt=True):
             if int(value) > 0 or key == 'swap':
                 values[key] = int(value)
     refused = [key for key in changed if key not in values and key not in KEPT_AS_IS]
+    refuse_container_idmap(refused)
     if refused:
         raise ValueError(f"{translate('The container was changed outside ProxMenux and an update would discard those changes:')} "
                          f"{', '.join(refused)}")
@@ -1205,7 +1335,10 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         recorded = deployment.get(section, {}) if section else deployment
         target = desired.setdefault(section, {}) if section else desired
         if target.get(name) == recorded.get(name):
-            target[name] = value
+            take_adopted(target, name, value)
+    if not coordinated:
+        instances.follow_address(desired, candidate.get('template'), record)
+    check_lxc_overrides(desired)
     # Lines the user added are carried over and are not part of what is checked.
     config = runtime_settings.without_custom_lxc(without_backup_snapshot(config), deployment)
     cfg = parse_config(config)
@@ -1235,7 +1368,9 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     public_routes.check(config, deployment, record['vmid'], record['installation_id'])
     if deployment.get('stack_public_routes'):
         runtime_keys.add('lxc.include')
-    runtime_settings.check(without_public_routes(config, record['vmid']), deployment, record['vmid'])
+    # A user set in Proxmox reaches the tmpfs owners on the rebuild.
+    rendered_ids = runtime_settings.rendered_ids(config)
+    runtime_settings.check(without_public_routes(config, record['vmid']), deployment, record['vmid'], *rendered_ids)
     coordinated_keys = {'hookscript', *KEPT_AS_IS} if coordinated else set(KEPT_AS_IS)
     preserved_keys = {'nameserver', 'searchdomain', 'timezone', 'protection'} if in_place else set()
     detached = unused_volumes(config)
@@ -1295,7 +1430,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('Changing the rootfs or its storage requires a separate migration'))
     actual = mounts(config)
     gpu_devices.preserve_recorded_container_gids(record, candidate, config)
-    gpu_devices.check(config, deployment)
+    gpu_devices.check(config, deployment, *rendered_ids)
     if baseline:
         gpu_devices.verify_baseline(record['observed'].get('gpu_devices', {}), deployment)
     recorded_files = {m['source']: bool(m.get('read_only')) for m in deployment.get('mounts', []) if is_file_bind(m, files)}
@@ -1333,6 +1468,43 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     if not mac:
         raise ValueError(translate('The MAC address of the container cannot be kept'))
     return cfg, actual, mac
+
+
+def previous_application_ids(record):
+    """The user the installer gave the application of the container being
+    replaced: a reused volume it still owns follows a new one. None when it
+    cannot be told."""
+    try:
+        return list(mount_idmap.application_ids(record['deployment'], record.get('template'),
+                                                record.get('observed', {}).get('config', '')))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def check_host_network(template, deployment):
+    """What the installer needs of the host network (the bridge, the address
+    of the container, host-gateway, the host monitor), asked with its check
+    mode while the container still runs: one it cannot use stops here."""
+    env = {key: value for key, value in os.environ.items()
+           if key not in ('OCI_LOG', 'PROXMENUX_OCI_TRANSACTION', 'PROXMENUX_INSTANCE_LOCK_FD')}
+    env['OCI_SPINNER'] = '0'
+    with tempfile.TemporaryDirectory(prefix='proxmenux-oci-check-') as directory:
+        files = []
+        for name, value in (('template.json', template), ('deployment.json', deployment)):
+            path = Path(directory) / name
+            path.write_text(json.dumps(value))
+            files.append(str(path))
+        try:
+            result = subprocess.run(['bash', str(Path(__file__).with_name('install_oci.sh')), *files, 'check'],
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=120)
+        except subprocess.TimeoutExpired as error:
+            log(f'host network check timed out: {error}')
+            raise ValueError(translate('The host network could not be checked')) from error
+    if result.returncode:
+        log_output(result.stdout, result.stderr)
+        lines = [screen_text(line).strip() for line in (result.stdout + '\n' + result.stderr).split('\n')]
+        errors = [line[len('[ERROR] '):] for line in lines if line.startswith('[ERROR] ')]
+        raise ValueError(errors[-1] if errors else translate('The host network could not be checked'))
 
 
 def carried_rootfs_paths(record, desired, coordinated=None):
@@ -1389,11 +1561,14 @@ def freeze_host_sources(record, candidate, acknowledge_external_data, files=()):
     return original, desired
 
 
-def check_runtime_mounts(config, deployment):
+def check_runtime_mounts(config, deployment, *ids_configs):
     # Lines the user added are carried over and are not part of what is checked.
+    # A container that was not rebuilt passes the users its tmpfs mounts were
+    # rendered with (ids_configs).
     config = runtime_settings.without_custom_lxc(config, deployment)
     public_routes.check(config, deployment, deployment['vmid'])
-    runtime_settings.check(without_public_routes(config, deployment['vmid']), deployment, deployment['vmid'])
+    runtime_settings.check(without_public_routes(config, deployment['vmid']), deployment, deployment['vmid'],
+                           *ids_configs)
     nested_mounts.check(config)
     usb_passthrough.check(config, deployment)
     actual = mounts(config)
@@ -2320,6 +2495,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
             runtime_template.setdefault('proxmox', {}).setdefault('installer_profile', {})[
                 'startup_healthcheck'] = copy.deepcopy(runtime_check)
         msg_info(translate('Preparing the update...') if update else translate('Preparing the changes...'))
+    checked = copy.deepcopy(candidate['deployment'])
+    checked.setdefault('network', {})['mac_address'] = mac
+    check_host_network(runtime_template, checked)
     # A member of a stack is backed up by its stack before it gets here. A fast
     # ZFS recovery restores clones, which take no room of their own.
     if not coordinated and not (not keep_backup and not force_archive and backup_compression == 'zstd'
@@ -2343,6 +2521,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     runtime_deployment.update(onboot=False, start_after_create=not bool(coordinated),
                               transaction_reuse_mounts=[dict(m, container_path=p)
                                   for p, m in actual.items() if p in required and not m['volume'].startswith('/')])
+    previous_ids = previous_application_ids(record)
+    if previous_ids is not None:
+        runtime_deployment['transaction_application_ids'] = previous_ids
     state = {'schema_version': 1, 'id': directory.name, 'vmid': vmid, 'operation': operation,
              'record': record, 'candidate_contract': candidate, 'before_config': before.decode(),
              'retained_unused': unused_volumes(before),
@@ -2484,8 +2665,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     move_retained_unused(state, to_stage=False)
     if coordinated:
         for key, value in state['preserved_stack_config'].items():
-            if key == 'tags' and not value:
-                run('pct', 'set', str(vmid), '--delete', 'tags')
+            if key in ('tags', 'features') and not value:
+                run('pct', 'set', str(vmid), '--delete', key)
             else:
                 run('pct', 'set', str(vmid), '--' + key, value)
         check_runtime_mounts(run('pct', 'config', str(vmid)), candidate['deployment'])
@@ -2629,11 +2810,14 @@ def cleanup_restored_format_dirs(vmid, deployment, installation_id, template=Non
     deployment = dict(deployment, mounts=[m for m in deployment.get('mounts', [])
                                           if m.get('type') != 'managed-volume' or m.get('backup') is not False])
     archived = archived_volume_owners(archive, compression, deployment)
+    # The clones of a fast ZFS recovery are the volumes as they were, owners
+    # included: the recipe is not applied over them.
+    cloned = bool(archive) and zfs_recovery.is_fast(archive)
     run('pct', 'mount', str(vmid))
     try:
         rootfs = Path('/var/lib/lxc') / str(vmid) / 'rootfs'
         remove_empty_format_directories(rootfs, deployment)
-        if template is not None or archived:
+        if not cloned and (template is not None or archived):
             restore_volume_owners(rootfs, deployment, template, config, archived)
     finally:
         oci_mount_lock.release(vmid, run)
@@ -2681,8 +2865,9 @@ def complete_recovery(root, journal, state):
     # The udev rule lives on the host: it goes back to the USB devices of the
     # restored installation, whatever the failed one had written.
     usb_passthrough.write_rules(vmid, record['deployment'])
-    check_runtime_mounts(config, record['deployment'])
-    gpu_devices.check(config, record['deployment'])
+    restored_ids = runtime_settings.recovery_ids(state)
+    check_runtime_mounts(config, record['deployment'], *restored_ids)
+    gpu_devices.check(config, record['deployment'], *restored_ids)
     if show:
         msg_ok(translate('Restored installation checked'))
     if not state.get('coordinated') and run('pct', 'status', str(vmid)).strip() == b'status: stopped':
