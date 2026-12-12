@@ -11892,7 +11892,7 @@
     "notes": [
       "After container startup, login, switch to the hermes user (su - hermes) and run 'hermes setup' to configure your model provider and gateway server.",
       "OpenAI-compatible API server available at http://<container-ip>:8642/v1. API key is stored in /home/hermes/.hermes/.env.",
-      "The dashboard only listens inside the container. Set a password with 'passwd hermes' in the container console, then run on your own computer: ssh -fNL 9119:localhost:9119 hermes@<container-ip> and open http://localhost:9119\""
+      "The Webapp only listens inside the container. Set a password with 'passwd hermes' in the container console, then on your own computer run 'ssh -fNL 9119:localhost:9119 hermes@<container-ip>'. To sign in, run 'hermes webapp --no-open' as the hermes user and open the link it prints within 60 seconds."
     ],
     "warnings": [
       "Installation sources scripts outside of Community Scripts repo. Please check the source before installing.",
@@ -22718,8 +22718,8 @@
     ],
     "warnings": [],
     "port": 3000,
-    "website": "https://plant-it.org/",
-    "documentation": "https://docs.plant-it.org/latest/",
+    "website": "",
+    "documentation": "",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/plant-it.webp",
     "updateable": true,
     "privileged": false,
