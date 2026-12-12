@@ -61,7 +61,7 @@
               ["4", "<strong>Recent PBS tasks</strong>", "Shows the output of <code>proxmox-backup-manager task list --all true --limit 20</code>."],
               ["5", "<strong>System Utilities Installer</strong>", "The same installer as on Proxmox VE, described in <utilsLink>System Utilities Installer</utilsLink>. On PBS it installs from the repositories already configured and never changes them."],
               ["6", "<strong>Update PBS using configured repositories</strong>", "Updates the server's packages. See Updating the server below."],
-              ["7", "<strong>Back up PBS configuration</strong>", "Saves and verifies an encrypted copy of <code>/etc/proxmox-backup</code> in <code>/root</code> using <code>age</code>. Store it off the server and keep the passphrase separately. Datastore contents are excluded."],
+              ["7", "<strong>Back up PBS configuration</strong>", "Saves and verifies an encrypted copy of <code>/etc/proxmox-backup</code> in <code>/root</code> using <code>age</code>. Store it off the server and keep the passphrase separately. Datastore contents are excluded. The archive path stays visible until you press Enter."],
               ["s", "<strong>Settings</strong>", "The ProxMenux settings menu. See Settings below."],
               ["0", "<strong>Exit</strong>", "Closes ProxMenux."]
             ]

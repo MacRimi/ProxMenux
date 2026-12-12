@@ -1345,6 +1345,7 @@
   "Choose a host folder that already contains at least one .zim file. Kiwix Serve exits when the folder is empty; it does not download library files automatically.": "Выберите папку на хосте, в которой уже содержится хотя бы один файл .zim. Если папка пуста, Kiwix Serve завершит работу; файлы библиотеки не скачиваются автоматически.",
   "Choose a loader for Synology DSM:": "Выберите загрузчик для Synology DSM:",
   "Choose a logo for Fastfetch:": "Выберите логотип для Fastfetch:",
+  "Choose a passphrase in age, confirm it and enter it again to verify the backup.": "Задайте парольную фразу в age, подтвердите её и введите ещё раз для проверки резервной копии.",
   "Choose a password for the MicroBin admin area": "Задайте пароль для панели администратора MicroBin",
   "Choose a path to change it, or add a new one.": "Выберите путь для изменения или добавьте новый.",
   "Choose a recent server:": "Выберите сервер из недавно использованных:",

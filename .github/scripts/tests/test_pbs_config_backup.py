@@ -95,12 +95,12 @@ class PBSConfigBackupTests(unittest.TestCase):
         self.assertNotEqual(self.export().returncode, 0)
         self.assertEqual(list(self.out.iterdir()), [])
 
-    def test_platform_privilege_dependency_and_cancel_guards(self):
+    def script_with_test_menu(self):
         guard = self.work / 'backup.sh'
         src = SCRIPT.read_text().replace('/usr/local/share/proxmenux', '$FIXTURE')
         src = src.replace('$EUID', '$TEST_UID')
         self.assertIn('pbs_export_config /etc /root', src)
-        guard.write_text(src.replace('pbs_export_config /etc /root', 'echo attempted >&2'))
+        guard.write_text(src.replace('pbs_export_config /etc /root', 'fake_export'))
         (self.work / 'scripts/global').mkdir(parents=True)
         (self.work / 'scripts/global/platform-functions.sh').write_text("""
 pmx_is_pbs() { [[ "$PLATFORM" == pbs ]]; }
@@ -110,11 +110,25 @@ pmx_platform_field() { echo "$SUPPORTED"; }
 load_language() { :; }
 initialize_cache() { :; }
 translate() { echo "$1"; }
-msg_error() { echo "$1"; }
-dialog() { echo "$*"; return 1; }
+show_proxmenux_logo() { echo logo; }
+msg_title() { echo "title $1"; }
+msg_info2() { echo "info $1"; }
+msg_ok() { echo "ok $1"; }
+msg_error() { echo "error $1"; }
+msg_success() { echo "pause $1"; }
+dialog() { echo "dialog $*"; [[ "$CONFIRM" == yes ]]; }
+fake_export() {
+    [[ "$CONFIRM" == yes ]] || { echo attempted >&2; return 1; }
+    [[ "$RESULT" == success ]] || return 1
+    echo /root/pbs-config-test.tar.gz.age
+}
 if [[ "$HAS_AGE" == yes ]]; then age() { return 1; }; fi
 PATH="$FIXTURE"
 """)
+        return guard
+
+    def test_platform_privilege_dependency_and_cancel_guards(self):
+        guard = self.script_with_test_menu()
         for platform, supported, uid, age, status, message in (
             ('pve', 'true', '0', 'yes', 1, 'supports PBS'),
             ('pbs', 'false', '0', 'yes', 1, 'supports PBS'),
@@ -126,10 +140,34 @@ PATH="$FIXTURE"
                 result = subprocess.run(
                     ['bash', str(guard)], capture_output=True, text=True, timeout=5,
                     env={**os.environ, 'FIXTURE': str(self.work), 'TEST_UID': uid,
-                         'PLATFORM': platform, 'SUPPORTED': supported, 'HAS_AGE': age})
+                         'PLATFORM': platform, 'SUPPORTED': supported, 'HAS_AGE': age, 'CONFIRM': 'no'})
                 self.assertEqual(result.returncode, status, result.stderr)
                 self.assertIn(message, result.stdout)
+                self.assertNotIn('logo', result.stdout)
                 self.assertEqual(result.stderr, '')
+
+    def test_confirmed_export_keeps_the_result_visible_until_enter(self):
+        guard = self.script_with_test_menu()
+        for outcome, code in [('success', 0), ('failed', 1)]:
+            with self.subTest(outcome=outcome):
+                result = subprocess.run(
+                    ['bash', str(guard)], capture_output=True, text=True, timeout=5, input='\n',
+                    env={**os.environ, 'FIXTURE': str(self.work), 'TEST_UID': '0',
+                         'PLATFORM': 'pbs', 'SUPPORTED': 'true', 'HAS_AGE': 'yes',
+                         'CONFIRM': 'yes', 'RESULT': outcome})
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(result.stderr, '')
+                output = result.stdout
+                self.assertEqual(output.count('dialog '), 1)
+                self.assertLess(output.index('--defaultno'), output.index('logo'))
+                self.assertIn('title Back up PBS configuration', output)
+                self.assertIn('ok Source  /etc/proxmox-backup', output)
+                self.assertIn('ok Destination Directory  /root', output)
+                self.assertIn('info Choose a passphrase in age', output)
+                self.assertEqual('ok Backup verified' in output, code == 0)
+                self.assertEqual('/root/pbs-config-test.tar.gz.age' in output, code == 0)
+                self.assertEqual('error PBS configuration backup failed' in output, code == 1)
+                self.assertTrue(output.rstrip().endswith('pause Press Enter to return to menu...'))
 
     def test_pbs_menu_and_translations(self):
         self.assertIn('7) bash "$LOCAL_SCRIPTS/backup_restore/pbs_config_backup.sh"', MENU.read_text())

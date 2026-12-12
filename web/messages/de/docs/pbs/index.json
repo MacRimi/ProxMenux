@@ -61,7 +61,7 @@
               ["4", "<strong>Letzte PBS-Aufgaben</strong>", "Zeigt die Ausgabe von <code>proxmox-backup-manager task list --all true --limit 20</code>."],
               ["5", "<strong>Installationsprogramm für Systemdienstprogramme</strong>", "Dasselbe Installationsprogramm wie auf Proxmox VE, beschrieben in <utilsLink>Systemwerkzeuge installieren</utilsLink>. Auf PBS installiert es aus den bereits konfigurierten Repositories und ändert sie nie."],
               ["6", "<strong>PBS mit den konfigurierten Repositories aktualisieren</strong>", "Aktualisiert die Pakete des Servers. Siehe Den Server aktualisieren weiter unten."],
-              ["7", "<strong>PBS-Konfiguration sichern</strong>", "Speichert und prüft mit <code>age</code> eine verschlüsselte Kopie von <code>/etc/proxmox-backup</code> in <code>/root</code>. Bewahren Sie die Datei außerhalb des Servers und die Passphrase separat auf. Die Inhalte der Datenspeicher sind ausgeschlossen."],
+              ["7", "<strong>PBS-Konfiguration sichern</strong>", "Speichert und prüft mit <code>age</code> eine verschlüsselte Kopie von <code>/etc/proxmox-backup</code> in <code>/root</code>. Bewahren Sie die Datei außerhalb des Servers und die Passphrase separat auf. Die Inhalte der Datenspeicher sind ausgeschlossen. Der Pfad zum Archiv bleibt sichtbar, bis Sie die Eingabetaste drücken."],
               ["s", "<strong>Einstellungen</strong>", "Das Einstellungsmenü von ProxMenux. Siehe Einstellungen weiter unten."],
               ["0", "<strong>Beenden</strong>", "Schließt ProxMenux."]
             ]

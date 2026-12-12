@@ -6,11 +6,14 @@ does not install packages or contact a remote server to store the backup.
 
 1. Pick a time when nobody is changing the configuration. The archive is
    created from live files and is not an atomic filesystem snapshot.
-2. Select **7 · Back up PBS configuration** and confirm the export.
-3. Choose a long, unique passphrase in `age`, confirm it, then enter it once
-   more to verify the archive. Keep the passphrase in a separate safe place.
-4. Copy the verified `/root/pbs-config-*.tar.gz.age` file to separate storage.
-   A copy kept only on this server can be lost with it.
+2. Select **7 · Back up PBS configuration**. The default answer is **No**.
+   Choose **Yes** to see the source and destination and begin the export.
+3. Enter a long, unique passphrase at the hidden `age` prompt, confirm it,
+   then enter it once more to verify the archive. Keep it in a separate safe place.
+4. On success, note the exact path in the terminal before pressing **Enter**.
+   Copy the verified `/root/pbs-config-*.tar.gz.age` file to separate storage.
+   A copy kept only on this server can be lost with it. If verification fails,
+   the export discards its temporary file and leaves earlier backups intact.
 
 ## What is covered
 
