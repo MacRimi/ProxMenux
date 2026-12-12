@@ -38,6 +38,7 @@ while true; do
         4 "$(translate 'Recent PBS tasks')" \
         5 "$(translate 'System Utilities Installer')" \
         6 "$(translate 'Update PBS using configured repositories')" \
+        7 "$(translate 'Back up PBS configuration')" \
         s "$(translate 'Settings')" \
         0 "$(translate 'Exit')" 2>&1 >/dev/tty) || break
     case "$choice" in
@@ -47,6 +48,7 @@ while true; do
         4) pbs_show "$(translate 'Recent PBS tasks')" proxmox-backup-manager task list --all true --limit 20 ;;
         5) bash "$LOCAL_SCRIPTS/utilities/system_utils.sh" ;;
         6) bash "$LOCAL_SCRIPTS/utilities/pbs_update.sh" ;;
+        7) bash "$LOCAL_SCRIPTS/backup_restore/pbs_config_backup.sh" ;;
         s) exec bash "$LOCAL_SCRIPTS/menus/config_menu.sh" ;;
         0) break ;;
     esac

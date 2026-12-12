@@ -26,7 +26,7 @@
           }
         },
         {
-          "p": "Pri akejkoľvek inej kombinácii sa ponuka PBS aj tak otvorí, ale aktualizácia balíkov a kontrola repozitárov sa zastavia so správou <strong>Táto operácia podporuje PBS 3 na Debiane 12 a PBS 4 na Debiane 13.</strong> Inštalátor systémových nástrojov sa stále otvorí, ale jeho inštalácie sa zastavia s rovnakou správou."
+          "p": "Pri akejkoľvek inej kombinácii sa ponuka PBS aj tak otvorí, ale aktualizácia balíkov, kontrola repozitárov a zálohovanie konfigurácie PBS sa zastavia so správou <strong>Táto operácia podporuje PBS 3 na Debiane 12 a PBS 4 na Debiane 13.</strong> Inštalátor systémových nástrojov sa stále otvorí, ale jeho inštalácie sa zastavia s rovnakou správou."
         }
       ]
     },
@@ -61,6 +61,7 @@
               ["4", "<strong>Nedávne úlohy PBS</strong>", "Zobrazí výstup <code>proxmox-backup-manager task list --all true --limit 20</code>."],
               ["5", "<strong>Inštalátor systémových nástrojov</strong>", "Rovnaký inštalátor ako na Proxmox VE, opísaný v časti <utilsLink>Inštalátor systémových nástrojov</utilsLink>. Na PBS inštaluje z už nakonfigurovaných repozitárov a nikdy ich nemení."],
               ["6", "<strong>Aktualizovať PBS pomocou nakonfigurovaných repozitárov</strong>", "Aktualizuje balíky servera. Pozrite časť Aktualizácia servera nižšie."],
+              ["7", "<strong>Zálohovať konfiguráciu PBS</strong>", "Pomocou <code>age</code> uloží do <code>/root</code> zašifrovanú kópiu <code>/etc/proxmox-backup</code> a overí ju. Súbor uchovávajte mimo servera a heslovú frázu oddelene. Obsah úložísk sa nezálohuje."],
               ["s", "<strong>Nastavenia</strong>", "Ponuka nastavení ProxMenuxu. Pozrite časť Nastavenia nižšie."],
               ["0", "<strong>Ukončiť</strong>", "Zatvorí ProxMenux."]
             ]

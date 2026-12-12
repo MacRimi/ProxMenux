@@ -26,7 +26,7 @@
           }
         },
         {
-          "p": "On any other combination the PBS menu still opens, but the package update and the repository check stop with <strong>This operation supports PBS 3 on Debian 12 and PBS 4 on Debian 13.</strong> The System Utilities Installer still opens, and its installations stop with the same message."
+          "p": "On any other combination the PBS menu still opens, but the package update, repository check and PBS configuration backup stop with <strong>This operation supports PBS 3 on Debian 12 and PBS 4 on Debian 13.</strong> The System Utilities Installer still opens, and its installations stop with the same message."
         }
       ]
     },
@@ -61,6 +61,7 @@
               ["4", "<strong>Recent PBS tasks</strong>", "Shows the output of <code>proxmox-backup-manager task list --all true --limit 20</code>."],
               ["5", "<strong>System Utilities Installer</strong>", "The same installer as on Proxmox VE, described in <utilsLink>System Utilities Installer</utilsLink>. On PBS it installs from the repositories already configured and never changes them."],
               ["6", "<strong>Update PBS using configured repositories</strong>", "Updates the server's packages. See Updating the server below."],
+              ["7", "<strong>Back up PBS configuration</strong>", "Saves and verifies an encrypted copy of <code>/etc/proxmox-backup</code> in <code>/root</code> using <code>age</code>. Store it off the server and keep the passphrase separately. Datastore contents are excluded."],
               ["s", "<strong>Settings</strong>", "The ProxMenux settings menu. See Settings below."],
               ["0", "<strong>Exit</strong>", "Closes ProxMenux."]
             ]
