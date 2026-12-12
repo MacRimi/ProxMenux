@@ -10917,6 +10917,59 @@ def _parse_smart_attributes(output_lines):
                 })
     return attributes
 
+
+def _scsi_self_tests(data):
+    """Return the active SCSI test separately from the completed history."""
+    active, history = {}, []
+    # Recent smartctl reports the fraction completed. Earlier reports may
+    # only have the running flag in the newest log entry (issue #763).
+    status = data.get('scsi_self_test_status') or {}
+    legacy = (data.get('scsi_self_test') or {}).get('status') or {}
+    if status.get('in_progress'):
+        active['status'] = 'running'
+        completed = status.get('completion_percent')
+        if isinstance(completed, (int, float)) and 0 <= completed <= 100:
+            active['progress'] = completed
+    elif legacy.get('value') == 15:
+        active['status'] = 'running'
+        remaining = legacy.get('remaining_percent')
+        if isinstance(remaining, (int, float)) and 0 <= remaining <= 100:
+            active['progress'] = 100 - remaining
+
+    # smartmontools scsiprint.cpp emits up to 20 numbered entries, newest
+    # first. Keep support for the table form without duplicating entries.
+    rows = (data.get('scsi_self_test_log') or {}).get('table') or []
+    if 'scsi_self_test_0' in data:
+        rows = [data.get(f'scsi_self_test_{i}') for i in range(20)]
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        code = row.get('code') or {}
+        outcome = row.get('result') or {}
+        label = code.get('string') or 'Unknown'
+        kind = 'other'
+        if code.get('value') in (1, 5) or 'short' in label.lower():
+            kind = 'short'
+        elif code.get('value') in (2, 6) or 'long' in label.lower() or 'extended' in label.lower():
+            kind = 'long'
+        if row.get('self_test_in_progress') or outcome.get('value') == 15:
+            if index == 0:
+                active['status'] = 'running'
+                if kind != 'other':
+                    active['test_type'] = kind
+            continue
+        if outcome.get('value') is None:
+            continue
+        history.append({
+            'type': kind,
+            'type_str': label,
+            'status': 'passed' if outcome['value'] == 0 else 'failed',
+            'status_str': outcome.get('string', ''),
+            'lifetime_hours': (row.get('power_on_time') or {}).get('hours'),
+        })
+    return active, history
+
+
 @app.route('/api/storage/smart/<disk_name>', methods=['GET'])
 @require_auth
 def api_smart_status(disk_name):
@@ -11198,22 +11251,17 @@ def api_smart_status(disk_name):
 
             # --- Detect device protocol (ATA vs SCSI/SAS) ---
             device_protocol = data.get('device', {}).get('protocol', '')
-            is_scsi = device_protocol == 'SCSI' or 'scsi_error_counter_log' in data or 'scsi_grown_defect_list' in data
+            is_scsi = device_protocol in ('SCSI', 'SAS') or any(key in data for key in (
+                'scsi_error_counter_log', 'scsi_grown_defect_list', 'scsi_self_test_0', 'scsi_self_test_status',
+            ))
 
             ata_data = data.get('ata_smart_data', {})
             capabilities = ata_data.get('capabilities', {})
 
             # --- Detect test in progress ---
             if is_scsi:
-                # SCSI: check background self-test status
-                scsi_selftest_status = data.get('scsi_self_test', {}).get('status', {})
-                scsi_st_value = scsi_selftest_status.get('value', 0)
-                # value 15 = in progress on SCSI
-                if scsi_st_value == 15:
-                    result['status'] = 'running'
-                    remaining_pct = scsi_selftest_status.get('remaining_percent')
-                    if remaining_pct is not None:
-                        result['progress'] = 100 - remaining_pct
+                active, self_test_history = _scsi_self_tests(data)
+                result.update(active)
             else:
                 self_test_block = ata_data.get('self_test', {})
                 st_status = self_test_block.get('status', {})
@@ -11228,13 +11276,17 @@ def api_smart_status(disk_name):
             # Fallback text detection in case JSON misses it
             if result['status'] != 'running':
                 try:
+                    # SAS drives report the running test in the first log row, not -c.
+                    query = ['-l', 'selftest'] if is_scsi else ['-c']
                     cproc = subprocess.run(
-                        ['smartctl', '-c', *resolved_type_args, device],
+                        ['smartctl', *query, *resolved_type_args, device],
                         capture_output=True,
                         text=True,
                         timeout=10,
                     )
-                    if 'Self-test routine in progress' in cproc.stdout or '% of test remaining' in cproc.stdout:
+                    running_row = is_scsi and re.search(
+                        r'^#[ \t]*1[ \t]+.*Self test in progress', cproc.stdout, re.I | re.M)
+                    if running_row or 'Self-test routine in progress' in cproc.stdout or '% of test remaining' in cproc.stdout:
                         result['status'] = 'running'
                         match = re.search(r'(\d+)% of test remaining', cproc.stdout)
                         if match:
@@ -11297,25 +11349,8 @@ def api_smart_status(disk_name):
                 error_log_count = data.get('ata_smart_error_log', {}).get('summary', {}).get('count', 0)
 
             # --- Self-test history ---
-            self_test_history = []
-            if is_scsi:
-                # SCSI self-test log format
-                scsi_st_table = data.get('scsi_self_test_log', {}).get('table', [])
-                for entry in scsi_st_table:
-                    code = entry.get('code', {})
-                    type_str = code.get('string', 'Unknown')
-                    t_norm = 'short' if 'Short' in type_str or 'short' in type_str else 'long' if ('Extended' in type_str or 'Long' in type_str or 'long' in type_str) else 'other'
-                    result_val = entry.get('result', {}).get('value', 0)
-                    passed_flag = result_val == 0  # 0 = completed without error
-                    result_str = entry.get('result', {}).get('string', '')
-                    self_test_history.append({
-                        'type': t_norm,
-                        'type_str': type_str,
-                        'status': 'passed' if passed_flag else 'failed',
-                        'status_str': result_str,
-                        'lifetime_hours': entry.get('power_on_time', {}).get('hours'),
-                    })
-            else:
+            if not is_scsi:
+                self_test_history = []
                 st_table = data.get('ata_smart_self_test_log', {}).get('standard', {}).get('table', [])
                 for entry in st_table:
                     type_str = entry.get('type', {}).get('string', 'Unknown')
