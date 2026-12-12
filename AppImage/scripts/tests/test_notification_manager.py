@@ -228,6 +228,38 @@ class TestNotificationManagerSettings(_NotificationManagerTestBase):
         self.assertEqual(fresh_manager._config.get('telegram.topic_id.backup'), '222')
 
 
+class TestCPUProcessSample(unittest.TestCase):
+    def test_snapshot_uses_only_stat_and_skips_missing_or_malformed_processes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            proc = Path(folder)
+            for pid, name in [(101, 'ffmpeg'), (102, 'bad\nname'), (103, '<html>')]:
+                entry = proc / str(pid)
+                entry.mkdir()
+                stat = ['R'] + ['0'] * 19
+                stat[11], stat[12], stat[19] = '21', '4', '9435'
+                (entry / 'stat').write_text(f"{pid} ({name}) " + ' '.join(stat))
+                (entry / 'cmdline').write_text('must never be included')
+            (proc / '104').mkdir()
+            (proc / '105').mkdir()
+            (proc / '105' / 'stat').write_text('incomplete')
+            self.assertEqual(notification_manager._process_cpu_sample(proc, float('inf')),
+                             {('101', 9435, 'ffmpeg'): 25})
+            self.assertEqual(notification_manager._process_cpu_sample(proc, 0), {})
+        self.assertEqual(notification_manager._top_cpu_processes(proc), '')
+
+    def test_top_three_use_host_capacity_and_exclude_pid_reuse_and_new_processes(self):
+        before = {('1', 1, 'kvm'): 100, ('2', 2, 'db'): 10, ('3', 3, 'ffmpeg'): 400,
+                  ('4', 4, 'tar'): 50, ('5', 5, 'reused'): 5}
+        after = {('1', 1, 'kvm'): 150, ('2', 2, 'db'): 15, ('3', 3, 'ffmpeg'): 430,
+                 ('4', 4, 'tar'): 51, ('5', 6, 'reused'): 900, ('6', 7, 'new'): 600}
+        with patch.object(notification_manager, '_process_cpu_sample', side_effect=[before, after]), \
+                patch('time.sleep'), patch('time.monotonic', side_effect=[0, 0, 0.25]), \
+                patch('os.sysconf', return_value=100), patch('os.cpu_count', return_value=4):
+            self.assertEqual(notification_manager._top_cpu_processes().splitlines(), [
+                'kvm (PID 1) · 50.0%', 'ffmpeg (PID 3) · 30.0%', 'db (PID 2) · 5.0%',
+            ])
+
+
 class TestNotificationManagerCategoryTopicDispatch(_NotificationManagerTestBase):
     """End-to-end dispatch routing across categories, fallbacks, rich cards, and bursts."""
 
@@ -276,6 +308,37 @@ class TestNotificationManagerCategoryTopicDispatch(_NotificationManagerTestBase)
 
         self.tg_channel = self.manager._channels['telegram']
         self.tg_channel._http_request = fake_http
+
+    def test_cpu_samples_once_for_all_channels_and_after_filtering(self):
+        self.manager._channels['other'] = self.tg_channel
+        data = {'value': 97, 'cores': 8, 'details': 'Sustained for 130s'}
+        with patch.object(notification_manager, '_top_cpu_processes', return_value='ffmpeg (PID 42) · 48.0%') as sample, \
+                patch.object(notification_manager, '_format_with_ai_bounded', return_value=None) as ai:
+            self.manager._dispatch_event(NotificationEvent('cpu_high', 'CRITICAL', data, source='health'))
+        sample.assert_called_once_with()
+        self.assertTrue(ai.called)
+        self.assertNotIn('ffmpeg', str(ai.call_args_list))
+        self.assertEqual(len(self.requests), 2)
+        for request in self.requests:
+            text = request['payload']['text']
+            self.assertIn('Sustained for 130s', text)
+            self.assertIn('Top processes by CPU', text)
+            self.assertEqual(text.count('ffmpeg (PID 42) · 48.0%'), 1)
+
+    def test_unrelated_filtered_and_external_events_do_not_sample(self):
+        with patch.object(notification_manager, '_top_cpu_processes') as sample:
+            for event, source in [('ram_high', 'health'), ('cpu_high', 'cli')]:
+                self.manager._dispatch_to_channels('Alert', 'Details', 'WARNING', event, {}, source)
+            self.manager._config['telegram.event.cpu_high'] = 'false'
+            self.manager._dispatch_to_channels('Alert', 'Details', 'CRITICAL', 'cpu_high', {}, 'health')
+        sample.assert_not_called()
+
+    def test_missing_sample_keeps_cpu_alert_intact(self):
+        with patch.object(notification_manager, '_top_cpu_processes', return_value=''):
+            delivered = self.manager._dispatch_to_channels('Alert', 'Details', 'WARNING', 'cpu_high', {}, 'health')
+        self.assertTrue(delivered)
+        self.assertIn('Details', self.requests[0]['payload']['text'])
+        self.assertNotIn('PID', self.requests[0]['payload']['text'])
 
     def test_event_pipeline_routes_overridden_categories_and_falls_back_to_default(self):
         with patch.object(self.manager, '_is_backup_running', return_value=False):
