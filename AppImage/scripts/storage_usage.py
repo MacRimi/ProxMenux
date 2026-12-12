@@ -144,9 +144,10 @@ def _docker_estimates(text):
 
 
 def _excludes(mounts):
-    # GNU du matches --exclude as a glob. Quote special characters so
-    # unusual mount names cannot change what is excluded.
-    return ["--exclude=" + re.sub(r"([\\*?\[])", r"\\\1", path) for path in sorted(mounts)]
+    # Both GNU and uutils du accept bracket expressions. A backslash
+    # before a glob character is not interpreted the same way by both.
+    quote = str.maketrans({"*": "[*]", "?": "[?]", "[": "[[]", "\\": r"[\\]"})
+    return ["--exclude=" + path.translate(quote) for path in sorted(mounts)]
 
 
 def _inspect(vmid):

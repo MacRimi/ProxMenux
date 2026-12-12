@@ -136,19 +136,23 @@ class StorageUsage(unittest.TestCase):
         with self.assertRaises(usage.Unavailable):
             usage._run(0, ["false"], time.monotonic() + 2)
 
-    @unittest.skipUnless(sys.platform == "linux", "GNU du")
+    @unittest.skipUnless(sys.platform == "linux", "Linux du")
     def test_real_du_skips_same_device_directory_with_glob_in_its_name(self):
         with tempfile.TemporaryDirectory() as root:
             top = Path(root)
-            for name in ("data", "data[1]", "kept"):
+            skip = ("data[1]", "data*", "data?", r"data\1", "data[")
+            keep = ("data", "data1", "kept")
+            for name in (*keep, *skip):
                 (top / name).mkdir()
                 (top / name / "file").write_bytes(b"x" * 8192)
             (top / "link").symlink_to(top / "data")
-            excluded = usage._excludes({str(top / "data[1]")})
+            excluded = usage._excludes({str(top / name) for name in skip})
             raw = usage._run(0, ["du", "-kx", "--null", "--max-depth=4", *excluded, "--", root],
                              time.monotonic() + 3)
-            self.assertIn(str(top / "data") + "\0", raw)
-            self.assertNotIn("data[1]", raw)
+            for name in keep:
+                self.assertIn(str(top / name) + "\0", raw)
+            for name in skip:
+                self.assertNotIn(str(top / name) + "\0", raw)
             self.assertNotIn("link", raw)
 
 
