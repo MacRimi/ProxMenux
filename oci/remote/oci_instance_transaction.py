@@ -560,25 +560,63 @@ def plan_environment(deployment):
 
 
 def config_environment(config):
+    """The variables the container runs with: Proxmox's env property, with its
+    entries separated by NUL, and the runtime lines of LXC. A variable set
+    twice takes its last value, as it does in LXC."""
     values = {}
     for line in config.decode(errors='replace').splitlines():
-        if line.startswith('lxc.environment.runtime: ') and '=' in line:
-            name, _, value = line.split(': ', 1)[1].partition('=')
-            values[name] = value
+        if line.startswith('lxc.environment.runtime: '):
+            entries = [line.split(': ', 1)[1]]
+        elif line.startswith('env: '):
+            entries = line.split(': ', 1)[1].split('\0')
+        else:
+            continue
+        for entry in entries:
+            name, sep, value = entry.partition('=')
+            if sep and name:
+                values[name] = value
     return values
 
 
-def effective_healthcheck(template, environment=None):
-    """The template's own health check or, when it has none, one derived from
-    its web address: any HTTP answer below 500 means the application is up."""
-    profile = template.get('proxmox', {}).get('installer_profile', {})
-    check = profile.get('startup_healthcheck')
-    if check:
-        return web_turned_off(template, setup_then_web_port(template, check), environment)
-    if profile.get('haos_healthcheck'):
-        # Home Assistant OS has a check of its own: Supervisor, Core and the
-        # services it runs inside. The installer runs it on the new container.
-        return {'type': 'haos', 'timeout_seconds': int(profile['haos_healthcheck'].get('timeout_seconds', 1200))}
+# The check of an application without a web address, or whose web address
+# cannot be asked: the container only has to keep running.
+RUNNING_CHECK = {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20}
+
+
+def is_port_variable(name):
+    """A variable named after a port: PORT, WEBUI_PORT, HTTP_PORT_1 or
+    webUIPort, and not SUPPORT_EMAIL or REPORT_INTERVAL."""
+    return bool(re.search(r'(^|_)PORT($|_)', name.upper()) or re.search(r'Port($|[A-Z0-9_])', name))
+
+
+def port_from_contract(template, check, environment):
+    """A port variable of the recipe, whose example is the port of the check,
+    moves the check to the port the container was told to use; with the port
+    turned off (0), the container only has to keep running."""
+    port = str(check.get('port', ''))
+    if check.get('type') in ('running', 'haos') or not environment or not port.isdigit():
+        return check
+    variables = (template.get('container_contract') or {}).get('environment') or []
+    for variable in variables:
+        if not isinstance(variable, dict):
+            continue
+        name = str(variable.get('name') or '')
+        default = variable.get('example', variable.get('default'))
+        if not is_port_variable(name) or str(default).strip() != port:
+            continue
+        value = str(environment.get(name, '')).strip()
+        if not value.isdigit() or int(value) == int(port):
+            continue
+        if int(value) == 0:
+            return dict(RUNNING_CHECK)
+        if int(value) <= 65535:
+            return dict(check, port=int(value))
+    return check
+
+
+def derived_healthcheck(template):
+    """The check of the first web address of the recipe, before the variables
+    of the container are applied; None without one."""
     for endpoint in template.get('first_run', {}).get('endpoints', []):
         path = str(endpoint.get('path') or '/')
         if (endpoint.get('scheme') in ('http', 'https') and str(endpoint.get('port', '')).isdigit()
@@ -591,9 +629,51 @@ def effective_healthcheck(template, environment=None):
             # web address may serve a database or SSH: any answer counts.
             if endpoint.get('source') == GUESSED_ENDPOINT:
                 check['accept_non_http'] = True
-            return web_turned_off(template, port_from_variable(template, check, environment), environment)
+            return check
+    return None
+
+
+def is_derived_healthcheck(template, check):
+    """A saved check that ProxMenux derived from the web address, not the
+    recipe's own: it is derived again at each operation. Records saved before
+    derived checks were marked hold exactly what the derivation gives."""
+    if not isinstance(check, dict):
+        return False
+    if check.get('derived'):
+        return True
+    derived = derived_healthcheck(template)
+    if derived is None:
+        # Without a web address both give the same check.
+        return False
+    if check == RUNNING_CHECK:
+        # Only a port turned off with a variable made a web address "running".
+        return template.get('id') in PORT_VARIABLES
+    optional = ('alternative_ports', 'accept_non_http', 'port')
+    same = ({k: v for k, v in check.items() if k not in optional}
+            == {k: v for k, v in derived.items() if k not in optional})
+    moved = check.get('port') == derived['port'] or template.get('id') in PORT_VARIABLES
+    return same and moved
+
+
+def effective_healthcheck(template, environment=None):
+    """The template's own health check or, when it has none, one derived from
+    its web address: any HTTP answer below 500 means the application is up.
+    A port variable of the container moves either of them."""
+    profile = template.get('proxmox', {}).get('installer_profile', {})
+    check = profile.get('startup_healthcheck')
+    if check and not is_derived_healthcheck(template, check):
+        check = port_from_contract(template, setup_then_web_port(template, check), environment)
+        return web_turned_off(template, check, environment)
+    if profile.get('haos_healthcheck'):
+        # Home Assistant OS has a check of its own: Supervisor, Core and the
+        # services it runs inside. The installer runs it on the new container.
+        return {'type': 'haos', 'timeout_seconds': int(profile['haos_healthcheck'].get('timeout_seconds', 1200))}
+    check = derived_healthcheck(template)
+    if check:
+        check = port_from_contract(template, port_from_variable(template, check, environment), environment)
+        return web_turned_off(template, check, environment)
     # Without a web address, the new image must at least keep the container running.
-    return {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20}
+    return dict(RUNNING_CHECK)
 
 
 # The Tailscale recipe first served its web interface on 0.0.0.0:5252. Once the
@@ -614,11 +694,31 @@ def current_recipe(template):
     follow_moved_image(template)
 
 
+def without_derived_healthcheck(template):
+    """A copy of the template without the check ProxMenux derived: the
+    variables of each operation decide that check, not the recipe."""
+    result = copy.deepcopy(template)
+    profile = result.get('proxmox', {}).get('installer_profile', {})
+    if (profile.get('startup_healthcheck') or {}).get('derived'):
+        del profile['startup_healthcheck']
+    return result
+
+
 def with_default_healthcheck(contract):
-    current_recipe(contract['template'])
-    check = effective_healthcheck(contract['template'], plan_environment(contract.get('deployment')))
+    """The contract with the check ProxMenux derives from the web address,
+    marked as derived so that each operation derives it again. The recipe's own
+    check is kept as it is: what the variables change is decided each time."""
+    template = contract['template']
+    current_recipe(template)
+    profile = template.get('proxmox', {}).get('installer_profile', {})
+    saved = profile.get('startup_healthcheck')
+    if saved and not is_derived_healthcheck(template, saved):
+        return contract
+    profile.pop('startup_healthcheck', None)
+    check = effective_healthcheck(template, plan_environment(contract.get('deployment')))
     if check and check.get('type') != 'haos' and not check.get('web_turned_off'):
-        contract['template'].setdefault('proxmox', {}).setdefault('installer_profile', {})['startup_healthcheck'] = check
+        template.setdefault('proxmox', {}).setdefault('installer_profile', {})['startup_healthcheck'] = dict(
+            check, derived=True)
     return contract
 
 
@@ -1367,10 +1467,264 @@ def haos_healthcheck(vmid, timeout):
     return url
 
 
-def healthcheck(vmid, template):
+def http_check(check):
+    """The ports of a valid HTTP check; ValueError when it is not one."""
+    scheme, path = check.get('scheme'), str(check.get('path', ''))
+    try:
+        ports = [int(check['port']), *(int(p) for p in check.get('alternative_ports') or [])]
+        timeout = int(check.get('timeout_seconds', 120))
+        stability = int(check.get('stability_seconds', 0))
+    except (KeyError, TypeError, ValueError):
+        raise ValueError(translate('Invalid health check')) from None
+    if (scheme not in ('http', 'https') or not all(1 <= port <= 65535 for port in ports)
+            or not path.startswith('/') or any(c.isspace() for c in path)
+            or not 0 <= stability < timeout <= 3600):
+        raise ValueError(translate('Invalid health check'))
+    return ports
+
+
+def probe_address(vmid, config):
+    """The curl command and the IPv4 address to ask the application at. A
+    monitor of the host answers on the network of the host itself. Inside the
+    network of the container, its loopback is asked when it has no usable
+    address of its own."""
+    if config.get('lxc.net.0.type') == 'none':
+        return ['curl'], '127.0.0.1'
+    if any(re.fullmatch(r'net[0-9]+', key) for key in config):
+        addresses = own_addresses(vmid)
+    else:
+        addresses = run('lxc-info', '-n', str(vmid), '-iH').decode().splitlines()
+    ip = next((a for a in addresses if re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', a)), None)
+    curl = container_curl(vmid, run)
+    if ip is None and curl[0] == 'nsenter':
+        ip = '127.0.0.1'
+    return curl, ip
+
+
+def probe_args(check, curl):
+    """The curl command a check asks an address with."""
+    any_status = check.get('accept_any_status', False)
+    args = [*curl, '-sS' if any_status else '-fsS', '--noproxy', '*', '-o', '/dev/null',
+            '--max-time', str(check.get('request_timeout_seconds', 5))]
+    if any_status:
+        args += ['-w', '%{http_code}']
+    if not check.get('verify_tls', False):
+        args.append('-k')
+    return args
+
+
+def probe_url(check, curl, url, answers=None):
+    """One request to an address: True when it answers as the check accepts.
+    answers keeps each curl result of one pass, so checks that differ only in
+    what they accept ask each address once."""
+    any_status = check.get('accept_any_status', False)
+    args = probe_args(check, curl)
+    key = (*args, url)
+    if answers is not None and key in answers:
+        answer, status = answers[key]
+    else:
+        answer, status = probe_http([*args, url])
+        if answers is not None:
+            answers[key] = (answer, status)
+    ok = status == 0 and (not any_status or re.fullmatch(rb'[1-4][0-9][0-9]', answer.strip()) is not None)
+    return ok or bool(check.get('accept_non_http') and status in NON_HTTP_ANSWER)
+
+
+def probe_urls(check, curl, ip, answers=None):
+    """One request to each port of an HTTP check: the address that answered as
+    the check accepts, or None."""
+    for port in http_check(check):
+        url = f"{check['scheme']}://{ip}:{port}{check['path']}"
+        if probe_url(check, curl, url, answers):
+            return url
+    return None
+
+
+def probe_once(vmid, check, config):
+    """One pass of an HTTP check on the running container: the address that
+    answered, or None."""
+    curl, ip = probe_address(vmid, parse_config(config))
+    return probe_urls(check, curl, ip) if ip else None
+
+
+# How long the running application is asked before it is stopped. An
+# application that does not answer in that time only has to keep running.
+LEARN_SECONDS = 30
+
+
+def healthcheck_variants(check):
+    """The ways an application may answer, in order: the check as it is, the
+    other scheme on the same port, any HTTP status below 500, and an answer in
+    another protocol."""
+    other = 'http' if check['scheme'] == 'https' else 'https'
+    variants = []
+    for variant in (check, dict(check, scheme=other),
+                    dict(check, accept_any_status=True), dict(check, scheme=other, accept_any_status=True),
+                    dict(check, accept_any_status=True, accept_non_http=True),
+                    dict(check, scheme=other, accept_any_status=True, accept_non_http=True)):
+        if variant not in variants:
+            variants.append(variant)
+    return variants
+
+
+def http_status_seen(answers, scheme):
+    """Whether a request of this pass got an HTTP status over the scheme: an
+    error status with -f, or the code written with any status."""
+    return any(url.startswith(f'{scheme}://')
+               and (status == 22 or (status == 0 and re.fullmatch(rb'[1-5][0-9][0-9]', answer.strip())))
+               for (*_, url), (answer, status) in answers.items())
+
+
+def learning_pass(check, variants, curl, ip, out_of_time):
+    """One pass over the ways an application may answer: the check it passes
+    and the address that answered, or None. Each address is asked once for
+    each way of asking."""
+    answers = {}
+    for variant in variants:
+        if variant['scheme'] != check['scheme'] and http_status_seen(answers, check['scheme']):
+            # The scheme of the check answered with a status: asked with the
+            # other scheme, the same listener would only reject it.
+            continue
+        args = probe_args(variant, curl)
+        for port in http_check(variant):
+            url = f"{variant['scheme']}://{ip}:{port}{variant['path']}"
+            if (*args, url) not in answers and out_of_time():
+                return None
+            if probe_url(variant, curl, url, answers):
+                return variant, url
+    return None
+
+
+def container_uptime(vmid):
+    """The seconds the container has been running; None when not known."""
+    try:
+        status = run('pct', 'status', str(vmid), '--verbose')
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return None
+    match = re.search(rb'^uptime: ([0-9]+)\s*$', status, re.M)
+    return int(match.group(1)) if match else None
+
+
+def learn_healthcheck(vmid, check, config, budget=None, address=None):
+    """How the running application answers now, asked for a short while with
+    the request timeout of its check. Returns the check it passes, the address
+    that answered and how it was decided: 'answered'; 'silent' when nothing
+    answered (the container then only has to keep running); or 'kept' for a
+    check that is not asked over HTTP, an application that could not be asked
+    or one started too recently to have answered yet, which keep their own
+    check. address gives the curl command and the IPv4 address to ask; by
+    default, those of the container."""
+    if check.get('type') in ('running', 'haos'):
+        return check, None, 'kept'
+    try:
+        http_check(check)
+    except ValueError:
+        return check, None, 'kept'
+    variants = healthcheck_variants(check)
+    budget = LEARN_SECONDS if budget is None else budget
+    started = time.monotonic()
+    # The first pass asks every way once; the others stop with the budget.
+    passes = 0
+
+    def out_of_time():
+        return passes > 0 and time.monotonic() - started >= budget
+    without_address = False
+    while True:
+        try:
+            curl, ip = address() if address else probe_address(vmid, parse_config(config))
+            found = learning_pass(check, variants, curl, ip, out_of_time) if ip else None
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            # Asked again: only an application seen not answering is checked
+            # less than its own check asks.
+            log(f'application not asked: {error}')
+        else:
+            if found:
+                return copy.deepcopy(found[0]), found[1], 'answered'
+            if not ip:
+                without_address = True
+                break
+            passes += 1
+        if time.monotonic() - started >= budget:
+            break
+        time.sleep(3)
+    if not passes and not without_address:
+        log('application could not be asked; it keeps its own check')
+        return check, None, 'kept'
+    uptime = container_uptime(vmid)
+    if uptime is None or uptime < int(check.get('timeout_seconds', 120)):
+        # Started within the time its own check gives it: it may not be up yet.
+        log(f"application not answering, running for {'an unknown time' if uptime is None else f'{uptime}s'}; "
+            'it keeps its own check')
+        return check, None, 'kept'
+    return dict(RUNNING_CHECK), None, 'silent'
+
+
+def learn_before_stop(vmid, template, config):
+    """The check the application passes while it still runs, before anything
+    is stopped: what is in the container decides how it is checked afterwards.
+    Returns the check of the template and the one learned."""
+    base = effective_healthcheck(template, config_environment(config))
+    if base.get('type') in ('running', 'haos'):
+        return base, base
+    try:
+        http_check(base)
+    except ValueError:
+        return base, base
+    msg_info(translate('Checking how the application answers before stopping it...'))
+    learned, url, how = learn_healthcheck(vmid, base, config)
+    if how == 'answered':
+        log(f'application answering before the operation: {url}')
+        msg_ok(f"{translate('The application answers; it is checked the same way when it starts again:')} {url}")
+    elif how == 'kept':
+        msg_warn(translate('The application has not answered yet; when it starts again, it is checked with its own check'))
+    else:
+        log('application not answering before the operation; it only has to keep running')
+        msg_warn(translate('The application does not answer now; when it starts again, the container only has to keep running'))
+    return base, learned
+
+
+def adapted_healthcheck(learned, base, target):
+    """The target's own check, asked the way the application answered before
+    the operation: the scheme on the same port, any HTTP status, an answer in
+    another protocol, or only the container running. The target keeps its own
+    port and path."""
+    if learned is None or base is None or learned == base or target.get('type') in ('running', 'haos'):
+        return target
+    if learned.get('type') == 'running':
+        return dict(learned)
+    if base.get('type') in ('running', 'haos'):
+        return target
+    result = dict(target)
+    if target.get('port') == base.get('port'):
+        result['scheme'] = learned['scheme']
+    for key in ('accept_any_status', 'accept_non_http'):
+        if learned.get(key):
+            result[key] = True
+    return result
+
+
+def operation_healthchecks(vmid, record, candidate, config, was_running):
+    """The check learned from the running installation, None when it was not
+    asked, and the check the new container gets. A stopped installation could
+    not be asked: the new container and, after a failure, the restored one
+    only have to keep running."""
+    target = effective_healthcheck(candidate['template'], plan_environment(candidate['deployment']))
+    if target.get('type') in ('running', 'haos'):
+        return (None if was_running else dict(RUNNING_CHECK)), target
+    if not was_running:
+        log('container stopped before the operation; the new container only has to keep running')
+        msg_warn(translate('The container is stopped and the application cannot be checked; when it starts again, the container only has to keep running'))
+        return dict(RUNNING_CHECK), dict(RUNNING_CHECK)
+    base, learned = learn_before_stop(vmid, record['template'], config)
+    return learned, adapted_healthcheck(learned, base, target)
+
+
+def healthcheck(vmid, template, check=None):
     # The variables the container runs with, which may differ from the record
-    # when they were changed in Proxmox after the last operation.
-    check = effective_healthcheck(template, config_environment(run('pct', 'config', str(vmid))))
+    # when they were changed in Proxmox after the last operation. A check
+    # learned before the operation is used as it is.
+    if check is None:
+        check = effective_healthcheck(template, config_environment(run('pct', 'config', str(vmid))))
     if not check:
         return None
     if check.get('type') == 'haos':
@@ -1384,51 +1738,20 @@ def healthcheck(vmid, template):
             time.sleep(2)
         log(f'container {vmid} kept running for {stability}s')
         return None
-    scheme, path = check['scheme'], check['path']
-    # Any of the ports answering means the application is up.
-    ports = [int(check['port']), *(int(p) for p in check.get('alternative_ports') or [])]
+    http_check(check)
     timeout = int(check.get('timeout_seconds', 120))
     stability = int(check.get('stability_seconds', 0))
-    if (scheme not in ('http', 'https') or not all(1 <= port <= 65535 for port in ports)
-            or not path.startswith('/') or any(c.isspace() for c in path)
-            or not 0 <= stability < timeout <= 3600):
-        raise ValueError(translate('Invalid health check'))
     started, stable_since = time.monotonic(), None
-    # A monitor of the host answers on the network of the host itself.
-    config = parse_config(run('pct', 'config', str(vmid)))
-    shared = config.get('lxc.net.0.type') == 'none'
-    managed_network = any(re.fullmatch(r'net[0-9]+', key) for key in config)
+    config = run('pct', 'config', str(vmid))
     while time.monotonic() - started < timeout:
         if run('pct', 'status', str(vmid)).strip() != b'status: running':
             raise ValueError(translate('The restored service stopped; the recovery is not confirmed') + space_note([vmid]))
-        if shared:
-            addresses = ['127.0.0.1']
-        elif managed_network:
-            addresses = own_addresses(vmid)
-        else:
-            addresses = run('lxc-info', '-n', str(vmid), '-iH').decode().splitlines()
-        ip = next((a for a in addresses if re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}', a)), None)
-        ok = False
-        if ip:
-            any_status = check.get('accept_any_status', False)
-            args = [*container_curl(vmid, run), '-sS' if any_status else '-fsS', '--noproxy', '*', '-o', '/dev/null',
-                    '--max-time', str(check.get('request_timeout_seconds', 5))]
-            if any_status:
-                args += ['-w', '%{http_code}']
-            if not check.get('verify_tls', False):
-                args.append('-k')
-            for port in ports:
-                answer, status = probe_http([*args, f'{scheme}://{ip}:{port}{path}'])
-                ok = status == 0 and (not any_status or re.fullmatch(rb'[1-4][0-9][0-9]', answer.strip()) is not None)
-                if not ok and check.get('accept_non_http') and status in NON_HTTP_ANSWER:
-                    ok = True
-                if ok:
-                    break
-        if ok:
+        url = probe_once(vmid, check, config)
+        if url:
             stable_since = stable_since or time.monotonic()
             if time.monotonic() - stable_since >= stability:
-                log(f'restored service responding: {scheme}://{ip}:{port}{path}')
-                return f'{scheme}://{ip}:{port}{path}'
+                log(f'restored service responding: {url}')
+                return url
         else:
             stable_since = None
         log(f'waiting for the restored service: {int(time.monotonic() - started)}s')
@@ -1865,12 +2188,22 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
                                - non_persistent_image_volumes(candidate['template']) - set(carried),
                                required, candidate['deployment'].get('environment'), image['defaults'].get('Env')):
         raise ValueError(translate('The new image requires additional persistent paths; use Modify'))
+    was_running = run('pct', 'status', str(vmid)).strip() == b'status: running'
+    # The installer checks the new container with a copy of the template: what
+    # was learned from the running installation is never saved in the record.
+    runtime_template = copy.deepcopy(candidate['template'])
+    probed = None
     if not coordinated:
         refuse_missing_start_file(vmid, archive, candidate, kept_settings(record, candidate, cfg).get('entrypoint'))
         for name in carry_image_secrets(vmid, candidate, before.decode()):
             log(f'image secret carried into the deployment: {name}')
             if show:
                 msg_ok(f"{translate('Secret of the application kept for the new container:')} {name}")
+        probed, runtime_check = operation_healthchecks(vmid, record, candidate, before, was_running)
+        if runtime_check.get('type') != 'haos':
+            runtime_template.setdefault('proxmox', {}).setdefault('installer_profile', {})[
+                'startup_healthcheck'] = copy.deepcopy(runtime_check)
+        msg_info(translate('Preparing the update...') if update else translate('Preparing the changes...'))
     directory = instances.location(root, vmid).parent / 'transactions' / uuid.uuid4().hex
     # Where the backup goes is settled, and checked for room, before anything
     # is stopped.
@@ -1895,12 +2228,15 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
              'original_description': description,
              'archive': str(archive), 'archive_sha256': filehash(archive),
              'registry_digest': registry_digest or image['manifest_digest'],
-             'runtime_template': candidate['template'], 'runtime_deployment': runtime_deployment,
+             'runtime_template': runtime_template, 'runtime_deployment': runtime_deployment,
              'backup_compression': backup_compression,
              'original_host_sources': original_sources, 'desired_host_sources': desired_sources,
              'external_data_acknowledged': acknowledge_external_data,
              'original_gpu_devices': original_gpu, 'desired_gpu_devices': desired_gpu,
-             'was_running': run('pct', 'status', str(vmid)).strip() == b'status: running'}
+             'was_running': was_running}
+    if probed is not None:
+        # The recovery checks the restored installation the way it answered.
+        state['probed_healthcheck'] = probed
     state['kept_config'] = kept_settings(record, candidate, cfg)
     state['protected'] = cfg.get('protection') == '1'
     # Read before anything is stopped: a target that is offline stops it here.
@@ -2235,7 +2571,9 @@ def complete_recovery(root, journal, state):
     if not state.get('coordinated'):
         msg_info(translate('Waiting for the application to respond...'))
         try:
-            url = healthcheck(vmid, record['template'])
+            # The way the installation answered before the operation, when it
+            # was asked then.
+            url = healthcheck(vmid, record['template'], check=state.get('probed_healthcheck'))
         except ValueError as error:
             # The verified backup brought the installation back as it was
             # before the operation, with its disks in place: nothing is left
@@ -2245,7 +2583,8 @@ def complete_recovery(root, journal, state):
                      f"{error}")
         else:
             gpu_devices.validate_runtime(vmid, record['deployment'])
-            msg_ok(f"{translate('Application responding:')} {url}")
+            msg_ok(f"{translate('Application responding:')} {url}" if url
+                   else translate('Container running steadily'))
     if not state['was_running']:
         stop(vmid, record['deployment'].get('shutdown_timeout_seconds', 60))
     restored = copy.deepcopy(record)

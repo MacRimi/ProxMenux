@@ -147,6 +147,11 @@ def _apply(path, plan, adapter):
             adapter.prepare_changed_stack(state)
             save(path, state, 'preparing')
             adapter.validate(plan)
+        if hasattr(adapter, 'learn_healthchecks'):
+            # Asked while the stack still runs: how each application answers
+            # now is how it is checked after the operation and after a rollback.
+            state['learned_checks'] = adapter.learn_healthchecks(state['running'])
+            save(path, state, 'preparing')
         state['stop_intent'] = True
         save(path, state, 'stopping')
         msg_info(translate('Stopping the stack...'))

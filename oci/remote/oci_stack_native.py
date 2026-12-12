@@ -9,6 +9,7 @@ from pathlib import Path
 import socket
 import stat
 import subprocess
+import sys
 import time
 import tempfile
 import urllib.parse
@@ -27,8 +28,8 @@ import oci_stack_adapters as adapters
 import oci_stack_replay as replay
 import oci_work_backup as work_backup
 import oci_zfs_recovery as zfs_recovery
-from oci_installation_state import (container_curl, image_from_archive, parse_config, private_directory, sha,
-                                    transient_image_volumes, unmounted_image_volumes)
+from oci_installation_state import (container_curl, container_namespace, image_from_archive, parse_config,
+                                    private_directory, sha, transient_image_volumes, unmounted_image_volumes)
 from oci_update_current import resolve_archive
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error
 import oci_mount_lock
@@ -43,6 +44,45 @@ def tcp_target(check):
         return str(ipaddress.IPv4Address(host)), port
     except ValueError as error:
         raise ValueError(translate('Invalid service check arguments')) from error
+
+
+# A connection to a dependency from inside the network of its container.
+TCP_PROBE = 'import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 5).close()'
+
+
+def url_check(url, check):
+    """A saved web address as the HTTP check of a single application, and the
+    IPv4 address it names; None for an address that is not one."""
+    parts = urllib.parse.urlsplit(url)
+    try:
+        host = str(ipaddress.IPv4Address(parts.hostname or ''))
+        port = parts.port or (443 if parts.scheme == 'https' else 80)
+    except ValueError:
+        return None
+    path = (parts.path or '/') + (f'?{parts.query}' if parts.query else '')
+    base = {'type': 'http', 'scheme': parts.scheme, 'port': port, 'path': path,
+            'timeout_seconds': check.get('timeout_seconds', 120)}
+    if check.get('verify_tls'):
+        base['verify_tls'] = True
+    try:
+        member_tx.http_check(base)
+    except ValueError:
+        return None
+    return base, host
+
+
+def learned_fits(own, learned):
+    """A learned check only changes how the own check of a member asks its web
+    address, or leaves it with the container running."""
+    if not isinstance(learned, dict):
+        return False
+    if learned.get('type') == 'running':
+        return set(learned) <= {'type', 'timeout_seconds', 'stability_seconds'}
+    adaptable = ('url', 'accept_any_status', 'accept_non_http')
+    url = learned.get('url')
+    return ({k: v for k, v in learned.items() if k not in adaptable}
+            == {k: v for k, v in own.items() if k not in adaptable}
+            and (url is None or (isinstance(url, str) and url.startswith(('http://', 'https://')))))
 
 
 def current_web_url(vmid, url):
@@ -149,6 +189,9 @@ class NativeAdapter:
         # A recovery that keeps what each member is now: they were all
         # restored already, and one was changed in Proxmox afterwards.
         self.keep_current = False
+        # The checks learned from the running applications before the
+        # operation, by member; read from the journal when not known yet.
+        self.learned = None
 
     def state(self):
         return json.loads(self.journal.read_text())
@@ -508,33 +551,127 @@ class NativeAdapter:
         if not self.is_running(vmid):
             member_tx.run('pct', 'start', str(vmid))
 
+    def in_hook_contract(self, vmid):
+        """A dependency the native hook starts and checks with its own saved
+        check, which must stay as the contract of the hook says."""
+        return vmid != self.plan['primary_vmid'] and not self.services[vmid].get('deferred_setup')
+
+    def service_check(self, vmid):
+        """The check of a member: the one learned from its running application
+        before the operation, when it answered another way, or its own."""
+        own = self.services[vmid]['healthcheck']
+        if self.in_hook_contract(vmid):
+            return own
+        if self.learned is None:
+            self.learned = {}
+            if self.journal.exists():
+                self.learned = self.state().get('learned_checks') or {}
+        learned = self.learned.get(str(vmid))
+        return learned if learned_fits(own, learned) else own
+
+    def learn_healthchecks(self, running):
+        """How each web application of the stack answers while it still runs,
+        before anything is stopped: what is in the container decides how it is
+        checked after the operation and after a rollback. The checks of the
+        dependencies belong to the contract of the native hook and stay as they
+        are. Returns the checks that changed, by member."""
+        learned = {}
+        for vmid, service in self.services.items():
+            check = service.get('healthcheck') or {}
+            web = check.get('type') == 'http' or (
+                check.get('type') == 'exec' and (service.get('frontend') or check.get('endpoint')))
+            if self.in_hook_contract(vmid) or not web or not check.get('url') or not running.get(str(vmid)):
+                continue
+            adapted = self.learn_check(vmid, check)
+            if adapted is not None:
+                learned[str(vmid)] = adapted
+        self.learned = copy.deepcopy(learned)
+        return learned
+
+    def learn_check(self, vmid, check):
+        """The check of one member, asked the way its application answers now;
+        None when it answers as its own check asks."""
+        target = url_check(current_web_url(vmid, check['url']), check)
+        if target is None:
+            return None
+        base, host = target
+        msg_info(translate('Checking how the application answers before stopping it...'))
+        learned, url, how = member_tx.learn_healthcheck(
+            vmid, base, None, address=lambda: (container_curl(vmid, member_tx.run), host))
+        if how == 'answered':
+            member_tx.log(f'{self.describe(vmid)} answering before the operation: {url}')
+            msg_ok(f"{translate('The application answers; it is checked the same way when it starts again:')} {url}")
+            adapted = copy.deepcopy(check)
+            if learned['scheme'] != base['scheme']:
+                parts = urllib.parse.urlsplit(check['url'])
+                adapted['url'] = urllib.parse.urlunsplit(
+                    parts._replace(scheme=learned['scheme'], netloc=f"{parts.hostname}:{base['port']}"))
+            for key in ('accept_any_status', 'accept_non_http'):
+                if learned.get(key):
+                    adapted[key] = True
+            return adapted if adapted != check else None
+        if how == 'kept':
+            member_tx.log(f'{self.describe(vmid)} not asked or started recently; it keeps its own check')
+            msg_warn(translate('The application has not answered yet; when it starts again, it is checked with its own check'))
+            return None
+        member_tx.log(f'{self.describe(vmid)} not answering before the operation')
+        if check['type'] == 'exec':
+            msg_warn(translate('The application does not answer now; when it starts again, only its service check is run'))
+            return {key: value for key, value in check.items() if key != 'url'}
+        msg_warn(translate('The application does not answer now; when it starts again, the container only has to keep running'))
+        return dict(member_tx.RUNNING_CHECK)
+
+    def web_answers(self, vmid, check):
+        """One request to the web address of a member, from inside its network
+        when it can be entered. A certificate the image generated is accepted
+        unless the check asks to verify it."""
+        url = current_web_url(vmid, check['url'])
+        if not member_tx.probe_url(check, container_curl(vmid, member_tx.run), url):
+            raise RuntimeError(f'no answer: {url}')
+
+    def tcp_answers(self, vmid, check):
+        """A connection to a dependency, from inside the network of its
+        container when it can be entered."""
+        host, port = tcp_target(check)
+        namespace = container_namespace(vmid, member_tx.run)
+        if namespace:
+            member_tx.run(*namespace, sys.executable, '-I', '-c', TCP_PROBE, host, str(port))
+            return
+        with socket.create_connection((host, port), timeout=5):
+            pass
+
     def healthcheck(self, vmid):
         if self.is_job(vmid):
             self._ensure_job(vmid)
             return
-        check = self.services[vmid]['healthcheck']
+        check = self.service_check(vmid)
         timeout = int(check.get('timeout_seconds', 120))
         if not 0 < timeout <= 3600:
             raise ValueError(translate('Invalid service check timeout'))
+        def stopped():
+            return ValueError(f"{translate('A member stopped:')} {self.describe(vmid)}"
+                              + member_tx.space_note(list(self.records), self.describe))
+        if check['type'] == 'running':
+            settled = time.monotonic() + int(check.get('stability_seconds', 0))
+            while time.monotonic() < settled:
+                if not self.is_running(vmid):
+                    raise stopped()
+                time.sleep(2)
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if not self.is_running(vmid):
-                raise ValueError(f"{translate('A member stopped:')} {self.describe(vmid)}"
-                                 + member_tx.space_note(list(self.records), self.describe))
+                raise stopped()
             try:
                 if check['type'] == 'exec':
                     member_tx.run('pct', 'exec', str(vmid), '--', *check['argv'])
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
-                        member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5',
-                                      current_web_url(vmid, check['url']))
+                        self.web_answers(vmid, check)
                 elif check['type'] == 'http':
-                    member_tx.run(*container_curl(vmid, member_tx.run), '-fsS', '--noproxy', '*', '--max-time', '5',
-                                  current_web_url(vmid, check['url']))
+                    self.web_answers(vmid, check)
                 elif check['type'] == 'tcp':
-                    with socket.create_connection(tcp_target(check), timeout=5):
-                        pass
+                    self.tcp_answers(vmid, check)
                 member_tx.gpu_devices.validate_runtime(vmid, self.records[vmid]['deployment'])
                 deployment = self.records[vmid]['deployment']
                 if deployment.get('replay_profile') == {'adapter': 'install_immich_stack.sh', 'role': 'machine-learning'}:
@@ -584,23 +721,40 @@ class NativeAdapter:
             child['validated_config_sha256'] = sha(config)
             instances.write(journal, child)
 
+    def restored_healthcheck(self, vmid, recovering):
+        """The check of a member started again. In a recovery the backup
+        brought it back as it was: one that does not answer is reported and the
+        recovery still closes."""
+        try:
+            self.healthcheck(vmid)
+        except ValueError as error:
+            if not recovering:
+                raise
+            member_tx.log(f'restored member not responding: {error}')
+            msg_warn(f"{translate('The previous installation was restored as it was, but the application does not respond:')} "
+                     f"{error}")
+
     def restore_running_state(self, running, order):
         recovering = self.state().get('phase') == 'recovering'
+        order = list(order)
         has_jobs = any(self.is_job(vmid) for vmid in order)
-        for vmid in order:
+        jobs_run = recovering and running.get(str(self.plan['primary_vmid']))
+        for index, vmid in enumerate(order):
             if self.is_job(vmid):
-                if recovering and running.get(str(self.plan['primary_vmid'])):
+                if jobs_run:
                     self._ensure_job(vmid, force=True)
                 continue
             if running[str(vmid)]:
                 self.start(vmid)
                 if has_jobs:
-                    # A rollback migration may require the restored database to be ready.
-                    self.healthcheck(vmid)
+                    # A rollback migration may require the restored database to
+                    # be ready: a member a job runs after must answer first.
+                    job_follows = jobs_run and any(self.is_job(later) for later in order[index + 1:])
+                    self.restored_healthcheck(vmid, recovering and not job_follows)
         if not has_jobs:
             for vmid in order:
                 if running[str(vmid)]:
-                    self.healthcheck(vmid)
+                    self.restored_healthcheck(vmid, recovering)
         # Starting the primary can start dependencies through its native hook.
         for vmid in reversed(order):
             if not running[str(vmid)]:

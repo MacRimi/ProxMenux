@@ -43,6 +43,29 @@ class PortVariableTests(unittest.TestCase):
         config = b"arch: amd64\nlxc.environment.runtime: API_PORT=0\nlxc.environment.runtime: TZ=Etc/UTC\n"
         self.assertEqual(transaction.config_environment(config), {"API_PORT": "0", "TZ": "Etc/UTC"})
 
+    def test_the_env_property_of_proxmox_is_read_too(self):
+        # Proxmox writes the variables as one env line separated by NUL; a
+        # variable set twice takes its last value.
+        config = (b"arch: amd64\nenv: TZ=UTC\0API_PORT=9000\0BROKEN\n"
+                  b"lxc.environment.runtime: OTHER=1\n")
+        environment = transaction.config_environment(config)
+        self.assertEqual(environment, {"TZ": "UTC", "API_PORT": "9000", "OTHER": "1"})
+        self.assertEqual(transaction.effective_healthcheck(TEMPLATE, environment)["port"], 9000)
+        config += b"lxc.environment.runtime: API_PORT=0\n"
+        self.assertEqual(transaction.config_environment(config)["API_PORT"], "0")
+
+    def test_a_check_saved_by_an_earlier_update_still_follows_the_variable(self):
+        # The check derived on 8080 was saved in the record by an update.
+        contract = {"template": {**TEMPLATE, "proxmox": {"installer_profile": {}}}, "deployment": {}}
+        saved = transaction.with_default_healthcheck(contract)["template"]
+        legacy = {key: value for key, value in saved["proxmox"]["installer_profile"]["startup_healthcheck"].items()
+                  if key != "derived"}
+        saved["proxmox"]["installer_profile"]["startup_healthcheck"] = legacy
+        for template in (contract["template"], saved):
+            with self.subTest(marked=template is not saved):
+                self.assertEqual(transaction.effective_healthcheck(template, {"API_PORT": "0"})["type"], "running")
+                self.assertEqual(transaction.effective_healthcheck(template, {"API_PORT": "9090"})["port"], 9090)
+
 
 if __name__ == "__main__":
     unittest.main()

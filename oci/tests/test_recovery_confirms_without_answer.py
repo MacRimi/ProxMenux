@@ -17,8 +17,8 @@ RECORD = {"vmid": 135, "installation_id": "x", "template": {}, "deployment": {},
           "observed": {"archive_path": "/a.tar", "resolved_registry_digest": "sha256:a", "image": {}}}
 
 
-def recover(check):
-    state = {"vmid": 135, "id": "op", "record": RECORD, "was_running": True, "backup": "/b.tar.zst"}
+def recover(check, **extra):
+    state = {"vmid": 135, "id": "op", "record": RECORD, "was_running": True, "backup": "/b.tar.zst", **extra}
     with ExitStack() as stack:
         mocks = {name: stack.enter_context(patch.object(transaction, name, **options)) for name, options in {
             "msg_info": {}, "msg_ok": {}, "msg_warn": {}, "log": {}, "checkpoint": {},
@@ -56,6 +56,19 @@ class RecoveryWithoutAnswer(unittest.TestCase):
         mocks = recover({"return_value": "http://192.168.0.99:4040/"})
         mocks["msg_warn"].assert_not_called()
         mocks["validate_runtime"].assert_called_once()
+        mocks["checkpoint"].assert_called_with(unittest.mock.ANY, unittest.mock.ANY, "rolled-back")
+
+    def test_the_check_learned_before_the_operation_is_used(self):
+        learned = {"scheme": "http", "port": 9200, "path": "/", "timeout_seconds": 240}
+        mocks = recover({"return_value": "http://192.168.0.99:9200/"}, probed_healthcheck=learned)
+        self.assertEqual(mocks["healthcheck"].call_args.kwargs["check"], learned)
+        mocks = recover({"return_value": "http://192.168.0.99:4040/"})
+        self.assertIsNone(mocks["healthcheck"].call_args.kwargs["check"])
+
+    def test_a_container_that_only_has_to_keep_running_is_reported_so(self):
+        mocks = recover({"return_value": None}, probed_healthcheck={"type": "running", "timeout_seconds": 90,
+                                                                     "stability_seconds": 20})
+        self.assertIn(unittest.mock.call("Container running steadily"), mocks["msg_ok"].call_args_list)
         mocks["checkpoint"].assert_called_with(unittest.mock.ANY, unittest.mock.ANY, "rolled-back")
 
 

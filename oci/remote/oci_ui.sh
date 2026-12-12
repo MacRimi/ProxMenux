@@ -267,13 +267,17 @@ oci_log_tail() {
   tail -n "${1:-15}" "$OCI_LOG" | sed "s/^/${_OCI_TAB}  /"
 }
 
-# The host may have no route to the VLAN of an interface: there curl runs
-# inside the network of the container.
+# A container with an interface of Proxmox is asked from inside its own
+# network: the host may have no route to its VLAN or zone, and its firewall
+# filters what comes from the host. Otherwise curl runs on the host.
 oci_curl() {
-  local vmid=$1
+  local vmid=$1 pid=""
   shift
-  if grep -Eq '^net[0-9]+:.*,tag=' "/etc/pve/lxc/${vmid}.conf" 2>/dev/null; then
-    nsenter --net="/proc/$(lxc-info -n "$vmid" -pH)/ns/net" curl "$@"
+  if grep -Eq '^net[0-9]+:' "/etc/pve/lxc/${vmid}.conf" 2>/dev/null; then
+    pid=$(lxc-info -n "$vmid" -pH 2>/dev/null) || pid=""
+  fi
+  if [[ $pid =~ ^[0-9]+$ ]]; then
+    nsenter --net="/proc/${pid}/ns/net" curl "$@"
   else
     curl "$@"
   fi

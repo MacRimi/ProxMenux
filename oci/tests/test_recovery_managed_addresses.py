@@ -24,11 +24,11 @@ class RecoveryManagedAddressTests(unittest.TestCase):
         with patch.object(transaction,'run',side_effect=self.run_command),patch.object(transaction,'probe_http',return_value=(b'',0))as probe:
             self.assertEqual(transaction.healthcheck(9482,TEMPLATE),'http://172.31.244.10:8006/')
         self.assertEqual(probe.call_args.args[0][-1],'http://172.31.244.10:8006/')
-        self.assertFalse(any(args[0]=='lxc-info'for args in self.calls))
+        self.assertFalse(any(args[0]=='lxc-info' and '-iH' in args for args in self.calls))
 
     def test_a_managed_interface_without_an_address_waits_instead_of_falling_back_to_inner_bridges(self):
         self.calls=[];self.interface_addresses=b''
         with patch.object(transaction,'run',side_effect=self.run_command),patch.object(transaction,'probe_http')as probe,patch.object(transaction.time,'monotonic',side_effect=[0,0,0,2]),patch.object(transaction.time,'sleep'):
             with self.assertRaises(ValueError):transaction.healthcheck(9482,TEMPLATE)
         probe.assert_not_called()
-        self.assertFalse(any(args[0]=='lxc-info'for args in self.calls))
+        self.assertFalse(any(args[0]=='lxc-info' and '-iH' in args for args in self.calls))

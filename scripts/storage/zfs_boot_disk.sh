@@ -80,8 +80,8 @@ exec(sys.argv[2])' "$1" "$2"
 
 error_text() {
   case "$1" in
-    root_not_zfs) translate "The system of this host is not on ZFS: there is no boot pool to look after here." ;;
-    boot_tool_not_used) translate "This host boots with GRUB reading ZFS directly, without proxmox-boot-tool. Its boot disks are not changed from here." ;;
+    root_not_zfs) translate "This Proxmox host is not installed on ZFS, so this option is not needed." ;;
+    boot_tool_not_used) translate "This host boots with GRUB reading ZFS directly, without proxmox-boot-tool, so this option is not needed." ;;
     disk_too_small) translate "The new disk is smaller than the disk it copies its partitions from." ;;
     disk_unavailable) translate "That disk is no longer free." ;;
     sector_size_unsupported) translate "The sectors of the new disk are larger than the pool allows (ashift)." ;;

@@ -45,6 +45,17 @@ class Adapter:
     def finalize(self, state): self.events.append(('finalize', state['phase']))
 
 
+class LearningAdapter(Adapter):
+    """An adapter that asks the running applications before the stop."""
+    def __init__(self, *args, path=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.path = path
+    def learn_healthchecks(self, running):
+        self.events.append(('learn', tuple(sorted(running))))
+        self.journal_phase = json.loads(self.path.read_text())['phase']
+        return {'9600': {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20}}
+
+
 class SelectiveStackTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -94,6 +105,20 @@ class SelectiveStackTests(unittest.TestCase):
         self.run_plan(Adapter([9600, 9601]))
         adapter = Adapter()
         tx.execute(self.path, adapter)
+        self.assertEqual(adapter.events, [('finalize', 'committed')])
+
+    def test_running_applications_are_asked_before_the_stop_and_kept_for_recovery(self):
+        adapter = LearningAdapter([9601], path=self.path)
+        self.run_plan(adapter)
+        self.assertEqual(adapter.events[0], ('learn', ('9600', '9601')))
+        self.assertLess(adapter.events.index(('learn', ('9600', '9601'))), adapter.events.index(('stop', 9600)))
+        self.assertEqual(adapter.journal_phase, 'preparing')
+        self.assertEqual(json.loads(self.path.read_text())['learned_checks'],
+                         {'9600': {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20}})
+
+    def test_nothing_is_asked_when_no_image_changed(self):
+        adapter = LearningAdapter([9600, 9601], path=self.path)
+        self.run_plan(adapter)
         self.assertEqual(adapter.events, [('finalize', 'committed')])
 
     def test_phase_timings_are_kept_in_the_journal(self):

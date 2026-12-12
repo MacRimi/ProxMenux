@@ -13,6 +13,13 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'remote'))
 import install_generic_stack as installer
+import oci_stack_native as native
+
+
+def stack_adapter(check):
+    member = {'vmid': 9070, 'deployment': {}, 'stack': {'deployment': {'services': [
+        {'vmid': 9070, 'name': 'test', 'frontend': True, 'healthcheck': check}]}}}
+    return native.NativeAdapter(Path('/registry'), Path('/journal'), {'members': [member], 'primary_vmid': 9070})
 
 
 @unittest.skipUnless(shutil.which('openssl'), 'openssl needed for local TLS fixture')
@@ -64,6 +71,32 @@ class HTTPSReadiness(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'HTTP check'):
             self.probe(path='/unhealthy')
 
+    def stack_probe(self, check):
+        # The update and the recovery of a stack ask the same image certificate.
+        adapter = stack_adapter(dict(check, timeout_seconds=1))
+        with patch.object(adapter, 'is_running', return_value=True), \
+             patch.object(native, 'container_curl', return_value=['curl']), \
+             patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
+             patch.object(native.member_tx, 'space_note', return_value=''), \
+             patch.object(native.member_tx, 'run', return_value=b''), \
+             patch.object(native.time, 'monotonic', side_effect=[0, 0, 2]), \
+             patch.object(native.time, 'sleep'):
+            adapter.healthcheck(9070)
+
+    def test_stack_update_accepts_the_image_certificate(self):
+        self.stack_probe({'type': 'http', 'url': self.url + '/'})
+        self.stack_probe({'type': 'exec', 'argv': ['true'], 'url': self.url + '/'})
+
+    def test_stack_update_with_strict_tls_still_rejects_the_image_certificate(self):
+        with self.assertRaisesRegex(ValueError, 'service check'):
+            self.stack_probe({'type': 'http', 'url': self.url + '/', 'verify_tls': True})
+
+    def test_stack_update_tls_tolerance_does_not_accept_a_server_error(self):
+        with self.assertRaisesRegex(ValueError, 'service check'):
+            self.stack_probe({'type': 'http', 'url': self.url + '/unhealthy'})
+        with self.assertRaisesRegex(ValueError, 'service check'):
+            self.stack_probe({'type': 'http', 'url': self.url + '/unhealthy', 'accept_any_status': True})
+
 
 class NamespaceTLSReadiness(unittest.TestCase):
     def test_vlan_curl_obeys_the_same_verification_policy(self):
@@ -76,6 +109,23 @@ class NamespaceTLSReadiness(unittest.TestCase):
                 self.assertEqual('--insecure' in args, not strict)
                 self.assertIn('-fsS', args)
                 self.assertIn('--noproxy', args)
+
+    def test_stack_member_curl_runs_inside_its_network_with_the_same_policy(self):
+        for strict in (False, True):
+            check = {'type': 'http', 'url': 'https://10.77.20.31:8443/', 'timeout_seconds': 1, 'verify_tls': strict}
+            adapter = stack_adapter(check)
+            with self.subTest(strict=strict), \
+                 patch.object(adapter, 'is_running', return_value=True), \
+                 patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
+                 patch.object(native.member_tx, 'run', side_effect=lambda *args: b'net0: name=eth0,bridge=vmbr1\n'
+                              if args[:2] == ('pct', 'config') else b'123\n'), \
+                 patch.object(native.member_tx, 'probe_http', return_value=(b'', 0)) as probe:
+                adapter.healthcheck(9070)
+                args = probe.call_args.args[0]
+                self.assertEqual(args[:3], ['nsenter', '--net=/proc/123/ns/net', 'curl'])
+                self.assertEqual('-k' in args, not strict)
+                self.assertIn('-fsS', args)
+                self.assertEqual(args[-1], 'https://10.77.20.31:8443/')
 
 
 if __name__ == '__main__':

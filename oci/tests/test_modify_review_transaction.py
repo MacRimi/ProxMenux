@@ -38,6 +38,9 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         # Volume contents, the volumes Proxmox destroyed and a hook to stop a command after it ran.
         self.data={};self.destroyed=[];self.disks=iter(range(10,1000));self.restore_config=None;self.interrupt=None
         self.fail_after_reuse=False;self.backed_up={}
+        # How the running application answers each address, and the template the installer got.
+        self.status=b'status: running';self.answer=lambda url:(b'200',0);self.installed=None
+        self.uptime=86400
         instances.write(instances.location(self.root,115),self.saved)
         def config_line(vmid,key,value):
             before=self.configs[vmid]
@@ -55,7 +58,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             self.assertEqual(args[0],'pct',args)
             action,vmid=args[1],int(args[2])
             if action=='config':return self.configs[vmid]
-            if action=='status':return b'status: running'
+            if action=='status':return self.status
             if action in ('start','shutdown','stop'):return b''
             if action=='create':
                 marker=args[args.index('--description')+1]
@@ -106,6 +109,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
                 raise RuntimeError('interrupted after '+' '.join(args))
             return b''
         def install(root,journal,state,progress=None):
+            self.installed=copy.deepcopy(state['runtime_template'])
             if self.fail_install:raise RuntimeError('installer failed after old rootfs was removed')
             self.configs[state['vmid']]=self.base_config
             # The installer takes back each reused volume and writes the options of the record.
@@ -133,6 +137,10 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             patch.object(transaction,'verified_backup',return_value=self.backup),
             patch.object(transaction,'install_candidate',side_effect=install),
             patch.object(transaction,'healthcheck',return_value='running'),
+            patch.object(transaction,'probe_address',return_value=(['curl'],'192.0.2.15')),
+            patch.object(transaction,'probe_http',side_effect=lambda args:self.answer(args[-1])),
+            patch.object(transaction,'LEARN_SECONDS',0),
+            patch.object(transaction,'container_uptime',side_effect=lambda vmid:self.uptime),
             patch.object(transaction,'candidate_host_sources',return_value={}),
             patch.object(transaction,'prune_backups'),patch.object(transaction.image_cache,'prune',return_value=[]),
             patch.object(transaction,'cleanup_restored_format_dirs'),patch.object(transaction.runtime_settings,'restore'),
@@ -363,6 +371,77 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         self.assertIn(900,self.configs)
         self.assertEqual(self.data[transaction.mounts(self.configs[900])['/data']['volume']],'user data')
         self.assertIn('CT 900',warning.call_args[0][0])
+
+    def with_check(self,check):
+        self.saved['template']['proxmox']['installer_profile']['startup_healthcheck']=check
+        instances.write(instances.location(self.root,115),self.saved)
+
+    def installed_check(self):
+        return self.installed['proxmox']['installer_profile']['startup_healthcheck']
+
+    OPENCLOUD={'scheme':'https','port':9200,'path':'/','timeout_seconds':240,'request_timeout_seconds':15,
+               'stability_seconds':4,'verify_tls':False}
+
+    def test_an_https_recipe_served_over_http_is_checked_over_http_without_saving_it(self):
+        self.with_check(dict(self.OPENCLOUD))
+        # Behind a proxy that ends TLS, the application serves plain HTTP.
+        self.answer=lambda url:(b'',0) if url.startswith('http://') else (b'',35)
+        with patch.object(transaction,'msg_ok') as ok:self.apply()
+        learned=dict(self.OPENCLOUD,scheme='http')
+        self.assertEqual(self.installed_check(),learned)
+        self.assertEqual(json.loads(self.journal().read_text())['probed_healthcheck'],learned)
+        self.assertEqual(json.loads(self.journal().read_text())['runtime_template']['proxmox']['installer_profile']
+                         ['startup_healthcheck'],learned)
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed')
+        self.assertEqual(saved['template']['proxmox']['installer_profile']['startup_healthcheck'],self.OPENCLOUD)
+        self.assertTrue(any('http://192.0.2.15:9200/' in str(c.args[0]) for c in ok.call_args_list))
+
+    def test_an_application_that_asks_for_a_login_accepts_any_status(self):
+        self.with_check(dict(self.OPENCLOUD,scheme='http'))
+        def answer(args):
+            if args[-1].startswith('https://'):return b'',35
+            return (b'401',0) if '-w' in args else (b'',22)
+        with patch.object(transaction,'probe_http',side_effect=answer):self.apply()
+        self.assertEqual(self.installed_check(),dict(self.OPENCLOUD,scheme='http',accept_any_status=True))
+
+    def test_an_application_that_does_not_answer_only_has_to_keep_running(self):
+        self.with_check(dict(self.OPENCLOUD))
+        self.answer=lambda url:(b'',7)
+        with patch.object(transaction,'msg_warn') as warning:self.apply()
+        self.assertEqual(self.installed_check(),transaction.RUNNING_CHECK)
+        self.assertIn('does not answer',warning.call_args.args[0])
+        self.assertEqual(instances.read(self.root,115)['template']['proxmox']['installer_profile']
+                         ['startup_healthcheck'],self.OPENCLOUD)
+
+    def test_a_stopped_container_is_not_asked_and_only_has_to_keep_running(self):
+        self.with_check(dict(self.OPENCLOUD))
+        self.status=b'status: stopped'
+        with patch.object(transaction,'probe_http') as probe,patch.object(transaction,'msg_warn') as warning:
+            self.apply()
+        probe.assert_not_called()
+        self.assertEqual(self.installed_check(),transaction.RUNNING_CHECK)
+        self.assertIn('stopped',warning.call_args.args[0])
+        # A failure would check the restored installation the same way.
+        self.assertEqual(json.loads(self.journal().read_text())['probed_healthcheck'],transaction.RUNNING_CHECK)
+
+    def test_an_application_started_recently_keeps_its_own_check(self):
+        self.with_check(dict(self.OPENCLOUD))
+        self.answer=lambda url:(b'',7)
+        self.uptime=30
+        with patch.object(transaction,'msg_warn') as warning:self.apply()
+        self.assertEqual(self.installed_check(),self.OPENCLOUD)
+        self.assertIn('own check',warning.call_args.args[0])
+
+    def test_the_recovery_checks_the_restored_installation_the_way_it_answered(self):
+        self.with_check(dict(self.OPENCLOUD))
+        self.answer=lambda url:(b'',0) if url.startswith('http://') else (b'',35)
+        self.fail_install=True
+        with self.assertRaisesRegex(RuntimeError,'installer failed'):self.apply()
+        transaction.recover(self.root,self.journal())
+        self.assertEqual(transaction.healthcheck.call_args.kwargs['check'],dict(self.OPENCLOUD,scheme='http'))
+        self.assertEqual(json.loads(self.journal().read_text())['phase'],'rolled-back')
+        self.assertEqual(instances.read(self.root,115)['status'],'installed')
 
 
 class AutomaticRecoveryGuardTests(unittest.TestCase):

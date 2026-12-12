@@ -67,7 +67,10 @@ def changes(record, candidate, config):
     """Only unchanged recipes and native settings; adapters keep their installer."""
     old = transaction.with_default_healthcheck(copy.deepcopy(record))
     candidate = transaction.with_default_healthcheck(copy.deepcopy(candidate))
-    if (old['template'] != candidate['template'] or old['deployment'].get('host_monitor')
+    # A derived check follows the variables, which this path applies itself.
+    if (transaction.without_derived_healthcheck(old['template'])
+            != transaction.without_derived_healthcheck(candidate['template'])
+            or old['deployment'].get('host_monitor')
             or any(k in record for k in ('stack', 'stack_member', 'native_stack_intent'))
             or old['deployment'].get('stack_managed')):
         return None
@@ -340,11 +343,23 @@ def recover(root, journal):
     if state['was_running']:
         if transaction.run('pct', 'status', str(vmid)).strip() != b'status: running':
             transaction.run('pct', 'start', str(vmid))
-        transaction.healthcheck(vmid, record['template'])
+        restored_healthcheck(vmid, record, state.get('probed_healthcheck'))
     instances.write(instances.location(root, vmid), tx_record)
     state['phase'] = 'rolled-back'
     instances.write(journal, state)
     msg_ok(translate('Previous installation restored'))
+
+
+def restored_healthcheck(vmid, record, check):
+    """The settings were restored and verified: an application that does not
+    answer is reported, and the record is still restored, since a modification
+    left pending would only block the container."""
+    try:
+        transaction.healthcheck(vmid, record['template'], check=check)
+    except ValueError as error:
+        transaction.log(f'restored application not responding: {error}')
+        msg_warn(f"{translate('The previous installation was restored as it was, but the application does not respond:')} "
+                 f"{error}")
 
 
 def removed_volumes(candidate, config):
@@ -385,9 +400,16 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
     vmid = record['vmid']
     folder = instances.location(root, vmid).parent / 'modifications' / uuid.uuid4().hex
     running = transaction.run('pct', 'status', str(vmid)).strip() == b'status: running'
+    base = probed = None
+    if operation['restart'] and running:
+        # Asked before it is stopped: the way it answers now is how it is
+        # checked after the restart, and after a rollback.
+        base, probed = transaction.learn_before_stop(vmid, record['template'], config)
     journal = {'kind': 'native-modify', 'id': folder.name, 'vmid': vmid, 'operation': 'recreate',
                'record': record, 'config': config.decode(), 'operation_plan': operation,
                'phase': 'prepared', 'was_running': running, 'original_host_sources': original_sources}
+    if probed is not None:
+        journal['probed_healthcheck'] = probed
     instances.write(folder / 'before.json', journal)
     transaction.open_log(folder)
     transaction._run['journal'] = folder / 'before.json'
@@ -428,7 +450,10 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
         instances.write(folder / 'before.json', journal)
         if operation['restart'] and running:
             transaction.run('pct', 'start', str(vmid))
-            transaction.healthcheck(vmid, candidate['template'])
+            target = transaction.effective_healthcheck(candidate['template'],
+                                                       transaction.config_environment(updated_config))
+            transaction.healthcheck(vmid, candidate['template'],
+                                    check=transaction.adapted_healthcheck(probed, base, target))
         observed = record['observed']
         fresh = instances.observe(vmid, record['installation_id'], observed['archive_path'],
                                   observed['resolved_registry_digest'], observed['image'])
@@ -453,7 +478,7 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
             if operation['restart'] and running:
                 if transaction.run('pct', 'status', str(vmid)).strip() != b'status: running':
                     transaction.run('pct', 'start', str(vmid))
-                transaction.healthcheck(vmid, record['template'])
+                restored_healthcheck(vmid, record, probed)
             instances.write(instances.location(root, vmid), restored)
             journal['phase'] = 'rolled-back'
             instances.write(folder / 'before.json', journal)

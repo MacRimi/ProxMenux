@@ -138,18 +138,30 @@ class Carried(unittest.TestCase):
 
 
 class Probe(unittest.TestCase):
-    def curl(self, net):
+    def curl(self, net, pid=b"1234\n"):
         def run(*args):
-            return b"1234\n" if args[0] == "lxc-info" else f"memory: 512\n{net}\n".encode()
+            if args[0] == "lxc-info":
+                if isinstance(pid, Exception):
+                    raise pid
+                return pid
+            return f"memory: 512\n{net}\n".encode()
         return state.container_curl(108, run)
 
-    def test_the_host_looks_at_an_untagged_container(self):
-        self.assertEqual(self.curl("net0: name=eth0,bridge=vmbr0,ip=dhcp"), ["curl"])
+    def test_an_untagged_interface_is_looked_at_from_inside(self):
+        # The host may have no route to an SDN zone, and the container
+        # firewall filters what comes from the host.
+        expected = ["nsenter", "--net=/proc/1234/ns/net", "curl"]
+        self.assertEqual(self.curl("net0: name=eth0,bridge=vmbr0,ip=dhcp"), expected)
 
     def test_a_tagged_interface_is_looked_at_from_inside(self):
         expected = ["nsenter", "--net=/proc/1234/ns/net", "curl"]
         self.assertEqual(self.curl("net0: name=eth0,bridge=vmbr0,tag=4,ip=dhcp"), expected)
         self.assertEqual(self.curl("net1: name=lan,bridge=vmbr0,tag=4"), expected)
+
+    def test_the_host_looks_without_an_interface_or_a_running_container(self):
+        self.assertEqual(self.curl("lxc.net.0.type: none"), ["curl"])
+        self.assertEqual(self.curl("net0: name=eth0,bridge=vmbr0", pid=b""), ["curl"])
+        self.assertEqual(self.curl("net0: name=eth0,bridge=vmbr0", pid=RuntimeError("stopped")), ["curl"])
 
     def test_every_web_check_goes_through_it(self):
         for name in ("install_oci.sh", "install_paperless_stack.sh", "install_tandoor_stack.sh",

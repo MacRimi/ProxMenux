@@ -379,9 +379,9 @@ healthcheck_probe_url() {
 healthcheck_url() {
   local port=$1
   if [[ ( $HC_SCHEME == https && $port == 443 ) || ( $HC_SCHEME == http && $port == 80 ) ]]; then
-    printf '%s://%s%s' "$HC_SCHEME" "$IP" "$HC_PATH"
+    printf '%s://%s%s' "$HC_SCHEME" "${HC_HOST:-$IP}" "$HC_PATH"
   else
-    printf '%s://%s:%s%s' "$HC_SCHEME" "$IP" "$port" "$HC_PATH"
+    printf '%s://%s:%s%s' "$HC_SCHEME" "${HC_HOST:-$IP}" "$port" "$HC_PATH"
   fi
 }
 
@@ -2518,7 +2518,15 @@ if [[ $START_AFTER == 1 && $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
   [[ $HC_STABILITY =~ ^[0-9]+$ ]] || die "$(translate "Invalid healthcheck stability period")"
   (( HC_STABILITY < HC_TIMEOUT )) \
     || die "$(translate "The stability period must be shorter than the healthcheck timeout")"
-  [[ -n $IP ]] || die "$(translate "The healthcheck cannot run without an IP address")"
+  # Without a usable address, the check asks the loopback of the container
+  # from inside its network. Only the check uses it: the notes and the result
+  # keep the address of the container.
+  HC_HOST=$IP
+  if [[ ! $IP =~ ^[0-9]+(\.[0-9]+){3}$ ]] && grep -Eq '^net[0-9]+:' "/etc/pve/lxc/${VMID}.conf" 2>/dev/null \
+      && [[ $(lxc-info -n "$VMID" -pH 2>/dev/null) =~ ^[0-9]+$ ]]; then
+    HC_HOST=127.0.0.1
+  fi
+  [[ -n $HC_HOST ]] || die "$(translate "The healthcheck cannot run without an IP address")"
   HC_URL=$(healthcheck_url "$HC_PORT")
   HC_URLS=("$HC_URL")
   while IFS= read -r HC_ALT_PORT; do

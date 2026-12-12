@@ -60,5 +60,54 @@ class StackAdapterHealthcheckTests(unittest.TestCase):
                 self.assertNotEqual(subprocess.run([sys.executable, '-c', code], capture_output=True, timeout=30).returncode, 0)
 
 
+class NativeLearnedStatusTests(unittest.TestCase):
+    """A web member that answered with a 4xx before the update is checked
+    the same way afterwards; a server error still means it is not up."""
+
+    def check(self, status, learned):
+        from unittest.mock import patch
+        import oci_stack_native as native
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(status)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        own = {'type': 'http', 'url': f'http://127.0.0.1:{server.server_port}/', 'timeout_seconds': 1}
+        member = {'vmid': 4800, 'deployment': {}, 'stack': {'deployment': {'services': [
+            {'vmid': 4800, 'name': 'web', 'frontend': True, 'healthcheck': own}]}}}
+        adapter = native.NativeAdapter(Path('/registry'), Path('/journal'), {'members': [member], 'primary_vmid': 4800})
+        if learned:
+            adapter.learned = {'4800': dict(own, accept_any_status=True)}
+        try:
+            with patch.object(adapter, 'is_running', return_value=True), \
+                 patch.object(native, 'container_curl', return_value=['curl']), \
+                 patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
+                 patch.object(native.member_tx, 'space_note', return_value=''), \
+                 patch.object(native.time, 'monotonic', side_effect=[0, 0, 2]), \
+                 patch.object(native.time, 'sleep'):
+                adapter.healthcheck(4800)
+            return True
+        except ValueError:
+            return False
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_a_learned_refusal_still_means_the_application_is_up(self):
+        self.assertTrue(self.check(403, learned=True))
+        self.assertFalse(self.check(403, learned=False))
+
+    def test_a_server_error_is_never_learned_as_up(self):
+        self.assertFalse(self.check(502, learned=True))
+
+
 if __name__ == '__main__':
     unittest.main()

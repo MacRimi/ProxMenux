@@ -149,14 +149,28 @@ def parse_config(data):
     return values
 
 
-def container_curl(vmid, run=command):
-    """curl for an address of this container. The host may have no route to the
-    VLAN of an interface: there it runs inside the network of the container."""
+def container_namespace(vmid, run=command):
+    """The command prefix that enters the network of this container. A
+    container with an interface of Proxmox is asked from inside its own
+    network: the host may have no route to its VLAN or zone, and its firewall
+    filters what comes from the host. A stopped container, or one without such
+    an interface, is asked from the host: the prefix is empty."""
     config = parse_config(run('pct', 'config', str(vmid)))
-    if not any(re.fullmatch(r'net[0-9]+', key) and re.search(r'(^|,)tag=', value) for key, value in config.items()):
-        return ['curl']
-    pid = run('lxc-info', '-n', str(vmid), '-pH').decode().strip()
-    return ['nsenter', f'--net=/proc/{pid}/ns/net', 'curl']
+    if not any(re.fullmatch(r'net[0-9]+', key) for key in config):
+        return []
+    try:
+        pid = run('lxc-info', '-n', str(vmid), '-pH').decode().strip()
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return []
+    if not pid.isdigit():
+        return []
+    return ['nsenter', f'--net=/proc/{pid}/ns/net']
+
+
+def container_curl(vmid, run=command):
+    """curl for an address of this container, from inside its network when
+    it can be entered."""
+    return [*container_namespace(vmid, run), 'curl']
 
 
 def private_directory(path):

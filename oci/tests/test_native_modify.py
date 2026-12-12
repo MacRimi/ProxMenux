@@ -105,6 +105,21 @@ class NativePlanTests(unittest.TestCase):
             else:candidate['deployment']['post_start_configurations']=[{'id':'rootfs-adapter'}]
             self.assertIsNone(native.changes(self.record,candidate,self.config))
 
+    def test_a_port_variable_of_a_derived_check_keeps_the_native_path(self):
+        # The derived check follows the variable at each operation: changing
+        # only the variable does not rebuild the container.
+        for contract in (self.record, self.candidate):
+            contract['template']['proxmox']['installer_profile'] = {}
+            contract['template']['first_run'] = {'endpoints': [{'scheme': 'http', 'port': 8080, 'path': '/'}]}
+            contract['template']['container_contract']['environment'] = [{'name': 'WEBUI_PORT', 'example': '8080'}]
+        self.record['deployment']['environment'] = [{'name': 'WEBUI_PORT', 'value': '8080'}]
+        self.candidate['deployment']['environment'] = [{'name': 'WEBUI_PORT', 'value': '9000'}]
+        self.assertIsNotNone(native.changes(self.record, self.candidate, self.config))
+        # The recipe's own check still has to be the same.
+        self.candidate['template']['proxmox']['installer_profile']['startup_healthcheck'] = {
+            'type': 'http', 'scheme': 'http', 'port': 8081, 'path': '/', 'timeout_seconds': 60}
+        self.assertIsNone(native.changes(self.record, self.candidate, self.config))
+
     def test_secrets_use_stdin_never_arguments_or_logs(self):
         secret="super-secret with 'quotes' and $shell"
         with tempfile.TemporaryDirectory() as directory:
@@ -175,9 +190,14 @@ class NativeApplyTests(unittest.TestCase):
             patch.object(native.transaction,'healthcheck'),patch.object(native.transaction,'preflight'),
             patch.object(native.transaction,'freeze_host_sources',return_value=({},{})),
             patch.object(native.transaction,'open_log'),patch.object(native.transaction,'log'),
+            patch.object(native.transaction,'learn_before_stop',return_value=(self.BASE,self.LEARNED)),
             patch.object(instances,'observe',side_effect=observe),patch('oci_carried_record.carry')]
         for p in patches:p.start();self.addCleanup(p.stop)
         instances.write(instances.location(self.root,115),self.record)
+
+    # The recipe's check and how the running application answered it.
+    BASE={'scheme':'https','port':9200,'path':'/','timeout_seconds':240,'stability_seconds':4}
+    LEARNED=dict(BASE,scheme='http')
 
     def apply(self):return native.apply(self.root,self.record,self.candidate,self.config)
 
@@ -208,10 +228,64 @@ class NativeApplyTests(unittest.TestCase):
         self.assertEqual(native.environment(self.state['config']),{'A':'one','B':'two'})
         self.assertTrue(self.state['running'])
 
+    def test_the_application_is_asked_before_it_is_stopped_and_checked_the_same_way(self):
+        folder=self.apply()
+        native.transaction.learn_before_stop.assert_called_once_with(115,self.record['template'],self.config)
+        self.assertEqual(json.loads((folder/'before.json').read_text())['probed_healthcheck'],self.LEARNED)
+        # The record has the running check; the restarted container is checked as it answered.
+        self.assertEqual(native.transaction.healthcheck.call_args.kwargs['check'],
+                         native.transaction.effective_healthcheck(self.candidate['template']))
+
+    def test_the_restart_check_follows_how_the_application_answered(self):
+        https={'scheme':'https','port':9200,'path':'/','timeout_seconds':240,'stability_seconds':4}
+        self.candidate['template']['proxmox']['installer_profile']['startup_healthcheck']=dict(https)
+        self.apply()
+        self.assertEqual(native.transaction.healthcheck.call_args.kwargs['check'],dict(https,scheme='http'))
+
+    def test_a_rollback_whose_application_does_not_answer_still_restores_the_record(self):
+        with patch.object(native.transaction,'healthcheck',
+                          side_effect=[RuntimeError('not healthy'),ValueError('no answer')]) as check, \
+                patch.object(native,'msg_warn') as warning:
+            with self.assertRaisesRegex(RuntimeError,'not healthy'):self.apply()
+        self.assertEqual(check.call_args.kwargs['check'],self.LEARNED)
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(saved['deployment'],self.record['deployment'])
+        folder=next(instances.location(self.root,115).parent.glob('modifications/*'))
+        self.assertEqual(json.loads((folder/'before.json').read_text())['phase'],'rolled-back')
+        self.assertIn('does not respond',warning.call_args.args[0])
+
+    def test_a_recovery_whose_application_does_not_answer_still_restores_the_record(self):
+        folder=self.apply()
+        path=folder/'before.json';state=json.loads(path.read_text());state['phase']='configured'
+        instances.write(path,state)
+        pending=copy.deepcopy(self.record)
+        pending.update(status='updating',transaction_id=folder.name,pending_transaction=str(path))
+        instances.write(instances.location(self.root,115),pending)
+        with patch.object(native.transaction,'healthcheck',side_effect=ValueError('no answer')) as check, \
+                patch.object(native,'msg_warn') as warning:
+            native.transaction.recover(self.root,path)
+        self.assertEqual(check.call_args.kwargs['check'],self.LEARNED)
+        self.assertEqual(self.state['config'],CONFIG)
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(json.loads(path.read_text())['phase'],'rolled-back')
+        warning.assert_called_once()
+
+    def test_a_concurrent_edit_is_still_not_overwritten_by_the_rollback(self):
+        def setter(vmid,identity,expected,values,delete=()):
+            self.state['config']+=b'timezone: host\n'
+            raise RuntimeError('API failed')
+        with patch.object(native,'set_config',side_effect=setter),patch.object(native,'msg_warn') as warning:
+            with self.assertRaisesRegex(RuntimeError,'API failed'):self.apply()
+        self.assertEqual(instances.read(self.root,115)['status'],'updating')
+        self.assertIn('could not be fully rolled back',warning.call_args.args[0])
+
     def test_stopped_guest_stays_stopped(self):
         self.state['running']=False
         self.apply()
         self.assertFalse(self.state['running'])
+        native.transaction.learn_before_stop.assert_not_called()
         self.assertNotIn(('pct','start','115'),self.commands)
 
     def test_interrupted_edit_is_recovered_through_transaction_dispatch(self):

@@ -30,10 +30,58 @@ class TCPReadinessTests(unittest.TestCase):
                 {'vmid':4800,'name':'helper','healthcheck':{'type':'tcp','host':'127.0.0.1','port':port,'timeout_seconds':5}}]}}}
             adapter=native.NativeAdapter(Path('/registry'),Path('/journal'),{'members':[member],'primary_vmid':4800})
             with patch.object(adapter,'is_running',return_value=True), \
+                 patch.object(native,'container_namespace',return_value=[]), \
                  patch.object(native.member_tx.gpu_devices,'validate_runtime'), \
                  patch.object(native.member_tx,'run') as run:
                 adapter.healthcheck(4800)
             run.assert_not_called()
+
+    def tcp_adapter(self, port):
+        member={'vmid':4800,'deployment':{},'stack':{'deployment':{'services':[
+            {'vmid':4800,'name':'helper','healthcheck':{'type':'tcp','host':'127.0.0.1','port':port,'timeout_seconds':1}}]}}}
+        return native.NativeAdapter(Path('/registry'),Path('/journal'),{'members':[member],'primary_vmid':4800})
+
+    def test_native_tcp_probe_connects_from_inside_the_network_of_the_member(self):
+        # The firewall of the member filters what comes from the host: the
+        # connection is made inside its network, here run without nsenter.
+        with socket.socket() as server:
+            server.bind(('127.0.0.1',0));server.listen()
+            port=server.getsockname()[1]
+            adapter=self.tcp_adapter(port)
+            calls=[]
+            def run(*args):
+                calls.append(args)
+                result=subprocess.run(args[2:],capture_output=True,timeout=10)
+                if result.returncode:
+                    raise RuntimeError('python failed with exit code %d'%result.returncode)
+                return result.stdout
+            with patch.object(adapter,'is_running',return_value=True), \
+                 patch.object(native,'container_namespace',return_value=['nsenter','--net=/proc/123/ns/net']), \
+                 patch.object(native.member_tx.gpu_devices,'validate_runtime'), \
+                 patch.object(native.member_tx,'run',side_effect=run), \
+                 patch.object(native.socket,'create_connection',side_effect=AssertionError('asked from the host')):
+                adapter.healthcheck(4800)
+        self.assertEqual(calls[0][:2],('nsenter','--net=/proc/123/ns/net'))
+        self.assertEqual(calls[0][-2:],('127.0.0.1',str(port)))
+
+    def test_native_tcp_probe_inside_the_network_fails_without_a_listener(self):
+        with socket.socket() as server:
+            server.bind(('127.0.0.1',0))
+            port=server.getsockname()[1]
+        adapter=self.tcp_adapter(port)
+        def run(*args):
+            result=subprocess.run(args[2:],capture_output=True,timeout=10)
+            if result.returncode:
+                raise RuntimeError('python failed with exit code %d'%result.returncode)
+            return result.stdout
+        with patch.object(adapter,'is_running',return_value=True), \
+             patch.object(native,'container_namespace',return_value=['nsenter','--net=/proc/123/ns/net']), \
+             patch.object(native.member_tx,'run',side_effect=run), \
+             patch.object(native.member_tx,'space_note',return_value=''), \
+             patch.object(native.time,'monotonic',side_effect=[0,0,2]), \
+             patch.object(native.time,'sleep'), \
+             self.assertRaisesRegex(ValueError,'service check'):
+            adapter.healthcheck(4800)
 
     def test_native_tcp_target_rejects_names_and_invalid_ports(self):
         for host,port in [('example.com',3000),('127.0.0.1',True),('127.0.0.1',0),('127.0.0.1',65536),('127.0.0.1','3000')]:
