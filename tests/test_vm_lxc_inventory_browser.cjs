@@ -1880,11 +1880,12 @@ async function run() {
     assert.ok(Math.max(...widths) - Math.min(...widths) <= 1, `Equal button widths at ${width}px`)
     assert.ok(layout.controls.every(control => control.fits && control.height === 40),
       `A visible icon and a named button at ${width}px: ${JSON.stringify(layout)}`)
-    // One row everywhere: icons only on a phone, icon and label on a wide window.
     assert.equal(layout.rows, 1, `One row of buttons at ${width}px`)
-    if (mobile) assert.ok(layout.controls.every(control => !control.shown), `Icons only at ${width}px`)
-    if (width >= 1440) assert.ok(layout.controls.every(control => control.shown), `Labels shown at ${width}px`)
+    if (mobile || width === 768) assert.ok(layout.controls.every(control => !control.shown), `Icons only at ${width}px`)
+    if (width >= 1024) assert.ok(layout.controls.every(control => control.shown), `Labels shown at ${width}px`)
   }
+  await send("Emulation.setDeviceMetricsOverride", {width: 768, height: 860, deviceScaleFactor: 1, mobile: false})
+  await waitFor("innerWidth === 768")
   const forceStop = "document.querySelector('[role=dialog] button[title=\"Vynútiť vypnutie\"]')"
   const forceDialog = "[...document.querySelectorAll('[role=dialog]')].find(el => el.querySelector('h2')?.textContent.trim() === 'Vynútiť vypnutie VMID 100')"
   await click(forceStop)
