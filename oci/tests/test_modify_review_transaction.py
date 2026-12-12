@@ -37,10 +37,14 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         self.configs={115:config};self.commands=[];self.fail_install=False;self.interrupt_return=False
         # Volume contents, the volumes Proxmox destroyed and a hook to stop a command after it ran.
         self.data={};self.destroyed=[];self.disks=iter(range(10,1000));self.restore_config=None;self.interrupt=None
+        self.restores=[]
         self.fail_after_reuse=False;self.backed_up={}
         # How the running application answers each address, and the template the installer got.
         self.status=b'status: running';self.answer=lambda url:(b'200',0);self.installed=None
         self.uptime=86400
+        # What pvesm status and pct df report: room enough unless a test says otherwise.
+        self.pvesm=b'Name Type Status Total Used Available %\nlocal-zfs zfspool active 100000000 1000000 99000000 1.00%\n'
+        self.df=b'MP Volume Size Used Avail Use% Path\nrootfs local-zfs:subvol-115-disk-0 8.0G 1.0G 7.0G 12.5 /\n'
         instances.write(instances.location(self.root,115),self.saved)
         def config_line(vmid,key,value):
             before=self.configs[vmid]
@@ -51,6 +55,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             if args[0]=='zstd':
                 self.assertEqual(args[1:],('-t',str(self.backup)))
                 return b''
+            if args==('pvesm','status'):return self.pvesm
             if args[:2]==('pvesh','get'):
                 if args[2]=='/cluster/nextid':return b'900'
                 return json.dumps([{'vmid':vmid,'type':'lxc','node':socket.gethostname().split('.')[0]}
@@ -59,6 +64,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             action,vmid=args[1],int(args[2])
             if action=='config':return self.configs[vmid]
             if action=='status':return self.status
+            if action=='df':return self.df
             if action in ('start','shutdown','stop'):return b''
             if action=='create':
                 marker=args[args.index('--description')+1]
@@ -78,7 +84,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
                 self.assertNotIn(target_key,transaction.parse_config(self.configs[target]))
                 self.configs[vmid]=self.configs[vmid].replace((key+': '+value+'\n').encode(),b'')
                 volume,options=value.split(',',1)
-                moved=f'local-zfs:subvol-{target}-disk-{next(self.disks)}'
+                moved=f"{volume.split(':')[0]}:subvol-{target}-disk-{next(self.disks)}"
                 if volume in self.data:self.data[moved]=self.data.pop(volume)
                 config_line(target,target_key,moved+','+options)
             elif action=='move-volume':
@@ -96,12 +102,21 @@ class UpdateRetainedDiskTests(unittest.TestCase):
                 self.assertFalse(transaction.unused_volumes(self.configs.get(vmid,b'')))
                 self.destroyed+=[m['volume'] for m in transaction.mounts(self.configs.get(vmid,b'')).values()]
                 # Every volume of the saved configuration is created again: those
-                # in the backup with their content, the others empty.
+                # in the backup with their content, the others empty. Each one
+                # given to the restore goes where it says; with none given, all
+                # go to the storage of the restore, and a mount point left out
+                # of explicit ones is not restored.
+                self.restores.append(args)
+                given=dict(zip(args[4::2],args[5::2]))
                 restored=self.restore_config or self.base_config
                 for mount in transaction.mounts(restored).values():
-                    volume=f'local-zfs:subvol-{vmid}-disk-{next(self.disks)}'
+                    line=(mount['key']+': '+mount['value']+'\n').encode()
+                    if '--rootfs' in given and '--'+mount['key'] not in given:
+                        restored=restored.replace(line,b'');continue
+                    value=given.get('--'+mount['key'],given['--storage']+':1,'+mount['value'].split(',',1)[1])
+                    volume=f"{value.split(':')[0]}:subvol-{vmid}-disk-{next(self.disks)}"
                     self.data[volume]=self.backed_up.get(mount['mp'],'') if mount.get('backup')=='1' else ''
-                    restored=restored.replace(mount['value'].encode(),(volume+','+mount['value'].split(',',1)[1]).encode())
+                    restored=restored.replace(line,(mount['key']+': '+volume+','+value.split(',',1)[1]+'\n').encode())
                 self.configs[vmid]=restored
             else:self.fail('Unexpected PVE command: '+str(args))
             if self.interrupt and self.interrupt(args):
@@ -112,6 +127,8 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             self.installed=copy.deepcopy(state['runtime_template'])
             if self.fail_install:raise RuntimeError('installer failed after old rootfs was removed')
             self.configs[state['vmid']]=self.base_config
+            # Raw lxc.* lines the user added are written back as they are.
+            self.configs[state['vmid']]+=b''.join(line.encode()+b'\n' for line in state['runtime_deployment'].get('custom_lxc',[]))
             # The installer takes back each reused volume and writes the options of the record.
             deployment=state['runtime_deployment']
             for index,reused in enumerate(deployment.get('transaction_reuse_mounts',[])):
@@ -120,7 +137,8 @@ class UpdateRetainedDiskTests(unittest.TestCase):
                 mount=next(m for m in deployment['mounts'] if m['container_path']==reused['container_path'])
                 volume=transaction.parse_config(self.configs[state['vmid']])[f'mp{index}'].split(',',1)[0]
                 run('pct','set',str(state['vmid']),f'--mp{index}',
-                    f"{volume},mp={mount['container_path']},backup={int(mount['backup'])},size={mount['size_gb']}G")
+                    f"{volume},mp={mount['container_path']},backup={int(mount['backup'])},size={mount['size_gb']}G"
+                    +''.join(f",{name}={value}" for name,value in mount.get('proxmox_options',{}).items()))
             if self.fail_after_reuse:raise RuntimeError('installer failed after taking the volumes back')
         def observe(vmid,identity,archive,digest,image=None):
             observed=copy.deepcopy(self.saved['observed'])
@@ -321,7 +339,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
 
     def test_update_keeps_a_volume_left_out_of_backups(self):
         self.with_unbacked_volume();self.apply()
-        self.assert_unbacked_kept(options='mp=/data,backup=0,size=1G')
+        self.assert_unbacked_kept()
         saved=instances.read(self.root,115)
         self.assertEqual(saved['status'],'installed')
         transaction.preflight(saved,copy.deepcopy(saved),self.configs[115])
@@ -443,6 +461,178 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         self.assertEqual(json.loads(self.journal().read_text())['phase'],'rolled-back')
         self.assertEqual(instances.read(self.root,115)['status'],'installed')
 
+
+    # Raw lxc.* lines the user added in Proxmox are carried to the new
+    # container as they are, and are not compared with what the record plans.
+    TMPFS_LINE='lxc.mount.entry: tmpfs var/cache/app tmpfs rw,nosuid,size=64M,create=dir 0 0'
+    FILE_LINE='lxc.mount.entry: /srv/shared/app.conf etc/app.conf none bind,create=file,ro 0 0'
+
+    def with_custom_line(self,line):
+        self.saved['deployment']['custom_lxc']=[line]
+        config=self.configs[115]+line.encode()+b'\n'
+        self.configs[115]=config;self.restore_config=self.base_config+line.encode()+b'\n'
+        self.saved['observed'].update(config=config.decode(),config_sha256=transaction.sha(config))
+        instances.write(instances.location(self.root,115),self.saved)
+
+    def test_a_raw_lxc_line_added_in_proxmox_survives_the_update_and_its_recovery(self):
+        for line in (self.TMPFS_LINE,self.FILE_LINE):
+            for failure in (None,'fail_install','fail_after_reuse'):
+                with self.subTest(line=line,failure=failure):
+                    self.setUp();self.with_custom_line(line)
+                    if failure:
+                        setattr(self,failure,True)
+                        with self.assertRaisesRegex(RuntimeError,'installer failed'):self.apply()
+                        transaction.recover(self.root,self.journal())
+                        self.assertEqual(json.loads(self.journal().read_text())['phase'],'rolled-back')
+                    else:
+                        self.apply()
+                        self.assertEqual(json.loads(self.journal().read_text())['phase'],'committed')
+                    self.assertIn(line,self.configs[115].decode().splitlines())
+                    saved=instances.read(self.root,115)
+                    self.assertEqual(saved['status'],'installed')
+                    self.assertEqual(saved['deployment']['custom_lxc'],[line])
+                    self.assert_retained()
+
+    # Disks on storages other than the one of the root disk.
+    SPREAD=(b'mp0: tank:subvol-115-disk-5,mp=/data,backup=1,size=2G\n'
+            b'mp1: other:subvol-115-disk-6,mp=/scratch,backup=0,size=1536M\n')
+
+    def with_spread_volumes(self):
+        config=self.base_config+self.SPREAD
+        self.configs[115]=config;self.restore_config=config
+        # The backed-up disk of a failed attempt is removed once the backup is
+        # restored; the one left out of backups is given back.
+        self.data['other:subvol-115-disk-6']='scratch data'
+        self.backed_up={'/data':'backed up data'}
+        self.saved['deployment']['mounts']=[
+            {'type':'managed-volume','source':'tank','size_gb':2,'container_path':'/data','backup':True,'read_only':False},
+            {'type':'managed-volume','source':'other','size_gb':1,'container_path':'/scratch','backup':False,'read_only':False}]
+        self.saved['observed'].update(config=config.decode(),config_sha256=transaction.sha(config))
+        instances.write(instances.location(self.root,115),self.saved)
+
+    def test_the_recovery_restores_each_disk_on_the_storage_it_had(self):
+        for failure in ('fail_install','fail_after_reuse'):
+            with self.subTest(failure=failure):
+                self.setUp();self.with_spread_volumes();setattr(self,failure,True)
+                with self.assertRaisesRegex(RuntimeError,'installer failed'):self.apply()
+                transaction.recover(self.root,self.journal())
+                restore,=self.restores
+                given=dict(zip(restore[4::2],restore[5::2]))
+                self.assertEqual(given['--rootfs'],'local-zfs:8')
+                self.assertEqual(given['--mp0'],'tank:2,mp=/data,backup=1')
+                self.assertEqual(given['--mp1'],'other:1.5,mp=/scratch,backup=0')
+                restored=transaction.mounts(self.configs[115])
+                self.assertTrue(restored['/data']['volume'].startswith('tank:'))
+                self.assertEqual(self.data[restored['/data']['volume']],'backed up data')
+                # The volume left out of backups is the original one, on its storage.
+                self.assertTrue(restored['/scratch']['volume'].startswith('other:'))
+                self.assertEqual(self.data[restored['/scratch']['volume']],'scratch data')
+                self.assertEqual(json.loads(self.journal().read_text())['phase'],'rolled-back')
+                saved=instances.read(self.root,115)
+                self.assertEqual([m['source'] for m in saved['deployment']['mounts']],['tank','other'])
+                self.assertNotIn(900,self.configs)
+
+    def test_a_journal_without_disk_sizes_restores_on_the_storage_of_the_root_disk(self):
+        self.fail_install=True
+        with self.assertRaisesRegex(RuntimeError,'installer failed'):self.apply()
+        journal=self.journal();state=json.loads(journal.read_text())
+        state['before_config']=state['before_config'].replace(',size=8G','')
+        instances.write(journal,state)
+        transaction.recover(self.root,journal)
+        restore,=self.restores
+        self.assertEqual(restore[4:],('--force','1','--storage','local-zfs'))
+        self.assertEqual(json.loads(journal.read_text())['phase'],'rolled-back')
+
+    def test_an_operation_without_room_to_restore_its_backup_is_refused_before_stopping(self):
+        self.with_spread_volumes()
+        self.df+=b'mp0 tank:subvol-115-disk-5 2.0G 1.5G 0.5G 75.0 /data\n'
+        for free,refused in ((b'1000000',True),(b'4000000',False)):
+            with self.subTest(free=free):
+                self.pvesm+=b'tank zfspool active 10000000 9000000 '+free+b' 90.00%\n'
+                original=dict(self.configs)
+                if refused:
+                    with self.assertRaisesRegex(ValueError,'no room on this storage.*tank. Needed: 1.5 GB. Free: 1.0 GB'):
+                        self.apply()
+                    transaction.stop.assert_not_called()
+                    transaction.verified_backup.assert_not_called()
+                    self.assertEqual(self.configs,original)
+                    self.assertFalse(instances.read(self.root,115).get('pending_transaction'))
+                else:
+                    self.apply()
+                    self.assertEqual(json.loads(self.journal().read_text())['phase'],'committed')
+
+    def test_recovery_keeps_the_storages_the_disks_had_before_the_operation(self):
+        # The record still names the storage a disk had before it was moved in Proxmox.
+        self.with_spread_volumes()
+        self.saved['deployment']['mounts'][0]['source']='old'
+        self.saved['deployment']['rootfs']['storage']='old-root'
+        state={'record':self.saved,'before_config':self.configs[115].decode()}
+        restored=self.configs[115].replace(b'tank:subvol-115-disk-5',b'tank:subvol-115-disk-9')
+        record=transaction.restored_storages(state['record'],restored,state['before_config'])
+        self.assertEqual([m['source'] for m in record['deployment']['mounts']],['tank','other'])
+        self.assertEqual(record['deployment']['rootfs'],{'storage':'local-zfs','size_gb':8})
+        self.assertEqual(self.saved['deployment']['mounts'][0]['source'],'old')
+        # Elsewhere than before the operation, nothing is taken.
+        moved=restored.replace(b'tank:subvol-115-disk-9',b'local-zfs:subvol-115-disk-9')
+        self.assertEqual(transaction.restored_storages(state['record'],moved,state['before_config'])
+                         ['deployment']['mounts'][0]['source'],'old')
+        self.saved['deployment']['rootfs']['storage']='local-zfs'
+        self.assertIs(transaction.restored_storages(state['record'],moved,state['before_config']),self.saved)
+
+
+class RestoreArgumentTests(unittest.TestCase):
+    def test_each_disk_is_restored_on_its_storage_with_its_options(self):
+        config=('arch: amd64\nrootfs: local-lvm:vm-1-disk-0,size=8G,mountoptions=noatime\n'
+                'mp0: tank:subvol-1-disk-1,mp=/data,backup=1,size=20G\nmp1: /srv/media,mp=/media\n'
+                'mp2: other:vm-1-disk-2,mp=/cache,backup=0,size=100M,replicate=0\n')
+        self.assertEqual(transaction.restore_volumes(config),
+                         ['--rootfs','local-lvm:8,mountoptions=noatime','--mp0','tank:20,mp=/data,backup=1',
+                          '--mp1','/srv/media,mp=/media','--mp2','other:0.09765625,mp=/cache,backup=0,replicate=0'])
+
+    def test_a_configuration_that_does_not_say_where_each_disk_was_gives_no_arguments(self):
+        for config in (None,'','rootfs: local-lvm:vm-1-disk-0\n',
+                       'rootfs: local-lvm:vm-1-disk-0,size=8G\nmp0: tank:subvol-1-disk-1,mp=/data,backup=1\n'):
+            with self.subTest(config=config):
+                self.assertEqual(transaction.restore_volumes(config),[])
+
+    def test_sizes_are_whole_mib_in_gib(self):
+        for value,size in (('8G','8'),('1T','1024'),('1536M','1.5'),('8388608K','8'),('0','0'),
+                           ('1.5G','1.5'),('1000K','0.0009765625'),('',None),('8X',None)):
+            with self.subTest(value=value):
+                self.assertEqual(transaction.restore_size(value),size)
+
+    def room(self,pvesm,df,config):
+        def run(*args):
+            if args==('pvesm','status'):return pvesm
+            if args[:2]==('pct','df'):return df
+            raise AssertionError(args)
+        with patch.object(transaction,'run',side_effect=run),patch.object(transaction,'log') as log:
+            transaction.check_restore_room(115,config)
+        return log
+
+    HEADER=b'Name Type Status Total Used Available %\n'
+
+    def test_a_thick_lvm_needs_the_full_size_of_each_disk(self):
+        config=b'rootfs: thick:vm-115-disk-0,size=8G\nmp0: thick:vm-115-disk-1,mp=/data,backup=0,size=2G\n'
+        df=b'MP Volume Size Used Avail Use% Path\nrootfs thick:vm-115-disk-0 8.0G 1.0G 7.0G 12.5 /\n'
+        with self.assertRaisesRegex(ValueError,'thick. Needed: 10.0 GB'):
+            self.room(self.HEADER+b'thick lvm active 20971520 10485760 9437184 50.00%\n',df,config)
+        self.room(self.HEADER+b'thick lvm active 20971520 0 10485760 0.00%\n',df,config)
+
+    def test_the_root_disk_and_volumes_out_of_backups_need_no_room_on_a_thin_storage(self):
+        config=b'rootfs: thin:vm-115-disk-0,size=8G\nmp0: thin:vm-115-disk-1,mp=/data,backup=0,size=2G\n'
+        df=(b'MP Volume Size Used Avail Use% Path\nrootfs thin:vm-115-disk-0 8.0G 6.0G 2.0G 75.0 /\n'
+            b'mp0 thin:vm-115-disk-1 2.0G 1.9G 0.1G 95.0 /data\n')
+        self.room(self.HEADER+b'thin lvmthin active 20971520 20000000 1024 99.99%\n',df,config)
+
+    def test_a_storage_that_cannot_be_read_is_not_checked(self):
+        config=b'rootfs: thin:vm-115-disk-0,size=8G\nmp0: gone:vm-115-disk-1,mp=/data,backup=1,size=2G\n'
+        df=b'MP Volume Size Used Avail Use% Path\nmp0 gone:vm-115-disk-1 2.0G 1.9G 0.1G 95.0 /data\n'
+        self.room(self.HEADER+b'gone dir inactive 0 0 0 0.00%\n',df,config)
+        def failing(*args):raise RuntimeError('pvesm failed with exit code 2')
+        with patch.object(transaction,'run',side_effect=failing),patch.object(transaction,'log') as log:
+            transaction.check_restore_room(115,config)
+        self.assertIn('not checked',log.call_args.args[0])
 
 class AutomaticRecoveryGuardTests(unittest.TestCase):
     def test_committed_rolled_back_and_coordinated_journals_are_not_recovered(self):

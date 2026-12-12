@@ -949,6 +949,24 @@ set_lxc_directive() {
   rm -f "$temporary_conf"
 }
 
+# The options Proxmox alone uses of a disk or mount (acl, quota, replicate,
+# shared, mountoptions), from their JSON object, as they go after its volume.
+proxmox_mount_options() {
+  local options_json=$1 key value suffix=""
+  local mount_option='(noatime|lazytime|nodev|noexec|nosuid|discard)'
+  local mount_options="^${mount_option}(;${mount_option})*\$"
+  while IFS=$'\t' read -r key value; do
+    [[ -n $key ]] || continue
+    case "$key" in
+      acl|quota|replicate|shared) [[ $value == 0 || $value == 1 ]] || return 1 ;;
+      mountoptions) [[ $value =~ $mount_options ]] || return 1 ;;
+      *) return 1 ;;
+    esac
+    suffix+=",${key}=${value}"
+  done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$options_json")
+  printf '%s' "$suffix"
+}
+
 add_device() {
   local host_path=$1 expected_type=$2 mode_spec=$3 gid_strategy=$4 deny_write=$5
   local device_uid=${6:-} container_gid=${7:-}
@@ -1917,6 +1935,16 @@ if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
     || die "$(translate "Could not enable the privileged profile before the first start")"
   msg_ok "$(translate "Container converted to privileged")"
 fi
+# What the user set in Proxmox on the root disk. A quota needs the privileged
+# mode above.
+ROOTFS_OPTIONS=$(proxmox_mount_options "$(jq -c '.rootfs.proxmox_options // {}' "$DEPLOYMENT_FILE")") \
+  || die "$(translate "Unsupported mount options"): rootfs"
+if [[ -n $ROOTFS_OPTIONS ]]; then
+  ROOTFS_VALUE=$(pct config "$VMID" | awk 'index($0,"rootfs: ")==1 { print substr($0,9) }')
+  [[ -n $ROOTFS_VALUE ]] || die "$(translate "Could not restore the container setting:") rootfs"
+  oci_quiet pct set "$VMID" --rootfs "${ROOTFS_VALUE}${ROOTFS_OPTIONS}" \
+    || die "$(translate "Could not restore the container setting:") rootfs"
+fi
 capture_volume_seeds
 MOUNT_INDEX=0
 # The application user starts as the image user and can be replaced by the
@@ -2074,11 +2102,10 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
   IDMAP=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target) | .idmap] | first // empty' "$DEPLOYMENT_FILE")
   IDMAP_OPT=""
   [[ -z $IDMAP ]] || IDMAP_OPT=",idmap=${IDMAP}"
-  # shared and replicate, as the user set them in Proxmox.
-  PROXMOX_OPT=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target)
-    | .proxmox_options // {} | to_entries[]
-    | select((.key == "shared" or .key == "replicate") and (.value == "0" or .value == "1"))
-    | ",\(.key)=\(.value)"] | join("")' "$DEPLOYMENT_FILE")
+  # What the user set in Proxmox on this mount, as it was set.
+  PROXMOX_OPT=$(proxmox_mount_options "$(jq -c --arg target "$TARGET" \
+    '[.mounts[] | select(.container_path == $target)] | first | .proxmox_options // {}' "$DEPLOYMENT_FILE")") \
+    || die "$(translate "Unsupported mount options"): $TARGET"
   MOUNT_BIND_UID=$HOST_BIND_UID
   MOUNT_BIND_GID=$HOST_BIND_GID
   if [[ -n $IDMAP && ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
@@ -2089,7 +2116,6 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
   RO_OPT=""
   [[ $READ_ONLY == true ]] && RO_OPT=",ro=1"
   if [[ $TYPE == managed-volume ]]; then
-    [[ $SIZE =~ ^[0-9]+$ ]] || die "$(translate "Invalid volume size:") $TARGET"
     if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
       REUSE_KEY=$(jq -r --arg path "$TARGET" \
         '.transaction_reuse_mounts[]? | select(.container_path == $path) | .key' "$DEPLOYMENT_FILE")
@@ -2111,6 +2137,8 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         continue
       fi
     fi
+    # A disk reused above keeps its size; one created new takes whole GiB.
+    [[ $SIZE =~ ^[0-9]+$ ]] || die "$(translate "Invalid volume size:") $TARGET"
     MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}"
   elif [[ $TYPE == host-bind ]]; then
     [[ $SOURCE == /* && $SOURCE != *","* ]] || die "$(translate "Invalid host path:") $SOURCE"
@@ -2212,7 +2240,8 @@ while IFS= read -r DEVICE_ENCODED; do
       fi
       ;;
     block-device)
-      add_device "$HOST_PATH" block "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "" "$CONTAINER_GID"
+      DEVICE_UID=$(jq -r '.uid // empty' <<<"$DEVICE")
+      add_device "$HOST_PATH" block "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "$DEVICE_UID" "$CONTAINER_GID"
       if [[ -n $DEVICE_GID_ENV ]]; then
         append_deployment_environment_csv "$DEVICE_GID_ENV" "$(stat -c '%g' "$HOST_PATH")"
       fi

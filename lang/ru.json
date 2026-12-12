@@ -9689,6 +9689,7 @@
   "There is no cloud image for the architecture of this host:": "Для архитектуры этого хоста нет облачных образов:",
   "There is no empty disk to use. A disk is offered when it has no partitions, no file system and no use in Proxmox; Format / Wipe Physical Disk (Safe) can empty one.": "Нет пустого диска для использования. Диск предлагается, если на нём нет разделов, файловой системы и он не используется в Proxmox; очистить диск можно с помощью Форматирование / очистка физического диска (безопасный режим).",
   "There is no free CD slot for the ProxMenux disc.": "Нет свободного слота CD для диска ProxMenux.",
+  "There is no room on this storage to restore the backup if the operation fails; the application was not modified:": "В этом хранилище нет места, чтобы восстановить резервную копию, если операция не удастся; приложение не было изменено:",
   "There is no setup code. Do you want to create a new one?": "Код настройки отсутствует. Создать новый?",
   "There is no temporary container of this operation to keep the current disks": "Отсутствует временный контейнер этой операции для сохранения текущих дисков",
   "There is no verified backup; a modified container is not touched": "Нет проверенной резервной копии; изменённый контейнер остаётся нетронутым",

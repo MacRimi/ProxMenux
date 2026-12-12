@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import copy
+import decimal
 import hashlib
 import io
 import json
@@ -29,9 +30,9 @@ from urllib.parse import unquote
 
 import oci_instances as instances
 import oci_native_reads as native_reads
-from oci_installation_state import (container_curl, follow_moved_image, image_from_archive, parse_config,
-                                    private_directory, sha, transient_image_volumes, unmounted_image_volumes,
-                                    without_guest_identity)
+from oci_installation_state import (container_curl, disk_size_gb, existing_disk_size, follow_moved_image,
+                                    image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
+                                    transient_image_volumes, unmounted_image_volumes, without_guest_identity)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -730,7 +731,7 @@ def candidate_contract(record, operation, proposal=None):
     if operation == 'update':
         if proposal is not None:
             raise ValueError(translate('An update does not accept configuration changes'))
-        return with_usb_identity(with_default_healthcheck(copy.deepcopy(record)))
+        return without_engine_lxc(with_usb_identity(with_default_healthcheck(copy.deepcopy(record))))
     if not isinstance(proposal, dict) or proposal.get('operation') != 'recreate':
         raise ValueError(translate('Recreating requires a confirmed proposal'))
     if (proposal.get('base_config_sha256') is not None
@@ -753,7 +754,23 @@ def candidate_contract(record, operation, proposal=None):
             result['deployment'][key] = copy.deepcopy(record['deployment'][key])
         else:
             result['deployment'].pop(key, None)
-    return with_usb_identity(with_default_healthcheck(result))
+    return without_engine_lxc(with_usb_identity(with_default_healthcheck(result)))
+
+
+def without_engine_lxc(candidate):
+    """A line the user wrote in Proxmox that the engine now writes itself, for
+    a USB device or a tmpfs mount added since, is the engine's: the new
+    container gets it once, and it is checked with the others."""
+    deployment = candidate['deployment']
+    if not deployment.get('custom_lxc'):
+        return candidate
+    written = runtime_settings.engine_lxc(deployment, candidate.get('observed', {}).get('config', '').encode())
+    kept = [line for line in deployment['custom_lxc'] if line.strip() not in written]
+    if kept:
+        deployment['custom_lxc'] = kept
+    else:
+        deployment.pop('custom_lxc')
+    return candidate
 
 
 def with_usb_identity(candidate):
@@ -837,12 +854,19 @@ def settings(config):
 
 def custom_lxc(record, config):
     """The raw lxc.* lines the user added in Proxmox: the ones saved before that
-    are still there, and the new ones. A rebuilt container gets them back."""
+    are still there, and the new ones. A rebuilt container gets them back.
+    Of the lines that pass USB devices, only those the recorded devices need
+    are the engine's: one the user wrote by hand is kept like any other."""
     before = record['observed']['config'].splitlines()
     saved = record['deployment'].get('custom_lxc', [])
+    try:
+        usb_lines = set(usb_passthrough.lines(record['deployment']))
+    except ValueError:
+        usb_lines = None
     lines = config.decode().splitlines()
     return [line for line in lines if line.startswith('lxc.') and ': ' in line
-            and not line.startswith(ENGINE_LXC) and not nested_mounts.own(line) and not usb_passthrough.own(line)
+            and not line.startswith(ENGINE_LXC) and not nested_mounts.own(line)
+            and not (line.strip() in usb_lines if usb_lines is not None else usb_passthrough.own(line))
             and (line in saved or line not in before)]
 
 
@@ -1183,9 +1207,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         if target.get(name) == recorded.get(name):
             target[name] = value
     # Lines the user added are carried over and are not part of what is checked.
-    custom = deployment.get('custom_lxc', [])
-    config = b''.join(line for line in without_backup_snapshot(config).splitlines(keepends=True)
-                      if line.decode().rstrip('\n') not in custom)
+    config = runtime_settings.without_custom_lxc(without_backup_snapshot(config), deployment)
     cfg = parse_config(config)
     for key in ('lxc.init.uid', 'lxc.init.gid'):
         if key in cfg and not re.fullmatch(r'[0-9]+', cfg[key]):
@@ -1233,6 +1255,9 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         # The owners of the data belong to one mode, and a monitor of the
         # host has no network of its own to keep.
         raise ValueError(translate('Changing between a privileged and an unprivileged container, or the host monitor mode, requires installing the application again'))
+    # A disk the container has keeps the size Proxmox gives it, which can be a
+    # fraction of a GiB once resized there; a disk created new takes whole GiB.
+    existing_disks = {m['container_path'] for m in deployment.get('mounts', []) if m.get('type') == 'managed-volume'}
     for template, plan in ((record['template'], deployment), (candidate['template'], desired)):
         runtime_settings.sysctl_content(plan)
         runtime_settings.tmpfs_lines(plan)
@@ -1250,7 +1275,10 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
             if other:
                 raise ValueError(f"{translate('Mount paths must not overlap')}: {target} - {other}")
             if mount['type'] == 'managed-volume':
-                if not isinstance(mount.get('backup'), bool) or not isinstance(mount.get('size_gb'), int) or mount['size_gb'] < 1:
+                size = mount.get('size_gb')
+                if not isinstance(mount.get('backup'), bool) or not (
+                        existing_disk_size(size) if plan is deployment or target in existing_disks
+                        else isinstance(size, int) and not isinstance(size, bool) and size >= 1):
                     raise ValueError(translate('Managed disks must have a valid backup setting and size'))
             elif mount['type'] == 'host-bind':
                 if mount.get('backup') is not False:
@@ -1362,6 +1390,8 @@ def freeze_host_sources(record, candidate, acknowledge_external_data, files=()):
 
 
 def check_runtime_mounts(config, deployment):
+    # Lines the user added are carried over and are not part of what is checked.
+    config = runtime_settings.without_custom_lxc(config, deployment)
     public_routes.check(config, deployment, deployment['vmid'])
     runtime_settings.check(without_public_routes(config, deployment['vmid']), deployment, deployment['vmid'])
     nested_mounts.check(config)
@@ -1379,8 +1409,37 @@ def check_runtime_mounts(config, deployment):
                      else value['volume'].startswith(expected['source'] + ':'))
         if (not source_ok or value.get('backup', '0') != ('1' if expected['backup'] else '0')
                 or value.get('ro', '0') != ('1' if expected.get('read_only') else '0')
-                or not mount_idmap.same_mapping(value, expected)):
+                or not mount_idmap.same_mapping(value, expected)
+                or not kept_proxmox_options(value, expected)):
             raise ValueError(translate('The mount source or options were not kept'))
+    rootfs = parse_config(config).get('rootfs', '')
+    if not kept_proxmox_options(dict(part.split('=', 1) for part in rootfs.split(',')[1:] if '=' in part),
+                                deployment.get('rootfs') or {}):
+        raise ValueError(translate('The mount source or options were not kept'))
+
+
+def with_root_disk_options(contract, config):
+    """A record that does not say which Proxmox options its root disk has, as
+    one adopted by an earlier version, takes those of the container it
+    replaces, so the new container keeps them."""
+    rootfs = contract['deployment'].get('rootfs')
+    if not isinstance(rootfs, dict) or 'proxmox_options' in rootfs:
+        return contract
+    cfg = parse_config(config)
+    fields = dict(part.split('=', 1) for part in cfg.get('rootfs', '').split(',')[1:] if '=' in part)
+    try:
+        kept = proxmox_mount_options(fields, cfg.get('unprivileged', '0') == '1')
+    except ValueError:
+        # Not an option Proxmox would set again on this container.
+        return contract
+    if kept:
+        rootfs['proxmox_options'] = kept
+    return contract
+
+
+def kept_proxmox_options(fields, disk):
+    """Whether a disk or mount has the options its record keeps for Proxmox."""
+    return all(fields.get(name) == value for name, value in (disk.get('proxmox_options') or {}).items())
 
 
 def pin_host_source(root, vmid, journal, source):
@@ -2009,20 +2068,75 @@ def backup_size(vmid):
     cfg = parse_config(config)
     included = {'rootfs'} | {key for key, value in cfg.items()
                              if re.fullmatch(r'mp[0-9]+', key) and 'backup=1' in value.split(',')}
-    units = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4, 'P': 1024**5}
-    total = 0
     for source in host_mounts.missing_sources(config):
         # A stopped container is mounted to be measured.
         raise ValueError(f"{translate('The container is not modified because a host directory is not available:')} {source}")
+    used = volumes_in_use(vmid)
+    if any(used.get(key, 0) is None for key in included):
+        raise ValueError(translate('The disk usage of the container could not be read'))
+    return sum(used.get(key, 0) for key in included)
+
+
+def volumes_in_use(vmid):
+    """Bytes in use on each volume of a container as `pct df` reports them:
+    {key: bytes}, None for a volume whose use cannot be read."""
+    units = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4, 'P': 1024**5}
+    used = {}
     for line in run('pct', 'df', str(vmid)).decode().splitlines()[1:]:
         fields = line.split()
-        if not fields or fields[0] not in included:
+        if not fields:
             continue
         match = re.fullmatch(r'([0-9.]+)([KMGTP]?)', fields[3]) if len(fields) > 3 else None
-        if not match:
-            raise ValueError(translate('The disk usage of the container could not be read'))
-        total += int(float(match.group(1)) * units[match.group(2)])
-    return total
+        used[fields[0]] = int(float(match.group(1)) * units[match.group(2)]) if match else None
+    return used
+
+
+def storages_free():
+    """Free bytes and type of each active storage of this node, from `pvesm status`."""
+    free = {}
+    for line in run('pvesm', 'status').decode().splitlines()[1:]:
+        fields = line.split()
+        if len(fields) >= 6 and fields[2] == 'active' and fields[5].isdigit():
+            free[fields[0]] = (fields[1], int(fields[5]) * 1024)
+    return free
+
+
+def check_restore_room(vmid, config):
+    """Before anything is stopped: each storage has room for what a restore of
+    the backup writes there, should the operation fail. Proxmox frees the disks
+    it replaces only after it has written the restored ones, so the restored
+    data needs room of its own. A thick LVM takes the full size of each disk,
+    the root disk included; elsewhere the data in use of each backed-up mount
+    point is counted, a lower bound. A storage that cannot be read is not
+    checked."""
+    try:
+        cfg = parse_config(config)
+        free = storages_free()
+        used = volumes_in_use(vmid)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f'room to restore the backup not checked: {error}')
+        return
+    needed = {}
+    for key, value in cfg.items():
+        if key != 'rootfs' and not re.fullmatch(r'mp[0-9]+', key):
+            continue
+        volume, *options = value.split(',')
+        fields = dict(option.split('=', 1) for option in options if '=' in option)
+        storage = volume.split(':', 1)[0] if ':' in volume and not volume.startswith('/') else None
+        if storage not in free:
+            continue
+        if free[storage][0] == 'lvm':
+            size = restore_size(fields.get('size'))
+            amount = int(decimal.Decimal(size) * 1024**3) if size else 0
+        elif key != 'rootfs' and fields.get('backup') == '1':
+            amount = used.get(key) or 0
+        else:
+            amount = 0
+        needed[storage] = needed.get(storage, 0) + amount
+    for storage, amount in sorted(needed.items()):
+        if amount > free[storage][1]:
+            raise ValueError(f"{translate('There is no room on this storage to restore the backup if the operation fails; the application was not modified:')} "
+                             f"{storage}. {translate('Needed:')} {gib(amount)}. {translate('Free:')} {gib(free[storage][1])}.")
 
 
 # A volume this full is named before an update, and when a start fails.
@@ -2165,6 +2279,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     candidate = candidate_contract(record, operation, proposal)
     drop_backup_snapshot(vmid)
     before = run('pct', 'config', str(vmid))
+    for contract in (record, candidate):
+        with_root_disk_options(contract, before)
     cfg, actual, mac = preflight(record, candidate, before, coordinated)
     description = original_description({'record': record, 'before_config': before.decode()})
     original_sources, desired_sources = freeze_host_sources(record, candidate, acknowledge_external_data,
@@ -2204,6 +2320,11 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
             runtime_template.setdefault('proxmox', {}).setdefault('installer_profile', {})[
                 'startup_healthcheck'] = copy.deepcopy(runtime_check)
         msg_info(translate('Preparing the update...') if update else translate('Preparing the changes...'))
+    # A member of a stack is backed up by its stack before it gets here. A fast
+    # ZFS recovery restores clones, which take no room of their own.
+    if not coordinated and not (not keep_backup and not force_archive and backup_compression == 'zstd'
+                                and zfs_recovery.plan({vmid: record})):
+        check_restore_room(vmid, before)
     directory = instances.location(root, vmid).parent / 'transactions' / uuid.uuid4().hex
     # Where the backup goes is settled, and checked for room, before anything
     # is stopped.
@@ -2523,7 +2644,7 @@ def restored_record(state, config):
     in Proxmox after the restore (disks moved, variables rewritten by an
     upgrade), it takes what OCI Manage would adopt; what Manage would refuse
     still stops the recovery, and says why."""
-    record = state['record']
+    record = restored_storages(state['record'], config, state.get('before_config'))
     if sha(config) == state['restore_config_sha256']:
         return record
     import oci_instance_reconcile as reconcile
@@ -2663,6 +2784,62 @@ def release_stale_marker(root, vmid, journal):
     return True
 
 
+def restore_size(value):
+    """A size of a Proxmox volume line (8G, 1536M...) in GiB as `pct restore`
+    takes it: whole MiB, as a fraction of a GiB when needed. None without one."""
+    size = disk_size_gb(value)
+    return None if size is None else format(decimal.Decimal(size), 'f')
+
+
+def restore_volumes(before_config):
+    """The disks of a restore from vzdump, each on the storage it had before
+    the operation, with its size and options. Given only a storage, Proxmox
+    creates every disk on that one. Empty when the configuration does not say
+    where each disk was: the restore then takes the storage of the root disk."""
+    args = []
+    cfg = parse_config((before_config or '').split('\n[', 1)[0].encode())
+    for key, value in cfg.items():
+        if key != 'rootfs' and not re.fullmatch(r'mp[0-9]+', key):
+            continue
+        volume, *options = value.split(',')
+        if volume.startswith('/') and key != 'rootfs':
+            args += ['--' + key, value]
+            continue
+        fields = dict(option.split('=', 1) for option in options if '=' in option)
+        size = restore_size(fields.get('size'))
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+:\S+', volume) or size is None:
+            return []
+        args += ['--' + key, ','.join([f"{volume.split(':', 1)[0]}:{size}",
+                                       *(option for option in options if not option.startswith('size='))])]
+    return args if '--rootfs' in args else []
+
+
+def restored_storages(record, config, before_config):
+    """The record with the storages its disks have after a restore, when they
+    are those the container had before the operation and the record names
+    others."""
+    def storage(volume):
+        return volume.split(':', 1)[0] if ':' in volume and not volume.startswith('/') else None
+    previous = (before_config or '').encode()
+    result = copy.deepcopy(record)
+    deployment = result['deployment']
+    current = storage(parse_config(config).get('rootfs', '').split(',', 1)[0])
+    if ('rootfs' in deployment and current and current != deployment['rootfs'].get('storage')
+            and current == storage(parse_config(previous).get('rootfs', '').split(',', 1)[0])):
+        deployment['rootfs']['storage'] = current
+    restored, before = mounts(config), mounts(previous)
+    for mount in deployment.get('mounts', []):
+        now, then = restored.get(mount['container_path']), before.get(mount['container_path'])
+        if mount.get('type') == 'managed-volume' and now and then:
+            current = storage(now['volume'])
+            if current and current == storage(then['volume']) and current != mount.get('source'):
+                mount['source'] = current
+    if result == record:
+        return record
+    log('storages of the restored disks kept as they were before the operation')
+    return result
+
+
 def check_rollback_mounts(current, state, held):
     check_recovery_runtime(current, state)
     retained = unused_volumes(current)
@@ -2786,7 +2963,9 @@ def recover(root, journal):
             used.add(key)
     checkpoint(journal, state, 'restoring-backup')
     host_mounts.verify_sources(state.get('original_host_sources', {}))
-    restore_archive, restore_args = zfs_recovery.restore(backup, vmid) if zfs_recovery.is_fast(backup) else (backup, [])
+    # Each disk goes back to the storage it had; a fast ZFS recovery names its clones.
+    restore_archive, restore_args = (zfs_recovery.restore(backup, vmid) if zfs_recovery.is_fast(backup)
+                                     else (backup, restore_volumes(state.get('before_config'))))
     if current_path.exists():
         current = owned(vmid, record['installation_id'])
         previous = state['before_config'].encode()

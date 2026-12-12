@@ -10,7 +10,9 @@ import os
 import oci_console
 import oci_gpu_devices
 import oci_nested_mounts
-from oci_installation_state import transient_image_volumes, unmounted_image_volumes
+from oci_installation_state import (disk_size_gb, proxmox_mount_options, transient_image_volumes,
+                                    unmounted_image_volumes)
+import oci_runtime_settings
 import oci_usb_passthrough
 from oci_ui import translate
 
@@ -242,7 +244,8 @@ def adapter_prerequisites(rootfs, role, image, adapter, required):
 def peripheral_device(fields):
     """A native devN entry as the device the installer attaches again."""
     path = fields['path']
-    device = {'id': 'native-' + path.removeprefix('/dev/').replace('/', '-'), 'kind': 'character-device',
+    device = {'id': 'native-' + path.removeprefix('/dev/').replace('/', '-'),
+              'kind': 'block-device' if oci_gpu_devices.block_path(path) else 'character-device',
               'host_path': path, 'container_path': path, 'mode': fields.get('mode', '0660'),
               'deny_write': fields.get('deny-write', '0') == '1',
               'gid_strategy': 'host-device-gid' if 'gid' in fields else 'none'}
@@ -252,13 +255,14 @@ def peripheral_device(fields):
 
 
 def translated_devices(projection):
-    """The devices of a member the update keeps: USB, serial and GPU nodes.
-    Anything else has no translation and stops the update before it starts."""
+    """The devices of a member the update keeps: USB, serial and GPU nodes,
+    and the fixed nodes of the kernel (/dev/net/tun, /dev/fuse...). Anything
+    else has no translation and stops the update before it starts."""
     devices = []
     for item in projection['native_devices']:
         fields = oci_gpu_devices.device_fields(item['value'])
         path = fields.get('path')
-        if not (oci_gpu_devices.gpu_path(path) or oci_gpu_devices.peripheral_path(path)):
+        if not oci_gpu_devices.known_path(path):
             raise ValueError(translate('The stack contains devices or directives without a translation'))
         devices.append(peripheral_device(fields))
     return devices
@@ -269,7 +273,9 @@ def recorded_usb(record):
     lines, so they come from its record, checked against the lines its
     configuration has for them."""
     devices = [device for device in record['deployment'].get('devices', []) if oci_usb_passthrough.recorded(device)]
-    oci_usb_passthrough.check(record.get('observed', {}).get('config', '').encode(), {'devices': devices})
+    # Lines the user wrote in Proxmox are carried as they are.
+    oci_usb_passthrough.check(oci_runtime_settings.without_custom_lxc(
+        record.get('observed', {}).get('config', '').encode(), record['deployment']), {'devices': devices})
     return copy.deepcopy(devices)
 
 
@@ -293,6 +299,15 @@ def tandoor_record(record):
     return with_devices(record, portable_record(record, tandoor_installer_profile(record)))
 
 
+def without_proxmox_options(projection):
+    """A projection as one saved before the options Proxmox alone uses of each
+    disk were part of it: they were left out then."""
+    result = copy.deepcopy(projection)
+    for disk in (result['deployment']['rootfs'], *result['deployment']['mounts']):
+        disk.pop('proxmox_options', None)
+    return result
+
+
 def portable_record(record, profile):
     """Preserve data mounts and provenance without first-install preparations."""
     projection = normalize(record)
@@ -301,7 +316,7 @@ def portable_record(record, profile):
         # A projection saved while the start hook was still listed carries it.
         saved = dict(saved, preserved_raw_runtime=[line for line in saved.get('preserved_raw_runtime', [])
                                                    if not oci_console.is_start_mark_hook(line)])
-    if saved is not None and saved != projection:
+    if saved is not None and saved != projection and saved != without_proxmox_options(projection):
         raise ValueError(translate('The saved projection does not match the native evidence'))
     result = copy.deepcopy(record)
     deployment = projection['deployment']
@@ -558,19 +573,18 @@ def normalize(record):
                 result[key] = content
         return result
     def size(value):
-        match = re.fullmatch(r'([0-9]+)([GMT])', value or '')
-        if not match:
+        # An existing disk keeps its size, a part of a GiB included.
+        number = disk_size_gb(value)
+        if number is None:
             raise ValueError(translate('The disk size cannot be reproduced'))
-        number, unit = int(match[1]), match[2]
-        if unit == 'M':
-            if number % 1024:
-                raise ValueError(translate('The size of existing disks is not rounded'))
-            number //= 1024
-        if unit == 'T':
-            number *= 1024
         if number < 1:
             raise ValueError(translate('Disk too small for the common profile'))
         return number
+    def proxmox(fields):
+        try:
+            return proxmox_mount_options(fields)
+        except ValueError:
+            raise ValueError(translate('Unsupported mount options')) from None
     if single('unprivileged') != '1':
         raise ValueError(translate('The native unprivileged idmap is required'))
     rootfs = single('rootfs')
@@ -597,6 +611,8 @@ def normalize(record):
             if opts.get('backup', '0') != '0':
                 raise ValueError(translate('A host bind mount cannot be included in vzdump'))
             mount.update(type='host-bind', source=source, backup=False, create_if_missing=False)
+            if kept := proxmox(opts):
+                mount['proxmox_options'] = kept
         else:
             if ':' not in source:
                 raise ValueError(translate('Invalid Proxmox volume ID'))
@@ -605,6 +621,8 @@ def normalize(record):
                 raise ValueError(translate('Unsupported mount options'))
             mount.update(type='managed-volume', source=source.split(':', 1)[0], backup=opts.get('backup', '0') == '1',
                          size_gb=size(opts.get('size')), existing_volume_id=source)
+            if kept := proxmox(opts):
+                mount['proxmox_options'] = kept
         mounts.append(mount)
     quota = recipe['adapter'] == 'install_immich_stack.sh' and 'cores' not in values
     if quota:
@@ -623,8 +641,11 @@ def normalize(record):
     defaults = dict(item.split('=', 1) for item in record['observed'].get('image', {}).get('defaults', {}).get('Env', [])
                     if isinstance(item, str) and '=' in item)
     overrides = [item for item in environment if defaults.get(item['name']) != item['value']]
+    root_disk = {'storage': rootfs.split(':', 1)[0], 'size_gb': size(options(rootfs).get('size'))}
+    if kept := proxmox(options(rootfs)):
+        root_disk['proxmox_options'] = kept
     plan = {'vmid': record['vmid'], 'hostname': single('hostname'),
-            'rootfs': {'storage': rootfs.split(':', 1)[0], 'size_gb': size(options(rootfs).get('size'))},
+            'rootfs': root_disk,
             'resources': resources, 'security': {'unprivileged': True},
             'network': {'bridge': net['bridge'], 'ipv4': net['ip'], 'mac_address': net['hwaddr'],
                         'firewall': net.get('firewall', '0') == '1'},

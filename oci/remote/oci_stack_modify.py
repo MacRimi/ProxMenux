@@ -319,11 +319,11 @@ def register(root, vmid):
                           for key, value in entries(vmid, 'mp').items()]
         attached = {device_path(value): (key, value) for key, value in entries(vmid, 'dev').items()}
         kept = [device for device in plan.get('devices', [])
-                if device.get('kind') != 'character-device' or device.get('host_path') in attached]
+                if device.get('kind', 'character-device') not in ('character-device', 'block-device')
+                or device.get('host_path') in attached]
         listed = {device.get('host_path') for device in kept}
         plan['devices'] = kept + [reconcile._device(key, value) for path, (key, value) in attached.items()
-                                  if path not in listed and (gpu_devices.gpu_path(path)
-                                                             or gpu_devices.peripheral_path(path))]
+                                  if path not in listed and gpu_devices.known_path(path)]
     instances.write(instances.location(root, vmid), record)
     snapshot(root, vmid)
 

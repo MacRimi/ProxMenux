@@ -1,5 +1,6 @@
 """Validate declared volatile mounts and native network sysctl includes."""
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -185,6 +186,40 @@ def check(config, deployment, vmid):
             raise ValueError(translate('The sysctl content was modified outside the saved record'))
 
 
+def without_custom_lxc(config, *deployments):
+    """The configuration without the raw lxc.* lines the user added in Proxmox
+    and the deployments carry: a new container gets them back as they are, and
+    they are not part of what is checked. Each is taken out as many times as
+    a deployment carries it: the same line written by the engine stays."""
+    custom = Counter()
+    for deployment in deployments:
+        custom |= Counter(deployment.get('custom_lxc', []))
+    if not custom:
+        return config
+    kept = []
+    for line in config.splitlines(keepends=True):
+        text = line.decode().rstrip('\n')
+        if custom[text] > 0:
+            custom[text] -= 1
+        else:
+            kept.append(line)
+    return b''.join(kept)
+
+
+def engine_lxc(deployment, config):
+    """The raw lxc.* lines the engine writes for a deployment: those of its USB
+    devices and of its tmpfs mounts."""
+    try:
+        written = set(usb_passthrough.lines(deployment))
+    except ValueError:
+        written = set()
+    try:
+        written |= {f'lxc.mount.entry: {line}' for line in tmpfs_lines(deployment, config)}
+    except (ValueError, KeyError):
+        pass
+    return written
+
+
 FILE_BIND = re.compile(r'(/\S+) \S+ none bind,create=file(,ro)? 0 0')
 
 
@@ -204,23 +239,23 @@ def filter_config(config, deployment, runtime_config=None):
     """The configuration without the entries of the mounts the deployment
     declares itself: what is left belongs to the acceleration profile."""
     import oci_console
-    config = oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(config)))
+    config = without_custom_lxc(oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(config))),
+                                deployment)
     declared = set(tmpfs_lines(deployment, runtime_config if runtime_config is not None else config))
     files = {m['source'] for m in deployment.get('mounts', []) if m.get('type') == 'host-bind'}
-
-    custom = {line.encode() for line in deployment.get('custom_lxc', [])}
 
     def own(line):
         entry = line.decode().strip().split(': ', 1)[1]
         match = FILE_BIND.fullmatch(entry)
         return entry in declared or bool(match and match.group(1) in files)
     return b''.join(line for line in config.splitlines(keepends=True)
-                    if not line.startswith(b'lxc.include: ') and line.rstrip(b'\n') not in custom and not (
+                    if not line.startswith(b'lxc.include: ') and not (
                         line.startswith(b'lxc.mount.entry: ') and own(line)))
 
 
 def check_recovery(config, state):
     plans = [state.get(key, {}).get('deployment', {}) for key in ('record', 'candidate_contract')]
+    config = without_custom_lxc(config, *plans)
     configs = [config]
     before_config = state.get('before_config')
     if isinstance(before_config, str):

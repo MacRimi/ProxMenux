@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 
+from oci_installation_state import disk_size_gb
 import oci_instances as instances
 import oci_stack_modify
 import oci_stack_native
@@ -193,9 +194,10 @@ def declare(record, acceleration, gfx_override, ram=None):
         return
     plan['environment'] = declared(plan.get('environment', []), acceleration, gfx_override)
     plan['resources'] = resources(plan.get('resources') or {}, acceleration, ram)
-    size = re.search(r'size=([0-9]+)G', settings(record['vmid']).get('rootfs', ''))
+    fields = dict(part.split('=', 1) for part in settings(record['vmid']).get('rootfs', '').split(',')[1:] if '=' in part)
+    size = disk_size_gb(fields.get('size'))
     if size and isinstance(plan.get('rootfs'), dict):
-        plan['rootfs']['size_gb'] = int(size[1])
+        plan['rootfs']['size_gb'] = size
     profile = (record['template'].get('proxmox') or {}).get('installer_profile')
     if isinstance(profile, dict):
         profile.pop('cpu_allocation', None)

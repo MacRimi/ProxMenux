@@ -9715,6 +9715,7 @@
   "There is no cloud image for the architecture of this host:": "Für die Architektur dieses Hosts gibt es kein Cloud-Image:",
   "There is no empty disk to use. A disk is offered when it has no partitions, no file system and no use in Proxmox; Format / Wipe Physical Disk (Safe) can empty one.": "Es ist keine leere Festplatte verfügbar. Eine Festplatte wird angeboten, wenn sie keine Partitionen, kein Dateisystem und keine Verwendung in Proxmox hat; Physische Festplatte formatieren/löschen (sicher) kann eine leeren.",
   "There is no free CD slot for the ProxMenux disc.": "Für den ProxMenux-Datenträger ist kein CD-Steckplatz frei.",
+  "There is no room on this storage to restore the backup if the operation fails; the application was not modified:": "Auf diesem Speicher ist kein Platz, um das Backup wiederherzustellen, falls der Vorgang fehlschlägt; die Anwendung wurde nicht geändert:",
   "There is no setup code. Do you want to create a new one?": "Es ist kein Einrichtungscode vorhanden. Möchten Sie einen neuen erstellen?",
   "There is no temporary container of this operation to keep the current disks": "Es gibt keinen temporären Container dieser operation, um die aktuellen Festplatten zu behalten",
   "There is no verified backup; a modified container is not touched": "Es gibt kein verifiziertes Backup; ein modifizierter Container wird nicht berührt",

@@ -9715,6 +9715,7 @@
   "There is no cloud image for the architecture of this host:": "Det finns ingen molnavbild för den här värdens arkitektur:",
   "There is no empty disk to use. A disk is offered when it has no partitions, no file system and no use in Proxmox; Format / Wipe Physical Disk (Safe) can empty one.": "Det finns ingen tom disk att använda. En disk erbjuds när den inte har några partitioner, inget filsystem och ingen användning i Proxmox; Formatera / torka fysisk disk (säker) kan tömma en.",
   "There is no free CD slot for the ProxMenux disc.": "Det finns ingen ledig CD-plats för ProxMenux-skivan.",
+  "There is no room on this storage to restore the backup if the operation fails; the application was not modified:": "Den här lagringen har inget utrymme för att återställa säkerhetskopian om åtgärden misslyckas; applikationen ändrades inte:",
   "There is no setup code. Do you want to create a new one?": "Det finns ingen konfigurationskod. Vill du skapa en ny?",
   "There is no temporary container of this operation to keep the current disks": "Det finns ingen tillfällig behållare av denna operation för att hålla de aktuella diskarna",
   "There is no verified backup; a modified container is not touched": "Det finns ingen verifierad backup; en modifierad behållare är inte rörd",

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import decimal
 import fcntl
 import hashlib
 import json
@@ -147,6 +148,46 @@ def parse_config(data):
             key, value = line.split(': ', 1)
             values[key] = value
     return values
+
+
+def disk_size_gb(value):
+    """The size of a Proxmox volume line (8G, 8704M...) in GiB, rounded up to
+    whole MiB: an integer for whole GiB, otherwise the exact fraction, as a
+    disk resized in Proxmox by a few hundred MiB has. None without a size."""
+    match = re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)([KMGT]?)', value or '')
+    if not match:
+        return None
+    units = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4}
+    size = decimal.Decimal(match[1]) * units[match[2]]
+    mib = int((size / 1024**2).to_integral_value(rounding=decimal.ROUND_CEILING))
+    return mib // 1024 if mib % 1024 == 0 else mib / 1024
+
+
+def existing_disk_size(value):
+    """Whether a recorded size fits a disk that already exists: a positive
+    number of GiB in whole MiB. A disk created new takes whole GiB."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+            and float(value * 1024).is_integer())
+
+
+# Options of a mount point or root disk the engine does not set itself and
+# that a new container gets back as they were set in Proxmox.
+MOUNT_OPTION = re.compile(r'(?:noatime|lazytime|nodev|noexec|nosuid|discard)')
+PROXMOX_MOUNT_OPTIONS = {'acl': re.compile(r'[01]'), 'quota': re.compile(r'[01]'),
+                         'replicate': re.compile(r'[01]'), 'shared': re.compile(r'[01]'),
+                         'mountoptions': re.compile(rf'{MOUNT_OPTION.pattern}(?:;{MOUNT_OPTION.pattern})*')}
+ENGINE_MOUNT_OPTIONS = ('mp', 'size', 'backup', 'ro', 'idmap')
+
+
+def proxmox_mount_options(options, unprivileged=True):
+    """The options of a mount point or root disk the record keeps, from its
+    parsed fields. Raises ValueError for one that cannot be set again, as
+    quota, which Proxmox takes only on a privileged container."""
+    kept = {name: value for name, value in options.items() if name not in ENGINE_MOUNT_OPTIONS}
+    if (any(name not in PROXMOX_MOUNT_OPTIONS or not PROXMOX_MOUNT_OPTIONS[name].fullmatch(value)
+            for name, value in kept.items()) or (unprivileged and kept.get('quota') == '1')):
+        raise ValueError(translate('Unsupported mount options'))
+    return kept
 
 
 def container_namespace(vmid, run=command):

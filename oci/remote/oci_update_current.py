@@ -334,11 +334,13 @@ def backup_native_settings(vmid, storage):
 
 def adopt_proxmox_changes(record, config, vmid):
     """Take into the record what the user changed in Proxmox since the last
-    operation, as OCI Manage does before it acts: disks moved or grown, host
-    directories, mounts and devices added or taken away, variables, detached
-    disks and raw lxc.* lines. The update then keeps them in the new container
-    instead of refusing them. A change that cannot be kept safely, such as a
-    data volume removed, still stops here and says which one."""
+    operation, as OCI Manage does before it acts: disks moved or grown, their
+    options, host directories, mounts and devices added or taken away, data
+    volumes taken off an optional path (kept as unused disks), variables,
+    detached disks and raw lxc.* lines. The update then keeps them in the new
+    container instead of refusing them. A change that cannot be kept safely,
+    such as a disk taken off a path the recipe requires, still stops here and
+    says why."""
     if (record.get('stack') or record.get('stack_member') or record.get('native_stack_intent')
             or record.get('deployment', {}).get('stack_managed')
             or sha(config) == record.get('observed', {}).get('config_sha256')):
