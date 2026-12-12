@@ -2592,13 +2592,24 @@ class NotificationManager:
             pass  # Non-critical, in-memory cooldown still works
     
     def _cleanup_old_cooldowns(self):
-        """Remove cooldown entries older than 48h from both memory and DB."""
+        """Expire 48h cooldowns, but keep the markers for active snapshot alerts."""
         cutoff = time.time() - 172800  # 48h
         self._cooldowns = {k: v for k, v in self._cooldowns.items() if v > cutoff}
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=10)
             conn.execute('PRAGMA journal_mode=WAL')
-            conn.execute('DELETE FROM notification_last_sent WHERE last_sent_ts < ?', (int(cutoff),))
+            # PollingCollector shares this table. Dropping an active snapshot's
+            # marker would send the same warning after the Monitor restarts.
+            sql = 'DELETE FROM notification_last_sent WHERE last_sent_ts < ?'
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='errors'").fetchone():
+                sql += """
+                    AND fingerprint NOT IN (
+                        SELECT 'health_' || error_key FROM errors
+                        WHERE error_key GLOB 'guest_snapshot_*'
+                          AND resolved_at IS NULL AND acknowledged = 0
+                    )
+                """
+            conn.execute(sql, (int(cutoff),))
             conn.commit()
             conn.close()
         except Exception:

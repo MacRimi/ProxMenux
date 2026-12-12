@@ -3,6 +3,7 @@ import ast
 import json
 from pathlib import Path
 from queue import Queue
+import sqlite3
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -164,6 +165,51 @@ class SnapshotTests(unittest.TestCase):
             self.check(0)
             collector._check_persistent_health()
             self.assertTrue(queue.empty())
+
+    def test_cleanup_and_restart_keep_only_active_snapshot_markers_beyond_48_hours(self):
+        path = self.root / "notifications.db"
+        cleanup = extract("notification_manager.py", "_cleanup_old_cooldowns",
+                          {"time": events.time, "sqlite3": sqlite3, "DB_PATH": path})
+        manager = SimpleNamespace(_cooldowns={})
+        self.check()
+        queue = Queue()
+        db = sqlite3.connect(path)
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE notification_last_sent(fingerprint TEXT PRIMARY KEY, last_sent_ts INTEGER, count INTEGER);
+            CREATE TABLE errors(error_key TEXT PRIMARY KEY, resolved_at TEXT, acknowledged INTEGER DEFAULT 0);
+        """)
+        db.executemany("INSERT INTO errors(error_key) VALUES (?)", [(key,) for key in self.active])
+        db.commit()
+        with patch.dict(sys.modules, health_persistence=SimpleNamespace(health_persistence=self.db)), \
+                patch.object(events, "_hostname", return_value="lab"), \
+                patch.object(events, "Path", return_value=path), \
+                patch.object(events.startup_grace, "should_suppress_category", return_value=False), \
+                patch.object(events.PollingCollector, "_save_known_errors_meta"), \
+                patch.object(thresholds, "get", return_value=7), \
+                patch.object(events.time, "time", return_value=STAMP + 8 * DAY) as now:
+            events.PollingCollector(queue)._check_persistent_health()
+            self.assertEqual(queue.qsize(), 2)
+            sent_at = now.return_value
+            now.return_value += 60 * 3600
+            db.executemany("INSERT INTO notification_last_sent VALUES (?, ?, 1)", [
+                ("health_guest_snapshot_removed", sent_at), ("health_cpu_usage", sent_at),
+                ("health_memory_usage", now.return_value),
+            ])
+            db.commit()
+            cleanup(manager)
+            restarted = events.PollingCollector(queue)
+            restarted._load_last_notified()
+            restarted._check_persistent_health()
+            self.assertEqual(queue.qsize(), 2)
+            self.assertEqual(set(restarted._last_notified), set(self.active) | {"memory_usage"})
+
+            db.execute("UPDATE errors SET resolved_at = 'now' WHERE error_key GLOB 'guest_snapshot_CT_*'")
+            db.execute("UPDATE errors SET acknowledged = 1 WHERE error_key GLOB 'guest_snapshot_VM_*'")
+            db.commit()
+            cleanup(manager)
+            self.assertEqual(db.execute("SELECT fingerprint FROM notification_last_sent").fetchall(),
+                             [("health_memory_usage",)])
 
 
 if __name__ == "__main__":
