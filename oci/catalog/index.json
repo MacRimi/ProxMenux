@@ -13139,7 +13139,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-opengym"
+      "template_id": "image-opengym",
+      "added": "2026-12-13"
     },
     {
       "id": "openhab",
