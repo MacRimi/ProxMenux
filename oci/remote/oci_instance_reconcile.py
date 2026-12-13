@@ -33,6 +33,17 @@ def _proxmox_options(key, options, unprivileged):
         raise ValueError(f'{key}: {error}') from None
 
 
+def _managed_storage(key, source, vmid):
+    if ':' not in source:
+        raise ValueError(f'{key}: {translate("Invalid Proxmox volume ID")}')
+    storage, volume = source.split(':', 1)
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', storage) or not volume:
+        raise ValueError(f'{key}: {translate("Invalid Proxmox volume ID")}')
+    if not re.search(rf'(?:^|/)(?:vm|subvol)-{vmid}-disk-[0-9]+(?:\.|$)', volume):
+        raise ValueError(f'{key}: {translate("The volume ID does not contain a disk name for this CT; automatic adoption is unsafe")}')
+    return storage
+
+
 def _mount(key, value, vmid, unprivileged=True):
     source, *parts = value.split(',')
     if not source or not parts or any('=' not in part for part in parts):
@@ -60,13 +71,7 @@ def _mount(key, value, vmid, unprivileged=True):
     # it) is kept as the user set it.
     if options.get('backup', '0') not in ('0', '1'):
         raise ValueError(f'{key}: {translate("Unsupported mount options")}')
-    if ':' not in source:
-        raise ValueError(f'{key}: {translate("Invalid Proxmox volume ID")}')
-    storage, volume = source.split(':', 1)
-    if not re.fullmatch(r'[A-Za-z0-9_-]+', storage) or not volume:
-        raise ValueError(f'{key}: {translate("Invalid Proxmox volume ID")}')
-    if not re.search(rf'(?:^|/)(?:vm|subvol)-{vmid}-disk-[0-9]+(?:\.|$)', volume):
-        raise ValueError(f'{key}: {translate("The volume ID does not contain a disk name for this CT; automatic adoption is unsafe")}')
+    storage = _managed_storage(key, source, vmid)
     return {'type': 'managed-volume', 'container_path': target, 'source': storage,
             'size_gb': _managed_size(options.get('size')), 'backup': options.get('backup', '0') == '1',
             'read_only': read_only, **kept}

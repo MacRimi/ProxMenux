@@ -277,10 +277,12 @@ def apply_usb(root, vmid, changes):
         msg_ok(f"{translate('Device removed:')} {device_id}")
 
 
-def recorded_mounts(vmid):
+def recorded_mounts(config):
     """The mounts of a member as its installation recorded them."""
     result = []
-    for value in entries(vmid, 'mp').values():
+    for key, value in transaction.settings(config.encode()).items():
+        if not re.fullmatch(r'mp[0-9]+', key):
+            continue
         source = value.split(',', 1)[0]
         mount = options(value)
         result.append({'container_path': mount['mp'], 'source': source,
@@ -294,6 +296,13 @@ def register(root, vmid):
     """Record the member as it is now, the way a stack update leaves it, and
     refresh the copy its main container keeps."""
     record = instances.read(root, vmid)
+    refresh_member(record, vmid)
+    instances.write(instances.location(root, vmid), record)
+    snapshot(root, vmid)
+
+
+def refresh_member(record, vmid):
+    """Observe and validate a member without publishing its new contract."""
     previous = record['observed']
     record['observed'] = instances.observe(vmid, record['installation_id'], previous['archive_path'],
                                            previous['resolved_registry_digest'], previous['image'])
@@ -304,7 +313,7 @@ def register(root, vmid):
             plan['native_config'] = record['observed']['config']
             if 'member_replay_projection' in plan:
                 plan['member_replay_projection'] = replay.normalize(record)
-            plan['mounts'] = recorded_mounts(vmid)
+            plan['mounts'] = recorded_mounts(record['observed']['config'])
         else:
             converted = CONVERTERS[adapter](record)
             plan['mounts'] = converted['deployment']['mounts']
@@ -325,8 +334,6 @@ def register(root, vmid):
         listed = {device.get('host_path') for device in kept}
         plan['devices'] = kept + [reconcile._device(key, value) for path, (key, value) in attached.items()
                                   if path not in listed and gpu_devices.known_path(path)]
-    instances.write(instances.location(root, vmid), record)
-    snapshot(root, vmid)
 
 
 def adopt(root, vmid):
@@ -349,20 +356,25 @@ def record_member(root, vmid):
     """Take the member as it is now into its record: its settings through the
     common adoption every container uses, then what its adapter reads itself."""
     record = instances.read(root, vmid)
+    if adopt_member_settings(record, instances.command('pct', 'config', str(vmid))):
+        instances.write(instances.location(root, vmid), record)
+    register(root, vmid)
+
+
+def adopt_member_settings(record, config):
     plan = record['deployment']
     # A member an adapter installed and no stack update has rebuilt yet is
     # read from its native configuration by the adapter itself. Any other is
     # rebuilt from its record, so what changed goes into it first.
     if not ((plan.get('replay_profile') or {}).get('adapter') in CONVERTERS and 'native_config' in plan):
-        config = instances.command('pct', 'config', str(vmid))
         keys = (transaction.settings(record['observed']['config'].encode()).keys()
                 | transaction.settings(config).keys())
         before = copy.deepcopy(record)
         reconcile.adopt_settings(record, config, plan,
                                  owned=[key for key in keys if reconcile.MOUNT_OR_DEVICE.fullmatch(key)])
         transaction.remember_application_ids(before, record)
-        instances.write(instances.location(root, vmid), record)
-    register(root, vmid)
+        return True
+    return False
 
 
 def snapshot(root, vmid):

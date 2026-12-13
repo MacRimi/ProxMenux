@@ -14,7 +14,7 @@ from oci_installation_state import disk_size_gb, proxmox_mount_options  # noqa: 
 def mount_reader():
     tree = ast.parse(SOURCE.read_text())
     funcs: list[ast.stmt] = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-                             and node.name in ('_mount', '_managed_size', '_proxmox_options')]
+                             and node.name in ('_mount', '_managed_storage', '_managed_size', '_proxmox_options')]
     namespace = {'re': re, 'translate': lambda text: text,
                  'disk_size_gb': disk_size_gb, 'proxmox_mount_options': proxmox_mount_options,
                  'host_mounts': types.SimpleNamespace(valid_path=lambda path: path,

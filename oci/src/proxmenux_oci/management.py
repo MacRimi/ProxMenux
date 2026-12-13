@@ -744,8 +744,8 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
         import json
         state = json.loads(Path(pending).read_text())
         members = state['plan']['members']
-        if state.get('phase') == 'recovery-failed':
-            # A failed recovery that restored every member already, and some
+        if state.get('phase') in ('recovering', 'recovery-failed'):
+            # Recovery was interrupted or failed after restoring all members. Some
             # were changed in Proxmox afterwards: restoring them again would
             # undo that work, so their current state can be kept instead.
             try:
