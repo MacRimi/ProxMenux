@@ -2918,7 +2918,7 @@
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
         "botTokenHelp": "Il token può includere il prefisso 'bot' oppure essere inserito senza.",
         "telegramSilent": "Notifiche silenziose",
-        "telegramSilentHint": "I messaggi informativi e gli avvisi arrivano senza suono. Gli avvisi critici mantengono le normali impostazioni audio.",
+        "telegramSilentHint": "I messaggi informativi, gli avvisi e le notifiche di ripristino arrivano senza suono. Gli avvisi critici mantengono le normali impostazioni audio.",
         "richCards": "Schede avanzate (Telegram)",
         "richCardsDescription": "Formatta gli avvisi come schede native con tabelle, badge e sezioni comprimibili"
       },

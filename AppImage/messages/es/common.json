@@ -3071,7 +3071,7 @@
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
         "botTokenHelp": "El token puede incluir el prefijo 'bot' o introducirse sin él.",
         "telegramSilent": "Notificaciones silenciosas",
-        "telegramSilentHint": "Los avisos informativos y las advertencias llegan sin sonido. Las alertas críticas conservan la configuración de sonido habitual.",
+        "telegramSilentHint": "Los avisos informativos, las advertencias y los avisos de recuperación llegan sin sonido. Las alertas críticas conservan la configuración de sonido habitual.",
         "richCards": "Tarjetas enriquecidas (Telegram)",
         "richCardsDescription": "Muestra las alertas como tarjetas nativas con tablas, etiquetas y secciones desplegables"
       },

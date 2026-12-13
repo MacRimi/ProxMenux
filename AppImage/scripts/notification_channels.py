@@ -261,7 +261,7 @@ class TelegramChannel(NotificationChannel):
 
     def _silent(self, severity: str) -> bool:
         # Leave critical and unrecognised severities on Telegram's normal delivery.
-        return self.silent_noncritical and severity in ('INFO', 'WARNING')
+        return self.silent_noncritical and severity in ('INFO', 'WARNING', 'OK')
 
     def _resolve_topic_id(self, data: Optional[Dict] = None) -> str:
         """Resolve Telegram message_thread_id for an outgoing notification.

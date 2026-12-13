@@ -447,6 +447,21 @@ class TestNotificationManagerCategoryTopicDispatch(_NotificationManagerTestBase)
         self.assertEqual(len(self.requests), 1)
         self.assertEqual(self.requests[0]['thread_id'], 333)
 
+    def test_silent_telegram_recoveries_follow_their_ok_severity(self):
+        self.tg_channel.silent_noncritical = True
+        for original in ('WARNING', 'CRITICAL'):
+            with self.subTest(original_severity=original):
+                self.requests.clear()
+                delivered = self.manager._dispatch_to_channels(
+                    'pve1: Storage recovered', 'Disk usage normal', 'OK', 'error_resolved',
+                    {'alert_event_type': 'disk_space_low', 'category': 'storage',
+                     'hostname': 'pve1', 'original_severity': original},
+                    'health_monitor',
+                )
+                self.assertTrue(delivered)
+                self.assertEqual(len(self.requests), 1)
+                self.assertIs(self.requests[0]['payload'].get('disable_notification'), True)
+
     def test_error_resolved_respects_originating_alert_switch_and_routes_to_health_topic(self):
         delivered = self.manager._dispatch_to_channels(
             'pve1: Storage recovered', 'Disk usage normal', 'OK',

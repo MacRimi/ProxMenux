@@ -2918,7 +2918,7 @@
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
         "botTokenHelp": "Das Token kann mit oder ohne das Präfix 'bot' eingegeben werden.",
         "telegramSilent": "Lautlose Benachrichtigungen",
-        "telegramSilentHint": "Hinweise und Warnungen werden lautlos zugestellt. Für kritische Meldungen gelten die üblichen Toneinstellungen.",
+        "telegramSilentHint": "Hinweise, Warnungen und Entwarnungen werden lautlos zugestellt. Für kritische Meldungen gelten die üblichen Toneinstellungen.",
         "richCards": "Rich Cards (Telegram)",
         "richCardsDescription": "Benachrichtigungen als native Karten mit Tabellen, Badges und Akkordeons formatieren"
       },

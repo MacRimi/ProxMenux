@@ -89,7 +89,7 @@ class TelegramChannelTopicTests(unittest.TestCase):
         self.assertEqual(channel._resolve_topic_id({}), '50')
         self.assertEqual(channel._resolve_topic_id(None), '50')
 
-    def test_silent_notifications_are_opt_in_and_apply_only_to_info_and_warning(self):
+    def test_silent_notifications_are_opt_in_and_include_ok_recoveries(self):
         for enabled in (False, True):
             channel = self.make_channel(silent_noncritical=enabled)
             sent = []
@@ -99,12 +99,12 @@ class TelegramChannelTopicTests(unittest.TestCase):
                 return 200, '{}'
 
             channel._http_request = capture
-            for severity in ('WARNING', 'CRITICAL', 'INFO', 'UNKNOWN'):
+            for severity in ('WARNING', 'CRITICAL', 'INFO', 'OK', 'UNKNOWN'):
                 with self.subTest(enabled=enabled, severity=severity):
                     self.assertTrue(channel.send('Title', 'Message', severity)['success'])
                     self.assertTrue(channel.send_photo('https://example.org/logo', severity=severity)['success'])
                     for payload in sent[-2:]:
-                        if enabled and severity in ('INFO', 'WARNING'):
+                        if enabled and severity in ('INFO', 'WARNING', 'OK'):
                             self.assertIs(payload['disable_notification'], True)
                         else:
                             self.assertNotIn('disable_notification', payload)
@@ -125,7 +125,7 @@ class TelegramChannelTopicTests(unittest.TestCase):
             return (503 if len(texts) == 1 else 200), '{}'
 
         channel._http_request = capture
-        for severity in ('WARNING', 'CRITICAL'):
+        for severity in ('WARNING', 'OK', 'CRITICAL'):
             texts.clear()
             result = channel.send('Disk', 'x' * 200, severity, {'_group': 'storage'})
             self.assertTrue(result['success'])
@@ -133,10 +133,10 @@ class TelegramChannelTopicTests(unittest.TestCase):
             self.assertEqual(texts[0], texts[1])
             self.assertEqual(cards[-1]['message_thread_id'], '301')
             self.assertEqual(cards[-1].get('disable_notification'),
-                             'true' if severity == 'WARNING' else None)
+                             'true' if severity in ('WARNING', 'OK') else None)
             for payload in texts:
                 self.assertEqual(payload['message_thread_id'], 301)
-                self.assertIs(payload.get('disable_notification'), True if severity == 'WARNING' else None)
+                self.assertIs(payload.get('disable_notification'), True if severity in ('WARNING', 'OK') else None)
 
     def test_send_standard_message_routes_by_category_default_and_main_chat(self):
         sent_payloads = []
