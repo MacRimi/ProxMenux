@@ -105,6 +105,23 @@ class _NotificationManagerTestBase(unittest.TestCase):
 class TestNotificationManagerSettings(_NotificationManagerTestBase):
     """Settings persistence, validation, masking, and channel rebuild in NotificationManager."""
 
+    def test_telegram_silent_setting_survives_reload_without_changing_other_channels(self):
+        def channels():
+            return self.manager.get_settings()['config']['channels']
+
+        self.assertIs(channels()['telegram']['silent_noncritical'], False)
+        self.assertNotIn('silent_noncritical', channels()['email'])
+        self.manager.save_settings({
+            'telegram.enabled': 'true', 'telegram.bot_token': '1234:TEST',
+            'telegram.chat_id': '567', 'telegram.silent_noncritical': 'true',
+        })
+        self.manager._load_config()
+        self.assertIs(channels()['telegram']['silent_noncritical'], True)
+        self.assertTrue(self.manager._channels['telegram'].silent_noncritical)
+        self.manager.save_settings({'telegram.silent_noncritical': 'false'})
+        self.assertIs(channels()['telegram']['silent_noncritical'], False)
+        self.assertFalse(self.manager._channels['telegram'].silent_noncritical)
+
     def test_save_and_get_settings_round_trip_for_category_topics(self):
         res = self.manager.save_settings({
             'enabled': 'false',
@@ -430,6 +447,21 @@ class TestNotificationManagerCategoryTopicDispatch(_NotificationManagerTestBase)
         self.assertEqual(len(self.requests), 1)
         self.assertEqual(self.requests[0]['thread_id'], 333)
 
+    def test_silent_telegram_recoveries_follow_their_ok_severity(self):
+        self.tg_channel.silent_noncritical = True
+        for original in ('WARNING', 'CRITICAL'):
+            with self.subTest(original_severity=original):
+                self.requests.clear()
+                delivered = self.manager._dispatch_to_channels(
+                    'pve1: Storage recovered', 'Disk usage normal', 'OK', 'error_resolved',
+                    {'alert_event_type': 'disk_space_low', 'category': 'storage',
+                     'hostname': 'pve1', 'original_severity': original},
+                    'health_monitor',
+                )
+                self.assertTrue(delivered)
+                self.assertEqual(len(self.requests), 1)
+                self.assertIs(self.requests[0]['payload'].get('disable_notification'), True)
+
     def test_error_resolved_respects_originating_alert_switch_and_routes_to_health_topic(self):
         delivered = self.manager._dispatch_to_channels(
             'pve1: Storage recovered', 'Disk usage normal', 'OK',
@@ -541,12 +573,15 @@ class TestNotificationManagerDigestAndQuietHours(_NotificationManagerTestBase):
             'telegram.topic_id': '10',
             'telegram.topic_id.backup': '222',
             'telegram.topic_id.updates': '888',
+            'telegram.silent_noncritical': 'true',
         })
         self.manager._enabled = True
+        self.sound_flags = []
 
         def fake_http(url, body_bytes, headers):
             payload = json.loads(body_bytes.decode('utf-8'))
             self.requests.append(payload.get('message_thread_id'))
+            self.sound_flags.append(payload.get('disable_notification'))
             return 200, '{"ok": true}'
 
         self.tg_channel = self.manager._channels['telegram']
@@ -571,6 +606,7 @@ class TestNotificationManagerDigestAndQuietHours(_NotificationManagerTestBase):
         self.manager._flush_quiet_for_channel('telegram', self.tg_channel)
 
         self.assertEqual(self.requests, [10, 10])
+        self.assertEqual(self.sound_flags, [True, True])
 
 
 class TestNotificationSettingsCatalogKeys(unittest.TestCase):
@@ -583,6 +619,8 @@ class TestNotificationSettingsCatalogKeys(unittest.TestCase):
         self.assertTrue(expected_locales.issubset(found_locales))
 
         required_keys = (
+            'telegramSilent',
+            'telegramSilentHint',
             'topicId',
             'defaultTopicId',
             'topicHint',
