@@ -149,7 +149,7 @@ class ProposalTests(unittest.TestCase):
             target.write_text(json.dumps(record))
             with (patch.object(reconcile.instances, 'ROOT', root),
                   patch.object(reconcile.instances, 'identity', return_value=record['installation_id']),
-                  patch.object(reconcile.gpu_devices, 'capture', return_value={}),
+                  patch.object(reconcile.accelerators, 'capture', return_value={}),
                   patch.object(reconcile.host_mounts, 'capture_sources', return_value={}),
                   patch.object(reconcile.transaction, 'preflight')):
                 proposal = reconcile.propose(record, added)
@@ -177,7 +177,7 @@ class ProposalTests(unittest.TestCase):
                   patch.object(reconcile.instances, 'command', return_value=added),
                   patch.object(reconcile.instances, 'observe', return_value={
                       'config': added.decode(), 'config_sha256': sha(added)}),
-                  patch.object(reconcile.gpu_devices, 'capture', return_value={}),
+                  patch.object(reconcile.accelerators, 'capture', return_value={}),
                   patch.object(reconcile.host_mounts, 'capture_sources', return_value={}),
                   patch.object(reconcile.transaction, 'preflight')):
                 proposal = reconcile.propose(record, added)
@@ -212,7 +212,7 @@ class EnvironmentAdoptionTests(unittest.TestCase):
         with (patch.object(reconcile.instances, 'ROOT', Path('/inert')),
               patch.object(reconcile.instances, 'identity', return_value=self.marker),
               patch.object(reconcile.instances, 'location', return_value=Path(__file__)),
-              patch.object(reconcile.gpu_devices, 'capture', return_value={}),
+              patch.object(reconcile.accelerators, 'capture', return_value={}),
               patch.object(reconcile.host_mounts, 'capture_sources', return_value={}),
               patch.object(reconcile.transaction, 'preflight')):
             return reconcile.propose(record, config)

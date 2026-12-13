@@ -6,6 +6,7 @@ import re
 import uuid
 
 import oci_instances as instances
+import oci_accelerators as accelerators
 import oci_gpu_devices as gpu_devices
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -370,7 +371,7 @@ def propose(record, config, member=False):
             details.append(f"{key}: {device['host_path']}" + (f" ({kind})" if kind else ''))
     candidate['observed']['config'] = config.decode()
     candidate['observed']['config_sha256'] = sha(config)
-    candidate['observed']['gpu_devices'] = gpu_devices.capture(config)
+    candidate['observed']['gpu_devices'] = accelerators.capture(config)
     candidate['observed']['host_bind_sources'] = host_mounts.capture_sources(config)
     if any(key.startswith('mp') for key in detached):
         # Against the record: the preflight compares the candidate with itself.

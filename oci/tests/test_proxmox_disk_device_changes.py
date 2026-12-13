@@ -51,7 +51,7 @@ def record(config=SAVED):
 def propose(saved, config):
     with (patch.object(reconcile.instances, 'identity', return_value=MARKER),
           patch.object(reconcile.instances, 'location', return_value=Path(__file__)),
-          patch.object(reconcile.gpu_devices, 'capture', return_value={}),
+          patch.object(reconcile.accelerators, 'capture', return_value={}),
           patch.object(reconcile.host_mounts, 'capture_sources', return_value={}),
           patch.object(reconcile.transaction, 'preflight')):
         return reconcile.propose(saved, config)

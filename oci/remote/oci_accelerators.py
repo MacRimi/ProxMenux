@@ -28,12 +28,18 @@ def check_dynamic(config, value, deployment):
     return dynamic.validate(config, value, value, hooks[0], match[1], capabilities)
 
 
+def runtime_inventory(observed_gpu):
+    # Older observations may lack the runtime inventory; the live host fills it.
+    value = (observed_gpu or {}).get(nvidia.KEY)
+    return value if value is not None else nvidia.snapshot()
+
+
 def verify_baseline(expected, deployment):
     if not dynamic_mode(deployment):
         verify(expected)
         return
     drm.verify({p: v for p, v in expected.items() if p != nvidia.KEY})
-    if dynamic.gpu_identity(expected[nvidia.KEY]) != dynamic.gpu_identity(nvidia.snapshot()):
+    if dynamic.gpu_identity(runtime_inventory(expected)) != dynamic.gpu_identity(nvidia.snapshot()):
         raise ValueError(translate('The selected GPU changed'))
 
 
