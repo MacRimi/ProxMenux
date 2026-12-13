@@ -23,7 +23,7 @@
   },
   "topRow": {
     "heading": "Riga superiore: riepilogo dello storage",
-    "intro": "All’apertura, quattro schede riepilogano capacità totale, uso locale, uso remoto e inventario dei dischi fisici. Offrono risposte rapide; le schede sottostanti contengono i dettagli.",
+    "intro": "All’apertura, quattro schede riepilogano capacità totale, uso locale, uso remoto e inventario dei dischi fisici. Offrono risposte rapide; le schede sottostanti contengono i dettagli. Per controllare l’host, gli amministratori possono selezionare «Analizza spazio» sopra le schede. Per un container LXC o una VM in esecuzione, lo stesso pulsante si trova sotto l’indicatore di utilizzo del disco nella vista dei dettagli.",
     "imageAlt": "Scheda Archiviazione con quattro schede: capacità totale, uso locale, uso remoto e dischi fisici",
     "imageCaption": "Riga superiore: capacità totale e numero di dischi, byte usati localmente e da remoto e dischi fisici per tipo con riepilogo dello stato.",
     "headerCard": "Scheda",
@@ -224,6 +224,26 @@
         "section": "Osservazioni permanenti",
         "endpoint": "/api/storage/observations",
         "source": "Tabella SQLite aggiornata da Health Monitor a ogni ciclo e conservata dopo la risoluzione degli errori attivi."
+      },
+      {
+        "section": "Analizza spazio · host",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "L’analisi in sola lettura mostra fino a otto delle directory più grandi direttamente sotto <code>/</code> ed esclude gli altri punti di montaggio. Il limite di 24 secondi e quello sulle dimensioni della risposta possono produrre risultati parziali."
+      },
+      {
+        "section": "Analizza spazio · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "La stessa analisi viene eseguita nel container. Se disponibile, Docker può anche stimare quanto spazio si potrebbe recuperare dalle immagini e dalla cache di build. Non viene eliminato nulla."
+      },
+      {
+        "section": "Analizza spazio · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Per impostazione predefinita, il rapporto legge solo i totali dell’agente guest QEMU memorizzati nella cache. L’apertura del rapporto non esegue comandi nella VM."
+      },
+      {
+        "section": "Analizza la VM Linux",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "L’analisi in sola lettura nella VM Linux si avvia solo su richiesta esplicita di un amministratore. Richiede l’agente guest QEMU con <code>guest-exec</code> abilitato e le utilità GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> e <code>du</code>) in <code>/usr/bin</code>."
       }
     ],
     "outro": "Verificare la catena di raccolta sull'host:",

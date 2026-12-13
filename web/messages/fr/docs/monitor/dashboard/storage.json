@@ -23,7 +23,7 @@
   },
   "topRow": {
     "heading": "Rangée supérieure : aperçu du stockage",
-    "intro": "À l’ouverture, quatre cartes résument capacité totale, utilisation locale, utilisation distante et inventaire des disques physiques. Elles donnent une réponse rapide ; les cartes inférieures présentent les détails.",
+    "intro": "À l’ouverture, quatre cartes résument capacité totale, utilisation locale, utilisation distante et inventaire des disques physiques. Elles donnent une réponse rapide ; les cartes inférieures présentent les détails. Pour vérifier l’hôte, les administrateurs peuvent cliquer sur « Analyser l’espace » au-dessus des cartes. Pour un conteneur LXC ou une VM en cours d’exécution, le même bouton figure sous la jauge d’occupation du disque dans la vue détaillée.",
     "imageAlt": "Onglet Stockage avec quatre cartes : stockage total, utilisation locale, utilisation distante et disques physiques",
     "imageCaption": "Rangée supérieure : capacité totale et nombre de disques, octets utilisés localement et à distance, répartition des disques physiques par type et état.",
     "headerCard": "Carte",
@@ -224,6 +224,26 @@
         "section": "Observations permanentes",
         "endpoint": "/api/storage/observations",
         "source": "Table SQLite actualisée par Health Monitor à chaque cycle et conservée après résolution des erreurs actives."
+      },
+      {
+        "section": "Analyser l’espace · hôte",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "L’analyse en lecture seule affiche jusqu’à huit des répertoires les plus volumineux situés directement sous <code>/</code>. Elle exclut les autres points de montage. La limite de 24 secondes et la taille maximale de la réponse peuvent entraîner des résultats partiels."
+      },
+      {
+        "section": "Analyser l’espace · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "La même analyse s’effectue dans le conteneur. Si Docker est disponible, il peut aussi estimer l’espace récupérable sur les images et le cache de compilation. Rien n’est supprimé."
+      },
+      {
+        "section": "Analyser l’espace · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Par défaut, le rapport consulte uniquement les totaux de l’agent invité QEMU conservés en cache. Son ouverture n’exécute aucune commande dans la VM."
+      },
+      {
+        "section": "Analyser la VM Linux",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Seule une demande explicite d’un administrateur lance l’analyse en lecture seule dans la VM Linux. Elle nécessite l’agent invité QEMU avec <code>guest-exec</code> activé et les outils GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> et <code>du</code>) dans <code>/usr/bin</code>."
       }
     ],
     "outro": "Vérifier la chaîne de collecte sur l'hôte:",

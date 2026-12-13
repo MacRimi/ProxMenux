@@ -6065,6 +6065,19 @@ def _get_proxmox_storage_uncached():
         }
 # END OF CHANGES FOR get_proxmox_storage
 
+@app.route('/api/storage/analysis/<kind>/<int:vmid>', methods=['POST'])
+@require_admin_scope
+def storage_usage_analysis(kind, vmid):
+    """An explicit, local scan. Never run this on a dashboard refresh."""
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_usage
+    result = storage_usage.analyze(kind, vmid, _detect_vm_type_local, _fast_guest_status,
+                                   get_cached_vm_disk, scan_vm=request.args.get("scan") == "1")
+    code = {"target": 404, "stopped": 409, "busy": 409, "agent": 503, "vmUnavailable": 503, "unavailable": 503}
+    return jsonify(result), code.get(result.get("error"), 200)
+
+
 @app.route('/api/storage/summary', methods=['GET'])
 @require_auth
 def api_storage_summary():

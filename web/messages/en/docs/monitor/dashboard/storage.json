@@ -23,7 +23,7 @@
   },
   "topRow": {
     "heading": "Top row: storage at-a-glance",
-    "intro": "Opening the Storage tab lands you on a four-card summary of the host's storage state — total capacity, what's used locally, what's used on remote storages, and the physical-disk inventory. Each card is a one-line answer to a common question; the cards below the row are where you drill into the detail.",
+    "intro": "Opening the Storage tab lands you on a four-card summary of the host's storage state — total capacity, what's used locally, what's used on remote storages, and the physical-disk inventory. Each card is a one-line answer to a common question; the cards below the row are where you drill into the detail. Administrators can select “Analyze space” above the cards to check the host. For a running LXC or VM, look under disk usage in the guest details.",
     "imageAlt": "Storage tab — top row of four stat cards: Total Storage, Local Used, Remote Used, Physical Disks",
     "imageCaption": "Top row of the Storage tab — total capacity and disk count, used bytes split into local vs remote storages, and a typed breakdown of physical disks with their health summary.",
     "headerCard": "Card",
@@ -224,6 +224,26 @@
         "section": "Permanent observations",
         "endpoint": "/api/storage/observations",
         "source": "SQLite table fed by the Health Monitor every cycle (kept across auto-resolve)."
+      },
+      {
+        "section": "Analyze space · host",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "A read-only scan lists up to eight of the largest directories directly under <code>/</code>. It skips other mounts. The 24-second deadline and output limits can leave results incomplete."
+      },
+      {
+        "section": "Analyze space · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "The same scan runs inside the container. If available, Docker also estimates reclaimable space in images and the build cache. Nothing is deleted."
+      },
+      {
+        "section": "Analyze space · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "By default, the report only reads cached totals from the QEMU guest agent. Opening it runs no commands inside the VM."
+      },
+      {
+        "section": "Inspect Linux VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "The read-only scan inside a Linux VM runs only when an administrator explicitly requests it. It requires the QEMU guest agent with <code>guest-exec</code> enabled and GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> and <code>du</code>) in <code>/usr/bin</code>."
       }
     ],
     "outro": "Verifying the collection chain on the host:",
