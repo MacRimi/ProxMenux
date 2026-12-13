@@ -28,12 +28,12 @@ export async function generateMetadata({
       "qm clone",
       "qm migrate",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/vm-ct-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/vm-ct-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/vm-ct-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/vm-ct-commands`,
     },
     twitter: {
       card: "summary",

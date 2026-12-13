@@ -26,12 +26,12 @@ export async function generateMetadata({
       "proxmox intel iommu",
       "intel_iommu proxmox",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/gpu-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/gpu-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/gpu-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/gpu-commands`,
     },
     twitter: {
       card: "summary",

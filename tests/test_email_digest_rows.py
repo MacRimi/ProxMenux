@@ -30,7 +30,7 @@ class DigestRows(unittest.TestCase):
                 "• 14:47  2 app updates available\n"
                 "• 💾✅ 01:22  Backup completed — PBS_URANO\n"
                 "Next run 03:15 tonight\n"
-                "Docs: https://proxmenux.com/docs")
+                "Docs: https://proxmenux.com/en/docs")
         message = self.cells(body)
         self.assertIn('• 14:47  2 app updates available', message)
         self.assertIn('• 💾✅ 01:22  Backup completed — PBS_URANO', message)
@@ -39,7 +39,7 @@ class DigestRows(unittest.TestCase):
         # A real "Label: value" line is still split, also one carrying a URL.
         self.assertIn('>Updates</td>', message)
         self.assertIn('>Docs</td>', message)
-        self.assertIn('https://proxmenux.com/docs', message)
+        self.assertIn('https://proxmenux.com/en/docs', message)
 
     def test_a_bare_time_or_url_is_not_a_label(self):
         message = self.cells("14:47\nhttps://example.invalid/path")

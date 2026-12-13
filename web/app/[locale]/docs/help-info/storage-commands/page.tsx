@@ -26,12 +26,12 @@ export async function generateMetadata({
       "lvdisplay",
       "pvs proxmox",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/storage-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/storage-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/storage-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/storage-commands`,
     },
     twitter: {
       card: "summary",

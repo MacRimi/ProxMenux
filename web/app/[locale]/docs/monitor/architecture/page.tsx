@@ -24,12 +24,12 @@ export async function generateMetadata({
       "proxmox websocket terminal",
       "proxmox monitor blueprints",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/architecture" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/architecture` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/architecture",
+      url: `https://proxmenux.com/${locale}/docs/monitor/architecture`,
     },
     twitter: {
       card: "summary",

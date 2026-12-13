@@ -24,12 +24,12 @@ export async function generateMetadata({
       "pbs snapshot",
       "borg repository",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/destinations" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/destinations` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/destinations",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/destinations`,
     },
     twitter: {
       card: "summary_large_image",

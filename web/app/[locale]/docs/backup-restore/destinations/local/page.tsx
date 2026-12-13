@@ -22,12 +22,12 @@ export async function generateMetadata({
       "proxmox backup to usb drive",
       "vzdump directory",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/destinations/local" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/destinations/local` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/destinations/local",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/destinations/local`,
     },
     twitter: {
       card: "summary_large_image",

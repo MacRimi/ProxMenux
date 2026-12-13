@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { ExternalLink, Plus, Share, X } from "lucide-react"
-import { useT } from "../lib/i18n/provider"
+import { useI18n } from "../lib/i18n/provider"
 
 // ==========================================================
 // PwaInstallPrompt
@@ -30,7 +30,6 @@ import { useT } from "../lib/i18n/provider"
 const DISMISSED_FOREVER_KEY = "proxmenux-install-dismissed"
 const DISMISSED_UNTIL_KEY = "proxmenux-install-dismissed-until"
 const NOT_NOW_DAYS = 30
-const HTTPS_DOCS = "https://macrimi.github.io/ProxMenux/docs/monitor/access-auth#https"
 
 function isMobileDevice(): boolean {
   if (typeof window === "undefined") return false
@@ -60,7 +59,7 @@ function isIOS(): boolean {
 }
 
 export function PwaInstallPrompt() {
-  const t = useT()
+  const { language, t } = useI18n()
   const [open, setOpen] = useState(false)
   const [platform, setPlatform] = useState<"ios" | "android" | null>(null)
   // Chrome installs a web app only from a secure origin: over plain HTTP it
@@ -255,7 +254,7 @@ export function PwaInstallPrompt() {
             <div className="mb-4 flex flex-col gap-2 rounded-lg border border-border bg-muted/50 px-3.5 py-3 text-[13px] leading-relaxed text-muted-foreground">
               <p>{t("pwaInstall.insecure.howTo")}</p>
               <a
-                href={HTTPS_DOCS}
+                href={`https://macrimi.github.io/ProxMenux/${language}/docs/monitor/access-auth/#https`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"

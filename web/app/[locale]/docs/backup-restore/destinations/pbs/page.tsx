@@ -26,12 +26,12 @@ export async function generateMetadata({
       "pbs chunk deduplication",
       "proxmenux pbs",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/destinations/pbs" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/destinations/pbs` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/destinations/pbs",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/destinations/pbs`,
     },
     twitter: {
       card: "summary_large_image",

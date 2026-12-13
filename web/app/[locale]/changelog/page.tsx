@@ -122,7 +122,7 @@ export async function generateMetadata({
       title: `${t("title")}${titleSuffix}`,
       description: `${t("ogDescription")} ${descriptionSuffix} ${t("ogTail")}`.trim(),
       type: "article",
-      url: "https://proxmenux.com/changelog",
+      url: `https://proxmenux.com/${locale}/changelog`,
       siteName: "ProxMenux",
       images: [
         {

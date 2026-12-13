@@ -16,12 +16,12 @@ export async function generateMetadata({
   return {
     title: t("title"),
     description: t("description"),
-    alternates: { canonical: "https://proxmenux.com/docs/guides/lxc-samba" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/guides/lxc-samba` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/guides/lxc-samba",
+      url: `https://proxmenux.com/${locale}/guides/lxc-samba`,
     },
   }
 }

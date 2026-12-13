@@ -26,12 +26,12 @@ export async function generateMetadata({
       "vzdump exclude",
       "proxmox restore command",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/backup-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/backup-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/backup-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/backup-commands`,
     },
     twitter: {
       card: "summary",

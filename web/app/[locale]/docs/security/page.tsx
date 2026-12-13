@@ -26,12 +26,12 @@ export async function generateMetadata({
       "proxmox ssh fail2ban",
       "proxmox web ui fail2ban",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/security" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/security` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/security",
+      url: `https://proxmenux.com/${locale}/docs/security`,
     },
     twitter: {
       card: "summary",

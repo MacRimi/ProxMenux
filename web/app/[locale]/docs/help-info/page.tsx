@@ -38,12 +38,12 @@ export async function generateMetadata({
       "proxmox reference",
       "proxmox commands list",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info",
+      url: `https://proxmenux.com/${locale}/docs/help-info`,
     },
     twitter: {
       card: "summary_large_image",

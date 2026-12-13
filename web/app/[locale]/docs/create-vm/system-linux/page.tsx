@@ -21,7 +21,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/create-vm/system-linux",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/create-vm/system-linux`,
       images: [
         {
           url: "/vm/menu_linux.png",

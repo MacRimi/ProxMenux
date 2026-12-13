@@ -18,12 +18,12 @@ export async function generateMetadata({
   return {
     title: t("title"),
     description: t("description"),
-    alternates: { canonical: "https://proxmenux.com/docs/guides/kodi-lxc" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/guides/kodi-lxc` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/guides/kodi-lxc",
+      url: `https://proxmenux.com/${locale}/guides/kodi-lxc`,
     },
   }
 }

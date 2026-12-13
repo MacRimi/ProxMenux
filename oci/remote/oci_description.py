@@ -9,7 +9,9 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 
-DOCS = 'https://macrimi.github.io/ProxMenux/docs/oci-manager'
+from oci_ui import docs_locale
+
+DOCS = 'https://macrimi.github.io/ProxMenux/{locale}/docs/oci-manager'
 CODE = 'https://github.com/MacRimi/ProxMenux/tree/main/oci'
 LOGO = 'https://raw.githubusercontent.com/MacRimi/ProxMenux/main/images/logo_desc.png'
 
@@ -135,7 +137,7 @@ def render(template, digest, instance_id, ip='', environment=None):
                     protocol = '/udp' if item.get('protocol') == 'udp' else ''
                     access.append(f'&#128268; <code>{address}:{port}{protocol}</code>')
     badges = (
-        ('Docs', DOCS, 'https://img.shields.io/badge/%F0%9F%93%9A_Docs-blue'),
+        ('Docs', DOCS.format(locale=docs_locale()), 'https://img.shields.io/badge/%F0%9F%93%9A_Docs-blue'),
         ('Code', CODE, 'https://img.shields.io/badge/%F0%9F%92%BB_Code-green'),
         ('Ko-fi', 'https://ko-fi.com/macrimi', 'https://img.shields.io/badge/%E2%98%95_Ko--fi-red'),
     )

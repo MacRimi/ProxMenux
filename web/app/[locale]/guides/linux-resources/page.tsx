@@ -4,45 +4,48 @@ import { BookOpen, ExternalLink, Shield, Activity, Database, FileCode, ArrowLeft
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import Footer from "@/components/footer"
 
-export const metadata: Metadata = {
-  title:
-    "Linux & Proxmox Learning Resources — Cheatsheets, Security, ZFS, Monitoring | ProxMenux",
-  description:
-    "Curated catalogue of external Linux and Proxmox VE learning resources: command-line cheatsheets (TLDR, Explainshell, Cheat.sh), security hardening references, monitoring tools and ZFS documentation. Complements the ProxMenux command catalog.",
-  keywords: [
-    "linux cheatsheet",
-    "proxmox learning resources",
-    "linux security hardening",
-    "zfs documentation",
-    "tldr pages",
-    "explainshell",
-    "linux command reference",
-    "linux monitoring tools",
-    "proxmox community resources",
-  ],
-  alternates: { canonical: "https://proxmenux.com/guides/linux-resources" },
-  openGraph: {
-    title: "Linux & Proxmox Learning Resources",
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params
+  return {
+    title:
+      "Linux & Proxmox Learning Resources — Cheatsheets, Security, ZFS, Monitoring | ProxMenux",
     description:
-      "Curated external Linux and Proxmox VE learning resources — cheatsheets, security, monitoring, ZFS — that complement the ProxMenux command catalog.",
-    type: "article",
-    url: "https://proxmenux.com/guides/linux-resources",
-    siteName: "ProxMenux",
-    images: [
-      {
-        url: "https://raw.githubusercontent.com/MacRimi/ProxMenux/main/web/public/main.png",
-        width: 1363,
-        height: 735,
-        alt: "Linux & Proxmox Learning Resources — ProxMenux",
-      },
+      "Curated catalogue of external Linux and Proxmox VE learning resources: command-line cheatsheets (TLDR, Explainshell, Cheat.sh), security hardening references, monitoring tools and ZFS documentation. Complements the ProxMenux command catalog.",
+    keywords: [
+      "linux cheatsheet",
+      "proxmox learning resources",
+      "linux security hardening",
+      "zfs documentation",
+      "tldr pages",
+      "explainshell",
+      "linux command reference",
+      "linux monitoring tools",
+      "proxmox community resources",
     ],
-  },
-  twitter: {
-    card: "summary",
-    title: "Linux & Proxmox Learning Resources | ProxMenux",
-    description:
-      "Curated external resources — cheatsheets, security, monitoring, ZFS — that complement the ProxMenux command catalog.",
-  },
+    alternates: { canonical: `https://proxmenux.com/${locale}/guides/linux-resources` },
+    openGraph: {
+      title: "Linux & Proxmox Learning Resources",
+      description:
+        "Curated external Linux and Proxmox VE learning resources — cheatsheets, security, monitoring, ZFS — that complement the ProxMenux command catalog.",
+      type: "article",
+      url: `https://proxmenux.com/${locale}/guides/linux-resources`,
+      siteName: "ProxMenux",
+      images: [
+        {
+          url: "https://raw.githubusercontent.com/MacRimi/ProxMenux/main/web/public/main.png",
+          width: 1363,
+          height: 735,
+          alt: "Linux & Proxmox Learning Resources — ProxMenux",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary",
+      title: "Linux & Proxmox Learning Resources | ProxMenux",
+      description:
+        "Curated external resources — cheatsheets, security, monitoring, ZFS — that complement the ProxMenux command catalog.",
+    },
+  }
 }
 
 export default function LinuxResourcesPage() {

@@ -28,12 +28,12 @@ export async function generateMetadata({
       "nmap proxmox",
       "mtr",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/tools-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/tools-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/tools-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/tools-commands`,
     },
     twitter: {
       card: "summary",

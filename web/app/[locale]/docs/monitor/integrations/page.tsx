@@ -28,12 +28,12 @@ export async function generateMetadata({
       "proxmox custom api widget",
       "proxmox rest sensor",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/integrations" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/integrations` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/integrations",
+      url: `https://proxmenux.com/${locale}/docs/monitor/integrations`,
     },
     twitter: {
       card: "summary",

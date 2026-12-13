@@ -20,7 +20,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/post-install/automated",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/post-install/automated`,
     },
   }
 }

@@ -31,12 +31,12 @@ export async function generateMetadata({
       "proxmox alerts",
       "proxmox notification webhook",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/notifications" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/notifications` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/notifications",
+      url: `https://proxmenux.com/${locale}/docs/monitor/notifications`,
     },
     twitter: {
       card: "summary_large_image",

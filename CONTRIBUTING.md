@@ -933,7 +933,7 @@ before extending the explicit manifest.
 
 ## 12. Contributing an OCI application
 
-An application of the OCI catalog is suggested and tested as described in [Install an app and add it to the OCI catalog](https://proxmenux.com/docs/oci-manager/contribute-app), in the thread [Suggest an application for the OCI catalog](https://github.com/MacRimi/ProxMenux/discussions/440) and in the [README of the OCI engine](oci/README.md#adding-an-application-to-the-catalog). This section lists what a pull request that adds one contains.
+An application of the OCI catalog is suggested and tested as described in [Install an app and add it to the OCI catalog](https://proxmenux.com/en/docs/oci-manager/contribute-app), in the thread [Suggest an application for the OCI catalog](https://github.com/MacRimi/ProxMenux/discussions/440) and in the [README of the OCI engine](oci/README.md#adding-an-application-to-the-catalog). This section lists what a pull request that adds one contains.
 
 ### Files of a new application
 

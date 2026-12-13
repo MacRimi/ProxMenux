@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/about/code-of-conduct",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/about/code-of-conduct`,
     },
   }
 }

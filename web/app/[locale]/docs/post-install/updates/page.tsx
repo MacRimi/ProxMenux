@@ -16,7 +16,7 @@ export async function generateMetadata({
   return {
     title: t("title"),
     description: t("description"),
-    alternates: { canonical: "https://proxmenux.com/docs/post-install/updates" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/post-install/updates` },
   }
 }
 

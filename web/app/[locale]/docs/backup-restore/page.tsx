@@ -28,12 +28,12 @@ export async function generateMetadata({
       "proxmenux backup",
       "proxmox migration",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore`,
     },
     twitter: {
       card: "summary_large_image",

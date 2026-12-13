@@ -20,7 +20,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/create-vm/system-nas/system-nas-others",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/create-vm/system-nas/system-nas-others`,
       images: [
         {
           url: "/vm/system-nas-menu.png",

@@ -27,12 +27,12 @@ export async function generateMetadata({
       "proxmox tuning",
       "proxmenux post install",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/post-install" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/post-install` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/post-install",
+      url: `https://proxmenux.com/${locale}/docs/post-install`,
     },
     twitter: {
       card: "summary_large_image",

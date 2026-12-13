@@ -235,6 +235,15 @@ load_language() {
     fi
 }
 
+# Language of the ProxMenux documentation links: the menu language when the
+# website has it (web/i18n/routing.ts), English otherwise.
+docs_locale() {
+    case "$LANGUAGE" in
+        en|es|de|fr|it|pt|sk|sv|ru) echo "$LANGUAGE" ;;
+        *) echo "en" ;;
+    esac
+}
+
 
 
 ########################################################

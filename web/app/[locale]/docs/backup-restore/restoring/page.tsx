@@ -24,12 +24,12 @@ export async function generateMetadata({
       "path classification hot reboot dangerous",
       "destructive rollback",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/restoring" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/restoring` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/restoring",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/restoring`,
     },
     twitter: {
       card: "summary_large_image",

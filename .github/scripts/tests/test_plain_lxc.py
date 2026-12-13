@@ -1600,6 +1600,7 @@ class MenuTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             engine = Path(folder) / "scripts/lxc"
             shutil.copytree(LXC, engine)
+            shutil.copytree(ROOT / "scripts/global", Path(folder) / "scripts/global")
             shutil.copytree(ROOT / 'oci/remote', Path(folder) / 'oci/engine/remote')
             result = subprocess.run(["/usr/bin/python3", "-I", "-B", str(engine / "plain_lxc.py")],
                                     input=b"", capture_output=True)

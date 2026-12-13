@@ -39,12 +39,12 @@ export async function generateMetadata({
       "vmware to proxmox",
       "virtualbox to proxmox",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/utils" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/utils` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/utils",
+      url: `https://proxmenux.com/${locale}/docs/utils`,
     },
     twitter: {
       card: "summary",

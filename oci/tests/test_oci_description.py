@@ -1,10 +1,14 @@
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'remote'))
 
+import oci_description
+import oci_ui
 from oci_description import render, urls
 from oci_instances import identity
 
@@ -38,6 +42,21 @@ class PortVariableTests(unittest.TestCase):
         installer = (Path(__file__).resolve().parents[1] / 'remote/install_oci.sh').read_text()
         self.assertIn('oci_description.py" --template "$TEMPLATE_FILE" \\\n  --deployment "$DEPLOYMENT_FILE"', installer)
         self.assertIn('oci_description.py" --urls --template "$TEMPLATE_FILE" \\\n  --deployment "$DEPLOYMENT_FILE"', installer)
+
+
+class DocsLinkTests(unittest.TestCase):
+    def test_the_docs_badge_links_the_page_in_the_language_of_proxmenux(self):
+        with patch.object(oci_description, 'docs_locale', return_value='es'):
+            notes = render(QBITTORRENT, '', INSTANCE, '192.168.0.42')
+        self.assertIn('href="https://macrimi.github.io/ProxMenux/es/docs/oci-manager"', notes)
+
+    def test_the_language_is_one_of_the_website_or_english(self):
+        for config, expected in (({'language': 'de'}, 'de'), ({'language': 'zh'}, 'en'), ({}, 'en'), (None, 'en')):
+            with self.subTest(config=config), tempfile.TemporaryDirectory() as directory:
+                if config is not None:
+                    (Path(directory) / 'config.json').write_text(json.dumps(config))
+                with patch.object(oci_ui, 'BASE_DIR', Path(directory)), patch.object(oci_ui, '_language', None):
+                    self.assertEqual(oci_ui.docs_locale(), expected)
 
 
 class DescriptionTests(unittest.TestCase):

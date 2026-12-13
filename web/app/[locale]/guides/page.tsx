@@ -38,12 +38,12 @@ export async function generateMetadata({
       "proxmox gpu lxc",
       "proxmox ve 9 guides",
     ],
-    alternates: { canonical: "https://proxmenux.com/guides" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/guides` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "website",
-      url: "https://proxmenux.com/guides",
+      url: `https://proxmenux.com/${locale}/guides`,
       siteName: "ProxMenux",
       images: [
         {

@@ -38,6 +38,8 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cloud_images  # noqa: E402
+sys.path.append(str(Path(__file__).resolve().parents[1] / 'global'))
+from docs_locale import docs_locale  # noqa: E402
 
 STATE = Path('/usr/local/share/proxmenux/state/cloud-vm')
 RUNTIME = Path('/run/proxmenux-cloud-vm')
@@ -370,7 +372,7 @@ def notes_html(plan):
     badges = ' '.join(
         f'<a href="{url}" target="_blank" rel="noopener noreferrer"><img src="{badge}" alt="{label}"></a>'
         for label, url, badge in (
-            ('Docs', 'https://macrimi.github.io/ProxMenux/docs/create-vm/cloud-image',
+            ('Docs', f'https://macrimi.github.io/ProxMenux/{docs_locale()}/docs/create-vm/cloud-image',
              'https://img.shields.io/badge/%F0%9F%93%9A_Docs-blue'),
             ('Code', 'https://github.com/MacRimi/ProxMenux/tree/main/scripts/vm',
              'https://img.shields.io/badge/%F0%9F%92%BB_Code-green'),

@@ -39,12 +39,12 @@ export async function generateMetadata({
       "proxmox nfs server lxc",
       "proxmox samba server lxc",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/storage-share" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/storage-share` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/storage-share",
+      url: `https://proxmenux.com/${locale}/docs/storage-share`,
     },
     twitter: {
       card: "summary",

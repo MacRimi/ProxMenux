@@ -46,12 +46,12 @@ export async function generateMetadata({
       "proxmox post install",
       "proxmox community tool",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/introduction" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/introduction` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/introduction",
+      url: `https://proxmenux.com/${locale}/docs/introduction`,
       siteName: "ProxMenux",
       images: [
         {

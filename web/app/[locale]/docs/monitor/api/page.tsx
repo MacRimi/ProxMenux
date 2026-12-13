@@ -29,12 +29,12 @@ export async function generateMetadata({
       "proxmox curl example",
       "proxmenux api",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/api" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/api` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/api",
+      url: `https://proxmenux.com/${locale}/docs/monitor/api`,
     },
     twitter: {
       card: "summary",

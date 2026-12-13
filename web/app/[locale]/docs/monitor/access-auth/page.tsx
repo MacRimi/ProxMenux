@@ -34,12 +34,12 @@ export async function generateMetadata({
       "proxmox traefik",
       "proxmox fail2ban dashboard",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/access-auth" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/access-auth` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/access-auth",
+      url: `https://proxmenux.com/${locale}/docs/monitor/access-auth`,
     },
     twitter: {
       card: "summary",

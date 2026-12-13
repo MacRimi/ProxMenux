@@ -121,7 +121,7 @@ async function parseChangelog(): Promise<ChangelogEntry[]> {
           currentEntry = {
             version,
             date,
-            url: `https://proxmenux.com/changelog#${version}`,
+            url: `https://proxmenux.com/en/changelog#${version}`,
             title: `ProxMenux ${version}`,
           }
         } else if (dateMatch) {
@@ -129,7 +129,7 @@ async function parseChangelog(): Promise<ChangelogEntry[]> {
           currentEntry = {
             version: date,
             date,
-            url: `https://proxmenux.com/changelog#${date}`,
+            url: `https://proxmenux.com/en/changelog#${date}`,
             title: `ProxMenux Update ${date}`,
           }
         }
@@ -174,7 +174,7 @@ export async function GET() {
   <channel>
     <title>ProxMenux Changelog</title>
     <description>Release notes and changes in ProxMenux — an open-source interactive menu and web dashboard for Proxmox VE management.</description>
-    <link>${siteUrl}/changelog</link>
+    <link>${siteUrl}/en/changelog</link>
     <atom:link href="${siteUrl}/rss.xml" rel="self" type="application/rss+xml"/>
     <language>en-US</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
@@ -183,7 +183,7 @@ export async function GET() {
     <image>
       <url>${escapeXml(channelImage)}</url>
       <title>ProxMenux Changelog</title>
-      <link>${siteUrl}/changelog</link>
+      <link>${siteUrl}/en/changelog</link>
     </image>
 
     ${entries

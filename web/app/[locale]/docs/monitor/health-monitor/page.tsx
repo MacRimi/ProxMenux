@@ -29,12 +29,12 @@ export async function generateMetadata({
       "proxmox cpu monitor",
       "proxmenux health monitor",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/health-monitor" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/health-monitor` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/health-monitor",
+      url: `https://proxmenux.com/${locale}/docs/monitor/health-monitor`,
     },
     twitter: {
       card: "summary_large_image",

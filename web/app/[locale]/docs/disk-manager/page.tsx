@@ -28,12 +28,12 @@ export async function generateMetadata({
       "proxmox nvme passthrough",
       "qm set scsi",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/disk-manager" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/disk-manager` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/disk-manager",
+      url: `https://proxmenux.com/${locale}/docs/disk-manager`,
     },
     twitter: {
       card: "summary",

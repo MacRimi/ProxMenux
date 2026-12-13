@@ -21,12 +21,12 @@ export async function generateMetadata({
       "pbs keyfile passphrase",
       "backup vocabulary",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/glossary" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/glossary` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/glossary",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/glossary`,
     },
     twitter: {
       card: "summary_large_image",
