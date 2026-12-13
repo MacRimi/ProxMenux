@@ -100,6 +100,7 @@ from proxmox_storage_monitor import classify_storage_state, proxmox_storage_moni
 from flask_terminal_routes import (  # noqa: E402
     terminal_bp,
     init_terminal_routes,
+    gevent_websocket_handler,
     set_script_completion_hook,
 )
 from flask_health_routes import health_bp  # noqa: E402
@@ -25274,6 +25275,7 @@ if __name__ == '__main__':
                 server = pywsgi.WSGIServer(
                     ('::', 8008),
                     app,
+                    handler_class=gevent_websocket_handler(),
                     ssl_context=ssl_context
                 )
                 gevent_available = True
@@ -25308,7 +25310,9 @@ if __name__ == '__main__':
             try:
                 from gevent import pywsgi
                 print("[ProxMenux] Starting gevent server with HTTP...")
-                server = pywsgi.WSGIServer(('::', 8008), app, log=None)
+                server = pywsgi.WSGIServer(
+                    ('::', 8008), app, handler_class=gevent_websocket_handler(), log=None
+                )
                 gevent_available = True
                 server.serve_forever()
             except ImportError as e:
