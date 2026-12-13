@@ -939,8 +939,18 @@ class NativeAdapter:
             adapter_member = self.keep_current and (
                 record['deployment'].get('replay_profile') or {}).get('adapter') in modify.CONVERTERS
             if self.keep_current:
-                if checked.get(vmid) != config or member_tx.nested_mounts.stale(config):
+                if checked.get(vmid) != config:
                     raise ValueError(translate('The configuration evidence does not match'))
+                nested = member_tx.nested_mounts
+                if nested.idmapped_overlays(config):
+                    raise ValueError(translate('An ID-mapped mount is shadowed by a recursive bind. Revert the manual mapping and apply it through OCI Modify.'))
+                if nested.stale(config):
+                    # A removed host folder leaves OCI's recursive bind behind.
+                    # Only these generated lines may change during repair.
+                    nested.follow(vmid)
+                    config = member_tx.owned(vmid, record['installation_id'])
+                    if nested.stale(config) or nested.without(config) != nested.without(checked[vmid]):
+                        raise ValueError(translate('The configuration evidence does not match'))
                 # Keep the original observation until Manage has compared the
                 # live settings with it. Stage all members before any write.
                 if 'rootfs' in record['deployment']:

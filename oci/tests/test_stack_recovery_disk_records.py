@@ -69,6 +69,53 @@ class KeptDisks(unittest.TestCase):
         adapter.keep_current = True
         adapter.restore_contracts(self.plan, 'op')
 
+    def removed_host_folder(self):
+        record = self.members[1]
+        mount = 'mp1: /mnt/files,mp=/files,ro=1\n'
+        nested = native.member_tx.nested_mounts
+        lines = ''.join(line + '\n' for group in nested.groups(mount.encode()) for line in group)
+        self.assertIn('lxc.mount.entry:', lines)
+        record['deployment']['mounts'].append({'type': 'host-bind', 'container_path': '/files',
+            'source': '/mnt/files', 'backup': False, 'read_only': True})
+        record['observed']['config'] += mount + lines
+        record['observed']['config_sha256'] = native.sha(record['observed']['config'].encode())
+        self.live[121] += lines.encode()
+        return nested
+
+    def test_follow_removed_host_folder_before_adoption(self):
+        nested = self.removed_host_folder()
+        conf = self.root / '121.conf'
+        snapshot = b'\n[before]\n' + self.live[121]
+        conf.write_bytes(self.live[121] + snapshot)
+        follow = nested.follow
+
+        def repair(vmid):
+            self.assertEqual(vmid, 121)
+            with patch.object(nested, 'Path', return_value=conf):
+                follow(vmid)
+            self.live[vmid] = conf.read_bytes().split(b'\n[')[0]
+
+        with patch.object(nested, 'follow', side_effect=repair) as called:
+            self.restore()
+            called.assert_called_once_with(121)
+        self.assertTrue(conf.read_bytes().endswith(snapshot))
+        self.assertFalse(nested.stale(self.live[121]))
+        member = native.instances.read(self.root, 121)
+        self.assertEqual(member['observed']['config'], self.live[121].decode())
+        self.assertEqual([m['container_path'] for m in member['deployment']['mounts']], ['/data'])
+        modify.adopt(self.root, 121)
+
+    def test_follow_cannot_hide_a_concurrent_change(self):
+        nested = self.removed_host_folder()
+
+        def change(vmid):
+            self.live[vmid] = nested.without(self.live[vmid]) + b'memory: 4096\n'
+
+        with patch.object(nested, 'follow', side_effect=change), patch.object(native.instances, 'write') as write:
+            with self.assertRaisesRegex(ValueError, 'evidence'):
+                self.restore()
+            write.assert_not_called()
+
     def test_move_and_resize_survive_the_next_adoption(self):
         self.restore()
         modify.adopt(self.root, 121)
