@@ -882,6 +882,142 @@ hb_load_restore_paths() {
 }
 
 # ==========================================================
+# PBS NAMESPACES
+# ==========================================================
+# Same rule PBS applies: up to 7 levels separated by '/', each level
+# made of letters, digits, '_', '-' or '.', not starting with '-' or '.'.
+# An empty namespace is the datastore root.
+hb_pbs_namespace_valid() {
+    local ns="$1" part
+    local -a parts=()
+    [[ -z "$ns" ]] && return 0
+    [[ "$ns" == /* || "$ns" == */ || "$ns" == *//* ]] && return 1
+    IFS='/' read -r -a parts <<<"$ns"
+    (( ${#parts[@]} <= 7 )) || return 1
+    for part in "${parts[@]}"; do
+        [[ "$part" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || return 1
+    done
+    return 0
+}
+
+# Destination names a job may refer to: PVE storage ids and the names
+# ProxMenux accepts. Anything else in a job file is ignored, so it can
+# never point a lookup at another path.
+hb_pbs_destination_name_valid() {
+    [[ "$1" =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]]
+}
+
+# One "<source>|<name>|<repository>|<namespace>" line per PBS destination:
+# storage.cfg first ("proxmox"), then those added through ProxMenux
+# ("manual"). Read at call time so storage.cfg (or the sidecar of a
+# manual destination) stays the only place a namespace is kept.
+hb_pbs_destinations() {
+    local cfg="${HB_PVE_STORAGE_CFG:-/etc/pve/storage.cfg}"
+    local state_dir="${HB_STATE_DIR:-/usr/local/share/proxmenux}"
+    local line key val current="" server="" datastore="" username="" ns=""
+
+    _hb_dest_flush() {
+        [[ -n "$current" && -n "$server" && -n "$datastore" ]] || return 0
+        printf 'proxmox|%s|%s|%s\n' "$current" "${username:-root@pam}@${server}:${datastore}" "$ns"
+    }
+
+    if [[ -f "$cfg" ]]; then
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            if [[ "$line" =~ ^([a-z]+):[[:space:]]+([^[:space:]]+) ]]; then
+                _hb_dest_flush
+                current=""; server=""; datastore=""; username=""; ns=""
+                [[ "${BASH_REMATCH[1]}" == "pbs" ]] && current="${BASH_REMATCH[2]}"
+                continue
+            fi
+            [[ -n "$current" ]] || continue
+            if [[ "$line" =~ ^[[:space:]]+([a-zA-Z_-]+)[[:space:]]+(.*[^[:space:]])[[:space:]]*$ ]]; then
+                key="${BASH_REMATCH[1]}"; val="${BASH_REMATCH[2]}"
+                case "$key" in
+                    server)    server="$val" ;;
+                    datastore) datastore="$val" ;;
+                    username)  username="$val" ;;
+                    namespace) ns="$val" ;;
+                esac
+            fi
+        done < "$cfg"
+        _hb_dest_flush
+    fi
+    unset -f _hb_dest_flush
+
+    local manual="$state_dir/pbs-manual-configs.txt" name repo nsf
+    [[ -f "$manual" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        [[ -z "$line" || "$line" != *"|"* ]] && continue
+        name="${line%%|*}"; repo="${line#*|}"
+        ns=""
+        nsf="$state_dir/pbs-namespace-${name}.txt"
+        [[ -r "$nsf" ]] && ns="$(tr -d '\r\n' < "$nsf")"
+        printf 'manual|%s|%s|%s\n' "$name" "$repo" "$ns"
+    done < "$manual"
+}
+
+# Namespace a job writes to. $1 is the destination the job names and $2
+# its repository. A name is used only with that repository, since a
+# manual destination can share a name with a storage on another server;
+# storage.cfg answers first. Jobs saved without a name, or whose
+# destination no longer exists, use the destinations whose repository is
+# $2, as long as they all agree on one namespace. Prints nothing for the
+# datastore root.
+hb_pbs_namespace_for() {
+    local want_name="$1" want_repo="$2"
+    local src name repo ns in_cfg=0
+    local -a by_name=() by_repo=()
+    hb_pbs_destination_name_valid "$want_name" || want_name=""
+
+    while IFS='|' read -r src name repo ns; do
+        if [[ -n "$want_name" && "$name" == "$want_name" ]] &&
+           [[ -z "$want_repo" || "$repo" == "$want_repo" ]]; then
+            if [[ "$src" == "proxmox" ]]; then
+                in_cfg=1; by_name+=("$ns")
+            elif (( ! in_cfg )); then
+                by_name+=("$ns")
+            fi
+        fi
+        [[ -n "$want_repo" && "$repo" == "$want_repo" ]] && by_repo+=("$ns")
+    done < <(hb_pbs_destinations)
+
+    local -a found=()
+    if (( ${#by_name[@]} )); then
+        found=("${by_name[@]}")
+    elif (( ${#by_repo[@]} )); then
+        found=("${by_repo[@]}")
+    else
+        return 0
+    fi
+    local first="${found[0]}" item
+    for item in "${found[@]}"; do
+        [[ "$item" == "$first" ]] || return 0
+    done
+    printf '%s' "$first"
+}
+
+# Repository as shown to the user: the namespace follows the
+# repository when there is one.
+hb_pbs_repo_label() {
+    if [[ -n "${2:-}" ]]; then
+        printf '%s (ns: %s)' "$1" "$2"
+    else
+        printf '%s' "$1"
+    fi
+}
+
+# Namespaces to look for a destination's snapshots in, one per line: its
+# own and then the datastore root, which holds the backups taken before
+# the namespace was honoured. An empty line is the root.
+hb_pbs_search_namespaces() {
+    [[ -n "${1:-}" ]] && printf '%s\n' "$1"
+    printf '\n'
+}
+
+# ==========================================================
 # PBS CONFIG — auto-detect from storage.cfg + manual
 # ==========================================================
 hb_collect_pbs_configs() {
@@ -890,9 +1026,10 @@ hb_collect_pbs_configs() {
     HB_PBS_SECRETS=()
     HB_PBS_SOURCES=()
     HB_PBS_FINGERPRINTS=()
+    HB_PBS_NAMESPACES=()
 
     if [[ -f /etc/pve/storage.cfg ]]; then
-        local current="" server="" datastore="" username="" fingerprint="" pw_file pw_val
+        local current="" server="" datastore="" username="" fingerprint="" namespace="" pw_file pw_val
         while IFS= read -r line; do
             line="${line%%#*}"
             line="${line#"${line%%[![:space:]]*}"}"
@@ -907,8 +1044,9 @@ hb_collect_pbs_configs() {
                     HB_PBS_SECRETS+=("$pw_val")
                     HB_PBS_SOURCES+=("proxmox")
                     HB_PBS_FINGERPRINTS+=("$fingerprint")
+                    HB_PBS_NAMESPACES+=("$namespace")
                 fi
-                current="${BASH_REMATCH[1]}"; server="" datastore="" username="" fingerprint=""
+                current="${BASH_REMATCH[1]}"; server="" datastore="" username="" fingerprint="" namespace=""
             elif [[ -n "$current" ]]; then
                 # The line was already trimmed of leading/trailing
                 # whitespace above. Match the field name directly at
@@ -920,6 +1058,7 @@ hb_collect_pbs_configs() {
                 [[ $line =~ ^datastore[[:space:]]+(.+)$   ]] && datastore="${BASH_REMATCH[1]}"
                 [[ $line =~ ^username[[:space:]]+(.+)$    ]] && username="${BASH_REMATCH[1]}"
                 [[ $line =~ ^fingerprint[[:space:]]+(.+)$ ]] && fingerprint="${BASH_REMATCH[1]}"
+                [[ $line =~ ^namespace[[:space:]]+(.+)$   ]] && namespace="${BASH_REMATCH[1]}"
                 if [[ $line =~ ^[a-zA-Z]+:[[:space:]] &&
                       -n "$server" && -n "$datastore" && -n "$username" ]]; then
                     pw_file="/etc/pve/priv/storage/${current}.pw"
@@ -929,7 +1068,8 @@ hb_collect_pbs_configs() {
                     HB_PBS_SECRETS+=("$pw_val")
                     HB_PBS_SOURCES+=("proxmox")
                     HB_PBS_FINGERPRINTS+=("$fingerprint")
-                    current="" server="" datastore="" username="" fingerprint=""
+                    HB_PBS_NAMESPACES+=("$namespace")
+                    current="" server="" datastore="" username="" fingerprint="" namespace=""
                 fi
             fi
         done < /etc/pve/storage.cfg
@@ -942,13 +1082,14 @@ hb_collect_pbs_configs() {
             HB_PBS_SECRETS+=("$pw_val")
             HB_PBS_SOURCES+=("proxmox")
             HB_PBS_FINGERPRINTS+=("$fingerprint")
+            HB_PBS_NAMESPACES+=("$namespace")
         fi
     fi
 
     # Manual configs
     local manual_cfg="$HB_STATE_DIR/pbs-manual-configs.txt"
     if [[ -f "$manual_cfg" ]]; then
-        local line name repo sf fp_file
+        local line name repo sf fp_file ns_file
         while IFS= read -r line; do
             line="${line%%#*}"
             line="${line#"${line%%[![:space:]]*}"}"
@@ -957,21 +1098,29 @@ hb_collect_pbs_configs() {
             name="${line%%|*}"; repo="${line##*|}"
             sf="$HB_STATE_DIR/pbs-pass-${name}.txt"
             fp_file="$HB_STATE_DIR/pbs-fingerprint-${name}.txt"
+            ns_file="$HB_STATE_DIR/pbs-namespace-${name}.txt"
             HB_PBS_NAMES+=("$name"); HB_PBS_REPOS+=("$repo")
             HB_PBS_SECRETS+=("$([[ -f "$sf" ]] && cat "$sf" || echo "")")
             HB_PBS_SOURCES+=("manual")
             HB_PBS_FINGERPRINTS+=("$([[ -f "$fp_file" ]] && cat "$fp_file" || echo "")")
+            HB_PBS_NAMESPACES+=("$([[ -f "$ns_file" ]] && tr -d '\r\n' < "$ns_file" || echo "")")
         done < "$manual_cfg"
     fi
 }
 
 hb_configure_pbs_manual() {
-    local name user host datastore repo secret
+    local name user host datastore repo secret namespace
 
-    name=$(dialog --backtitle "ProxMenux" --title "$(hb_translate "Add PBS")" \
-        --inputbox "$(hb_translate "Configuration name:")" \
-        "$HB_UI_INPUT_H" "$HB_UI_INPUT_W" "PBS-$(date +%m%d)" 3>&1 1>&2 2>&3) || return 1
-    [[ -z "$name" ]] && return 1
+    while true; do
+        name=$(dialog --backtitle "ProxMenux" --title "$(hb_translate "Add PBS")" \
+            --inputbox "$(hb_translate "Configuration name:")" \
+            "$HB_UI_INPUT_H" "$HB_UI_INPUT_W" "PBS-$(date +%m%d)" 3>&1 1>&2 2>&3) || return 1
+        [[ -z "$name" ]] && return 1
+        # Same rule as the Monitor, so jobs can always refer to it.
+        [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] && break
+        dialog --backtitle "ProxMenux" \
+            --msgbox "$(hb_translate "Invalid name. Use only letters, numbers, hyphens and underscores.")" 8 74
+    done
 
     user=$(dialog --backtitle "ProxMenux" --title "$(hb_translate "Add PBS")" \
         --inputbox "$(hb_translate "Username (e.g. root@pam or user@pbs!token):")" \
@@ -986,6 +1135,15 @@ hb_configure_pbs_manual() {
         --inputbox "$(hb_translate "Datastore name:")" \
         "$HB_UI_INPUT_H" "$HB_UI_INPUT_W" "" 3>&1 1>&2 2>&3) || return 1
     [[ -z "$datastore" ]] && return 1
+
+    while true; do
+        namespace=$(dialog --backtitle "ProxMenux" --title "$(hb_translate "Add PBS")" \
+            --inputbox "$(hb_translate "Namespace (optional, empty for the datastore root):")" \
+            "$HB_UI_INPUT_H" "$HB_UI_INPUT_W" "" 3>&1 1>&2 2>&3) || return 1
+        hb_pbs_namespace_valid "$namespace" && break
+        dialog --backtitle "ProxMenux" \
+            --msgbox "$(hb_translate "Invalid namespace. Use up to 7 levels separated by /, each made of letters, digits, _, - or . and not starting with - or .")" 9 70
+    done
 
     # Ask for the secret in a loop — an OK click on an empty box used
     # to persist an empty password file silently, which then made every
@@ -1037,9 +1195,16 @@ hb_configure_pbs_manual() {
         printf '%s' "$fingerprint" > "$HB_STATE_DIR/pbs-fingerprint-${name}.txt"
         chmod 600 "$HB_STATE_DIR/pbs-fingerprint-${name}.txt"
     fi
+    if [[ -n "$namespace" ]]; then
+        printf '%s' "$namespace" > "$HB_STATE_DIR/pbs-namespace-${name}.txt"
+        chmod 600 "$HB_STATE_DIR/pbs-namespace-${name}.txt"
+    else
+        rm -f "$HB_STATE_DIR/pbs-namespace-${name}.txt"
+    fi
 
     HB_PBS_NAME="$name"; HB_PBS_REPOSITORY="$repo"; HB_PBS_SECRET="$secret"
     HB_PBS_FINGERPRINT="$fingerprint"
+    export HB_PBS_NAMESPACE="$namespace"
 }
 
 hb_select_pbs_repository() {
@@ -1048,7 +1213,7 @@ hb_select_pbs_repository() {
     local menu=() i=1 idx
     for idx in "${!HB_PBS_NAMES[@]}"; do
         local src="${HB_PBS_SOURCES[$idx]}"
-        local label="${HB_PBS_NAMES[$idx]}  —  ${HB_PBS_REPOS[$idx]}  [$src]"
+        local label="${HB_PBS_NAMES[$idx]}  —  $(hb_pbs_repo_label "${HB_PBS_REPOS[$idx]}" "${HB_PBS_NAMESPACES[$idx]:-}")  [$src]"
         [[ -z "${HB_PBS_SECRETS[$idx]}" ]] && label+="  ⚠ $(hb_translate "no password")"
         menu+=("$i" "$label"); ((i++))
     done
@@ -1074,6 +1239,7 @@ hb_select_pbs_repository() {
         # refuses the connection outright, so the fingerprint is what
         # makes the transfer work at all.
         export HB_PBS_FINGERPRINT="${HB_PBS_FINGERPRINTS[$sel]:-}"
+        export HB_PBS_NAMESPACE="${HB_PBS_NAMESPACES[$sel]:-}"
         if [[ -z "$HB_PBS_SECRET" ]]; then
             while true; do
                 HB_PBS_SECRET=$(dialog --backtitle "ProxMenux" --title "PBS" \
@@ -1474,6 +1640,7 @@ hb_pbs_upload_recovery_blob() {
         proxmox-backup-client backup \
             "keyrecovery.conf:$recovery_enc" \
             --repository "$HB_PBS_REPOSITORY" \
+            ${HB_PBS_NAMESPACE:+--ns "$HB_PBS_NAMESPACE"} \
             --backup-type host \
             --backup-id "hostcfg-$(hostname)-keyrecovery" \
             --backup-time "$epoch" \
@@ -1557,19 +1724,23 @@ hb_pbs_try_keyfile_recovery() {
     #   - proxmenux-keyrecovery-<host> (legacy naming — pre-1.2.2.2)
     # Both are surfaced together so existing escrow blobs from older
     # builds remain usable during a fresh-install recovery.
+    # Each entry is "<backup-id>|<epoch>|<namespace>", newest per id.
     local -a recovery_entries=()
     mapfile -t recovery_entries < <(
-        PBS_PASSWORD="$HB_PBS_SECRET" \
-        PBS_FINGERPRINT="${HB_PBS_FINGERPRINT:-}" \
-        proxmox-backup-client snapshot list \
-            --repository "$HB_PBS_REPOSITORY" \
-            --output-format json 2>/dev/null \
-        | jq -r '.[]
-            | select(."backup-type" == "host"
-                     and (   ((."backup-id" | startswith("hostcfg-")) and (."backup-id" | endswith("-keyrecovery")))
-                          or (."backup-id" | startswith("proxmenux-keyrecovery-"))
-                     ))
-            | "\(."backup-id")|\(."backup-time")"' 2>/dev/null \
+        hb_pbs_search_namespaces "${HB_PBS_NAMESPACE:-}" | while IFS= read -r _ns; do
+            PBS_PASSWORD="$HB_PBS_SECRET" \
+            PBS_FINGERPRINT="${HB_PBS_FINGERPRINT:-}" \
+            proxmox-backup-client snapshot list \
+                --repository "$HB_PBS_REPOSITORY" \
+                ${_ns:+--ns "$_ns"} \
+                --output-format json 2>/dev/null \
+            | jq -r --arg ns "$_ns" '.[]
+                | select(."backup-type" == "host"
+                         and (   ((."backup-id" | startswith("hostcfg-")) and (."backup-id" | endswith("-keyrecovery")))
+                              or (."backup-id" | startswith("proxmenux-keyrecovery-"))
+                         ))
+                | "\(."backup-id")|\(."backup-time")|\($ns)"' 2>/dev/null
+        done \
         | sort -t'|' -k1,1 -k2,2nr \
         | awk -F'|' '!seen[$1]++'
     )
@@ -1583,14 +1754,14 @@ hb_pbs_try_keyfile_recovery() {
     fi
 
     # Pick the recovery group (auto if one, ask if many)
-    local picked_id picked_epoch
+    local picked_id picked_epoch picked_ns
     if [[ ${#recovery_entries[@]} -eq 1 ]]; then
-        IFS='|' read -r picked_id picked_epoch <<< "${recovery_entries[0]}"
+        IFS='|' read -r picked_id picked_epoch picked_ns <<< "${recovery_entries[0]}"
     else
         local menu=() i=1
-        local entry id_part host_part iso_label
+        local entry id_part epoch_part host_part iso_label
         for entry in "${recovery_entries[@]}"; do
-            id_part="${entry%%|*}"
+            IFS='|' read -r id_part epoch_part _ <<< "$entry"
             # Strip either naming convention to surface just the
             # source hostname in the menu label.
             if [[ "$id_part" == hostcfg-*-keyrecovery ]]; then
@@ -1599,7 +1770,7 @@ hb_pbs_try_keyfile_recovery() {
             else
                 host_part="${id_part#proxmenux-keyrecovery-}"
             fi
-            iso_label=$(date -u -d "@${entry##*|}" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "${entry##*|}")
+            iso_label=$(date -u -d "@${epoch_part}" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "${epoch_part}")
             menu+=("$i" "$host_part — $iso_label UTC")
             ((i++))
         done
@@ -1608,7 +1779,7 @@ hb_pbs_try_keyfile_recovery() {
             --title "$(hb_translate "Keyfile recovery — pick source host")" \
             --menu "$(hb_translate "Multiple recovery groups found in PBS. Pick the one that originally created the keyfile:")" \
             18 78 10 "${menu[@]}" 3>&1 1>&2 2>&3) || return 1
-        IFS='|' read -r picked_id picked_epoch <<< "${recovery_entries[$((sel-1))]}"
+        IFS='|' read -r picked_id picked_epoch picked_ns <<< "${recovery_entries[$((sel-1))]}"
     fi
 
     local iso
@@ -1634,7 +1805,8 @@ hb_pbs_try_keyfile_recovery() {
     if ! PBS_PASSWORD="$HB_PBS_SECRET" \
         PBS_FINGERPRINT="${HB_PBS_FINGERPRINT:-}" \
         proxmox-backup-client restore "$recovery_snapshot" "keyrecovery.conf" "$tmp_dir/keyrecovery.enc" \
-            --repository "$HB_PBS_REPOSITORY" >/dev/null 2>&1; then
+            --repository "$HB_PBS_REPOSITORY" \
+            ${picked_ns:+--ns "$picked_ns"} >/dev/null 2>&1; then
         rm -rf "$tmp_dir"
         dialog --backtitle "ProxMenux" --title "$(hb_translate "Recovery failed")" \
             --msgbox "$(hb_translate "Could not download recovery blob from PBS.")" 9 70

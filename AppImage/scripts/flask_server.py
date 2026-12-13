@@ -18301,6 +18301,9 @@ def _backup_job_summary(env_file: str) -> dict:
 
     if backend == 'pbs':
         destination = job.get('PBS_REPOSITORY') or ''
+        ns = _pbs_job_namespace(job)
+        if ns:
+            destination = f'{destination} (ns: {ns})'
         bid = job.get('PBS_BACKUP_ID')
         if bid:
             destination = f'{destination} :: host/{bid}'
@@ -18669,7 +18672,157 @@ def api_host_backups_default_paths():
         return jsonify({'paths': [], 'error': str(e)}), 500
 
 
+# PBS namespace: up to 7 levels separated by '/', each level as PBS
+# accepts it. An empty namespace is the datastore root.
+_PBS_NS_LEVEL_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*')
+
+# Destination names a job may refer to, the rule the runner
+# (hb_pbs_destination_name_valid) applies: storage ids and the names
+# the Monitor accepts. A job naming anything else runs by repository.
+_PBS_JOB_DEST_RE = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9._-]*')
+
+
+def _valid_pbs_namespace(ns: str) -> bool:
+    if not ns:
+        return True
+    parts = ns.split('/')
+    return len(parts) <= 7 and all(_PBS_NS_LEVEL_RE.fullmatch(p) for p in parts)
+
+
+def _pbs_job_destination(job: dict) -> str:
+    name = job.get('PBS_DESTINATION') or ''
+    return name if _PBS_JOB_DEST_RE.fullmatch(name) else ''
+
+
+def _pbs_ns_args(dest) -> list:
+    """`--ns <namespace>` for a destination that has one; nothing for
+    the datastore root, so those commands stay as they always were."""
+    ns = ((dest or {}).get('namespace') or '').strip()
+    return ['--ns', ns] if ns else []
+
+
+def _pbs_client_error(msg: str, dest) -> str:
+    """Explain the error a client older than 2.2 gives for `--ns`."""
+    if (dest or {}).get('namespace') and "'ns'" in msg and 'additional properties' in msg:
+        return msg + ' (this proxmox-backup-client is too old for PBS namespaces; 2.2 or later is required)'
+    return msg
+
+
+def _pbs_listing_namespaces(dest, dests=None) -> list:
+    """Namespaces to list for a destination: its own and then the
+    datastore root, which holds the backups taken before the namespace
+    was honoured. The root is left to a destination without a namespace
+    on the same repository when there is one, so nothing is listed twice."""
+    ns = ((dest or {}).get('namespace') or '').strip()
+    if not ns:
+        return ['']
+    if dests is None:
+        dests = _pbs_destinations_raw()
+    root_owner = any(d.get('repository') == dest.get('repository')
+                     and not (d.get('namespace') or '').strip() for d in dests)
+    return [ns] if root_owner else [ns, '']
+
+
+def _pbs_dest_at(dest, payload):
+    """The destination in the namespace a snapshot was listed in
+    (`repo_namespace`): its own or the datastore root, None for any
+    other. Clients that do not send it get the destination's own."""
+    if 'repo_namespace' not in payload:
+        return dest
+    ns = str(payload.get('repo_namespace') or '').strip()
+    if ns == ((dest or {}).get('namespace') or '').strip():
+        return dest
+    if not ns:
+        return {**dest, 'namespace': ''}
+    return None
+
+
+def _resolve_pbs_namespace_sidecar(name: str) -> str:
+    """Namespace of a destination added through ProxMenux."""
+    path = f'{_BACKUP_STATE_DIR}/pbs-namespace-{name}.txt'
+    try:
+        with open(path) as f:
+            # Read as the shell does (tr -d '\r\n').
+            return f.read().replace('\r', '').replace('\n', '').strip()
+    except OSError:
+        return ''
+
+
 def _list_pbs_destinations() -> list:
+    """PBS repos available, each annotated with the jobs that use it."""
+    repos = _pbs_destinations_raw()
+    # Annotate each repo with the jobs that currently depend on it so
+    # the UI can warn before deleting a destination that's in use.
+    for r in repos:
+        r['jobs_using'] = _jobs_using_pbs(r['repository'], r['name'])
+    return repos
+
+
+def _pbs_job_namespace(job: dict, dests=None) -> str:
+    """Namespace a PBS job writes to, read from its destination now.
+    Same rule as hb_pbs_namespace_for: the destination the job names,
+    with the job's repository, or, for jobs saved without one or whose
+    destination no longer exists, the destinations sharing its
+    repository when they agree on a single namespace."""
+    if dests is None:
+        dests = _pbs_destinations_raw()
+    name = _pbs_job_destination(job)
+    repo = job.get('PBS_REPOSITORY') or ''
+    named = [d for d in dests if name and d.get('name') == name
+             and (not repo or d.get('repository') == repo)]
+    if named:
+        return named[0].get('namespace') or ''
+    return _pbs_repo_namespace(dests, repo)
+
+
+def _pbs_repo_namespace(dests: list, repo: str, default=''):
+    """The one namespace every destination with this repository uses,
+    or `default` when there is none or they disagree."""
+    found = {d.get('namespace') or '' for d in dests if repo and d.get('repository') == repo}
+    return found.pop() if len(found) == 1 else default
+
+
+def _pbs_destination_for(name: str, repo: str):
+    """Destination a job payload refers to: by name and, when given, its
+    repository (a manual destination can share a name with a storage on
+    another server), or for clients that only send the repository, the
+    first one with that repository when all of them write to the same
+    namespace. A repository shared by destinations with different
+    namespaces names none of them, so the job keeps writing where it did."""
+    dests = _pbs_destinations_raw()
+    if name:
+        return next((d for d in dests if d.get('name') == name
+                     and (not repo or d.get('repository') == repo)), None)
+    if repo and _pbs_repo_namespace(dests, repo, None) is not None:
+        return next(d for d in dests if d.get('repository') == repo)
+    return None
+
+
+def _pbs_destination_line(dest) -> list:
+    """`PBS_DESTINATION=<name>` for a destination with a namespace, the
+    name the runner reads it by. Jobs on the datastore root go without
+    it, so their job file stays readable by older versions."""
+    if dest and (dest.get('namespace') or '').strip():
+        return [f"PBS_DESTINATION={dest['name']}"]
+    return []
+
+
+def _pbs_destination_password(dest) -> str:
+    """Secret of the destination a job was pointed at. A storage reads
+    its own `.pw` first, so a manual destination with the same name never
+    supplies it."""
+    if dest.get('source') == 'proxmox':
+        try:
+            with open(f"/etc/pve/priv/storage/{dest['name']}.pw") as f:
+                pw = f.read().strip()
+            if pw:
+                return pw
+        except OSError:
+            pass
+    return _resolve_pbs_password(dest['name'])
+
+
+def _pbs_destinations_raw() -> list:
     """PBS repos available: from /etc/pve/storage.cfg + the proxmenux
     manual list ($HB_STATE_DIR/pbs-manual-configs.txt). Same layout
     hb_collect_pbs_configs uses."""
@@ -18677,7 +18830,7 @@ def _list_pbs_destinations() -> list:
     seen: set = set()
 
     # From PVE storage.cfg
-    cfg_path = '/etc/pve/storage.cfg'
+    cfg_path = _PVE_STORAGE_CFG
     if os.path.exists(cfg_path):
         try:
             with open(cfg_path) as f:
@@ -18687,6 +18840,7 @@ def _list_pbs_destinations() -> list:
                 current_datastore = None
                 current_username = None
                 current_fingerprint = None
+                current_namespace = None
                 for raw in f:
                     line = raw.rstrip('\n')
                     m = re.match(r'^([a-z]+):\s+(\S+)', line)
@@ -18697,6 +18851,7 @@ def _list_pbs_destinations() -> list:
                                 repos.append({
                                     'name': current_name,
                                     'repository': repo,
+                                    'namespace': current_namespace or '',
                                     'fingerprint': current_fingerprint,
                                     'source': 'proxmox',
                                 })
@@ -18704,6 +18859,7 @@ def _list_pbs_destinations() -> list:
                         current_type = m.group(1)
                         current_name = m.group(2) if current_type == 'pbs' else None
                         current_server = current_datastore = current_username = current_fingerprint = None
+                        current_namespace = None
                         continue
                     if current_type != 'pbs' or current_name is None:
                         continue
@@ -18719,12 +18875,15 @@ def _list_pbs_destinations() -> list:
                         current_username = val
                     elif key == 'fingerprint':
                         current_fingerprint = val
+                    elif key == 'namespace':
+                        current_namespace = val
                 if current_type == 'pbs' and current_name and current_server and current_datastore:
                     repo = f"{current_username or 'root@pam'}@{current_server}:{current_datastore}"
                     if (current_name, repo) not in seen:
                         repos.append({
                             'name': current_name,
                             'repository': repo,
+                            'namespace': current_namespace or '',
                             'fingerprint': current_fingerprint,
                             'source': 'proxmox',
                         })
@@ -18746,6 +18905,7 @@ def _list_pbs_destinations() -> list:
                         repos.append({
                             'name': name,
                             'repository': repo,
+                            'namespace': _resolve_pbs_namespace_sidecar(name),
                             # A manual destination never reaches
                             # storage.cfg, so the sidecar is the only
                             # place its fingerprint exists.
@@ -18755,10 +18915,6 @@ def _list_pbs_destinations() -> list:
                         seen.add((name, repo))
         except OSError:
             pass
-    # Annotate each repo with the jobs that currently depend on it so
-    # the UI can warn before deleting a destination that's in use.
-    for r in repos:
-        r['jobs_using'] = _jobs_using_pbs(r['repository'])
     return repos
 
 
@@ -18881,13 +19037,22 @@ def _delete_job_internal(job_id: str) -> None:
             pass
 
 
-def _jobs_using_pbs(repo: str) -> list:
+def _jobs_using_pbs(repo: str, name: str = '') -> list:
     """Return the list of job_ids whose .env points at this PBS
-    repository. Used by the DELETE-destination confirm flow so the
-    operator sees what gets cascade-removed."""
+    destination: by name and repository when the job records a name, by
+    repository otherwise. Used by the DELETE-destination confirm flow
+    so the operator sees what gets cascade-removed."""
     if not repo or not os.path.isdir(_BACKUP_JOBS_DIR):
         return []
     out: list = []
+    dests = _pbs_destinations_raw() if name else []
+    known = {(d.get('name'), d.get('repository')) for d in dests}
+    # A job without a name on a repository whose destinations disagree
+    # on the namespace writes to the datastore root, so it belongs to
+    # the destinations without one.
+    own_ns = next(((d.get('namespace') or '') for d in dests
+                   if d.get('name') == name and d.get('repository') == repo), '')
+    nameless_here = not own_ns or _pbs_repo_namespace(dests, repo, None) is not None
     for fname in os.listdir(_BACKUP_JOBS_DIR):
         if not fname.endswith('.env'):
             continue
@@ -18895,7 +19060,16 @@ def _jobs_using_pbs(repo: str) -> list:
             env = _parse_job_env(f'{_BACKUP_JOBS_DIR}/{fname}')
         except OSError:
             continue
-        if env.get('BACKEND') == 'pbs' and env.get('PBS_REPOSITORY') == repo:
+        if env.get('BACKEND') != 'pbs':
+            continue
+        job_dest = _pbs_job_destination(env)
+        job_repo = env.get('PBS_REPOSITORY') or ''
+        # A job whose destination no longer exists runs by repository.
+        if job_dest and name and (job_dest, job_repo) in known:
+            belongs = job_dest == name and job_repo == repo
+        else:
+            belongs = job_repo == repo and nameless_here
+        if belongs:
             out.append(fname[:-4])
     return out
 
@@ -20139,7 +20313,8 @@ def api_pbs_recovery_available():
     bury each other."""
     out: list = []
     errors: list = []
-    for repo in _list_pbs_destinations():
+    dests = _list_pbs_destinations()
+    for repo in dests:
         pwd = _resolve_pbs_password(repo['name'])
         if not pwd:
             errors.append({'repo_name': repo['name'], 'error': 'no password available'})
@@ -20149,25 +20324,34 @@ def api_pbs_recovery_available():
         fp = _resolve_pbs_fingerprint(repo['name'])
         if fp:
             env['PBS_FINGERPRINT'] = fp
-        try:
-            r = subprocess.run(
-                ['proxmox-backup-client', 'snapshot', 'list',
-                 '--repository', repo['repository'], '--output-format', 'json'],
-                capture_output=True, text=True, timeout=30, env=env,
-            )
-        except (subprocess.TimeoutExpired, OSError) as e:
-            errors.append({'repo_name': repo['name'], 'error': str(e)})
-            continue
-        if r.returncode != 0:
-            errors.append({'repo_name': repo['name'], 'error': (r.stderr.strip() or r.stdout.strip())[:200]})
-            continue
-        try:
-            items = json.loads(r.stdout)
-        except (json.JSONDecodeError, ValueError):
-            continue
+        listed: list = []
+        for index, ns in enumerate(_pbs_listing_namespaces(repo, dests)):
+            where = {**repo, 'namespace': ns}
+            try:
+                r = subprocess.run(
+                    ['proxmox-backup-client', 'snapshot', 'list',
+                     '--repository', repo['repository'], *_pbs_ns_args(where),
+                     '--output-format', 'json'],
+                    capture_output=True, text=True, timeout=30, env=env,
+                )
+            except (subprocess.TimeoutExpired, OSError) as e:
+                if index == 0:
+                    errors.append({'repo_name': repo['name'], 'error': str(e)})
+                continue
+            # The datastore root is only a fallback: a token limited to
+            # the namespace is refused there, and that is no error.
+            if r.returncode != 0:
+                if index == 0:
+                    errors.append({'repo_name': repo['name'],
+                                   'error': _pbs_client_error((r.stderr.strip() or r.stdout.strip())[:200], where)})
+                continue
+            try:
+                listed.extend((ns, it) for it in json.loads(r.stdout))
+            except (json.JSONDecodeError, ValueError, TypeError):
+                continue
         # Group by backup-id (per source host) and keep the newest.
         latest: dict = {}
-        for it in items:
+        for ns, it in listed:
             if it.get('backup-type') != 'host':
                 continue
             bid = it.get('backup-id') or ''
@@ -20185,6 +20369,7 @@ def api_pbs_recovery_available():
                 latest[bid] = {
                     'repo_name': repo['name'],
                     'repo_repository': repo['repository'],
+                    'repo_namespace': ns,
                     'backup_id': bid,
                     'source_host': _pbs_keyrecovery_source_host(bid),
                     'backup_time': t,
@@ -20218,6 +20403,9 @@ def api_pbs_recovery_restore():
             break
     if not repo:
         return jsonify({'error': f'PBS repository "{repo_name}" not found'}), 404
+    repo = _pbs_dest_at(repo, payload)
+    if not repo:
+        return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     pwd = _resolve_pbs_password(repo_name)
     if not pwd:
         return jsonify({'error': f'no password available for PBS "{repo_name}"'}), 400
@@ -20235,11 +20423,12 @@ def api_pbs_recovery_restore():
         r = subprocess.run(
             ['proxmox-backup-client', 'restore', snapshot,
              'keyrecovery.conf', blob_path,
-             '--repository', repo['repository']],
+             '--repository', repo['repository'], *_pbs_ns_args(repo)],
             capture_output=True, text=True, timeout=60, env=env,
         )
         if r.returncode != 0:
-            return jsonify({'error': f'PBS restore failed: {(r.stderr.strip() or r.stdout.strip())[:200]}'}), 500
+            err = _pbs_client_error((r.stderr.strip() or r.stdout.strip())[:200], repo)
+            return jsonify({'error': f'PBS restore failed: {err}'}), 500
         if not os.path.isfile(blob_path):
             return jsonify({'error': 'PBS restore did not produce a blob'}), 500
         # Decrypt to a temp file first; only rename onto the real
@@ -20712,10 +20901,18 @@ def api_host_backups_job_create():
 
     # Backend-specific fields
     if backend == 'pbs':
+        pbs_dest_name = (payload.get('pbs_destination') or '').strip()
         pbs_repo = (payload.get('pbs_repository') or '').strip()
         pbs_pass = payload.get('pbs_password') or ''
+        pbs_dest = _pbs_destination_for(pbs_dest_name, pbs_repo)
+        if pbs_dest_name and not pbs_dest:
+            return jsonify({'error': f"PBS destination '{pbs_dest_name}' not found"}), 400
+        if pbs_dest:
+            pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
+        if not pbs_pass and pbs_dest:
+            pbs_pass = _pbs_destination_password(pbs_dest)
         # When the operator picked an existing PBS destination from the
         # dropdown the password isn't typed again — auto-resolve it from
         # the saved configs (proxmenux manual sidecar OR /etc/pve/priv/
@@ -20733,6 +20930,9 @@ def api_host_backups_job_create():
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
         pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
+        if not pbs_fingerprint and pbs_dest:
+            pbs_fingerprint = (pbs_dest.get('fingerprint')
+                               or _resolve_pbs_fingerprint(pbs_dest['name']))
         if not pbs_fingerprint:
             pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Client-side encryption. Three modes:
@@ -20752,6 +20952,8 @@ def api_host_backups_job_create():
             return jsonify({'error': "pbs_encrypt_mode must be 'none', 'new' or 'existing'"}), 400
 
         lines.append(f'PBS_REPOSITORY={pbs_repo}')
+        # The runner reads the destination's namespace by this name.
+        lines.extend(_pbs_destination_line(pbs_dest))
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_fingerprint:
@@ -20959,6 +21161,8 @@ def _backup_job_detail(env_file: str) -> dict:
         'pve_parent_job_id': raw.get('PVE_PARENT_JOB') or None,
         'retention': {k: v for k, v in retention.items() if v is not None},
         'pbs_repository': raw.get('PBS_REPOSITORY') or None,
+        'pbs_destination': raw.get('PBS_DESTINATION') or None,
+        'pbs_namespace': (_pbs_job_namespace(raw) or None) if raw.get('BACKEND') == 'pbs' else None,
         'pbs_backup_id': raw.get('PBS_BACKUP_ID') or None,
         'pbs_fingerprint': raw.get('PBS_FINGERPRINT') or None,
         'has_pbs_password': bool(raw.get('PBS_PASSWORD')),
@@ -21199,7 +21403,20 @@ def api_host_backups_job_update(job_id):
 
     # Backend-specific
     if backend == 'pbs':
-        pbs_repo = (payload.get('pbs_repository') or existing.get('PBS_REPOSITORY') or '').strip()
+        pbs_dest_name = (payload.get('pbs_destination') or '').strip()
+        payload_repo = (payload.get('pbs_repository') or '').strip()
+        pbs_repo = (payload_repo or existing.get('PBS_REPOSITORY') or '').strip()
+        pbs_dest = _pbs_destination_for(pbs_dest_name, payload_repo) if pbs_dest_name else None
+        if pbs_dest_name and not pbs_dest:
+            return jsonify({'error': f"PBS destination '{pbs_dest_name}' not found"}), 400
+        if not pbs_dest_name:
+            kept = existing.get('PBS_DESTINATION') or ''
+            if kept and (not payload_repo or payload_repo == existing.get('PBS_REPOSITORY')):
+                pbs_dest = _pbs_destination_for(kept, pbs_repo)
+            if not pbs_dest:
+                pbs_dest = _pbs_destination_for('', pbs_repo)
+        if pbs_dest:
+            pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
         # Empty-string password means "keep the existing one"; missing
@@ -21208,11 +21425,18 @@ def api_host_backups_job_update(job_id):
         # ALSO empty (e.g. job created against a PVE-managed PBS where
         # the password lives in /etc/pve/priv/storage/<name>.pw), fall
         # through to _resolve_pbs_password so the runner doesn't choke.
+        # A job moved to another repository never keeps the old secret
+        # or fingerprint: they belong to the previous server.
+        moved = pbs_repo != (existing.get('PBS_REPOSITORY') or '').strip()
         new_pass = payload.get('pbs_password')
-        if new_pass is None or new_pass == '':
-            pbs_pass = existing.get('PBS_PASSWORD', '')
-        else:
+        if new_pass:
             pbs_pass = new_pass
+        elif moved:
+            pbs_pass = ''
+        else:
+            pbs_pass = existing.get('PBS_PASSWORD', '')
+        if not pbs_pass and pbs_dest:
+            pbs_pass = _pbs_destination_password(pbs_dest)
         if not pbs_pass:
             for dest in _list_pbs_destinations():
                 if dest.get('repository') == pbs_repo:
@@ -21223,7 +21447,11 @@ def api_host_backups_job_update(job_id):
         if not pbs_backup_id:
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint') or existing.get('PBS_FINGERPRINT') or '').strip()
+        pbs_fingerprint = (payload.get('pbs_fingerprint')
+                           or ('' if moved else existing.get('PBS_FINGERPRINT')) or '').strip()
+        if not pbs_fingerprint and pbs_dest:
+            pbs_fingerprint = (pbs_dest.get('fingerprint')
+                               or _resolve_pbs_fingerprint(pbs_dest['name']))
         if not pbs_fingerprint:
             pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption: matches job-create + manual-run. The Web sends
@@ -21244,6 +21472,7 @@ def api_host_backups_job_update(job_id):
         if pbs_encrypt_mode not in ('none', 'new', 'existing'):
             return jsonify({'error': "pbs_encrypt_mode must be 'none', 'new' or 'existing'"}), 400
         lines.append(f'PBS_REPOSITORY={pbs_repo}')
+        lines.extend(_pbs_destination_line(pbs_dest))
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_encrypt_mode == 'new':
@@ -21423,10 +21652,18 @@ def api_host_backups_manual_run():
     ]
 
     if backend == 'pbs':
+        pbs_dest_name = (payload.get('pbs_destination') or '').strip()
         pbs_repo = (payload.get('pbs_repository') or '').strip()
+        pbs_dest = _pbs_destination_for(pbs_dest_name, pbs_repo)
+        if pbs_dest_name and not pbs_dest:
+            return jsonify({'error': f"PBS destination '{pbs_dest_name}' not found"}), 400
+        if pbs_dest:
+            pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
         pbs_pass = payload.get('pbs_password') or ''
+        if not pbs_pass and pbs_dest:
+            pbs_pass = _pbs_destination_password(pbs_dest)
         pbs_backup_id = (payload.get('pbs_backup_id') or '').strip()
         if not pbs_backup_id:
             import socket
@@ -21438,6 +21675,9 @@ def api_host_backups_manual_run():
             # form when they need a separate retention bucket.
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
         pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
+        if not pbs_fingerprint and pbs_dest:
+            pbs_fingerprint = (pbs_dest.get('fingerprint')
+                               or _resolve_pbs_fingerprint(pbs_dest['name']))
         if not pbs_fingerprint:
             pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption mode: matches the job-create endpoint exactly.
@@ -21455,6 +21695,7 @@ def api_host_backups_manual_run():
         if pbs_encrypt_mode not in ('none', 'new', 'existing'):
             return jsonify({'error': "pbs_encrypt_mode must be 'none', 'new' or 'existing'"}), 400
         lines.append(f'PBS_REPOSITORY={pbs_repo}')
+        lines.extend(_pbs_destination_line(pbs_dest))
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_fingerprint:
@@ -21784,10 +22025,10 @@ def api_host_backups_dest_borg_remove(name):
 @require_auth
 def api_host_backups_dest_pbs_add():
     """Add a manual PBS configuration. Body: {name, server, datastore,
-    username, password, fingerprint?}. Writes name|repo to
+    username, password, fingerprint?, namespace?}. Writes name|repo to
     pbs-manual-configs.txt, plus pbs-pass-<name>.txt and (optionally)
-    pbs-fingerprint-<name>.txt — the same layout hb_configure_pbs_manual
-    produces."""
+    pbs-fingerprint-<name>.txt and pbs-namespace-<name>.txt — the same
+    layout hb_configure_pbs_manual produces."""
     payload = request.get_json(silent=True) or {}
     name = _safe_dest_name(payload.get('name'))
     if not name:
@@ -21797,8 +22038,12 @@ def api_host_backups_dest_pbs_add():
     username = (payload.get('username') or 'root@pam').strip()
     password = payload.get('password') or ''
     fingerprint = (payload.get('fingerprint') or '').strip()
+    namespace = (payload.get('namespace') or '').strip()
     if not server or not datastore:
         return jsonify({'error': 'server and datastore are required'}), 400
+    if not _valid_pbs_namespace(namespace):
+        return jsonify({'error': 'invalid namespace: up to 7 levels separated by /, '
+                                 'each made of letters, digits, _, - or .'}), 400
     # POST is upsert-by-name: if `name` already exists and password
     # is omitted, keep the saved one (the edit-destination flow uses
     # this to update server/datastore/fingerprint without forcing
@@ -21851,9 +22096,18 @@ def api_host_backups_dest_pbs_add():
                     os.remove(fp_file)
             except OSError:
                 pass
+        # Clients that do not send the field leave the namespace as it is.
+        ns_file = f'{_BACKUP_STATE_DIR}/pbs-namespace-{name}.txt'
+        if namespace:
+            with open(ns_file, 'w') as f:
+                f.write(namespace)
+            os.chmod(ns_file, 0o600)
+        elif 'namespace' in payload and os.path.exists(ns_file):
+            os.remove(ns_file)
     except OSError as e:
         return jsonify({'error': f'failed to persist PBS config: {e}'}), 500
-    return jsonify({'status': 'ok', 'name': name, 'repository': repo})
+    return jsonify({'status': 'ok', 'name': name, 'repository': repo,
+                    'namespace': _resolve_pbs_namespace_sidecar(name)})
 
 
 @app.route('/api/host-backups/destinations/pbs/<name>', methods=['DELETE'])
@@ -21874,13 +22128,14 @@ def api_host_backups_dest_pbs_remove(name):
     if force:
         # Find the repo string for this name first, then look up the
         # jobs that depend on it. We do this BEFORE deleting the
-        # config so the lookup still works.
-        for d in _list_pbs_destinations():
-            if d.get('name') == safe:
-                for jid in _jobs_using_pbs(d.get('repository') or ''):
-                    _delete_job_internal(jid)
-                    cascaded.append(jid)
-                break
+        # config so the lookup still works. A storage with the same name
+        # is not this destination.
+        for d in _pbs_destinations_raw():
+            if d.get('name') == safe and d.get('source') == 'manual':
+                for jid in _jobs_using_pbs(d.get('repository') or '', safe):
+                    if jid not in cascaded:
+                        _delete_job_internal(jid)
+                        cascaded.append(jid)
     cfg = f'{_BACKUP_STATE_DIR}/pbs-manual-configs.txt'
     if not os.path.exists(cfg):
         return jsonify({'error': 'no manual PBS configs file'}), 404
@@ -21896,6 +22151,7 @@ def api_host_backups_dest_pbs_remove(name):
     for f in (
         f'{_BACKUP_STATE_DIR}/pbs-pass-{safe}.txt',
         f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{safe}.txt',
+        f'{_BACKUP_STATE_DIR}/pbs-namespace-{safe}.txt',
     ):
         try:
             if os.path.exists(f):
@@ -22261,7 +22517,7 @@ def _pbs_secret_for(repo_name: str) -> tuple[str, str]:
     return pass_text, fp_text
 
 
-def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, str | None]:
+def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15, dests=None) -> tuple[list, str | None]:
     """Run proxmox-backup-client snapshot list for one PBS config and
     return (snapshots, error). Snapshots come back as the raw JSON the
     client emits, with the source repo name attached for the UI."""
@@ -22271,24 +22527,35 @@ def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, s
     env = {**os.environ, 'PBS_PASSWORD': pwd}
     if fp:
         env['PBS_FINGERPRINT'] = fp
-    try:
-        r = subprocess.run(
-            ['proxmox-backup-client', 'snapshot', 'list',
-             '--repository', repo['repository'],
-             '--output-format', 'json'],
-            capture_output=True, text=True, timeout=timeout, env=env,
-        )
-    except (subprocess.TimeoutExpired, OSError) as e:
-        return [], str(e)
-    if r.returncode != 0:
-        return [], (r.stderr.strip() or r.stdout.strip() or
-                    f'proxmox-backup-client exited {r.returncode}')
-    try:
-        items = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        return [], 'snapshot list output was not valid JSON'
+    listed: list = []
+    error = None
+    for index, ns in enumerate(_pbs_listing_namespaces(repo, dests)):
+        where = {**repo, 'namespace': ns}
+        try:
+            r = subprocess.run(
+                ['proxmox-backup-client', 'snapshot', 'list',
+                 '--repository', repo['repository'], *_pbs_ns_args(where),
+                 '--output-format', 'json'],
+                capture_output=True, text=True, timeout=timeout, env=env,
+            )
+        except (subprocess.TimeoutExpired, OSError) as e:
+            if index == 0:
+                error = str(e)
+            continue
+        # The datastore root is only a fallback: a token limited to the
+        # namespace is refused there, and that is no error.
+        if r.returncode != 0:
+            if index == 0:
+                error = _pbs_client_error(r.stderr.strip() or r.stdout.strip() or
+                                          f'proxmox-backup-client exited {r.returncode}', where)
+            continue
+        try:
+            listed.extend((ns, it) for it in json.loads(r.stdout))
+        except (json.JSONDecodeError, TypeError):
+            if index == 0:
+                error = 'snapshot list output was not valid JSON'
     out: list = []
-    for it in items:
+    for ns, it in listed:
         backup_type = it.get('backup-type', '')
         # The host-backup tab lists ONLY backups taken with the
         # ProxMenux host-backup flow (`backup-type: host`). PBS
@@ -22328,6 +22595,7 @@ def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, s
             'backend': 'pbs',
             'repo_name': repo['name'],
             'repo_repository': repo['repository'],
+            'repo_namespace': ns,
             'snapshot': snapshot,
             'backup_type': backup_type,
             'backup_id': backup_id,
@@ -22339,7 +22607,7 @@ def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, s
             'fingerprint': it.get('fingerprint'),
             'encrypted': encrypted,
         })
-    return out, None
+    return out, error
 
 
 @app.route('/api/host-backups/remote-archives', methods=['GET'])
@@ -22354,8 +22622,9 @@ def api_host_backups_remote_archives():
     errors: list = []
 
     if backend_filter in ('', 'pbs'):
-        for repo in _list_pbs_destinations():
-            items, err = _list_pbs_snapshots_for_repo(repo)
+        pbs_dests = _list_pbs_destinations()
+        for repo in pbs_dests:
+            items, err = _list_pbs_snapshots_for_repo(repo, dests=pbs_dests)
             if err:
                 errors.append({'backend': 'pbs', 'repo_name': repo['name'], 'error': err})
             snapshots.extend(items)
@@ -22405,6 +22674,9 @@ def api_host_backups_remote_archive_delete():
         repo = next((r for r in _list_pbs_destinations() if r['name'] == repo_nm), None)
         if not repo:
             return jsonify({'error': f"PBS destination '{repo_nm}' not found"}), 404
+        repo = _pbs_dest_at(repo, payload)
+        if not repo:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
         pwd, fp = _pbs_secret_for(repo_nm)
         if not pwd:
             return jsonify({'error': f"no password available for PBS repo '{repo_nm}'"}), 400
@@ -22414,14 +22686,14 @@ def api_host_backups_remote_archive_delete():
         try:
             r = subprocess.run(
                 ['proxmox-backup-client', 'snapshot', 'forget',
-                 snapshot, '--repository', repo['repository']],
+                 snapshot, '--repository', repo['repository'], *_pbs_ns_args(repo)],
                 capture_output=True, text=True, timeout=30, env=env,
             )
         except (subprocess.TimeoutExpired, OSError) as e:
             return jsonify({'error': str(e)}), 500
         if r.returncode != 0:
-            msg = (r.stderr.strip() or r.stdout.strip() or
-                   f'proxmox-backup-client exited {r.returncode}')
+            msg = _pbs_client_error(r.stderr.strip() or r.stdout.strip() or
+                                    f'proxmox-backup-client exited {r.returncode}', repo)
             # Surface PBS's own "protected" error as a 409 so the UI
             # can show a clearer message than the generic 500.
             status = 409 if 'protected' in msg.lower() else 500
@@ -22744,13 +23016,13 @@ def _run_pbs_export(task_id: str, repo: dict, snapshot: str, output_path: str):
         target_tree = os.path.join(staging, 'tree')
         os.makedirs(target_tree, exist_ok=True)
         cmd = ['proxmox-backup-client', 'restore',
-               '--repository', repo['repository']]
+               '--repository', repo['repository'], *_pbs_ns_args(repo)]
         if os.path.isfile(_PBS_KEYFILE_PATH):
             cmd.extend(['--keyfile', _PBS_KEYFILE_PATH])
         cmd.extend([snapshot, 'hostcfg.pxar', target_tree])
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, env=env)
         if r.returncode != 0:
-            err = (r.stderr.strip() or 'pbs restore failed')
+            err = _pbs_client_error(r.stderr.strip() or 'pbs restore failed', repo)
             # Fingerprint mismatch is the most common encrypted-restore
             # failure and the error message alone doesn't tell the
             # operator whether the installed keyfile is the wrong one
@@ -22825,6 +23097,9 @@ def api_host_backups_remote_archive_export():
         repo = next((r for r in _list_pbs_destinations() if r['name'] == repo_name), None)
         if not repo:
             return jsonify({'error': f'PBS repo not found: {repo_name}'}), 404
+        repo = _pbs_dest_at(repo, payload)
+        if not repo:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     else:
         repo = next((r for r in _list_borg_destinations() if r['name'] == repo_name), None)
         if not repo:
@@ -23004,7 +23279,7 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
         if fp:
             env['PBS_FINGERPRINT'] = fp
         cmd = ['proxmox-backup-client', 'restore',
-               '--repository', repo_dict['repository'],
+               '--repository', repo_dict['repository'], *_pbs_ns_args(repo_dict),
                snapshot, 'hostcfg.pxar', staging]
         if os.path.isfile(_PBS_KEYFILE_PATH):
             cmd.extend(['--keyfile', _PBS_KEYFILE_PATH])
@@ -23013,7 +23288,8 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
         except (subprocess.TimeoutExpired, OSError) as e:
             return False, str(e)
         if r.returncode != 0:
-            return False, (r.stderr.strip() or r.stdout.strip() or 'pbs restore failed')[:500]
+            return False, _pbs_client_error(
+                (r.stderr.strip() or r.stdout.strip() or 'pbs restore failed')[:500], repo_dict)
         return True, None
 
     if source == 'borg':
@@ -23236,6 +23512,9 @@ def api_host_backups_inspect_archive():
                 break
         if not repo_dict:
             return jsonify({'error': f'PBS repo "{repo_name}" not configured'}), 404
+        repo_dict = _pbs_dest_at(repo_dict, payload)
+        if not repo_dict:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     elif source == 'borg':
         repo_name = (payload.get('repo_name') or '').strip()
         snapshot = (payload.get('snapshot') or '').strip()
@@ -23341,6 +23620,9 @@ def api_host_backups_restore_prepare():
                 break
         if not repo_dict:
             return jsonify({'error': f'PBS repo "{repo_name}" not configured'}), 404
+        repo_dict = _pbs_dest_at(repo_dict, payload)
+        if not repo_dict:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     elif source == 'borg':
         repo_name = (payload.get('repo_name') or '').strip()
         snapshot = (payload.get('snapshot') or '').strip()

@@ -261,6 +261,9 @@
     },
     "privatebin": {
       "/srv/data": 4
+    },
+    "opengym": {
+      "/data": 8
     }
   }
 }

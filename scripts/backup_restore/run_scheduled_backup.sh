@@ -422,10 +422,47 @@ _sb_pbs_state_lookup() {
   return 1
 }
 
+# Secret of the destination the job names, used only when that
+# destination has the job's repository: two storages can share a
+# repository and differ only in namespace and token, but a name must
+# never send one storage's secret to another server.
+_sb_pbs_destination_secret() {
+  local want="$1" want_repo="$2" src name repo ns f
+  hb_pbs_destination_name_valid "$want" && [[ -n "$want_repo" ]] || return 1
+  while IFS='|' read -r src name repo ns; do
+    [[ "$name" == "$want" && "$repo" == "$want_repo" ]] || continue
+    if [[ "$src" == "proxmox" ]]; then
+      f="/etc/pve/priv/storage/${name}.pw"
+    else
+      f="${HB_STATE_DIR:-/usr/local/share/proxmenux}/pbs-pass-${name}.txt"
+    fi
+    [[ -r "$f" ]] || return 1
+    tr -d '\r\n' < "$f"
+    return 0
+  done < <(hb_pbs_destinations)
+  return 1
+}
+
+_sb_pbs_destination_found() {
+  local want="$1" want_repo="$2" src name repo ns
+  while IFS='|' read -r src name repo ns; do
+    [[ "$name" == "$want" && "$repo" == "$want_repo" ]] && return 0
+  done < <(hb_pbs_destinations)
+  return 1
+}
+
+# The job keeps the destination name, not its namespace: the namespace
+# is read from storage.cfg (or the manual destination) on every run.
+_sb_pbs_resolve_namespace() {
+  [[ -n "${SB_PBS_NAMESPACE+x}" ]] && return 0
+  SB_PBS_NAMESPACE=$(hb_pbs_namespace_for "${PBS_DESTINATION:-}" "${PBS_REPOSITORY:-}" 2>/dev/null || true)
+}
+
 _sb_run_pbs() {
   local stage_root="$1"
   local backup_id="$2"
   local epoch="$3"
+  _sb_pbs_resolve_namespace
   # Stage the WHOLE root (rootfs/ + metadata/ + manifest.json), not
   # just rootfs/. Mirrors backup_host.sh::_bk_pbs (the TUI flow) — and
   # parse_manifest.sh / run_restore.sh need metadata/ + manifest.json
@@ -435,6 +472,7 @@ _sb_run_pbs() {
     proxmox-backup-client backup
     "hostcfg.pxar:${stage_root}"
     --repository "$PBS_REPOSITORY"
+    ${SB_PBS_NAMESPACE:+--ns "$SB_PBS_NAMESPACE"}
     --backup-type host
     --backup-id "$backup_id"
     --backup-time "$epoch"
@@ -444,6 +482,29 @@ _sb_run_pbs() {
   # PBS_PASSWORD is intentionally empty there (the credential lives in
   # /etc/pve/priv/storage/<name>.pw). Resolve it now so the rest of
   # this function can run unchanged.
+  # The destination the job names is asked first.
+  if [[ -n "${PBS_DESTINATION:-}" ]] && ! hb_pbs_destination_name_valid "$PBS_DESTINATION"; then
+    echo "Ignoring invalid PBS destination name in the job; using its repository."
+    PBS_DESTINATION=""
+  fi
+  # A destination that cannot be found has no namespace to give. With
+  # storage.cfg unreadable (pmxcfs down) that is unknown, so nothing is
+  # written rather than sending the backup to the datastore root.
+  if [[ -n "${PBS_DESTINATION:-}" ]] && ! _sb_pbs_destination_found "$PBS_DESTINATION" "${PBS_REPOSITORY:-}"; then
+    local _sb_cfg="${HB_PVE_STORAGE_CFG:-/etc/pve/storage.cfg}"
+    if [[ -d "${_sb_cfg%/*}" && ! -r "$_sb_cfg" ]]; then
+      echo "PBS destination ${PBS_DESTINATION} not found and ${_sb_cfg} cannot be read; backup not sent."
+      return 1
+    fi
+    if [[ -n "${SB_PBS_NAMESPACE:-}" ]]; then
+      echo "PBS destination ${PBS_DESTINATION} not found for ${PBS_REPOSITORY:-}; writing to namespace ${SB_PBS_NAMESPACE}."
+    else
+      echo "PBS destination ${PBS_DESTINATION} not found for ${PBS_REPOSITORY:-}; writing to the datastore root."
+    fi
+  fi
+  if [[ -z "${PBS_PASSWORD:-}" && -n "${PBS_DESTINATION:-}" ]]; then
+    PBS_PASSWORD=$(_sb_pbs_destination_secret "$PBS_DESTINATION" "${PBS_REPOSITORY:-}" 2>/dev/null || true)
+  fi
   if [[ -z "${PBS_PASSWORD:-}" && -n "${PBS_REPOSITORY:-}" ]]; then
     PBS_PASSWORD=$(_sb_pbs_resolve_password "$PBS_REPOSITORY" 2>/dev/null || true)
     # ProxMenux-managed destinations aren't in /etc/pve/priv/storage.
@@ -498,6 +559,7 @@ _sb_run_pbs() {
   env PBS_PASSWORD="$PBS_PASSWORD" \
       PBS_FINGERPRINT="${PBS_FINGERPRINT:-}" \
     proxmox-backup-client prune "host/${backup_id}" --repository "$PBS_REPOSITORY" \
+      ${SB_PBS_NAMESPACE:+--ns "$SB_PBS_NAMESPACE"} \
       ${KEEP_LAST:+--keep-last "$KEEP_LAST"} \
       ${KEEP_HOURLY:+--keep-hourly "$KEEP_HOURLY"} \
       ${KEEP_DAILY:+--keep-daily "$KEEP_DAILY"} \
@@ -524,6 +586,7 @@ _sb_run_pbs() {
       proxmox-backup-client backup \
         "keyrecovery.conf:${recovery_enc}" \
         --repository "$PBS_REPOSITORY" \
+        ${SB_PBS_NAMESPACE:+--ns "$SB_PBS_NAMESPACE"} \
         --backup-type host \
         --backup-id "$keyrec_id" \
         --backup-time "$epoch" \
@@ -538,6 +601,7 @@ _sb_run_pbs() {
     env PBS_PASSWORD="$PBS_PASSWORD" \
         PBS_FINGERPRINT="${PBS_FINGERPRINT:-}" \
       proxmox-backup-client prune "host/${keyrec_id}" --repository "$PBS_REPOSITORY" \
+        ${SB_PBS_NAMESPACE:+--ns "$SB_PBS_NAMESPACE"} \
         ${KEEP_LAST:+--keep-last "$KEEP_LAST"} \
         ${KEEP_HOURLY:+--keep-hourly "$KEEP_HOURLY"} \
         ${KEEP_DAILY:+--keep-daily "$KEEP_DAILY"} \
@@ -722,7 +786,10 @@ main() {
   case "${BACKEND:-}" in
     local) _hb_dest="${LOCAL_DEST_DIR:-/var/lib/vz/dump}" ;;
     borg)  _hb_dest="${BORG_REPO:-}" ;;
-    pbs)   _hb_dest="${PBS_REPOSITORY:-}" ;;
+    pbs)
+      _sb_pbs_resolve_namespace
+      _hb_dest="$(hb_pbs_repo_label "${PBS_REPOSITORY:-}" "${SB_PBS_NAMESPACE:-}")"
+      ;;
   esac
   export HB_NOTIFY_BACKEND="${BACKEND:-}"
   export HB_NOTIFY_DESTINATION="$_hb_dest"
@@ -806,10 +873,10 @@ main() {
       ;;
     pbs)
       (( TTY )) && { echo; msg_info "$(translate "Sending backup to PBS...")"; stop_spinner; }
-      echo "Sending backup to PBS ${PBS_REPOSITORY:-} (id=${PBS_BACKUP_ID:-hostcfg-$(hostname)}) ..." >>"$log_file"
+      echo "Sending backup to PBS $(hb_pbs_repo_label "${PBS_REPOSITORY:-}" "${SB_PBS_NAMESPACE:-}") (id=${PBS_BACKUP_ID:-hostcfg-$(hostname)}) ..." >>"$log_file"
       _sb_run_pbs "$stage_root" "${PBS_BACKUP_ID:-hostcfg-$(hostname)}" "$(date +%s)" >>"$log_file" 2>&1
       rc=$?
-      archive_path="${PBS_REPOSITORY:-}::host/${PBS_BACKUP_ID:-hostcfg-$(hostname)}"
+      archive_path="$(hb_pbs_repo_label "${PBS_REPOSITORY:-}::host/${PBS_BACKUP_ID:-hostcfg-$(hostname)}" "${SB_PBS_NAMESPACE:-}")"
       ;;
     *)
       echo "Unknown backend: ${BACKEND:-}" >>"$log_file"

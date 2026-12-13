@@ -90,7 +90,7 @@ _bk_pbs() {
     echo -e ""
     local _pbs_enc_label
     if [[ -n "$HB_PBS_KEYFILE_OPT" ]]; then _pbs_enc_label=$(hb_translate "Enabled"); else _pbs_enc_label=$(hb_translate "Disabled"); fi
-    echo -e "${TAB}${BGN}$(translate "Repository:")${CL}  ${BL}${HB_PBS_REPOSITORY}${CL}"
+    echo -e "${TAB}${BGN}$(translate "Repository:")${CL}  ${BL}$(hb_pbs_repo_label "$HB_PBS_REPOSITORY" "${HB_PBS_NAMESPACE:-}")${CL}"
     echo -e "${TAB}${BGN}$(translate "Backup ID:")${CL}   ${BL}${backup_id}${CL}"
     echo -e "${TAB}${BGN}$(translate "Encryption:")${CL}  ${BL}${_pbs_enc_label}${CL}"
     echo -e "${TAB}${BGN}$(translate "Paths:")${CL}"
@@ -110,7 +110,8 @@ _bk_pbs() {
     # template the scheduled runner uses.
     export HB_NOTIFY_JOB_ID="manual-pbs-${backup_id}"
     export HB_NOTIFY_BACKEND="pbs"
-    export HB_NOTIFY_DESTINATION="$HB_PBS_REPOSITORY"
+    export HB_NOTIFY_DESTINATION
+    HB_NOTIFY_DESTINATION="$(hb_pbs_repo_label "$HB_PBS_REPOSITORY" "${HB_PBS_NAMESPACE:-}")"
     export HB_NOTIFY_PROFILE_MODE="$profile_mode"
     export HB_NOTIFY_LOG_FILE="$log_file"
     export HB_NOTIFY_DATA_SIZE="$staged_size"
@@ -137,6 +138,7 @@ _bk_pbs() {
         proxmox-backup-client backup
         "hostcfg.pxar:$staging_root"
         --repository "$HB_PBS_REPOSITORY"
+        ${HB_PBS_NAMESPACE:+--ns "$HB_PBS_NAMESPACE"}
         --backup-type host
         --backup-id  "$backup_id"
         --backup-time "$epoch"
@@ -175,7 +177,7 @@ _bk_pbs() {
         echo -e ""
         echo -e "${TAB}${BOLD}$(translate "Backup completed:")${CL}"
         echo -e "${TAB}${BGN}$(translate "Method:")${CL}      ${BL}Proxmox Backup Server (PBS)${CL}"
-        echo -e "${TAB}${BGN}$(translate "Repository:")${CL}  ${BL}${HB_PBS_REPOSITORY}${CL}"
+        echo -e "${TAB}${BGN}$(translate "Repository:")${CL}  ${BL}$(hb_pbs_repo_label "$HB_PBS_REPOSITORY" "${HB_PBS_NAMESPACE:-}")${CL}"
         echo -e "${TAB}${BGN}$(translate "Backup ID:")${CL}   ${BL}${backup_id}${CL}"
         echo -e "${TAB}${BGN}$(translate "Backup path:")${CL} ${BL}host/${backup_id}/${snap_time}${CL}"
         echo -e "${TAB}${BGN}$(translate "Data size:")${CL}   ${BL}${staged_size}${CL}"
@@ -1046,7 +1048,7 @@ _rs_extract_pbs() {
     local log_file
     log_file="/tmp/proxmenux-pbs-restore-$(date +%Y%m%d_%H%M%S).log"
     local -a snapshots=() archives=()
-    local snapshot archive
+    local snapshot archive snap_ns entry
 
     hb_require_cmd proxmox-backup-client proxmox-backup-client || return 1
     hb_select_pbs_repository || return 1
@@ -1072,29 +1074,33 @@ _rs_extract_pbs() {
     # convert the epoch returned by `snapshot list` to the UTC ISO
     # form (`YYYY-MM-DDTHH:MM:SSZ`) that `snapshot files` and
     # `restore` actually accept as the snapshot path.
+    # Each entry is "<namespace>|<snapshot>".
     #
     mapfile -t snapshots < <(
-        PBS_PASSWORD="$HB_PBS_SECRET" \
-        PBS_FINGERPRINT="${HB_PBS_FINGERPRINT:-}" \
-        proxmox-backup-client snapshot list \
-            --repository "$HB_PBS_REPOSITORY" \
-            --output-format json 2>/dev/null \
-        | jq -r '.[]
-            | select(."backup-type" == "host"
-                     and (
-                          ((."backup-id" | startswith("proxmenux-keyrecovery-"))
-                           or ((."backup-id" | startswith("hostcfg-")) and (."backup-id" | endswith("-keyrecovery"))))
-                          | not
-                         ))
-            | "\(."backup-type")|\(."backup-id")|\(."backup-time")"' 2>/dev/null \
-        | while IFS='|' read -r _type _id _epoch; do
-            local _iso
-            _iso=$(date -u -d "@${_epoch}" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null \
-                || date -u -r "${_epoch}" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null \
-                || echo "${_epoch}")
-            echo "${_type}/${_id}/${_iso}"
+        hb_pbs_search_namespaces "${HB_PBS_NAMESPACE:-}" | while IFS= read -r _ns; do
+            PBS_PASSWORD="$HB_PBS_SECRET" \
+            PBS_FINGERPRINT="${HB_PBS_FINGERPRINT:-}" \
+            proxmox-backup-client snapshot list \
+                --repository "$HB_PBS_REPOSITORY" \
+                ${_ns:+--ns "$_ns"} \
+                --output-format json 2>/dev/null \
+            | jq -r '.[]
+                | select(."backup-type" == "host"
+                         and (
+                              ((."backup-id" | startswith("proxmenux-keyrecovery-"))
+                               or ((."backup-id" | startswith("hostcfg-")) and (."backup-id" | endswith("-keyrecovery"))))
+                              | not
+                             ))
+                | "\(."backup-type")|\(."backup-id")|\(."backup-time")"' 2>/dev/null \
+            | while IFS='|' read -r _type _id _epoch; do
+                local _iso
+                _iso=$(date -u -d "@${_epoch}" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null \
+                    || date -u -r "${_epoch}" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null \
+                    || echo "${_epoch}")
+                echo "${_ns}|${_type}/${_id}/${_iso}"
+            done
         done \
-        | sort -r | awk '!seen[$0]++'
+        | sort -t'|' -k2,2r | awk '!seen[$0]++'
     )
 
     if [[ ${#snapshots[@]} -eq 0 ]]; then
@@ -1103,19 +1109,23 @@ _rs_extract_pbs() {
         # because the restore_menu loop redraws the source picker
         # immediately afterward.
         dialog --backtitle "ProxMenux" --title "$(translate "No backups")" \
-            --msgbox "$(translate "No host backups were found in this PBS repository:")"$'\n\n'"$HB_PBS_REPOSITORY" \
+            --msgbox "$(translate "No host backups were found in this PBS repository:")"$'\n\n'"$(hb_pbs_repo_label "$HB_PBS_REPOSITORY" "${HB_PBS_NAMESPACE:-}")" \
             10 78
         return 1
     fi
 
     local menu=() i=1
-    for snapshot in "${snapshots[@]}"; do menu+=("$i" "$snapshot"); ((i++)); done
+    for entry in "${snapshots[@]}"; do
+        menu+=("$i" "$(hb_pbs_repo_label "${entry#*|}" "${entry%%|*}")"); ((i++))
+    done
     local sel
     sel=$(dialog --backtitle "ProxMenux" \
         --title "$(translate "Select backup to restore")" \
         --menu "\n$(translate "Available host backups:")" \
         "$HB_UI_MENU_H" "$HB_UI_MENU_W" "$HB_UI_MENU_LIST" "${menu[@]}" 3>&1 1>&2 2>&3) || return 1
-    snapshot="${snapshots[$((sel-1))]}"
+    entry="${snapshots[$((sel-1))]}"
+    snap_ns="${entry%%|*}"
+    snapshot="${entry#*|}"
 
     # `snapshot files` filenames carry a `.didx` (chunk index) or
     # `.blob` suffix that doesn't match the bare `.pxar` name that
@@ -1125,6 +1135,7 @@ _rs_extract_pbs() {
         PBS_FINGERPRINT="${HB_PBS_FINGERPRINT:-}" \
         proxmox-backup-client snapshot files "$snapshot" \
             --repository "$HB_PBS_REPOSITORY" \
+            ${snap_ns:+--ns "$snap_ns"} \
             --output-format json 2>/dev/null \
         | jq -r '.[].filename' 2>/dev/null \
         | sed -e 's/\.didx$//' -e 's/\.blob$//' \
@@ -1153,7 +1164,7 @@ _rs_extract_pbs() {
     show_proxmenux_logo
     msg_title "$(translate "Restore from PBS  →  staging")"
     echo -e ""
-    echo -e "${TAB}${BGN}$(translate "Repository:")${CL}       ${BL}${HB_PBS_REPOSITORY}${CL}"
+    echo -e "${TAB}${BGN}$(translate "Repository:")${CL}       ${BL}$(hb_pbs_repo_label "$HB_PBS_REPOSITORY" "$snap_ns")${CL}"
     echo -e "${TAB}${BGN}$(translate "Backup:")${CL}         ${BL}${snapshot}${CL}"
     echo -e "${TAB}${BGN}$(translate "Archive:")${CL}          ${BL}${archive}${CL}"
     echo -e "${TAB}${BGN}$(translate "Staging directory:")${CL} ${BL}${staging_root}${CL}"
@@ -1182,6 +1193,7 @@ _rs_extract_pbs() {
         proxmox-backup-client restore \
             "$snapshot" "$archive" "$staging_root" \
             --repository "$HB_PBS_REPOSITORY" \
+            ${snap_ns:+--ns "$snap_ns"} \
             --allow-existing-dirs true \
             $key_opt \
         2>&1 | tee -a "$log_file"

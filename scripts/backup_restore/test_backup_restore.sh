@@ -324,6 +324,7 @@ PVE_STORAGE=pbs-main
 PROFILE_MODE=default
 ENABLED=1
 PBS_REPOSITORY=root@pam@pbs.example:datastore
+PBS_DESTINATION=pbs-main
 PBS_PASSWORD=''
 PBS_BACKUP_ID=hostcfg-test
 EOJ
@@ -358,6 +359,11 @@ EOJ
     pass "PVE-attached job is not converted into a duplicate timer"
   else
     fail "PVE-attached job unexpectedly created a timer"
+  fi
+  if assert_file_contains "$jobs_dir/attached.env" "^PBS_DESTINATION=pbs-main"; then
+    pass "Restored PBS job keeps the destination its namespace is read from"
+  else
+    fail "Restored PBS job lost its PBS destination"
   fi
   if [[ ! -e "$systemd_dir/proxmenux-backup-unsafe.timer" && ! -e "$marker" ]]; then
     pass "Rejected job cannot create a unit or execute shell content"

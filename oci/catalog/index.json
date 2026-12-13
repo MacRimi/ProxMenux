@@ -13110,6 +13110,38 @@
       "added": "2026-10-26"
     },
     {
+      "id": "opengym",
+      "provider": "official",
+      "template_family": "curated-profile",
+      "title": "openGym",
+      "repository": "https://github.com/DuarteSantos8/openGym",
+      "description": "Gym and body-weight tracker with routines, guided workouts, a muscle map and imports from Strong, Hevy and FitNotes.",
+      "website": "https://opengym.ch",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/opengym.webp",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "ghcr.io/duartesantos8/opengym-web:latest",
+      "category": "productivity",
+      "category_label": "Productivity & Workflows",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/opengym.json",
+      "template": "apps/opengym.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false,
+      "template_id": "image-opengym"
+    },
+    {
       "id": "openhab",
       "source_app_id": "openhab",
       "provider": "official",

@@ -87,6 +87,7 @@ interface RemoteSnapshot {
   backend: "pbs" | "borg"
   repo_name: string
   repo_repository: string
+  repo_namespace?: string
   snapshot: string             // canonical id used to extract / restore
   backup_type: string
   backup_id: string
@@ -1780,6 +1781,7 @@ function InspectModal({
     } else if (remoteArc) {
       body.repo_name = remoteArc.repo_name
       body.snapshot = remoteArc.snapshot
+      body.repo_namespace = remoteArc.repo_namespace ?? ""
     } else {
       setRestoreError(t("backup.errors.snapshotInfoMissing"))
       setRestorePreparing(false)
@@ -1881,6 +1883,7 @@ function InspectModal({
           body: JSON.stringify({
             backend: remoteArc.backend,
             repo_name: remoteArc.repo_name,
+            repo_namespace: remoteArc.repo_namespace ?? "",
             snapshot: remoteArc.snapshot,
           }),
         },
@@ -1954,6 +1957,7 @@ function InspectModal({
             body: JSON.stringify({
               backend: remoteArc.backend,
               repo_name: remoteArc.repo_name,
+              repo_namespace: remoteArc.repo_namespace ?? "",
               snapshot: remoteArc.snapshot,
             }),
           },
@@ -2084,7 +2088,7 @@ function InspectModal({
                   <>
                     <div><span className="text-muted-foreground">{t("backup.archives.backupTimeLabel")}</span> {formatMtime(remoteArc.backup_time)}</div>
                     {remoteArc.size_bytes > 0 && <div><span className="text-muted-foreground">{t("backup.fields.sizeLabel")}</span> {formatBytes(remoteArc.size_bytes)}</div>}
-                    <div><span className="text-muted-foreground">{t("backup.fields.repositoryLabel")}</span> <code className="font-mono break-all">{remoteArc.repo_repository}</code></div>
+                    <div><span className="text-muted-foreground">{t("backup.fields.repositoryLabel")}</span> <code className="font-mono break-all">{pbsRepositoryLabel(remoteArc.repo_repository, remoteArc.repo_namespace)}</code></div>
                     <div><span className="text-muted-foreground">{t("backup.fields.repoNameLabel")}</span> <code className="font-mono">{remoteArc.repo_name}</code></div>
                     <div>
                       <span className="text-muted-foreground">{remoteArc.backend === "pbs" ? t("backup.fields.backupGroupLabel") : t("backup.fields.archiveNameLabel")}</span>{" "}
@@ -2359,6 +2363,7 @@ function InspectModal({
       onClose={() => setViewingContents(false)}
       source={(archive?.source as "pbs" | "borg" | "local" | null) ?? null}
       repo_name={remoteArc?.repo_name}
+      repo_namespace={remoteArc?.repo_namespace}
       snapshot={remoteArc?.snapshot}
       path={localArc?.path}
       display_id={archive?.display_id}
@@ -2786,9 +2791,34 @@ interface PveVzdumpJob {
 // destination confirm flow so the operator sees the cascade impact
 // before agreeing.
 
+// Repository as shown to the user, with the namespace when there is one.
+function pbsRepositoryLabel(repository: string, namespace?: string | null): string {
+  return namespace ? `${repository} (ns: ${namespace})` : repository
+}
+
+// A destination is its name and repository: a manual destination can
+// share a name with a storage on another server.
+function pbsDestKey(r: PbsRepo): string {
+  return `${r.name}|${r.repository}`
+}
+
+// The destination picked by name and repository. Jobs saved without a
+// name, or whose destination is gone, match by repository, but only when
+// every destination with that repository uses the same namespace;
+// otherwise the user picks one.
+function findPbsDestination(list: PbsRepo[] | undefined, name: string, repository: string): PbsRepo | undefined {
+  if (!list?.length) return undefined
+  const named = name ? list.find((r) => r.name === name && r.repository === repository) : undefined
+  if (named) return named
+  const sameRepo = list.filter((r) => r.repository === repository)
+  return new Set(sameRepo.map((r) => r.namespace || "")).size === 1 ? sameRepo[0] : undefined
+}
+
 interface PbsRepo {
   name: string
   repository: string
+  // Empty for the datastore root. Older backends omit it.
+  namespace?: string
   fingerprint: string | null
   source: "proxmox" | "manual"
   jobs_using?: string[]
@@ -2850,6 +2880,8 @@ interface JobDetail {
   on_calendar_raw: string | null
   retention: Record<string, string | undefined>
   pbs_repository: string | null
+  pbs_destination?: string | null
+  pbs_namespace?: string | null
   pbs_backup_id: string | null
   pbs_fingerprint: string | null
   has_pbs_password: boolean
@@ -2910,6 +2942,9 @@ function CreateJobDialog({
 
   // Backend-specific fields
   const [pbsRepository, setPbsRepository] = useState<string>("")
+  // Two destinations can share a repository and differ in namespace,
+  // so the destination is picked by name.
+  const [pbsDestName, setPbsDestName] = useState<string>("")
   const [pbsBackupId, setPbsBackupId] = useState<string>("")
   // Client-side PBS encryption mode. Three modes match the shell wizard:
   //   - "none"     — plain backup, no --keyfile
@@ -3043,6 +3078,7 @@ function CreateJobDialog({
     if (r.keep_monthly !== undefined) setKeepMonthly(String(r.keep_monthly))
     if (r.keep_yearly !== undefined) setKeepYearly(String(r.keep_yearly))
     if (jobDetail.pbs_repository) setPbsRepository(jobDetail.pbs_repository)
+    setPbsDestName(jobDetail.pbs_destination ?? "")
     if (jobDetail.pbs_backup_id) setPbsBackupId(jobDetail.pbs_backup_id)
     // Prefer the new pbs_encrypt_mode string when the backend sends it;
     // fall back to the legacy bool for older `.env` layouts that only
@@ -3111,13 +3147,14 @@ function CreateJobDialog({
   // string and auto-select it on the next destResp refresh — saves the
   // operator from picking what they just configured from the dropdown.
   const [addingDestType, setAddingDestType] = useState<"pbs" | "borg" | "local" | null>(null)
-  const [pendingAutoSelectDest, setPendingAutoSelectDest] = useState<{ kind: "pbs" | "borg"; repository: string } | null>(null)
+  const [pendingAutoSelectDest, setPendingAutoSelectDest] = useState<{ kind: "pbs" | "borg"; repository: string; name?: string } | null>(null)
 
   // When the destinations load, auto-pick the first PBS repo + fill in
   // the fingerprint reference so the operator doesn't have to navigate
   // away just to copy it. Same convenience for the backup-id.
+  const pickedPbs = findPbsDestination(destResp?.pbs, pbsDestName, pbsRepository)
   const selectedPbs: PbsRepo | undefined =
-    destResp?.pbs?.find((r) => r.repository === pbsRepository) ?? destResp?.pbs?.[0]
+    pickedPbs ?? destResp?.pbs?.find((r) => r.repository === pbsRepository) ?? destResp?.pbs?.[0]
 
   // Reset state on open / backend change
   useEffect(() => {
@@ -3142,6 +3179,7 @@ function CreateJobDialog({
       setKeepMonthly("3")
       setKeepYearly("0")
       setPbsRepository("")
+      setPbsDestName("")
       setPbsBackupId("")
       setPbsEncryptMode("none")
       setPbsImportFile(null)
@@ -3175,6 +3213,7 @@ function CreateJobDialog({
   useEffect(() => {
     if (backend === "pbs" && !pbsRepository && destResp?.pbs?.length) {
       setPbsRepository(destResp.pbs[0].repository)
+      setPbsDestName(destResp.pbs[0].name)
     }
     if (backend === "borg" && !borgRepoSelected && destResp?.borg?.length) {
       setBorgRepoSelected(destResp.borg[0].repository)
@@ -3184,9 +3223,11 @@ function CreateJobDialog({
   useEffect(() => {
     if (!pendingAutoSelectDest || !destResp) return
     if (pendingAutoSelectDest.kind === "pbs") {
-      const hit = destResp.pbs?.find((r) => r.repository === pendingAutoSelectDest.repository)
+      const hit = destResp.pbs?.find((r) => r.repository === pendingAutoSelectDest.repository
+        && (!pendingAutoSelectDest.name || r.name === pendingAutoSelectDest.name))
       if (hit) {
         setPbsRepository(hit.repository)
+        setPbsDestName(hit.name)
         setPendingAutoSelectDest(null)
       }
     } else {
@@ -3366,6 +3407,7 @@ function CreateJobDialog({
       }
       if (backend === "pbs") {
         body.pbs_repository = pbsRepository
+        if (pickedPbs && pickedPbs.repository === pbsRepository) body.pbs_destination = pickedPbs.name
         body.pbs_password = ""
         if (pbsBackupId) body.pbs_backup_id = pbsBackupId
         if (selectedPbs?.fingerprint) body.pbs_fingerprint = selectedPbs.fingerprint
@@ -3862,7 +3904,15 @@ function CreateJobDialog({
                     <Label>{t("backup.fields.pbsRepository")}</Label>
                     {destResp?.pbs?.length ? (
                       <div className="mt-1 flex items-center gap-2">
-                        <Select value={pbsRepository} onValueChange={setPbsRepository}>
+                        <Select
+                          value={pickedPbs ? pbsDestKey(pickedPbs) : ""}
+                          onValueChange={(key) => {
+                            const hit = destResp.pbs.find((r) => pbsDestKey(r) === key)
+                            if (!hit) return
+                            setPbsDestName(hit.name)
+                            setPbsRepository(hit.repository)
+                          }}
+                        >
                           <SelectTrigger className="flex-1 min-w-0">
                             {/* Manual render: SelectValue's default mode
                                 duplicates the item children and cuts
@@ -3870,23 +3920,23 @@ function CreateJobDialog({
                                 "name — repository" ourselves with a
                                 proper trailing ellipsis. */}
                             {(() => {
-                              const sel = destResp.pbs.find((r) => r.repository === pbsRepository)
+                              const sel = pickedPbs
                               if (!sel) {
                                 return <span className="truncate text-muted-foreground">{t("backup.placeholders.pickPbsRepository")}</span>
                               }
                               return (
                                 <span className="truncate font-mono text-left">
                                   {sel.name}
-                                  <span className="text-muted-foreground"> — {sel.repository}</span>
+                                  <span className="text-muted-foreground"> — {pbsRepositoryLabel(sel.repository, sel.namespace)}</span>
                                 </span>
                               )
                             })()}
                           </SelectTrigger>
                           <SelectContent>
                             {destResp.pbs.map((r) => (
-                              <SelectItem key={`${r.name}-${r.repository}`} value={r.repository}>
+                              <SelectItem key={pbsDestKey(r)} value={pbsDestKey(r)}>
                                 <span className="font-mono">{r.name}</span>
-                                <span className="text-muted-foreground ml-2">— {r.repository}</span>
+                                <span className="text-muted-foreground ml-2">— {pbsRepositoryLabel(r.repository, r.namespace)}</span>
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -4448,9 +4498,9 @@ function CreateJobDialog({
       <AddDestinationDialog
         type={addingDestType}
         onClose={() => setAddingDestType(null)}
-        onSaved={(repo) => {
+        onSaved={(repo, name) => {
           if (repo && (addingDestType === "pbs" || addingDestType === "borg")) {
-            setPendingAutoSelectDest({ kind: addingDestType, repository: repo })
+            setPendingAutoSelectDest({ kind: addingDestType, repository: repo, name })
           }
           setAddingDestType(null)
           mutateDest()
@@ -4490,6 +4540,9 @@ function ManualBackupDialog({
   const [customPaths, setCustomPaths] = useState<Set<string>>(new Set())
 
   const [pbsRepository, setPbsRepository] = useState<string>("")
+  // Two destinations can share a repository and differ in namespace,
+  // so the destination is picked by name.
+  const [pbsDestName, setPbsDestName] = useState<string>("")
   const [pbsBackupId, setPbsBackupId] = useState<string>("")
   // Encryption mode. See CreateJobDialog above for the full comment
   // block — the three modes and the import flow are identical here.
@@ -4555,13 +4608,15 @@ function ManualBackupDialog({
   )
   // Same inline AddDestinationDialog flow as the scheduled CreateJobDialog.
   const [addingDestType, setAddingDestType] = useState<"pbs" | "borg" | "local" | null>(null)
-  const [pendingAutoSelectDest, setPendingAutoSelectDest] = useState<{ kind: "pbs" | "borg"; repository: string } | null>(null)
+  const [pendingAutoSelectDest, setPendingAutoSelectDest] = useState<{ kind: "pbs" | "borg"; repository: string; name?: string } | null>(null)
   useEffect(() => {
     if (!pendingAutoSelectDest || !destResp) return
     if (pendingAutoSelectDest.kind === "pbs") {
-      const hit = destResp.pbs?.find((r) => r.repository === pendingAutoSelectDest.repository)
+      const hit = destResp.pbs?.find((r) => r.repository === pendingAutoSelectDest.repository
+        && (!pendingAutoSelectDest.name || r.name === pendingAutoSelectDest.name))
       if (hit) {
         setPbsRepository(hit.repository)
+        setPbsDestName(hit.name)
         setPendingAutoSelectDest(null)
       }
     } else {
@@ -4573,7 +4628,8 @@ function ManualBackupDialog({
     }
   }, [destResp, pendingAutoSelectDest])
 
-  const selectedPbs = destResp?.pbs?.find((r) => r.repository === pbsRepository) ?? destResp?.pbs?.[0]
+  const pickedPbs = findPbsDestination(destResp?.pbs, pbsDestName, pbsRepository)
+  const selectedPbs = pickedPbs ?? destResp?.pbs?.find((r) => r.repository === pbsRepository) ?? destResp?.pbs?.[0]
 
   useEffect(() => {
     if (!open) {
@@ -4582,6 +4638,7 @@ function ManualBackupDialog({
       setProfileMode("default")
       setCustomPaths(new Set())
       setPbsRepository("")
+      setPbsDestName("")
       setPbsBackupId("")
       setPbsEncryptMode("none")
       setPbsImportFile(null)
@@ -4603,6 +4660,7 @@ function ManualBackupDialog({
   useEffect(() => {
     if (backend === "pbs" && !pbsRepository && destResp?.pbs?.length) {
       setPbsRepository(destResp.pbs[0].repository)
+      setPbsDestName(destResp.pbs[0].name)
     }
     if (backend === "borg" && !borgRepoSelected && destResp?.borg?.length) {
       setBorgRepoSelected(destResp.borg[0].repository)
@@ -4719,6 +4777,7 @@ function ManualBackupDialog({
       }
       if (backend === "pbs") {
         body.pbs_repository = pbsRepository
+        if (pickedPbs && pickedPbs.repository === pbsRepository) body.pbs_destination = pickedPbs.name
         body.pbs_password = ""
         if (pbsBackupId) body.pbs_backup_id = pbsBackupId
         if (selectedPbs?.fingerprint) body.pbs_fingerprint = selectedPbs.fingerprint
@@ -4855,7 +4914,15 @@ function ManualBackupDialog({
                     <Label>{t("backup.fields.pbsRepository")}</Label>
                     {destResp?.pbs?.length ? (
                       <div className="mt-1 flex items-center gap-2">
-                        <Select value={pbsRepository} onValueChange={setPbsRepository}>
+                        <Select
+                          value={pickedPbs ? pbsDestKey(pickedPbs) : ""}
+                          onValueChange={(key) => {
+                            const hit = destResp.pbs.find((r) => pbsDestKey(r) === key)
+                            if (!hit) return
+                            setPbsDestName(hit.name)
+                            setPbsRepository(hit.repository)
+                          }}
+                        >
                           <SelectTrigger className="flex-1 min-w-0">
                             {/* Manual render: SelectValue's default mode
                                 duplicates the item children and cuts
@@ -4863,23 +4930,23 @@ function ManualBackupDialog({
                                 "name — repository" ourselves with a
                                 proper trailing ellipsis. */}
                             {(() => {
-                              const sel = destResp.pbs.find((r) => r.repository === pbsRepository)
+                              const sel = pickedPbs
                               if (!sel) {
                                 return <span className="truncate text-muted-foreground">{t("backup.placeholders.pickPbsRepository")}</span>
                               }
                               return (
                                 <span className="truncate font-mono text-left">
                                   {sel.name}
-                                  <span className="text-muted-foreground"> — {sel.repository}</span>
+                                  <span className="text-muted-foreground"> — {pbsRepositoryLabel(sel.repository, sel.namespace)}</span>
                                 </span>
                               )
                             })()}
                           </SelectTrigger>
                           <SelectContent>
                             {destResp.pbs.map((r) => (
-                              <SelectItem key={`${r.name}-${r.repository}`} value={r.repository}>
+                              <SelectItem key={pbsDestKey(r)} value={pbsDestKey(r)}>
                                 <span className="font-mono">{r.name}</span>
-                                <span className="text-muted-foreground ml-2">— {r.repository}</span>
+                                <span className="text-muted-foreground ml-2">— {pbsRepositoryLabel(r.repository, r.namespace)}</span>
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -5333,9 +5400,9 @@ function ManualBackupDialog({
       <AddDestinationDialog
         type={addingDestType}
         onClose={() => setAddingDestType(null)}
-        onSaved={(repo) => {
+        onSaved={(repo, name) => {
           if (repo && (addingDestType === "pbs" || addingDestType === "borg")) {
-            setPendingAutoSelectDest({ kind: addingDestType, repository: repo })
+            setPendingAutoSelectDest({ kind: addingDestType, repository: repo, name })
           }
           setAddingDestType(null)
           mutateDest()
@@ -5364,7 +5431,7 @@ function ManualBackupDialog({
 type UnifiedDest =
   | { id: string; kind: "local"; path: string; source: "default" | "custom"; removable: boolean; jobsUsing: string[] }
   | {
-      id: string; kind: "pbs"; name: string; repository: string;
+      id: string; kind: "pbs"; name: string; repository: string; namespace?: string;
       source: "proxmox" | "manual"; fingerprint?: string; removable: boolean
       jobsUsing: string[]
     }
@@ -5435,7 +5502,7 @@ function DestinationsSection({
     has_keyfile: boolean; has_recovery: boolean; has_keyfile_passphrase?: boolean; escrow_mode?: "none" | "local" | "full"; keyfile_fingerprint?: string
   }>(hasPbs ? "/api/host-backups/pbs-recovery/status" : null, fetcher)
   const { data: pbsRecoveryAvailable } = useSWR<{
-    snapshots: Array<{ repo_name: string; repo_repository: string; backup_id: string; source_host: string; backup_time: number; snapshot: string }>
+    snapshots: Array<{ repo_name: string; repo_repository: string; repo_namespace?: string; backup_id: string; source_host: string; backup_time: number; snapshot: string }>
     errors: Array<{ repo_name: string; error: string }>
   }>(
     hasPbs && pbsRecoveryStatus && !pbsRecoveryStatus.has_keyfile
@@ -5479,6 +5546,7 @@ function DestinationsSection({
         kind: "pbs",
         name: r.name,
         repository: r.repository,
+        namespace: r.namespace || undefined,
         source: r.source as "proxmox" | "manual",
         fingerprint: r.fingerprint || undefined,
         removable: r.source === "manual",
@@ -5700,6 +5768,7 @@ function DestinationsSection({
                         server,
                         datastore,
                         fingerprint: it.fingerprint,
+                        namespace: it.namespace,
                         has_password: true,
                       })
                     }
@@ -5761,7 +5830,7 @@ function DestinationsSection({
         const backups = backupsCountFor(it)
         const headline =
           it.kind === "local" ? it.path
-          : it.kind === "pbs" ? `${it.name} — ${it.repository}`
+          : it.kind === "pbs" ? `${it.name} — ${pbsRepositoryLabel(it.repository, it.namespace)}`
           : `${it.name} — ${it.repository}`
         return (
           <Dialog open={true} onOpenChange={(v) => { if (!v) setConfirmingDest(null) }}>
@@ -5858,7 +5927,7 @@ function DestinationRow({
     : item.kind === "borg" ? item.name
     : item.path
   const subline =
-    item.kind === "pbs" ? item.repository
+    item.kind === "pbs" ? pbsRepositoryLabel(item.repository, item.namespace)
     : item.kind === "borg" ? item.repository
     : null
   const isUsb = !!capacity?.is_usb || (item.kind === "borg" && !item.isSsh && /\/(?:mnt|media)\//.test(item.repository))
@@ -6150,6 +6219,7 @@ interface EditingDest {
   datastore?: string
   username?: string
   fingerprint?: string
+  namespace?: string
   has_password?: boolean
   // Borg fields
   repository?: string
@@ -6171,7 +6241,7 @@ function AddDestinationDialog({
   // can auto-select it in a dropdown (the wizard does this when an
   // operator adds a PBS / Borg repo inline). Undefined for `local`
   // and for the legacy callers that don't care.
-  onSaved: (repository?: string) => void
+  onSaved: (repository?: string, name?: string) => void
 }) {
   const t = useT()
   const [name, setName] = useState("")
@@ -6181,6 +6251,7 @@ function AddDestinationDialog({
   const [username, setUsername] = useState("root@pam")
   const [password, setPassword] = useState("")
   const [fingerprint, setFingerprint] = useState("")
+  const [pbsNamespace, setPbsNamespace] = useState("")
   // Borg fields (local mode)
   const [borgRepo, setBorgRepo] = useState("")
   // Borg SSH mode
@@ -6247,6 +6318,7 @@ function AddDestinationDialog({
       setDatastore(editing.datastore || "")
       setUsername(editing.username || "root@pam")
       setFingerprint(editing.fingerprint || "")
+      setPbsNamespace(editing.namespace || "")
       setBorgRepo(""); setBorgMode("local"); setBorgSshUser("borg")
       setBorgSshHost(""); setBorgSshPort("22"); setBorgSshRemotePath("")
       setBorgSshKeyPath("/root/.ssh/proxmenux_borg")
@@ -6285,6 +6357,7 @@ function AddDestinationDialog({
       const mode = editing.encrypt_mode || "repokey"
       setBorgEncryptionEnabled(mode !== "none")
       setServer(""); setDatastore(""); setUsername("root@pam"); setFingerprint("")
+      setPbsNamespace("")
       setLocalPath("")
       return
     }
@@ -6294,6 +6367,7 @@ function AddDestinationDialog({
     setDatastore("")
     setUsername("root@pam")
     setFingerprint("")
+    setPbsNamespace("")
     setBorgRepo("")
     setBorgMode("local")
     setBorgSshUser("borg")
@@ -6357,8 +6431,9 @@ function AddDestinationDialog({
     setError(null)
     try {
       let savedRepo: string | undefined
+      let savedName: string | undefined
       if (type === "pbs") {
-        const resp = await fetchApi<{ repository?: string }>("/api/host-backups/destinations/pbs", {
+        const resp = await fetchApi<{ repository?: string; name?: string }>("/api/host-backups/destinations/pbs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -6368,9 +6443,11 @@ function AddDestinationDialog({
             username: username.trim() || "root@pam",
             password,
             fingerprint: fingerprint.trim() || undefined,
+            namespace: pbsNamespace.trim(),
           }),
         })
         savedRepo = resp?.repository
+        savedName = resp?.name
       } else if (type === "borg") {
         const body: Record<string, unknown> = {
           name,
@@ -6407,7 +6484,7 @@ function AddDestinationDialog({
           body: JSON.stringify({ path: localPath.trim() }),
         })
       }
-      onSaved(savedRepo)
+      onSaved(savedRepo, savedName)
     } catch (e) {
       setError(hostBackupErrorText(e, t))
     } finally {
@@ -6449,6 +6526,11 @@ function AddDestinationDialog({
               <div>
                 <Label htmlFor="pbsDatastore">{t("backup.fields.datastore")}</Label>
                 <Input id="pbsDatastore" value={datastore} onChange={(e) => setDatastore(e.target.value)} className="font-mono mt-1" placeholder="pbs" />
+              </div>
+              <div>
+                <Label htmlFor="pbsNamespace">{t("backup.fields.namespaceOptional")}</Label>
+                <Input id="pbsNamespace" value={pbsNamespace} onChange={(e) => setPbsNamespace(e.target.value)} className="font-mono mt-1" placeholder="hosts/pve1" />
+                <p className="text-xs text-muted-foreground mt-1">{t("backup.destinations.namespaceHelp")}</p>
               </div>
               <div>
                 <Label htmlFor="pbsUser">{t("backup.fields.username")}</Label>
@@ -7744,7 +7826,7 @@ function JobDetailModal({
                       {detail.method === "pbs" && (
                         <>
                           {detail.pbs_repository && (
-                            <Field icon={<Server className={`h-3 w-3 ${destAccent} opacity-80`} />} label={t("backup.fields.repository")} value={detail.pbs_repository} mono />
+                            <Field icon={<Server className={`h-3 w-3 ${destAccent} opacity-80`} />} label={t("backup.fields.repository")} value={pbsRepositoryLabel(detail.pbs_repository, detail.pbs_namespace)} mono />
                           )}
                           {detail.pbs_backup_id && (
                             <Field icon={<Archive className={`h-3 w-3 ${destAccent} opacity-80`} />} label={t("backup.fields.backupId")} value={detail.pbs_backup_id} mono />
@@ -8072,7 +8154,7 @@ function ManualJobWatchModal({
                   {detail.method === "pbs" && (
                     <>
                       {detail.pbs_repository && (
-                        <Field icon={<Server className={`h-3 w-3 ${destAccent} opacity-80`} />} label={t("backup.fields.repository")} value={detail.pbs_repository} mono />
+                        <Field icon={<Server className={`h-3 w-3 ${destAccent} opacity-80`} />} label={t("backup.fields.repository")} value={pbsRepositoryLabel(detail.pbs_repository, detail.pbs_namespace)} mono />
                       )}
                       {detail.pbs_backup_id && (
                         <Field icon={<Archive className={`h-3 w-3 ${destAccent} opacity-80`} />} label={t("backup.fields.backupId")} value={detail.pbs_backup_id} mono />
@@ -8121,7 +8203,7 @@ function PbsKeyfileRecoveryDialog({
   onRecovered,
 }: {
   open: boolean
-  snapshots: Array<{ repo_name: string; repo_repository: string; backup_id: string; source_host: string; backup_time: number; snapshot: string }>
+  snapshots: Array<{ repo_name: string; repo_repository: string; repo_namespace?: string; backup_id: string; source_host: string; backup_time: number; snapshot: string }>
   onClose: () => void
   onRecovered: () => void
 }) {
@@ -8156,6 +8238,7 @@ function PbsKeyfileRecoveryDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           repo_name: selected.repo_name,
+          repo_namespace: selected.repo_namespace ?? "",
           snapshot: selected.snapshot,
           passphrase,
         }),
@@ -8308,6 +8391,7 @@ function ArchiveContentsModal({
   onClose,
   source,
   repo_name,
+  repo_namespace,
   snapshot,
   path,
   display_id,
@@ -8316,6 +8400,7 @@ function ArchiveContentsModal({
   onClose: () => void
   source: "pbs" | "borg" | "local" | null
   repo_name?: string
+  repo_namespace?: string
   snapshot?: string
   path?: string
   display_id?: string
@@ -8339,6 +8424,7 @@ function ArchiveContentsModal({
     } else {
       if (!repo_name || !snapshot) { setError(t("backup.errors.repoNameAndSnapshotRequired")); return }
       body.repo_name = repo_name
+      body.repo_namespace = repo_namespace ?? ""
       body.snapshot = snapshot
     }
     setLoading(true)
@@ -8351,7 +8437,7 @@ function ArchiveContentsModal({
       .then((r: any) => setData(r))
       .catch((e) => setError(hostBackupErrorText(e, t)))
       .finally(() => setLoading(false))
-  }, [open, source, repo_name, snapshot, path])
+  }, [open, source, repo_name, repo_namespace, snapshot, path])
 
   const manifest = data?.manifest
   const plan = data?.plan
