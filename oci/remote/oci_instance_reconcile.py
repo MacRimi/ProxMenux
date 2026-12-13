@@ -224,29 +224,6 @@ def is_unprivileged(settings):
     return settings.get('unprivileged', '0') == '1'
 
 
-def keep_recovered_disks(record, config):
-    """Keep the live disks of a restored member before its new observation
-    becomes the baseline. Recovery cannot add or replace a managed mount."""
-    vmid, deployment = record['vmid'], record['deployment']
-    current = transaction.mounts(config)
-    managed = [m for m in deployment.get('mounts', []) if m['type'] == 'managed-volume']
-    targets = [target for target, row in current.items() if not row['volume'].startswith('/')]
-    if sorted(m['container_path'] for m in managed) != sorted(targets):
-        raise ValueError(translate('The mounts of the new container do not match the proposal'))
-    settings = parse_config(config)
-    unprivileged = is_unprivileged(settings)
-    if 'rootfs' in deployment:
-        rootfs = settings.get('rootfs', '')
-        _managed_storage('rootfs', rootfs.split(',', 1)[0], vmid)
-        _storage_change('rootfs', rootfs, deployment, vmid, unprivileged)
-    for mount in managed:
-        disk = current[mount['container_path']]
-        _storage_change(disk['key'], disk['value'], deployment, vmid, unprivileged)
-        if mount.get('existing_volume'):
-            # Native stack records store the complete volume ID.
-            mount['source'] = disk['volume']
-
-
 def adopt_settings(record, config, deployment, owned=()):
     """Take into `deployment` the settings changed in Proxmox since the last
     operation that every OCI container keeps: resources, network, hostname,

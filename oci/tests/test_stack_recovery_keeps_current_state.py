@@ -131,11 +131,25 @@ class RestoredMember(unittest.TestCase):
         adapter, _ = self.adapter()
         adapter.keep_current = True
         adapter.state.return_value.update(phase="recovering", replacement_intent=True)
-        with (patch.object(adapter, "start") as start, patch.object(adapter, "stop"),
+        with (patch.object(adapter, "start") as start, patch.object(adapter, "stop") as stop,
               patch.object(adapter, "healthcheck") as check):
             adapter.restore_running_state({"310": False, "311": True}, [311, 310])
         start.assert_called_once_with(311)
         check.assert_called_once_with(311)
+        stop.assert_not_called()
+
+    def test_keep_current_does_not_force_a_completed_job_to_run_again(self):
+        adapter, _ = self.adapter()
+        adapter.keep_current = True
+        adapter.services[311]["healthcheck"] = {"type": "completed"}
+        adapter.state.return_value.update(phase="recovering", replacement_intent=True)
+        with (patch.object(adapter, "start") as start, patch.object(adapter, "stop") as stop,
+              patch.object(adapter, "_ensure_job") as job, patch.object(adapter, "healthcheck") as check):
+            adapter.restore_running_state({"310": True, "311": False}, [311, 310])
+        start.assert_called_once_with(310)
+        check.assert_called_once_with(310)
+        stop.assert_not_called()
+        job.assert_not_called()
 
     def test_an_ordinary_retry_still_finishes_the_restored_volume_preparation(self):
         adapter, native = self.adapter()
@@ -145,6 +159,12 @@ class RestoredMember(unittest.TestCase):
 
 class InterruptedStackRecovery(unittest.TestCase):
     def test_immich_retry_keeps_the_running_database_after_a_volume_resize(self):
+        self.retry_after_resize("recovery-failed")
+
+    def test_interrupted_recovery_also_offers_and_accepts_keep_current(self):
+        self.retry_after_resize("recovering")
+
+    def retry_after_resize(self, phase):
         import oci_stack_native as native
 
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as patches:
@@ -153,21 +173,31 @@ class InterruptedStackRecovery(unittest.TestCase):
             pgdata = root / "311/rootfs/var/lib/postgresql"
             pgdata.mkdir(parents=True)
             volume = {"type": "managed-volume", "container_path": "/var/lib/postgresql",
-                      "source": "local", "size_gb": 8, "backup": True}
+                      "source": "local", "size_gb": 8, "backup": True, "read_only": False}
             services = [{"vmid": 310, "name": "immich-server"}, {"vmid": 311, "name": "database"}]
             plan = {"primary_vmid": 310, "operation": "update", "members": [],
                     "start_order": [311, 310], "stop_order": [310, 311]}
             configs, backups = {}, {}
-            for vmid in (310, 311):
+            for service in services:
+                vmid = service["vmid"]
                 identity = f"00000000-0000-4000-8000-{vmid:012d}"
-                configs[vmid] = f"description: proxmenux-instance={identity}\n".encode()
+                configs[vmid] = (f"description: proxmenux-instance={identity}\nunprivileged: 1\n"
+                                 f"net0: name=eth0,bridge=vmbr0,hwaddr=02:00:00:00:03:{vmid % 100},ip=dhcp\n"
+                                 f"rootfs: local:vm-{vmid}-disk-0,size=4G\n").encode()
+                if vmid == 311:
+                    configs[vmid] += b"mp0: local:vm-311-disk-1,mp=/var/lib/postgresql,backup=1,size=8G\n"
+                deployment = {"vmid": vmid, "rootfs": {"storage": "local", "size_gb": 4},
+                              "mounts": [volume] if vmid == 311 else [], "devices": [], "environment": []}
                 record = {"schema_version": 1, "vmid": vmid, "installation_id": identity,
-                          "observed": {"archive_path": "app.tar", "resolved_registry_digest": "sha256:a", "image": {}},
-                          "deployment": {"mounts": [volume] if vmid == 311 else []}}
+                          "status": "installed", "deployment": deployment,
+                          "template": {"container_contract": {"volumes": [
+                              {"container_path": m["container_path"]} for m in deployment["mounts"]]}},
+                          "observed": {"archive_path": "app.tar", "resolved_registry_digest": "sha256:a",
+                                       "image": {"defaults": {}}, "config": configs[vmid].decode(),
+                                       "config_sha256": native.sha(configs[vmid])}}
+                service["deployment"] = deployment
                 if vmid == 310:
                     record["stack"] = {"deployment": {"services": services}}
-                else:
-                    configs[vmid] += b"mp0: local:vm-311-disk-1,mp=/var/lib/postgresql,backup=1,size=8G\n"
                 plan["members"].append(record)
                 native.instances.write(native.instances.location(root, vmid),
                                        dict(record, pending_stack_transaction=str(journal)))
@@ -216,12 +246,27 @@ class InterruptedStackRecovery(unittest.TestCase):
             stop = patches.enter_context(patch.object(native.NativeAdapter, "stop"))
             checks = patches.enter_context(patch.object(native.NativeAdapter, "healthcheck"))
             owner = patches.enter_context(patch.object(member_tx.os, "chown"))
+            # Neither a different stack phase nor a single unfinished member
+            # may enter the non-destructive close path.
+            for path, unfinished in ((journal, "replacing"),
+                                     (root / "311/transactions/first/transaction.json", "recovering")):
+                original = json.loads(path.read_text())
+                native.instances.write(path, dict(original, phase=unfinished))
+                with self.assertRaisesRegex(ValueError, "every member was already recovered"):
+                    native.run(310, recover=True, keep_current=True)
+                native.instances.write(path, original)
+            stop.assert_not_called()
+            self.assertEqual(actions, [])
             with self.assertRaisesRegex(RuntimeError, "volume full"):
                 native.run(310, recover=True)
             self.assertEqual(json.loads(journal.read_text())["phase"], "recovery-failed")
             self.assertEqual(running, {311})
             owner.assert_called_once_with(pgdata, 100999, 100999, follow_symlinks=False)
 
+            # An interruption before recording the failure leaves the same
+            # verified member journals, but the stack still says recovering.
+            if phase == "recovering":
+                native.instances.write(journal, dict(json.loads(journal.read_text()), phase=phase))
             # The operator grows the disk and repairs permissions while the database stays online.
             configs[311] = configs[311].replace(b"size=8G", b"size=24G")
             pgdata.chmod(0o750)
@@ -257,6 +302,11 @@ class InterruptedStackRecovery(unittest.TestCase):
                 record = native.instances.read(root, vmid)
                 self.assertNotIn("pending_stack_transaction", record)
                 self.assertEqual(record["observed"]["config"], configs[vmid].decode())
+            database = native.instances.read(root, 311)["deployment"]
+            self.assertEqual(database["mounts"][0]["size_gb"], 24)
+            stack = native.instances.read(root, 310)["stack"]
+            for rows in (stack["members"], stack["deployment"]["services"]):
+                self.assertEqual(next(row["deployment"] for row in rows if row["vmid"] == 311), database)
 
 
 class ReplacedMemberJournal(unittest.TestCase):

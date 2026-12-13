@@ -20,12 +20,13 @@ class KeptDisks(unittest.TestCase):
         self.addCleanup(private.cleanup)
         self.root = Path(private.name)
         self.journal = self.root / '120/stack-transactions/op/transaction.json'
+        self.enterContext(patch.object(native.instances, "ROOT", self.root))
         self.live = {}
         self.members = []
         for vmid in (120, 121):
             marker = f'00000000-0000-4000-8000-{vmid:012d}'
             config = (f'description: proxmenux-instance={marker}\nunprivileged: 1\n'
-                      f'rootfs: local:vm-{vmid}-disk-0,size=8G\n')
+                      f'net0: name=eth0,bridge=vmbr0,hwaddr=02:00:00:00:00:{vmid-100},ip=dhcp\nrootfs: local:vm-{vmid}-disk-0,size=8G\n')
             deployment = {'vmid': vmid, 'rootfs': {'storage': 'local', 'size_gb': 8}, 'mounts': []}
             if vmid == 121:
                 config += 'mp0: local:vm-121-disk-1,mp=/data,backup=1,size=8G\n'
@@ -33,11 +34,14 @@ class KeptDisks(unittest.TestCase):
                     'source': 'local', 'size_gb': 8, 'backup': True, 'read_only': False})
             self.live[vmid] = config.encode()
             self.members.append({'schema_version': 1, 'vmid': vmid, 'installation_id': marker,
-                'deployment': deployment, 'status': 'installed',
+                'deployment': deployment, 'status': 'installed', 'template': {'defaults': {}, 'container_contract': {'volumes': [{'container_path': '/data', 'required': True}] if vmid == 121 else []}},
                 'observed': {'archive_path': 'old.tar', 'resolved_registry_digest': 'sha256:a',
-                             'image': {}, 'config': config, 'config_sha256': native.sha(config.encode())}})
+                             'image': {'defaults': {}}, 'config': config, 'config_sha256': native.sha(config.encode())}})
         services = [{'vmid': row['vmid'], 'deployment': copy.deepcopy(row['deployment'])} for row in self.members]
-        self.members[0]['stack'] = {'deployment': {'services': services}}
+        stack_id = self.members[0]['installation_id']
+        for member in self.members:
+            member['stack_member'] = {'primary_vmid': 120, 'stack_id': stack_id}
+        self.members[0]['stack'] = {'id': stack_id, 'deployment': {'services': services}}
         self.plan = {'primary_vmid': 120, 'members': self.members, 'start_order': [121, 120]}
         native.instances.write(self.journal, {'id': 'op', 'phase': 'recovering', 'replacement_intent': True})
         for record in self.members:
@@ -78,8 +82,41 @@ class KeptDisks(unittest.TestCase):
         self.assertEqual(primary['deployment']['services'][1]['deployment'], member['deployment'])
         native.member_tx.check_runtime_mounts(self.live[121], member['deployment'])
 
+    def test_resources_and_extra_volume_survive_next_adoption(self):
+        self.live[121] += (b'memory: 4096\ncores: 4\nonboot: 1\n'
+                           b'mp1: pool:subvol-121-disk-2,mp=/extra,size=12G,backup=1\n')
+        self.restore()
+        modify.adopt(self.root, 121)
+        deployment = native.instances.read(self.root, 121)['deployment']
+        self.assertEqual(deployment['resources']['memory_mb'], 4096)
+        self.assertEqual(deployment['resources']['cores'], 4)
+        self.assertTrue(deployment['onboot'])
+        self.assertEqual(deployment['mounts'][1]['container_path'], '/extra')
+        stack = native.instances.read(self.root, 120)['stack']
+        self.assertEqual(stack['members'][0]['deployment'], deployment)
+        self.assertEqual(stack['deployment']['services'][1]['deployment'], deployment)
+        native.member_tx.check_runtime_mounts(self.live[121], deployment)
+        records = {n: native.instances.read(self.root, n) for n in self.live}
+        inventory = {n: r['installation_id'] for n, r in records.items()}
+        update = native.oci_stack_plan.build(records[120], records, inventory, 'update')
+        self.assertEqual(update['members'][0]['deployment'], deployment)
+
+    def test_host_folder_replaces_managed_disk(self):
+        self.live[121] = self.live[121].split(b'mp0:')[0] + (
+            b'mp0: /mnt/files,mp=/data,ro=1\nunused0: pool:subvol-121-disk-1\n')
+        with patch.object(native.reconcile.host_mounts, 'validate_source'), \
+                patch.object(native.reconcile.host_mounts, 'snapshot', return_value={}):
+            self.restore()
+            modify.adopt(self.root, 121)
+        disk, = native.instances.read(self.root, 121)['deployment']['mounts']
+        self.assertEqual((disk['source'], disk['type'], disk['read_only']), ('/mnt/files', 'host-bind', True))
+        self.assertFalse(disk['backup'])
+
     def test_native_member_keeps_the_complete_volume_id(self):
-        mount = self.members[1]['deployment']['mounts'][0]
+        plan = self.members[1]['deployment']
+        plan.update(replay_profile={'adapter': 'test'}, native_config=self.members[1]['observed']['config'])
+        self.enterContext(patch.dict(modify.CONVERTERS, {'test': lambda record: record}))
+        mount = plan['mounts'][0]
         mount.update(existing_volume=True, source='local:vm-121-disk-1')
         self.restore()
         disk, = native.instances.read(self.root, 121)['deployment']['mounts']

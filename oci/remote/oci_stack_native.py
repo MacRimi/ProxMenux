@@ -24,6 +24,7 @@ import oci_native_reads as native_reads
 import oci_instance_reconcile as reconcile
 import oci_instance_transaction as member_tx
 import oci_stack_plan
+import oci_stack_modify as modify
 import oci_stack_transaction as stack_tx
 import oci_stack_adapters as adapters
 import oci_stack_replay as replay
@@ -763,7 +764,8 @@ class NativeAdapter:
         recovering = self.state().get('phase') == 'recovering'
         order = list(order)
         has_jobs = any(self.is_job(vmid) for vmid in order)
-        jobs_run = recovering and running.get(str(self.plan['primary_vmid']))
+        # Keeping an already restored stack must not force a migration to run again.
+        jobs_run = recovering and not self.keep_current and running.get(str(self.plan['primary_vmid']))
         for index, vmid in enumerate(order):
             if self.is_job(vmid):
                 if jobs_run:
@@ -780,10 +782,12 @@ class NativeAdapter:
             for vmid in order:
                 if running[str(vmid)]:
                     self.restored_healthcheck(vmid, recovering)
-        # Starting the primary can start dependencies through its native hook.
-        for vmid in reversed(order):
-            if not running[str(vmid)]:
-                self.stop(vmid)
+        # Only a normal rollback should stop dependencies started by the hook.
+        # On keep-current the operator may have started them during repairs.
+        if not self.keep_current:
+            for vmid in reversed(order):
+                if not running[str(vmid)]:
+                    self.stop(vmid)
         if not self.state()['replacement_intent']:
             self.restore_contracts(self.plan, self.state()['id'])
 
@@ -932,13 +936,28 @@ class NativeAdapter:
         for vmid, original in self.original_records.items():
             record = copy.deepcopy(original)
             config = member_tx.owned(vmid, record['installation_id'])
+            adapter_member = self.keep_current and (
+                record['deployment'].get('replay_profile') or {}).get('adapter') in modify.CONVERTERS
             if self.keep_current:
-                if checked.get(vmid) != config:
+                if checked.get(vmid) != config or member_tx.nested_mounts.stale(config):
                     raise ValueError(translate('The configuration evidence does not match'))
-                reconcile.keep_recovered_disks(record, config)
-            record['observed'] = instances.observe(vmid, record['installation_id'],
-                original['observed']['archive_path'], original['observed']['resolved_registry_digest'],
-                original['observed']['image'])
+                # Keep the original observation until Manage has compared the
+                # live settings with it. Stage all members before any write.
+                if 'rootfs' in record['deployment']:
+                    root = parse_config(config).get('rootfs', '').split(',', 1)[0]
+                    reconcile._managed_storage('rootfs', root, vmid)
+                if adapter_member:
+                    modify.adopt_member_settings(record, config)
+                    modify.refresh_member(record, vmid)
+                else:
+                    proposal = reconcile.propose(record, config, member=True)
+                    if proposal:
+                        record = proposal['candidate']
+                        member_tx.remember_application_ids(original, record)
+            if not adapter_member:
+                record['observed'] = instances.observe(vmid, record['installation_id'],
+                    original['observed']['archive_path'], original['observed']['resolved_registry_digest'],
+                    original['observed']['image'])
             if self.keep_current and record['observed']['config_sha256'] != sha(config):
                 raise ValueError(translate('The configuration evidence does not match'))
             if any(self.plan.get(flag) for flag in adapters.REPLAY_FLAGS):
@@ -966,10 +985,10 @@ class NativeAdapter:
         if self.keep_current:
             for service in services:
                 if 'deployment' in service:
-                    kept = recovered[service['vmid']]['deployment']
-                    for key in ('rootfs', 'mounts'):
-                        if key in kept:
-                            service['deployment'][key] = copy.deepcopy(kept[key])
+                    kept = recovered[service['vmid']]
+                    service['deployment'] = copy.deepcopy(kept['deployment'])
+                    if 'template' in service and 'template' in kept:
+                        service['template'] = copy.deepcopy(kept['template'])
         primary['stack']['deployment']['services'] = services
         instances.write(instances.location(self.root, primary_id), primary)
 
@@ -1121,7 +1140,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                 recovered = adapter.recovered_members()
                 changed = [adapter.describe(m) for m, was_changed in recovered.items() if was_changed]
                 if keep_current:
-                    if state.get('phase') != 'recovery-failed' or set(recovered) != set(adapter.records):
+                    if (state.get('phase') not in ('recovering', 'recovery-failed')
+                            or set(recovered) != set(adapter.records)):
                         raise ValueError(translate('The current state can only be kept when every member was already recovered'))
                     adapter.keep_current = True
                 elif changed:
