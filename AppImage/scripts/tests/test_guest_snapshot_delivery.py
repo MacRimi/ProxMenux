@@ -70,7 +70,7 @@ class TestSnapshotDelivery(_NotificationManagerTestBase):
         self.email.send.assert_not_called()
         for i, call in enumerate(self.telegram.send.call_args_list):
             title, body, severity, data = call.args
-            self.assertIn("Instantáneas de más de 7 d", title)
+            self.assertIn("Snapshots de más de 7 d", title)
             self.assertEqual(severity, 'WARNING')
             self.assertEqual(data['_topic_group'], 'storage')
             self.assertEqual(body.count('2025-12-30 13:06 UTC'), 4)
