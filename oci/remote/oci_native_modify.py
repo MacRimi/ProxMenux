@@ -194,6 +194,11 @@ def plan(record, candidate, config):
                            f"gid={devices.container_gid(device, info)},"
                            f"deny-write={1 if device.get('deny_write') else 0}")
     if 'mounts' in changed:
+        # A new mount on a data path kept in the rootfs would hide its data,
+        # and the next update would no longer carry it: the update's own rule.
+        if {m['container_path'] for m in new.get('mounts', [])} - {m['container_path'] for m in old.get('mounts', [])}:
+            transaction.carried_rootfs_paths(record, new)
+            transaction.rootfs_carry_room(record['vmid'], record, new, [])
         actual = transaction.mounts(config)
         used = {m['key'] for m in actual.values()}
         wanted = {m['container_path']: m for m in new.get('mounts', [])}
@@ -341,8 +346,6 @@ def recover(root, journal):
     host_mounts.verify_sources(state.get('original_host_sources', {}))
     tx_record = restore_settings(root, record, before, now, operation) if now != before else copy.deepcopy(record)
     if state['was_running']:
-        if transaction.run('pct', 'status', str(vmid)).strip() != b'status: running':
-            transaction.run('pct', 'start', str(vmid))
         restored_healthcheck(vmid, record, state.get('probed_healthcheck'))
     instances.write(instances.location(root, vmid), tx_record)
     state['phase'] = 'rolled-back'
@@ -351,9 +354,13 @@ def recover(root, journal):
 
 
 def restored_healthcheck(vmid, record, check):
-    """The settings were restored and verified: an application that does not
-    answer is reported, and the record is still restored, since a modification
-    left pending would only block the container."""
+    """The settings were restored and verified: a container that does not
+    start or an application that does not answer is reported, and the record
+    is still restored, since a modification left pending would only block the
+    container."""
+    if (transaction.run('pct', 'status', str(vmid)).strip() != b'status: running'
+            and not transaction.start_restored(vmid)):
+        return
     try:
         transaction.healthcheck(vmid, record['template'], check=check)
     except ValueError as error:
@@ -453,7 +460,7 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
             target = transaction.effective_healthcheck(candidate['template'],
                                                        transaction.config_environment(updated_config))
             transaction.healthcheck(vmid, candidate['template'],
-                                    check=transaction.adapted_healthcheck(probed, base, target))
+                                    check=transaction.adapted_healthcheck(probed, base, target), modified=True)
         observed = record['observed']
         fresh = instances.observe(vmid, record['installation_id'], observed['archive_path'],
                                   observed['resolved_registry_digest'], observed['image'])
@@ -462,6 +469,8 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
             raise ValueError(translate('The instance changed while it was being edited; open Modify again'))
         result = copy.deepcopy(record)
         result.update(deployment=copy.deepcopy(candidate['deployment']), observed=fresh)
+        # The volumes keep their owner until an update gives them the new user.
+        transaction.remember_application_ids(record, result)
         instances.write(instances.location(root, vmid), result)
         journal['phase'] = 'committed'
         instances.write(folder / 'before.json', journal)
@@ -476,8 +485,6 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
             else:
                 restored = copy.deepcopy(record)
             if operation['restart'] and running:
-                if transaction.run('pct', 'status', str(vmid)).strip() != b'status: running':
-                    transaction.run('pct', 'start', str(vmid))
                 restored_healthcheck(vmid, record, probed)
             instances.write(instances.location(root, vmid), restored)
             journal['phase'] = 'rolled-back'

@@ -313,6 +313,34 @@ class ManageAndUpdateAdoptThem(unittest.TestCase):
         proposal = self.propose(saved, changed, check=True)
         self.assertEqual(proposal["candidate"]["deployment"]["custom_lxc"], ["lxc.init.uid: 1500"])
 
+    def test_the_review_names_the_raw_lines_taken(self):
+        saved, config = self.saved()
+        changed = config.replace(b"lxc.init.uid: 1000", b"lxc.init.uid: 1500") + b"lxc.cgroup2.devices.allow: c 1:1 rwm\n"
+        proposal = self.propose(saved, changed)
+        self.assertEqual(proposal["details"], ["lxc.init.uid: 1500 (added in Proxmox)",
+                                               "lxc.cgroup2.devices.allow: c 1:1 rwm (added in Proxmox)"])
+        saved["deployment"]["custom_lxc"] = ["lxc.init.uid: 1500", "lxc.cgroup2.devices.allow: c 1:1 rwm"]
+        saved["observed"].update(config=changed.decode(), config_sha256=transaction.sha(changed))
+        again = changed.replace(b"lxc.init.uid: 1500", b"lxc.init.uid: 1600").replace(
+            b"lxc.cgroup2.devices.allow: c 1:1 rwm\n", b"")
+        self.assertEqual(self.propose(saved, again)["details"], [
+            "lxc.init.uid: 1600 (value changed in Proxmox)",
+            "lxc.cgroup2.devices.allow: c 1:1 rwm (removed in Proxmox)"])
+
+    def test_a_user_or_stop_signal_deleted_in_proxmox_follows_the_oci_compose_again(self):
+        saved, config = self.saved()
+        proposal = self.propose(saved, config.replace(b"lxc.signal.halt: SIGTERM\n", b""), check=True)
+        self.assertNotIn("custom_lxc", proposal["candidate"]["deployment"])
+        self.assertEqual(proposal["details"], ["lxc.signal.halt: removed in Proxmox; the value of the oci-compose is used again"])
+        # The same through a member whose settings are adopted as they are.
+        self.assertEqual(transaction.external_changes(saved, config.replace(b"lxc.signal.halt: SIGTERM\n", b"")), {})
+        saved["deployment"]["custom_lxc"] = ["lxc.init.uid: 1500"]
+        overridden = config.replace(b"lxc.init.uid: 1000", b"lxc.init.uid: 1500")
+        saved["observed"].update(config=overridden.decode(), config_sha256=transaction.sha(overridden))
+        released = self.propose(saved, overridden.replace(b"lxc.init.uid: 1500\n", b""), check=True)
+        self.assertNotIn("custom_lxc", released["candidate"]["deployment"])
+        self.assertEqual(released["details"], ["lxc.init.uid: removed in Proxmox; the value of the oci-compose is used again"])
+
     def test_a_container_idmap_is_refused_with_the_way_to_do_it(self):
         saved, config = self.saved()
         with self.assertRaises(ValueError) as refused:

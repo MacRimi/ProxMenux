@@ -176,6 +176,50 @@ def _storage_change(key, value, deployment, vmid, unprivileged=True):
 MOUNT_OR_DEVICE = re.compile(r'(mp|dev)[0-9]+')
 
 
+def _option_changes(previous, fields):
+    """The options of a disk changed in Proxmox besides its size and backup
+    flag (acl, quota, mount options, replication...): never a secret."""
+    shown = []
+    for name in sorted(previous.keys() | fields.keys()):
+        if name in ('mp', 'size', 'backup'):
+            continue
+        if name not in fields:
+            shown.append(f"{name}: {translate('removed in Proxmox')}")
+        elif previous.get(name) != fields[name]:
+            shown.append(f'{name}={fields[name]}')
+    return shown
+
+
+def released_overrides(before, current, custom_keys):
+    """A user, group, working directory or stop signal deleted in Proxmox:
+    the container follows the recipe again, as with a start command."""
+    return sorted(key for key in transaction.LXC_OVERRIDES
+                  if key in before and key not in current and key not in custom_keys)
+
+
+def _custom_lxc_changes(saved, custom, released):
+    """The raw lxc.* lines the user added, changed or removed in Proxmox."""
+    lxc_key = transaction.lxc_key
+    added = [line for line in custom if line not in saved]
+    removed = [line for line in saved if line not in custom]
+    details = []
+    for line in added:
+        changed = lxc_key(line) in transaction.LXC_OVERRIDES and any(
+            lxc_key(old) == lxc_key(line) for old in removed)
+        details.append(f"{line} ({translate('value changed in Proxmox') if changed else translate('added in Proxmox')})")
+    replaced = {lxc_key(line) for line in added}
+    for line in removed:
+        key = lxc_key(line)
+        if key in replaced and key in transaction.LXC_OVERRIDES:
+            continue
+        if key in transaction.LXC_OVERRIDES and key not in {lxc_key(new) for new in custom}:
+            details.append(f"{key}: {translate('removed in Proxmox; the value of the oci-compose is used again')}")
+        else:
+            details.append(f"{line} ({translate('removed in Proxmox')})")
+    details += [f"{key}: {translate('removed in Proxmox; the value of the oci-compose is used again')}" for key in released]
+    return details
+
+
 def is_unprivileged(settings):
     return settings.get('unprivileged', '0') == '1'
 
@@ -219,12 +263,16 @@ def adopt_settings(record, config, deployment, owned=()):
         details += _adopt_environment(deployment, *_environment(record, config))
         skipped += ENVIRONMENT_KEYS
     custom = transaction.custom_lxc(record, config)
-    custom_keys = {line.split(': ', 1)[0] for line in (*custom, *record['deployment'].get('custom_lxc', []))}
+    saved = record['deployment'].get('custom_lxc', [])
+    custom_keys = {line.split(': ', 1)[0] for line in (*custom, *saved)}
+    released = released_overrides(before, current, custom_keys)
+    details += _custom_lxc_changes(saved, custom, released)
     if custom:
         deployment['custom_lxc'] = custom
     else:
         deployment.pop('custom_lxc', None)
     skipped += custom_keys
+    skipped += released
     if 'rootfs' in changed and 'rootfs' in current and 'rootfs' in before:
         _storage_change('rootfs', current['rootfs'], deployment, record['vmid'], is_unprivileged(current))
         skipped.append('rootfs')
@@ -268,8 +316,9 @@ def propose(record, config, member=False):
         environment = _environment(record, config)
     custom = transaction.custom_lxc(record, config)
     custom_keys = {line.split(': ', 1)[0] for line in (*custom, *record['deployment'].get('custom_lxc', []))}
-    custom_changed = sorted(custom) != sorted(record['deployment'].get('custom_lxc', []))
-    changed = [key for key in changed if key not in custom_keys]
+    released = released_overrides(before, current, custom_keys)
+    custom_changed = sorted(custom) != sorted(record['deployment'].get('custom_lxc', [])) or bool(released)
+    changed = [key for key in changed if key not in custom_keys and key not in released]
     # A disk detached in Proxmox is one of the container's own: Proxmox lists
     # no other as unused, and an update parks it aside and gives it back.
     unused = [key for key in changed if re.fullmatch(r'unused[0-9]+', key)]
@@ -313,6 +362,7 @@ def propose(record, config, member=False):
         previous = dict(part.split('=', 1) for part in before[key].split(',')[1:] if '=' in part)
         if key != 'rootfs' and fields.get('backup', '0') != previous.get('backup', '0'):
             shown.append(f"backup={fields.get('backup', '0')}")
+        shown += _option_changes(previous, fields)
         details.append(f"{key}: {current[key].split(',', 1)[0]}" + (f" ({', '.join(shown)})" if shown else ''))
     # A host directory or a device taken away in Proxmox holds no data of the
     # container, and a detached disk is kept with its data as unused.
@@ -377,6 +427,7 @@ def commit_locked(root, vmid, proposal, member=False):
     if observed['config_sha256'] != proposal['config_sha256']:
         raise ValueError(translate('The LXC changed during verification; nothing was adopted'))
     candidate['observed'] = observed
+    transaction.remember_application_ids(record, candidate)
     history = path.parent / 'history'
     instances.write(history / f'before-reconciliation-{uuid.uuid4().hex}.json', record)
     instances.write(path, candidate)

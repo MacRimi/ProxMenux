@@ -246,12 +246,14 @@ class Session:
             try:
                 fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
                 os.chdir(test.other_cwd)
-                os.environ["TERM"] = term
-                os.environ["LANG"] = "C.UTF-8"
-                for name in ("APPDIR", "LC_ALL", "LC_CTYPE"):
-                    os.environ.pop(name, None)
-                os.execv(sys.executable, [sys.executable, "-I", str(SCRIPTS / "console_tui.py"),
-                                          *args])
+                # ncurses can prefer the caller's dimensions over the PTY above.
+                # Pass a fresh environment so putenv() calls outside os.environ
+                # cannot leak a previous terminal size into the child, either.
+                env = dict(os.environ, TERM=term, LANG="C.UTF-8")
+                for name in ("APPDIR", "LC_ALL", "LC_CTYPE", "LINES", "COLUMNS"):
+                    env.pop(name, None)
+                os.execve(sys.executable, [sys.executable, "-I", str(SCRIPTS / "console_tui.py"),
+                                           *args], env)
             finally:
                 os._exit(127)
         self.child, self.master = child, master

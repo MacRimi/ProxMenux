@@ -128,6 +128,14 @@ class MountOptionTests(unittest.TestCase):
         deployment = proposal['candidate']['deployment']
         self.assertEqual(deployment['mounts'][0]['proxmox_options'], {'acl': '1', 'mountoptions': 'noatime;discard'})
         self.assertEqual(deployment['rootfs']['proxmox_options'], {'mountoptions': 'lazytime'})
+        # The review says what was taken.
+        self.assertIn('mp0: local-lvm:vm-106-disk-1 (16G, acl=1, mountoptions=noatime;discard)', proposal['details'])
+        self.assertIn('rootfs: local-lvm:vm-106-disk-0 (8G, mountoptions=lazytime)', proposal['details'])
+
+    def test_an_option_removed_in_proxmox_is_named(self):
+        saved = SAVED.replace(b'backup=1,size=16G', b'backup=1,size=16G,acl=1')
+        proposal = propose(record(saved), SAVED)
+        self.assertIn('mp0: local-lvm:vm-106-disk-1 (16G, acl: removed in Proxmox)', proposal['details'])
 
     def test_a_quota_is_kept_on_a_privileged_container_only(self):
         quota = SAVED.replace(b'backup=1,size=16G', b'backup=1,size=16G,quota=1')
@@ -354,7 +362,8 @@ class DetachedDiskTests(unittest.TestCase):
             'unused0: local-lvm:vm-106-disk-2 (disk detached in Proxmox)'])
 
     def test_a_disk_taken_off_a_required_path_is_refused(self):
-        with self.assertRaisesRegex(ValueError, 'Required persistent paths cannot be removed'):
+        # The refusal names the path.
+        with self.assertRaisesRegex(ValueError, 'Required persistent paths cannot be removed: /data$'):
             propose(record(), self.detached('mp0', 'local-lvm:vm-106-disk-1'))
 
     def test_a_host_directory_taken_off_a_required_path_is_refused(self):

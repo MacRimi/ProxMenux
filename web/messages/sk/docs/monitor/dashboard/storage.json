@@ -23,7 +23,7 @@
   },
   "topRow": {
     "heading": "Horný riadok: prehľad úložísk",
-    "intro": "Po otvorení štyri karty zhŕňajú celkovú kapacitu, miestne využitie, vzdialené využitie a zoznam fyzických diskov. Poskytujú rýchle odpovede; karty nižšie obsahujú podrobnosti.",
+    "intro": "Po otvorení štyri karty zhŕňajú celkovú kapacitu, miestne využitie, vzdialené využitie a zoznam fyzických diskov. Poskytujú rýchle odpovede; karty nižšie obsahujú podrobnosti. Ak chcete ako správca skontrolovať hostiteľa, vyberte možnosť „Analyzovať miesto“ nad kartami. Pri spustenom kontajneri LXC alebo virtuálnom počítači nájdete rovnaké tlačidlo v podrobnostiach pod ukazovateľom využitia disku.",
     "imageAlt": "Karta Úložisko so štyrmi kartami: celková kapacita, miestne využitie, vzdialené využitie a fyzické disky",
     "imageCaption": "Horný riadok: celková kapacita a počet diskov, miestne a vzdialene použité bajty a fyzické disky podľa typu so súhrnom stavu.",
     "headerCard": "Karta",
@@ -104,7 +104,7 @@
     "smartIntro": "Dostupné akcie v troch častiach:",
     "smartItems": [
       "<strong>Spustiť test SMART</strong> — dve tlačidlá. <em>Krátky test (~2 min)</em> počká na výsledok a zobrazí ho v okne. <em>Rozšírený test (na pozadí)</em> môže na veľkých diskoch trvať hodiny, pokračuje na serveri a po dokončení odošle oznámenie.",
-      "<strong>Posledný test</strong> — typ, stav (<em>úspešný</em> / <em>neúspešný</em>) a čas posledného spustenia.",
+      "Položka <strong>Posledný test</strong> zobrazuje typ a výsledok testu (<em>úspešný</em> alebo <em>neúspešný</em>). Na diskoch SAS zostáva posledný výsledok nezmenený aj počas testu alebo po jeho prerušení. Priebeh testu sa zobrazí, ak ho disk hlási.",
       "<strong>Atribúty SMART</strong> — úplná tabuľka s ID, názvom, hodnotou, najhoršou hodnotou a stavom v poriadku, varovanie alebo kritické. SATA/SAS zobrazuje číslovaný zoznam. NVMe používa <code>nvme smart-log</code>: teplotu, dostupnú rezervu, použité percento, prečítané/zapísané jednotky, čítania/zápisy hostiteľa, čas vyťaženia radiča, zapnutia, nebezpečné vypnutia, chyby média, záznamy chýb a čas celkovej teploty vo varovnom/kritickom pásme."
     ],
     "pdfTitle": "Zobraziť úplnú správu SMART (PDF)",
@@ -224,6 +224,26 @@
         "section": "Trvalé pozorovania",
         "endpoint": "/api/storage/observations",
         "source": "Tabuľka SQLite aktualizovaná Health Monitor pri každom cykle a uchovaná po vyriešení aktívnych chýb."
+      },
+      {
+        "section": "Analyzovať miesto · hostiteľ",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "Analýza iba na čítanie zobrazí najviac osem najväčších adresárov priamo v <code>/</code>. Ostatné prípojné body vynechá. Časový limit 24 sekúnd a obmedzenie veľkosti výstupu môžu viesť k neúplným výsledkom."
+      },
+      {
+        "section": "Analyzovať miesto · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "Rovnaká analýza prebehne v kontajneri. Ak je k dispozícii Docker, môže tiež odhadnúť, koľko miesta by sa dalo uvoľniť odstránením obrazov a vyrovnávacej pamäte zostavovania. Nič sa neodstráni."
+      },
+      {
+        "section": "Analyzovať miesto · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "V predvolenom nastavení sa v prehľade zobrazia iba súhrnné údaje hosťovského agenta QEMU z vyrovnávacej pamäte. Otvorenie prehľadu nespustí vo virtuálnom počítači žiadne príkazy."
+      },
+      {
+        "section": "Analyzovať VM s Linuxom",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Analýza iba na čítanie vo virtuálnom počítači s Linuxom sa spustí len na výslovnú žiadosť správcu. Potrebujete hosťovského agenta QEMU s povoleným príkazom <code>guest-exec</code> a nástroje GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> a <code>du</code>) v adresári <code>/usr/bin</code>."
       }
     ],
     "outro": "Overovanie reťazca zberu na hostiteľovi:",

@@ -113,16 +113,17 @@ def application_ids(deployment, template=None, config=None):
         value=value.strip()
         if key.strip() in ('lxc.init.uid','lxc.init.gid') and re.fullmatch(r'[0-9]{1,10}',value):
             if int(value)>=CONTAINER_IDS:
-                raise ValueError(translate('The application user or group is outside the supported range'))
+                raise ValueError(f"{translate('The application user or group is outside the supported range')}: {key.strip()}: {value}")
             if key.strip()=='lxc.init.uid': uid=int(value)
             else: gid=int(value)
     env={v['name']:v.get('value') for v in deployment.get('environment',[])}
     for kind,names in (('u',('PUID','USER_ID','UID')),('g',('PGID','GROUP_ID','GID'))):
         selected=[env[n] for n in names if env.get(n) not in (None,'')]
         if selected:
+            name=[n for n in names if env.get(n) not in (None,'')][-1]
             text=str(selected[-1])
             if not re.fullmatch(r'[0-9]{1,10}',text) or int(text)>=CONTAINER_IDS:
-                raise ValueError(translate('The application user or group is outside the supported range'))
+                raise ValueError(f"{translate('The application user or group is outside the supported range')}: {name}={text}")
             if kind=='u': uid=int(text)
             else: gid=int(text)
     if not (0<=uid<CONTAINER_IDS and 0<=gid<CONTAINER_IDS):

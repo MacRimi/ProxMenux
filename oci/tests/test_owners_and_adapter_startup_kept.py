@@ -62,7 +62,8 @@ class ReusedVolumesKeepTheirOwner(unittest.TestCase):
 class AReusedVolumeFollowsANewApplicationUser(unittest.TestCase):
     def owned(self, previous, owner, current="1000:1000", unprivileged="1"):
         script = INSTALLER.read_text()
-        function = re.search(r"^owned_by_previous_application_user\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+        function = "".join(re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", script, re.M | re.S).group(0)
+                           for name in ("previous_application_host_ids", "owned_by_previous_application_user"))
         uid, gid = current.split(":")
         with tempfile.TemporaryDirectory() as folder:
             deployment = Path(folder, "deployment.json")
@@ -87,6 +88,108 @@ class AReusedVolumeFollowsANewApplicationUser(unittest.TestCase):
         loop = script[script.index("Only an owner\n      # still the one of the previous application user follows a new one."):
                       script.index('case "$owner_strategy" in')]
         self.assertIn('[[ $owner_strategy == mapped-application-user ]] && owned_by_previous_application_user', loop)
+
+    def follow(self, previous, current, unprivileged="0", mounts=(), link=False):
+        """Run the follow over a small volume of files of this user, with chown
+        and chgrp recorded instead of run. `mounts`: directories of the volume
+        listed as mount points; `link`: the volume reached through a link."""
+        script = INSTALLER.read_text()
+        functions = "".join(re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", script, re.M | re.S).group(0)
+                            for name in ("previous_application_host_ids", "mount_points_below",
+                                         "follow_previous_application_user"))
+        uid, gid = current
+        host = 100000 if unprivileged == "1" else 0
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        base = Path(folder.name).resolve()
+        rootfs, bin_dir = base / "rootfs", base / "bin"
+        volume = base / "elsewhere" if link else rootfs / "data"
+        (volume / "cache").mkdir(parents=True)
+        if link:
+            rootfs.mkdir()
+            (rootfs / "data").symlink_to(volume)
+        (volume / "spoolman.db").write_text("data")
+        (volume / "cache" / "item").write_text("data")
+        (volume / "outside").symlink_to("/etc/hosts")
+        mountinfo = base / "mountinfo"
+        lines = ["22 1 0:21 / / rw - ext4 /dev/root rw", f"23 22 0:22 / {volume} rw - ext4 /dev/data rw"]
+        for name in mounts:
+            (volume / name).mkdir()
+            (volume / name / "file").write_text("data")
+            escaped = str(volume / name).replace("\\", "\\134").replace(" ", "\\040")
+            lines.append(f"24 23 0:21 /srv {escaped} rw - ext4 /dev/root rw")
+        mountinfo.write_text("\n".join(lines) + "\n")
+        bin_dir.mkdir()
+        calls = base / "calls"
+        for tool in ("chown", "chgrp"):
+            stub = bin_dir / tool
+            stub.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{calls}"\n')
+            stub.chmod(0o755)
+        deployment = base / "deployment.json"
+        deployment.write_text(json.dumps({"transaction_application_ids": previous}))
+        done = subprocess.run(
+            ["bash", "-c", 'set -Eeuo pipefail\noci_log() { echo "$*" >> "$LOG"; }\n' + functions
+             + f'follow_previous_application_user "{rootfs}/data" /data'],
+            env=dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", DEPLOYMENT_FILE=str(deployment),
+                     LOG=str(base / "log"), CONTAINER_PUID=str(uid), CONTAINER_PGID=str(gid), MOUNTINFO=str(mountinfo),
+                     UNPRIVILEGED_FLAG=unprivileged, HOST_BIND_UID=str(host + uid), HOST_BIND_GID=str(host + gid)),
+            capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        log = base / "log"
+        return (calls.read_text() if calls.exists() else ""), (log.read_text() if log.exists() else ""), volume
+
+    def test_the_files_inside_the_volume_follow_too(self):
+        # Spoolman: PUID 1000 -> 1001 left spoolman.db and its logs to the old user.
+        me = (os.getuid(), os.getgid())
+        calls, log, volume = self.follow(list(me), (me[0] + 1, me[1] + 1))
+        changed = " ".join(calls.split())
+        for entry in (volume, volume / "spoolman.db", volume / "cache", volume / "cache" / "item",
+                      volume / "outside"):
+            self.assertIn(f" {entry}", changed)
+        # The link itself, never what it points to.
+        self.assertNotIn("/etc/hosts", changed)
+        self.assertTrue(all(line.startswith(("chown -h -- ", "chgrp -h -- ")) for line in calls.splitlines()))
+        self.assertIn(f"chown -h -- {me[0] + 1} ", calls)
+        self.assertIn(f"chgrp -h -- {me[1] + 1} ", calls)
+        self.assertIn("The reused volume follows the new application user: /data (5 owners, 5 groups changed)", log)
+
+    def test_only_what_changed_and_what_the_previous_user_owns_follows(self):
+        me = (os.getuid(), os.getgid())
+        # Only PGID changed: the owners stay.
+        calls, log, _volume = self.follow(list(me), (me[0], me[1] + 1))
+        self.assertNotIn("chown", calls)
+        self.assertIn("(0 owners, 5 groups changed)", log)
+        # Entries of another user stay as they are.
+        calls, log, _volume = self.follow([me[0] + 7, me[1] + 7], (me[0] + 1, me[1] + 1))
+        self.assertEqual(calls, "")
+        self.assertIn("(0 owners, 0 groups changed)", log)
+
+    def test_mounts_below_the_volume_are_not_entered(self):
+        # A host directory bound below the volume from the same filesystem
+        # keeps its device: -xdev alone would walk into it.
+        me = (os.getuid(), os.getgid())
+        calls, log, volume = self.follow(list(me), (me[0] + 1, me[1] + 1), mounts=("media", "my [x] media*"))
+        for name in ("media", "my [x] media*"):
+            self.assertNotIn(str(volume / name), calls)
+        self.assertIn(f" {volume / 'spoolman.db'}", " ".join(calls.split()))
+        self.assertIn("(5 owners, 5 groups changed)", log)
+
+    def test_a_volume_reached_through_a_link_keeps_its_owner(self):
+        me = (os.getuid(), os.getgid())
+        calls, log, _volume = self.follow(list(me), (me[0] + 1, me[1] + 1), link=True)
+        self.assertEqual(calls, "")
+        self.assertIn("Keeping the owner of the reused volume: /data", log)
+
+    def test_the_follow_stays_inside_the_volume(self):
+        script = INSTALLER.read_text()
+        function = re.search(r"^follow_previous_application_user\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+        self.assertEqual(function.count("-xdev"), 2)
+        self.assertNotIn(" -L ", function)
+        self.assertNotIn("-follow", function)
+        loop = script[script.index("Only an owner\n      # still the one of the previous application user follows a new one."):
+                      script.index('case "$owner_strategy" in')]
+        self.assertIn('owned_by_previous_application_user "${rootfs}${target}"; then\n'
+                      '          follow_previous_application_user "${rootfs}${target}" "$target"', loop)
 
     def test_the_operation_passes_the_previous_user(self):
         record = {"deployment": {"environment": [{"name": "PUID", "value": "1000"}, {"name": "PGID", "value": "1000"}]},

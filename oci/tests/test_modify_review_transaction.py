@@ -551,7 +551,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
                 self.pvesm+=b'tank zfspool active 10000000 9000000 '+free+b' 90.00%\n'
                 original=dict(self.configs)
                 if refused:
-                    with self.assertRaisesRegex(ValueError,'no room on this storage.*tank. Needed: 1.5 GB. Free: 1.0 GB'):
+                    with self.assertRaisesRegex(ValueError,'no room on this storage.*tank. Needed: 1.5 GB. Free: 977 MB'):
                         self.apply()
                     transaction.stop.assert_not_called()
                     transaction.verified_backup.assert_not_called()
@@ -624,6 +624,23 @@ class RestoreArgumentTests(unittest.TestCase):
         df=(b'MP Volume Size Used Avail Use% Path\nrootfs thin:vm-115-disk-0 8.0G 6.0G 2.0G 75.0 /\n'
             b'mp0 thin:vm-115-disk-1 2.0G 1.9G 0.1G 95.0 /data\n')
         self.room(self.HEADER+b'thin lvmthin active 20971520 20000000 1024 99.99%\n',df,config)
+
+    def test_an_amount_below_one_gb_is_shown_in_mb(self):
+        config=b'rootfs: thick:vm-115-disk-0,size=300M\n'
+        df=b'MP Volume Size Used Avail Use% Path\nrootfs thick:vm-115-disk-0 300M 10M 290M 3.3 /\n'
+        with self.assertRaisesRegex(ValueError,'thick. Needed: 300 MB. Free: 200 MB.$'):
+            self.room(self.HEADER+b'thick lvm active 20971520 10485760 204800 50.00%\n',df,config)
+
+    def test_containers_restored_together_add_up_on_a_storage(self):
+        configs={115:b'rootfs: thick:vm-115-disk-0,size=4G\n',116:b'rootfs: thick:vm-116-disk-0,size=4G\n'}
+        def run(*args):
+            if args==('pvesm','status'):return self.HEADER+b'thick lvm active 20971520 0 6291456 0.00%\n'
+            if args[:2]==('pct','df'):return b'MP Volume Size Used Avail Use% Path\n'
+            raise AssertionError(args)
+        with patch.object(transaction,'run',side_effect=run),patch.object(transaction,'log'):
+            transaction.check_restore_room(115,configs[115])
+            with self.assertRaisesRegex(ValueError,'thick. Needed: 8.0 GB. Free: 6.0 GB'):
+                transaction.check_restore_rooms(configs)
 
     def test_a_storage_that_cannot_be_read_is_not_checked(self):
         config=b'rootfs: thin:vm-115-disk-0,size=8G\nmp0: gone:vm-115-disk-1,mp=/data,backup=1,size=2G\n'

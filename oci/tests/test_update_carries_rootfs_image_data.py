@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "remote"), str(ROOT / "src")]
@@ -51,6 +52,101 @@ class WhatIsCarried(unittest.TestCase):
             transaction.carried_rootfs_paths(tor, {"mounts": [{"container_path": "/var/lib"}]})
 
 
+def skipped(volumes, mounts=()):
+    """An installation that left out a path its recipe let it skip."""
+    result = record(volumes, mounts)
+    result["template"]["container_contract"]["volumes"] = [
+        {"container_path": "/transcode", "installation_choice": ["managed-volume", "skip"]}]
+    return result
+
+
+class PathsLeftOut(unittest.TestCase):
+    def test_a_path_left_out_that_the_image_declares_is_carried(self):
+        plex = skipped(["/config", "/transcode"], mounts=["/config"])
+        self.assertEqual(transaction.carried_rootfs_paths(plex, plex["deployment"]), ["/transcode"])
+
+    def test_a_path_stated_without_data_is_still_not_carried(self):
+        plex = skipped(["/config", "/transcode"], mounts=["/config"])
+        plex["template"]["proxmox"]["installer_profile"]["non_persistent_image_volumes"] = ["/transcode"]
+        self.assertEqual(transaction.carried_rootfs_paths(plex, plex["deployment"]), [])
+
+    def test_a_mount_added_on_it_is_not_refused_and_nothing_is_carried_under_it(self):
+        plex = skipped(["/config", "/transcode"], mounts=["/config"])
+        desired = {"mounts": [{"container_path": "/config"}, {"container_path": "/transcode"}]}
+        self.assertEqual(transaction.carried_rootfs_paths(plex, desired), [])
+
+    def test_a_stack_member_is_not_refused_here(self):
+        plex = skipped(["/config", "/transcode"], mounts=["/config"])
+        self.assertEqual(transaction.carried_rootfs_paths(plex, plex["deployment"], coordinated={"stack": 1}), [])
+
+    def test_a_stack_refuses_only_a_path_left_out_that_holds_data(self):
+        import contextlib
+        plex = skipped(["/config", "/transcode"], mounts=["/config"])
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(Path(root, "transcode"))
+
+            @contextlib.contextmanager
+            def container_root(vmid, mount_stopped=True):
+                yield Path(root)
+            with unittest.mock.patch("oci_carried_record.container_root", container_root):
+                self.assertEqual(transaction.skipped_paths_with_data(900, plex), [])
+                Path(root, "transcode", "segment.ts").write_bytes(b"x")
+                self.assertEqual(transaction.skipped_paths_with_data(900, plex), ["/transcode"])
+                # A path the image does not declare is not asked.
+                plex["observed"]["image"]["defaults"]["Volumes"] = {"/config": {}}
+                self.assertEqual(transaction.skipped_paths_with_data(900, plex), [])
+
+
+    def room(self, plex, desired, files=()):
+        import contextlib
+        with tempfile.TemporaryDirectory() as root:
+            for name, content in files:
+                Path(root, name).parent.mkdir(parents=True, exist_ok=True)
+                if content is None:
+                    Path(root, name).symlink_to(root)
+                else:
+                    Path(root, name).write_bytes(content)
+
+            @contextlib.contextmanager
+            def container_root(vmid, mount_stopped=True):
+                yield Path(root)
+            with unittest.mock.patch("oci_carried_record.container_root", container_root):
+                carried = transaction.carried_rootfs_paths(plex, desired)
+                return transaction.rootfs_carry_room(900, plex, desired, carried)
+
+    def test_the_room_of_the_carried_content_is_measured_before_stopping(self):
+        plex = skipped(["/config", "/transcode"], mounts=["/config"])
+        self.assertEqual(self.room(plex, plex["deployment"]), 0)
+        room = self.room(plex, plex["deployment"], [("transcode/segment.ts", b"x" * 5000)])
+        self.assertGreaterEqual(room, 5000)
+        self.assertLess(room, 5000 + 4096)
+
+    def test_a_carried_path_behind_a_link_stops_before_anything_is_stopped(self):
+        tor = record(["/var/run/tor"])
+        with self.assertRaisesRegex(ValueError, "/var/run/tor"):
+            self.room(tor, tor["deployment"], [("var/run", None)])
+
+    def test_a_mount_added_on_a_path_left_out_that_holds_data_is_refused(self):
+        plex = skipped(["/config", "/transcode"], mounts=["/config"])
+        desired = {"mounts": [{"container_path": "/config"}, {"container_path": "/transcode"}]}
+        self.assertEqual(self.room(plex, desired), 0)
+        with self.assertRaisesRegex(ValueError, "/transcode"):
+            self.room(plex, desired, [("transcode/segment.ts", b"x")])
+
+    def test_the_update_counts_that_room_where_the_backup_goes(self):
+        import inspect
+        source = inspect.getsource(transaction.apply)
+        self.assertLess(source.index("rootfs_carry_room("), source.index("work_backup.locate("))
+        self.assertIn("work_backup.locate(directory, [vmid], record, vmid, carry_room)", source)
+        self.assertLess(source.index("work_backup.locate("), source.index("stop(vmid, record['deployment']"))
+
+    def test_the_stack_asks_before_stopping_anything(self):
+        import inspect
+        import oci_stack_native
+        source = inspect.getsource(oci_stack_native.NativeAdapter.prepare)
+        self.assertLess(source.index("skipped_paths_with_data"), source.index("layer_paths.prepare"))
+
+
 def gnu_tar():
     try:
         return b"GNU tar" in subprocess.run(["tar", "--version"], capture_output=True).stdout
@@ -65,6 +161,22 @@ class Content(unittest.TestCase):
         self.old, self.new = self.folder / "old", self.folder / "new"
         for root in (self.old, self.new):
             (root / "var" / "lib").mkdir(parents=True)
+
+    def test_the_size_counts_each_file_and_does_not_follow_links(self):
+        tor = self.old / "var" / "lib" / "tor"
+        (tor / "keys").mkdir(parents=True)
+        (tor / "keys" / "secret_id_key").write_bytes(b"k" * 1000)
+        outside = self.folder / "host"
+        outside.mkdir()
+        (outside / "big").write_bytes(b"h" * 100000)
+        (tor / "host").symlink_to(outside)
+        (tor / "file-link").symlink_to(outside / "big")
+        size = carry.size(self.old, ["/var/lib/tor", "/var/lib/missing"])
+        # tor, keys, the key file (a header and two blocks) and the two links.
+        self.assertEqual(size, 512 * 7)
+        (self.old / "etc").mkdir()
+        (self.old / "etc" / "single").write_bytes(b"s")
+        self.assertEqual(carry.size(self.old, ["/etc/single"]), 1024)
 
     def test_missing_paths_and_empty_folders_are_left_to_the_new_image(self):
         (self.old / "var" / "lib" / "chrony").mkdir()

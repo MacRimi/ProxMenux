@@ -316,15 +316,29 @@ def without_proxmox_options(projection):
     return result
 
 
+def without_hand_usb_lines(projection):
+    """A projection as one saved before the USB lines the user wrote by hand
+    were kept: they were left out then."""
+    result = copy.deepcopy(projection)
+    result['preserved_raw_runtime'] = [line for line in result['preserved_raw_runtime']
+                                       if not oci_usb_passthrough.own(line)]
+    return result
+
+
 def portable_record(record, profile):
     """Preserve data mounts and provenance without first-install preparations."""
     projection = normalize(record)
     saved = record['deployment'].get('member_replay_projection')
     if saved is not None:
-        # A projection saved while the start hook was still listed carries it.
+        # A projection saved while the start hook, or the lines the user
+        # added, were still listed carries them.
+        custom = record['deployment'].get('custom_lxc') or []
         saved = dict(saved, preserved_raw_runtime=[line for line in saved.get('preserved_raw_runtime', [])
-                                                   if not oci_console.is_start_mark_hook(line)])
-    if saved is not None and saved != projection and saved != without_proxmox_options(projection):
+                                                   if not oci_console.is_start_mark_hook(line)
+                                                   and line not in custom])
+    if saved is not None and saved not in (projection, without_proxmox_options(projection),
+                                           without_hand_usb_lines(projection),
+                                           without_proxmox_options(without_hand_usb_lines(projection))):
         raise ValueError(translate('The saved projection does not match the native evidence'))
     result = copy.deepcopy(record)
     deployment = projection['deployment']
@@ -344,6 +358,8 @@ def portable_record(record, profile):
     # Unknown settings cannot be silently lost during the first migration.
     if native.get('ostype') == 'unmanaged':
         deployment['ostype'] = 'unmanaged'
+    if record['deployment'].get('custom_lxc'):
+        deployment['custom_lxc'] = copy.deepcopy(record['deployment']['custom_lxc'])
     result['deployment'] = deployment
     template = result['template']
     template.setdefault('schema_version', '0.5.0')
@@ -521,6 +537,15 @@ def validate(recipe):
     return files
 
 
+def engine_usb_line(deployment, line):
+    """Whether a line is one the recorded USB devices of the member need. One
+    the user wrote by hand is the user's, as in any container."""
+    try:
+        return line.strip() in oci_usb_passthrough.lines(deployment)
+    except ValueError:
+        return oci_usb_passthrough.own(line)
+
+
 def normalize(record):
     """Project a dedicated member into common desired state, without enabling it.
 
@@ -668,11 +693,14 @@ def normalize(record):
     # The console log line, its start hook and what shows the content mounted
     # inside a host directory are not replayed: the installer that rebuilds the
     # member sets them itself, and replaying them too would leave two of each.
+    # So are the lines of the recorded USB devices, exactly those, and the
+    # lines the user added, which the member keeps as any container does.
     raw_runtime = [line for line in config.splitlines() if line.startswith('lxc.')
                    and line.partition(': ')[0] not in ('lxc.environment.runtime', 'lxc.init.cwd',
                                                        'lxc.signal.halt', 'lxc.console.logfile')
                    and not oci_nested_mounts.own(line)
-                   and not oci_usb_passthrough.own(line)
+                   and not engine_usb_line(deployment, line)
+                   and line not in deployment.get('custom_lxc', [])
                    and not oci_console.is_dhcp_hook(line)
                    and not oci_console.is_start_mark_hook(line)]
     return {'schema_version': 1, 'deployment': plan, 'runtime': runtime,

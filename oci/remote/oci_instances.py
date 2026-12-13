@@ -28,8 +28,12 @@ ROOT = Path('/usr/local/share/proxmenux/oci/instances')
 MARKER = 'proxmenux-instance='
 # Stands for the address of the container until the installation knows it.
 ADDRESS_MARK = '@CONTAINER_ADDRESS@'
+STACK_ADDRESS_MARK = '@STACK_LAN_IP@'
 ACTIVE = {'installing', 'assembling', 'updating', 'recovering'}
 _registry_lock = ContextVar('oci_registry_lock', default=None)
+# The user the installer last gave the application, kept when a change made
+# in Proxmox that gives it another one is saved before the next operation.
+ADOPTED_FROM_IDS = 'application_ids_before_adoption'
 
 
 def now():
@@ -226,6 +230,68 @@ def follow_address(deployment, template=None, record=None):
     return followed
 
 
+def follow_stack_addresses(services, records, address_of):
+    """Variables of the members of a stack built from the fixed LAN address of
+    one of its frontends take the address that frontend has now;
+    address_of(vmid) gives it, None without a fixed one. A variable
+    changed by hand since it was built is left as the user wrote it. Returns
+    the names of the variables changed, by VMID."""
+    by_name = {service.get('name'): service for service in services}
+    changed = {}
+    for service in services:
+        record = records.get(int(service['vmid']))
+        for name, binding in (service.get('public_environment_bindings') or {}).items():
+            target = by_name.get((binding or {}).get('target_service'))
+            pattern = (binding or {}).get('value')
+            if (record is None or target is None or not isinstance(pattern, str)
+                    or pattern.count(STACK_ADDRESS_MARK) != 1):
+                continue
+            address = address_of(int(target["vmid"]))
+            if address is None:
+                continue
+            for item in record['deployment'].get('environment', []):
+                if item.get('name') != name:
+                    continue
+                # Installed before the address was recorded: the one the
+                # frontend was given then.
+                built = item.get('frontend_address') or fixed_address(target.get('frontend_ipv4'))
+                if built and item.get('value') == pattern.replace(STACK_ADDRESS_MARK, built):
+                    if built != address:
+                        item['value'] = pattern.replace(STACK_ADDRESS_MARK, address)
+                        changed.setdefault(int(service['vmid']), []).append(name)
+                    item['frontend_address'] = address
+                elif item.get('value') == pattern.replace(STACK_ADDRESS_MARK, address):
+                    # Set to the new address already: it goes on following.
+                    item['frontend_address'] = address
+    return changed
+
+
+def stale_stack_addresses(services, records, environment_of):
+    """The members whose container runs with another value of a variable
+    that follows the address of a frontend than the one their record holds,
+    such as after the address changed or after an operation that was undone;
+    environment_of(vmid) gives the variables of the container. Returns their
+    VMIDs."""
+    stale = set()
+    for service in services:
+        vmid = int(service['vmid'])
+        record = records.get(vmid)
+        bindings = service.get('public_environment_bindings') or {}
+        if record is None or not bindings:
+            continue
+        following = {}
+        for item in record['deployment'].get('environment', []):
+            pattern = (bindings.get(item.get('name')) or {}).get('value')
+            address = item.get('frontend_address')
+            if isinstance(pattern, str) and address and item.get('value') == pattern.replace(STACK_ADDRESS_MARK, address):
+                following[item['name']] = item['value']
+        if following:
+            live = environment_of(vmid)
+            if any(live.get(name) != value for name, value in following.items()):
+                stale.add(vmid)
+    return stale
+
+
 def observe(vmid, installation_id, archive, digest, image=None):
     """Collect evidence before changing the current desired-state contract.
     An installation observed again passes its saved image metadata, since the
@@ -263,6 +329,7 @@ def finish(root, vmid, archive, digest, address=None):
     observed = observe(vmid, value['installation_id'], archive, digest)
     value.update(status='assembling' if value['deployment'].get('stack_managed') else 'installed',
                  completed_at=now(), observed=observed)
+    value.pop(ADOPTED_FROM_IDS, None)
     write(location(root, vmid), value)
 
 

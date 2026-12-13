@@ -4,6 +4,7 @@ multi-container application, without rebuilding any of its containers."""
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 from pathlib import Path
@@ -356,8 +357,10 @@ def record_member(root, vmid):
         config = instances.command('pct', 'config', str(vmid))
         keys = (transaction.settings(record['observed']['config'].encode()).keys()
                 | transaction.settings(config).keys())
+        before = copy.deepcopy(record)
         reconcile.adopt_settings(record, config, plan,
                                  owned=[key for key in keys if reconcile.MOUNT_OR_DEVICE.fullmatch(key)])
+        transaction.remember_application_ids(before, record)
         instances.write(instances.location(root, vmid), record)
     register(root, vmid)
 
