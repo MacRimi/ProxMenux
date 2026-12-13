@@ -580,6 +580,10 @@
       "cs:twingate-connector"
     ],
     [
+      "oci:unsloth",
+      "cs:unsloth"
+    ],
+    [
       "oci:caddy",
       "oci:caddy-cloudflare",
       "oci:caddy-cloudflare-ddns",

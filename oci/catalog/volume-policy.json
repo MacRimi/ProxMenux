@@ -213,6 +213,9 @@
     "calibre-web-nextgen": [
       "/calibre-library",
       "/cwa-book-ingest"
+    ],
+    "unsloth": [
+      "/workspace"
     ]
   },
   "sizes": {
@@ -264,6 +267,9 @@
     },
     "opengym": {
       "/data": 8
+    },
+    "unsloth": {
+      "/opt/unsloth-studio": 32
     }
   }
 }

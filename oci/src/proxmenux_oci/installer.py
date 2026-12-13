@@ -2162,6 +2162,9 @@ def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
     targets = profile.get("amd_gfx_targets")
     if targets and host.rocm_support(found.get("amd_gfx_target"), tuple(targets)) is None:
         return False
+    # The same for a CUDA image built for newer NVIDIA generations only.
+    if host.nvidia_below(profile.get("nvidia_min_compute_capability"), found.get("nvidia_gpus")):
+        return False
     for request in profile.get("device_requests", []):
         if request.get("kind") == "nvidia-runtime":
             if not found["nvidia"]:
@@ -2176,6 +2179,23 @@ def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
             if not any(found[vendor] for vendor in wanted):
                 return False
     return True
+
+
+def nvidia_too_old_note(profiles: list[dict[str, Any]], usable: list[dict[str, Any]],
+                        found: dict[str, Any]) -> str | None:
+    """Why an NVIDIA profile is not offered when the GPU of the host is of an
+    older generation than its image needs, or None."""
+    offered = {item["id"] for item in usable}
+    unknown = {**found, "nvidia_gpus": []}
+    left_out = [item for item in profiles if item["id"] not in offered
+                and item.get("nvidia_min_compute_capability") and _profile_usable(item, unknown)]
+    if not left_out:
+        return None
+    minimum = min(host.compute_capability(item["nvidia_min_compute_capability"]) or (0, 0) for item in left_out)
+    gpus = ", ".join(f"{item['name']} ({item['compute_capability']})" for item in found.get("nvidia_gpus") or [])
+    return translate("The NVIDIA acceleration of this application needs a GPU with CUDA compute capability "
+                     "{minimum} or newer, and this host has {gpus}, so it is not offered.").format(
+        minimum=f"{minimum[0]}.{minimum[1]}", gpus=gpus)
 
 
 def confirm_experimental_rocm(ui) -> bool:
@@ -2222,17 +2242,24 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         # unless its recipe asks for the GPU choice there too.
         asked = (advanced or not installer_profile.get("selkies")
                  or installer_profile["selkies"].get("gpu_prompt") == "every-mode")
+        too_old = nvidia_too_old_note(profiles, usable, found)
         if asked and len(usable) < len(profiles) and len(usable) == 1:
             # Nothing but the CPU is left: say why there is nothing to choose.
             # A recipe whose image cannot use the AMD or Intel GPU the host
             # has says so, and what to install for it instead.
             unsupported = (hardware.get("unsupported_gpu") or {}).get("warning")
-            if unsupported and (found.get("amd") or found.get("intel")):
-                ui.message(translate(unsupported))
+            if unsupported and (found.get("amd") or found.get("intel") or too_old):
+                text = translate(unsupported)
+            elif too_old:
+                # The note already names the GPU the host has; "no usable GPU" would contradict it.
+                text = ""
             else:
-                ui.message(translate("No usable GPU was found on this host. The application will be installed "
-                                     "without hardware acceleration."))
+                text = translate("No usable GPU was found on this host. The application will be installed "
+                                 "without hardware acceleration.")
+            ui.message("\n\n".join(part for part in (too_old, text) if part))
             asked = False
+        elif asked and too_old:
+            ui.message(too_old)
         while True:
             selected_hardware_profile = (
                 ui.choose(

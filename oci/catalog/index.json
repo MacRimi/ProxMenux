@@ -19837,6 +19837,38 @@
       "added": "2026-09-22"
     },
     {
+      "id": "unsloth",
+      "provider": "official",
+      "template_family": "curated-profile",
+      "title": "Unsloth",
+      "repository": "https://github.com/unslothai/unsloth",
+      "description": "Run and fine-tune open AI models from a web UI, with JupyterLab and the Unsloth notebooks.",
+      "website": "https://unsloth.ai/",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/unsloth.webp",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "unsloth/unsloth:latest",
+      "category": "ai",
+      "category_label": "AI / Coding & Dev-Tools",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/unsloth.json",
+      "template": "apps/unsloth.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false,
+      "template_id": "image-unsloth"
+    },
+    {
       "id": "uptimekuma",
       "source_app_id": "uptimekuma",
       "provider": "louislam",

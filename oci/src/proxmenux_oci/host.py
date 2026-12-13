@@ -232,7 +232,53 @@ _LSUSB_LINE = _hardware._LSUSB_LINE
 
 
 def gpus(root: Path = Path("/")) -> dict[str, Any]:
-    return _hardware.gpus(root)
+    found = _hardware.gpus(root)
+    found["nvidia_gpus"] = nvidia_gpus() if found.get("nvidia") else []
+    return found
+
+
+def compute_capability(value: Any) -> tuple[int, int] | None:
+    """A CUDA compute capability as (major, minor): "6.1" is (6, 1)."""
+    match = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", str(value or ""))
+    return (int(match[1]), int(match[2])) if match else None
+
+
+def nvidia_gpus(output: str | None = None) -> list[dict[str, Any]]:
+    """The NVIDIA GPUs of the host, each with its name and its compute
+    capability, None when the driver does not report it. A driver too old
+    for the query gives an empty list: nothing is known."""
+    if output is None:
+        try:
+            result = subprocess.run(["nvidia-smi", "--query-gpu=name,compute_cap", "--format=csv,noheader"],
+                                    capture_output=True, text=True, timeout=15, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        if result.returncode != 0:
+            return []
+        output = result.stdout
+    found = []
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        name, comma, capability = line.rpartition(",")
+        parsed = compute_capability(capability)
+        found.append({"name": (name if comma else capability).strip(),
+                      "compute_capability": f"{parsed[0]}.{parsed[1]}" if parsed else None})
+    return found
+
+
+def nvidia_below(minimum: Any, gpus_found: list[dict[str, Any]] | None) -> bool:
+    """Whether every NVIDIA GPU of the host is known to be older than the
+    compute capability `minimum`. A GPU whose capability is unknown, or no
+    GPU listed, never rules a profile out."""
+    wanted = compute_capability(minimum)
+    if wanted is None or not gpus_found:
+        return False
+    for item in gpus_found:
+        capability = compute_capability(item.get("compute_capability"))
+        if capability is None or capability >= wanted:
+            return False
+    return True
 
 
 def amd_gfx_target(root: Path = Path("/")) -> int | None:

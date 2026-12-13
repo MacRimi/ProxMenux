@@ -733,6 +733,13 @@ An update or a Modify starts from that check and asks the running application be
 
 The installation shows one option for each profile the host can serve: a profile whose device is not on the host is not listed. Each profile declares the devices it passes and the variables it sets.
 
+A profile whose image carries GPU code for some generations only says which ones, and is not listed on a host whose GPU is older:
+
+| Field of a profile | What it is |
+|---|---|
+| `amd_gfx_targets` | The AMD generations the ROCm image has kernels for, as `gfx_target_version` numbers (`100300` is gfx1030). A GPU of the same family is offered as experimental, presented as the generation the image has |
+| `nvidia_min_compute_capability` | The oldest CUDA compute capability the image runs on, as a string: `"7.5"` is Turing (RTX 20). It is read with `nvidia-smi --query-gpu=compute_cap`; the profile is offered when any NVIDIA GPU of the host reaches it, or when the driver does not report it. When the profile is not offered for this reason, the installation says which GPU the host has and what the image needs |
+
 | Field of a device request | What it is |
 |---|---|
 | `kind` | `character-device` for a device node such as a render node, or `nvidia-runtime` for an NVIDIA GPU with the driver files of the host |
