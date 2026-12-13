@@ -6025,6 +6025,8 @@
       "start": "échec du démarrage : {value}",
       "borgTargetsUpdate": "échec de la mise à jour de borg-targets.txt : {value}",
       "pbsTargetsUpdate": "échec de la mise à jour de pbs-manual-configs.txt : {value}",
+      "pbsNamespaceDestination": "Namespace non valide pour cette destination PBS",
+      "pbsNamespaceFormat": "Namespace non valide : jusqu'à 7 niveaux séparés par /, composés de lettres, chiffres, _, - ou .",
       "unitsUpdate": "échec de la mise à jour des unités systemd : {value}",
       "borgTargetsWrite": "échec de l'écriture de borg-targets.txt : {value}",
       "jobWrite": "échec de l'écriture des fichiers de la tâche : {value}",

@@ -6178,6 +6178,8 @@
       "start": "no se pudo iniciar: {value}",
       "borgTargetsUpdate": "no se pudo actualizar borg-targets.txt: {value}",
       "pbsTargetsUpdate": "no se pudo actualizar pbs-manual-configs.txt: {value}",
+      "pbsNamespaceDestination": "namespace no válido para este destino PBS",
+      "pbsNamespaceFormat": "namespace no válido: hasta 7 niveles separados por /, cada uno con letras, dígitos, _, - o .",
       "unitsUpdate": "no se pudieron actualizar las unidades de systemd: {value}",
       "borgTargetsWrite": "no se pudo escribir borg-targets.txt: {value}",
       "jobWrite": "no se pudieron escribir los archivos de la tarea: {value}",

@@ -1874,9 +1874,21 @@
         "notEmpty": "Pred odstránením IP sady odstráňte jej položky.",
         "uncertain": "Zmenu sa nepodarilo overiť. Pred ďalším pokusom skontrolujte obnovený zoznam.",
         "editor": {
-          "create": { "alias": "Pridať alias", "ipset": "Pridať IP sadu", "entry": "Pridať položku" },
-          "update": { "alias": "Upraviť alias", "ipset": "Upraviť IP sadu", "entry": "Upraviť položku" },
-          "delete": { "alias": "Odstrániť alias", "ipset": "Odstrániť IP sadu", "entry": "Odstrániť položku" }
+          "create": {
+            "alias": "Pridať alias",
+            "ipset": "Pridať IP sadu",
+            "entry": "Pridať položku"
+          },
+          "update": {
+            "alias": "Upraviť alias",
+            "ipset": "Upraviť IP sadu",
+            "entry": "Upraviť položku"
+          },
+          "delete": {
+            "alias": "Odstrániť alias",
+            "ipset": "Odstrániť IP sadu",
+            "entry": "Odstrániť položku"
+          }
         }
       },
       "chooseAddressReference": "Vybrať alias alebo IP sadu",
@@ -5565,6 +5577,8 @@
       "start": "Úlohu sa nepodarilo spustiť: {value}",
       "borgTargetsUpdate": "Súbor borg-targets.txt sa nepodarilo aktualizovať: {value}",
       "pbsTargetsUpdate": "Súbor pbs-manual-configs.txt sa nepodarilo aktualizovať: {value}",
+      "pbsNamespaceDestination": "Neplatný menný priestor pre tento cieľ PBS.",
+      "pbsNamespaceFormat": "Neplatný menný priestor: najviac 7 úrovní oddelených /, z písmen, číslic, _, - alebo bodky.",
       "unitsUpdate": "Jednotky systemd sa nepodarilo aktualizovať: {value}",
       "borgTargetsWrite": "Súbor borg-targets.txt sa nepodarilo uložiť: {value}",
       "jobWrite": "Súbory úlohy sa nepodarilo uložiť: {value}",

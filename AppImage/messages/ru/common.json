@@ -5596,6 +5596,8 @@
       "start": "Не удалось запустить: {value}",
       "borgTargetsUpdate": "Не удалось обновить borg-targets.txt: {value}",
       "pbsTargetsUpdate": "Не удалось обновить pbs-manual-configs.txt: {value}",
+      "pbsNamespaceDestination": "Недопустимое пространство имён для этого места назначения PBS",
+      "pbsNamespaceFormat": "Недопустимое пространство имён: до 7 уровней через /, из букв, цифр, _, - или .",
       "unitsUpdate": "Не удалось обновить юниты systemd: {value}",
       "borgTargetsWrite": "Не удалось записать borg-targets.txt: {value}",
       "jobWrite": "Не удалось записать файлы задания: {value}",

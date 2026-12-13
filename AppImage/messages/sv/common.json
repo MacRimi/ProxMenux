@@ -6025,6 +6025,8 @@
       "start": "det gick inte att starta: {value}",
       "borgTargetsUpdate": "det gick inte att uppdatera borg-targets.txt: {value}",
       "pbsTargetsUpdate": "det gick inte att uppdatera pbs-manual-configs.txt: {value}",
+      "pbsNamespaceDestination": "Ogiltigt namnområde för den här PBS-destinationen",
+      "pbsNamespaceFormat": "Ogiltigt namnområde: upp till 7 nivåer åtskilda av /, med bokstäver, siffror, _, - eller .",
       "unitsUpdate": "det gick inte att uppdatera systemd-enheter: {value}",
       "borgTargetsWrite": "det gick inte att skriva borg-targets.txt: {value}",
       "jobWrite": "det gick inte att skriva jobbfiler: {value}",

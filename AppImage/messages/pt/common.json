@@ -6025,6 +6025,8 @@
       "start": "falha ao iniciar: {value}",
       "borgTargetsUpdate": "falha ao atualizar borg-targets.txt: {value}",
       "pbsTargetsUpdate": "falha ao atualizar pbs-manual-configs.txt: {value}",
+      "pbsNamespaceDestination": "Namespace inválido para este destino PBS",
+      "pbsNamespaceFormat": "Namespace inválido: até 7 níveis separados por /, compostos por letras, dígitos, _, - ou .",
       "unitsUpdate": "falha ao atualizar as unidades systemd: {value}",
       "borgTargetsWrite": "falha ao escrever borg-targets.txt: {value}",
       "jobWrite": "falha ao escrever os arquivos do trabalho: {value}",

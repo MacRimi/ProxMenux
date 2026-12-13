@@ -6025,6 +6025,8 @@
       "start": "impossibile avviare: {value}",
       "borgTargetsUpdate": "impossibile aggiornare borg-targets.txt: {value}",
       "pbsTargetsUpdate": "impossibile aggiornare pbs-manual-configs.txt: {value}",
+      "pbsNamespaceDestination": "Namespace non valido per questa destinazione PBS",
+      "pbsNamespaceFormat": "Namespace non valido: fino a 7 livelli separati da /, composti da lettere, cifre, _, - o .",
       "unitsUpdate": "impossibile aggiornare le unità systemd: {value}",
       "borgTargetsWrite": "impossibile scrivere borg-targets.txt: {value}",
       "jobWrite": "impossibile scrivere i file del job: {value}",

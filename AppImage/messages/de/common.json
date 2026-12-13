@@ -6025,6 +6025,8 @@
       "start": "Start fehlgeschlagen: {value}",
       "borgTargetsUpdate": "borg-targets.txt konnte nicht aktualisiert werden: {value}",
       "pbsTargetsUpdate": "pbs-manual-configs.txt konnte nicht aktualisiert werden: {value}",
+      "pbsNamespaceDestination": "Ungültiger Namespace für dieses PBS-Ziel",
+      "pbsNamespaceFormat": "Ungültiger Namespace: bis zu 7 durch / getrennte Ebenen aus Buchstaben, Ziffern, _, - oder .",
       "unitsUpdate": "systemd-Units konnten nicht aktualisiert werden: {value}",
       "borgTargetsWrite": "borg-targets.txt konnte nicht geschrieben werden: {value}",
       "jobWrite": "Auftragsdateien konnten nicht geschrieben werden: {value}",

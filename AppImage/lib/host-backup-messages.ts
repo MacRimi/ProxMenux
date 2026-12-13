@@ -31,6 +31,8 @@ const fixed = new Map<string, string>([
   ["could not resolve default profile paths", "backup.apiErrors.defaultPaths"],
   ["retention must be an object", "backup.apiErrors.retentionObject"],
   ["pbs_repository is required", "backup.apiErrors.pbsRepository"],
+  ["invalid namespace for this PBS destination", "backup.apiErrors.pbsNamespaceDestination"],
+  ["invalid namespace: up to 7 levels separated by /, each made of letters, digits, _, - or .", "backup.apiErrors.pbsNamespaceFormat"],
   ["pbs_encrypt_mode must be 'none', 'new' or 'existing'", "backup.apiErrors.pbsEncryption"],
   ["failed to create PBS encryption keyfile", "backup.apiErrors.pbsKeyFailed"],
   ["failed to create PBS encryption keyfile (is proxmox-backup-client installed?)", "backup.apiErrors.pbsClientMissing"],
