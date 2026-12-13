@@ -1006,6 +1006,7 @@ class HealthPersistence:
                                     # flow honest (invalidates the storage cache, groups with the
                                     # other capacity events).
                                     ('storage', 'vm_disk_'),
+                                    ('storage', 'guest_snapshot_'),
                                     ('memory', 'memory_'),
                                     ('pve_services', 'pve_service_'), ('vms', 'vmct_'), ('vms', 'vm_'), ('vms', 'ct_'),
                                     # ── Storage keys — HealthMonitor emits these under `storage` category

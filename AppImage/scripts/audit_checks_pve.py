@@ -27,6 +27,7 @@ from audit_checks import (
     AREA_STORAGE, AREA_SYSTEM, LYNIS_RUN_BUDGET, register,
 )
 import audit_policy
+from guest_snapshots import snapshot_sections
 
 CLASS_CRITICAL = audit_store.CLASS_CRITICAL
 CLASS_WARNING = audit_store.CLASS_WARNING
@@ -1616,29 +1617,6 @@ def _schedule_age_limit(schedule, grace_ratio: float = 0.5):
 # margin before the last scrub is reported as overdue.
 
 
-def _snapshot_sections(text: str) -> list[tuple[str, str]]:
-    """Return each snapshot section of a guest configuration.
-
-    A configuration keeps its live settings first and then one ``[name]``
-    section per snapshot.
-    """
-    out = []
-    name = None
-    body: list[str] = []
-    for line in text.splitlines():
-        header = re.match(r"^\[([^\]]+)\]", line)
-        if header:
-            if name is not None:
-                out.append((name, "\n".join(body)))
-            name, body = header.group(1), []
-            continue
-        if name is not None:
-            body.append(line)
-    if name is not None:
-        out.append((name, "\n".join(body)))
-    return out
-
-
 @register("guests.stuck_snapshots", AREA_GUESTS, "WARNING")
 def _stuck_snapshots(ctx):
     """Snapshots left mid-operation.
@@ -1656,7 +1634,7 @@ def _stuck_snapshots(ctx):
 
     stuck, total = [], 0
     for vmid, (kind, text) in sorted(configs.items()):
-        for name, body in _snapshot_sections(text):
+        for name, body in snapshot_sections(text):
             total += 1
             m = re.search(r"^snapstate:\s*(\S+)", body, re.M)
             if m:
@@ -1690,7 +1668,7 @@ def _stuck_snapshots(ctx):
     suspicious, uncertain = [], []
     for snapshot in stuck:
         text = configs[snapshot["vmid"]][1]
-        body = next(b for n, b in _snapshot_sections(text) if n == snapshot["snapshot"])
+        body = next(b for n, b in snapshot_sections(text) if n == snapshot["snapshot"])
         stamp = re.search(r"^snaptime:\s*(\d+)", body, re.M)
         if str(snapshot["vmid"]) in active_ids or not stamp or time.time() - int(stamp.group(1)) < 3600:
             uncertain.append(snapshot)

@@ -1222,6 +1222,12 @@ class HealthMonitor:
             if not isinstance(block, dict):
                 continue
             self._apply_dismiss_aware_status(block)
+            if cat_key == 'storage':
+                snapshots = self._check_guest_snapshots(active_errors)
+                if snapshots:
+                    import guest_snapshots
+                    self._apply_dismiss_aware_status(snapshots)
+                    block = details[cat_key] = guest_snapshots.with_warnings(block, snapshots)
             status = block.get('status', 'OK')
             reason = (block.get('reason') or '').strip()
             label = cat_key.replace('_', ' ').capitalize()
@@ -6386,6 +6392,27 @@ class HealthMonitor:
             'reason': f'{len(checks)} running CT(s) within safe rootfs usage',
             'checks': checks,
         }
+
+    def _check_guest_snapshots(self, active_errors):
+        """Check local snapshot ages every 15 minutes or after a threshold edit."""
+        if getattr(self, "platform_type", "pve") == "pbs":
+            return None
+        import guest_snapshots
+        key = 'guest_snapshots'
+        days = guest_snapshots.age_limit()
+        now = time.time()
+        if (self.cached_results.get('snapshot_days') == days
+                and 0 <= now - self.last_check_times.get(key, 0) < 900):
+            result = self.cached_results.get(key)
+        else:
+            result = guest_snapshots.check_age(days, now, active_errors, health_persistence)
+            self.cached_results[key] = result
+            self.cached_results['snapshot_days'] = days
+            self.last_check_times[key] = now
+        # The aggregation step annotates dismissed checks in-place.
+        if result:
+            return dict(result, checks={name: row.copy() for name, row in result['checks'].items()})
+        return None
 
     def _check_vm_disk_usage(self) -> Optional[Dict[str, Any]]:
         """QEMU VM filesystem usage via the guest agent.

@@ -46,6 +46,8 @@ PYTHON_FILES = (
     "tests/storage/test_nvme_status_message.py",
     "tests/test_fastfetch_config_generation.py",
     "tests/test_notification_active_payloads.py",
+    "tests/test_guest_snapshots.py",
+    "AppImage/scripts/tests/test_guest_snapshot_delivery.py",
     "tests/test_security_health_notifications.py",
     "AppImage/scripts/tests/test_apprise_rich_messages.py",
     "AppImage/scripts/tests/test_oom_diagnostics.py",
@@ -90,6 +92,7 @@ NODE_FILES = (
     "tests/test_borg_ssh_guidance.cjs",
     "tests/test_storage_messages.cjs",
     "tests/test_health_text.cjs",
+    "tests/test_guest_snapshots.cjs",
     "tests/test_overview_chart_axis_gutters.cjs",
 )
 

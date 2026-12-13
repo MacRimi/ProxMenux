@@ -357,6 +357,18 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
 
   const translateHealthText = (value?: string): string => {
     if (!value) return ""
+    const snapshot = value.match(/^((?:VM|CT) \d+ \/ [A-Za-z][A-Za-z0-9_-]*: )?Snapshot created (\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC) \(limit: (\d+) d\)$/)
+    if (snapshot) return (snapshot[1] || "") + t("healthStatus.details.guestSnapshotAge", {
+      created: snapshot[2], days: snapshot[3],
+    })
+    if (value.includes("Snapshots older than ")) {
+      // The header can contain several categories, while the Storage row
+      // contains only the snapshot summary.
+      const localized = value.replace(/(^|; )(Storage: )?Snapshots older than (\d+) days: (\d+)(?=; |$)/g,
+        (_, separator, category, days, count) => separator + (category ? t("healthStatus.categories.storage") + ": " : "")
+          + t("runtime.notifications.guestSnapshotSummary", { days, count }))
+      if (localized !== value) return localized
+    }
     // Health summaries include the category before the same detail text.
     if (value.startsWith("Updates: ")) {
       return `${t("healthStatus.categories.updates")}: ${translateHealthText(value.slice(9))}`
@@ -749,7 +761,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
             >
               <div className="flex items-start gap-1.5 sm:gap-2 min-w-0 flex-1">
                 <span className="mt-0.5 shrink-0">{getStatusIcon(checkData.dismissed ? "INFO" : checkData.status, "sm")}</span>
-                <span className="font-medium shrink-0">{formatCheckLabel(checkKey)}</span>
+                <span className="font-medium shrink-0">{checkData.error_key?.startsWith("guest_snapshot_") ? checkKey : formatCheckLabel(checkKey)}</span>
                 <span className="text-muted-foreground break-words whitespace-pre-wrap min-w-0">{translateHealthText(checkData.detail)}</span>
                 {checkData.dismissed && (
                   checkData.permanent ? (
