@@ -12,6 +12,7 @@ import pty
 import re
 import secrets
 import select
+import socket
 import struct
 import fcntl
 import termios
@@ -886,6 +887,32 @@ def script_websocket(ws, session_id):
             os.unlink(web_log_path)
         except:
             pass
+
+def gevent_websocket_handler():
+    from gevent.pywsgi import WSGIHandler
+
+    class WebSocketWSGIHandler(WSGIHandler):
+        def handle_one_response(self):
+            super().handle_one_response()
+            if self.status is None and self.environ.get('HTTP_UPGRADE', '').lower() == 'websocket':
+                # Flask-Sock already sent the close frame on the upgraded socket.
+                # Stop the HTTP request loop and wake its reader without letting
+                # gevent's HTTP cleanup read raw bytes from the TLS connection.
+                transport = self.socket
+                self.socket = None
+                self.close_connection = True
+                try:
+                    transport.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass  # The peer already closed the connection.
+                finally:
+                    try:
+                        self.rfile.close()
+                    finally:
+                        transport.close()
+
+    return WebSocketWSGIHandler
+
 
 def init_terminal_routes(app):
     """Initialize terminal routes with Flask app"""
