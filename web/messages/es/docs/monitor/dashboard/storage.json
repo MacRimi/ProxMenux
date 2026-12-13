@@ -104,7 +104,7 @@
     "smartIntro": "Acciones disponibles, en tres secciones:",
     "smartItems": [
       "<strong>Ejecutar prueba SMART</strong>: dos botones. <em>Prueba corta (~2 min)</em> espera al resultado y lo muestra en el diálogo. <em>Prueba extendida (segundo plano)</em> puede tardar horas en discos grandes, continúa en el servidor y avisa al terminar.",
-      "<strong>Última prueba</strong>: tipo, estado (<em>correcta</em> / <em>fallida</em>) y fecha y hora de la última ejecución.",
+      "<strong>Última prueba</strong> muestra el tipo de prueba y el resultado (<em>correcta</em> o <em>fallida</em>). En discos SAS, las pruebas en curso o canceladas conservan el último resultado. El progreso aparece cuando el disco lo indica.",
       "<strong>Atributos SMART</strong>: tabla completa con ID, nombre, valor, peor valor y estado correcto, aviso o crítico. SATA/SAS muestra la lista numerada. NVMe usa <code>nvme smart-log</code>: temperatura, reserva disponible, porcentaje usado, unidades leídas/escritas, lecturas/escrituras del host, tiempo ocupado del controlador, ciclos de encendido, apagados inseguros, errores del medio, entradas del registro de errores y tiempo con temperatura compuesta en aviso/crítico."
     ],
     "pdfTitle": "Ver informe SMART completo (PDF)",

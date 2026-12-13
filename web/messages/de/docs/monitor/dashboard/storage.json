@@ -104,7 +104,7 @@
     "smartIntro": "Verfügbare Aktionen in drei Bereichen:",
     "smartItems": [
       "<strong>SMART-Test starten</strong> — zwei Schaltflächen. <em>Kurzer Test (~2 Min.)</em> wartet auf das Ergebnis und zeigt es im Dialog. <em>Erweiterter Test (Hintergrund)</em> kann bei großen Laufwerken Stunden dauern, läuft auf dem Server weiter und benachrichtigt bei Abschluss.",
-      "<strong>Letzter Test</strong> — Typ, Status (<em>bestanden</em> / <em>fehlgeschlagen</em>) und Zeitstempel des letzten Laufs.",
+      "<strong>Letzter Test</strong> zeigt den Testtyp und das Ergebnis (<em>bestanden</em> oder <em>fehlgeschlagen</em>). Bei SAS-Laufwerken bleibt das letzte Ergebnis während eines Tests oder nach einem Abbruch erhalten. Der Fortschritt wird angezeigt, wenn das Laufwerk ihn meldet.",
       "<strong>SMART-Attribute</strong> — vollständige Tabelle mit ID, Name, Wert, schlechtestem Wert und Status In Ordnung, Warnung oder Kritisch. SATA/SAS zeigt die nummerierte Liste. NVMe verwendet <code>nvme smart-log</code>: Temperatur, verfügbare Reserve, verbrauchter Anteil, gelesene/geschriebene Einheiten, Hostzugriffe, Controller-Auslastungszeit, Einschaltzyklen, unsichere Abschaltungen, Medienfehler, Fehlerprotokolleinträge und Zeit im Warn-/Kritischbereich der Gesamttemperatur."
     ],
     "pdfTitle": "Vollständigen SMART-Bericht anzeigen (PDF)",

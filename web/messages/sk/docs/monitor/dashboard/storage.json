@@ -104,7 +104,7 @@
     "smartIntro": "Dostupné akcie v troch častiach:",
     "smartItems": [
       "<strong>Spustiť test SMART</strong> — dve tlačidlá. <em>Krátky test (~2 min)</em> počká na výsledok a zobrazí ho v okne. <em>Rozšírený test (na pozadí)</em> môže na veľkých diskoch trvať hodiny, pokračuje na serveri a po dokončení odošle oznámenie.",
-      "<strong>Posledný test</strong> — typ, stav (<em>úspešný</em> / <em>neúspešný</em>) a čas posledného spustenia.",
+      "Položka <strong>Posledný test</strong> zobrazuje typ a výsledok testu (<em>úspešný</em> alebo <em>neúspešný</em>). Na diskoch SAS zostáva posledný výsledok nezmenený aj počas testu alebo po jeho prerušení. Priebeh testu sa zobrazí, ak ho disk hlási.",
       "<strong>Atribúty SMART</strong> — úplná tabuľka s ID, názvom, hodnotou, najhoršou hodnotou a stavom v poriadku, varovanie alebo kritické. SATA/SAS zobrazuje číslovaný zoznam. NVMe používa <code>nvme smart-log</code>: teplotu, dostupnú rezervu, použité percento, prečítané/zapísané jednotky, čítania/zápisy hostiteľa, čas vyťaženia radiča, zapnutia, nebezpečné vypnutia, chyby média, záznamy chýb a čas celkovej teploty vo varovnom/kritickom pásme."
     ],
     "pdfTitle": "Zobraziť úplnú správu SMART (PDF)",

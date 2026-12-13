@@ -104,7 +104,7 @@
     "smartIntro": "Where the actions live. Three sections:",
     "smartItems": [
       "<strong>Run SMART Test</strong> — two buttons. <em>Short Test (~2 min)</em> runs synchronously and shows the result inline. <em>Extended Test (background)</em> can take hours on big drives, runs server-side and fires a notification when it completes.",
-      "<strong>Last Test</strong> — type, status badge (<em>passed</em> / <em>failed</em>) and timestamp of the most recent run.",
+      "<strong>Last Test</strong> shows the test type and result (<em>passed</em> or <em>failed</em>). For SAS disks, running and aborted tests leave the last result unchanged. Progress appears when the disk reports it.",
       "<strong>SMART Attributes</strong> — the full attribute table (ID / name / value / worst / status with OK / warning / critical icons). For SATA / SAS, the classical numbered list. For NVMe, the structured fields from <code>nvme smart-log</code> (temperature, available spare, percentage used, data units written / read, host reads / writes, controller busy time, power cycles, unsafe shutdowns, media errors, error-log entries, warning / critical composite temperature time)."
     ],
     "pdfTitle": "View Full SMART Report (PDF)",
