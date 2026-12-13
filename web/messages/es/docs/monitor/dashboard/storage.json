@@ -233,7 +233,7 @@
       {
         "section": "Analizar espacio · LXC",
         "endpoint": "/api/storage/analysis/lxc/<vmid>",
-        "source": "Se realiza el mismo análisis dentro del contenedor. Si Docker está disponible, también puede estimar el espacio recuperable de las imágenes y la caché de compilación. No se borra nada."
+        "source": "Se realiza el mismo análisis dentro del contenedor. Si Docker está disponible, también puede estimar el espacio recuperable de las imágenes y la caché de compilación. No se elimina nada."
       },
       {
         "section": "Analizar espacio · VM",

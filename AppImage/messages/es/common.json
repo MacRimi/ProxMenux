@@ -456,7 +456,7 @@
     "open": "Analizar espacio",
     "title": "Uso del almacenamiento",
     "host": "Nodo",
-    "scope": "Solo lectura. El cálculo excluye otros puntos de montaje. No se borrará nada.",
+    "scope": "Solo lectura. El cálculo excluye otros puntos de montaje. No se eliminará nada.",
     "guest": "Totales del agente QEMU. No se ejecutan comandos dentro de la máquina virtual.",
     "vmScan": "Analizar la VM Linux",
     "vmHint": "Ejecuta comprobaciones de solo lectura dentro de esta VM Linux mediante el agente de QEMU. Se excluyen otros puntos de montaje.",
