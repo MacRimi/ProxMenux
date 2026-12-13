@@ -366,7 +366,7 @@
       },
       {
         "group": "Zdroje",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Ak sú k dispozícii údaje, upozornenie <code>cpu_high</code> z monitora zdravia uvádza najviac 3 procesy s najvyšším využitím CPU. Pri každom zobrazí názov, PID a percentuálny podiel na celkovej kapacite CPU hostiteľa. Príkazový riadok sa nezobrazuje."
       },
       {
         "group": "Úložisko",

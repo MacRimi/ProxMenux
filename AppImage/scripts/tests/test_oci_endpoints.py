@@ -50,6 +50,32 @@ class CatalogFixture(unittest.TestCase):
         return lxc_apps._oci_instance_meta(190)
 
 
+class OciPortVariableTests(CatalogFixture):
+    def test_the_links_follow_the_port_variable_of_the_record(self):
+        remote = str(SCRIPTS.parents[1] / 'oci' / 'remote')
+        sys.path.insert(0, remote)
+        self.addCleanup(sys.path.remove, remote)
+        import oci_installation_state
+        (self.root / 'instances/191').mkdir(parents=True)
+        record = {'vmid': 191, 'status': 'installed', 'installation_id': 'install-191',
+                  'observed': {'image': {'manifest_digest': 'sha256:' + 'b1' * 32, 'architecture': 'amd64'}},
+                  'deployment': {'environment': [{'name': 'WEBUI_PORT', 'value': '8090'}]},
+                  'template': {'id': 'image-qbittorrent', 'catalog_ui': {'title': 'qBittorrent'},
+                               'first_run': {'endpoints': [{'label': 'Web UI', 'scheme': 'http', 'port': 8080,
+                                                            'path': '/'}]},
+                               'container_contract': {'image': {'reference': 'lscr.io/linuxserver/qbittorrent'},
+                                                      'environment': [{'name': 'WEBUI_PORT', 'example': '8080'}]}}}
+        (self.root / 'instances/191/oci-compose.json').write_text(json.dumps(record))
+        with patch.object(lxc_apps, '_oci_state_module', return_value=oci_installation_state):
+            meta = lxc_apps._oci_instance_meta(191)
+        self.assertEqual(meta['endpoint_port'], 8090)
+        self.assertEqual([e['port'] for e in meta['endpoints']], [8090])
+        self.assertEqual([p['port'] for p in lxc_apps._oci_registration_ports(meta, False)], [8090])
+        # Without the engine the recipe port is kept.
+        with patch.object(lxc_apps, '_oci_state_module', side_effect=ImportError):
+            self.assertEqual(lxc_apps._oci_instance_meta(191)['endpoint_port'], 8080)
+
+
 class OciEndpointTests(CatalogFixture):
     def test_second_endpoint_is_its_own_service_with_the_current_catalog_icon(self):
         # The record was written before the catalog gave go2rtc an icon.

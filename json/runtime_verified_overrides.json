@@ -267,6 +267,23 @@
         }
       ]
     },
+    "omniroute": {
+      "detector": {
+        "installed_via": "command",
+        "command_argv": [
+          "npm",
+          "ls",
+          "-g",
+          "--depth=0",
+          "omniroute"
+        ],
+        "installed_regex": "(?:^|\\s)omniroute@v?(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)(?=\\s|$)",
+        "upstream_type": "http_json",
+        "upstream_url": "https://registry.npmjs.org/-/package/omniroute/dist-tags",
+        "upstream_json_path": "latest",
+        "tag_regex": "^v?(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)$"
+      }
+    },
     "openwebui": {
       "operational": true,
       "detector": {

@@ -60,8 +60,9 @@ class NativeExecWebReadinessTests(unittest.TestCase):
                         adapter.healthcheck(4800)
                 else:
                     adapter.healthcheck(4800)
-            # A failed check then reads the disk usage of the stack to name a full volume.
-            self.assertEqual(probes, ['pct', 'pct', 'curl'] + (['pct'] if status >= 400 else []))
+            # A failed check asks LXC whether the member is stopping, then
+            # reads the disk usage of the stack to name a full volume.
+            self.assertEqual(probes, ['pct', 'pct', 'curl'] + (['lxc-info', 'pct'] if status >= 400 else []))
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2)
 

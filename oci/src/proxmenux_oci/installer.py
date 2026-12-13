@@ -854,7 +854,14 @@ def build_deployment(
             if advanced:
                 shown = ui.ask(label, value.replace(CONTAINER_ADDRESS, ADDRESS_SHOWN), required=True)
                 value = shown.replace(ADDRESS_SHOWN, CONTAINER_ADDRESS)
-            environment.append({"name": name, "value": value, "sensitive": False})
+            entry = {"name": name, "value": value, "sensitive": False}
+            # What the value is built from, so it follows a new fixed address
+            # of the container. DHCP gives the address at the end of the
+            # installation, which records it then.
+            if (CONTAINER_ADDRESS in item["container_address"] and CONTAINER_ADDRESS not in value
+                    and value == own_address_value(item["container_address"], ipv4)):
+                entry.update(address_template=item["container_address"], address=ipv4.split("/", 1)[0])
+            environment.append(entry)
             continue
         if item.get("prompt_user", True) is False:
             if default in (None, "") and item["required"]:

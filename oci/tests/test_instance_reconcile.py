@@ -26,7 +26,10 @@ class MountTests(unittest.TestCase):
     def test_mount_rejects_an_invalid_backup_flag_and_unsupported_options(self):
         for value in (
             'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=2',
-            'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=1,acl=1',
+            'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=1,acl=2',
+            'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=1,mountoptions=sync',
+            'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=1,unknown=1',
+            'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=1,quota=1',
         ):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'Unsupported mount options'):
                 reconcile._mount('mp2', value, 200)
@@ -38,9 +41,36 @@ class MountTests(unittest.TestCase):
                 mount = reconcile._mount('mp2', value, 200)
                 self.assertEqual((mount['type'], mount['backup']), ('managed-volume', False))
 
-    def test_non_integral_disk_size_rejected(self):
-        with self.assertRaises(ValueError):
-            reconcile._managed_size('7M')
+    def test_a_disk_grown_by_part_of_a_gib_keeps_its_exact_size(self):
+        for value, size in (('8G', 8), ('8704M', 8.5), ('7M', 7 / 1024), ('1T', 1024), ('8388608K', 8)):
+            with self.subTest(value=value):
+                self.assertEqual(reconcile._managed_size(value), size)
+                self.assertIs(type(reconcile._managed_size(value)), type(size))
+        for value in (None, '', '0', '8X', 'G'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                reconcile._managed_size(value)
+        mount = reconcile._mount('mp2', 'local-lvm:vm-200-disk-3,mp=/media,size=8704M,backup=1', 200)
+        self.assertEqual(mount['size_gb'], 8.5)
+
+    def test_options_proxmox_alone_uses_are_kept(self):
+        mount = reconcile._mount(
+            'mp2', 'local-lvm:vm-200-disk-3,mp=/media,size=8G,backup=1,acl=1,mountoptions=noatime;nodev,'
+                   'replicate=0,shared=0', 200)
+        self.assertEqual(mount['proxmox_options'],
+                         {'acl': '1', 'mountoptions': 'noatime;nodev', 'replicate': '0', 'shared': '0'})
+        # A quota is set by Proxmox only on a privileged container.
+        mount = reconcile._mount('mp2', 'local-lvm:vm-200-disk-3,mp=/media,size=8G,quota=1', 200, unprivileged=False)
+        self.assertEqual(mount['proxmox_options'], {'quota': '1'})
+        self.assertNotIn('proxmox_options', reconcile._mount('mp2', 'local-lvm:vm-200-disk-3,mp=/media,size=8G', 200))
+
+    def test_the_root_disk_keeps_its_options_and_exact_size(self):
+        deployment = {'rootfs': {'storage': 'local-lvm', 'size_gb': 8, 'proxmox_options': {'acl': '0'}}}
+        reconcile._storage_change('rootfs', 'local-zfs:subvol-200-disk-0,size=8704M,mountoptions=noatime,ro=1',
+                                  deployment, 200)
+        self.assertEqual(deployment['rootfs'], {'storage': 'local-zfs', 'size_gb': 8.5,
+                                                'proxmox_options': {'mountoptions': 'noatime'}})
+        reconcile._storage_change('rootfs', 'local-zfs:subvol-200-disk-0,size=9G', deployment, 200)
+        self.assertEqual(deployment['rootfs'], {'storage': 'local-zfs', 'size_gb': 9})
 
 
 class ProposalTests(unittest.TestCase):

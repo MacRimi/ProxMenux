@@ -6226,6 +6226,23 @@ _OCI_SERVICE_ICONS = {
 }
 
 
+def _oci_told_port(record: dict, port):
+    """The port the container was told to use in place of a port of its
+    recipe, with the engine's own rule: a port variable of the recipe whose
+    example is that port. The recipe's port when none moves it, or when the
+    variable turns it off."""
+    if not isinstance(port, int):
+        return port
+    environment = {item.get("name"): item.get("value")
+                   for item in (record.get("deployment") or {}).get("environment") or []
+                   if isinstance(item, dict)}
+    try:
+        told = _oci_state_module().told_port(record.get("template") or {}, port, environment)
+    except (ImportError, AttributeError):
+        return port
+    return told or port
+
+
 def _oci_instance_meta(vmid) -> Optional[dict]:
     """What ProxMenux itself recorded when it installed this container.
 
@@ -6276,6 +6293,7 @@ def _oci_instance_meta(vmid) -> Optional[dict]:
     # scheme. Chromium exposes 3000 and 3001 and serves on 3001 over https.
     endpoint = next((e for e in (template.get("first_run") or {}).get("endpoints") or []
                      if isinstance(e, dict) and e.get("port")), None) or ui.get("launch") or {}
+    endpoint = dict(endpoint, port=_oci_told_port(record, endpoint.get("port"))) if endpoint else endpoint
     ports = []
     for entry in contract.get("ports") or []:
         try:
@@ -6304,7 +6322,7 @@ def _oci_instance_meta(vmid) -> Optional[dict]:
     endpoints = []
     endpoint_icons = None
     for entry in (template.get("first_run") or {}).get("endpoints") or []:
-        port = entry.get("port") if isinstance(entry, dict) else None
+        port = _oci_told_port(record, entry.get("port")) if isinstance(entry, dict) else None
         if not isinstance(port, int) or not 1 <= port <= 65535 or port in [e["port"] for e in endpoints]:
             continue
         detail = {"port": port,

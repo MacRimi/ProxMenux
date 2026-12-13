@@ -23,7 +23,7 @@
   },
   "topRow": {
     "heading": "Översta raden: lagringsöversikt",
-    "intro": "När fliken öppnas sammanfattar fyra kort total kapacitet, lokal användning, fjärranvändning och fysiska diskar. De ger snabba svar; korten nedanför innehåller detaljerna.",
+    "intro": "När fliken öppnas sammanfattar fyra kort total kapacitet, lokal användning, fjärranvändning och fysiska diskar. De ger snabba svar; korten nedanför innehåller detaljerna. Som administratör kan du välja ”Analysera utrymme” ovanför korten för att kontrollera värden. För en LXC-container eller virtuell maskin som körs finns samma knapp under indikatorn för diskanvändning i detaljvyn.",
     "imageAlt": "Fliken Lagring med fyra kort: total kapacitet, lokal användning, fjärranvändning och fysiska diskar",
     "imageCaption": "Översta raden: total kapacitet och antal diskar, lokalt och på distans använda byte samt fysiska diskar per typ med statusöversikt.",
     "headerCard": "Kort",
@@ -104,7 +104,7 @@
     "smartIntro": "Tillgängliga åtgärder i tre avsnitt:",
     "smartItems": [
       "<strong>Kör SMART-test</strong> — två knappar. <em>Kort test (~2 min)</em> väntar på resultatet och visar det i dialogen. <em>Utökat test (bakgrund)</em> kan ta timmar på stora diskar, fortsätter på servern och aviserar när det är klart.",
-      "<strong>Senaste test</strong> — typ, status (<em>godkänt</em> / <em>underkänt</em>) och tidsstämpel för senaste körningen.",
+      "<strong>Senaste test</strong> visar testtyp och resultat (<em>godkänt</em> eller <em>underkänt</em>). På SAS-diskar påverkar pågående eller avbrutna tester inte det senaste resultatet. Förloppet visas när disken rapporterar det.",
       "<strong>SMART-attribut</strong> — fullständig tabell med ID, namn, värde, sämsta värde och status bra, varning eller kritiskt. SATA/SAS visar den numrerade listan. NVMe använder <code>nvme smart-log</code>: temperatur, tillgänglig reserv, förbrukad andel, lästa/skrivna enheter, värdläsningar/-skrivningar, styrenhetens upptagna tid, startcykler, osäkra avstängningar, mediefel, felloggposter och tid med sammansatt temperatur i varnings-/kritiskt område."
     ],
     "pdfTitle": "Visa fullständig SMART-rapport (PDF)",
@@ -224,6 +224,26 @@
         "section": "Permanenta observationer",
         "endpoint": "/api/storage/observations",
         "source": "SQLite-tabell som Health Monitor uppdaterar varje cykel och behåller efter att aktiva fel lösts."
+      },
+      {
+        "section": "Analysera utrymme · värd",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "Analysen görs i skrivskyddat läge och visar upp till åtta av de största katalogerna direkt under <code>/</code>. Övriga monteringspunkter hoppas över. Tidsgränsen på 24 sekunder och gränsen för svarsstorleken kan ge ofullständiga resultat."
+      },
+      {
+        "section": "Analysera utrymme · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "Samma analys körs i containern. Om Docker är tillgängligt kan det också uppskatta hur mycket utrymme som kan frigöras från avbildningar och byggcache. Inget raderas."
+      },
+      {
+        "section": "Analysera utrymme · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Som standard visar rapporten bara cachade totalsiffror från QEMU:s gästagent. När du öppnar rapporten körs inga kommandon i den virtuella maskinen."
+      },
+      {
+        "section": "Analysera virtuell Linux-maskin",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Den skrivskyddade analysen i en virtuell Linux-maskin startar bara på uttrycklig begäran av en administratör. Den kräver QEMU:s gästagent med <code>guest-exec</code> aktiverat och GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> och <code>du</code>) i <code>/usr/bin</code>."
       }
     ],
     "outro": "Verifiera samlingskedjan på värden:",

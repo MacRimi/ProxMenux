@@ -305,10 +305,26 @@ def kept_settings(changes, deployment):
               'firewall': translate('Network'), 'vlan_tag': translate('VLAN tag')}
     kept = []
     for key, value in changes.items():
+        if key == 'entrypoint' and value is None:
+            # Released: the new container follows the image.
+            continue
         section, name = transaction.ADOPTABLE[key]
         if (deployment.get(section, {}) if section else deployment).get(name) == value:
             kept.append(labels[key])
     return list(dict.fromkeys(kept))
+
+
+def report_own_address(record, desired):
+    """Name the variables that took the new address of the container."""
+    before = {item['name']: item.get('value') for item in record['deployment'].get('environment', [])}
+    names = [item['name'] for item in desired['deployment'].get('environment', [])
+             if isinstance(item.get('address_template'), str) and isinstance(item.get('address'), str)
+             and before.get(item['name']) != item.get('value')
+             and item.get('value') == item['address_template'].replace(instances.ADDRESS_MARK, item['address'])]
+    if names:
+        msg_info2(f"{translate('Variables built from the address of the container take its new address:')} "
+                  f"{', '.join(names)}")
+        transaction.log(f"variables following the container address: {', '.join(names)}")
 
 
 def application_name(record, vmid):
@@ -334,11 +350,13 @@ def backup_native_settings(vmid, storage):
 
 def adopt_proxmox_changes(record, config, vmid):
     """Take into the record what the user changed in Proxmox since the last
-    operation, as OCI Manage does before it acts: disks moved or grown, host
-    directories, mounts and devices added or taken away, variables, detached
-    disks and raw lxc.* lines. The update then keeps them in the new container
-    instead of refusing them. A change that cannot be kept safely, such as a
-    data volume removed, still stops here and says which one."""
+    operation, as OCI Manage does before it acts: disks moved or grown, their
+    options, host directories, mounts and devices added or taken away, data
+    volumes taken off an optional path (kept as unused disks), variables,
+    detached disks and raw lxc.* lines. The update then keeps them in the new
+    container instead of refusing them. A change that cannot be kept safely,
+    such as a disk taken off a path the recipe requires, still stops here and
+    says why."""
     if (record.get('stack') or record.get('stack_member') or record.get('native_stack_intent')
             or record.get('deployment', {}).get('stack_managed')
             or sha(config) == record.get('observed', {}).get('config_sha256')):
@@ -390,6 +408,7 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
                 with oci_operation_notice.operation([vmid], 'modify', application_name(record, vmid)):
                     # Validate the native plan before an optional full backup.
                     oci_native_modify.plan(record, desired, config)
+                    report_own_address(record, desired)
                     backup_native_settings(vmid, keep_backup)
                     return oci_native_modify.apply(instances.ROOT, record, desired, config,
                                                    acknowledge_external_data=acknowledge_external_data)
@@ -412,6 +431,7 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         if archive is None:
             msg_ok(translate('The image is already up to date; nothing was changed.'))
             return
+        report_own_address(record, desired)
         file_storage = None
         if keep_backup:
             import oci_keep_backup

@@ -366,7 +366,7 @@
       },
       {
         "group": "Resurser",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. När mätdata finns visar larmet <code>cpu_high</code> från Health Monitor upp till 3 processer som använder mest CPU. För varje process visas namn, PID och andel av värdens totala CPU-kapacitet i procent. Kommandoraden visas inte."
       },
       {
         "group": "Lagring",

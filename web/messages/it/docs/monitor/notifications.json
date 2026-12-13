@@ -366,7 +366,7 @@
       },
       {
         "group": "Risorse",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Se sono disponibili dati, l’avviso <code>cpu_high</code> del monitoraggio dell’integrità elenca fino a 3 processi con il maggior consumo di CPU. Per ciascuno mostra nome, PID e percentuale della capacità totale di CPU dell’host, senza la riga di comando."
       },
       {
         "group": "Archiviazione",
