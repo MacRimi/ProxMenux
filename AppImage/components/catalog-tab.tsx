@@ -3,12 +3,14 @@
 // Catalog tab: one place to find and open everything ProxMenux offers — the
 // applications of the OCI manager, the scripts of Community Scripts and the
 // options of the ProxMenux menu. A search on top, a space kept for the
-// featured carousel, the categories of the applications, the tools that are
-// not applications, and one sheet per item whose button runs the same flow
-// as the menu.
+// featured carousel, the row of the user's collections beside what is new,
+// the categories of the applications, the tools that are not applications,
+// and one sheet per item whose button runs the same flow as the menu. The
+// bookmark of a card and of the sheet saves an application in a collection
+// of the signed-in account (catalog_collections.py keeps them).
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, BadgeCheck, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Search, Settings2, X } from "lucide-react"
+import { ArrowLeft, BadgeCheck, Bookmark, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Pencil, Plus, Search, Settings2, Trash2, X } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
@@ -18,6 +20,7 @@ import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
 import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
 import { Button } from "./ui/button"
+import { Input } from "./ui/input"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
@@ -118,9 +121,15 @@ interface CatalogDetail extends CatalogItem {
   gpu?: "nvidia" | "optional" | ""
 }
 
-// A view of the tab: a category of applications, every application, or one
-// of the groups of tools.
+// A collection of the user's own, as the server keeps it: Saved (the one
+// every user starts with) or one they created. The applications are named by
+// the key of the catalog, so an entry survives a refreshed catalog.
+interface Collection { id: number; name: string; is_default: boolean; item_keys: string[]; created_at: string; updated_at: string }
+
+// A view of the tab: a category of applications, every application, one of
+// the groups of tools, or one of the collections of the user.
 type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string } | { type: "plugins" }
+  | { type: "collection"; id: number }
 
 const CS_LOGO = "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/community-scripts.webp"
 const PMX_LOGO = "/images/proxmenux-logo.png"
@@ -398,22 +407,30 @@ function TypeBadge({ item, size }: { item: CatalogItem; size: "card" | "sheet" }
     : <span className={`rounded-full border border-border font-medium text-muted-foreground ${box}`}>{typeLabel(t, item)}</span>
 }
 
-function ItemCard({ item, onOpen }: { item: CatalogItem; onOpen: () => void }) {
+function ItemCard({ item, saved, onOpen, onBookmark }: {
+  item: CatalogItem; saved: boolean; onOpen: () => void; onBookmark: () => void
+}) {
   const t = useT()
   const isLight = useIsLightTheme()
   const titles = useContext(SectionTitles)
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group flex w-full min-w-0 flex-col gap-2 overflow-hidden p-3.5 text-left bg-card border border-border rounded-xl hover:bg-white/5 hover:border-border/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:translate-y-px"
-    >
-      <div className="flex w-full min-w-0 items-center gap-3">
+    // A button cannot hold another one: the card is a container whose first
+    // button opens the sheet from anywhere, and the bookmark sits over it as
+    // a button of its own, so marking an application never opens it.
+    <div className="group relative flex w-full min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-border/80 hover:bg-white/5">
+      <button type="button" onClick={onOpen} aria-label={item.name}
+        className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" />
+      <div className="pointer-events-none relative z-10 flex w-full min-w-0 items-center gap-3">
         <div className="w-14 h-14 rounded-md bg-muted/40 grid place-items-center flex-shrink-0 overflow-hidden">
           <ItemIcon item={item} size="card" />
         </div>
         <span className="flex-1 min-w-0 text-base font-semibold text-foreground leading-tight line-clamp-2 break-words" title={item.name}>{item.name}</span>
         <SourceMark item={item} />
+        <button type="button" onClick={onBookmark} aria-label={t("catalog.collections.bookmark")} title={t("catalog.collections.bookmark")}
+          aria-pressed={saved}
+          className={`pointer-events-auto -mr-1 grid h-8 w-8 flex-shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${saved ? "text-sky-500" : "text-muted-foreground"}`}>
+          <Bookmark className="h-4 w-4" fill={saved ? "currentColor" : "none"} />
+        </button>
       </div>
       {item.summary && <p className="w-full text-sm text-muted-foreground line-clamp-2 m-0">{item.summary}</p>}
       <div className="flex w-full flex-wrap items-center gap-1.5 mt-auto pt-2 border-t border-dashed border-border/60 text-[11px] text-muted-foreground">
@@ -428,7 +445,7 @@ function ItemCard({ item, onOpen }: { item: CatalogItem; onOpen: () => void }) {
         {item.kind === "oci" && <PublisherMark item={item} />}
         {item.architectures.length > 0 && <span className="ml-auto font-mono text-indigo-400">{item.architectures.join(" · ")}</span>}
       </div>
-    </button>
+    </div>
   )
 }
 
@@ -512,8 +529,8 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>
 )
 
-function Sheet({ item, onClose, onRun, related, onOpenOther }: {
-  item: CatalogItem; onClose: () => void; onRun: (advanced: boolean) => void
+function Sheet({ item, saved, onBookmark, onClose, onRun, related, onOpenOther }: {
+  item: CatalogItem; saved: boolean; onBookmark: () => void; onClose: () => void; onRun: (advanced: boolean) => void
   related: CatalogItem[]; onOpenOther: (item: CatalogItem) => void
 }) {
   const t = useT()
@@ -609,6 +626,11 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
             {/* Beside the icon on a wide screen; on a phone, in a row of their own below. */}
             <div className="hidden sm:flex flex-wrap gap-1.5">{badges}</div>
           </div>
+          <button type="button" onClick={onBookmark} aria-label={t("catalog.collections.bookmark")} title={t("catalog.collections.bookmark")}
+            aria-pressed={saved}
+            className={`h-9 w-9 flex-shrink-0 rounded-lg border border-border grid place-items-center hover:bg-muted ${saved ? "text-sky-500" : ""}`}>
+            <Bookmark className="h-4 w-4" fill={saved ? "currentColor" : "none"} />
+          </button>
           <button type="button" onClick={onClose} aria-label={t("actions.close")}
             className="h-9 w-9 flex-shrink-0 rounded-lg border border-border grid place-items-center hover:bg-muted">
             <X className="h-4 w-4" />
@@ -898,11 +920,125 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
   )
 }
 
-function Tile({ icon, label, hint, onClick, disabled }: { icon: string; label: string; hint?: string; onClick?: () => void; disabled?: boolean }) {
+// The answer of a collection route as a sentence of the interface: a name
+// that is already used, one that is empty, the Saved collection, or anything
+// else the backend refused.
+function collectionMessage(t: (key: string) => string, error: unknown) {
+  const code = (error as { body?: { error?: string } } | null)?.body?.error
+  const key = code === "duplicate_name" ? "catalog.collections.errors.duplicate"
+    : code === "empty_name" ? "catalog.collections.errors.empty"
+    : code === "name_too_long" ? "catalog.collections.errors.tooLong"
+    : code === "default_collection" ? "catalog.collections.errors.default"
+    : code === "not_found" ? "catalog.collections.errors.notFound"
+    : "catalog.collections.errors.generic"
+  return t(key)
+}
+
+// The collections an application is in, and the field that creates another
+// one with it. The bookmark always opens this: it never adds the application
+// straight away, so there is only one way to save it.
+function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, onCreate, onClose }: {
+  item: CatalogItem; collections: Collection[]; canEdit: boolean; busy: boolean; error: string
+  onToggle: (id: number, present: boolean) => void; onCreate: (name: string) => void; onClose: () => void
+}) {
+  const t = useT()
+  const [name, setName] = useState("")
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed || busy) return
+    onCreate(trimmed)
+    setName("")
+  }
+  return (
+    <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+      <DialogContent className="max-w-md">
+        <DialogTitle className="text-lg">{t("catalog.collections.pickerTitle")}</DialogTitle>
+        <p className="-mt-2 m-0 truncate text-sm text-muted-foreground" title={item.name}>{item.name}</p>
+        <div className="grid max-h-[min(60vh,22rem)] gap-1 overflow-y-auto">
+          {collections.map(collection => {
+            const checked = collection.item_keys.includes(item.key)
+            return (
+              <button key={collection.id} type="button" role="checkbox" aria-checked={checked}
+                disabled={!canEdit || busy} onClick={() => onToggle(collection.id, !checked)}
+                className="flex min-w-0 items-center gap-3 rounded-lg border border-border px-3 py-2 text-left hover:bg-muted disabled:opacity-60">
+                <span className={`grid h-4 w-4 flex-shrink-0 place-items-center rounded border ${checked ? "border-sky-500 bg-sky-500 text-white" : "border-border"}`}>
+                  {checked && <Check className="h-3 w-3" />}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  {collection.is_default ? t("catalog.collections.saved") : collection.name}
+                </span>
+                <span className="text-xs tabular-nums text-muted-foreground">{collection.item_keys.length}</span>
+              </button>
+            )
+          })}
+        </div>
+        {canEdit && (
+          <form onSubmit={submit} className="flex items-center gap-2 border-t border-border pt-3">
+            <Input value={name} onChange={event => setName(event.target.value)} maxLength={64}
+              placeholder={t("catalog.collections.newName")} aria-label={t("catalog.collections.newName")}
+              className="h-9" />
+            <Button type="submit" size="sm" disabled={!name.trim() || busy}>{t("catalog.collections.create")}</Button>
+          </form>
+        )}
+        {error && <p role="alert" className="m-0 text-sm text-red-500">{error}</p>}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// The name of a new collection, from the row beside the others, or a new name
+// for one of the user's own. Saved is not one of them: it keeps its name.
+function CollectionNameDialog({ title, initial, submitLabel, busy, error, onSubmit, onClose }: {
+  title: string; initial: string; submitLabel: string; busy: boolean; error: string
+  onSubmit: (name: string) => void; onClose: () => void
+}) {
+  const t = useT()
+  const [name, setName] = useState(initial)
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed || busy) return
+    onSubmit(trimmed)
+  }
+  return (
+    <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+      <DialogContent className="max-w-sm">
+        <DialogTitle className="text-lg">{title}</DialogTitle>
+        <form onSubmit={submit} className="grid gap-3">
+          <Input autoFocus value={name} onChange={event => setName(event.target.value)} maxLength={64}
+            placeholder={t("catalog.collections.newName")} aria-label={t("catalog.collections.newName")} />
+          {error && <p role="alert" className="m-0 text-sm text-red-500">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>{t("actions.cancel")}</Button>
+            <Button type="submit" size="sm" disabled={!name.trim() || busy}>{submitLabel}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function NewCollectionTile({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="flex w-[15rem] flex-shrink-0 items-center gap-3 rounded-xl border border-dashed border-border bg-card p-3 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-[10px] border border-border text-muted-foreground">
+        <Plus className="h-4 w-4" />
+      </span>
+      <b className="truncate font-semibold">{label}</b>
+    </button>
+  )
+}
+
+function Tile({ icon, label, hint, onClick, disabled, className = "", size = "md" }: {
+  icon: string; label: string; hint?: string; onClick?: () => void; disabled?: boolean
+  className?: string; size?: "sm" | "md"
+}) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className="flex w-full min-w-0 items-center gap-3.5 rounded-xl border border-border bg-card p-3.5 text-left hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-55 disabled:hover:bg-card">
-      <CategoryTile category={icon} />
+      className={`flex w-full min-w-0 items-center gap-3.5 rounded-xl border border-border bg-card p-3.5 text-left hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-55 disabled:hover:bg-card ${className}`}>
+      <CategoryTile category={icon} size={size} />
       <span className="grid min-w-0">
         <b className="font-semibold max-sm:line-clamp-2 max-sm:break-words sm:truncate">{label}</b>
         {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
@@ -931,10 +1067,21 @@ export function CatalogTab() {
   // Repositories of other developers, once the Monitor accepts them.
   const [addedRepositories, setAddedRepositories] = useState<number | null>(null)
   const [pluginsVersion, setPluginsVersion] = useState(0)
-  const { capabilities } = useAccess()
+  const { capabilities, mode } = useAccess()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [showSettings, setShowSettings] = useState(false)
   const settingsRef = useRef<HTMLDivElement>(null)
+  // The collections of the session: Saved comes with them from the server,
+  // and the bookmark of every card and sheet shows them.
+  const [collections, setCollections] = useState<Collection[]>([])
+  const [collectionsVersion, setCollectionsVersion] = useState(0)
+  const [picker, setPicker] = useState<CatalogItem | null>(null)
+  const [nameDialog, setNameDialog] = useState<{ mode: "create" } | { mode: "rename"; collection: Collection } | null>(null)
+  const [collectionBusy, setCollectionBusy] = useState(false)
+  const [collectionError, setCollectionError] = useState("")
+  // A read-only Monitor only reads its collections: the same session that
+  // cannot run anything cannot change them (permissions.py).
+  const canSaveCollections = mode !== "read_only"
 
   // A menu option that is itself a menu opens at once, as in the console; the
   // LXC wizard opens the Monitor's own. Without the rights to run either,
@@ -986,6 +1133,105 @@ export function CatalogTab() {
     document.addEventListener("visibilitychange", onVisible)
     return () => { active = false; timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", onVisible) }
   }, [language, attempt])
+
+  // The collections of the session, reloaded after every change; the server
+  // keeps them, so they follow the account across browsers and restarts.
+  useEffect(() => {
+    let active = true
+    fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
+      .then(data => { if (active) setCollections(data.collections || []) })
+      .catch(() => { if (active) setCollections([]) })
+    return () => { active = false }
+  }, [collectionsVersion])
+
+  // An application is saved when it is in at least one collection; the
+  // bookmark is filled then, and the picker says in which ones.
+  const savedKeys = useMemo(() => new Set(collections.flatMap(collection => collection.item_keys)), [collections])
+
+  function collectionFailed(error: unknown) {
+    setCollectionError(collectionMessage(t, error))
+  }
+
+  // Marking never adds: this is only called from the picker, with the
+  // collection the user chose.
+  async function toggleCollection(collectionId: number, present: boolean) {
+    if (!picker || collectionBusy) return
+    setCollectionBusy(true)
+    setCollectionError("")
+    try {
+      await fetchApi(`/api/catalog/collections/${collectionId}/items`, {
+        method: "PUT", body: JSON.stringify({ item_key: picker.key, present }),
+      })
+      setCollectionsVersion(n => n + 1)
+    } catch (error) {
+      collectionFailed(error)
+    } finally {
+      setCollectionBusy(false)
+    }
+  }
+
+  // Creating a collection from the picker also saves the application shown.
+  async function createCollectionFromPicker(name: string) {
+    if (!picker || collectionBusy) return
+    setCollectionBusy(true)
+    setCollectionError("")
+    try {
+      const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
+        method: "POST", body: JSON.stringify({ name }),
+      })
+      await fetchApi(`/api/catalog/collections/${created.collection.id}/items`, {
+        method: "PUT", body: JSON.stringify({ item_key: picker.key, present: true }),
+      })
+      setCollectionsVersion(n => n + 1)
+    } catch (error) {
+      collectionFailed(error)
+    } finally {
+      setCollectionBusy(false)
+    }
+  }
+
+  // The row of collections creates an empty one, opened at once; a collection
+  // view renames its own.
+  async function submitCollectionName(name: string) {
+    if (!nameDialog || collectionBusy) return
+    setCollectionBusy(true)
+    setCollectionError("")
+    try {
+      if (nameDialog.mode === "create") {
+        const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
+          method: "POST", body: JSON.stringify({ name }),
+        })
+        setView({ type: "collection", id: created.collection.id })
+      } else {
+        await fetchApi(`/api/catalog/collections/${nameDialog.collection.id}`, {
+          method: "PATCH", body: JSON.stringify({ name }),
+        })
+      }
+      setNameDialog(null)
+      setCollectionsVersion(n => n + 1)
+    } catch (error) {
+      collectionFailed(error)
+    } finally {
+      setCollectionBusy(false)
+    }
+  }
+
+  async function removeCollection(collection: Collection) {
+    if (collectionBusy) return
+    const label = collection.is_default ? t("catalog.collections.saved") : collection.name
+    if (!confirm(t("catalog.collections.deleteConfirm", { name: label }))) return
+    setCollectionBusy(true)
+    setCollectionError("")
+    try {
+      await fetchApi(`/api/catalog/collections/${collection.id}`, { method: "DELETE" })
+      if (view?.type === "collection" && view.id === collection.id) setView(null)
+      setCollectionsVersion(n => n + 1)
+    } catch (error) {
+      collectionFailed(error)
+    } finally {
+      setCollectionBusy(false)
+    }
+  }
 
   // How many plugin repositories were added, for the Catalog settings.
   useEffect(() => {
@@ -1069,9 +1315,17 @@ export function CatalogTab() {
   const listed = useMemo(() => {
     if (!view || view.type === "section" || view.type === "plugins") return []
     if (view.type === "new") return newApps
+    if (view.type === "collection") {
+      const collection = collections.find(c => c.id === view.id)
+      if (!collection) return []
+      // In the order they were saved. An application the catalog no longer
+      // offers stays in the collection, hidden until it comes back.
+      const byKey = new Map(visible.map(i => [i.key, i]))
+      return collection.item_keys.map(key => byKey.get(key)).filter((i): i is CatalogItem => !!i)
+    }
     const list = view.type === "category" ? apps.filter(i => i.category === view.name) : apps
     return [...list].sort((a, b) => a.name.localeCompare(b.name) || publisherRank(a) - publisherRank(b))
-  }, [view, apps, newApps])
+  }, [view, apps, newApps, visible, collections])
 
   const sectionView = useMemo(() => {
     if (view?.type !== "section") return null
@@ -1090,17 +1344,24 @@ export function CatalogTab() {
 
   const grid = (list: CatalogItem[]) => (
     <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {list.map(item => <ItemCard key={item.key} item={item} onOpen={() => openItem(item)} />)}
+      {list.map(item => <ItemCard key={item.key} item={item} saved={savedKeys.has(item.key)}
+        onOpen={() => openItem(item)} onBookmark={() => { setCollectionError(""); setPicker(item) }} />)}
     </div>
   )
 
+  // The collection a view shows, if it is one and it is still there.
+  const activeCollection = view?.type === "collection" ? collections.find(c => c.id === view.id) || null : null
+  const collectionName = (collection: Collection) => collection.is_default ? t("catalog.collections.saved") : collection.name
   const viewTitle = !view ? "" : view.type === "category" ? getCategoryLabel(t, view.name)
     : view.type === "all" ? t("catalog.allApps")
     : view.type === "new" ? t("catalog.newApps", { days: newDays })
     : view.type === "plugins" ? t("catalog.plugins")
+    : view.type === "collection" ? (activeCollection ? collectionName(activeCollection) : "")
     : titles.get(view.key) || ""
   const viewIcon = !view ? "" : view.type === "category" ? view.name : view.type === "all" ? "__all"
-    : view.type === "new" ? "__new" : view.type === "plugins" ? "__plugins" : `__section_${view.key}`
+    : view.type === "new" ? "__new" : view.type === "plugins" ? "__plugins"
+    : view.type === "collection" ? (activeCollection?.is_default ? "__saved" : "__collection")
+    : `__section_${view.key}`
   const viewCount = view?.type === "plugins" ? pluginCount
     : sectionView ? sectionView.own.length + sectionView.external.length : listed.length
 
@@ -1188,6 +1449,25 @@ export function CatalogTab() {
       {items && !results && !view && (
         <>
           <Featured items={featured} onOpen={openItem} />
+          {/* What is new and the collections of the session, in one row of
+              tiles: each one shows how many applications it holds. */}
+          <section aria-label={t("catalog.collections.title")} className="flex gap-3 overflow-x-auto pb-1">
+            {newDays > 0 && (
+              <Tile className="w-[15rem] flex-shrink-0" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
+                hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
+                onClick={() => setView({ type: "new" })} />
+            )}
+            {collections.map(collection => (
+              <Tile key={collection.id} className="w-[15rem] flex-shrink-0" size="sm"
+                icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
+                hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
+                onClick={() => setView({ type: "collection", id: collection.id })} />
+            ))}
+            {canSaveCollections && (
+              <NewCollectionTile label={t("catalog.collections.new")}
+                onClick={() => { setCollectionError(""); setNameDialog({ mode: "create" }) }} />
+            )}
+          </section>
           <section className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.toolsPmx")}</h2>
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -1211,9 +1491,6 @@ export function CatalogTab() {
           <section className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.categories")}</h2>
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {newDays > 0 && <Tile icon="__new" label={t("catalog.newApps", { days: newDays })}
-                hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
-                onClick={() => setView({ type: "new" })} />}
               <Tile icon="__all" label={t("catalog.allApps")} onClick={() => setView({ type: "all" })} />
               {categories.map(name => (
                 <Tile key={name} icon={name} label={getCategoryLabel(t, name)} onClick={() => setView({ type: "category", name })} />
@@ -1233,7 +1510,22 @@ export function CatalogTab() {
             <CategoryTile category={viewIcon} size="sm" />
             <h2 className="m-0 text-lg font-semibold">{viewTitle}</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{t("catalog.itemsCount", { count: viewCount })}</span>
+            {/* The user's own collections are renamed and deleted here;
+                Saved keeps its name and stays. */}
+            {view.type === "collection" && activeCollection && !activeCollection.is_default && canSaveCollections && (
+              <div className="ml-auto flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => { setCollectionError(""); setNameDialog({ mode: "rename", collection: activeCollection }) }}>
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />{t("catalog.collections.rename")}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => { void removeCollection(activeCollection) }}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />{t("catalog.collections.delete")}
+                </Button>
+              </div>
+            )}
           </div>
+          {view.type === "collection" && collectionError && (
+            <p role="alert" className="m-0 text-sm text-red-500">{collectionError}</p>
+          )}
           {view.type === "plugins" ? (
             <CatalogPlugins key={pluginsVersion} onCount={setPluginCount} />
           ) : sectionView ? (
@@ -1249,12 +1541,40 @@ export function CatalogTab() {
             </>
           ) : view.type === "new" ? (
             listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.noNewAppsDetail", { days: newDays })}</p>
+          ) : view.type === "collection" ? (
+            listed.length ? grid(listed) : (
+              <div className="grid place-items-center gap-1 py-16 text-center text-muted-foreground">
+                <p className="m-0">{t("catalog.collections.empty")}</p>
+                {canSaveCollections && <p className="m-0 text-sm">{t("catalog.collections.emptyHint")}</p>}
+              </div>
+            )
           ) : listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}
         </section>
       )}
 
-      {open && <Sheet key={open.key} item={open} onClose={() => setOpen(null)} onRun={advanced => { setRun({ item: open, advanced }); setOpen(null) }}
+      {open && <Sheet key={open.key} item={open} saved={savedKeys.has(open.key)}
+        onBookmark={() => { setCollectionError(""); setPicker(open) }}
+        onClose={() => setOpen(null)} onRun={advanced => { setRun({ item: open, advanced }); setOpen(null) }}
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
+
+      {picker && (
+        <CollectionPicker item={picker} collections={collections} canEdit={canSaveCollections}
+          busy={collectionBusy} error={collectionError}
+          onToggle={(id, present) => { void toggleCollection(id, present) }}
+          onCreate={name => { void createCollectionFromPicker(name) }}
+          onClose={() => { setPicker(null); setCollectionError("") }} />
+      )}
+
+      {nameDialog && (
+        <CollectionNameDialog
+          key={nameDialog.mode === "create" ? "create" : `rename-${nameDialog.collection.id}`}
+          title={nameDialog.mode === "create" ? t("catalog.collections.new") : t("catalog.collections.renameTitle")}
+          initial={nameDialog.mode === "rename" ? nameDialog.collection.name : ""}
+          submitLabel={nameDialog.mode === "create" ? t("catalog.collections.create") : t("catalog.collections.save")}
+          busy={collectionBusy} error={collectionError}
+          onSubmit={name => { void submitCollectionName(name) }}
+          onClose={() => { setNameDialog(null); setCollectionError("") }} />
+      )}
 
       {capabilities.admin && (
         <PluginRepositoriesDialog open={repositoriesOpen} onOpenChange={setRepositoriesOpen}
