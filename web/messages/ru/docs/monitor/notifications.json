@@ -365,7 +365,7 @@
       },
       {
         "group": "Ресурсы",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. При наличии данных оповещение <code>cpu_high</code> мониторинга состояния показывает до 3 процессов с наибольшей нагрузкой на процессор. Для каждого указаны имя, PID и доля общей мощности всех процессоров хоста в процентах. Командные строки не отображаются."
       },
       {
         "group": "Хранилище",
