@@ -221,6 +221,10 @@ _ACTION = {
     "/api/plain-lxc/v1/": "admin",
     "/api/cloud-vm/v1/": "admin",
     "/api/zfs-boot/v1/": "admin",
+    # The collections of the Catalog are the own state of the signed-in
+    # account, like its password: anyone signed in keeps their own, and a
+    # Monitor without accounts keeps them for its one local owner.
+    "/api/catalog/collections": SELF,
     # Scripts and tools.
     "/api/scripts/": "execute",
     "/api/storage/analysis/": "admin",

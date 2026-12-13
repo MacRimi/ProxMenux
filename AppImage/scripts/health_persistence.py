@@ -455,6 +455,36 @@ class HealthPersistence:
             )
         ''')
         
+        # Saved applications and the collections of the Catalog tab (per
+        # user, kept server-side). `catalog_collections` reads and writes
+        # them; the statements are kept in sync with `create_tables` there.
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_collections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner TEXT NOT NULL,
+                name TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0
+            )
+        ''')
+        cursor.execute('''
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_catalog_collections_name
+            ON catalog_collections(owner, name COLLATE NOCASE)
+        ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_collection_items (
+                collection_id INTEGER NOT NULL,
+                item_key TEXT NOT NULL,
+                added_at TEXT NOT NULL,
+                PRIMARY KEY (collection_id, item_key)
+            )
+        ''')
+        cursor.execute('''
+            CREATE INDEX IF NOT EXISTS idx_catalog_collection_items_key
+            ON catalog_collection_items(item_key)
+        ''')
+        
         conn.commit()
         
         # Verify all required tables exist
@@ -463,7 +493,8 @@ class HealthPersistence:
         required_tables = {'errors', 'events', 'system_capabilities', 'user_settings', 
                           'notification_history', 'notification_last_sent', 'notification_delivery_claims',
                           'disk_registry', 'disk_observations', 
-                          'excluded_storages', 'excluded_interfaces', 'excluded_disks'}
+                          'excluded_storages', 'excluded_interfaces', 'excluded_disks',
+                          'catalog_collections', 'catalog_collection_items'}
         missing = required_tables - tables
         if missing:
             print(f"[HealthPersistence] WARNING: Missing tables after init: {missing}")
