@@ -19866,7 +19866,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-unsloth"
+      "template_id": "image-unsloth",
+      "added": "2026-12-13"
     },
     {
       "id": "uptimekuma",
