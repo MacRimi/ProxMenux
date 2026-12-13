@@ -26,7 +26,7 @@
           }
         },
         {
-          "p": "Em qualquer outra combinação o menu do PBS abre mesmo assim, mas a atualização de pacotes e a verificação de repositórios param com <strong>Esta operação suporta PBS 3 em Debian 12 e PBS 4 em Debian 13.</strong> O instalador de utilitários de sistema continua abrindo, mas suas instalações param com a mesma mensagem."
+          "p": "Em qualquer outra combinação o menu do PBS abre mesmo assim, mas a atualização de pacotes, a verificação de repositórios e o backup da configuração do PBS param com <strong>Esta operação suporta PBS 3 em Debian 12 e PBS 4 em Debian 13.</strong> O instalador de utilitários de sistema continua abrindo, mas suas instalações param com a mesma mensagem."
         }
       ]
     },
@@ -61,6 +61,7 @@
               ["4", "<strong>Tarefas PBS recentes</strong>", "Mostra a saída de <code>proxmox-backup-manager task list --all true --limit 20</code>."],
               ["5", "<strong>Instalador de utilitários de sistema</strong>", "O mesmo instalador do Proxmox VE, descrito em <utilsLink>Instalação de utilitários do sistema</utilsLink>. No PBS ele instala a partir dos repositórios já configurados e nunca os altera."],
               ["6", "<strong>Atualizar PBS com os repositórios configurados</strong>", "Atualiza os pacotes do servidor. Veja Atualizar o servidor mais abaixo."],
+              ["7", "<strong>Criar cópia de segurança da configuração do PBS</strong>", "Guarda e verifica em <code>/root</code> uma cópia de <code>/etc/proxmox-backup</code> cifrada com <code>age</code>. Guarde o ficheiro fora do servidor e a frase-passe separadamente. O conteúdo dos armazenamentos de dados é excluído. O caminho do ficheiro fica visível até premir Enter."],
               ["s", "<strong>Configurações</strong>", "O menu de configurações do ProxMenux. Veja Configurações mais abaixo."],
               ["0", "<strong>Saída</strong>", "Fecha o ProxMenux."]
             ]
