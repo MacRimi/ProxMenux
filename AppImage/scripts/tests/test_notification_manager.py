@@ -233,7 +233,8 @@ class TestCPUProcessSample(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             proc = Path(folder)
             for pid, name in [(101, 'ffmpeg'), (102, 'bad\nname'), (103, '<html>'),
-                              (106, 'ksoftirqd/5'), (107, 'kworker/u48:1')]:
+                              (106, 'ksoftirqd/5'), (107, 'kworker/u48:1'),
+                              (108, 'Plex Transcoder')]:
                 entry = proc / str(pid)
                 entry.mkdir()
                 stat = ['R'] + ['0'] * 19
@@ -247,6 +248,7 @@ class TestCPUProcessSample(unittest.TestCase):
                 ('101', 9435, 'ffmpeg'): 25,
                 ('106', 9435, 'ksoftirqd/5'): 25,
                 ('107', 9435, 'kworker/u48:1'): 25,
+                ('108', 9435, 'Plex Transcoder'): 25,
             })
             self.assertEqual(notification_manager._process_cpu_sample(proc, 0), {})
         self.assertEqual(notification_manager._top_cpu_processes(proc), '')
