@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import decimal
 import fcntl
 import hashlib
 import json
@@ -147,6 +148,46 @@ def parse_config(data):
             key, value = line.split(': ', 1)
             values[key] = value
     return values
+
+
+def disk_size_gb(value):
+    """The size of a Proxmox volume line (8G, 8704M...) in GiB, rounded up to
+    whole MiB: an integer for whole GiB, otherwise the exact fraction, as a
+    disk resized in Proxmox by a few hundred MiB has. None without a size."""
+    match = re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)([KMGT]?)', value or '')
+    if not match:
+        return None
+    units = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4}
+    size = decimal.Decimal(match[1]) * units[match[2]]
+    mib = int((size / 1024**2).to_integral_value(rounding=decimal.ROUND_CEILING))
+    return mib // 1024 if mib % 1024 == 0 else mib / 1024
+
+
+def existing_disk_size(value):
+    """Whether a recorded size fits a disk that already exists: a positive
+    number of GiB in whole MiB. A disk created new takes whole GiB."""
+    return (isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+            and float(value * 1024).is_integer())
+
+
+# Options of a mount point or root disk the engine does not set itself and
+# that a new container gets back as they were set in Proxmox.
+MOUNT_OPTION = re.compile(r'(?:noatime|lazytime|nodev|noexec|nosuid|discard)')
+PROXMOX_MOUNT_OPTIONS = {'acl': re.compile(r'[01]'), 'quota': re.compile(r'[01]'),
+                         'replicate': re.compile(r'[01]'), 'shared': re.compile(r'[01]'),
+                         'mountoptions': re.compile(rf'{MOUNT_OPTION.pattern}(?:;{MOUNT_OPTION.pattern})*')}
+ENGINE_MOUNT_OPTIONS = ('mp', 'size', 'backup', 'ro', 'idmap')
+
+
+def proxmox_mount_options(options, unprivileged=True):
+    """The options of a mount point or root disk the record keeps, from its
+    parsed fields. Raises ValueError for one that cannot be set again, as
+    quota, which Proxmox takes only on a privileged container."""
+    kept = {name: value for name, value in options.items() if name not in ENGINE_MOUNT_OPTIONS}
+    if (any(name not in PROXMOX_MOUNT_OPTIONS or not PROXMOX_MOUNT_OPTIONS[name].fullmatch(value)
+            for name, value in kept.items()) or (unprivileged and kept.get('quota') == '1')):
+        raise ValueError(translate('Unsupported mount options'))
+    return kept
 
 
 def container_namespace(vmid, run=command):
@@ -368,6 +409,41 @@ def same_image(candidate, image):
         return True
     return bool(candidate.get('layers') and candidate.get('created')
                 and candidate['layers'] == image.get('layers') and candidate['created'] == image.get('created'))
+
+
+def is_port_variable(name):
+    """A variable named after a port: PORT, WEBUI_PORT, HTTP_PORT_1 or
+    webUIPort, and not SUPPORT_EMAIL or REPORT_INTERVAL."""
+    return bool(re.search(r'(^|_)PORT($|_)', name.upper()) or re.search(r'Port($|[A-Z0-9_])', name))
+
+
+def told_port(template, port, environment):
+    """The port the container was told to use in place of a port of its
+    recipe: the value of a port variable of the recipe whose example is that
+    port. 0 turns it off; None when no variable moves it."""
+    port = str(port)
+    if not environment or not port.isdigit():
+        return None
+    for variable in ((template or {}).get('container_contract') or {}).get('environment') or []:
+        if not isinstance(variable, dict):
+            continue
+        name = str(variable.get('name') or '')
+        default = variable.get('example', variable.get('default'))
+        if not is_port_variable(name) or str(default).strip() != port:
+            continue
+        value = str(environment.get(name, '')).strip()
+        if not value.isdigit() or int(value) == int(port):
+            continue
+        if int(value) <= 65535:
+            return int(value)
+    return None
+
+
+def stated_image_volumes(template):
+    """Image volumes the recipe states hold no data."""
+    stated = ((template or {}).get('proxmox', {}).get('installer_profile', {})
+              .get('non_persistent_image_volumes', []))
+    return {path for path in stated if isinstance(path, str)}
 
 
 def transient_image_volumes(template):

@@ -10,7 +10,9 @@ import os
 import oci_console
 import oci_gpu_devices
 import oci_nested_mounts
-from oci_installation_state import transient_image_volumes, unmounted_image_volumes
+from oci_installation_state import (disk_size_gb, proxmox_mount_options, transient_image_volumes,
+                                    unmounted_image_volumes)
+import oci_runtime_settings
 import oci_usb_passthrough
 from oci_ui import translate
 
@@ -50,6 +52,14 @@ def immich_prerequisites(rootfs, role, image):
     return adapter_prerequisites(rootfs, role, image, 'install_immich_stack.sh', required)
 
 
+def adapted_startup(arguments, expected, refused):
+    """The startup of a member as its adapter declares it, followed by the
+    arguments the user added in Proxmox: the new container gets them too."""
+    if arguments[:len(expected)] != expected:
+        raise ValueError(refused)
+    return arguments
+
+
 def immich_record(record):
     projection = normalize(record)
     recipe = record['deployment']['rootfs_replay']
@@ -68,8 +78,8 @@ def immich_record(record):
                              'python', '-m', 'immich_ml'],
     }
     runtime = projection['runtime']
-    if shlex.split(runtime.get('entrypoint', '')) != expected[role]:
-        raise ValueError(translate('The Immich startup was modified or cannot be reproduced'))
+    startup = adapted_startup(shlex.split(runtime.get('entrypoint', '')), expected[role],
+                              translate('The Immich startup was modified or cannot be reproduced'))
     acceleration = record['deployment'].get('machine_learning', {}).get('acceleration', 'cpu')
     if role == 'machine-learning' and acceleration not in ('cpu', 'openvino', 'cuda', 'rocm'):
         raise ValueError(translate('Immich GPU profile not validated'))
@@ -106,7 +116,7 @@ def immich_record(record):
         candidate = {'devices': devices, 'environment': [
             {'name': 'NVIDIA_DRIVER_CAPABILITIES', 'value': capabilities}]}
         oci_accelerators.check(record['observed']['config'].encode(), candidate)
-    translated = {'compose_entrypoint': expected[role], 'command': []}
+    translated = {'compose_entrypoint': startup, 'command': []}
     for native, target in (('lxc.init.cwd', 'working_directory'), ('lxc.signal.halt', 'halt_signal')):
         if native in runtime:
             translated[target] = runtime[native]
@@ -242,7 +252,8 @@ def adapter_prerequisites(rootfs, role, image, adapter, required):
 def peripheral_device(fields):
     """A native devN entry as the device the installer attaches again."""
     path = fields['path']
-    device = {'id': 'native-' + path.removeprefix('/dev/').replace('/', '-'), 'kind': 'character-device',
+    device = {'id': 'native-' + path.removeprefix('/dev/').replace('/', '-'),
+              'kind': 'block-device' if oci_gpu_devices.block_path(path) else 'character-device',
               'host_path': path, 'container_path': path, 'mode': fields.get('mode', '0660'),
               'deny_write': fields.get('deny-write', '0') == '1',
               'gid_strategy': 'host-device-gid' if 'gid' in fields else 'none'}
@@ -252,13 +263,14 @@ def peripheral_device(fields):
 
 
 def translated_devices(projection):
-    """The devices of a member the update keeps: USB, serial and GPU nodes.
-    Anything else has no translation and stops the update before it starts."""
+    """The devices of a member the update keeps: USB, serial and GPU nodes,
+    and the fixed nodes of the kernel (/dev/net/tun, /dev/fuse...). Anything
+    else has no translation and stops the update before it starts."""
     devices = []
     for item in projection['native_devices']:
         fields = oci_gpu_devices.device_fields(item['value'])
         path = fields.get('path')
-        if not (oci_gpu_devices.gpu_path(path) or oci_gpu_devices.peripheral_path(path)):
+        if not oci_gpu_devices.known_path(path):
             raise ValueError(translate('The stack contains devices or directives without a translation'))
         devices.append(peripheral_device(fields))
     return devices
@@ -269,7 +281,9 @@ def recorded_usb(record):
     lines, so they come from its record, checked against the lines its
     configuration has for them."""
     devices = [device for device in record['deployment'].get('devices', []) if oci_usb_passthrough.recorded(device)]
-    oci_usb_passthrough.check(record.get('observed', {}).get('config', '').encode(), {'devices': devices})
+    # Lines the user wrote in Proxmox are carried as they are.
+    oci_usb_passthrough.check(oci_runtime_settings.without_custom_lxc(
+        record.get('observed', {}).get('config', '').encode(), record['deployment']), {'devices': devices})
     return copy.deepcopy(devices)
 
 
@@ -293,15 +307,38 @@ def tandoor_record(record):
     return with_devices(record, portable_record(record, tandoor_installer_profile(record)))
 
 
+def without_proxmox_options(projection):
+    """A projection as one saved before the options Proxmox alone uses of each
+    disk were part of it: they were left out then."""
+    result = copy.deepcopy(projection)
+    for disk in (result['deployment']['rootfs'], *result['deployment']['mounts']):
+        disk.pop('proxmox_options', None)
+    return result
+
+
+def without_hand_usb_lines(projection):
+    """A projection as one saved before the USB lines the user wrote by hand
+    were kept: they were left out then."""
+    result = copy.deepcopy(projection)
+    result['preserved_raw_runtime'] = [line for line in result['preserved_raw_runtime']
+                                       if not oci_usb_passthrough.own(line)]
+    return result
+
+
 def portable_record(record, profile):
     """Preserve data mounts and provenance without first-install preparations."""
     projection = normalize(record)
     saved = record['deployment'].get('member_replay_projection')
     if saved is not None:
-        # A projection saved while the start hook was still listed carries it.
+        # A projection saved while the start hook, or the lines the user
+        # added, were still listed carries them.
+        custom = record['deployment'].get('custom_lxc') or []
         saved = dict(saved, preserved_raw_runtime=[line for line in saved.get('preserved_raw_runtime', [])
-                                                   if not oci_console.is_start_mark_hook(line)])
-    if saved is not None and saved != projection:
+                                                   if not oci_console.is_start_mark_hook(line)
+                                                   and line not in custom])
+    if saved is not None and saved not in (projection, without_proxmox_options(projection),
+                                           without_hand_usb_lines(projection),
+                                           without_proxmox_options(without_hand_usb_lines(projection))):
         raise ValueError(translate('The saved projection does not match the native evidence'))
     result = copy.deepcopy(record)
     deployment = projection['deployment']
@@ -321,6 +358,8 @@ def portable_record(record, profile):
     # Unknown settings cannot be silently lost during the first migration.
     if native.get('ostype') == 'unmanaged':
         deployment['ostype'] = 'unmanaged'
+    if record['deployment'].get('custom_lxc'):
+        deployment['custom_lxc'] = copy.deepcopy(record['deployment']['custom_lxc'])
     result['deployment'] = deployment
     template = result['template']
     template.setdefault('schema_version', '0.5.0')
@@ -380,10 +419,11 @@ def official_application_profile(record, adapter, adapted_entrypoints):
         expected = inherited + command
         if not expected or any(not isinstance(arg, str) for arg in expected):
             raise ValueError(translate('The official startup of the application is missing'))
-    if arguments != expected:
-        raise ValueError(translate('The startup differs from the declared adapter'))
-    # The application follows the new image defaults, not the old entrypoint.
-    translated = {} if role == 'application' else {'compose_entrypoint': arguments, 'command': []}
+    adapted_startup(arguments, expected, translate('The startup differs from the declared adapter'))
+    # The application follows the new image defaults, not the old entrypoint,
+    # unless the user added arguments to it: then it keeps the whole command.
+    translated = ({} if role == 'application' and arguments == expected
+                  else {'compose_entrypoint': arguments, 'command': []})
     for native, target in (('lxc.init.cwd', 'working_directory'),
                            ('lxc.signal.halt', 'halt_signal')):
         if native in runtime:
@@ -419,8 +459,7 @@ def nextcloud_installer_profile(record):
         'database': ['/usr/local/bin/nextcloud-postgres-lxc-start'],
         'cache': ['docker-entrypoint.sh', 'redis-server'],
     }[role]
-    if arguments != expected:
-        raise ValueError(translate('The startup differs from the declared Nextcloud adapter'))
+    adapted_startup(arguments, expected, translate('The startup differs from the declared Nextcloud adapter'))
     translated = {'compose_entrypoint': arguments, 'command': []}
     for native, target in (('lxc.init.cwd', 'working_directory'),
                            ('lxc.signal.halt', 'halt_signal')):
@@ -498,6 +537,15 @@ def validate(recipe):
     return files
 
 
+def engine_usb_line(deployment, line):
+    """Whether a line is one the recorded USB devices of the member need. One
+    the user wrote by hand is the user's, as in any container."""
+    try:
+        return line.strip() in oci_usb_passthrough.lines(deployment)
+    except ValueError:
+        return oci_usb_passthrough.own(line)
+
+
 def normalize(record):
     """Project a dedicated member into common desired state, without enabling it.
 
@@ -558,19 +606,18 @@ def normalize(record):
                 result[key] = content
         return result
     def size(value):
-        match = re.fullmatch(r'([0-9]+)([GMT])', value or '')
-        if not match:
+        # An existing disk keeps its size, a part of a GiB included.
+        number = disk_size_gb(value)
+        if number is None:
             raise ValueError(translate('The disk size cannot be reproduced'))
-        number, unit = int(match[1]), match[2]
-        if unit == 'M':
-            if number % 1024:
-                raise ValueError(translate('The size of existing disks is not rounded'))
-            number //= 1024
-        if unit == 'T':
-            number *= 1024
         if number < 1:
             raise ValueError(translate('Disk too small for the common profile'))
         return number
+    def proxmox(fields):
+        try:
+            return proxmox_mount_options(fields)
+        except ValueError:
+            raise ValueError(translate('Unsupported mount options')) from None
     if single('unprivileged') != '1':
         raise ValueError(translate('The native unprivileged idmap is required'))
     rootfs = single('rootfs')
@@ -597,6 +644,8 @@ def normalize(record):
             if opts.get('backup', '0') != '0':
                 raise ValueError(translate('A host bind mount cannot be included in vzdump'))
             mount.update(type='host-bind', source=source, backup=False, create_if_missing=False)
+            if kept := proxmox(opts):
+                mount['proxmox_options'] = kept
         else:
             if ':' not in source:
                 raise ValueError(translate('Invalid Proxmox volume ID'))
@@ -605,6 +654,8 @@ def normalize(record):
                 raise ValueError(translate('Unsupported mount options'))
             mount.update(type='managed-volume', source=source.split(':', 1)[0], backup=opts.get('backup', '0') == '1',
                          size_gb=size(opts.get('size')), existing_volume_id=source)
+            if kept := proxmox(opts):
+                mount['proxmox_options'] = kept
         mounts.append(mount)
     quota = recipe['adapter'] == 'install_immich_stack.sh' and 'cores' not in values
     if quota:
@@ -623,8 +674,11 @@ def normalize(record):
     defaults = dict(item.split('=', 1) for item in record['observed'].get('image', {}).get('defaults', {}).get('Env', [])
                     if isinstance(item, str) and '=' in item)
     overrides = [item for item in environment if defaults.get(item['name']) != item['value']]
+    root_disk = {'storage': rootfs.split(':', 1)[0], 'size_gb': size(options(rootfs).get('size'))}
+    if kept := proxmox(options(rootfs)):
+        root_disk['proxmox_options'] = kept
     plan = {'vmid': record['vmid'], 'hostname': single('hostname'),
-            'rootfs': {'storage': rootfs.split(':', 1)[0], 'size_gb': size(options(rootfs).get('size'))},
+            'rootfs': root_disk,
             'resources': resources, 'security': {'unprivileged': True},
             'network': {'bridge': net['bridge'], 'ipv4': net['ip'], 'mac_address': net['hwaddr'],
                         'firewall': net.get('firewall', '0') == '1'},
@@ -639,11 +693,14 @@ def normalize(record):
     # The console log line, its start hook and what shows the content mounted
     # inside a host directory are not replayed: the installer that rebuilds the
     # member sets them itself, and replaying them too would leave two of each.
+    # So are the lines of the recorded USB devices, exactly those, and the
+    # lines the user added, which the member keeps as any container does.
     raw_runtime = [line for line in config.splitlines() if line.startswith('lxc.')
                    and line.partition(': ')[0] not in ('lxc.environment.runtime', 'lxc.init.cwd',
                                                        'lxc.signal.halt', 'lxc.console.logfile')
                    and not oci_nested_mounts.own(line)
-                   and not oci_usb_passthrough.own(line)
+                   and not engine_usb_line(deployment, line)
+                   and line not in deployment.get('custom_lxc', [])
                    and not oci_console.is_dhcp_hook(line)
                    and not oci_console.is_start_mark_hook(line)]
     return {'schema_version': 1, 'deployment': plan, 'runtime': runtime,

@@ -11,35 +11,36 @@ import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
 import oci_instance_transaction as transaction
 import oci_native_modify as native_modify
-from oci_installation_state import parse_config, sha
+from oci_installation_state import disk_size_gb, parse_config, proxmox_mount_options, sha
 from oci_ui import translate
 
 
 def _managed_size(value):
-    match = re.fullmatch(r'([1-9][0-9]*)([GMT])', value or '')
-    if not match:
-        raise ValueError(translate('The added disk needs a whole-GiB size recorded by Proxmox'))
-    amount, unit = int(match[1]), match[2]
-    if unit == 'M':
-        if amount % 1024:
-            raise ValueError(translate('The added disk size is not a whole GiB'))
-        return amount // 1024
-    return amount * (1024 if unit == 'T' else 1)
+    """The size Proxmox records for a disk the container has, as it is: a disk
+    grown there by a part of a GiB keeps that size."""
+    size = disk_size_gb(value)
+    if not size:
+        raise ValueError(translate('The disk size cannot be reproduced'))
+    return size
 
 
-def _mount(key, value, vmid):
+def _proxmox_options(key, options, unprivileged):
+    """What Proxmox alone uses of a mount (acl, quota, replication, shared,
+    mount options), kept so a new container gets it back."""
+    try:
+        return proxmox_mount_options(options, unprivileged)
+    except ValueError as error:
+        raise ValueError(f'{key}: {error}') from None
+
+
+def _mount(key, value, vmid, unprivileged=True):
     source, *parts = value.split(',')
     if not source or not parts or any('=' not in part for part in parts):
         raise ValueError(f'{key}: {translate("Incomplete mount configuration")}')
     options = dict(part.split('=', 1) for part in parts)
-    if len(options) != len(parts) or set(options) - {'mp', 'size', 'backup', 'ro', 'idmap', 'shared', 'replicate'}:
+    if len(options) != len(parts):
         raise ValueError(f'{key}: {translate("Unsupported mount options")}')
-    # Two flags for Proxmox alone, kept so a new container gets them back:
-    # shared marks a directory every node of the cluster has, replicate=0
-    # leaves the mount out of storage replication.
-    proxmox = {name: options[name] for name in ('shared', 'replicate') if name in options}
-    if any(value not in ('0', '1') for value in proxmox.values()):
-        raise ValueError(f'{key}: {translate("Unsupported mount options")}')
+    proxmox = _proxmox_options(key, options, unprivileged)
     kept = {'proxmox_options': proxmox} if proxmox else {}
     target = host_mounts.valid_path(options.get('mp'))
     read_only = options.get('ro', '0') == '1'
@@ -80,8 +81,8 @@ def _device(key, value):
     if len(fields) != len(parts) or set(fields) - {'path', 'mode', 'gid', 'uid', 'deny-write'}:
         raise ValueError(f'{key}: {translate("Unsupported device options")}')
     path = fields.get('path')
-    if not (gpu_devices.gpu_path(path) or gpu_devices.peripheral_path(path)):
-        raise ValueError(f'{key}: {translate("Only Intel/AMD DRM, Coral, NPU and USB nodes can be adopted automatically")}')
+    if not gpu_devices.known_path(path):
+        raise ValueError(f'{key}: {translate("Device outside the supported profiles; NVIDIA and device trees require another profile")}')
     snapshot = gpu_devices.snapshot(path)
     mode = fields.get('mode', '0660')
     if not re.fullmatch(r'0?[0-7]{3}', mode):
@@ -95,7 +96,8 @@ def _device(key, value):
     if uid < 0 or uid >= 4294967295:
         raise ValueError(f'{key}: {translate("Invalid device UID")}')
     device = {'id': 'adopted-' + path.removeprefix('/dev/').replace('/', '-'),
-              'kind': 'character-device', 'host_path': path, 'container_path': path,
+              'kind': 'block-device' if gpu_devices.block_path(path) else 'character-device',
+              'host_path': path, 'container_path': path,
               'mode': mode, 'gid_strategy': 'host-device-gid' if gid == snapshot['gid'] else 'none',
               'deny_write': fields.get('deny-write', '0') == '1'}
     if uid:
@@ -138,17 +140,20 @@ def _adopt_environment(deployment, values, removed):
     return details
 
 
-def _storage_change(key, value, deployment, vmid):
-    """A disk resized or moved in Proxmox: the record follows it. A volume the
-    user replaced with a host directory, or the other way round, becomes the
-    new mount; the replaced disk stays in Proxmox as unused. Returns that
-    new mount, or None."""
+def _storage_change(key, value, deployment, vmid, unprivileged=True):
+    """A disk resized or moved in Proxmox, or its options changed there: the
+    record follows it. A volume the user replaced with a host directory, or
+    the other way round, becomes the new mount; the replaced disk stays in
+    Proxmox as unused. Returns that new mount, or None."""
     if key == 'rootfs':
         storage = value.split(':', 1)[0]
-        size = dict(part.split('=', 1) for part in value.split(',')[1:] if '=' in part).get('size')
-        deployment['rootfs'].update(storage=storage, size_gb=_managed_size(size))
+        fields = dict(part.split('=', 1) for part in value.split(',')[1:] if '=' in part)
+        deployment['rootfs'].update(storage=storage, size_gb=_managed_size(fields.get('size')))
+        deployment['rootfs'].pop('proxmox_options', None)
+        if proxmox := _proxmox_options(key, fields, unprivileged):
+            deployment['rootfs']['proxmox_options'] = proxmox
         return None
-    current = _mount(key, value, vmid)
+    current = _mount(key, value, vmid, unprivileged)
     mounts = deployment.get('mounts', [])
     for index, mount in enumerate(mounts):
         if mount.get('container_path') == current['container_path']:
@@ -164,6 +169,54 @@ def _storage_change(key, value, deployment, vmid):
 
 
 MOUNT_OR_DEVICE = re.compile(r'(mp|dev)[0-9]+')
+
+
+def _option_changes(previous, fields):
+    """The options of a disk changed in Proxmox besides its size and backup
+    flag (acl, quota, mount options, replication...): never a secret."""
+    shown = []
+    for name in sorted(previous.keys() | fields.keys()):
+        if name in ('mp', 'size', 'backup'):
+            continue
+        if name not in fields:
+            shown.append(f"{name}: {translate('removed in Proxmox')}")
+        elif previous.get(name) != fields[name]:
+            shown.append(f'{name}={fields[name]}')
+    return shown
+
+
+def released_overrides(before, current, custom_keys):
+    """A user, group, working directory or stop signal deleted in Proxmox:
+    the container follows the recipe again, as with a start command."""
+    return sorted(key for key in transaction.LXC_OVERRIDES
+                  if key in before and key not in current and key not in custom_keys)
+
+
+def _custom_lxc_changes(saved, custom, released):
+    """The raw lxc.* lines the user added, changed or removed in Proxmox."""
+    lxc_key = transaction.lxc_key
+    added = [line for line in custom if line not in saved]
+    removed = [line for line in saved if line not in custom]
+    details = []
+    for line in added:
+        changed = lxc_key(line) in transaction.LXC_OVERRIDES and any(
+            lxc_key(old) == lxc_key(line) for old in removed)
+        details.append(f"{line} ({translate('value changed in Proxmox') if changed else translate('added in Proxmox')})")
+    replaced = {lxc_key(line) for line in added}
+    for line in removed:
+        key = lxc_key(line)
+        if key in replaced and key in transaction.LXC_OVERRIDES:
+            continue
+        if key in transaction.LXC_OVERRIDES and key not in {lxc_key(new) for new in custom}:
+            details.append(f"{key}: {translate('removed in Proxmox; the value of the oci-compose is used again')}")
+        else:
+            details.append(f"{line} ({translate('removed in Proxmox')})")
+    details += [f"{key}: {translate('removed in Proxmox; the value of the oci-compose is used again')}" for key in released]
+    return details
+
+
+def is_unprivileged(settings):
+    return settings.get('unprivileged', '0') == '1'
 
 
 def adopt_settings(record, config, deployment, owned=()):
@@ -182,14 +235,18 @@ def adopt_settings(record, config, deployment, owned=()):
         details += _adopt_environment(deployment, *_environment(record, config))
         skipped += ENVIRONMENT_KEYS
     custom = transaction.custom_lxc(record, config)
-    custom_keys = {line.split(': ', 1)[0] for line in (*custom, *record['deployment'].get('custom_lxc', []))}
+    saved = record['deployment'].get('custom_lxc', [])
+    custom_keys = {line.split(': ', 1)[0] for line in (*custom, *saved)}
+    released = released_overrides(before, current, custom_keys)
+    details += _custom_lxc_changes(saved, custom, released)
     if custom:
         deployment['custom_lxc'] = custom
     else:
         deployment.pop('custom_lxc', None)
     skipped += custom_keys
+    skipped += released
     if 'rootfs' in changed and 'rootfs' in current and 'rootfs' in before:
-        _storage_change('rootfs', current['rootfs'], deployment, record['vmid'])
+        _storage_change('rootfs', current['rootfs'], deployment, record['vmid'], is_unprivileged(current))
         skipped.append('rootfs')
     # What the caller or the steps above took is compared as it was before;
     # every other difference is a setting the record takes or refuses.
@@ -198,10 +255,12 @@ def adopt_settings(record, config, deployment, owned=()):
     filtered += b''.join(b'\n' + line for line in record['observed']['config'].encode().splitlines()
                          if any(line.startswith(key.encode() + b': ') for key in skipped))
     filtered += b'\n'
+    # Before the address the container had is replaced by the adopted one.
+    instances.record_address_templates(deployment, record.get('template'), record)
     for key, value in transaction.external_changes(record, filtered).items():
         section, name = transaction.ADOPTABLE[key]
         target = deployment.setdefault(section, {}) if section else deployment
-        target[name] = value
+        transaction.take_adopted(target, name, value)
     return details
 
 
@@ -229,19 +288,26 @@ def propose(record, config, member=False):
         environment = _environment(record, config)
     custom = transaction.custom_lxc(record, config)
     custom_keys = {line.split(': ', 1)[0] for line in (*custom, *record['deployment'].get('custom_lxc', []))}
-    custom_changed = sorted(custom) != sorted(record['deployment'].get('custom_lxc', []))
-    changed = [key for key in changed if key not in custom_keys]
+    released = released_overrides(before, current, custom_keys)
+    custom_changed = sorted(custom) != sorted(record['deployment'].get('custom_lxc', [])) or bool(released)
+    changed = [key for key in changed if key not in custom_keys and key not in released]
     # A disk detached in Proxmox is one of the container's own: Proxmox lists
     # no other as unused, and an update parks it aside and gives it back.
     unused = [key for key in changed if re.fullmatch(r'unused[0-9]+', key)]
     changed = [key for key in changed if key not in unused]
     new_keys = [key for key in changed if key not in before and re.fullmatch(r'(mp|dev)[0-9]+', key)]
     storage = [key for key in changed if key in current and key in before and re.fullmatch(r'rootfs|mp[0-9]+', key)]
+    # A disk taken off its path in Proxmox stays in the container as unused,
+    # and the path is no longer mounted. A path the recipe requires keeps its
+    # disk: the check below refuses to take it away.
+    parked = {value for key, value in current.items() if re.fullmatch(r'unused[0-9]+', key)}
     detached = [key for key in changed if key not in current and (
-        re.fullmatch(r'dev[0-9]+', key) or (re.fullmatch(r'mp[0-9]+', key) and before[key].startswith('/')))]
+        re.fullmatch(r'dev[0-9]+', key) or (re.fullmatch(r'mp[0-9]+', key) and (
+            before[key].startswith('/') or before[key].split(',', 1)[0] in parked)))]
     unsupported = [key for key in changed if key not in new_keys and key not in storage and key not in detached
                    and key != 'net0'
                    and key not in transaction.ADOPTABLE and key not in transaction.KEPT_AS_IS]
+    transaction.refuse_container_idmap(unsupported)
     if unsupported:
         raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unsupported)}")
     if not member and not (new_keys or storage or detached or unused or custom_changed or environment is not None
@@ -253,7 +319,8 @@ def propose(record, config, member=False):
     details = adopt_settings(record, config, deployment, owned=owned)
     replaced = False
     for key in storage:
-        mount = _storage_change(key, current[key], deployment, record['vmid']) if key != 'rootfs' else None
+        mount = (_storage_change(key, current[key], deployment, record['vmid'], is_unprivileged(current))
+                 if key != 'rootfs' else None)
         if mount:
             # Reviewed like a new mount: a host directory is not in the backup.
             replaced = True
@@ -267,8 +334,10 @@ def propose(record, config, member=False):
         previous = dict(part.split('=', 1) for part in before[key].split(',')[1:] if '=' in part)
         if key != 'rootfs' and fields.get('backup', '0') != previous.get('backup', '0'):
             shown.append(f"backup={fields.get('backup', '0')}")
+        shown += _option_changes(previous, fields)
         details.append(f"{key}: {current[key].split(',', 1)[0]}" + (f" ({', '.join(shown)})" if shown else ''))
-    # A host directory or a device taken away in Proxmox holds no data of the container.
+    # A host directory or a device taken away in Proxmox holds no data of the
+    # container, and a detached disk is kept with its data as unused.
     for key in detached:
         fields = dict(part.split('=', 1) for part in before[key].split(',') if '=' in part)
         if key.startswith('mp'):
@@ -284,19 +353,23 @@ def propose(record, config, member=False):
             details.append(f"{key}: {current[key].split(',', 1)[0]} ({translate('disk detached in Proxmox')})")
     for key in new_keys:
         if key.startswith('mp'):
-            mount = _mount(key, current[key], record['vmid'])
+            mount = _mount(key, current[key], record['vmid'], is_unprivileged(current))
             deployment.setdefault('mounts', []).append(mount)
             details.append(f"{key}: {mount['container_path']} <- {current[key].split(',', 1)[0]} "
                            f"({mount['type']}, backup={int(mount['backup'])})")
         else:
             device = _device(key, current[key])
             deployment.setdefault('devices', []).append(device)
-            kind = 'GPU' if gpu_devices.gpu_path(device['host_path']) else 'USB/Coral/NPU'
-            details.append(f"{key}: {device['host_path']} ({kind})")
+            kind = ('GPU' if gpu_devices.gpu_path(device['host_path'])
+                    else 'USB/Coral/NPU' if gpu_devices.peripheral_path(device['host_path']) else None)
+            details.append(f"{key}: {device['host_path']}" + (f" ({kind})" if kind else ''))
     candidate['observed']['config'] = config.decode()
     candidate['observed']['config_sha256'] = sha(config)
     candidate['observed']['gpu_devices'] = gpu_devices.capture(config)
     candidate['observed']['host_bind_sources'] = host_mounts.capture_sources(config)
+    if any(key.startswith('mp') for key in detached):
+        # Against the record: the preflight compares the candidate with itself.
+        transaction.required_paths_kept(record, candidate)
     transaction.preflight(candidate, copy.deepcopy(candidate), config, coordinated=member)
     # A disk or a device is reviewed; the rest is what the user already decided.
     return {'candidate': candidate, 'details': details, 'review': bool(new_keys) or replaced,
@@ -326,6 +399,7 @@ def commit_locked(root, vmid, proposal, member=False):
     if observed['config_sha256'] != proposal['config_sha256']:
         raise ValueError(translate('The LXC changed during verification; nothing was adopted'))
     candidate['observed'] = observed
+    transaction.remember_application_ids(record, candidate)
     history = path.parent / 'history'
     instances.write(history / f'before-reconciliation-{uuid.uuid4().hex}.json', record)
     instances.write(path, candidate)

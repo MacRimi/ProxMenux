@@ -152,6 +152,10 @@ def _apply(path, plan, adapter):
             # now is how it is checked after the operation and after a rollback.
             state['learned_checks'] = adapter.learn_healthchecks(state['running'])
             save(path, state, 'preparing')
+        if hasattr(adapter, 'check_restore_room'):
+            # Room to restore every member should the operation fail, checked
+            # while nothing is stopped.
+            adapter.check_restore_room()
         state['stop_intent'] = True
         save(path, state, 'stopping')
         msg_info(translate('Stopping the stack...'))

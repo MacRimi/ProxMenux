@@ -116,6 +116,34 @@ class SelectiveStackTests(unittest.TestCase):
         self.assertEqual(json.loads(self.path.read_text())['learned_checks'],
                          {'9600': {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20}})
 
+    def test_room_to_restore_every_member_is_checked_before_the_stop(self):
+        adapter = Adapter([9601])
+        adapter.check_restore_room = lambda: adapter.events.append(('room', None))
+        self.run_plan(adapter)
+        self.assertLess(adapter.events.index(('room', None)), adapter.events.index(('stop', 9600)))
+        refused = Adapter([9601])
+        def no_room():
+            raise ValueError('There is no room on this storage')
+        refused.check_restore_room = no_room
+        self.path.unlink()
+        with self.assertRaisesRegex(ValueError, 'no room'):
+            self.run_plan(refused)
+        self.assertNotIn(('stop', 9600), refused.events)
+
+    def test_the_stack_checks_the_room_of_all_its_members_together(self):
+        adapter = native.NativeAdapter.__new__(native.NativeAdapter)
+        adapter.records = {9600: {}, 9601: {}}
+        adapter.keep_backup = None
+        with patch.object(native.zfs_recovery, 'plan', return_value=None), \
+                patch.object(native.instances, 'command', side_effect=lambda *a: f'config {a[2]}'.encode()), \
+                patch.object(native.member_tx, 'check_restore_rooms') as rooms:
+            adapter.check_restore_room()
+        rooms.assert_called_once_with({9600: b'config 9600', 9601: b'config 9601'})
+        with patch.object(native.zfs_recovery, 'plan', return_value={'configs': {}}), \
+                patch.object(native.member_tx, 'check_restore_rooms') as rooms:
+            adapter.check_restore_room()
+        rooms.assert_not_called()
+
     def test_nothing_is_asked_when_no_image_changed(self):
         adapter = LearningAdapter([9600, 9601], path=self.path)
         self.run_plan(adapter)
@@ -268,6 +296,37 @@ class RecoveryCoverageTests(unittest.TestCase):
 
     def test_standalone_untouched_recovery_keeps_its_existing_shortcut(self):
         self.recover_same_config(False)
+
+    def test_an_untouched_container_that_does_not_start_is_still_recovered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            journal = folder / 'transaction.json'
+            state = {'id': 'transaction', 'vmid': 9662, 'phase': 'backup-ready',
+                     'record': {'installation_id': 'original'}, 'before_config': 'arch: amd64\n',
+                     'was_running': True}
+            journal.write_text(json.dumps(state))
+            record = {'installation_id': 'original', 'transaction_id': 'transaction',
+                      'pending_transaction': str(journal)}
+            original_exists = Path.exists
+            def exists(path):
+                return True if str(path) == '/etc/pve/lxc/9662.conf' else original_exists(path)
+            inventory = [{'vmid': 9662, 'type': 'lxc', 'node': member.socket.gethostname().split('.')[0]}]
+            def run(*args):
+                if args[:2] == ('pct', 'start'):
+                    raise RuntimeError('pct failed with exit code 255')
+                if args[:2] == ('pct', 'status'):
+                    return b'status: stopped'
+                return json.dumps(inventory).encode() if args[0] == 'pvesh' else b'arch: amd64\n'
+            with patch.object(Path, 'exists', exists), patch.object(member, 'run', side_effect=run), \
+                    patch.object(member.instances, 'read', return_value=record), \
+                    patch.object(member.instances, 'write'), patch.object(member, 'owned'), \
+                    patch.object(member, 'release_stage'), patch.object(member, 'release_local_recovery'), \
+                    patch.object(member.host_mounts, 'verify_sources'), patch.object(member.gpu_devices, 'verify'), \
+                    patch.object(member, 'checkpoint') as checkpoint, patch.object(member, 'msg_warn') as warning, \
+                    patch.object(member, 'msg_info'), patch.object(member, 'msg_ok'), patch.object(member, 'log'):
+                member.recover(folder, journal)
+            checkpoint.assert_called_once_with(journal, unittest.mock.ANY, 'rolled-back')
+            self.assertIn('pct failed with exit code 255', warning.call_args.args[0])
 
 
 if __name__ == '__main__': unittest.main()

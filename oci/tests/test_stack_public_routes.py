@@ -115,11 +115,34 @@ class PublicRouteTests(unittest.TestCase):
         self.install()
         self.config(4901,OWNER,'10.77.5.31/24')
         self.config(4900,PRIMARY,'10.77.5.30/24','172.30.249.90/24')
-        self.assertEqual(routes.live_contract(self.spec),MAC)
+        self.assertEqual(routes.live_contract(self.spec),(MAC,self.spec['routes']))
         self.config(4900,OWNER,'10.77.5.30/24','172.30.249.90/24')
         with self.assertRaises(routes.RouteError):routes.live_contract(self.spec)
-        self.config(4900,PRIMARY,'10.77.5.30/24','172.30.249.91/24')
+        self.config(4900,PRIMARY,'10.77.5.29/24','172.30.249.90/24')
         with self.assertRaises(routes.RouteError):routes.live_contract(self.spec)
+
+    def test_a_frontend_address_changed_in_proxmox_is_followed_and_never_stops_the_start(self):
+        self.install()
+        self.config(4901,OWNER,'10.77.5.31/24')
+        self.config(4900,PRIMARY,'10.77.5.30/24','172.30.249.91/24')
+        mac,followed=routes.live_contract(self.spec)
+        self.assertEqual(mac,MAC)
+        self.assertEqual(followed,[dict(self.spec['routes'][0],destination='172.30.249.91')])
+        for public in ('dhcp','manual',None,'10.77.5.40/24','127.0.0.1/8'):
+            with self.subTest(public=public):
+                self.config(4900,PRIMARY,'10.77.5.30/24',public)
+                with patch('sys.stderr',new_callable=__import__('io').StringIO) as error:
+                    self.assertEqual(routes.live_contract(self.spec),(MAC,[]))
+                self.assertIn('CT 4900',error.getvalue())
+        self.config(4900,PRIMARY,'10.77.5.30/24','172.30.249.92/24')
+        interface=[{'address':MAC,'addr_info':[{'family':'inet','local':'10.77.5.31','prefixlen':24}]}]
+        with patch.dict(os.environ,{'LXC_NAME':'4901','LXC_PID':'12345'},clear=True), \
+             patch.object(routes.os,'geteuid',return_value=0), \
+             patch.object(routes,'namespace_fd',return_value=17),patch.object(routes.os,'close'), \
+             patch.object(routes,'_namespace_command',side_effect=[json.dumps(interface).encode(),b'']) as command:
+            routes.start()
+        self.assertEqual(command.call_args.args[4],'172.30.249.92/32')
+        self.assertEqual(json.loads(routes.contract_path(4901).read_text()),self.spec)
 
     def test_tampered_or_world_writable_contract_is_rejected(self):
         self.install();routes.contract_path(4901).chmod(0o666)
@@ -171,12 +194,12 @@ class PublicRouteTests(unittest.TestCase):
         self.install()
         with patch.dict(os.environ,{'LXC_NAME':'4901','LXC_PID':'12345'},clear=True), \
              patch.object(routes.os,'geteuid',return_value=0), \
-             patch.object(routes,'live_contract',return_value=MAC), \
+             patch.object(routes,'live_contract',return_value=(MAC,self.spec['routes'])), \
              patch.object(routes,'namespace_fd',return_value=17) as namespace, \
              patch.object(routes,'apply') as apply, patch.object(routes.os,'close') as close:
             routes.start()
         namespace.assert_called_once_with('/proc/12345/ns/net')
-        apply.assert_called_once_with(self.spec,17,MAC)
+        apply.assert_called_once_with(self.spec,17,MAC,self.spec['routes'])
         close.assert_called_once_with(17)
 
     def test_default_hook_arguments_must_match_owner_and_phase(self):
@@ -191,7 +214,7 @@ class PublicRouteTests(unittest.TestCase):
 
     def test_missing_lxc_pid_is_not_replaced_by_a_host_fallback(self):
         self.install()
-        with patch.dict(os.environ,{'LXC_NAME':'4901'},clear=True),patch.object(routes.os,'geteuid',return_value=0),patch.object(routes,'live_contract',return_value=MAC),patch.object(routes,'apply') as apply:
+        with patch.dict(os.environ,{'LXC_NAME':'4901'},clear=True),patch.object(routes.os,'geteuid',return_value=0),patch.object(routes,'live_contract',return_value=(MAC,[])),patch.object(routes,'apply') as apply:
             with self.assertRaises(routes.RouteError):routes.start()
             apply.assert_not_called()
 

@@ -211,6 +211,15 @@ class NativeApplyTests(unittest.TestCase):
         self.assertEqual(json.loads((folder/'before.json').read_text())['phase'],'committed')
         self.assertFalse(any(c[:2] in (('pct','create'),('pct','destroy')) for c in self.commands))
 
+    def test_a_user_changed_in_place_leaves_the_volumes_to_the_next_update(self):
+        self.record['deployment']['environment']=[{'name':'PUID','value':'1000'}]
+        self.candidate['deployment']['environment']=[{'name':'PUID','value':'2000'}]
+        instances.write(instances.location(self.root,115),self.record)
+        self.apply()
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved[instances.ADOPTED_FROM_IDS],[1000,0])
+        self.assertEqual(native.transaction.previous_application_ids(saved),[1000,0])
+
     def test_failed_healthcheck_rolls_back_and_starts_original_service(self):
         with patch.object(native.transaction,'healthcheck',side_effect=[RuntimeError('not healthy'),None]):
             with self.assertRaisesRegex(RuntimeError,'not healthy'):self.apply()
@@ -271,6 +280,51 @@ class NativeApplyTests(unittest.TestCase):
         self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
         self.assertEqual(json.loads(path.read_text())['phase'],'rolled-back')
         warning.assert_called_once()
+
+    def refuse_start(self):
+        """The restored container does not start: Proxmox refuses its config."""
+        run=native.transaction.run.side_effect
+        def refusing(*args):
+            if args[:2]==('pct','start') and self.state.get('refuse_start'):
+                error=RuntimeError('pct failed with exit code 255')
+                error.stderr=b'unable to get PID for CT 115 (not running?)\n'
+                raise error
+            return run(*args)
+        return patch.object(native.transaction,'run',side_effect=refusing)
+
+    def test_a_rollback_whose_container_does_not_start_still_restores_the_record(self):
+        def stopped(*args,**kwargs):
+            self.state.update(running=False,refuse_start=True)
+            raise ValueError('The application stopped after the change')
+        with patch.object(native.transaction,'healthcheck',side_effect=stopped), \
+                patch.object(native.transaction,'msg_warn') as warning:
+            with self.assertRaisesRegex(ValueError,'stopped after the change'),self.refuse_start():
+                self.apply()
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(saved['deployment'],self.record['deployment'])
+        folder=next(instances.location(self.root,115).parent.glob('modifications/*'))
+        self.assertEqual(json.loads((folder/'before.json').read_text())['phase'],'rolled-back')
+        warning.assert_called_once()
+        self.assertIn('the container does not start:',warning.call_args.args[0])
+        self.assertIn('unable to get PID for CT 115',warning.call_args.args[0])
+
+    def test_a_recovery_whose_container_does_not_start_still_restores_the_record(self):
+        folder=self.apply()
+        path=folder/'before.json';state=json.loads(path.read_text());state['phase']='configured'
+        instances.write(path,state)
+        pending=copy.deepcopy(self.record)
+        pending.update(status='updating',transaction_id=folder.name,pending_transaction=str(path))
+        instances.write(instances.location(self.root,115),pending)
+        self.state.update(running=False,refuse_start=True)
+        with self.refuse_start(),patch.object(native.transaction,'healthcheck') as check, \
+                patch.object(native.transaction,'msg_warn') as warning:
+            native.transaction.recover(self.root,path)
+        check.assert_not_called()
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(json.loads(path.read_text())['phase'],'rolled-back')
+        self.assertIn('the container does not start:',warning.call_args.args[0])
 
     def test_a_concurrent_edit_is_still_not_overwritten_by_the_rollback(self):
         def setter(vmid,identity,expected,values,delete=()):

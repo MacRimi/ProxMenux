@@ -24,12 +24,26 @@ die() {
   exit 1
 }
 
+# Proxmox may still report a container as running while LXC stops it, once
+# its application has ended. LXC saying so twice, a second apart, is the
+# end of the application: a check stops waiting for it at once.
+container_init_ended() {
+  local state attempt
+  for (( attempt=1; attempt<=2; attempt++ )); do
+    state=$(lxc-info -n "$VMID" -sH 2>/dev/null) || return 1
+    [[ $state == STOPPING || $state == STOPPED || $state == ABORTING ]] || return 1
+    (( attempt < 2 )) && sleep 1
+  done
+  oci_log "LXC reports CT $VMID as $state although Proxmox still lists it as running"
+  return 0
+}
+
 container_is_running() {
   local status attempt
   for (( attempt=1; attempt<=3; attempt++ )); do
     if status=$(pct status "$VMID" 2>/dev/null); then
       case "$status" in
-        'status: running') return 0 ;;
+        'status: running') ! container_init_ended; return ;;
         'status: stopped') return 1 ;;
       esac
     fi
@@ -204,6 +218,9 @@ validate_host_monitor() {
     || die "$(translate "The host monitor uses the host network, without DHCP or its own gateway")"
   HOST_MONITOR_IP=$(ip -4 -o addr show dev "$BRIDGE" scope global | awk 'NR==1 {split($4,a,"/"); print a[1]}')
   [[ -n $HOST_MONITOR_IP ]] || die "$(translate "The host has no IPv4 address on the selected bridge")"
+  # Checked before an update stops the container, the port is still the one
+  # of the running monitor.
+  [[ $DRY_RUN == check ]] && return 0
   require_command ss
   [[ -z $(ss -H -ltn "sport = :${port}") ]] || die "$(translate "The host port is already in use:") ${port}"
 }
@@ -226,9 +243,24 @@ validate_host_monitor_firewall() {
   HOST_FIREWALL_BRIDGE=$(jq -r '.host_firewall.bridge' "$DEPLOYMENT_FILE")
   HOST_FIREWALL_SOURCE=$(jq -r '.host_firewall.source' "$DEPLOYMENT_FILE")
   HOST_FIREWALL_PORT=$(jq -r '.host_firewall.port' "$DEPLOYMENT_FILE")
+  local cidr subnet declared_port contract_count
+  declared_port=$(jq -r '.proxmox.installer_profile.host_monitor_firewall.web_port // empty' "$TEMPLATE_FILE")
+  [[ $declared_port == "$HOST_FIREWALL_PORT" ]] \
+    || die "$(translate "The host-monitor firewall port is not declared by this profile")"
+  contract_count=$(jq --argjson port "$HOST_FIREWALL_PORT" '[.container_contract.ports[]? | select(
+    .protocol == "tcp" and .container_port == $port)] | length' "$TEMPLATE_FILE")
+  [[ $contract_count == 1 ]] \
+    || die "$(translate "The host-monitor firewall port does not match exactly one TCP port in the container contract")"
+  HOST_FIREWALL_ENABLED=1
+  # An update or recreation adds no rule, so the rule of the installation is
+  # kept as it is when the bridge or its subnet changed since.
+  if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} || $DRY_RUN == check ]]; then
+    [[ $HOST_FIREWALL_BRIDGE == "$BRIDGE" ]] \
+      || oci_log "Host-monitor firewall plan kept for bridge $HOST_FIREWALL_BRIDGE; the container uses $BRIDGE"
+    return 0
+  fi
   [[ $HOST_FIREWALL_BRIDGE == "$BRIDGE" ]] \
     || die "$(translate "The host-monitor firewall bridge does not match the selected bridge")"
-  local cidr subnet declared_port contract_count
   cidr=$(ip -4 -o addr show dev "$BRIDGE" scope global | awk 'NR==1 {print $4}')
   [[ -n $cidr ]] || die "$(translate "The selected bridge has no IPv4 subnet for the host-monitor firewall")"
   subnet=$(python3 - "$cidr" <<'PY'
@@ -242,14 +274,37 @@ PY
 ) || die "$(translate "The selected bridge has no IPv4 subnet for the host-monitor firewall")"
   [[ $HOST_FIREWALL_SOURCE == "$subnet" ]] \
     || die "$(translate "The host-monitor firewall subnet changed; no firewall rule was added")"
-  declared_port=$(jq -r '.proxmox.installer_profile.host_monitor_firewall.web_port // empty' "$TEMPLATE_FILE")
-  [[ $declared_port == "$HOST_FIREWALL_PORT" ]] \
-    || die "$(translate "The host-monitor firewall port is not declared by this profile")"
-  contract_count=$(jq --argjson port "$HOST_FIREWALL_PORT" '[.container_contract.ports[]? | select(
-    .protocol == "tcp" and .container_port == $port)] | length' "$TEMPLATE_FILE")
-  [[ $contract_count == 1 ]] \
-    || die "$(translate "The host-monitor firewall port does not match exactly one TCP port in the container contract")"
-  HOST_FIREWALL_ENABLED=1
+}
+
+# eth0 takes a fixed IPv4 in CIDR form, dhcp, manual (Proxmox VE sets no
+# address) or, for a monitor of the host, host. STATIC_IPV4 is the fixed one.
+validate_ipv4_setting() {
+  STATIC_IPV4=""
+  case "$IPV4" in
+    dhcp|manual) return 0 ;;
+    host) [[ -n ${HOST_MONITOR:-} ]] && return 0 ;;
+  esac
+  if [[ $IPV4 =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})/([0-9]{1,2})$ ]] \
+      && (( 10#${BASH_REMATCH[1]} <= 255 && 10#${BASH_REMATCH[2]} <= 255 && 10#${BASH_REMATCH[3]} <= 255
+            && 10#${BASH_REMATCH[4]} <= 255 && 10#${BASH_REMATCH[5]} <= 32 )); then
+    STATIC_IPV4=${IPV4%%/*}
+    return 0
+  fi
+  die "$(translate "The IPv4 setting of the container network cannot be used:") ${IPV4:-none}"
+}
+
+# What the installation needs of the host network. An update asks for it
+# with the check mode before it stops the container.
+validate_host_network() {
+  BRIDGE=$(json_value '.network.bridge' "$DEPLOYMENT_FILE")
+  IPV4=$(jq -r '.network.ipv4 // empty' "$DEPLOYMENT_FILE")
+  MAC_ADDRESS=$(jq -r '.network.mac_address // empty' "$DEPLOYMENT_FILE")
+  GATEWAY=$(jq -r '.network.gateway // empty' "$DEPLOYMENT_FILE")
+  FIREWALL=$(json_value '.network.firewall | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
+  validate_host_monitor
+  validate_ipv4_setting
+  validate_host_monitor_firewall
+  validate_extra_hosts
 }
 
 apply_host_monitor_firewall() {
@@ -466,6 +521,71 @@ is_reused_managed_mount() {
   jq -e --arg path "$target" \
     '[.transaction_reuse_mounts[]? | select(.container_path == $path)] | length > 0' \
     "$DEPLOYMENT_FILE" >/dev/null
+}
+
+# The host uid and gid of the previous application user, which the operation
+# passes when that user changed.
+previous_application_host_ids() {
+  local previous uid gid
+  previous=$(jq -r '.transaction_application_ids // [] | map(tostring) | join(" ")' "$DEPLOYMENT_FILE") || return 1
+  read -r uid gid <<<"$previous"
+  [[ $uid =~ ^[0-9]+$ && $gid =~ ^[0-9]+$ ]] || return 1
+  [[ "$uid:$gid" != "$CONTAINER_PUID:$CONTAINER_PGID" ]] || return 1
+  if [[ $UNPRIVILEGED_FLAG == 1 ]]; then
+    uid=$((100000 + uid))
+    gid=$((100000 + gid))
+  fi
+  echo "$uid $gid"
+}
+
+# Whether a path still has the owner the previous container gave its
+# application user.
+owned_by_previous_application_user() {
+  local path=$1 uid gid
+  read -r uid gid < <(previous_application_host_ids) || return 1
+  [[ $(stat -c '%u:%g' -- "$path") == "$uid:$gid" ]]
+}
+
+# $1: a directory. The mount points below it, NUL-separated, as find patterns
+# that match them literally. A bind mount of the same filesystem keeps its
+# device, so -xdev alone does not stop at it.
+mount_points_below() {
+  local root=$1 mount_point
+  while read -r _ _ _ _ mount_point _; do
+    printf -v mount_point '%b' "${mount_point//\\/\\0}"
+    [[ $mount_point == "$root"/* ]] || continue
+    printf '%s\0' "$(sed 's/[][\\*?]/\\&/g' <<<"$mount_point")"
+  done <"${MOUNTINFO:-/proc/self/mountinfo}"
+}
+
+# $1: volume path on the host; $2: its path in the container.
+# What the previous application user still owns in the volume follows the new
+# one. Other owners stay, links are changed and not followed, and other
+# mounts below it are not entered.
+follow_previous_application_user() {
+  local root uid gid owners=0 groups=0 pattern
+  local -a skip=()
+  read -r uid gid < <(previous_application_host_ids) || return 1
+  # A link on the way would lead out of the container.
+  root=$(cd -P -- "$1" && pwd -P) || return 1
+  if [[ $root != "$(cd -P -- "${1%"$2"}" && pwd -P)$2" ]]; then
+    oci_log "Keeping the owner of the reused volume: $2 (its path is a link)"
+    return 0
+  fi
+  while IFS= read -r -d '' pattern; do
+    (( ${#skip[@]} )) && skip+=(-o)
+    skip+=(-path "$pattern")
+  done < <(mount_points_below "$root")
+  (( ${#skip[@]} )) && skip=(\( "${skip[@]}" \) -prune -o)
+  if [[ $uid != "$HOST_BIND_UID" ]]; then
+    owners=$(find "$root" -xdev ${skip[@]+"${skip[@]}"} -uid "$uid" -exec chown -h -- "$HOST_BIND_UID" {} + -print0 \
+      | tr -cd '\0' | wc -c) || return 1
+  fi
+  if [[ $gid != "$HOST_BIND_GID" ]]; then
+    groups=$(find "$root" -xdev ${skip[@]+"${skip[@]}"} -gid "$gid" -exec chgrp -h -- "$HOST_BIND_GID" {} + -print0 \
+      | tr -cd '\0' | wc -c) || return 1
+  fi
+  oci_log "The reused volume follows the new application user: $2 ($((owners)) owners, $((groups)) groups changed)"
 }
 
 cleanup_volume_seed_staging() {
@@ -837,6 +957,13 @@ own_ipv4() {
   grep -m1 -Fx -f <(sed '/^$/d' <<<"$own") <<<"$listed" || true
 }
 
+# $1: the error. The last console messages go to the log first.
+die_container_stopped() {
+  oci_log "The container stopped during its first start. Last console messages:"
+  [[ -s ${RUNTIME_CONSOLE_LOG:-} ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+  die "$1"
+}
+
 # $1: optional result label shown before the address.
 detect_container_ipv4() {
   local attempt addresses label=${1:-}
@@ -847,6 +974,7 @@ detect_container_ipv4() {
   fi
   IP=""
   for attempt in $(seq 1 15); do
+    container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
     if ! IP=$(own_ipv4); then
       IP=$(lxc-info -n "$VMID" -iH 2>/dev/null | grep -m1 -E '^[0-9]+\.' || true)
       if [[ -z $IP ]]; then
@@ -949,6 +1077,24 @@ set_lxc_directive() {
   rm -f "$temporary_conf"
 }
 
+# The options Proxmox alone uses of a disk or mount (acl, quota, replicate,
+# shared, mountoptions), from their JSON object, as they go after its volume.
+proxmox_mount_options() {
+  local options_json=$1 key value suffix=""
+  local mount_option='(noatime|lazytime|nodev|noexec|nosuid|discard)'
+  local mount_options="^${mount_option}(;${mount_option})*\$"
+  while IFS=$'\t' read -r key value; do
+    [[ -n $key ]] || continue
+    case "$key" in
+      acl|quota|replicate|shared) [[ $value == 0 || $value == 1 ]] || return 1 ;;
+      mountoptions) [[ $value =~ $mount_options ]] || return 1 ;;
+      *) return 1 ;;
+    esac
+    suffix+=",${key}=${value}"
+  done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$options_json")
+  printf '%s' "$suffix"
+}
+
 add_device() {
   local host_path=$1 expected_type=$2 mode_spec=$3 gid_strategy=$4 deny_write=$5
   local device_uid=${6:-} container_gid=${7:-}
@@ -1039,14 +1185,24 @@ prepare_unmanaged_network_files() {
   (( failed == 0 )) || die "$(translate "Could not prepare the container DNS and hosts files")"
 }
 
+# host-gateway in the Compose extra hosts is the IPv4 address of the bridge.
+host_gateway_address() {
+  ip -4 -o addr show dev "$BRIDGE" 2>/dev/null | awk '{split($4, parts, "/"); print parts[1]; exit}'
+}
+
+validate_extra_hosts() {
+  jq -e 'any(.extra_hosts[]?; .address == "host-gateway")' "$DEPLOYMENT_FILE" >/dev/null || return 0
+  [[ -n $(host_gateway_address) ]] \
+    || die "$(translate "The bridge has no IPv4 address for the host-gateway entry of the Compose extra hosts:") $BRIDGE"
+}
+
 apply_extra_hosts() {
   local count rootfs hosts_file temporary address hostname bridge_address failed=0
   count=$(jq '.extra_hosts? // [] | length' "$DEPLOYMENT_FILE")
   (( count > 0 )) || return 0
   rootfs="/var/lib/lxc/${VMID}/rootfs"
   hosts_file="${rootfs}/etc/hosts"
-  bridge_address=$(ip -4 -o addr show dev "$BRIDGE" 2>/dev/null \
-    | awk '{split($4, parts, "/"); print parts[1]; exit}')
+  bridge_address=$(host_gateway_address)
   mount_ct_rootfs
   if [[ ! -e $hosts_file ]]; then
     install -D -m 0644 /dev/null "$hosts_file" || failed=1
@@ -1092,8 +1248,8 @@ apply_kept_settings() {
     [[ -n $key ]] || continue
     [[ $key =~ ^(net[01]|startup|tags|features|nameserver|searchdomain|timezone|cpulimit|cmode|console|tty|hookscript|entrypoint)$ ]] \
       || die "$(translate "Unsupported kept setting:") $key"
-    if [[ $key == tags && -z $value ]]; then
-      oci_quiet pct set "$VMID" --delete tags
+    if [[ ( $key == tags || $key == features ) && -z $value ]]; then
+      oci_quiet pct set "$VMID" --delete "$key"
     else
       oci_quiet pct set "$VMID" "--$key" "$value"
     fi || die "$(translate "Could not restore the container setting:") $key"
@@ -1102,8 +1258,25 @@ apply_kept_settings() {
     [[ -n $value ]] || continue
     [[ $value =~ ^lxc\.[A-Za-z0-9._-]+:\  ]] \
       || die "$(translate "Unsupported kept setting:") $value"
+    is_lxc_override "$value" && continue
     printf '%s\n' "$value" >>"$CONF" \
       || die "$(translate "Could not restore the container setting:") $value"
+  done < <(jq -r '.custom_lxc // [] | .[]' "$DEPLOYMENT_FILE")
+}
+
+# A user, group, working directory or stop signal the user set in Proxmox, in
+# place of the one of the recipe.
+is_lxc_override() {
+  [[ ${1%%: *} =~ ^lxc\.(init\.(uid|gid|groups|cwd)|signal\.halt)$ ]]
+}
+
+# Applied right after the installer profile, so the tmpfs owners and HOME
+# follow the user the application really runs as.
+apply_lxc_overrides() {
+  local value
+  while IFS= read -r value; do
+    is_lxc_override "$value" || continue
+    set_lxc_directive "${value%%: *}" "${value#*: }"
   done < <(jq -r '.custom_lxc // [] | .[]' "$DEPLOYMENT_FILE")
 }
 
@@ -1329,6 +1502,22 @@ apply_installer_profile() {
         oci_quiet python3 "${SCRIPT_DIR}/oci_managed_volumes.py" prepare \
           "$rootfs" "$DEPLOYMENT_FILE" --target "$target" || { failed=1; break; }
       fi
+      # A volume the new container takes over from the old one keeps the
+      # owner and mode it has: it was prepared when it was created, and may
+      # have been changed since by the user or the application. Only an owner
+      # still the one of the previous application user follows a new one.
+      if is_reused_managed_mount "$(jq -r --arg target "$target" '
+        [.mounts[]? | select(.container_path as $path |
+          $target == $path or ($target | startswith($path + "/")))]
+        | sort_by(.container_path | length) | last | .container_path // empty' \
+        "$DEPLOYMENT_FILE")"; then
+        if [[ $owner_strategy == mapped-application-user ]] && owned_by_previous_application_user "${rootfs}${target}"; then
+          follow_previous_application_user "${rootfs}${target}" "$target" || { failed=1; break; }
+        else
+          oci_log "Keeping the owner of the reused volume: $target"
+        fi
+        continue
+      fi
       case "$owner_strategy" in
         mapped-root) chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "${rootfs}${target}" || failed=1 ;;
         mapped-application-user)
@@ -1369,8 +1558,8 @@ apply_installer_profile() {
     if (( failed == 0 )) && [[ ! -s $cert_destination || ! -s $key_destination ]]; then
       common_name=$HOSTNAME
       san="DNS:${HOSTNAME},DNS:${HOSTNAME}.local"
-      if [[ $IPV4 != dhcp ]]; then
-        san="${san},IP:${IPV4%%/*}"
+      if [[ -n $STATIC_IPV4 ]]; then
+        san="${san},IP:${STATIC_IPV4}"
       fi
       if (( failed == 0 )); then
         openssl req -x509 -newkey rsa:3072 -sha256 -nodes \
@@ -1459,11 +1648,18 @@ JELLYFIN_CONFIGURATOR="${SCRIPT_DIR}/configure_jellyfin_encoding.py"
 [[ -r $JELLYFIN_CONFIGURATOR ]] || die "$(translate "Installer file not found:") $JELLYFIN_CONFIGURATOR"
 
 APP_ID=$(json_value '.id' "$TEMPLATE_FILE")
+IMAGE_REF=$(json_value '.container_contract.image.reference' "$TEMPLATE_FILE")
+# Check mode: what the host network must offer, asked by an update or
+# recreation while the current container still runs. Nothing is changed.
+if [[ $DRY_RUN == check ]]; then
+  trap - EXIT
+  validate_host_network
+  exit 0
+fi
 LOG_NAME=${APP_ID#image-}
 oci_log_init "${LOG_NAME#linuxserver-}"
 oci_log "OCI install: $APP_ID (dry run: $DRY_RUN)"
 STATUS=$(json_value '.status' "$TEMPLATE_FILE")
-IMAGE_REF=$(json_value '.container_contract.image.reference' "$TEMPLATE_FILE")
 REVISION=$(json_value '.source.revision' "$TEMPLATE_FILE")
 PROVIDER=$(jq -r '.source.provider // "unknown"' "$TEMPLATE_FILE")
 CATEGORY=$(jq -r '.catalog_ui.category // "misc"' "$TEMPLATE_FILE")
@@ -1516,13 +1712,7 @@ CPU_UNITS=$(jq -r '.resources.cpu_units // empty' "$DEPLOYMENT_FILE")
 MEMORY=$(json_value '.resources.memory_mb' "$DEPLOYMENT_FILE")
 validate_rlimits
 SWAP=$(json_value '.resources.swap_mb' "$DEPLOYMENT_FILE")
-BRIDGE=$(json_value '.network.bridge' "$DEPLOYMENT_FILE")
-IPV4=$(json_value '.network.ipv4' "$DEPLOYMENT_FILE")
-MAC_ADDRESS=$(jq -r '.network.mac_address // empty' "$DEPLOYMENT_FILE")
-GATEWAY=$(jq -r '.network.gateway // empty' "$DEPLOYMENT_FILE")
-FIREWALL=$(json_value '.network.firewall | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
-validate_host_monitor
-validate_host_monitor_firewall
+validate_host_network
 ONBOOT=$(json_value '.onboot | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
 START_AFTER=$(json_value '.start_after_create | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
 SHUTDOWN_TIMEOUT=$(json_value '.shutdown_timeout_seconds' "$DEPLOYMENT_FILE")
@@ -1902,6 +2092,17 @@ fi
 CT_CREATED=1
 msg_ok "$(translate "Container created:") CT $VMID ($HOSTNAME)"
 
+# pct destroy removed the guest firewall of the container this one replaces:
+# it is back before anything starts, the check of the application included.
+restore_transaction_firewall() {
+  [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  jq -e '.firewall_config | type == "string"' "$PROXMENUX_OCI_TRANSACTION" >/dev/null 2>&1 || return 0
+  jq -j '.firewall_config' "$PROXMENUX_OCI_TRANSACTION" >"/etc/pve/firewall/${VMID}.fw" \
+    || die "$(translate "Could not restore the container setting:") firewall"
+  oci_log "Guest firewall of CT $VMID restored before its first start"
+}
+restore_transaction_firewall
+
 CONF="/etc/pve/lxc/${VMID}.conf"
 if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
   msg_info "$(translate "Converting the container to privileged...")"
@@ -1917,10 +2118,21 @@ if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
     || die "$(translate "Could not enable the privileged profile before the first start")"
   msg_ok "$(translate "Container converted to privileged")"
 fi
+# What the user set in Proxmox on the root disk. A quota needs the privileged
+# mode above.
+ROOTFS_OPTIONS=$(proxmox_mount_options "$(jq -c '.rootfs.proxmox_options // {}' "$DEPLOYMENT_FILE")") \
+  || die "$(translate "Unsupported mount options"): rootfs"
+if [[ -n $ROOTFS_OPTIONS ]]; then
+  ROOTFS_VALUE=$(pct config "$VMID" | awk 'index($0,"rootfs: ")==1 { print substr($0,9) }')
+  [[ -n $ROOTFS_VALUE ]] || die "$(translate "Could not restore the container setting:") rootfs"
+  oci_quiet pct set "$VMID" --rootfs "${ROOTFS_VALUE}${ROOTFS_OPTIONS}" \
+    || die "$(translate "Could not restore the container setting:") rootfs"
+fi
 capture_volume_seeds
 MOUNT_INDEX=0
 # The application user starts as the image user and can be replaced by the
-# oci-compose user, PUID/PGID-style variables and volume_owner, in that order.
+# oci-compose user, volume_owner, a user or group set in Proxmox and
+# PUID/PGID-style variables, in that order.
 APPLICATION_IDS=$(python3 "${SCRIPT_DIR}/oci_mount_idmap.py" application-ids \
   --deployment "$DEPLOYMENT_FILE" --template "$TEMPLATE_FILE" --config "$CONF" 2>>"${OCI_LOG:-/dev/stderr}") \
   || die "$(translate "Could not resolve the application user")"
@@ -2026,14 +2238,6 @@ grant_shared_access() {
     oci_log "Installing the acl package to grant access to $source"
     DEBIAN_FRONTEND=noninteractive apt-get install -y acl >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
   fi
-  # A ZFS dataset keeps no ACL until it is told to; the installer said so
-  # before the user granted the access. The modes of its files stay.
-  while IFS= read -r dataset; do
-    [[ -n $dataset ]] || continue
-    oci_log "Turning on POSIX ACLs on the ZFS dataset $dataset"
-    zfs set acltype=posixacl xattr=sa "$dataset" >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
-    ACL_DATASETS+=("$dataset")
-  done < <(zfs_datasets_without_acl "$source")
   spec="u:${HOST_BIND_UID}:rwX,g:${HOST_BIND_GID}:rwX"
   default_spec="d:u:${HOST_BIND_UID}:rwx,d:g:${HOST_BIND_GID}:rwx"
   if [[ $HOST_ROOT_UID != 0 ]]; then
@@ -2046,6 +2250,15 @@ grant_shared_access() {
      && { [[ $HOST_ROOT_UID == 0 ]] || getfacl -cpn "$source" 2>/dev/null | grep -q "^user:${HOST_ROOT_UID}:rwx"; }; then
     return 0
   fi
+  # A ZFS dataset keeps no ACL until it is told to; the installer said so
+  # before the user granted the access. The modes of its files stay. Access
+  # granted already leaves the datasets as they are.
+  while IFS= read -r dataset; do
+    [[ -n $dataset ]] || continue
+    oci_log "Turning on POSIX ACLs on the ZFS dataset $dataset"
+    zfs set acltype=posixacl xattr=sa "$dataset" >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
+    ACL_DATASETS+=("$dataset")
+  done < <(zfs_datasets_without_acl "$source")
   owner=$(stat -c '%u' "$source") || return 1
   group=$(stat -c '%g' "$source") || return 1
   if [[ $owner != 0 && $owner != "$HOST_BIND_UID" ]]; then
@@ -2074,11 +2287,10 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
   IDMAP=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target) | .idmap] | first // empty' "$DEPLOYMENT_FILE")
   IDMAP_OPT=""
   [[ -z $IDMAP ]] || IDMAP_OPT=",idmap=${IDMAP}"
-  # shared and replicate, as the user set them in Proxmox.
-  PROXMOX_OPT=$(jq -r --arg target "$TARGET" '[.mounts[] | select(.container_path == $target)
-    | .proxmox_options // {} | to_entries[]
-    | select((.key == "shared" or .key == "replicate") and (.value == "0" or .value == "1"))
-    | ",\(.key)=\(.value)"] | join("")' "$DEPLOYMENT_FILE")
+  # What the user set in Proxmox on this mount, as it was set.
+  PROXMOX_OPT=$(proxmox_mount_options "$(jq -c --arg target "$TARGET" \
+    '[.mounts[] | select(.container_path == $target)] | first | .proxmox_options // {}' "$DEPLOYMENT_FILE")") \
+    || die "$(translate "Unsupported mount options"): $TARGET"
   MOUNT_BIND_UID=$HOST_BIND_UID
   MOUNT_BIND_GID=$HOST_BIND_GID
   if [[ -n $IDMAP && ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
@@ -2089,7 +2301,6 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
   RO_OPT=""
   [[ $READ_ONLY == true ]] && RO_OPT=",ro=1"
   if [[ $TYPE == managed-volume ]]; then
-    [[ $SIZE =~ ^[0-9]+$ ]] || die "$(translate "Invalid volume size:") $TARGET"
     if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
       REUSE_KEY=$(jq -r --arg path "$TARGET" \
         '.transaction_reuse_mounts[]? | select(.container_path == $path) | .key' "$DEPLOYMENT_FILE")
@@ -2111,6 +2322,8 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
         continue
       fi
     fi
+    # A disk reused above keeps its size; one created new takes whole GiB.
+    [[ $SIZE =~ ^[0-9]+$ ]] || die "$(translate "Invalid volume size:") $TARGET"
     MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}"
   elif [[ $TYPE == host-bind ]]; then
     [[ $SOURCE == /* && $SOURCE != *","* ]] || die "$(translate "Invalid host path:") $SOURCE"
@@ -2212,7 +2425,8 @@ while IFS= read -r DEVICE_ENCODED; do
       fi
       ;;
     block-device)
-      add_device "$HOST_PATH" block "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "" "$CONTAINER_GID"
+      DEVICE_UID=$(jq -r '.uid // empty' <<<"$DEVICE")
+      add_device "$HOST_PATH" block "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "$DEVICE_UID" "$CONTAINER_GID"
       if [[ -n $DEVICE_GID_ENV ]]; then
         append_deployment_environment_csv "$DEVICE_GID_ENV" "$(stat -c '%g' "$HOST_PATH")"
       fi
@@ -2281,6 +2495,7 @@ prepare_managed_format_directories "/var/lib/lxc/${VMID}/rootfs"
 prepare_unmanaged_network_files
 apply_extra_hosts
 apply_installer_profile
+apply_lxc_overrides
 # Render tmpfs entries after the image and installer profile have set the
 # effective LXC init uid/gid. The same renderer validates and records them.
 TMPFS_CONFIG=$(mktemp)
@@ -2352,8 +2567,8 @@ apply_own_address() {
   msg_info "$(translate "Waiting for the network address...")"
   if [[ -n ${HOST_MONITOR:-} ]]; then
     OWN_ADDRESS=$HOST_MONITOR_IP
-  elif [[ $IPV4 != dhcp ]]; then
-    OWN_ADDRESS=${IPV4%%/*}
+  elif [[ -n $STATIC_IPV4 ]]; then
+    OWN_ADDRESS=$STATIC_IPV4
   else
     mount_ct_rootfs
     for candidate in /bin/sleep /usr/bin/sleep; do
@@ -2464,11 +2679,7 @@ if [[ $START_AFTER == 1 ]]; then
   # Without a health check, the application at least has to stay up.
   if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]]; then
     for attempt in 1 2 3 4 5; do
-      if ! container_is_running; then
-        oci_log "The container stopped during its first start. Last console messages:"
-        [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-        die "$(translate "The application stopped during its first start:") CT $VMID"
-      fi
+      container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
       sleep 1
     done
   fi
@@ -2481,8 +2692,8 @@ else
   msg_ok "$(translate "Container configured (not started):") CT $VMID"
 fi
 
-if [[ -z $IP && $IPV4 != dhcp ]]; then
-  IP=${IPV4%%/*}
+if [[ -z $IP && -n $STATIC_IPV4 ]]; then
+  IP=$STATIC_IPV4
 fi
 
 POST_START_CONFIGURATION_COUNT=$(jq '.post_start_configurations? // [] | length' "$DEPLOYMENT_FILE")
@@ -2495,8 +2706,8 @@ if (( POST_START_CONFIGURATION_COUNT > 0 )); then
   done < <(jq -r '.post_start_configurations[]? | @base64' "$DEPLOYMENT_FILE")
   msg_info "$(translate "Waiting for the network address...")"
   detect_container_ipv4
-  if [[ -z $IP && $IPV4 != dhcp ]]; then
-    IP=${IPV4%%/*}
+  if [[ -z $IP && -n $STATIC_IPV4 ]]; then
+    IP=$STATIC_IPV4
   fi
 fi
 
@@ -2549,11 +2760,8 @@ if [[ $START_AFTER == 1 && $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
   oci_log "Waiting for the service: $HC_URL"
   msg_info "$(translate "Waiting for the application to respond...")"
   while (( HC_ELAPSED < HC_TIMEOUT )); do
-    if ! container_is_running; then
-      oci_log "The container stopped during its first start. Last console messages:"
-      [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-      die "$(translate "The container stopped before the application responded:") CT $VMID"
-    fi
+    container_is_running \
+      || die_container_stopped "$(translate "The container stopped before the application responded:") CT $VMID"
     if healthcheck_probe; then
       if (( HC_STABILITY == 0 )); then
         HC_OK=1
@@ -2619,25 +2827,15 @@ fi
 cleanup_runtime_console_log
 
 UPDATED_DESCRIPTION=$(python3 "${SCRIPT_DIR}/oci_description.py" --template "$TEMPLATE_FILE" \
-  --digest "$DIGEST" --instance "$INSTANCE_ID" --ip "$IP") \
+  --deployment "$DEPLOYMENT_FILE" --digest "$DIGEST" --instance "$INSTANCE_ID" --ip "$IP") \
   || die "Could not prepare the OCI notes"
 oci_quiet pct set "$VMID" --description "$UPDATED_DESCRIPTION" \
   || die "Could not write the OCI notes in Proxmox"
 
-URLS=$(jq -c --arg ip "$IP" '
-  if $ip == "" then []
-  elif (.first_run.endpoints? // []) | length > 0 then
-    [.first_run.endpoints[] | {
-      label: .label,
-      url: (.scheme + "://" + $ip + ":" + (.port | tostring) + .path)
-    }]
-  elif .catalog_ui.launch.port != null then
-    [{
-      label: "Web UI",
-      url: (.catalog_ui.launch.scheme + "://" + $ip + ":" + (.catalog_ui.launch.port | tostring) + .catalog_ui.launch.path)
-    }]
-  else [] end
-' "$TEMPLATE_FILE")
+# On the port the container was told to use, as in its notes.
+URLS=$(python3 "${SCRIPT_DIR}/oci_description.py" --urls --template "$TEMPLATE_FILE" \
+  --deployment "$DEPLOYMENT_FILE" --ip "$IP") \
+  || die "Could not prepare the OCI notes"
 # An application with no web address is reached on the ports of its container.
 SERVICE_ADDRESSES=$(jq -c --arg ip "$IP" '
   if $ip == "" or ((.first_run.endpoints? // []) | length) > 0 or .catalog_ui.launch.port != null then []

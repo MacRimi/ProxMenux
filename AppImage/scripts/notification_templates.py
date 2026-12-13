@@ -45,7 +45,13 @@ def _load_runtime_catalog(language: str) -> Dict[str, Any]:
     path = RUNTIME_CATALOG_DIR / language / 'common.json'
     try:
         with path.open(encoding='utf-8') as handle:
-            return json.load(handle).get('runtime', {}).get('notifications', {})
+            catalog = json.load(handle)
+            messages = catalog.get('runtime', {}).get('notifications', {})
+            # Use the same label as the CPU usage panel in the Monitor.
+            label = _catalog_value(catalog, 'details.processes.topByCpu')
+            if label:
+                messages['topProcessesCpu'] = label
+            return messages
     except (OSError, ValueError, TypeError):
         return {}
 

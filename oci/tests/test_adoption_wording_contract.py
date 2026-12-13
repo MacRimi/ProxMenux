@@ -2,17 +2,21 @@
 import ast
 from pathlib import Path
 import re
+import sys
 import types
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / 'remote' / 'oci_instance_reconcile.py'
+sys.path.insert(0, str(SOURCE.parent))
+from oci_installation_state import disk_size_gb, proxmox_mount_options  # noqa: E402
 
 
 def mount_reader():
     tree = ast.parse(SOURCE.read_text())
     funcs: list[ast.stmt] = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-                             and node.name in ('_mount', '_managed_size')]
+                             and node.name in ('_mount', '_managed_size', '_proxmox_options')]
     namespace = {'re': re, 'translate': lambda text: text,
+                 'disk_size_gb': disk_size_gb, 'proxmox_mount_options': proxmox_mount_options,
                  'host_mounts': types.SimpleNamespace(valid_path=lambda path: path,
                                                       validate_source=lambda path: None)}
     exec(compile(ast.Module(body=funcs, type_ignores=[]), str(SOURCE), 'exec'), namespace)

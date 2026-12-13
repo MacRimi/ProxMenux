@@ -218,6 +218,7 @@ cp "$SCRIPT_DIR/flask_pbs_routes.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/monitor_links.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/pve_mirror.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/guest_exec.py" "$APP_DIR/usr/bin/"
+cp "$SCRIPT_DIR/storage_usage.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/vital_signs.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/log_exclusions.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/gpu_shared_memory.py" "$APP_DIR/usr/bin/"
@@ -244,7 +245,7 @@ cp "$SCRIPT_DIR/flask_notification_routes.py" "$APP_DIR/usr/bin/" 2>/dev/null ||
 # Backend notification rendering reuses the canonical Monitor catalogs.
 # Keep every supported locale in the bundle so the runtime selector and its
 # fallback behavior exactly match the Monitor UI.
-for locale in en de es fr it pt sk sv; do
+for locale in en de es fr it pt sk sv ru; do
     mkdir -p "$APP_DIR/usr/share/proxmenux/messages/$locale"
     cp "$APPIMAGE_ROOT/messages/$locale/common.json" "$APP_DIR/usr/share/proxmenux/messages/$locale/common.json"
 done

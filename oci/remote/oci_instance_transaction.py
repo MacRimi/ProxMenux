@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import copy
+import decimal
 import hashlib
 import io
 import json
@@ -22,6 +23,7 @@ import socket
 import subprocess
 import stat
 import tarfile
+import tempfile
 import sys
 import time
 import uuid
@@ -29,9 +31,10 @@ from urllib.parse import unquote
 
 import oci_instances as instances
 import oci_native_reads as native_reads
-from oci_installation_state import (container_curl, follow_moved_image, image_from_archive, parse_config,
-                                    private_directory, sha, transient_image_volumes, unmounted_image_volumes,
-                                    without_guest_identity)
+from oci_installation_state import (container_curl, disk_size_gb, existing_disk_size, follow_moved_image,
+                                    image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
+                                    stated_image_volumes, transient_image_volumes, unmounted_image_volumes,
+                                    without_guest_identity, is_port_variable, told_port)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -78,8 +81,16 @@ _run = {'log': None, 'pending': [], 'journal': None, 'failed_log': None, 'failed
 
 
 def non_persistent_image_volumes(template):
-    """Image volumes that hold no data, which stay in the rootfs."""
-    return transient_image_volumes(template)
+    """Image volumes the recipe states hold no data, which stay in the
+    rootfs. One the installation left out (a 'skip' choice) may hold data:
+    an update carries it into the new container."""
+    return stated_image_volumes(template)
+
+
+def skipped_image_volumes(template):
+    """Image volumes the installation could leave out, and not stated
+    without data."""
+    return transient_image_volumes(template) - stated_image_volumes(template)
 
 
 def screen_text(line):
@@ -308,7 +319,9 @@ def run(*args):
     log_output(None if private_description or tuple(args[:2]) in DATA_COMMANDS else result.stdout,
                None if private_description else result.stderr)
     if result.returncode:
-        raise RuntimeError(f"{args[0]} {translate('failed with exit code')} {result.returncode}")
+        error = RuntimeError(f"{args[0]} {translate('failed with exit code')} {result.returncode}")
+        error.stderr = None if private_description else result.stderr
+        raise error
     if tuple(args[:2]) == ('pct', 'config'):
         return native_reads.pve_config_bytes(result.stdout)
     return result.stdout
@@ -583,35 +596,16 @@ def config_environment(config):
 RUNNING_CHECK = {'type': 'running', 'timeout_seconds': 90, 'stability_seconds': 20}
 
 
-def is_port_variable(name):
-    """A variable named after a port: PORT, WEBUI_PORT, HTTP_PORT_1 or
-    webUIPort, and not SUPPORT_EMAIL or REPORT_INTERVAL."""
-    return bool(re.search(r'(^|_)PORT($|_)', name.upper()) or re.search(r'Port($|[A-Z0-9_])', name))
-
-
 def port_from_contract(template, check, environment):
     """A port variable of the recipe, whose example is the port of the check,
     moves the check to the port the container was told to use; with the port
     turned off (0), the container only has to keep running."""
-    port = str(check.get('port', ''))
-    if check.get('type') in ('running', 'haos') or not environment or not port.isdigit():
+    if check.get('type') in ('running', 'haos'):
         return check
-    variables = (template.get('container_contract') or {}).get('environment') or []
-    for variable in variables:
-        if not isinstance(variable, dict):
-            continue
-        name = str(variable.get('name') or '')
-        default = variable.get('example', variable.get('default'))
-        if not is_port_variable(name) or str(default).strip() != port:
-            continue
-        value = str(environment.get(name, '')).strip()
-        if not value.isdigit() or int(value) == int(port):
-            continue
-        if int(value) == 0:
-            return dict(RUNNING_CHECK)
-        if int(value) <= 65535:
-            return dict(check, port=int(value))
-    return check
+    port = told_port(template, check.get('port', ''), environment)
+    if port is None:
+        return check
+    return dict(RUNNING_CHECK) if port == 0 else dict(check, port=port)
 
 
 def derived_healthcheck(template):
@@ -730,7 +724,7 @@ def candidate_contract(record, operation, proposal=None):
     if operation == 'update':
         if proposal is not None:
             raise ValueError(translate('An update does not accept configuration changes'))
-        return with_usb_identity(with_default_healthcheck(copy.deepcopy(record)))
+        return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record))))
     if not isinstance(proposal, dict) or proposal.get('operation') != 'recreate':
         raise ValueError(translate('Recreating requires a confirmed proposal'))
     if (proposal.get('base_config_sha256') is not None
@@ -753,7 +747,30 @@ def candidate_contract(record, operation, proposal=None):
             result['deployment'][key] = copy.deepcopy(record['deployment'][key])
         else:
             result['deployment'].pop(key, None)
-    return with_usb_identity(with_default_healthcheck(result))
+    return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(result, record))))
+
+
+def with_own_address(candidate, record):
+    """A container given another fixed address, in Proxmox or in Modify: the
+    variables built from its address take the new one."""
+    instances.follow_address(candidate['deployment'], candidate.get('template'), record)
+    return candidate
+
+
+def without_engine_lxc(candidate):
+    """A line the user wrote in Proxmox that the engine now writes itself, for
+    a USB device or a tmpfs mount added since, is the engine's: the new
+    container gets it once, and it is checked with the others."""
+    deployment = candidate['deployment']
+    if not deployment.get('custom_lxc'):
+        return candidate
+    written = runtime_settings.engine_lxc(deployment, candidate.get('observed', {}).get('config', '').encode())
+    kept = [line for line in deployment['custom_lxc'] if line.strip() not in written]
+    if kept:
+        deployment['custom_lxc'] = kept
+    else:
+        deployment.pop('custom_lxc')
+    return candidate
 
 
 def with_usb_identity(candidate):
@@ -780,17 +797,63 @@ ADOPTABLE = {'memory': ('resources', 'memory_mb'), 'swap': ('resources', 'swap_m
              'vlan_tag': ('network', 'vlan_tag')}
 
 
+def take_adopted(target, name, value):
+    """Store a setting adopted from Proxmox. A start command no longer set by
+    the user is not kept: the container follows the image."""
+    if name == 'custom_entrypoint' and value is None:
+        target.pop(name, None)
+    else:
+        target[name] = value
+
+
 def network_fields(net):
     """What a network line says that the record of an application keeps."""
     fields = dict(item.split('=', 1) for item in (net or '').split(',') if '=' in item)
     tag = fields.get('tag')
-    return {'bridge': fields.get('bridge'), 'ipv4': fields.get('ip'), 'gateway': fields.get('gw'),
+    # A line without ip= sets no IPv4 address, the same as ip=manual.
+    return {'bridge': fields.get('bridge'), 'ipv4': fields.get('ip') or ('manual' if fields else None),
+            'gateway': fields.get('gw'),
             'firewall': fields.get('firewall', '0') == '1', 'vlan_tag': int(tag) if tag else None}
 
 
 # What the engine writes itself among the lxc.* lines of a container.
 ENGINE_LXC = ('lxc.environment', 'lxc.init.', 'lxc.signal.', 'lxc.console.', 'lxc.hook.', 'lxc.include',
               'lxc.idmap', 'lxc.mount.auto')
+# Of those, the ones a user can set in Proxmox in place of what the recipe
+# says. The rebuilt container gets the user's value instead of the recipe's.
+LXC_OVERRIDES = runtime_settings.LXC_OVERRIDES
+lxc_key = runtime_settings.lxc_key
+
+
+def check_lxc_overrides(deployment):
+    """The values a user set in place of the recipe's, checked as the
+    installer checks them, before anything is stopped. A user or group takes
+    the range the installer gives the application user; the groups of an
+    unprivileged container, the IDs it maps."""
+    unprivileged = deployment.get('security', {}).get('unprivileged', True) is not False
+    for line in deployment.get('custom_lxc', []):
+        key = lxc_key(line)
+        if key not in LXC_OVERRIDES:
+            continue
+        value = line.split(':', 1)[1].strip()
+        if key in ('lxc.init.uid', 'lxc.init.gid'):
+            valid = re.fullmatch(r'[0-9]{1,10}', value) and int(value) < mount_idmap.CONTAINER_IDS
+        elif key == 'lxc.init.groups':
+            valid = re.fullmatch(r'[0-9]+(?:,[0-9]+)*', value) and not (
+                unprivileged and any(int(group) >= mount_idmap.CONTAINER_IDS for group in value.split(',')))
+        elif key == 'lxc.init.cwd':
+            valid = value.startswith('/') and not any(c.isspace() for c in value)
+        else:
+            valid = re.fullmatch(r'SIG[A-Z0-9]+', value)
+        if not valid:
+            raise ValueError(f"{translate('A setting changed in Proxmox has a value the new container cannot use:')} {line}")
+
+
+def refuse_container_idmap(keys):
+    """The ID map of the whole container is the engine's: a mapping for a
+    host directory is set per mount, in OCI Modify."""
+    if any(key == 'lxc.idmap' for key in keys):
+        raise ValueError(translate('The user ID map of the container (lxc.idmap) was changed in Proxmox. ProxMenux cannot keep that change: remove those lines and map the IDs of a host directory in OCI Modify, Mount user mapping (idmap).'))
 
 
 def without_backup_snapshot(config):
@@ -837,24 +900,46 @@ def settings(config):
 
 def custom_lxc(record, config):
     """The raw lxc.* lines the user added in Proxmox: the ones saved before that
-    are still there, and the new ones. A rebuilt container gets them back."""
+    are still there, and the new ones. A rebuilt container gets them back.
+    A user, group, working directory or stop signal set there takes the place
+    of the recipe's.
+    Of the lines that pass USB devices, only those the recorded devices need
+    are the engine's: one the user wrote by hand is kept like any other."""
     before = record['observed']['config'].splitlines()
     saved = record['deployment'].get('custom_lxc', [])
+    try:
+        usb_lines = set(usb_passthrough.lines(record['deployment']))
+    except ValueError:
+        usb_lines = None
     lines = config.decode().splitlines()
     return [line for line in lines if line.startswith('lxc.') and ': ' in line
-            and not line.startswith(ENGINE_LXC) and not nested_mounts.own(line) and not usb_passthrough.own(line)
+            and (not line.startswith(ENGINE_LXC) or lxc_key(line) in LXC_OVERRIDES)
+            and not nested_mounts.own(line)
+            and not (line.strip() in usb_lines if usb_lines is not None else usb_passthrough.own(line))
             and (line in saved or line not in before)]
 
 
+def with_features(features, added):
+    """A features line with the ones a recipe adds; each takes the place of the
+    same feature already there."""
+    items = [item for item in features.split(',') if item]
+    for item in added:
+        name = item.split('=', 1)[0]
+        items = [old for old in items if old.split('=', 1)[0] != name] + [item]
+    return ','.join(items)
+
+
 def kept_settings(record, candidate, cfg):
-    """What a rebuilt container takes from the one it replaces. The network and
-    the features go back as they are unless Modify has just changed them.
+    """What a rebuilt container takes from the one it replaces. The network goes
+    back as it is unless Modify has just changed it. The features go back as
+    the user left them, absent too; a newer recipe only adds the ones it needs.
     Protection comes back at the end: a protected container cannot be replaced."""
     kept = {key: cfg[key] for key in KEPT_AS_IS if key in cfg and key != 'protection'}
     if 'cores' not in cfg:
         kept.pop('cpulimit', None)
-    if candidate['deployment'].get('security') != record['deployment'].get('security'):
-        kept.pop('features', None)
+    kept['features'] = with_features(cfg.get('features', ''), [
+        item for item in candidate['deployment'].get('features') or []
+        if item not in (record['deployment'].get('features') or [])])
     if 'net0' in cfg and candidate['deployment'].get('network') == record['deployment'].get('network'):
         kept['net0'] = cfg['net0']
     # Only a command the user set: the one of the image changes with the image.
@@ -963,10 +1048,12 @@ def carry_image_secrets(vmid, candidate, config):
     return carried
 
 
-def refuse_missing_start_file(vmid, archive, candidate, command):
+def refuse_missing_start_file(vmid, archive, candidate, command, record=None):
     """A start command changed in Proxmox survives the update, a file added
     inside the old container does not. Refuse before anything is stopped when
-    the program it runs is not in the new image nor in a kept volume."""
+    the program it runs is not in the new image nor in a kept volume. The way
+    out offered is the command the installer gives the image, which the next
+    operation recognises as following the image again."""
     if not command:
         return
     try:
@@ -985,14 +1072,73 @@ def refuse_missing_start_file(vmid, archive, candidate, command):
         return
     message = (f"{translate('The start command set in Proxmox runs a file that is not in the new image:')} {missing}\n"
                f"{translate('Files added inside the container are replaced on every update. Set the start command back to the one of the image, or keep that file in a data volume, and update again.')}")
-    try:
-        image_command = oci_runtime.image_start_command(Path(archive))
-    except (OSError, ValueError, KeyError, tarfile.TarError, oci_runtime.RuntimeResolutionError):
-        image_command = []
-    if image_command and all(word and not any(c.isspace() or c in '"\'\\$`' for c in word) for word in image_command):
-        message += f"\n{translate('To set the start command of the image back:')} pct set {vmid} --entrypoint \"{' '.join(image_command)}\""
+    # Without a start command the container would boot /sbin/init until the
+    # next update; the image's own is recognised as following the image.
+    words = installer_start_command(record.get('template'), record.get('observed', {}).get('archive_path')) \
+        if record else None
+    if words:
+        message += (f"\n{translate('To follow the start command of each new image again, set the one of the image and update again:')} "
+                    f"pct set {vmid} --entrypoint {shlex.quote(shlex.join(words))}")
     log(f'start command refused: {command}')
     raise ValueError(message)
+
+
+def refuse_missing_member_start_file(record, archive):
+    """A member of a stack that keeps the startup of its image, as with the
+    arguments the user added to it, runs the program of the image it was
+    built from. Refuse before the stack is stopped when the new image does
+    not have that program."""
+    command = ((record.get('template') or {}).get('proxmox', {}).get('installer_profile', {})
+               .get('runtime') or {}).get('compose_entrypoint')
+    defaults = (record.get('observed') or {}).get('image', {}).get('defaults') or {}
+    image_start = [*(defaults.get('Entrypoint') or []), *(defaults.get('Cmd') or [])]
+    if (not isinstance(command, list) or not command or not all(isinstance(word, str) for word in command)
+            or not image_start or command[0] != image_start[0]):
+        return
+    mounts = [m.get('container_path') or '' for m in record.get('deployment', {}).get('mounts', [])]
+    if any(path and (command[0] == path or command[0].startswith(path.rstrip('/') + '/')) for path in mounts):
+        return
+    try:
+        missing = oci_runtime.missing_start_file(Path(archive), shlex.join(command))
+    except (OSError, ValueError, KeyError, tarfile.TarError, oci_runtime.RuntimeResolutionError) as error:
+        log(f'start command check skipped: {error}')
+        return
+    if missing:
+        log(f'member start command refused: {shlex.join(command)}')
+        raise ValueError(f"{translate('The start command set in Proxmox runs a file that is not in the new image:')} {missing}\n"
+                         f"{translate('Files added inside the container are replaced on every update. Set the start command back to the one of the image, or keep that file in a data volume, and update again.')}")
+
+
+def installer_start_command(template, archive):
+    """The start command the installer gives a new container of this image,
+    as words: the one of the recipe, or the one of the image. None when it
+    cannot be told."""
+    runtime = (template or {}).get('proxmox', {}).get('installer_profile', {}).get('runtime') or {}
+    try:
+        if runtime.get('entrypoint'):
+            return shlex.split(runtime['entrypoint'])
+        if not archive:
+            return None
+        command = runtime.get('command')
+        if isinstance(command, list) and not command:
+            command = None
+        compose_entrypoint = runtime.get('compose_entrypoint')
+        if command is not None or compose_entrypoint is not None:
+            return shlex.split(oci_runtime.effective_entrypoint(Path(archive), command, compose_entrypoint))
+        return oci_runtime.image_start_command(Path(archive)) or None
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, oci_runtime.RuntimeResolutionError):
+        return None
+
+
+def follows_image(record, command):
+    """Whether a start command set in Proxmox is the one the installer gives the
+    image anyway: the container then follows the image again."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return False
+    return words == installer_start_command(record.get('template'),
+                                            record.get('observed', {}).get('archive_path'))
 
 
 def external_changes(record, config, adopt=True):
@@ -1019,14 +1165,22 @@ def external_changes(record, config, adopt=True):
         value = now.get(key)
         if key == 'onboot':
             values[key] = value == '1'
-        elif key in ('hostname', 'entrypoint') and value:
+        elif key == 'entrypoint':
+            # Deleted in Proxmox, or set back to the one of the image: the
+            # container follows the image again.
+            values[key] = None if not value or follows_image(record, value) else value
+        elif key == 'hostname' and value:
             values[key] = value
         elif key == 'cpuunits' and value is None:
             values[key] = None
         elif key in ('memory', 'swap', 'cpuunits', cores_key) and value and re.fullmatch(r'[0-9]+', value):
             if int(value) > 0 or key == 'swap':
                 values[key] = int(value)
-    refused = [key for key in changed if key not in values and key not in KEPT_AS_IS]
+    # A user, group, working directory or stop signal deleted in Proxmox: the
+    # recipe's comes back.
+    refused = [key for key in changed if key not in values and key not in KEPT_AS_IS
+               and not (key in LXC_OVERRIDES and key not in now)]
+    refuse_container_idmap(refused)
     if refused:
         raise ValueError(f"{translate('The container was changed outside ProxMenux and an update would discard those changes:')} "
                          f"{', '.join(refused)}")
@@ -1155,8 +1309,9 @@ def required_paths_kept(record, candidate):
     before = {m['container_path'] for m in record['deployment'].get('mounts', [])}
     after = {m['container_path'] for m in candidate['deployment'].get('mounts', [])}
     old, new = required(record['template']), required(candidate['template'])
-    if ((old | new) & before) - after or (new - old) - after:
-        raise ValueError(translate('Required persistent paths cannot be removed'))
+    missing = sorted((((old | new) & before) - after) | ((new - old) - after))
+    if missing:
+        raise ValueError(f"{translate('Required persistent paths cannot be removed')}: {', '.join(missing)}")
 
 
 def preflight(record, candidate, config, coordinated=None, in_place=False, baseline=True):
@@ -1181,11 +1336,15 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         recorded = deployment.get(section, {}) if section else deployment
         target = desired.setdefault(section, {}) if section else desired
         if target.get(name) == recorded.get(name):
-            target[name] = value
+            take_adopted(target, name, value)
+    if not coordinated:
+        instances.follow_address(desired, candidate.get('template'), record)
+        # The installer resolves the same user once the container is stopped
+        # and backed up: one it cannot use is refused before.
+        mount_idmap.application_ids(desired, candidate.get('template'))
+    check_lxc_overrides(desired)
     # Lines the user added are carried over and are not part of what is checked.
-    custom = deployment.get('custom_lxc', [])
-    config = b''.join(line for line in without_backup_snapshot(config).splitlines(keepends=True)
-                      if line.decode().rstrip('\n') not in custom)
+    config = runtime_settings.without_custom_lxc(without_backup_snapshot(config), deployment)
     cfg = parse_config(config)
     for key in ('lxc.init.uid', 'lxc.init.gid'):
         if key in cfg and not re.fullmatch(r'[0-9]+', cfg[key]):
@@ -1213,7 +1372,9 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     public_routes.check(config, deployment, record['vmid'], record['installation_id'])
     if deployment.get('stack_public_routes'):
         runtime_keys.add('lxc.include')
-    runtime_settings.check(without_public_routes(config, record['vmid']), deployment, record['vmid'])
+    # A user set in Proxmox reaches the tmpfs owners on the rebuild.
+    rendered_ids = runtime_settings.rendered_ids(config)
+    runtime_settings.check(without_public_routes(config, record['vmid']), deployment, record['vmid'], *rendered_ids)
     coordinated_keys = {'hookscript', *KEPT_AS_IS} if coordinated else set(KEPT_AS_IS)
     preserved_keys = {'nameserver', 'searchdomain', 'timezone', 'protection'} if in_place else set()
     detached = unused_volumes(config)
@@ -1233,6 +1394,9 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         # The owners of the data belong to one mode, and a monitor of the
         # host has no network of its own to keep.
         raise ValueError(translate('Changing between a privileged and an unprivileged container, or the host monitor mode, requires installing the application again'))
+    # A disk the container has keeps the size Proxmox gives it, which can be a
+    # fraction of a GiB once resized there; a disk created new takes whole GiB.
+    existing_disks = {m['container_path'] for m in deployment.get('mounts', []) if m.get('type') == 'managed-volume'}
     for template, plan in ((record['template'], deployment), (candidate['template'], desired)):
         runtime_settings.sysctl_content(plan)
         runtime_settings.tmpfs_lines(plan)
@@ -1250,7 +1414,10 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
             if other:
                 raise ValueError(f"{translate('Mount paths must not overlap')}: {target} - {other}")
             if mount['type'] == 'managed-volume':
-                if not isinstance(mount.get('backup'), bool) or not isinstance(mount.get('size_gb'), int) or mount['size_gb'] < 1:
+                size = mount.get('size_gb')
+                if not isinstance(mount.get('backup'), bool) or not (
+                        existing_disk_size(size) if plan is deployment or target in existing_disks
+                        else isinstance(size, int) and not isinstance(size, bool) and size >= 1):
                     raise ValueError(translate('Managed disks must have a valid backup setting and size'))
             elif mount['type'] == 'host-bind':
                 if mount.get('backup') is not False:
@@ -1267,7 +1434,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('Changing the rootfs or its storage requires a separate migration'))
     actual = mounts(config)
     gpu_devices.preserve_recorded_container_gids(record, candidate, config)
-    gpu_devices.check(config, deployment)
+    gpu_devices.check(config, deployment, *rendered_ids)
     if baseline:
         gpu_devices.verify_baseline(record['observed'].get('gpu_devices', {}), deployment)
     recorded_files = {m['source']: bool(m.get('read_only')) for m in deployment.get('mounts', []) if is_file_bind(m, files)}
@@ -1307,21 +1474,145 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     return cfg, actual, mac
 
 
+def configured_application_ids(record):
+    try:
+        return list(mount_idmap.application_ids(record['deployment'], record.get('template'),
+                                                record.get('observed', {}).get('config', '')))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def previous_application_ids(record):
+    """The user the installer gave the application of the container being
+    replaced: a reused volume it still owns follows a new one. None when it
+    cannot be told."""
+    saved = record.get(instances.ADOPTED_FROM_IDS)
+    if (isinstance(saved, list) and len(saved) == 2
+            and all(type(value) is int and 0 <= value < mount_idmap.CONTAINER_IDS for value in saved)):
+        return list(saved)
+    return configured_application_ids(record)
+
+
+def remember_application_ids(before, adopted):
+    """An adoption writes the new user into the record before the operation
+    reads it: the one the volumes still have is kept beside it."""
+    previous = previous_application_ids(before)
+    adopted.pop(instances.ADOPTED_FROM_IDS, None)
+    if previous is not None and previous != configured_application_ids(adopted):
+        adopted[instances.ADOPTED_FROM_IDS] = previous
+
+
+def check_host_network(template, deployment):
+    """What the installer needs of the host network (the bridge, the address
+    of the container, host-gateway, the host monitor), asked with its check
+    mode while the container still runs: one it cannot use stops here."""
+    env = {key: value for key, value in os.environ.items()
+           if key not in ('OCI_LOG', 'PROXMENUX_OCI_TRANSACTION', 'PROXMENUX_INSTANCE_LOCK_FD')}
+    env['OCI_SPINNER'] = '0'
+    with tempfile.TemporaryDirectory(prefix='proxmenux-oci-check-') as directory:
+        files = []
+        for name, value in (('template.json', template), ('deployment.json', deployment)):
+            path = Path(directory) / name
+            path.write_text(json.dumps(value))
+            files.append(str(path))
+        try:
+            result = subprocess.run(['bash', str(Path(__file__).with_name('install_oci.sh')), *files, 'check'],
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=120)
+        except subprocess.TimeoutExpired as error:
+            log(f'host network check timed out: {error}')
+            raise ValueError(translate('The host network could not be checked')) from error
+    if result.returncode:
+        log_output(result.stdout, result.stderr)
+        lines = [screen_text(line).strip() for line in (result.stdout + '\n' + result.stderr).split('\n')]
+        errors = [line[len('[ERROR] '):] for line in lines if line.startswith('[ERROR] ')]
+        raise ValueError(errors[-1] if errors else translate('The host network could not be checked'))
+
+
 def carried_rootfs_paths(record, desired, coordinated=None):
     """The data paths the image of the container declares that no mount
     holds: their content lives in the rootfs and the new container takes it.
     A stack is rebuilt by its own steps, and a new mount on one of them would
-    hide what is taken, so both keep the refusal."""
+    hide what is taken, so both keep the refusal. A path the installation
+    left out is carried too; a mount added on it (see rootfs_carry_room) and
+    a stack member (see skipped_paths_with_data) are refused only when it
+    holds data, which is asked of the container."""
+    in_rootfs, skipped, mounted = _rootfs_volumes(record, desired)
+    kept = [path for path in in_rootfs if path not in skipped]
+    covered = sorted(mounted - skipped)
+    if covered or kept and coordinated:
+        raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: "
+                         f"{', '.join(covered or kept)}")
+    return [] if coordinated else [path for path in in_rootfs if path not in mounted]
+
+
+def _rootfs_volumes(record, desired):
+    """The data paths of the image kept in the rootfs, those of them the
+    installation left out, and those a mount of `desired` would hide."""
     defaults = record['observed']['image']['defaults']
     declared = set(defaults.get('Volumes') or {}) - non_persistent_image_volumes(record['template'])
     in_rootfs = unmounted_image_volumes(declared, [m['container_path'] for m in record['deployment'].get('mounts', [])],
                                         record['deployment'].get('environment'), defaults.get('Env'))
-    covered = sorted(set(in_rootfs) - set(unmounted_image_volumes(
-        in_rootfs, [m['container_path'] for m in desired.get('mounts', [])])))
-    if covered or in_rootfs and coordinated:
-        raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: "
-                         f"{', '.join(covered or in_rootfs)}")
-    return in_rootfs
+    mounted = set(in_rootfs) - set(unmounted_image_volumes(
+        in_rootfs, [m['container_path'] for m in desired.get('mounts', [])]))
+    return in_rootfs, skipped_image_volumes(record['template']), mounted
+
+
+def rootfs_carry_room(vmid, record, desired, carried):
+    """Asked before anything is stopped: the bytes the content carried from
+    the rootfs takes next to the backup. A path left out that a new mount
+    would hide while it holds data, and a carried path that cannot be read
+    safely, stop the operation here."""
+    _, skipped, mounted = _rootfs_volumes(record, desired)
+    hidden = sorted(mounted & skipped)
+    if not carried and not hidden:
+        return 0
+    import oci_carried_record
+    with oci_carried_record.container_root(vmid) as rootfs:
+        if rootfs is None:
+            raise ValueError(translate('The data of the rootfs could not be kept for the new container'))
+        holding = []
+        for path in hidden:
+            try:
+                if rootfs_carry.kept(rootfs, path):
+                    holding.append(path)
+            except (OSError, ValueError):
+                holding.append(path)
+        if holding:
+            raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: "
+                             f"{', '.join(holding)}")
+        total = 0
+        for path in carried:
+            try:
+                total += rootfs_carry.size(rootfs, [path])
+            except (OSError, ValueError) as error:
+                log(f'rootfs content of {path} not readable: {error}')
+                raise ValueError(f"{translate('The data of the rootfs could not be kept for the new container')}: "
+                                 f"{path}") from error
+        return total
+
+
+def skipped_paths_with_data(vmid, record):
+    """The paths the installation left out that the image declares as
+    volumes and that hold data in the rootfs of the container. A stack
+    rebuilds its members without carrying them, so it refuses before
+    stopping anything when one holds data."""
+    defaults = record['observed']['image']['defaults']
+    skipped = skipped_image_volumes(record['template']) & set(defaults.get('Volumes') or {})
+    paths = unmounted_image_volumes(skipped, [m['container_path'] for m in record['deployment'].get('mounts', [])])
+    if not paths:
+        return []
+    import oci_carried_record
+    with oci_carried_record.container_root(vmid) as rootfs:
+        if rootfs is None:
+            return []
+        found = []
+        for path in paths:
+            try:
+                if rootfs_carry.kept(rootfs, path):
+                    found.append(path)
+            except (OSError, ValueError):
+                found.append(path)
+        return found
 
 
 def keep_rootfs_content(vmid, paths, archive):
@@ -1361,9 +1652,14 @@ def freeze_host_sources(record, candidate, acknowledge_external_data, files=()):
     return original, desired
 
 
-def check_runtime_mounts(config, deployment):
+def check_runtime_mounts(config, deployment, *ids_configs):
+    # Lines the user added are carried over and are not part of what is checked.
+    # A container that was not rebuilt passes the users its tmpfs mounts were
+    # rendered with (ids_configs).
+    config = runtime_settings.without_custom_lxc(config, deployment)
     public_routes.check(config, deployment, deployment['vmid'])
-    runtime_settings.check(without_public_routes(config, deployment['vmid']), deployment, deployment['vmid'])
+    runtime_settings.check(without_public_routes(config, deployment['vmid']), deployment, deployment['vmid'],
+                           *ids_configs)
     nested_mounts.check(config)
     usb_passthrough.check(config, deployment)
     actual = mounts(config)
@@ -1379,8 +1675,37 @@ def check_runtime_mounts(config, deployment):
                      else value['volume'].startswith(expected['source'] + ':'))
         if (not source_ok or value.get('backup', '0') != ('1' if expected['backup'] else '0')
                 or value.get('ro', '0') != ('1' if expected.get('read_only') else '0')
-                or not mount_idmap.same_mapping(value, expected)):
+                or not mount_idmap.same_mapping(value, expected)
+                or not kept_proxmox_options(value, expected)):
             raise ValueError(translate('The mount source or options were not kept'))
+    rootfs = parse_config(config).get('rootfs', '')
+    if not kept_proxmox_options(dict(part.split('=', 1) for part in rootfs.split(',')[1:] if '=' in part),
+                                deployment.get('rootfs') or {}):
+        raise ValueError(translate('The mount source or options were not kept'))
+
+
+def with_root_disk_options(contract, config):
+    """A record that does not say which Proxmox options its root disk has, as
+    one adopted by an earlier version, takes those of the container it
+    replaces, so the new container keeps them."""
+    rootfs = contract['deployment'].get('rootfs')
+    if not isinstance(rootfs, dict) or 'proxmox_options' in rootfs:
+        return contract
+    cfg = parse_config(config)
+    fields = dict(part.split('=', 1) for part in cfg.get('rootfs', '').split(',')[1:] if '=' in part)
+    try:
+        kept = proxmox_mount_options(fields, cfg.get('unprivileged', '0') == '1')
+    except ValueError:
+        # Not an option Proxmox would set again on this container.
+        return contract
+    if kept:
+        rootfs['proxmox_options'] = kept
+    return contract
+
+
+def kept_proxmox_options(fields, disk):
+    """Whether a disk or mount has the options its record keeps for Proxmox."""
+    return all(fields.get(name) == value for name, value in (disk.get('proxmox_options') or {}).items())
 
 
 def pin_host_source(root, vmid, journal, source):
@@ -1431,6 +1756,27 @@ def stop(vmid, timeout=60):
         raise ValueError(translate('The container did not stop; its disks are not touched'))
 
 
+ENDED_STATES = (b'STOPPING', b'STOPPED', b'ABORTING')
+
+
+def init_ended(vmid):
+    """Whether LXC is stopping the container, or has stopped it, while
+    Proxmox may still list it as running: its application has ended. A check
+    asks it when the application did not answer, and stops waiting at once.
+    Asked twice, a second apart; a doubt is not an end."""
+    for attempt in range(2):
+        try:
+            state = run('lxc-info', '-n', str(vmid), '-sH').strip()
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            return False
+        if state not in ENDED_STATES:
+            return False
+        if not attempt:
+            time.sleep(1)
+    log(f'container {vmid}: LXC reports {state.decode(errors="replace")} while waiting for the application')
+    return True
+
+
 def own_addresses(vmid):
     """The IPv4 addresses of the interfaces Proxmox gave the container. One
     that runs Docker inside also has the addresses of its inner bridges."""
@@ -1446,13 +1792,24 @@ def own_addresses(vmid):
     return found
 
 
-def haos_healthcheck(vmid, timeout):
+def health_failures(modified):
+    """What a failed check says: after a change, the container checked is the
+    modified one; otherwise the one a recovery restored."""
+    if modified:
+        return (translate('The application stopped after the change'),
+                translate('The application did not pass its health check after the change'))
+    return (translate('The restored service stopped; the recovery is not confirmed'),
+            translate('The restored service did not pass its health check'))
+
+
+def haos_healthcheck(vmid, timeout, modified=False):
     import haos_healthcheck as haos
     haos.note = log
+    stopped, failed = health_failures(modified)
     started, ip = time.monotonic(), None
     while ip is None and time.monotonic() - started < 60:
         if run('pct', 'status', str(vmid)).strip() != b'status: running':
-            raise ValueError(translate('The restored service stopped; the recovery is not confirmed'))
+            raise ValueError(stopped)
         ip = next(iter(own_addresses(vmid)), None)
         if ip is None:
             time.sleep(2)
@@ -1461,9 +1818,9 @@ def haos_healthcheck(vmid, timeout):
             raise RuntimeError('no address')
         url = haos.wait_ready(vmid, ip, timeout)[0]['url']
     except RuntimeError as error:
-        log(f'restored Home Assistant OS not confirmed: {error}')
-        raise ValueError(translate('The restored service did not pass its health check'))
-    log(f'restored service responding: {url}')
+        log(f'Home Assistant OS not confirmed: {error}')
+        raise ValueError(failed)
+    log(f'service responding: {url}')
     return url
 
 
@@ -1719,7 +2076,7 @@ def operation_healthchecks(vmid, record, candidate, config, was_running):
     return learned, adapted_healthcheck(learned, base, target)
 
 
-def healthcheck(vmid, template, check=None):
+def healthcheck(vmid, template, check=None, modified=False):
     # The variables the container runs with, which may differ from the record
     # when they were changed in Proxmox after the last operation. A check
     # learned before the operation is used as it is.
@@ -1728,13 +2085,14 @@ def healthcheck(vmid, template, check=None):
     if not check:
         return None
     if check.get('type') == 'haos':
-        return haos_healthcheck(vmid, int(check['timeout_seconds']))
+        return haos_healthcheck(vmid, int(check['timeout_seconds']), modified)
+    stopped, failed = health_failures(modified)
     if check.get('type') == 'running':
         stability = int(check.get('stability_seconds', 20))
         started = time.monotonic()
         while time.monotonic() - started < stability:
             if run('pct', 'status', str(vmid)).strip() != b'status: running':
-                raise ValueError(translate('The restored service stopped; the recovery is not confirmed') + space_note([vmid]))
+                raise ValueError(stopped + space_note([vmid]))
             time.sleep(2)
         log(f'container {vmid} kept running for {stability}s')
         return None
@@ -1745,18 +2103,20 @@ def healthcheck(vmid, template, check=None):
     config = run('pct', 'config', str(vmid))
     while time.monotonic() - started < timeout:
         if run('pct', 'status', str(vmid)).strip() != b'status: running':
-            raise ValueError(translate('The restored service stopped; the recovery is not confirmed') + space_note([vmid]))
+            raise ValueError(stopped + space_note([vmid]))
         url = probe_once(vmid, check, config)
         if url:
             stable_since = stable_since or time.monotonic()
             if time.monotonic() - stable_since >= stability:
-                log(f'restored service responding: {url}')
+                log(f'service responding: {url}')
                 return url
         else:
             stable_since = None
-        log(f'waiting for the restored service: {int(time.monotonic() - started)}s')
+            if init_ended(vmid):
+                raise ValueError(stopped + space_note([vmid]))
+        log(f'waiting for the service: {int(time.monotonic() - started)}s')
         time.sleep(2)
-    raise ValueError(translate('The restored service did not pass its health check') + space_note([vmid]))
+    raise ValueError(failed + space_note([vmid]))
 
 
 def owned(vmid, marker):
@@ -1871,12 +2231,16 @@ def commit(root, journal, state):
     gpu_devices.verify_observation(state.get('desired_gpu_devices', {}), result['observed'])
     result.pop('pending_transaction', None)
     result.pop('transaction_id', None)
+    # The installer gave the volumes the user of the new container.
+    result.pop(instances.ADOPTED_FROM_IDS, None)
     instances.write(instances.location(root, state['vmid']), result)
     checkpoint(journal, state, 'committed')
 
 
 def restore_firewall(vmid, state):
-    """pct destroy removes the CT firewall rules; the recreated CT gets them back."""
+    """pct destroy removes the CT firewall rules; the recreated CT gets them back.
+    The installer writes them as soon as it creates the container, before its
+    first start; this only makes sure they are there."""
     saved = state.get('firewall_config')
     if saved is not None:
         Path(f'/etc/pve/firewall/{vmid}.fw').write_text(saved)
@@ -1998,8 +2362,7 @@ def discard_stage(state):
         return False
 
 
-def gib(size):
-    return f'{size / 1024**3:.1f} GB'
+gib = work_backup.gib
 
 
 def backup_size(vmid):
@@ -2009,20 +2372,91 @@ def backup_size(vmid):
     cfg = parse_config(config)
     included = {'rootfs'} | {key for key, value in cfg.items()
                              if re.fullmatch(r'mp[0-9]+', key) and 'backup=1' in value.split(',')}
-    units = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4, 'P': 1024**5}
-    total = 0
     for source in host_mounts.missing_sources(config):
         # A stopped container is mounted to be measured.
         raise ValueError(f"{translate('The container is not modified because a host directory is not available:')} {source}")
+    used = volumes_in_use(vmid)
+    if any(used.get(key, 0) is None for key in included):
+        raise ValueError(translate('The disk usage of the container could not be read'))
+    return sum(used.get(key, 0) for key in included)
+
+
+def volumes_in_use(vmid):
+    """Bytes in use on each volume of a container as `pct df` reports them:
+    {key: bytes}, None for a volume whose use cannot be read."""
+    units = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4, 'P': 1024**5}
+    used = {}
     for line in run('pct', 'df', str(vmid)).decode().splitlines()[1:]:
         fields = line.split()
-        if not fields or fields[0] not in included:
+        if not fields:
             continue
         match = re.fullmatch(r'([0-9.]+)([KMGTP]?)', fields[3]) if len(fields) > 3 else None
-        if not match:
-            raise ValueError(translate('The disk usage of the container could not be read'))
-        total += int(float(match.group(1)) * units[match.group(2)])
-    return total
+        used[fields[0]] = int(float(match.group(1)) * units[match.group(2)]) if match else None
+    return used
+
+
+def storages_free():
+    """Free bytes and type of each active storage of this node, from `pvesm status`."""
+    free = {}
+    for line in run('pvesm', 'status').decode().splitlines()[1:]:
+        fields = line.split()
+        if len(fields) >= 6 and fields[2] == 'active' and fields[5].isdigit():
+            free[fields[0]] = (fields[1], int(fields[5]) * 1024)
+    return free
+
+
+def check_restore_room(vmid, config):
+    """Before anything is stopped: each storage has room for what a restore of
+    the backup writes there, should the operation fail. Proxmox frees the disks
+    it replaces only after it has written the restored ones, so the restored
+    data needs room of its own. A thick LVM takes the full size of each disk,
+    the root disk included; elsewhere the data in use of each backed-up mount
+    point is counted, a lower bound. A storage that cannot be read is not
+    checked."""
+    check_restore_rooms({vmid: config})
+
+
+def check_restore_rooms(configs):
+    """The same for several containers restored together, such as the
+    members of a stack: what each writes on a storage is added up."""
+    try:
+        free = storages_free()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f'room to restore the backup not checked: {error}')
+        return
+    needed = {}
+    for vmid, config in configs.items():
+        try:
+            cfg = parse_config(config)
+            used = volumes_in_use(vmid)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            log(f'room to restore the backup of {vmid} not checked: {error}')
+            continue
+        restore_needs(cfg, used, free, needed)
+    for storage, amount in sorted(needed.items()):
+        if amount > free[storage][1]:
+            raise ValueError(f"{translate('There is no room on this storage to restore the backup if the operation fails; the application was not modified:')} "
+                             f"{storage}. {translate('Needed:')} {gib(amount)}. {translate('Free:')} {gib(free[storage][1])}.")
+
+
+def restore_needs(cfg, used, free, needed):
+    """Add to `needed` what a restore of one container writes on each storage."""
+    for key, value in cfg.items():
+        if key != 'rootfs' and not re.fullmatch(r'mp[0-9]+', key):
+            continue
+        volume, *options = value.split(',')
+        fields = dict(option.split('=', 1) for option in options if '=' in option)
+        storage = volume.split(':', 1)[0] if ':' in volume and not volume.startswith('/') else None
+        if storage not in free:
+            continue
+        if free[storage][0] == 'lvm':
+            size = restore_size(fields.get('size'))
+            amount = int(decimal.Decimal(size) * 1024**3) if size else 0
+        elif key != 'rootfs' and fields.get('backup') == '1':
+            amount = used.get(key) or 0
+        else:
+            amount = 0
+        needed[storage] = needed.get(storage, 0) + amount
 
 
 # A volume this full is named before an update, and when a start fails.
@@ -2165,6 +2599,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     candidate = candidate_contract(record, operation, proposal)
     drop_backup_snapshot(vmid)
     before = run('pct', 'config', str(vmid))
+    for contract in (record, candidate):
+        with_root_disk_options(contract, before)
     cfg, actual, mac = preflight(record, candidate, before, coordinated)
     description = original_description({'record': record, 'before_config': before.decode()})
     original_sources, desired_sources = freeze_host_sources(record, candidate, acknowledge_external_data,
@@ -2185,7 +2621,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     carried = [] if coordinated else carried_rootfs_paths(record, candidate['deployment'])
     required = {m['container_path'] for m in candidate['deployment'].get('mounts', [])}
     if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {})
-                               - non_persistent_image_volumes(candidate['template']) - set(carried),
+                               - transient_image_volumes(candidate['template']) - set(carried),
                                required, candidate['deployment'].get('environment'), image['defaults'].get('Env')):
         raise ValueError(translate('The new image requires additional persistent paths; use Modify'))
     was_running = run('pct', 'status', str(vmid)).strip() == b'status: running'
@@ -2194,7 +2630,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     runtime_template = copy.deepcopy(candidate['template'])
     probed = None
     if not coordinated:
-        refuse_missing_start_file(vmid, archive, candidate, kept_settings(record, candidate, cfg).get('entrypoint'))
+        refuse_missing_start_file(vmid, archive, candidate, kept_settings(record, candidate, cfg).get('entrypoint'), record)
         for name in carry_image_secrets(vmid, candidate, before.decode()):
             log(f'image secret carried into the deployment: {name}')
             if show:
@@ -2204,10 +2640,20 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
             runtime_template.setdefault('proxmox', {}).setdefault('installer_profile', {})[
                 'startup_healthcheck'] = copy.deepcopy(runtime_check)
         msg_info(translate('Preparing the update...') if update else translate('Preparing the changes...'))
+    checked = copy.deepcopy(candidate['deployment'])
+    checked.setdefault('network', {})['mac_address'] = mac
+    check_host_network(runtime_template, checked)
+    # A member of a stack is backed up by its stack before it gets here. A fast
+    # ZFS recovery restores clones, which take no room of their own.
+    if not coordinated and not (not keep_backup and not force_archive and backup_compression == 'zstd'
+                                and zfs_recovery.plan({vmid: record})):
+        check_restore_room(vmid, before)
     directory = instances.location(root, vmid).parent / 'transactions' / uuid.uuid4().hex
     # Where the backup goes is settled, and checked for room, before anything
     # is stopped.
-    work = directory if coordinated else work_backup.locate(directory, [vmid], record, vmid)
+    # The content carried from the rootfs is written next to the backup.
+    carry_room = 0 if coordinated else rootfs_carry_room(vmid, record, candidate['deployment'], carried)
+    work = directory if coordinated else work_backup.locate(directory, [vmid], record, vmid, carry_room)
     private_directory(directory)
     open_log(directory)
     if work != directory:
@@ -2222,6 +2668,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     runtime_deployment.update(onboot=False, start_after_create=not bool(coordinated),
                               transaction_reuse_mounts=[dict(m, container_path=p)
                                   for p, m in actual.items() if p in required and not m['volume'].startswith('/')])
+    previous_ids = previous_application_ids(record)
+    if previous_ids is not None:
+        runtime_deployment['transaction_application_ids'] = previous_ids
     state = {'schema_version': 1, 'id': directory.name, 'vmid': vmid, 'operation': operation,
              'record': record, 'candidate_contract': candidate, 'before_config': before.decode(),
              'retained_unused': unused_volumes(before),
@@ -2363,8 +2812,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     move_retained_unused(state, to_stage=False)
     if coordinated:
         for key, value in state['preserved_stack_config'].items():
-            if key == 'tags' and not value:
-                run('pct', 'set', str(vmid), '--delete', 'tags')
+            if key in ('tags', 'features') and not value:
+                run('pct', 'set', str(vmid), '--delete', key)
             else:
                 run('pct', 'set', str(vmid), '--' + key, value)
         check_runtime_mounts(run('pct', 'config', str(vmid)), candidate['deployment'])
@@ -2433,7 +2882,7 @@ def archived_volume_owners(archive, compression, deployment):
     process = subprocess.Popen(['gzip' if compression == 'gzip' else 'zstd', '-dc', str(archive)],
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
-        with tarfile.open(fileobj=process.stdout, mode='r|') as content:
+        with process.stdout, tarfile.open(fileobj=process.stdout, mode='r|') as content:
             for member in content:
                 target = wanted.get(member.name.removeprefix('./').strip('/'))
                 if target and member.isdir() and target not in found:
@@ -2508,11 +2957,14 @@ def cleanup_restored_format_dirs(vmid, deployment, installation_id, template=Non
     deployment = dict(deployment, mounts=[m for m in deployment.get('mounts', [])
                                           if m.get('type') != 'managed-volume' or m.get('backup') is not False])
     archived = archived_volume_owners(archive, compression, deployment)
+    # The clones of a fast ZFS recovery are the volumes as they were, owners
+    # included: the recipe is not applied over them.
+    cloned = bool(archive) and zfs_recovery.is_fast(archive)
     run('pct', 'mount', str(vmid))
     try:
         rootfs = Path('/var/lib/lxc') / str(vmid) / 'rootfs'
         remove_empty_format_directories(rootfs, deployment)
-        if template is not None or archived:
+        if not cloned and (template is not None or archived):
             restore_volume_owners(rootfs, deployment, template, config, archived)
     finally:
         oci_mount_lock.release(vmid, run)
@@ -2523,7 +2975,7 @@ def restored_record(state, config):
     in Proxmox after the restore (disks moved, variables rewritten by an
     upgrade), it takes what OCI Manage would adopt; what Manage would refuse
     still stops the recovery, and says why."""
-    record = state['record']
+    record = restored_storages(state['record'], config, state.get('before_config'))
     if sha(config) == state['restore_config_sha256']:
         return record
     import oci_instance_reconcile as reconcile
@@ -2543,6 +2995,30 @@ def restored_record(state, config):
     return proposal['candidate']
 
 
+def start_failure(error):
+    """A failed start, with the last message Proxmox gave about it."""
+    output = getattr(error, 'stderr', None) or b''
+    lines = [screen_text(line).strip() for line in output.decode(errors='replace').split('\n')]
+    lines = [line for line in lines if line]
+    return f'{error}: {lines[-1][:300]}' if lines else str(error)
+
+
+def start_restored(vmid):
+    """Start a container restored as it was. One whose verified configuration
+    still does not start is reported, as an application that does not answer
+    is: nothing is left to restore, and an operation left pending would only
+    block it. False when it did not start."""
+    try:
+        run('pct', 'start', str(vmid))
+    except RuntimeError as error:
+        reason = start_failure(error)
+        log(f'restored container does not start: {reason}')
+        msg_warn(f"{translate('The previous installation was restored as it was, but the container does not start:')} "
+                 f"{reason}")
+        return False
+    return True
+
+
 def complete_recovery(root, journal, state):
     vmid = state['vmid']
     show = not state.get('coordinated')
@@ -2560,15 +3036,18 @@ def complete_recovery(root, journal, state):
     # The udev rule lives on the host: it goes back to the USB devices of the
     # restored installation, whatever the failed one had written.
     usb_passthrough.write_rules(vmid, record['deployment'])
-    check_runtime_mounts(config, record['deployment'])
-    gpu_devices.check(config, record['deployment'])
+    restored_ids = runtime_settings.recovery_ids(state)
+    check_runtime_mounts(config, record['deployment'], *restored_ids)
+    gpu_devices.check(config, record['deployment'], *restored_ids)
     if show:
         msg_ok(translate('Restored installation checked'))
+    started = True
     if not state.get('coordinated') and run('pct', 'status', str(vmid)).strip() == b'status: stopped':
         msg_info(translate('Starting the container...'))
-        run('pct', 'start', str(vmid))
-        msg_ok(translate('Container started'))
-    if not state.get('coordinated'):
+        started = start_restored(vmid)
+        if started:
+            msg_ok(translate('Container started'))
+    if not state.get('coordinated') and started:
         msg_info(translate('Waiting for the application to respond...'))
         try:
             # The way the installation answered before the operation, when it
@@ -2663,6 +3142,62 @@ def release_stale_marker(root, vmid, journal):
     return True
 
 
+def restore_size(value):
+    """A size of a Proxmox volume line (8G, 1536M...) in GiB as `pct restore`
+    takes it: whole MiB, as a fraction of a GiB when needed. None without one."""
+    size = disk_size_gb(value)
+    return None if size is None else format(decimal.Decimal(size), 'f')
+
+
+def restore_volumes(before_config):
+    """The disks of a restore from vzdump, each on the storage it had before
+    the operation, with its size and options. Given only a storage, Proxmox
+    creates every disk on that one. Empty when the configuration does not say
+    where each disk was: the restore then takes the storage of the root disk."""
+    args = []
+    cfg = parse_config((before_config or '').split('\n[', 1)[0].encode())
+    for key, value in cfg.items():
+        if key != 'rootfs' and not re.fullmatch(r'mp[0-9]+', key):
+            continue
+        volume, *options = value.split(',')
+        if volume.startswith('/') and key != 'rootfs':
+            args += ['--' + key, value]
+            continue
+        fields = dict(option.split('=', 1) for option in options if '=' in option)
+        size = restore_size(fields.get('size'))
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+:\S+', volume) or size is None:
+            return []
+        args += ['--' + key, ','.join([f"{volume.split(':', 1)[0]}:{size}",
+                                       *(option for option in options if not option.startswith('size='))])]
+    return args if '--rootfs' in args else []
+
+
+def restored_storages(record, config, before_config):
+    """The record with the storages its disks have after a restore, when they
+    are those the container had before the operation and the record names
+    others."""
+    def storage(volume):
+        return volume.split(':', 1)[0] if ':' in volume and not volume.startswith('/') else None
+    previous = (before_config or '').encode()
+    result = copy.deepcopy(record)
+    deployment = result['deployment']
+    current = storage(parse_config(config).get('rootfs', '').split(',', 1)[0])
+    if ('rootfs' in deployment and current and current != deployment['rootfs'].get('storage')
+            and current == storage(parse_config(previous).get('rootfs', '').split(',', 1)[0])):
+        deployment['rootfs']['storage'] = current
+    restored, before = mounts(config), mounts(previous)
+    for mount in deployment.get('mounts', []):
+        now, then = restored.get(mount['container_path']), before.get(mount['container_path'])
+        if mount.get('type') == 'managed-volume' and now and then:
+            current = storage(now['volume'])
+            if current and current == storage(then['volume']) and current != mount.get('source'):
+                mount['source'] = current
+    if result == record:
+        return record
+    log('storages of the restored disks kept as they were before the operation')
+    return result
+
+
 def check_rollback_mounts(current, state, held):
     check_recovery_runtime(current, state)
     retained = unused_volumes(current)
@@ -2722,7 +3257,7 @@ def recover(root, journal):
         if not state.get('coordinated'):
             release_local_recovery(journal.parent)
         if state['was_running'] and run('pct', 'status', str(vmid)).strip() == b'status: stopped':
-            run('pct', 'start', str(vmid))
+            start_restored(vmid)
         instances.write(instances.location(root, vmid), state['record'])
         checkpoint(journal, state, 'rolled-back')
         report_replication(state)
@@ -2786,7 +3321,9 @@ def recover(root, journal):
             used.add(key)
     checkpoint(journal, state, 'restoring-backup')
     host_mounts.verify_sources(state.get('original_host_sources', {}))
-    restore_archive, restore_args = zfs_recovery.restore(backup, vmid) if zfs_recovery.is_fast(backup) else (backup, [])
+    # Each disk goes back to the storage it had; a fast ZFS recovery names its clones.
+    restore_archive, restore_args = (zfs_recovery.restore(backup, vmid) if zfs_recovery.is_fast(backup)
+                                     else (backup, restore_volumes(state.get('before_config'))))
     if current_path.exists():
         current = owned(vmid, record['installation_id'])
         previous = state['before_config'].encode()

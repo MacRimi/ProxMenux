@@ -113,7 +113,7 @@ def refresh_notes(services):
     """The notes of each container were written when it was created, before
     it had its leg on the local network: write them again with the address
     the application is reached at."""
-    from oci_description import render
+    from oci_description import deployment_environment, render
     from oci_native_stack import access_address as reachable_address
     for service in services:
         vmid = int(service['vmid'])
@@ -121,7 +121,8 @@ def refresh_notes(services):
             record = oci_instances.read(oci_instances.ROOT, vmid)
             running = 'running' in run('pct', 'status', vmid)
             description = render(record['template'], '', record['installation_id'],
-                                 reachable_address(vmid, wait=20 if running else 0))
+                                 reachable_address(vmid, wait=20 if running else 0),
+                                 deployment_environment(record.get('deployment')))
             run('pct', 'set', vmid, '--description', description)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             log(LOG, f'Notes of CT {vmid} not refreshed: {error}')
@@ -297,10 +298,14 @@ def public_bindings(services):
     return result
 
 
-def _set_public_value(service, key, value):
+def _set_public_value(service, key, value, address=None):
     for entry in service['deployment']['environment']:
         if entry['name'] == key:
             entry['value'] = value
+            if address:
+                # With the address it was built from, so it can follow a new
+                # address of the frontend; its pattern is in the binding.
+                entry['frontend_address'] = address
             return
     raise RuntimeError(translate('Invalid stack contract'))
 
@@ -327,7 +332,7 @@ def prepare_public_environment(services):
                 raise ValueError()
         except (ValueError, TypeError) as error:
             raise RuntimeError(translate('Invalid stack contract')) from error
-        _set_public_value(service, key, binding['value'].replace('@STACK_LAN_IP@', str(address)))
+        _set_public_value(service, key, binding['value'].replace('@STACK_LAN_IP@', str(address)), str(address))
 
 
 def install_public_routes(services, primary_id, bridge):

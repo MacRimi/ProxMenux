@@ -27,6 +27,7 @@ SAVED = (f"description: proxmenux-instance={MARKER}\n"
 def record():
     return {
         "vmid": 106, "status": "installed", "installation_id": MARKER,
+        "template": {"container_contract": {"volumes": [{"container_path": "/home/node/.n8n", "required": True}]}},
         "deployment": {"rootfs": {"storage": "local-lvm", "size_gb": 8}, "devices": [],
                        "environment": [{"name": "TZ", "value": "Europe/Madrid", "sensitive": False}],
                        "mounts": [{"type": "managed-volume", "container_path": "/home/node/.n8n",

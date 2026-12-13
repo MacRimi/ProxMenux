@@ -365,7 +365,7 @@
       },
       {
         "group": "Ressources",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Si les données sont disponibles, l’alerte <code>cpu_high</code> du moniteur de santé affiche jusqu’à 3 processus parmi les plus gourmands en CPU. Elle indique leur nom, leur PID et le pourcentage de la capacité CPU totale de l’hôte utilisé par chacun, sans afficher les lignes de commande."
       },
       {
         "group": "Stockage",

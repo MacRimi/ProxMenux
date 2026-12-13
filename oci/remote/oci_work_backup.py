@@ -28,14 +28,19 @@ STORAGE_RE = re.compile(r'[A-Za-z0-9._-]{1,64}')
 
 
 def gib(size):
-    return f'{size / 1024**3:.1f} GB'
+    """A size for a message: in MB below one GB, so that a small amount
+    never reads as 0.0 GB."""
+    if size >= 1024**3:
+        return f'{size / 1024**3:.1f} GB'
+    return f'{int(-(-max(size, 0) // 1024**2))} MB'
 
 
-def required(vmids):
+def required(vmids, extra=0):
     """The data in use on the backed-up volumes plus a margin: data that is
-    already compressed does not shrink."""
+    already compressed does not shrink. `extra` is written next to the
+    backup, such as the content carried from the rootfs."""
     import oci_instance_transaction as transaction
-    return int(sum(transaction.backup_size(vmid) for vmid in vmids) * 1.1) + 1024**3
+    return int(sum(transaction.backup_size(vmid) for vmid in vmids) * 1.1) + 1024**3 + int(extra)
 
 
 def available(path):
@@ -89,13 +94,13 @@ def explain(needed, free, storage=None, storage_free=None):
             f"{translate('Free space on the host, or choose another storage for this backup from Manage installed OCI applications.')}")
 
 
-def locate(default, vmids, record, owner):
+def locate(default, vmids, record, owner, extra=0):
     """The directory the backups of one operation are written under: `default`
     when they fit there, otherwise a folder of its own on the storage chosen
     for the application. Nothing is created. Raises ValueError with what is
     needed when there is no room."""
     default = Path(default)
-    needed = required(vmids)
+    needed = required(vmids, extra)
     free = available(default)
     if free >= needed:
         return default
