@@ -301,7 +301,7 @@ ready_failed
 
     def test_the_check_says_when_it_ran_out_of_time(self):
         body = STUBS + function("startup_healthcheck") + """
-msg_progress() { :; }; oci_uncaught_output() { :; }
+msg_progress() { :; }; oci_uncaught_output() { :; }; sleep() { SECONDS=$((SECONDS + $1)); }
 HC_TIMEOUT=4 HC_STABILITY=0 HC_URL=http://x/ RUNTIME_CONSOLE_LOG= VMID=150 READY_TIMED_OUT=0
 container_is_running() { return 0; }; healthcheck_probe() { return 1; }
 startup_healthcheck; echo "status=$? timed_out=$READY_TIMED_OUT"

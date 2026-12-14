@@ -54,7 +54,7 @@ def tcp_target(check):
 
 
 # A connection to a dependency from inside the network of its container.
-TCP_PROBE = 'import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 5).close()'
+TCP_PROBE = 'import socket, sys; socket.create_connection((sys.argv[2], int(sys.argv[3])), int(sys.argv[1])).close()'
 
 
 def url_check(url, check):
@@ -903,23 +903,24 @@ class NativeAdapter:
         msg_warn(translate('The application does not answer now; when it starts again, the container only has to keep running'))
         return dict(member_tx.RUNNING_CHECK)
 
-    def web_answers(self, vmid, check):
+    def web_answers(self, vmid, check, left=None):
         """One request to the web address of a member, from inside its network
-        when it can be entered. A certificate the image generated is accepted
-        unless the check asks to verify it."""
+        when it can be entered, within the seconds left. A certificate the
+        image generated is accepted unless the check asks to verify it."""
         url = current_web_url(vmid, check['url'])
-        if not member_tx.probe_url(check, container_curl(vmid, member_tx.run), url):
+        if not member_tx.probe_url(member_tx.within(check, left), container_curl(vmid, member_tx.run), url):
             raise RuntimeError(f'no answer: {url}')
 
-    def tcp_answers(self, vmid, check):
+    def tcp_answers(self, vmid, check, left=None):
         """A connection to a dependency, from inside the network of its
-        container when it can be entered."""
+        container when it can be entered, within the seconds left."""
         host, port = tcp_target(check)
+        limit = 5 if left is None else max(1, min(5, int(left)))
         namespace = container_namespace(vmid, member_tx.run)
         if namespace:
-            member_tx.run(*namespace, sys.executable, '-I', '-c', TCP_PROBE, host, str(port))
+            member_tx.run(*namespace, sys.executable, '-I', '-c', TCP_PROBE, str(limit), host, str(port))
             return
-        with socket.create_connection((host, port), timeout=5):
+        with socket.create_connection((host, port), timeout=limit):
             pass
 
     def healthcheck(self, vmid):
@@ -957,11 +958,11 @@ class NativeAdapter:
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
-                        self.web_answers(vmid, check)
+                        self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'http':
-                    self.web_answers(vmid, check)
+                    self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'tcp':
-                    self.tcp_answers(vmid, check)
+                    self.tcp_answers(vmid, check, deadline - time.monotonic())
                 member_tx.gpu_devices.validate_runtime(vmid, self.records[vmid]['deployment'])
                 deployment = self.records[vmid]['deployment']
                 if deployment.get('replay_profile') == {'adapter': 'install_immich_stack.sh', 'role': 'machine-learning'}:

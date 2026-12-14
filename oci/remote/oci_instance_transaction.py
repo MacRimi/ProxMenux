@@ -2049,6 +2049,15 @@ def probe_args(check, curl):
     return args
 
 
+def within(check, left):
+    """The check with its request timeout cut to the seconds left, at least
+    one: no request runs past the time the check has."""
+    if left is None:
+        return check
+    left = max(1, int(left))
+    return check if left >= int(check.get('request_timeout_seconds', 5)) else dict(check, request_timeout_seconds=left)
+
+
 def probe_url(check, curl, url, answers=None):
     """One request to an address: True when it answers as the check accepts.
     answers keeps each curl result of one pass, so checks that differ only in
@@ -2066,21 +2075,22 @@ def probe_url(check, curl, url, answers=None):
     return ok or bool(check.get('accept_non_http') and status in NON_HTTP_ANSWER)
 
 
-def probe_urls(check, curl, ip, answers=None):
+def probe_urls(check, curl, ip, answers=None, deadline=None):
     """One request to each port of an HTTP check: the address that answered as
-    the check accepts, or None."""
+    the check accepts, or None. A monotonic deadline caps each request."""
     for port in http_check(check):
         url = f"{check['scheme']}://{ip}:{port}{check['path']}"
-        if probe_url(check, curl, url, answers):
+        left = None if deadline is None else deadline - time.monotonic()
+        if probe_url(within(check, left), curl, url, answers):
             return url
     return None
 
 
-def probe_once(vmid, check, config):
+def probe_once(vmid, check, config, deadline=None):
     """One pass of an HTTP check on the running container: the address that
     answered, or None."""
     curl, ip = probe_address(vmid, parse_config(config))
-    return probe_urls(check, curl, ip) if ip else None
+    return probe_urls(check, curl, ip, deadline=deadline) if ip else None
 
 
 # How long the running application is asked before it is stopped. An
@@ -2291,7 +2301,7 @@ def healthcheck(vmid, template, check=None, modified=False):
     while time.monotonic() - started < timeout:
         if run('pct', 'status', str(vmid)).strip() != b'status: running':
             raise ValueError(stopped + space_note([vmid]))
-        url = probe_once(vmid, check, config)
+        url = probe_once(vmid, check, config, deadline=started + timeout)
         if url:
             stable_since = stable_since or time.monotonic()
             if time.monotonic() - stable_since >= stability:

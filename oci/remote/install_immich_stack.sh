@@ -555,12 +555,15 @@ fi
 rm -f "$LIFECYCLE_SPEC"
 msg_ok "$(translate "Stack startup hook installed")"
 
+# $2: the number of attempts, about 3 seconds each: the probe and a 2-second step.
 wait_command() {
   local label=$1 retries=$2
   shift 2
-  local attempt
-  for attempt in $(seq 1 "$retries"); do
-    "$@" >/dev/null 2>&1 && return 0
+  local deadline=$((SECONDS + retries * 3)) left
+  while :; do
+    left=$((deadline - SECONDS))
+    timeout "$(( left > 1 ? left : 1 ))" "$@" </dev/null >/dev/null 2>&1 && return 0
+    (( SECONDS < deadline )) || break
     sleep 2
   done
   die "$(translate "Health check failed:") $label"

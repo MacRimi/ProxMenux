@@ -462,12 +462,17 @@ cleanup_canonical_inputs() {
 # A derived check accepts any HTTP answer below 500: the application is up,
 # even when its first page is a redirect or asks for a login.
 healthcheck_probe_url() {
-  local url=$1 code status=0
+  local url=$1 code status=0 left limit=()
+  # No request runs past the time the check has left.
+  if [[ -n ${HC_DEADLINE:-} ]]; then
+    left=$((HC_DEADLINE - SECONDS))
+    (( left >= HC_REQUEST_TIMEOUT )) || limit=(--max-time "$(( left > 1 ? left : 1 ))")
+  fi
   if [[ ${HC_ANY_STATUS:-false} == true ]]; then
-    code=$(oci_curl "$VMID" "${CURL_ARGS[@]}" "$url" 2>/dev/null) || status=$?
+    code=$(oci_curl "$VMID" "${CURL_ARGS[@]}" ${limit[@]+"${limit[@]}"} "$url" 2>/dev/null) || status=$?
     (( status == 0 )) && [[ $code =~ ^[1-4][0-9][0-9]$ ]] && return 0
   else
-    oci_curl "$VMID" "${CURL_ARGS[@]}" "$url" >/dev/null 2>&1 || status=$?
+    oci_curl "$VMID" "${CURL_ARGS[@]}" ${limit[@]+"${limit[@]}"} "$url" >/dev/null 2>&1 || status=$?
     (( status == 0 )) && return 0
   fi
   # A port taken from the compose file may serve a database or SSH: an answer
@@ -491,10 +496,12 @@ healthcheck_url() {
 # With HC_LEARN=1, the check is first asked every way an update learns how a
 # running application answers: the first way that answers becomes the check.
 HC_LEARN=0
+HC_DEADLINE=""
 healthcheck_learn() {
-  local found
-  found=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" answer "$VMID" --check "$STARTUP_HEALTHCHECK" \
-    2>>"${OCI_LOG:-/dev/stderr}") || return 1
+  local found limit=()
+  [[ -z ${HC_DEADLINE:-} ]] || limit=(timeout "$(( HC_DEADLINE - SECONDS > 1 ? HC_DEADLINE - SECONDS : 1 ))")
+  found=$(${limit[@]+"${limit[@]}"} python3 "${SCRIPT_DIR}/oci_halt_relay.py" answer "$VMID" \
+    --check "$STARTUP_HEALTHCHECK" </dev/null 2>>"${OCI_LOG:-/dev/stderr}") || return 1
   [[ -n $found ]] || return 1
   oci_log "The application answers the check as: $found"
   STARTUP_HEALTHCHECK=$found
@@ -1065,7 +1072,7 @@ run_pre_start_repair() {
 }
 
 apply_post_start_configuration() {
-  local configuration=$1 type configuration_id timeout required path found=0 elapsed=0
+  local configuration=$1 type configuration_id timeout required path found=0 elapsed=0 started
   local rootfs="/var/lib/lxc/${VMID}/rootfs" mounted=0 failed=0
   configuration_id=$(jq -er '.id' <<<"$configuration")
   type=$(jq -er '.type' <<<"$configuration")
@@ -1077,6 +1084,7 @@ apply_post_start_configuration() {
   case "$type" in
     jellyfin-encoding-xml)
       msg_info "$(translate "Waiting for the initial Jellyfin configuration...")"
+      started=$SECONDS
       while (( elapsed < timeout )); do
         while IFS= read -r path; do
           [[ $path == /* && $path != *[[:space:]]* ]] \
@@ -1088,7 +1096,7 @@ apply_post_start_configuration() {
         done < <(jq -r '.candidate_paths[]?' <<<"$configuration")
         (( found == 1 )) && break
         sleep 2
-        elapsed=$((elapsed + 2))
+        elapsed=$((SECONDS - started))
         msg_progress "$(translate "Waiting for the initial Jellyfin configuration...") ${elapsed}/${timeout} s"
       done
       if (( found == 0 )); then
@@ -1178,15 +1186,18 @@ first_start_steady() {
 }
 
 startup_healthcheck() {
+  local started=$SECONDS
   READY_TIMED_OUT=0
   HC_OK=0
   HC_ELAPSED=0
   HC_STABLE_ELAPSED=0
-  HC_STABLE_SINCE=0
+  HC_STABLE_SINCE=""
+  HC_DEADLINE=$((started + HC_TIMEOUT))
   oci_log "Waiting for the service: $HC_URL"
   msg_info "$(translate "Waiting for the application to respond...")"
   while (( HC_ELAPSED < HC_TIMEOUT )); do
     if ! container_is_running; then
+      HC_DEADLINE=""
       READY_STOPPED=1
       READY_ERROR="$(translate "The container stopped before the application responded:") CT $VMID"
       return 1
@@ -1196,10 +1207,8 @@ startup_healthcheck() {
         HC_OK=1
         break
       fi
-      HC_NOW=$(date +%s)
-      if (( HC_STABLE_SINCE == 0 )); then
-        HC_STABLE_SINCE=$HC_NOW
-      fi
+      HC_NOW=$SECONDS
+      [[ -n $HC_STABLE_SINCE ]] || HC_STABLE_SINCE=$HC_NOW
       HC_STABLE_ELAPSED=$((HC_NOW - HC_STABLE_SINCE))
       if (( HC_STABLE_ELAPSED >= HC_STABILITY )); then
         HC_OK=1
@@ -1207,16 +1216,19 @@ startup_healthcheck() {
       fi
     else
       HC_STABLE_ELAPSED=0
-      HC_STABLE_SINCE=0
+      HC_STABLE_SINCE=""
     fi
-    sleep 2
-    HC_ELAPSED=$((HC_ELAPSED + 2))
+    HC_ELAPSED=$((SECONDS - started))
+    (( HC_ELAPSED < HC_TIMEOUT )) || break
+    sleep $(( HC_TIMEOUT - HC_ELAPSED < 2 ? HC_TIMEOUT - HC_ELAPSED : 2 ))
+    HC_ELAPSED=$((SECONDS - started))
     if (( HC_STABLE_ELAPSED > 0 )); then
       msg_progress "$(translate "Application responding; checking its stability...") ${HC_STABLE_ELAPSED}/${HC_STABILITY} s"
     else
       msg_progress "$(translate "Waiting for the application to respond...") ${HC_ELAPSED}/${HC_TIMEOUT} s"
     fi
   done
+  HC_DEADLINE=""
   if [[ $HC_OK != 1 ]]; then
     oci_log "The service did not pass the healthcheck. Last console messages:"
     [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
@@ -1349,18 +1361,21 @@ wait_until_ready() {
 
 # $1: optional result label shown before the address.
 detect_container_ipv4() {
-  local attempt addresses label=${1:-}
+  local addresses label=${1:-} started paused
   if [[ -n ${HOST_MONITOR:-} ]]; then
     IP=$HOST_MONITOR_IP
     msg_ok "${label:+$label · }$(translate "IP address:") $IP"
     return 0
   fi
   IP=""
-  for attempt in $(seq 1 15); do
+  started=$SECONDS
+  while :; do
     if ! container_is_running; then
       READY_STOPPED=1
       READY_ERROR="$(translate "The application stopped during its first start:") CT $VMID"
+      paused=$SECONDS
       halt_relay_retry
+      started=$((started + SECONDS - paused))
     fi
     if ! IP=$(own_ipv4); then
       IP=$(lxc-info -n "$VMID" -iH 2>/dev/null | grep -m1 -E '^[0-9]+\.' || true)
@@ -1370,8 +1385,9 @@ detect_container_ipv4() {
       fi
     fi
     [[ -n $IP ]] && break
-    msg_progress "$(translate "Waiting for the network address...") $((attempt * 2))/30 s"
+    (( SECONDS - started < 30 )) || break
     sleep 2
+    msg_progress "$(translate "Waiting for the network address...") $((SECONDS - started))/30 s"
   done
   if [[ -n $IP ]]; then
     msg_ok "${label:+$label · }$(translate "IP address:") $IP"
@@ -1392,7 +1408,7 @@ trap 'exit 143' TERM
 # expression of the template (one capture group, the last match wins).
 capture_console_credential() {
   local logfile=$1 pattern=$2 timeout=$3
-  local elapsed=0 password=""
+  local elapsed=0 password="" started=$SECONDS
   while (( elapsed < timeout )); do
     if [[ -s $logfile ]]; then
       password=$(tr -d '\r' <"$logfile" | python3 -c 'import re, sys
@@ -1401,7 +1417,7 @@ print(matches[-1] if matches else "")' "$pattern")
       [[ -n $password ]] && break
     fi
     sleep 1
-    elapsed=$((elapsed + 1))
+    elapsed=$((SECONDS - started))
     msg_progress "$(translate "Waiting for the temporary password...") ${elapsed}/${timeout} s" >&2
   done
   printf '%s' "$password"
@@ -1410,7 +1426,7 @@ print(matches[-1] if matches else "")' "$pattern")
 # A credential that the application writes into a file of its own container.
 capture_container_file_credential() {
   local vmid=$1 path=$2 pattern=$3 timeout=$4
-  local elapsed=0 content="" value=""
+  local elapsed=0 content="" value="" started=$SECONDS
   while (( elapsed < timeout )); do
     content=$(pct exec "$vmid" -- cat "$path" 2>/dev/null) || content=""
     if [[ -n $content ]]; then
@@ -1425,7 +1441,7 @@ print(match.group(1) if match else "")' "$pattern")
       [[ -n $value ]] && { printf '%s' "$value"; return 0; }
     fi
     sleep 3
-    elapsed=$((elapsed + 3))
+    elapsed=$((SECONDS - started))
     msg_progress "$(translate "Waiting for the password of the application...") ${elapsed}/${timeout} s" >&2
   done
   return 1
@@ -3095,7 +3111,7 @@ RUNTIME_CONSOLE_LOG=$(jq -r '.log' <<<"$CONSOLE_STATE")
 OWN_ADDRESS_MARK='@CONTAINER_ADDRESS@'
 OWN_ADDRESS=""
 apply_own_address() {
-  local names name value original inert="" candidate attempt
+  local names name value original inert="" candidate started
   names=$(jq -r --arg mark "$OWN_ADDRESS_MARK" \
     '.environment[]? | select(.value | contains($mark)) | .name' "$DEPLOYMENT_FILE")
   [[ -n $names ]] || return 0
@@ -3121,7 +3137,8 @@ apply_own_address() {
     oci_quiet pct set "$VMID" --entrypoint "$inert 120" \
       || die "$(translate "Could not set the container entrypoint")"
     oci_quiet pct start "$VMID" || die "$(translate "The container could not be started:") CT $VMID"
-    for attempt in $(seq 1 60); do
+    started=$SECONDS
+    while (( SECONDS - started < 60 )); do
       OWN_ADDRESS=$(own_ipv4 2>/dev/null) \
         || OWN_ADDRESS=$(lxc-info -n "$VMID" -iH 2>/dev/null | grep -m1 -E '^[0-9]+\.' || true)
       [[ -n $OWN_ADDRESS ]] && break

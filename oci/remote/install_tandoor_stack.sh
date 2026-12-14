@@ -455,12 +455,15 @@ fi
 rm -f "$LIFECYCLE_SPEC"
 msg_ok "$(translate "Stack startup hook installed")"
 
+# $2: the number of attempts, about 3 seconds each: the probe and a 2-second step.
 wait_command() {
   local label=$1 retries=$2
   shift 2
-  local attempt
-  for attempt in $(seq 1 "$retries"); do
-    "$@" >/dev/null 2>&1 && return 0
+  local deadline=$((SECONDS + retries * 3)) left
+  while :; do
+    left=$((deadline - SECONDS))
+    timeout "$(( left > 1 ? left : 1 ))" "$@" </dev/null >/dev/null 2>&1 && return 0
+    (( SECONDS < deadline )) || break
     sleep 2
   done
   die "$(translate "Health check failed:") $label"
@@ -477,18 +480,22 @@ if (( START_AFTER == 1 )); then
   oci_quiet pct start "$APPLICATION_ID"
 
   msg_info "$(translate "Waiting for the application to respond...")"
-  for _ in $(seq 1 180); do
+  READY_DEADLINE=$((SECONDS + 360))
+  while :; do
     APPLICATION_LAN_IP=$(lxc-info -n "$APPLICATION_ID" -iH 2>/dev/null \
       | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' \
       | grep -vFx "$APPLICATION_IP" | head -n 1 || true)
+    READY_LEFT=$((READY_DEADLINE - SECONDS))
     if [[ -n $APPLICATION_LAN_IP ]] \
-      && oci_curl "$APPLICATION_ID" -fsS "http://${APPLICATION_LAN_IP}/" >/dev/null 2>&1; then
+      && oci_curl "$APPLICATION_ID" -fsS --max-time "$(( READY_LEFT > 1 ? READY_LEFT : 1 ))" \
+        "http://${APPLICATION_LAN_IP}/" >/dev/null 2>&1; then
       break
     fi
     if [[ $(pct status "$APPLICATION_ID" 2>/dev/null) != *running* ]]; then
       print_first_boot_diagnostics "$APPLICATION_ID" tandoor
       die "$(translate "The application stopped during its first start:") Tandoor"
     fi
+    (( SECONDS < READY_DEADLINE )) || break
     sleep 2
   done
   if [[ -z $APPLICATION_LAN_IP ]]; then

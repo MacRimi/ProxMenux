@@ -736,15 +736,15 @@ def attach_mounts(service, temporary):
     oci_nested_mounts.follow(vmid)
 
 
-def web_answers(vmid, url, opener, verify_tls=False):
+def web_answers(vmid, url, opener, verify_tls=False, limit=4):
     from oci_installation_state import container_curl
     curl = container_curl(vmid, lambda *args: run(*args).encode())
     if curl != ['curl']:
         tls_args = [] if verify_tls else ['--insecure']
-        run(*curl, '-fsS', '--noproxy', '*', '-o', '/dev/null', '--max-time', '4', *tls_args, url)
+        run(*curl, '-fsS', '--noproxy', '*', '-o', '/dev/null', '--max-time', str(limit), *tls_args, url)
         return True
     try:
-        with opener.open(url,timeout=4) as response:
+        with opener.open(url,timeout=limit) as response:
             return response.status<400
     except urllib.error.HTTPError as error:
         error.close()
@@ -764,7 +764,8 @@ def wait_web(primary, url):
         if run('pct','status',primary['vmid']).strip()!='status: running':
             raise RuntimeError(f"{translate('The container stopped:')} {primary['name']} (CT {primary['vmid']})")
         try:
-            if web_answers(primary['vmid'], url, opener, verify_tls=verify_tls):
+            left = max(1, min(4, int(deadline-time.monotonic())))
+            if web_answers(primary['vmid'], url, opener, verify_tls=verify_tls, limit=left):
                 check = primary['healthcheck']
                 if check.get('type') == 'exec':
                     remaining = max(1, deadline-time.monotonic())

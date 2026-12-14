@@ -27,6 +27,7 @@ PREVIOUS_RELEASES=(
   67e4eb4495bdf82eebc329759d329e7b3f1d5266a4d7e0ba845eba923a06b981
   1821e4f07a3857d75aaa4019a2611ded907a08ada3912f64ace0e367f3e65d3a
   5130e97709ea6f983f60e28b484a740a28b6a24ab159a84986b162f70e4f1c12
+  ab6e25a13de40cc96284547e7b996cb36cfb308eddd3b3bf583230efc107d6f9
 )
 INSTANCE_PATTERN='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
@@ -173,8 +174,15 @@ wait_for_release() {
   done
 }
 
+# $3: the seconds the check has left, which no probe runs past.
 dependency_is_healthy() {
-  local id=$1 healthcheck=$2 type url
+  local id=$1 healthcheck=$2 left=${3:-} type url limit=3
+  local -a cap=()
+  if [[ -n $left ]]; then
+    (( left > 1 )) || left=1
+    (( left >= limit )) || limit=$left
+    cap=(timeout "$left")
+  fi
   type=$(jq -r '.type' <<<"$healthcheck")
   case "$type" in
     running)
@@ -184,23 +192,23 @@ dependency_is_healthy() {
       local -a command=()
       mapfile -t command < <(jq -r '.argv[]' <<<"$healthcheck")
       ((${#command[@]} > 0)) || return 1
-      pct exec "$id" -- "${command[@]}" >/dev/null 2>&1 9>&-
+      ${cap[@]+"${cap[@]}"} pct exec "$id" -- "${command[@]}" </dev/null >/dev/null 2>&1 9>&-
       ;;
     http)
       url=$(jq -r '.url' <<<"$healthcheck")
-      in_member_network "$id" curl -fsS --max-time 3 "$url" >/dev/null 2>&1
+      in_member_network "$id" curl -fsS --max-time "$limit" "$url" >/dev/null 2>&1
       ;;
     tcp)
       local host port
       host=$(jq -r '.host' <<<"$healthcheck")
       port=$(jq -r '.port' <<<"$healthcheck")
-      in_member_network "$id" python3 - "$host" "$port" <<'PYTCP' >/dev/null 2>&1
+      in_member_network "$id" python3 - "$host" "$port" "$limit" <<'PYTCP' >/dev/null 2>&1
 import ipaddress, socket, sys
 host = str(ipaddress.IPv4Address(sys.argv[1]))
 port = int(sys.argv[2])
 if not 0 < port < 65536:
     raise ValueError('Invalid TCP port')
-with socket.create_connection((host, port), timeout=3):
+with socket.create_connection((host, port), timeout=int(sys.argv[3])):
     pass
 PYTCP
       ;;
@@ -294,7 +302,7 @@ read_dependency() {
 
 start_dependencies() {
   local main_id=$1 config="/etc/pve/priv/proxmenux-stack-${1}.json"
-  local encoded dependency id label healthcheck timeout elapsed dependency_config installation
+  local encoded dependency id label healthcheck timeout elapsed started dependency_config installation
   [[ -r $config ]] || die "Missing dependency contract for main CT $main_id"
 
   exec 9>"/run/lock/proxmenux-stack-${main_id}.lock"
@@ -347,15 +355,16 @@ start_dependencies() {
     fi
 
     elapsed=0
+    started=$SECONDS
     while (( elapsed < timeout )); do
-      if dependency_is_healthy "$id" "$healthcheck"; then
+      if dependency_is_healthy "$id" "$healthcheck" "$((timeout - (SECONDS - started)))"; then
         printf 'Dependency %s (CT %s): ready.\n' "$label" "$id"
         break
       fi
       [[ $(pct status "$id" 2>/dev/null || true) == "status: running" ]] \
         || die "$label (CT $id) stopped while starting"
       sleep 2
-      elapsed=$((elapsed + 2))
+      elapsed=$((SECONDS - started))
     done
     (( elapsed < timeout )) \
       || die "$label (CT $id) did not pass its health check within ${timeout}s"
