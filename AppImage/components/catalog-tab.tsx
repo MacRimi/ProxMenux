@@ -1455,24 +1455,27 @@ export function CatalogTab() {
       {items && !results && !view && (
         <>
           <Featured items={featured} onOpen={openItem} />
-          {/* What is new and the collections of the session, in one row of
+          {/* What is new and the collections of the session, in a grid of
               tiles: each one shows how many applications it holds. */}
-          <section aria-label={t("catalog.collections.title")} className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {newDays > 0 && (
-              <Tile className="h-full" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
-                hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
-                onClick={() => setView({ type: "new" })} />
-            )}
-            {collections.map(collection => (
-              <Tile key={collection.id} className="h-full" size="sm"
-                icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
-                hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
-                onClick={() => setView({ type: "collection", id: collection.id })} />
-            ))}
-            {canSaveCollections && (
-              <NewCollectionTile label={t("catalog.collections.new")}
-                onClick={() => { setCollectionError(""); setNameDialog({ mode: "create" }) }} />
-            )}
+          <section aria-label={t("catalog.collections.title")} className="grid gap-3">
+            <h2 className="m-0 text-lg font-semibold">{t("catalog.collections.title")}</h2>
+            <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {newDays > 0 && (
+                <Tile className="h-full" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
+                  hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
+                  onClick={() => setView({ type: "new" })} />
+              )}
+              {collections.map(collection => (
+                <Tile key={collection.id} className="h-full" size="sm"
+                  icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
+                  hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
+                  onClick={() => setView({ type: "collection", id: collection.id })} />
+              ))}
+              {canSaveCollections && (
+                <NewCollectionTile label={t("catalog.collections.new")}
+                  onClick={() => { setCollectionError(""); setNameDialog({ mode: "create" }) }} />
+              )}
+            </div>
           </section>
           <section className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.toolsPmx")}</h2>
