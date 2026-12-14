@@ -844,6 +844,16 @@ def with_usb_identity(candidate):
 # and what the user set there. ProxMenux does not decide any of them.
 KEPT_AS_IS = ('net1', 'startup', 'tags', 'features', 'nameserver', 'searchdomain', 'timezone',
               'cpulimit', 'cmode', 'console', 'tty', 'hookscript', 'protection')
+# Any other network device the user added in Proxmox goes back as it is too.
+# The number is bounded to two digits.
+EXTRA_NETWORK = re.compile(r'net(?:[2-9]|[1-9][0-9])')
+
+
+def kept_as_is(key):
+    """Whether a Proxmox setting goes back to the rebuilt container as it is."""
+    return key in KEPT_AS_IS or bool(EXTRA_NETWORK.fullmatch(key))
+
+
 ADOPTABLE = {'memory': ('resources', 'memory_mb'), 'swap': ('resources', 'swap_mb'),
              'cores': ('resources', 'cores'), 'cpulimit': ('resources', 'cores'),
              'cpuunits': ('resources', 'cpu_units'), 'onboot': (None, 'onboot'),
@@ -1059,6 +1069,7 @@ def kept_settings(record, candidate, cfg):
     the user left them, absent too; a newer recipe only adds the ones it needs.
     Protection comes back at the end: a protected container cannot be replaced."""
     kept = {key: cfg[key] for key in KEPT_AS_IS if key in cfg and key != 'protection'}
+    kept.update((key, value) for key, value in cfg.items() if EXTRA_NETWORK.fullmatch(key))
     if 'cores' not in cfg:
         kept.pop('cpulimit', None)
     kept['features'] = with_features(cfg.get('features', ''), [
@@ -1303,7 +1314,7 @@ def external_changes(record, config, adopt=True):
                 values[key] = int(value)
     # A user, group, working directory or stop signal deleted in Proxmox: the
     # recipe's comes back.
-    refused = [key for key in changed if key not in values and key not in KEPT_AS_IS
+    refused = [key for key in changed if key not in values and not kept_as_is(key)
                and not (key in LXC_OVERRIDES and key not in now)]
     refuse_container_idmap(refused)
     if refused:
@@ -1517,7 +1528,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
             or any(not re.fullmatch(r'[A-Za-z0-9_.-]+:[^\s,]+', value) or value in used_volumes
                    for value in detached.values())):
         raise ValueError(translate('The container disks do not match the saved record'))
-    if re.search(r'^\[[^]\r\n]+\]\s*$', config.decode(), re.MULTILINE) or keys - BASIC - runtime_keys - coordinated_keys - preserved_keys - {k for k in keys if re.fullmatch(r'(mp|dev|unused)[0-9]+', k)}:
+    if re.search(r'^\[[^]\r\n]+\]\s*$', config.decode(), re.MULTILINE) or keys - BASIC - runtime_keys - coordinated_keys - preserved_keys - {k for k in keys if re.fullmatch(r'(mp|dev|unused)[0-9]+', k) or EXTRA_NETWORK.fullmatch(k)}:
         raise ValueError(translate('The container has advanced Proxmox settings outside the supported profile'))
     unprivileged = deployment.get('security', {}).get('unprivileged', True) is not False
     if (desired.get('security', {}).get('unprivileged', True) is not False) != unprivileged \

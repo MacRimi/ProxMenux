@@ -359,7 +359,7 @@ def propose(record, config, member=False):
             before[key].startswith('/') or before[key].split(',', 1)[0] in parked)))]
     unsupported = [key for key in changed if key not in new_keys and key not in storage and key not in detached
                    and key != 'net0'
-                   and key not in transaction.ADOPTABLE and key not in transaction.KEPT_AS_IS]
+                   and key not in transaction.ADOPTABLE and not transaction.kept_as_is(key)]
     transaction.refuse_container_idmap(unsupported)
     if unsupported:
         raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unsupported)}")

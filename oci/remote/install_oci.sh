@@ -1654,13 +1654,13 @@ apply_extra_hosts() {
 }
 
 # Settings an update gives back to the rebuilt container before it starts:
-# the LAN leg of a suite or stack member, its start order and current tags,
-# and what the user set in Proxmox.
+# the LAN leg of a suite or stack member, any other network device the user
+# added, its start order and current tags, and what the user set in Proxmox.
 apply_kept_settings() {
   local key value
   while IFS=$'\t' read -r key value; do
     [[ -n $key ]] || continue
-    [[ $key =~ ^(net[01]|startup|tags|features|nameserver|searchdomain|timezone|cpulimit|cmode|console|tty|hookscript|entrypoint)$ ]] \
+    [[ $key =~ ^(net(0|[1-9][0-9]?)|startup|tags|features|nameserver|searchdomain|timezone|cpulimit|cmode|console|tty|hookscript|entrypoint)$ ]] \
       || die "$(translate "Unsupported kept setting:") $key"
     if [[ ( $key == tags || $key == features ) && -z $value ]]; then
       oci_quiet pct set "$VMID" --delete "$key"
