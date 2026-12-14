@@ -61,8 +61,11 @@ class StartWithoutHealthcheckTests(unittest.TestCase):
         block = text[text.index('detect_container_ipv4 "$(translate "Container started")"'):]
         block = block[:block.index('case "$PASSWORD_STATE" in')]
         self.assertIn("HAS_STARTUP_HEALTHCHECK == 0", block)
-        self.assertIn("container_is_running", block)
-        self.assertIn('translate "The application stopped during its first start:"', block)
+        self.assertIn("ready_step first_start_steady", block)
+        check = text[text.index("first_start_steady() {"):]
+        check = check[:check.index("\n}\n")]
+        self.assertIn("container_is_running", check)
+        self.assertIn('translate "The application stopped during its first start:"', check)
 
 
 if __name__ == "__main__":

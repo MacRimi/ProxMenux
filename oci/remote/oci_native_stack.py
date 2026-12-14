@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+import oci_halt_relay
 import oci_instances as instances
 from oci_installation_state import command, image_from_archive, sha
 import oci_stack_replay
@@ -136,6 +137,14 @@ def finalize(root, primary):
             presentation['catalog_ui'] = {**stack_ui, **(presentation.get('catalog_ui') or {})}
             if not (presentation.get('first_run') or {}).get('endpoints'):
                 presentation['first_run'] = intent['template'].get('first_run') or {}
+        # A member whose first process does not handle the stop signal of
+        # Proxmox is left as it started: the next update of the stack starts
+        # it behind the init and checks it there.
+        try:
+            found = oci_halt_relay.probe(vmid)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            found = f'failed: {error}'
+        print(f'CT {vmid}: stop signal of PID 1: {found}', file=sys.stderr)
         ip = access_address(vmid)
         description = render(presentation, plan['image']['manifest_digest'],
                              record['installation_id'], ip, deployment_environment(plan))

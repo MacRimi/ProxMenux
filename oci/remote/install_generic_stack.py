@@ -26,6 +26,7 @@ import uuid
 import xml.etree.ElementTree as ET
 
 from allocate_private_network import allocate_network, existing_bridges, existing_networks
+import oci_halt_relay
 import oci_instances
 import oci_nested_mounts
 import oci_stack_public_routes
@@ -107,6 +108,24 @@ def persist_instances(deployment, services, primary_id=None):
             oci_instances.resume_assembly(oci_instances.ROOT, primary_id)
         else:
             oci_instances.publish_stack(oci_instances.ROOT, None, template, deployment, services)
+
+
+def report_halt_relay(services):
+    """A member whose first process does not handle the stop signal of Proxmox
+    is left as it started: the running stack is not restarted, and the next
+    update of the stack starts it behind the init and checks it there. A
+    one-shot job is never read."""
+    for service in services:
+        if service['healthcheck'].get('type') == 'completed':
+            continue
+        try:
+            found = oci_halt_relay.probe(int(service['vmid']))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            found = f'failed: {error}'
+        log(LOG, f"Stop signal of PID 1 of {service['name']}: {found}")
+        if found == 'drops':
+            msg_warn(f"{translate('The application does not answer the stop request of Proxmox yet; stop it with Stop. Its next update while it runs starts it behind an init that passes on the request.')} "
+                     f"({service['name']})")
 
 
 def refresh_notes(services):
@@ -1133,6 +1152,7 @@ def main():
             fcntl.flock(lock,fcntl.LOCK_UN)
             if independent:
                 result = finish_independent_suite(services,subnet)
+                report_halt_relay(services)
                 persist_instances(deployment, services)
                 refresh_notes(services)
                 result.update(completion_notes=list(deployment.get('completion_notes',[])), log=LOG)
@@ -1163,13 +1183,19 @@ def main():
             msg_ok(f"{translate('Application responding:')} {public_url}")
             if primary['public_environment']:
                 msg_info(translate('Applying the LAN address to the application URLs...'))
-                run('pct','shutdown',primary_id,'--timeout','180',timeout=200)
+                try:
+                    oci_halt_relay.stop(int(primary_id), 180)
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    log(LOG, f'stop of CT {primary_id}: {error}')
+                    raise RuntimeError(f"{translate('The container did not stop to update its persistent configuration:')} "
+                                       f"CT {primary_id}") from None
                 config=Path(f'/etc/pve/lxc/{primary_id}.conf')
                 config.write_text(apply_frontend_environment(primary, config.read_text(), lan))
                 run('pct','start',primary_id,capture=False,timeout=600)
                 wait_web(primary,url)
                 msg_ok(translate('LAN address applied to the application URLs'))
             result=results[primary['name']]
+            report_halt_relay(services)
             persist_instances(deployment, services, primary_id)
             refresh_notes(services)
             # The credentials of the main service come from its own installation.

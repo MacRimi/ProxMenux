@@ -9,6 +9,7 @@ import os
 
 import oci_console
 import oci_gpu_devices
+import oci_halt_relay
 import oci_image_names
 import oci_nested_mounts
 from oci_installation_state import (disk_size_gb, proxmox_mount_options, transient_image_volumes,
@@ -691,6 +692,9 @@ def normalize(record):
     if net.get('gw'):
         plan['network']['gateway'] = net['gw']
     runtime = {key: single(key) for key in ('entrypoint', 'lxc.init.cwd', 'lxc.signal.halt') if key in values}
+    # The init ProxMenux may run the application behind is not part of it.
+    if 'entrypoint' in runtime:
+        runtime['entrypoint'] = oci_halt_relay.unwrap(runtime['entrypoint'])
     preserved = {key: single(key) for key in ('arch', 'ostype', 'cmode', 'console', 'tty', 'cpuunits',
                  'net0', 'net1', 'startup', 'hookscript', 'features', 'tags') if key in values}
     devices = [{'key': key, 'value': single(key)} for key in values if re.fullmatch(r'dev[0-9]+', key)]

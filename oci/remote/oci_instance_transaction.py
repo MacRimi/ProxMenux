@@ -47,6 +47,7 @@ import oci_image_cache as image_cache
 import oci_work_backup as work_backup
 import oci_layer_paths as layer_paths
 import oci_console
+import oci_halt_relay as halt_relay
 import oci_rootfs_carry as rootfs_carry
 import oci_zfs_recovery as zfs_recovery
 import oci_runtime
@@ -670,6 +671,12 @@ def effective_healthcheck(template, environment=None):
     return dict(RUNNING_CHECK)
 
 
+def planned_healthcheck(template, deployment):
+    """The check an operation gives the container of this recipe and
+    deployment, a new installation included."""
+    return effective_healthcheck(template, plan_environment(deployment))
+
+
 # The Tailscale recipe first served its web interface on 0.0.0.0:5252. Once the
 # web client of Tailscale is turned on, tailscaled takes that port on its own
 # address and the container stopped at every start; subnet routes also need
@@ -709,7 +716,7 @@ def with_default_healthcheck(contract):
     if saved and not is_derived_healthcheck(template, saved):
         return contract
     profile.pop('startup_healthcheck', None)
-    check = effective_healthcheck(template, plan_environment(contract.get('deployment')))
+    check = planned_healthcheck(template, contract.get('deployment'))
     if check and check.get('type') != 'haos' and not check.get('web_turned_off'):
         template.setdefault('proxmox', {}).setdefault('installer_profile', {})['startup_healthcheck'] = dict(
             check, derived=True)
@@ -939,9 +946,14 @@ def drop_backup_snapshot(vmid):
 
 def settings(config):
     """The settings of a configuration to compare with those saved: without
-    that mark, and without the lines that follow the mount points."""
-    return parse_config(oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(
+    that mark, without the lines that follow the mount points, and with the
+    start command as the application has it, without the init ProxMenux may
+    run it behind."""
+    values = parse_config(oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(
         without_guest_identity(without_backup_snapshot(config))))))
+    if 'entrypoint' in values:
+        values['entrypoint'] = halt_relay.unwrap(values['entrypoint'])
+    return values
 
 
 def custom_lxc(record, config):
@@ -990,7 +1002,7 @@ def kept_settings(record, candidate, cfg):
         kept['net0'] = cfg['net0']
     # Only a command the user set: the one of the image changes with the image.
     if candidate['deployment'].get('custom_entrypoint') and 'entrypoint' in cfg:
-        kept['entrypoint'] = cfg['entrypoint']
+        kept['entrypoint'] = halt_relay.unwrap(cfg['entrypoint'])
     return kept
 
 
@@ -1100,6 +1112,7 @@ def refuse_missing_start_file(vmid, archive, candidate, command, record=None):
     the program it runs is not in the new image nor in a kept volume. The way
     out offered is the command the installer gives the image, which the next
     operation recognises as following the image again."""
+    command = halt_relay.unwrap(command)
     if not command:
         return
     try:
@@ -1180,7 +1193,7 @@ def follows_image(record, command):
     """Whether a start command set in Proxmox is the one the installer gives the
     image anyway: the container then follows the image again."""
     try:
-        words = shlex.split(command)
+        words = shlex.split(halt_relay.unwrap(command))
     except ValueError:
         return False
     return words == installer_start_command(record.get('template'),
@@ -1791,17 +1804,52 @@ def candidate_host_sources(journal, state):
     return pinned
 
 
-def stop(vmid, timeout=60):
+def apply_preserved_stack_config(vmid, preserved):
+    """The settings of a stack member kept from Proxmox, set again on the new
+    container. A kept start command stays behind the init the installer put
+    it behind."""
+    installed = halt_relay.config_value(run('pct', 'config', str(vmid)), 'entrypoint')
+    for key, value in preserved.items():
+        if key == 'entrypoint' and halt_relay.is_wrapped(installed):
+            value = installed[:len(installed) - len(halt_relay.unwrap(installed))] + halt_relay.unwrap(value)
+        if key in ('tags', 'features') and not value:
+            run('pct', 'set', str(vmid), '--delete', key)
+        else:
+            run('pct', 'set', str(vmid), '--' + key, value)
+
+
+def stop(vmid, timeout=60, found=None):
+    """Stop a container. One whose PID 1 drops the halt signal, as `found`
+    or a reading now says, is stopped by passing the signal to its other
+    processes from the host: a shutdown would only wait for the timeout.
+    Returns 'drops' when PID 1 dropped the signal: as read, or as a handler
+    read before a shutdown that ran out of time and gone after it shows. Some
+    programs handle the signal once by raising it again, which the kernel
+    drops for PID 1; one that is only slow keeps its handler."""
     if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 1:
         raise ValueError(translate('The shutdown timeout must be a positive number of seconds'))
+    dropped = None
     if run('pct', 'status', str(vmid)).strip() == b'status: running':
-        try:
-            run('pct', 'shutdown', str(vmid), '--timeout', str(timeout))
-        except RuntimeError:
-            # What `docker stop` does with a process that ignores the signal.
-            run('pct', 'stop', str(vmid))
+        behind = halt_relay.behind_init(vmid)
+        found = None if behind else halt_relay.stop_verdict(vmid, found)
+        if found == 'drops':
+            log(f'container {vmid}: PID 1 does not handle its stop signal; passing it to its processes')
+            halt_relay.relay_stop(vmid, timeout, runner=run)
+            dropped = 'drops'
+        else:
+            try:
+                run('pct', 'shutdown', str(vmid), '--timeout', str(timeout))
+            except RuntimeError:
+                if found == 'handles' and halt_relay.probe(vmid, samples=1) == 'drops':
+                    log(f'container {vmid}: PID 1 dropped its stop signal after handling it')
+                    dropped = 'drops'
+                elif not behind:
+                    log(f'container {vmid}: PID 1 did not stop within {timeout} s')
+                # What `docker stop` does with a process that ignores the signal.
+                run('pct', 'stop', str(vmid))
     if run('pct', 'status', str(vmid)).strip() != b'status: stopped':
         raise ValueError(translate('The container did not stop; its disks are not touched'))
+    return dropped
 
 
 ENDED_STATES = (b'STOPPING', b'STOPPED', b'ABORTING')
@@ -2064,6 +2112,14 @@ def learn_healthcheck(vmid, check, config, budget=None, address=None):
     return dict(RUNNING_CHECK), None, 'silent'
 
 
+def answering_check(vmid, check):
+    """One pass over the ways the running application may answer, as
+    learn_healthcheck asks them: the check it passes and the address that
+    answered, or None."""
+    curl, ip = probe_address(vmid, parse_config(run('pct', 'config', str(vmid))))
+    return learning_pass(check, healthcheck_variants(check), curl, ip, lambda: False) if ip else None
+
+
 def learn_before_stop(vmid, template, config):
     """The check the application passes while it still runs, before anything
     is stopped: what is in the container decides how it is checked afterwards.
@@ -2113,7 +2169,7 @@ def operation_healthchecks(vmid, record, candidate, config, was_running):
     asked, and the check the new container gets. A stopped installation could
     not be asked: the new container and, after a failure, the restored one
     only have to keep running."""
-    target = effective_healthcheck(candidate['template'], plan_environment(candidate['deployment']))
+    target = planned_healthcheck(candidate['template'], candidate['deployment'])
     if target.get('type') in ('running', 'haos'):
         return (None if was_running else dict(RUNNING_CHECK)), target
     if not was_running:
@@ -2677,6 +2733,14 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
                                required, candidate['deployment'].get('environment'), image['defaults'].get('Env')):
         raise ValueError(translate('The new image requires additional persistent paths; use Modify'))
     was_running = run('pct', 'status', str(vmid)).strip() == b'status: running'
+    # Whether the application stops when Proxmox asks it to, read while it
+    # runs: the new container starts behind the init from its first second
+    # when it needs it. A member is read by its stack before it is stopped.
+    halt_found = halt_relay.probe(vmid) if was_running and not coordinated else None
+    if coordinated and coordinated.get('halt_relay') is not None:
+        halt_hint = coordinated['halt_relay']
+    else:
+        halt_hint = halt_relay.hint(before, halt_found, was_running and not coordinated)
     # The installer checks the new container with a copy of the template: what
     # was learned from the running installation is never saved in the record.
     runtime_template = copy.deepcopy(candidate['template'])
@@ -2720,6 +2784,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     runtime_deployment.update(onboot=False, start_after_create=not bool(coordinated),
                               transaction_reuse_mounts=[dict(m, container_path=p)
                                   for p, m in actual.items() if p in required and not m['volume'].startswith('/')])
+    if halt_hint is not None:
+        runtime_deployment['halt_relay'] = halt_hint
     previous_ids = previous_application_ids(record)
     if previous_ids is not None:
         runtime_deployment['transaction_application_ids'] = previous_ids
@@ -2776,7 +2842,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if show:
         msg_ok(translate('Update prepared') if update else translate('Changes prepared'))
         msg_info(translate('Stopping the container...'))
-    stop(vmid, record['deployment'].get('shutdown_timeout_seconds', 60))
+    if stop(vmid, record['deployment'].get('shutdown_timeout_seconds', 60), halt_found) == 'drops' and not coordinated:
+        state['runtime_deployment']['halt_relay'] = True
     if show:
         msg_ok(translate('Container stopped'))
         msg_info(translate('Creating a backup of the container...'))
@@ -2873,11 +2940,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     restore_firewall(vmid, state)
     move_retained_unused(state, to_stage=False)
     if coordinated:
-        for key, value in state['preserved_stack_config'].items():
-            if key in ('tags', 'features') and not value:
-                run('pct', 'set', str(vmid), '--delete', key)
-            else:
-                run('pct', 'set', str(vmid), '--' + key, value)
+        apply_preserved_stack_config(vmid, state['preserved_stack_config'])
         check_runtime_mounts(run('pct', 'config', str(vmid)), candidate['deployment'])
         gpu_devices.check(run('pct', 'config', str(vmid)), candidate['deployment'])
         state['staged_config_sha256'] = sha(owned(vmid, record['installation_id']))

@@ -19,6 +19,7 @@ import oci_image_cache as image_cache
 import oci_carried_record as carried
 import oci_stack_public_routes as public_routes
 import oci_compose_jobs as compose_jobs
+import oci_halt_relay as halt_relay
 import oci_instances as instances
 import oci_native_reads as native_reads
 import oci_instance_reconcile as reconcile
@@ -197,6 +198,10 @@ def write_hook_contract(path, value):
 def start_at_boot(config):
     """The start at boot of the current settings of a configuration."""
     return parse_config(config.split(b'\n[', 1)[0]).get('onboot', '0')
+
+
+class NotReady(ValueError):
+    """A member that stopped or did not pass its service check."""
 
 
 class NativeAdapter:
@@ -522,7 +527,24 @@ class NativeAdapter:
     def stop(self, vmid):
         self.validate(self.plan, [vmid])
         if Path('/etc/pve/lxc/%s.conf' % vmid).exists():
-            member_tx.stop(vmid, self.records[vmid]['deployment'].get('shutdown_timeout_seconds', 60))
+            timeout = self.records[vmid]['deployment'].get('shutdown_timeout_seconds', 60)
+            if self.is_job(vmid):
+                # A one-shot job is never read: it keeps the shutdown of
+                # Proxmox to finish its work.
+                member_tx.stop(vmid, timeout, 'unknown')
+                return
+            found = None
+            if not hasattr(self, 'halt_hints'):
+                self.halt_hints = {}
+            first = vmid not in self.halt_hints
+            if self.is_running(vmid):
+                # Read before the first stop: the rebuilt member starts behind
+                # the init from its first second when its application needs it.
+                found = halt_relay.probe(vmid)
+                if first:
+                    self.halt_hints[vmid] = halt_relay.running_hint(vmid, found)
+            if member_tx.stop(vmid, timeout, found) == 'drops' and first:
+                self.halt_hints[vmid] = True
 
     def backup(self, vmid, transaction_id):
         self.validate(self.plan, [vmid])
@@ -570,6 +592,9 @@ class NativeAdapter:
                 context.update({flag: True, 'effective_record': self.records[vmid]})
         if vmid in state.get('start_at_boot_held', []):
             context['start_at_boot_held'] = True
+        hint = getattr(self, 'halt_hints', {}).get(vmid)
+        if hint is not None:
+            context['halt_relay'] = hint
         operation = self.plan['operation']
         member_tx.apply(self.root, vmid, Path(prepared['archive']), operation,
             proposal=prepared.get('proposal'), registry_digest=prepared['digest'],
@@ -646,7 +671,38 @@ class NativeAdapter:
         if vmid == self.plan['primary_vmid']:
             self._job_contract()
         if not self.is_running(vmid):
-            member_tx.run('pct', 'start', str(vmid))
+            try:
+                member_tx.run('pct', 'start', str(vmid))
+            except RuntimeError:
+                if not self.leave_init(vmid):
+                    raise
+
+    def leave_init(self, vmid):
+        """A member this operation started behind the stop signal init that
+        does not come up that way starts again with its own command. Returns
+        whether it did."""
+        if (getattr(self, 'halt_hints', {}).get(vmid) is not True or self.is_job(vmid)
+                or self.state().get('phase') != 'starting'):
+            return False
+        config = instances.command('pct', 'config', str(vmid)).decode(errors='replace')
+        if not halt_relay.is_wrapped(halt_relay.config_value(config, 'entrypoint')):
+            return False
+        self.halt_hints[vmid] = False
+        member_tx.log(f'{self.describe(vmid)} did not come up behind the stop signal init; '
+                      'starting it with its own command')
+        try:
+            halt_relay.switch(vmid, False, self.records[vmid]['deployment'].get('shutdown_timeout_seconds', 60))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            member_tx.log(f'{self.describe(vmid)} could not start with its own command: {error}')
+            raise ValueError(f"{translate('The container could not be started:')} {self.describe(vmid)}") from None
+        # The configuration the stack checks is the one the member now has.
+        journal = Path(instances.read(self.root, vmid)['pending_transaction'])
+        child = json.loads(journal.read_text())
+        child['staged_config_sha256'] = sha(instances.command('pct', 'config', str(vmid)))
+        instances.write(journal, child)
+        msg_warn(f"{translate('The application does not answer the stop request of Proxmox; stop it with Stop.')} "
+                 f"({self.describe(vmid)})")
+        return True
 
     def in_hook_contract(self, vmid):
         """A dependency the native hook starts and checks with its own saved
@@ -751,6 +807,14 @@ class NativeAdapter:
             pass
 
     def healthcheck(self, vmid):
+        try:
+            self.service_ready(vmid)
+        except NotReady:
+            if not self.leave_init(vmid):
+                raise
+            self.service_ready(vmid)
+
+    def service_ready(self, vmid):
         if self.is_job(vmid):
             self._ensure_job(vmid)
             return
@@ -759,8 +823,8 @@ class NativeAdapter:
         if not 0 < timeout <= 3600:
             raise ValueError(translate('Invalid service check timeout'))
         def stopped():
-            return ValueError(f"{translate('A member stopped:')} {self.describe(vmid)}"
-                              + member_tx.space_note(list(self.records), self.describe))
+            return NotReady(f"{translate('A member stopped:')} {self.describe(vmid)}"
+                            + member_tx.space_note(list(self.records), self.describe))
         if check['type'] == 'running':
             settled = time.monotonic() + int(check.get('stability_seconds', 0))
             while time.monotonic() < settled:
@@ -804,8 +868,8 @@ class NativeAdapter:
                 if member_tx.init_ended(vmid):
                     raise stopped() from None
                 time.sleep(2)
-        raise ValueError(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
-                         + member_tx.space_note(list(self.records), self.describe))
+        raise NotReady(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
+                       + member_tx.space_note(list(self.records), self.describe))
 
     def validate_candidates(self, state):
         self.validate(self.plan)

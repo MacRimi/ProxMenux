@@ -136,7 +136,11 @@ class InstallerChecks(unittest.TestCase):
 
     def test_every_wait_of_the_first_start_asks_it(self):
         address = re.search(r"^detect_container_ipv4\(\) \{\n.*?^\}\n", INSTALLER, re.M | re.S).group(0)
-        self.assertIn("container_is_running || die_container_stopped", address)
+        # A stop ends the install, or behind the init goes back to the own command.
+        self.assertIn("if ! container_is_running; then\n      READY_STOPPED=1\n", address)
+        self.assertIn("      halt_relay_retry\n", address)
+        failed = re.search(r"^ready_failed\(\) \{\n.*?^\}\n", INSTALLER, re.M | re.S).group(0)
+        self.assertIn("die_container_stopped", failed)
         loop = INSTALLER[INSTALLER.index('msg_info "$(translate "Waiting for the application to respond...")"'):]
         self.assertLess(loop.index("container_is_running"), loop.index("healthcheck_probe"))
 

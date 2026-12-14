@@ -447,10 +447,27 @@ healthcheck_url() {
   fi
 }
 
+# With HC_LEARN=1, the check is first asked every way an update learns how a
+# running application answers: the first way that answers becomes the check.
+HC_LEARN=0
+healthcheck_learn() {
+  local found
+  found=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" answer "$VMID" --check "$STARTUP_HEALTHCHECK" \
+    2>>"${OCI_LOG:-/dev/stderr}") || return 1
+  [[ -n $found ]] || return 1
+  oci_log "The application answers the check as: $found"
+  STARTUP_HEALTHCHECK=$found
+  prepare_startup_healthcheck
+  HC_LEARN=0
+}
+
 # Any of the addresses answering means the application is up; HC_URL keeps the
 # one that answered.
 healthcheck_probe() {
   local url
+  if [[ $HC_LEARN == 1 ]]; then
+    healthcheck_learn || return 1
+  fi
   for url in "${HC_URLS[@]}"; do
     if healthcheck_probe_url "$url"; then
       HC_URL=$url
@@ -929,12 +946,8 @@ apply_post_start_configuration() {
       fi
 
       msg_info "$(translate "Applying the Jellyfin configuration:") $configuration_id..."
-      if ! pct shutdown "$VMID" --timeout "$SHUTDOWN_TIMEOUT" >/dev/null 2>&1; then
-        if [[ $(pct status "$VMID" 2>/dev/null || true) == "status: running" ]]; then
-          oci_quiet pct stop "$VMID" \
-            || die "$(translate "The container did not stop to update its persistent configuration:") CT $VMID"
-        fi
-      fi
+      oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" stop "$VMID" --timeout "$SHUTDOWN_TIMEOUT" \
+        || die "$(translate "The container did not stop to update its persistent configuration:") CT $VMID"
       [[ $(pct status "$VMID" 2>/dev/null || true) == "status: stopped" ]] \
         || die "$(translate "The container did not stop to update its persistent configuration:") CT $VMID"
       mount_ct_rootfs
@@ -975,6 +988,195 @@ die_container_stopped() {
   die "$1"
 }
 
+# The checks of the first start, run again when the application is restarted
+# behind its init. Each returns 1 with READY_ERROR set, and READY_STOPPED=1
+# when the container stopped.
+READY_ERROR=""
+READY_STOPPED=0
+ready_failed() {
+  if (( READY_STOPPED == 1 )); then
+    die_container_stopped "$READY_ERROR"
+  fi
+  die "$READY_ERROR"
+}
+
+first_start_steady() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if ! container_is_running; then
+      READY_STOPPED=1
+      READY_ERROR="$(translate "The application stopped during its first start:") CT $VMID"
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+startup_healthcheck() {
+  HC_OK=0
+  HC_ELAPSED=0
+  HC_STABLE_ELAPSED=0
+  HC_STABLE_SINCE=0
+  oci_log "Waiting for the service: $HC_URL"
+  msg_info "$(translate "Waiting for the application to respond...")"
+  while (( HC_ELAPSED < HC_TIMEOUT )); do
+    if ! container_is_running; then
+      READY_STOPPED=1
+      READY_ERROR="$(translate "The container stopped before the application responded:") CT $VMID"
+      return 1
+    fi
+    if healthcheck_probe; then
+      if (( HC_STABILITY == 0 )); then
+        HC_OK=1
+        break
+      fi
+      HC_NOW=$(date +%s)
+      if (( HC_STABLE_SINCE == 0 )); then
+        HC_STABLE_SINCE=$HC_NOW
+      fi
+      HC_STABLE_ELAPSED=$((HC_NOW - HC_STABLE_SINCE))
+      if (( HC_STABLE_ELAPSED >= HC_STABILITY )); then
+        HC_OK=1
+        break
+      fi
+    else
+      HC_STABLE_ELAPSED=0
+      HC_STABLE_SINCE=0
+    fi
+    sleep 2
+    HC_ELAPSED=$((HC_ELAPSED + 2))
+    if (( HC_STABLE_ELAPSED > 0 )); then
+      msg_progress "$(translate "Application responding; checking its stability...") ${HC_STABLE_ELAPSED}/${HC_STABILITY} s"
+    else
+      msg_progress "$(translate "Waiting for the application to respond...") ${HC_ELAPSED}/${HC_TIMEOUT} s"
+    fi
+  done
+  if [[ $HC_OK != 1 ]]; then
+    oci_log "The service did not pass the healthcheck. Last console messages:"
+    [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+    READY_STOPPED=0
+    READY_ERROR="$(translate "The application did not respond in time:") $HC_URL"
+    return 1
+  fi
+}
+
+# The check in STARTUP_HEALTHCHECK, asked on the address of the container.
+prepare_startup_healthcheck() {
+  require_command curl
+  HC_SCHEME=$(jq -er '.scheme' <<<"$STARTUP_HEALTHCHECK")
+  HC_PORT=$(jq -er '.port' <<<"$STARTUP_HEALTHCHECK")
+  HC_PATH=$(jq -er '.path' <<<"$STARTUP_HEALTHCHECK")
+  HC_TIMEOUT=$(jq -er '.timeout_seconds' <<<"$STARTUP_HEALTHCHECK")
+  HC_REQUEST_TIMEOUT=$(jq -r '.request_timeout_seconds // 5' <<<"$STARTUP_HEALTHCHECK")
+  HC_STABILITY=$(jq -r '.stability_seconds // 0' <<<"$STARTUP_HEALTHCHECK")
+  HC_VERIFY_TLS=$(jq -r '.verify_tls // false' <<<"$STARTUP_HEALTHCHECK")
+  [[ $HC_SCHEME == http || $HC_SCHEME == https ]] || die "$(translate "Invalid healthcheck scheme")"
+  [[ $HC_PORT =~ ^[0-9]+$ && $HC_PORT -ge 1 && $HC_PORT -le 65535 ]] \
+    || die "$(translate "Invalid healthcheck port")"
+  [[ $HC_PATH == /* && $HC_PATH != *[[:space:]]* ]] || die "$(translate "Invalid healthcheck path")"
+  [[ $HC_TIMEOUT =~ ^[0-9]+$ && $HC_TIMEOUT -gt 0 ]] || die "$(translate "Invalid healthcheck timeout")"
+  [[ $HC_REQUEST_TIMEOUT =~ ^[0-9]+$ && $HC_REQUEST_TIMEOUT -gt 0 ]] \
+    || die "$(translate "Invalid healthcheck request timeout")"
+  [[ $HC_STABILITY =~ ^[0-9]+$ ]] || die "$(translate "Invalid healthcheck stability period")"
+  (( HC_STABILITY < HC_TIMEOUT )) \
+    || die "$(translate "The stability period must be shorter than the healthcheck timeout")"
+  # Without a usable address, the check asks the loopback of the container
+  # from inside its network. Only the check uses it: the notes and the result
+  # keep the address of the container.
+  HC_HOST=$IP
+  if [[ ! $IP =~ ^[0-9]+(\.[0-9]+){3}$ ]] && grep -Eq '^net[0-9]+:' "/etc/pve/lxc/${VMID}.conf" 2>/dev/null \
+      && [[ $(lxc-info -n "$VMID" -pH 2>/dev/null) =~ ^[0-9]+$ ]]; then
+    HC_HOST=127.0.0.1
+  fi
+  [[ -n $HC_HOST ]] || die "$(translate "The healthcheck cannot run without an IP address")"
+  HC_URL=$(healthcheck_url "$HC_PORT")
+  HC_URLS=("$HC_URL")
+  while IFS= read -r HC_ALT_PORT; do
+    [[ $HC_ALT_PORT =~ ^[0-9]+$ && $HC_ALT_PORT -ge 1 && $HC_ALT_PORT -le 65535 ]] \
+      || die "$(translate "Invalid healthcheck port")"
+    HC_URLS+=("$(healthcheck_url "$HC_ALT_PORT")")
+  done < <(jq -r '.alternative_ports[]? | tostring' <<<"$STARTUP_HEALTHCHECK")
+  HC_ANY_STATUS=$(jq -r '.accept_any_status // false' <<<"$STARTUP_HEALTHCHECK")
+  HC_ACCEPT_NON_HTTP=$(jq -r '.accept_non_http // false' <<<"$STARTUP_HEALTHCHECK")
+  if [[ $HC_ANY_STATUS == true ]]; then
+    CURL_ARGS=(-sS --noproxy '*' -o /dev/null -w '%{http_code}' --max-time "$HC_REQUEST_TIMEOUT")
+  else
+    CURL_ARGS=(-fsS --noproxy '*' -o /dev/null --max-time "$HC_REQUEST_TIMEOUT")
+  fi
+  [[ $HC_VERIFY_TLS == true ]] || CURL_ARGS+=(-k)
+}
+
+prepare_running_check() {
+  RC_STABILITY=$(jq -r '.stability_seconds // 20' <<<"$STARTUP_HEALTHCHECK")
+  [[ $RC_STABILITY =~ ^[0-9]+$ && $RC_STABILITY -le 600 ]] || die "$(translate "Invalid healthcheck stability period")"
+}
+
+running_check() {
+  local started
+  msg_info "$(translate "Checking that the container keeps running...")"
+  started=$(date +%s)
+  while (( $(date +%s) - started < RC_STABILITY )); do
+    if ! container_is_running; then
+      oci_log "The container stopped after starting. Last console messages:"
+      [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+      READY_STOPPED=0
+      READY_ERROR="$(translate "The container stopped after starting:") CT $VMID"
+      return 1
+    fi
+    sleep 2
+  done
+}
+
+# A first start behind the stop signal init that does not come up goes back
+# to the own start command of the application, and the checks passed so far
+# are run again.
+READY_PASSED=()
+halt_relay_fallback() {
+  HALT_RELAY_STATE=fallback
+  msg_info "$(translate "Restarting container...")"
+  oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" switch "$VMID" --unwrap --timeout "$SHUTDOWN_TIMEOUT" \
+    || die "$(translate "The container could not be started:") CT $VMID"
+}
+
+ready_step() {
+  if "$1"; then
+    READY_PASSED+=("$1")
+    return 0
+  fi
+  halt_relay_retry "$1"
+}
+
+ready_passed() {
+  [[ " ${READY_PASSED[*]-} " == *" $1 "* ]]
+}
+
+# $@: the failed check, if any, to run after those passed so far.
+halt_relay_retry() {
+  local step
+  [[ $HALT_RELAY_STATE == wrapped ]] || ready_failed
+  oci_log "The application did not come up behind the init: $READY_ERROR"
+  halt_relay_fallback
+  for step in ${READY_PASSED[@]+"${READY_PASSED[@]}"} "$@"; do
+    "$step" || ready_failed
+  done
+  (( $# == 0 )) || READY_PASSED+=("$@")
+}
+
+wait_until_ready() {
+  READY_ERROR=""
+  READY_STOPPED=0
+  if [[ $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
+    startup_healthcheck || return 1
+    msg_ok "$(translate "Application responding:") $HC_URL"
+  else
+    first_start_steady || return 1
+  fi
+  if [[ $HAS_RUNNING_CHECK == 1 ]]; then
+    running_check || return 1
+    msg_ok "$(translate "Container running steadily")"
+  fi
+}
+
 # $1: optional result label shown before the address.
 detect_container_ipv4() {
   local attempt addresses label=${1:-}
@@ -985,7 +1187,11 @@ detect_container_ipv4() {
   fi
   IP=""
   for attempt in $(seq 1 15); do
-    container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
+    if ! container_is_running; then
+      READY_STOPPED=1
+      READY_ERROR="$(translate "The application stopped during its first start:") CT $VMID"
+      halt_relay_retry
+    fi
     if ! IP=$(own_ipv4); then
       IP=$(lxc-info -n "$VMID" -iH 2>/dev/null | grep -m1 -E '^[0-9]+\.' || true)
       if [[ -z $IP ]]; then
@@ -2710,12 +2916,44 @@ apply_own_address() {
 }
 apply_own_address
 
+# An application whose first process does not handle the stop signal of
+# Proxmox starts behind a minimal init that does, when the operation that
+# rebuilds it found so; otherwise with its own start command. The state tells
+# the check after the first start what it can still do.
+HALT_RELAY_STATE=not-applicable
+apply_halt_relay() {
+  local shell=no sh_path="" current
+  current=$(pct config "$VMID" | sed -n 's/^entrypoint: //p')
+  [[ -n $current ]] || return 0
+  if [[ $(jq -r '.halt_relay // false' "$DEPLOYMENT_FILE") == true ]] \
+      || [[ $START_AFTER == 1 && $HAOS_HEALTHCHECK == 0 && $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") != true ]]; then
+    mount_ct_rootfs
+    sh_path=$(rootfs_path "/var/lib/lxc/${VMID}/rootfs" /bin/sh) || sh_path=""
+    if [[ -n $sh_path && -f $sh_path && -x $sh_path ]]; then
+      shell=yes
+    fi
+    oci_quiet pct unmount "$VMID" || true
+  fi
+  HALT_RELAY_STATE=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" prepare "$VMID" \
+    --deployment "$DEPLOYMENT_FILE" --shell "$shell" 2>>"${OCI_LOG:-/dev/stderr}") \
+    || die "$(translate "Could not set the container entrypoint")"
+  oci_log "Stop signal init: $HALT_RELAY_STATE"
+}
+apply_halt_relay
+
 oci_log "Configuration created for CT $VMID"
 PASSWORD_STATE=""
 if [[ $START_AFTER == 1 ]]; then
   [[ $HAOS_HEALTHCHECK == 0 ]] || PRESERVE_FAILED_CT=1
   msg_info "$(translate "Starting the container...")"
-  oci_quiet pct start "$VMID" || die "$(translate "The container could not be started:") CT $VMID"
+  if ! oci_quiet pct start "$VMID"; then
+    [[ $HALT_RELAY_STATE == wrapped ]] || die "$(translate "The container could not be started:") CT $VMID"
+    oci_log "The container did not start behind the init"
+    halt_relay_fallback
+  fi
+  # Behind the init, an application that stops at once starts again with its
+  # own command before anything is read from it.
+  [[ $HALT_RELAY_STATE != wrapped ]] || ready_step first_start_steady
   verify_host_monitor
   if (( RUNTIME_CREDENTIALS > 0 )); then
     while IFS= read -r encoded; do
@@ -2779,11 +3017,8 @@ if [[ $START_AFTER == 1 ]]; then
   fi
   detect_container_ipv4 "$(translate "Container started")"
   # Without a health check, the application at least has to stay up.
-  if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]]; then
-    for attempt in 1 2 3 4 5; do
-      container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
-      sleep 1
-    done
+  if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]] && ! ready_passed first_start_steady; then
+    ready_step first_start_steady
   fi
   case "$PASSWORD_STATE" in
     retrieved) msg_ok "$(translate "Temporary password retrieved")" ;;
@@ -2814,104 +3049,15 @@ if (( POST_START_CONFIGURATION_COUNT > 0 )); then
 fi
 
 if [[ $START_AFTER == 1 && $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
-  HC_SCHEME=$(jq -er '.scheme' <<<"$STARTUP_HEALTHCHECK")
-  HC_PORT=$(jq -er '.port' <<<"$STARTUP_HEALTHCHECK")
-  HC_PATH=$(jq -er '.path' <<<"$STARTUP_HEALTHCHECK")
-  HC_TIMEOUT=$(jq -er '.timeout_seconds' <<<"$STARTUP_HEALTHCHECK")
-  HC_REQUEST_TIMEOUT=$(jq -r '.request_timeout_seconds // 5' <<<"$STARTUP_HEALTHCHECK")
-  HC_STABILITY=$(jq -r '.stability_seconds // 0' <<<"$STARTUP_HEALTHCHECK")
-  HC_VERIFY_TLS=$(jq -r '.verify_tls // false' <<<"$STARTUP_HEALTHCHECK")
-  [[ $HC_SCHEME == http || $HC_SCHEME == https ]] || die "$(translate "Invalid healthcheck scheme")"
-  [[ $HC_PORT =~ ^[0-9]+$ && $HC_PORT -ge 1 && $HC_PORT -le 65535 ]] \
-    || die "$(translate "Invalid healthcheck port")"
-  [[ $HC_PATH == /* && $HC_PATH != *[[:space:]]* ]] || die "$(translate "Invalid healthcheck path")"
-  [[ $HC_TIMEOUT =~ ^[0-9]+$ && $HC_TIMEOUT -gt 0 ]] || die "$(translate "Invalid healthcheck timeout")"
-  [[ $HC_REQUEST_TIMEOUT =~ ^[0-9]+$ && $HC_REQUEST_TIMEOUT -gt 0 ]] \
-    || die "$(translate "Invalid healthcheck request timeout")"
-  [[ $HC_STABILITY =~ ^[0-9]+$ ]] || die "$(translate "Invalid healthcheck stability period")"
-  (( HC_STABILITY < HC_TIMEOUT )) \
-    || die "$(translate "The stability period must be shorter than the healthcheck timeout")"
-  # Without a usable address, the check asks the loopback of the container
-  # from inside its network. Only the check uses it: the notes and the result
-  # keep the address of the container.
-  HC_HOST=$IP
-  if [[ ! $IP =~ ^[0-9]+(\.[0-9]+){3}$ ]] && grep -Eq '^net[0-9]+:' "/etc/pve/lxc/${VMID}.conf" 2>/dev/null \
-      && [[ $(lxc-info -n "$VMID" -pH 2>/dev/null) =~ ^[0-9]+$ ]]; then
-    HC_HOST=127.0.0.1
-  fi
-  [[ -n $HC_HOST ]] || die "$(translate "The healthcheck cannot run without an IP address")"
-  HC_URL=$(healthcheck_url "$HC_PORT")
-  HC_URLS=("$HC_URL")
-  while IFS= read -r HC_ALT_PORT; do
-    [[ $HC_ALT_PORT =~ ^[0-9]+$ && $HC_ALT_PORT -ge 1 && $HC_ALT_PORT -le 65535 ]] \
-      || die "$(translate "Invalid healthcheck port")"
-    HC_URLS+=("$(healthcheck_url "$HC_ALT_PORT")")
-  done < <(jq -r '.alternative_ports[]? | tostring' <<<"$STARTUP_HEALTHCHECK")
-  HC_ANY_STATUS=$(jq -r '.accept_any_status // false' <<<"$STARTUP_HEALTHCHECK")
-  HC_ACCEPT_NON_HTTP=$(jq -r '.accept_non_http // false' <<<"$STARTUP_HEALTHCHECK")
-  if [[ $HC_ANY_STATUS == true ]]; then
-    CURL_ARGS=(-sS --noproxy '*' -o /dev/null -w '%{http_code}' --max-time "$HC_REQUEST_TIMEOUT")
-  else
-    CURL_ARGS=(-fsS --noproxy '*' -o /dev/null --max-time "$HC_REQUEST_TIMEOUT")
-  fi
-  [[ $HC_VERIFY_TLS == true ]] || CURL_ARGS+=(-k)
-  HC_OK=0
-  HC_ELAPSED=0
-  HC_STABLE_ELAPSED=0
-  HC_STABLE_SINCE=0
-  oci_log "Waiting for the service: $HC_URL"
-  msg_info "$(translate "Waiting for the application to respond...")"
-  while (( HC_ELAPSED < HC_TIMEOUT )); do
-    container_is_running \
-      || die_container_stopped "$(translate "The container stopped before the application responded:") CT $VMID"
-    if healthcheck_probe; then
-      if (( HC_STABILITY == 0 )); then
-        HC_OK=1
-        break
-      fi
-      HC_NOW=$(date +%s)
-      if (( HC_STABLE_SINCE == 0 )); then
-        HC_STABLE_SINCE=$HC_NOW
-      fi
-      HC_STABLE_ELAPSED=$((HC_NOW - HC_STABLE_SINCE))
-      if (( HC_STABLE_ELAPSED >= HC_STABILITY )); then
-        HC_OK=1
-        break
-      fi
-    else
-      HC_STABLE_ELAPSED=0
-      HC_STABLE_SINCE=0
-    fi
-    sleep 2
-    HC_ELAPSED=$((HC_ELAPSED + 2))
-    if (( HC_STABLE_ELAPSED > 0 )); then
-      msg_progress "$(translate "Application responding; checking its stability...") ${HC_STABLE_ELAPSED}/${HC_STABILITY} s"
-    else
-      msg_progress "$(translate "Waiting for the application to respond...") ${HC_ELAPSED}/${HC_TIMEOUT} s"
-    fi
-  done
-  if [[ $HC_OK != 1 ]]; then
-    oci_log "The service did not pass the healthcheck. Last console messages:"
-    [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-    die "$(translate "The application did not respond in time:") $HC_URL"
-  fi
+  prepare_startup_healthcheck
+  ready_step startup_healthcheck
   msg_ok "$(translate "Application responding:") $HC_URL"
 fi
 
 # Applications without a web address: the container must keep running.
 if [[ $START_AFTER == 1 && $HAS_RUNNING_CHECK == 1 ]]; then
-  RC_STABILITY=$(jq -r '.stability_seconds // 20' <<<"$STARTUP_HEALTHCHECK")
-  [[ $RC_STABILITY =~ ^[0-9]+$ && $RC_STABILITY -le 600 ]] || die "$(translate "Invalid healthcheck stability period")"
-  msg_info "$(translate "Checking that the container keeps running...")"
-  RC_START=$(date +%s)
-  while (( $(date +%s) - RC_START < RC_STABILITY )); do
-    if ! container_is_running; then
-      oci_log "The container stopped after starting. Last console messages:"
-      [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-      die "$(translate "The container stopped after starting:") CT $VMID"
-    fi
-    sleep 2
-  done
+  prepare_running_check
+  ready_step running_check
   msg_ok "$(translate "Container running steadily")"
 fi
 
@@ -2925,6 +3071,88 @@ if [[ $START_AFTER == 1 && $HAOS_HEALTHCHECK != 0 ]]; then
     || die "$(translate "Home Assistant OS did not pass the Supervisor, Core and Observer checks")"
   msg_ok "$(translate "Home Assistant OS ready: Supervisor, Core and Observer running")"
 fi
+
+# Once the application is ready, whether its first process handles the stop
+# signal is read from the host. One that does not is restarted behind the init
+# when a web check of the application has passed, before it is handed over, and
+# goes back to its own start command if it does not come up that way. One that
+# only has to keep running may still be doing its first-start work: it is left
+# as it started, and its next update while it runs starts it behind the init.
+halt_relay_unwrap() {
+  oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" switch "$VMID" --unwrap --timeout "$SHUTDOWN_TIMEOUT" \
+    || die "$(translate "The container could not be started:") CT $VMID"
+  wait_until_ready || ready_failed
+  msg_warn "$(translate "The application does not answer the stop request of Proxmox; stop it with Stop.")"
+}
+
+# Without a web check in its recipe, the application is checked on the web
+# address an update checks it on, asked the ways its update learns, and keeps
+# the way it answered. Its first-start work is over once that check passes and
+# PID 1 is still the same process running the same program, or now handles the
+# stop signal (SETTLED_STOP_SIGNAL=handles). An application that only has to
+# keep running gives no such sign. Fails when no web check can be read, the
+# application is up but does not answer, or PID 1 changed meanwhile.
+SETTLED_STOP_SIGNAL=""
+settle_readiness() {
+  local first=$1 status=0
+  STARTUP_HEALTHCHECK=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" readiness \
+    --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE" 2>>"${OCI_LOG:-/dev/stderr}") || return 1
+  oci_log "Readiness check before the init: $STARTUP_HEALTHCHECK"
+  [[ $(jq -r '.type // "http"' <<<"$STARTUP_HEALTHCHECK") == http ]] || return 1
+  prepare_startup_healthcheck
+  HC_LEARN=1
+  startup_healthcheck || status=$?
+  HC_LEARN=0
+  if (( status != 0 )); then
+    (( READY_STOPPED == 0 )) || ready_failed
+    return 1
+  fi
+  HAS_STARTUP_HEALTHCHECK=1
+  msg_ok "$(translate "Application responding:") $HC_URL"
+  SETTLED_STOP_SIGNAL=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" probe "$VMID" --identity \
+    2>>"${OCI_LOG:-/dev/stderr}") || return 1
+  oci_log "Stop signal of PID 1 once ready: $SETTLED_STOP_SIGNAL"
+  [[ $SETTLED_STOP_SIGNAL == handles || $SETTLED_STOP_SIGNAL == "$first" ]]
+}
+
+settle_halt_relay() {
+  local found
+  [[ $START_AFTER == 1 && $HAOS_HEALTHCHECK == 0 ]] || return 0
+  [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") != true ]] || return 0
+  if [[ $HALT_RELAY_STATE == fallback ]]; then
+    msg_warn "$(translate "The application does not answer the stop request of Proxmox; stop it with Stop.")"
+    return 0
+  fi
+  [[ $HALT_RELAY_STATE == unwrapped || $HALT_RELAY_STATE == no-shell ]] || return 0
+  found=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" probe "$VMID" --identity 2>>"${OCI_LOG:-/dev/stderr}") || return 0
+  oci_log "Stop signal of PID 1: $found"
+  [[ $found == "drops "* ]] || return 0
+  if [[ $HALT_RELAY_STATE == no-shell ]]; then
+    oci_log "The image has no /bin/sh to run the application behind an init"
+    msg_warn "$(translate "The application does not answer the stop request of Proxmox; stop it with Stop.")"
+    return 0
+  fi
+  if [[ $HAS_STARTUP_HEALTHCHECK != 1 ]]; then
+    if [[ $HAS_RUNNING_CHECK == 1 ]] || ! settle_readiness "$found"; then
+      msg_warn "$(translate "The application does not answer the stop request of Proxmox yet; stop it with Stop. Its next update while it runs starts it behind an init that passes on the request.")"
+      return 0
+    fi
+    [[ $SETTLED_STOP_SIGNAL != handles ]] || return 0
+  fi
+  msg_info "$(translate "Restarting the application behind an init that passes on the stop request...")"
+  if ! oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" switch "$VMID" --wrap --timeout "$SHUTDOWN_TIMEOUT"; then
+    oci_log "The application could not be restarted behind the init"
+    halt_relay_unwrap
+    return 0
+  fi
+  if wait_until_ready; then
+    msg_ok "$(translate "The application now stops when Proxmox asks it to")"
+    return 0
+  fi
+  oci_log "The application did not come up behind the init: $READY_ERROR"
+  halt_relay_unwrap
+}
+settle_halt_relay
 
 cleanup_runtime_console_log
 
