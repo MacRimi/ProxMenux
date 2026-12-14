@@ -943,12 +943,17 @@ function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, o
 }) {
   const t = useT()
   const [name, setName] = useState("")
+  const selected = collections.some(collection => collection.item_keys.includes(item.key))
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
+    if (busy) return
     const trimmed = name.trim()
-    if (!trimmed || busy) return
-    onCreate(trimmed)
-    setName("")
+    if (trimmed) {
+      onCreate(trimmed)
+      setName("")
+    } else if (selected) {
+      onClose()
+    }
   }
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
@@ -978,7 +983,7 @@ function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, o
             <Input value={name} onChange={event => setName(event.target.value)} maxLength={64}
               placeholder={t("catalog.collections.newName")} aria-label={t("catalog.collections.newName")}
               className="h-9" />
-            <Button type="submit" size="sm" disabled={!name.trim() || busy}>{t("catalog.collections.save")}</Button>
+            <Button type="submit" size="sm" disabled={(!name.trim() && !selected) || busy}>{t("catalog.collections.save")}</Button>
           </form>
         )}
         {error && <p role="alert" className="m-0 text-sm text-red-500">{error}</p>}
@@ -1022,7 +1027,7 @@ function CollectionNameDialog({ title, initial, submitLabel, busy, error, onSubm
 function NewCollectionTile({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className="flex w-[15rem] flex-shrink-0 items-center gap-3 rounded-xl border border-dashed border-border bg-card p-3 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      className="flex h-full w-full items-center gap-3 rounded-xl border border-dashed border-border bg-card p-3 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-[10px] border border-border text-muted-foreground">
         <Plus className="h-4 w-4" />
       </span>
@@ -1452,21 +1457,17 @@ export function CatalogTab() {
           <Featured items={featured} onOpen={openItem} />
           {/* What is new and the collections of the session, in one row of
               tiles: each one shows how many applications it holds. */}
-          <section aria-label={t("catalog.collections.title")} className="flex gap-3 overflow-x-auto pb-1">
+          <section aria-label={t("catalog.collections.title")} className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {newDays > 0 && (
-              <div className="w-[15rem] flex-shrink-0">
-                <Tile className="h-full" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
-                  hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
-                  onClick={() => setView({ type: "new" })} />
-              </div>
+              <Tile className="h-full" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
+                hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
+                onClick={() => setView({ type: "new" })} />
             )}
             {collections.map(collection => (
-              <div key={collection.id} className="w-[15rem] flex-shrink-0">
-                <Tile className="h-full" size="sm"
-                  icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
-                  hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
-                  onClick={() => setView({ type: "collection", id: collection.id })} />
-              </div>
+              <Tile key={collection.id} className="h-full" size="sm"
+                icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
+                hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
+                onClick={() => setView({ type: "collection", id: collection.id })} />
             ))}
             {canSaveCollections && (
               <NewCollectionTile label={t("catalog.collections.new")}
