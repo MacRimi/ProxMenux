@@ -1084,6 +1084,9 @@ export function CatalogTab() {
   const [nameDialog, setNameDialog] = useState<{ mode: "create" } | { mode: "rename"; collection: Collection } | null>(null)
   const [collectionBusy, setCollectionBusy] = useState(false)
   const [collectionError, setCollectionError] = useState("")
+  const [removeTarget, setRemoveTarget] = useState<Collection | null>(null)
+  const [removeBusy, setRemoveBusy] = useState(false)
+  const [removeError, setRemoveError] = useState("")
   // A read-only Monitor only reads its collections: the same session that
   // cannot run anything cannot change them (permissions.py).
   const canSaveCollections = mode !== "read_only"
@@ -1222,20 +1225,19 @@ export function CatalogTab() {
     }
   }
 
-  async function removeCollection(collection: Collection) {
-    if (collectionBusy) return
-    const label = collection.is_default ? t("catalog.collections.saved") : collection.name
-    if (!confirm(t("catalog.collections.deleteConfirm", { name: label }))) return
-    setCollectionBusy(true)
-    setCollectionError("")
+  async function confirmRemoveCollection() {
+    if (!removeTarget || removeBusy) return
+    setRemoveBusy(true)
+    setRemoveError("")
     try {
-      await fetchApi(`/api/catalog/collections/${collection.id}`, { method: "DELETE" })
-      if (view?.type === "collection" && view.id === collection.id) setView(null)
+      await fetchApi(`/api/catalog/collections/${removeTarget.id}`, { method: "DELETE" })
+      if (view?.type === "collection" && view.id === removeTarget.id) setView(null)
+      setRemoveTarget(null)
       setCollectionsVersion(n => n + 1)
     } catch (error) {
-      collectionFailed(error)
+      setRemoveError(collectionMessage(t, error))
     } finally {
-      setCollectionBusy(false)
+      setRemoveBusy(false)
     }
   }
 
@@ -1526,7 +1528,7 @@ export function CatalogTab() {
                 <Button variant="outline" size="sm" onClick={() => { setCollectionError(""); setNameDialog({ mode: "rename", collection: activeCollection }) }}>
                   <Pencil className="mr-1.5 h-3.5 w-3.5" />{t("catalog.collections.rename")}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => { void removeCollection(activeCollection) }}>
+                <Button variant="outline" size="sm" onClick={() => { setRemoveError(""); setRemoveTarget(activeCollection) }}>
                   <Trash2 className="mr-1.5 h-3.5 w-3.5" />{t("catalog.collections.delete")}
                 </Button>
               </div>
@@ -1583,6 +1585,24 @@ export function CatalogTab() {
           busy={collectionBusy} error={collectionError}
           onSubmit={name => { void submitCollectionName(name) }}
           onClose={() => { setNameDialog(null); setCollectionError("") }} />
+      )}
+
+      {removeTarget && (
+        <Dialog open onOpenChange={open => { if (!open) { setRemoveTarget(null); setRemoveError("") } }}>
+          <DialogContent className="max-w-md">
+            <DialogTitle className="text-lg">{t("catalog.collections.delete")}</DialogTitle>
+            <p className="m-0 text-sm text-muted-foreground">
+              {t("catalog.collections.deleteConfirm", { name: collectionName(removeTarget) })}
+            </p>
+            {removeError && <p role="alert" className="m-0 text-sm text-red-500">{removeError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" disabled={removeBusy}
+                onClick={() => { setRemoveTarget(null); setRemoveError("") }}>{t("actions.cancel")}</Button>
+              <Button variant="destructive" size="sm" disabled={removeBusy}
+                onClick={() => { void confirmRemoveCollection() }}>{t("catalog.collections.delete")}</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {capabilities.admin && (

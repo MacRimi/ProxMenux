@@ -347,12 +347,11 @@
       "pickerTitle": "Save in a collection",
       "bookmark": "Save in a collection",
       "newName": "Collection name",
-      "create": "Create",
       "rename": "Rename",
       "renameTitle": "Rename collection",
       "save": "Save",
       "delete": "Delete",
-      "deleteConfirm": "Delete the collection \"{name}\"? The applications stay in the catalog and in their other collections.",
+      "deleteConfirm": "Delete the collection “{name}”? The applications stay in the catalog and other collections.",
       "empty": "No applications in this collection yet.",
       "emptyHint": "Use the bookmark on any application to add it here.",
       "errors": {
