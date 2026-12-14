@@ -118,8 +118,13 @@ class VmControlRoute(unittest.TestCase):
 
 
 class ScheduledRunResult(unittest.TestCase):
-    def run_update(self, returncode):
+    def run_update(self, returncode, calls=None):
         finished = {}
+
+        def run(*a, **k):
+            if calls is not None:
+                calls.append(k)
+            return subprocess.CompletedProcess(a, returncode, "", "")
 
         def finalize(vmid, **kwargs):
             finished.update(kwargs)
@@ -128,7 +133,7 @@ class ScheduledRunResult(unittest.TestCase):
         scope = dict(
             time=time, uuid=mock.Mock(uuid4=lambda: mock.Mock(hex="a" * 32)), os=os, re=__import__("re"),
             datetime=__import__("datetime").datetime,
-            subprocess=mock.Mock(run=lambda *a, **k: subprocess.CompletedProcess(a, returncode, "", ""),
+            subprocess=mock.Mock(run=run,
                                  TimeoutExpired=subprocess.TimeoutExpired, DEVNULL=subprocess.DEVNULL),
             _create_lxc_update_log=lambda vmid, run_id: ("log", "/nonexistent/log"),
             _fast_guest_status=lambda vmid, kind: "running",
@@ -146,6 +151,13 @@ class ScheduledRunResult(unittest.TestCase):
         self.assertEqual(finished["status"], "skipped")
         self.assertIn("interrupted OCI operation needs recovery", result["reason"])
         self.assertNotIn("restored", result["reason"])
+
+    def test_a_long_update_is_waited_for_and_never_reported_while_it_runs(self):
+        calls = []
+        result, _ = self.run_update(0, calls)
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(len(calls), 1)
+        self.assertIsNone(calls[0].get("timeout"))
 
 
 def image(major, digest):

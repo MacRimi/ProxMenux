@@ -574,12 +574,10 @@ def prepare(vmid, deployment, shell):
 
 
 def operation_marked(vmid):
+    """A running operation already marks the container; the mark of one that
+    was killed is taken over."""
     import oci_operation_notice
-    try:
-        mark = json.loads((oci_operation_notice.MARKERS / str(int(vmid))).read_text())
-    except (OSError, ValueError):
-        return False
-    return isinstance(mark, dict) and mark.get('ended') is None
+    return oci_operation_notice.running(vmid)
 
 
 def switch(vmid, wanted, timeout):

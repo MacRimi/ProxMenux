@@ -2887,7 +2887,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if show:
         msg_ok(translate('Backup created'))
         msg_info(translate('Moving the data volumes aside...'))
-    stage = int(run('pvesh', 'get', '/cluster/nextid').strip())
+    stage = instances.next_free(root, run)
     state['stage'] = stage
     state['runtime_deployment']['transaction_source_vmid'] = stage
     checkpoint(journal, state, 'creating-stage')

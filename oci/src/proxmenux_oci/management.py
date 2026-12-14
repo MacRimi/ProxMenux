@@ -297,12 +297,13 @@ def _run_lifecycle(command, title):
     from . import console
     console.show_logo()
     console.msg_title(title)
+    from . import detached
     environment = dict(os.environ, OCI_SPINNER='1' if sys.stdout.isatty() else '0')
-    completed = subprocess.run(command, env=environment, check=False)
+    returncode = detached.run(command, environment)
     carry_records(images.PROJECT_ROOT, shown=True)
     if sys.stdin.isatty():
         console.wait_for_enter(translate('Press Enter to return to the menu...'))
-    return completed.returncode == 0
+    return returncode == 0
 
 
 def carry_records(project, mount_stopped=True, vmids=None, verify=False, shown=False, heading=None, message=None):
@@ -332,9 +333,12 @@ def recover_automatically(project):
     keeps: the ones that migrated to this node. Nothing is started."""
     if not restored_applications(project):
         return
+    from . import detached
     try:
-        subprocess.run([sys.executable, str(project / 'remote/oci_restore_recovery.py'), 'recover', '--automatic'],
-                       capture_output=True, timeout=600, check=False)
+        # The menu stops waiting after a while; the registration, out of
+        # reach of this terminal, still runs to its end.
+        detached.start([sys.executable, str(project / 'remote/oci_restore_recovery.py'), 'recover', '--automatic'],
+                       dict(os.environ)).wait(timeout=600)
     except (OSError, subprocess.SubprocessError):
         pass
 
@@ -580,6 +584,22 @@ def _toggle_watchdog(project, ui, vmid, enabled):
     return True
 
 
+def _manage_incomplete(project, ui, row, action=None, runner=None):
+    """An installation that did not complete keeps its container, which still
+    carries its mark: it can only be removed, with the checks of any removal.
+    A running installation holds the registry lock the check of the container
+    waited for."""
+    if runner is None and not getattr(ui, 'unattended', False) and action in (None, 'remove'):
+        if action is None:
+            action = ui.choose(translate('The installation of this application did not complete; its container was kept.'),
+                               [('remove', translate('Remove: delete the application and its containers'))], 'remove')
+        if action == 'remove':
+            return _remove(project, ui, row['vmid'])
+        return False
+    ui.message(translate('The instance identity or status must be reviewed before updating.'), translate('OCI management'))
+    return False
+
+
 def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=None, runner=None):
     """What the menu does with one instance once it is selected. `action`
     skips the choice of operation, as ProxMenux Monitor does; the extra
@@ -620,6 +640,8 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
     if action == 'recreate':
         return False
     if not row['pending']:
+        if row['status'] in ('failed', 'installing') and row['reason'] == 'matched':
+            return _manage_incomplete(project, ui, row, action, runner)
         if row['status'] != 'installed' or row['reason'] != 'matched':
             ui.message(translate('The instance identity or status must be reviewed before updating.'), translate('OCI management'))
             return False

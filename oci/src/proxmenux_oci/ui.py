@@ -31,6 +31,11 @@ class RestartWizard(RuntimeError):
     pass
 
 
+class AnswerError(ValueError):
+    """An answer the wizard cannot accept. A person may type the same mistake
+    more than once, so its question is asked again every time."""
+
+
 class BacktrackUI:
     """Replay prior answers when returning to a previous wizard question."""
 
@@ -38,6 +43,7 @@ class BacktrackUI:
         self.base = base
         self.answers = []
         self.cursor = 0
+        self.failure = None
         self.previous_back_enabled = getattr(base, 'back_enabled', False)
         base.back_enabled = True
 
@@ -53,12 +59,24 @@ class BacktrackUI:
     def retry_last(self, error) -> bool:
         """After an answer the wizard could not accept: say why and ask that
         question again, keeping every answer given before it. False when no
-        answer was given yet, so there is nothing to ask again."""
-        if not self.answers:
+        answer was given yet, so there is nothing to ask again, and when the
+        error does not come from that answer: a plan error, or the same error
+        again once the question was answered again the same way. A value a
+        person typed wrong is asked again however often it is repeated; an
+        interface that answers by itself is not asked forever."""
+        from .installer import PlanError
+        from .stack import DefaultsUI
+        if not self.answers or isinstance(error, PlanError):
             return False
         text = str(error)
+        unreadable = text.startswith(("invalid literal for int()", "could not convert string to float"))
+        typed = (isinstance(error, AnswerError) or unreadable) and not isinstance(self.base, DefaultsUI)
+        failure = (text, list(self.answers))
+        if failure == self.failure and not typed:
+            return False
+        self.failure = failure
         # What Python says about a number it could not read is not for the user.
-        if text.startswith(("invalid literal for int()", "could not convert string to float")):
+        if unreadable:
             text = f"{translate('The value must be a number:')} {text.rsplit(':', 1)[-1].strip()}"
         self.base.message(f"{text}\n\n{translate('Enter the value again.')}")
         self.answers.pop()

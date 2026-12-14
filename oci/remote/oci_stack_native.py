@@ -529,7 +529,7 @@ class NativeAdapter:
 
     def probe_nextcloud_image(self, record, archive, image):
         """Import but never start a disposable rootfs before stopping the stack."""
-        vmid = int(instances.command('pvesh', 'get', '/cluster/nextid').strip())
+        vmid = instances.next_free(self.root)
         marker = 'proxmenux-image-probe=' + uuid.uuid4().hex
         directory = self.journal.parent / 'image-probes'
         private_directory(directory)
@@ -1116,7 +1116,7 @@ class NativeAdapter:
                 instances.write(journal, child)
             instances.write(self.journal.parent / ('member-%s.json' % vmid), {'journal': str(journal)})
         if not child.get('stage'):
-            child['stage'] = int(instances.command('pvesh', 'get', '/cluster/nextid').strip())
+            child['stage'] = instances.next_free(self.root)
             instances.write(journal, child)
         stage = child['stage']
         if not Path('/etc/pve/lxc/%s.conf' % stage).exists():

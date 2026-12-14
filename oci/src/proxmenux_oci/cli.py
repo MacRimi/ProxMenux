@@ -505,8 +505,17 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
             except (ValueError, InstallError) as error:
                 # A mistyped value asks that question again instead of
                 # sending the user back to the start of the wizard.
-                if not wizard.retry_last(error):
+                if wizard.retry_last(error):
+                    continue
+                if mode != DEFAULT_MODE:
                     raise
+                # What the default plan cannot do on this host may be chosen
+                # by hand in the advanced installation.
+                if not ui.confirm(f"{error}\n\n{translate('Continue with the advanced installation?')}", True):
+                    return None
+                mode = ADVANCED_MODE
+                wizard.answers.clear()
+                wizard.restart()
     finally:
         wizard.close()
     if not approved:

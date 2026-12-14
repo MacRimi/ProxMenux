@@ -136,7 +136,7 @@ class InstallerHostNetworkCheck(unittest.TestCase):
     def test_the_check_mode_ends_before_anything_is_created_or_logged(self):
         branch = INSTALLER.index("if [[ $DRY_RUN == check ]]; then\n  trap - EXIT\n  validate_host_network\n  exit 0\nfi")
         for later in ('oci_log_init "${LOG_NAME#linuxserver-}"', 'oci_quiet modprobe "$HOST_MODULE"',
-                      'pct config "$VMID" >/dev/null 2>&1 && die', "CT_CREATED=1"):
+                      'vmid_taken "$VMID" && die', "CT_CREATED=1"):
             self.assertLess(branch, INSTALLER.index(later), later)
 
 

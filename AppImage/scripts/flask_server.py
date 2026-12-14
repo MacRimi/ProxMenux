@@ -24786,12 +24786,10 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
         delay = int(sched.get('release_delay_days') or 0)
         if delay > 0:
             command += ['--min-image-age-days', str(delay)]
-        try:
-            proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                  timeout=4 * 3600, env=dict(os.environ, TERM='dumb'))
-        except subprocess.TimeoutExpired:
-            reasons.append('the OCI image update did not finish in time')
-            return finish('failure', 'oci_image', [])
+        # No time limit: the update runs in a scope of its own and this run
+        # waits for its result, however long the image takes to download.
+        proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              env=dict(os.environ, TERM='dumb'))
         output = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\r', '', (proc.stdout or '') + (proc.stderr or ''))
         _append_lxc_update_log(log_path, output)
         if proc.returncode == 0:

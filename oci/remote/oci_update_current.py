@@ -494,7 +494,10 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
                               keep_backup=file_storage, **({'force_archive': True} if keep_backup else {}), **moved)
     marker = os.environ.get('OCI_RECREATED_MARKER')
     if marker:
-        Path(marker).touch()
+        try:
+            Path(marker).touch()
+        except OSError:
+            pass  # the menu that asked for it is gone
 
 
 def main():

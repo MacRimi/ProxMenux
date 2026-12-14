@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -52,6 +54,13 @@ def resolve(deployment, services, occupied, next_id):
     return result
 
 
+def registry_held():
+    """VMIDs whose OCI record an installation left halfway still holds."""
+    import oci_instances
+    root = os.environ.get('PROXMENUX_OCI_INSTANCE_ROOT')
+    return oci_instances.held_vmids(Path(root) if root else oci_instances.ROOT)
+
+
 def allocate(deployment, services):
     """Read the cluster, including VMs and guests on other nodes, before creation."""
     output = subprocess.run(['pvesh', 'get', '/cluster/resources', '--type', 'vm',
@@ -60,7 +69,7 @@ def allocate(deployment, services):
     rows = json.loads(output)
     if not isinstance(rows, list) or any(not isinstance(row, dict) or 'vmid' not in row for row in rows):
         raise ValueError(translate('Could not read the cluster VMIDs'))
-    occupied = {vmid(row['vmid']) for row in rows}
+    occupied = {vmid(row['vmid']) for row in rows} | registry_held()
 
     def next_id():
         return subprocess.run(['pvesh', 'get', '/cluster/nextid'], check=True,

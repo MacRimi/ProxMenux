@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tarfile
 import tempfile
@@ -26,6 +27,15 @@ UPDATE_ARCHIVE = re.compile(r'proxmenux-update-([a-z0-9]+)-([0-9a-f]{64})\.tar')
 IN_PROGRESS = {'installing', 'assembling', 'updating', 'recovering'}
 # A recent archive may belong to an installation that has not saved its record yet.
 MIN_AGE_SECONDS = 3600
+# What a killed installation leaves beside the archives: a partial download and
+# its log, or the copy that adds the user databases, named after its process.
+LEFTOVER = re.compile(r'.+\.(?:tar\.partial\.([0-9]+)(?:\.log)?|user-databases\.([0-9]+)\.tar(?:\.partial)?)')
+# And in the staging directory: its inputs, image-volume seeds, the directory
+# of its download and its import copy.
+STAGING = Path('/var/tmp')
+STAGING_LEFTOVER = re.compile(
+    r'proxmenux-oci-(?:(?:inputs|seed|download)-[0-9]+\.[A-Za-z0-9]+|import-[A-Za-z0-9_]+)')
+PROC = Path('/proc')
 
 
 def safe_app(app_id):
@@ -261,12 +271,60 @@ def saved_archive(folder, app_id, architecture, reference, digest=None):
             'created': image.get('created') or ''}
 
 
+def leftovers(folders, now=None, staging=STAGING):
+    """What killed installations left behind, older than MIN_AGE_SECONDS: in
+    the archive folders, files whose process is gone; in the staging
+    directory, the directories of earlier runs. Called with the registry lock
+    held, which every installation keeps while those exist."""
+    now = time.time() if now is None else now
+    found = []
+    for folder in {Path(folder) for folder in folders}:
+        try:
+            candidates = list(folder.iterdir())
+        except OSError:
+            continue
+        for candidate in candidates:
+            match = LEFTOVER.fullmatch(candidate.name)
+            if not match or (PROC / (match.group(1) or match.group(2))).exists():
+                continue
+            found.append(candidate)
+    try:
+        if staging is not None:
+            found += [path for path in Path(staging).iterdir() if STAGING_LEFTOVER.fullmatch(path.name)]
+    except OSError:
+        pass
+    result = []
+    for path in found:
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if now - info.st_mtime >= MIN_AGE_SECONDS and not path.is_symlink():
+            result.append(path)
+    return sorted(result)
+
+
+def remove_leftovers(folders, staging=STAGING):
+    removed = []
+    for path in leftovers(folders, staging=staging):
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError:
+            continue
+        removed.append(path)
+    return removed
+
+
 def prune(root=instances.ROOT, lock=True):
     """Removes the unused archives and returns them as (path, size). Callers
     that already hold the registry lock pass lock=False."""
     if lock:
         with instances.locked(root):
             return prune(root, lock=False)
+    remove_leftovers({archive.parent for _, archive in recorded_archives(root)})
     note_installed_references(root)
     removed = []
     for candidate, size in unused_archives(root):
@@ -371,6 +429,17 @@ def main(arguments):
         if not refusal:
             return 1
         print(refusal)
+        return 0
+    if command == 'leftovers':
+        # Without folders: those of the recorded archives and the staging
+        # directory; with them, only those folders.
+        with instances.locked(instances.ROOT):
+            if len(arguments) > 1:
+                folders, staging = set(arguments[1:]), None
+            else:
+                folders, staging = {archive.parent for _, archive in recorded_archives(instances.ROOT)}, STAGING
+            for path in remove_leftovers(folders, staging=staging):
+                print(translate('removed what an interrupted installation left: {path}').format(path=path))
         return 0
     if command == 'prune':
         for path, size in prune():

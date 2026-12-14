@@ -41,9 +41,11 @@ _oci_spinner() {
   done
 }
 
+# SIGKILL: a rollback that ignores the terminal signals passes that on to the
+# spinner it starts.
 stop_spinner() {
   if [[ -n $_OCI_SPINNER_PID ]]; then
-    kill "$_OCI_SPINNER_PID" 2>/dev/null || true
+    kill -KILL "$_OCI_SPINNER_PID" 2>/dev/null || true
     wait "$_OCI_SPINNER_PID" 2>/dev/null || true
     _OCI_SPINNER_PID=""
   fi

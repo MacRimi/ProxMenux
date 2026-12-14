@@ -103,6 +103,21 @@ def active(vmid, grace=0, now=None, markers=None, instances=None):
     return _pending(instances, vmid)
 
 
+def running(vmid, markers=None):
+    """Whether an operation that has not ended marked the container and its
+    process still runs."""
+    markers = MARKERS if markers is None else Path(markers)
+    try:
+        mark = json.loads((markers / str(int(vmid))).read_text())
+        if mark.get('ended') is not None or not 0 <= time.time() - float(mark.get('started') or 0) < LIMIT:
+            return False
+        process = mark.get('process') or {}
+        start = process.get('start')
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+    return start is not None and _start_time(process.get('pid')) == start
+
+
 def begin(vmids):
     started = time.time()
     process = {'pid': os.getpid(), 'start': _start_time(os.getpid())}

@@ -147,6 +147,8 @@ apply_native_device_permissions() {
   rm -f "$temporary"
 }
 
+# Runs once the installation is complete: what it finds is told, and the
+# application stays installed and manageable.
 check_native_device_permissions() {
   [[ $(jq -r '.device_permissions.strategy // empty' "$DEPLOYMENT_FILE") == linuxserver-native-init ]] || return 0
   (( ${#RESOLVED_CHARACTER_DEVICES[@]} > 0 )) || return 0
@@ -154,8 +156,10 @@ check_native_device_permissions() {
   msg_info "$(translate "Checking the device permissions for the application user...")"
   oci_log "Checking device access as abc (this is not a codec test)."
   for (( attempt=0; attempt<60; attempt++ )); do
-    container_is_running \
-      || die "$(translate "The container stopped before the GPU permissions were verified:") CT $VMID"
+    if ! container_is_running; then
+      msg_warn "$(translate "The container stopped before the GPU permissions were verified:") CT $VMID"
+      return 0
+    fi
     if pct exec "$VMID" -- s6-setuidgid abc sh -c \
       'for path do test -r "$path" && test -w "$path" || exit 1; done' \
       check "${RESOLVED_CHARACTER_DEVICES[@]}" >/dev/null 2>&1; then
@@ -164,7 +168,7 @@ check_native_device_permissions() {
     fi
     sleep 2
   done
-  die "$(translate "The image did not grant the application user access to the devices; check its native init. Host permissions were not relaxed.")"
+  msg_warn "$(translate "The image did not grant the application user access to the devices; check its native init. Host permissions were not relaxed.")"
 }
 
 configure_cpu_allocation() {
@@ -323,17 +327,26 @@ apply_host_monitor_firewall() {
     oci_log "Host firewall plan retained without changing firewall during an OCI transaction"
     return 0
   fi
-  local node comment rules existing
-  node=$(hostname)
+  local node=localhost comment rules existing=""
   # This UUID makes removal safe even after a VMID is reused.  Only a rule
   # carrying this exact marker belongs to this installation.
   comment="ProxMenux OCI firewall ${INSTANCE_ID}"
-  rules=$(pvesh get "/nodes/${node}/firewall/rules" --output-format json) \
-    || die "$(translate "Could not read the host firewall rules")"
-  existing=$(jq -r --arg source "$HOST_FIREWALL_SOURCE" --arg port "$HOST_FIREWALL_PORT" '
-    [.[]? | select((.type | ascii_downcase) == "in" and (.action | ascii_upcase) == "ACCEPT"
-      and (.proto | ascii_downcase) == "tcp" and (.source // "") == $source
-      and ((.dport | tostring) == $port))] | length' <<<"$rules")
+  # The container is complete by now: a rule that cannot be added is told,
+  # never a reason to roll the installation back.
+  # Only an enabled rule with no other restriction already lets the subnet in;
+  # a disabled or narrower one does not, and the confirmed rule is added.
+  if rules=$(pvesh get "/nodes/${node}/firewall/rules" --output-format json); then
+    existing=$(jq -r --arg source "$HOST_FIREWALL_SOURCE" --arg port "$HOST_FIREWALL_PORT" '
+      [.[]? | select(((.type // "") | ascii_downcase) == "in" and ((.action // "") | ascii_upcase) == "ACCEPT"
+        and ((.proto // "") | ascii_downcase) == "tcp" and (.source // "") == $source
+        and ((.dport | tostring) == $port) and ((.enable // 0) | tostring) == "1"
+        and (.iface // "") == "" and (.dest // "") == "" and (.sport // "") == "")] | length' <<<"$rules" 2>/dev/null) || existing=""
+  fi
+  if [[ ! $existing =~ ^[0-9]+$ ]]; then
+    oci_log "Could not read the host firewall rules"
+    msg_warn "$(translate "Could not add the confirmed host firewall rule")"
+    return 0
+  fi
   if (( existing > 0 )); then
     msg_ok "$(translate "Host firewall already allows:") TCP ${HOST_FIREWALL_PORT} $(translate "from") ${HOST_FIREWALL_SOURCE}"
     return 0
@@ -401,6 +414,34 @@ VOLUME_SEEDED_NOW=()
 VOLUME_SEED_STAGES=()
 VOLUME_SEED_MOUNT_TYPES=()
 CANONICAL_INPUT_DIR=""
+
+# The image download runs in the background, where a signal from the terminal
+# does not reach it: stop it and remove what it wrote, including the private
+# directory where skopeo assembles the archive.
+DOWNLOAD_PID=""
+DOWNLOAD_PARTIAL=""
+DOWNLOAD_TMPDIR=""
+stop_image_download() {
+  local waited=0
+  if [[ -n $DOWNLOAD_PID ]]; then
+    kill "$DOWNLOAD_PID" 2>/dev/null || true
+    while kill -0 "$DOWNLOAD_PID" 2>/dev/null && (( waited < 20 )); do
+      sleep 0.5
+      waited=$((waited + 1))
+    done
+    kill -9 "$DOWNLOAD_PID" 2>/dev/null || true
+    wait "$DOWNLOAD_PID" 2>/dev/null || true
+    DOWNLOAD_PID=""
+  fi
+  if [[ -n $DOWNLOAD_PARTIAL ]]; then
+    rm -f -- "$DOWNLOAD_PARTIAL" "${DOWNLOAD_PARTIAL}.log"
+    DOWNLOAD_PARTIAL=""
+  fi
+  if [[ -n $DOWNLOAD_TMPDIR ]]; then
+    rm -rf -- "$DOWNLOAD_TMPDIR"
+    DOWNLOAD_TMPDIR=""
+  fi
+}
 
 cleanup_runtime_console_log() {
   # The console log is the container's own log from here on, and its line in
@@ -477,9 +518,113 @@ healthcheck_probe() {
   return 1
 }
 
+# What a new installation changes on the host, undone by its rollback once
+# its container is gone: the directories it created, while they are empty,
+# the access rules it added to existing ones and the ACL setting it turned on
+# in ZFS datasets.
+HOST_UNDO_DIR=""
+CREATED_HOST_DIRECTORIES=()
+ACL_SNAPSHOTS=()
+ACL_SNAPSHOT_SOURCES=()
+ZFS_ACL_SETTINGS=()
+
+# $1: a host directory about to be created, with its missing parents.
+note_created_directories() {
+  local path=$1
+  [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  while [[ $path == /?* && ! -e $path && ! -L $path ]]; do
+    CREATED_HOST_DIRECTORIES+=("$path")
+    path=$(dirname -- "$path")
+  done
+  return 0
+}
+
+created_by_this_install() {
+  local path
+  for path in ${CREATED_HOST_DIRECTORIES[@]+"${CREATED_HOST_DIRECTORIES[@]}"}; do
+    [[ ${path%/} == "${1%/}" ]] && return 0
+  done
+  return 1
+}
+
+# $1: an existing directory about to get the access rules of the application.
+snapshot_access_rules() {
+  local source=$1 snapshot
+  [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  created_by_this_install "$source" && return 0
+  if [[ -z $HOST_UNDO_DIR ]]; then
+    HOST_UNDO_DIR=$(mktemp -d "/var/tmp/proxmenux-oci-host-${VMID}.XXXXXX") || { HOST_UNDO_DIR=""; return 1; }
+  fi
+  snapshot="${HOST_UNDO_DIR}/acl-${#ACL_SNAPSHOTS[@]}.gz"
+  # Owners stay out: a rollback puts back only the access rules, and only on
+  # the files they were saved from.
+  if getfacl -R -P -p -n -- "$source" 2>>"${OCI_LOG:-/dev/null}" \
+      | python3 "${SCRIPT_DIR}/oci_acl_snapshot.py" save "$source" "$snapshot" 2>>"${OCI_LOG:-/dev/null}"; then
+    ACL_SNAPSHOTS+=("$snapshot")
+    ACL_SNAPSHOT_SOURCES+=("$source")
+    return 0
+  fi
+  rm -f -- "$snapshot"
+  return 1
+}
+
+# $1: a ZFS dataset whose ACL setting is about to be turned on.
+note_zfs_acl_setting() {
+  local property value source
+  [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  while IFS=$'\t' read -r property value source; do
+    [[ -z $property ]] || ZFS_ACL_SETTINGS+=("$1"$'\t'"$property"$'\t'"$value"$'\t'"$source")
+  done < <(zfs get -H -o property,value,source acltype,xattr "$1" 2>/dev/null)
+  return 0
+}
+
+undo_host_changes() {
+  local index dataset property value source path
+  for (( index=${#ACL_SNAPSHOTS[@]}-1; index>=0; index-- )); do
+    python3 "${SCRIPT_DIR}/oci_acl_snapshot.py" restore "${ACL_SNAPSHOT_SOURCES[index]}" \
+      "${ACL_SNAPSHOTS[index]}" 2>>"${OCI_LOG:-/dev/null}" \
+      || oci_log "Some access rules could not be put back from ${ACL_SNAPSHOTS[index]}"
+  done
+  for (( index=${#ZFS_ACL_SETTINGS[@]}-1; index>=0; index-- )); do
+    IFS=$'\t' read -r dataset property value source <<<"${ZFS_ACL_SETTINGS[index]}"
+    case "$source" in
+      local) zfs set "${property}=${value}" "$dataset" ;;
+      received) zfs inherit -S "$property" "$dataset" ;;
+      *) zfs inherit "$property" "$dataset" ;;
+    esac >>"${OCI_LOG:-/dev/null}" 2>&1 \
+      || oci_log "The $property setting of the ZFS dataset $dataset could not be put back"
+  done
+  # Deepest first; a directory something was written to stays.
+  while IFS= read -r path; do
+    [[ -n $path && -d $path && ! -L $path ]] || continue
+    if rmdir -- "$path" 2>/dev/null; then
+      oci_log "Directory created by the installation removed: $path"
+    else
+      oci_log "Directory created by the installation kept, it is not empty: $path"
+    fi
+  done < <(printf '%s\n' ${CREATED_HOST_DIRECTORIES[@]+"${CREATED_HOST_DIRECTORIES[@]}"} | LC_ALL=C sort -r -u)
+  ACL_SNAPSHOTS=()
+  ACL_SNAPSHOT_SOURCES=()
+  ZFS_ACL_SETTINGS=()
+  CREATED_HOST_DIRECTORIES=()
+}
+
+discard_host_undo() {
+  [[ -n $HOST_UNDO_DIR ]] || return 0
+  if [[ $HOST_UNDO_DIR == "/var/tmp/proxmenux-oci-host-${VMID}."* && -d $HOST_UNDO_DIR && ! -L $HOST_UNDO_DIR ]]; then
+    rm -rf -- "$HOST_UNDO_DIR"
+  fi
+  HOST_UNDO_DIR=""
+}
+
 cleanup_failed_install() {
   local status=$?
+  # The rollback runs to its end: a second Ctrl-C, a closed terminal or a
+  # front end that is gone must not cut it short.
+  trap '' PIPE INT HUP TERM
+  set +e
   stop_spinner
+  stop_image_download
   cleanup_volume_seed_staging || true
   cleanup_canonical_inputs || true
   [[ -z ${USER_DATABASES_ARCHIVE:-} ]] || rm -f "$USER_DATABASES_ARCHIVE" "${USER_DATABASES_ARCHIVE}.partial"
@@ -488,8 +633,12 @@ cleanup_failed_install() {
     cleanup_runtime_console_log || true
     return "$status"
   fi
-  if (( status != 0 )) && [[ -n ${INSTANCE_ID:-} ]]; then
-    oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" failed "$VMID" || true
+  # A complete installation keeps its record whatever stops the run after it.
+  if (( status != 0 && INSTALL_COMPLETE == 0 )) && [[ -n ${INSTANCE_ID:-} ]]; then
+    # A container never created leaves the VMID to the guest that took it meanwhile.
+    local failed_args=(--root "${INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}" failed "$VMID" --instance "$INSTANCE_ID")
+    (( CT_CREATED == 1 )) || failed_args+=(--not-created)
+    oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" "${failed_args[@]}" || true
   fi
   # A step may fail while the rootfs is mounted; the mount lock would block
   # both keeping the CT usable and destroying it.
@@ -500,6 +649,8 @@ cleanup_failed_install() {
     oci_log "Container kept for inspection; console log: $RUNTIME_CONSOLE_LOG"
     msg_warn "$(translate "Container kept with its data; the installation was not validated:") CT $VMID · $(translate "Full log:") ${OCI_LOG:-$RUNTIME_CONSOLE_LOG}"
     [[ -z $RUNTIME_CONSOLE_LOG ]] || msg_info2 "$(translate "Console log:") $RUNTIME_CONSOLE_LOG"
+    msg_info2 "$(translate "To remove it, select it in Manage installed OCI applications and choose Remove.")"
+    discard_host_undo
     return "$status"
   fi
   cleanup_runtime_console_log || true
@@ -512,15 +663,18 @@ cleanup_failed_install() {
       msg_warn "$(translate "The container could not be removed automatically:") CT $VMID"
     fi
   fi
-  # The include files belong to the CT: only remove them once it is gone.
-  if (( status != 0 )) && ! { [[ -n ${VMID:-} ]] && pct config "$VMID" >/dev/null 2>&1; }; then
+  # The include files belong to the CT: only remove them once it is gone. A
+  # guest at the VMID that this run did not create is not this installation's.
+  if (( status != 0 )) && ! { (( CT_CREATED == 1 )) && [[ -n ${VMID:-} ]] && pct config "$VMID" >/dev/null 2>&1; }; then
     [[ -z $SYSCTL_INCLUDE ]] || rm -f "$SYSCTL_INCLUDE"
     [[ -z $SECCOMP_PROFILE_FILE ]] || rm -f "$SECCOMP_PROFILE_FILE"
     # The udev rule of its USB devices would act on the next container given this VMID.
     if (( CT_CREATED == 1 )); then
       oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" remove "$VMID" || true
     fi
+    undo_host_changes
   fi
+  discard_host_undo
   return "$status"
 }
 
@@ -990,19 +1144,29 @@ die_container_stopped() {
 }
 
 # The checks of the first start, run again when the application is restarted
-# behind its init. Each returns 1 with READY_ERROR set, and READY_STOPPED=1
-# when the container stopped.
+# behind its init. Each returns 1 with READY_ERROR set, READY_STOPPED=1 when
+# the container stopped and READY_TIMED_OUT=1 when the application did not
+# answer in time.
 READY_ERROR=""
 READY_STOPPED=0
+READY_TIMED_OUT=0
 ready_failed() {
   if (( READY_STOPPED == 1 )); then
     die_container_stopped "$READY_ERROR"
+  fi
+  # Still running when its check ran out of time, the application may only be
+  # slow: its container is kept for the user, not destroyed. A stack rolls
+  # back its own containers.
+  if (( READY_TIMED_OUT == 1 )) && [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") != true ]] \
+      && container_is_running; then
+    PRESERVE_FAILED_CT=1
   fi
   die "$READY_ERROR"
 }
 
 first_start_steady() {
   local attempt
+  READY_TIMED_OUT=0
   for attempt in 1 2 3 4 5; do
     if ! container_is_running; then
       READY_STOPPED=1
@@ -1014,6 +1178,7 @@ first_start_steady() {
 }
 
 startup_healthcheck() {
+  READY_TIMED_OUT=0
   HC_OK=0
   HC_ELAPSED=0
   HC_STABLE_ELAPSED=0
@@ -1057,6 +1222,7 @@ startup_healthcheck() {
     [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
     oci_uncaught_output "$VMID"
     READY_STOPPED=0
+    READY_TIMED_OUT=1
     READY_ERROR="$(translate "The application did not respond in time:") $HC_URL"
     return 1
   fi
@@ -1115,6 +1281,7 @@ prepare_running_check() {
 
 running_check() {
   local started
+  READY_TIMED_OUT=0
   msg_info "$(translate "Checking that the container keeps running...")"
   started=$(date +%s)
   while (( $(date +%s) - started < RC_STABILITY )); do
@@ -1215,6 +1382,11 @@ detect_container_ipv4() {
 }
 
 trap cleanup_failed_install EXIT
+# A signal ends the run with its own status, so the rollback above sees a
+# failure instead of the status of the last command.
+trap 'exit 130' INT
+trap 'exit 129' HUP
+trap 'exit 143' TERM
 
 # A credential the image prints on its boot console, captured with the regular
 # expression of the template (one capture group, the last match wins).
@@ -1265,6 +1437,28 @@ require_command() {
 
 json_value() {
   jq -er "$1" "$2"
+}
+
+# Whether a guest of the cluster holds the VMID: a VM, or a container on any node.
+vmid_taken() {
+  local status=0
+  python3 "${SCRIPT_DIR}/oci_instances.py" in-use "$1" || status=$?
+  (( status == 3 )) && return 0
+  (( status == 0 )) && return 1
+  die "$(translate "Could not read the cluster VMIDs")"
+}
+
+# The values a new installation asks for, checked before anything is
+# downloaded. Updates carry what the container already runs with.
+validate_requested_settings() {
+  [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]] && return 0
+  local label='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+  [[ ${#HOSTNAME} -le 253 && $HOSTNAME =~ ^($label\.)*$label$ ]] \
+    || die "$(translate "Invalid hostname (letters, digits and hyphens; each part up to 63 characters, not starting or ending with a hyphen):") $HOSTNAME"
+  [[ $CORES =~ ^[1-9][0-9]{0,3}$ ]] || die "$(translate "CPU cores"): $CORES"
+  [[ $MEMORY =~ ^[1-9][0-9]*$ ]] && (( MEMORY >= 16 )) || die "$(translate "Memory in MB"): $MEMORY"
+  [[ $SWAP =~ ^[0-9]+$ ]] || die "$(translate "Swap in MB"): $SWAP"
+  [[ $ROOTFS_SIZE =~ ^[1-9][0-9]*$ ]] || die "$(translate "Rootfs size in GB"): $ROOTFS_SIZE"
 }
 
 append_deployment_environment_csv() {
@@ -1941,6 +2135,11 @@ if (( HOST_MODULE_COUNT > 0 )); then
   while IFS= read -r HOST_MODULE; do
     [[ $HOST_MODULE =~ ^[A-Za-z0-9_-]+$ ]] \
       || die "$(translate "Invalid host kernel module name:") $HOST_MODULE"
+    # A dry run only checks that the module can be found; nothing is loaded.
+    if [[ $DRY_RUN == 1 ]]; then
+      oci_quiet modprobe --dry-run "$HOST_MODULE" || die "$(translate "Could not load the host kernel module:") $HOST_MODULE"
+      continue
+    fi
     msg_info "$(translate "Loading the host kernel module:") $HOST_MODULE..."
     oci_quiet modprobe "$HOST_MODULE" || die "$(translate "Could not load the host kernel module:") $HOST_MODULE"
     MODULE_SYSFS=${HOST_MODULE//-/_}
@@ -1949,12 +2148,15 @@ if (( HOST_MODULE_COUNT > 0 )); then
     msg_ok "$(translate "Host kernel module loaded:") $HOST_MODULE"
   done < <(jq -r '.security.host_modules[]?' "$DEPLOYMENT_FILE")
 fi
+INSTANCE_ROOT=${PROXMENUX_OCI_INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}
 VMID=$(jq -r '.vmid // empty' "$DEPLOYMENT_FILE")
 if [[ -z $VMID ]]; then
-  VMID=$(pvesh get /cluster/nextid)
+  # The first VMID free in the whole cluster that no record still holds.
+  VMID=$(python3 "${SCRIPT_DIR}/oci_instances.py" --root "$INSTANCE_ROOT" next-free) \
+    || die "$(translate "Could not read the cluster VMIDs")"
 fi
 [[ $VMID =~ ^[0-9]+$ ]] || die "$(translate "Invalid VMID:") $VMID"
-pct config "$VMID" >/dev/null 2>&1 && die "$(translate "The CT already exists:") $VMID"
+vmid_taken "$VMID" && die "$(translate "This VMID is already in use in the cluster.") $VMID"
 
 HOSTNAME=$(json_value '.hostname' "$DEPLOYMENT_FILE")
 ROOTFS_STORAGE=$(json_value '.rootfs.storage' "$DEPLOYMENT_FILE")
@@ -1965,6 +2167,7 @@ CPU_UNITS=$(jq -r '.resources.cpu_units // empty' "$DEPLOYMENT_FILE")
 MEMORY=$(json_value '.resources.memory_mb' "$DEPLOYMENT_FILE")
 validate_rlimits
 SWAP=$(json_value '.resources.swap_mb' "$DEPLOYMENT_FILE")
+validate_requested_settings
 validate_host_network
 ONBOOT=$(json_value '.onboot | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
 START_AFTER=$(json_value '.start_after_create | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
@@ -2004,7 +2207,6 @@ if [[ $DRY_RUN == 1 ]]; then
 fi
 
 # Hold the registry lock through installation so reconciliation cannot race it.
-INSTANCE_ROOT=${PROXMENUX_OCI_INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}
 if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
   INSTANCE_ID=$(python3 "${SCRIPT_DIR}/oci_instance_transaction.py" --root "$INSTANCE_ROOT" \
     authorize-candidate "$VMID" --journal "$PROXMENUX_OCI_TRANSACTION" \
@@ -2016,6 +2218,8 @@ exec 9>>"$INSTANCE_ROOT/.lock"
 chmod 600 "$INSTANCE_ROOT/.lock"
 flock -n 9 || die "$(translate "Another OCI operation is using the instance registry")"
 export PROXMENUX_INSTANCE_LOCK_FD=9
+SWEEP_LEFTOVERS=1
+python3 "${SCRIPT_DIR}/oci_image_cache.py" leftovers >>"${OCI_LOG:-/dev/null}" 2>&1 || true
 # pct start spawns long-lived monitors; they must not retain our registry lock.
 pct() { command pct "$@" 9>&-; }
 INSTANCE_ID=$(python3 "${SCRIPT_DIR}/oci_instances.py" prepare "$VMID" \
@@ -2127,6 +2331,10 @@ fi
 ARCHIVE_VOLUME="${TEMPLATE_STORAGE}:vztmpl/${ARCHIVE_NAME}"
 ARCHIVE_PATH=$(pvesm path "$ARCHIVE_VOLUME")
 mkdir -p "$(dirname "$ARCHIVE_PATH")"
+# A killed installation that saved no record names no folder to the sweep:
+# the folder this one uses is swept as well.
+[[ ${SWEEP_LEFTOVERS:-0} != 1 ]] \
+  || python3 "${SCRIPT_DIR}/oci_image_cache.py" leftovers "$(dirname "$ARCHIVE_PATH")" >>"${OCI_LOG:-/dev/null}" 2>&1 || true
 # The image is copied by the digest that was inspected, never by a tag that
 # may have moved since.
 PULL_NAME=${SKOPEO_IMAGE_REF%@sha256:*}
@@ -2146,11 +2354,14 @@ download_and_verify_archive() {
 
   rm -f "$partial_path" "$download_log"
   oci_log "Downloading $IMAGE_REF by digest $DIGEST (attempt $attempt/2)"
-  skopeo copy --override-os linux --override-arch "$ARCH" \
+  DOWNLOAD_PARTIAL=$partial_path
+  DOWNLOAD_TMPDIR=$(mktemp -d "/var/tmp/proxmenux-oci-download-${VMID}.XXXXXX") || return 1
+  TMPDIR=$DOWNLOAD_TMPDIR skopeo copy --override-os linux --override-arch "$ARCH" \
     --retry-times 3 --retry-delay 5s --image-parallel-copies 1 \
     "docker://${PULL_NAME}@${DIGEST}" "oci-archive:${partial_path}:${APP_ID}" \
     >"$download_log" 2>&1 &
   copy_pid=$!
+  DOWNLOAD_PID=$copy_pid
   elapsed=0
   total_mib=$(( (TOTAL_LAYER_BYTES + 1048575) / 1048576 ))
   while kill -0 "$copy_pid" 2>/dev/null; do
@@ -2198,6 +2409,9 @@ download_and_verify_archive() {
 
   copy_status=0
   wait "$copy_pid" || copy_status=$?
+  DOWNLOAD_PID=""
+  rm -rf -- "$DOWNLOAD_TMPDIR"
+  DOWNLOAD_TMPDIR=""
   if (( copy_status != 0 )); then
     [[ -z ${OCI_LOG:-} ]] || cat "$download_log" >>"$OCI_LOG"
     rm -f "$partial_path" "$download_log"
@@ -2217,6 +2431,7 @@ download_and_verify_archive() {
     return 1
   fi
   mv -f "$partial_path" "$ARCHIVE_PATH"
+  DOWNLOAD_PARTIAL=""
   msg_ok "$(translate "Image integrity verified")"
   return 0
 }
@@ -2323,6 +2538,8 @@ if [[ -n $FEATURES ]]; then
   CREATE_ARGS+=(--features "$FEATURES")
 fi
 
+# A guest created elsewhere while the image was downloaded takes the VMID first.
+vmid_taken "$VMID" && die "$(translate "The VMID was taken during the installation:") $VMID"
 # pct keeps the OCI Entrypoint/Cmd/Env/User/WorkingDir/StopSignal metadata.
 msg_info "$(translate "Creating the container...")"
 # Proxmox resolves the image User through /etc/passwd and /etc/group, even a
@@ -2536,9 +2753,12 @@ grant_shared_access() {
   # A ZFS dataset keeps no ACL until it is told to; the installer said so
   # before the user granted the access. The modes of its files stay. Access
   # granted already leaves the datasets as they are.
+  snapshot_access_rules "$source" \
+    || oci_log "The access rules of $source could not be saved; a rollback cannot put them back"
   while IFS= read -r dataset; do
     [[ -n $dataset ]] || continue
     oci_log "Turning on POSIX ACLs on the ZFS dataset $dataset"
+    note_zfs_acl_setting "$dataset"
     zfs set acltype=posixacl xattr=sa "$dataset" >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
     ACL_DATASETS+=("$dataset")
   done < <(zfs_datasets_without_acl "$source")
@@ -2617,6 +2837,7 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
     if [[ ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
       REFUSAL=$(python3 "${SCRIPT_DIR}/oci_host_mounts.py" refuse-unmounted "$SOURCE" 2>&1) \
         || die "${REFUSAL:-$(translate "Could not check the host directory:") $SOURCE}"
+      note_created_directories "$SOURCE"
       install -d -m 0775 -o "$MOUNT_BIND_UID" -g "$MOUNT_BIND_GID" "$SOURCE"
       CREATED_HOST_SOURCES+=("$SOURCE")
       SOURCE_CREATED=1
@@ -3184,14 +3405,14 @@ elif [[ $HAOS_HEALTHCHECK != 0 ]]; then
 fi
 apply_host_monitor_firewall
 INSTALL_COMPLETE=1
+if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] && ! oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" complete "$VMID" \
+  --archive "$ARCHIVE_PATH" --digest "$DIGEST" ${OWN_ADDRESS:+--address "$OWN_ADDRESS"}; then
+  msg_warn "$(translate "Container installed, but without a verifiable record for future updates.")"
+fi
 if [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") == true ]]; then
   msg_ok "$(translate "Container prepared for the stack:") CT $VMID ($HOSTNAME)"
 elif [[ $START_AFTER == 1 ]]; then
   check_native_device_permissions
-fi
-if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] && ! oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" complete "$VMID" \
-  --archive "$ARCHIVE_PATH" --digest "$DIGEST" ${OWN_ADDRESS:+--address "$OWN_ADDRESS"}; then
-  msg_warn "$(translate "Container installed, but without a verifiable record for future updates.")"
 fi
 # The template's notes, then those of this installation's choices, such as the
 # detector configuration for a device the user attached.

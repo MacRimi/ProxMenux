@@ -200,6 +200,71 @@ def release_orphan(root, vmid, replaced=False):
     return True
 
 
+def held_vmids(root):
+    """VMIDs a new installation cannot take from the registry: a record of an
+    update or recovery left halfway, or one that cannot be read."""
+    held = set()
+    try:
+        directories = [path for path in root.iterdir() if path.name.isdecimal() and int(path.name) >= 100]
+    except FileNotFoundError:
+        return held
+    for directory in directories:
+        vmid = int(directory.name)
+        try:
+            if has_contract(root, vmid) and operation_pending(read(root, vmid)):
+                held.add(vmid)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            held.add(vmid)
+    return held
+
+
+def cluster_vmids(read=None):
+    """Every VMID a guest holds in the cluster: VMs and containers, on any node."""
+    rows = json.loads((read or command)('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
+    if not isinstance(rows, list) or any(not isinstance(row, dict) or 'vmid' not in row for row in rows):
+        raise ValueError(translate('Could not read the cluster VMIDs'))
+    return {int(row['vmid']) for row in rows}
+
+
+def next_free(root, read=None):
+    """The VMID Proxmox proposes, stepped past the guests of the cluster and
+    past the records the registry still holds. Every new guest takes it: an
+    installation, and the stage or probe container of an update."""
+    read = read or command
+    taken = cluster_vmids(read) | held_vmids(root)
+    vmid = max(100, int(read('pvesh', 'get', '/cluster/nextid').strip()))
+    while vmid in taken or guest_exists(vmid):
+        vmid += 1
+    if vmid > 999999999:
+        raise ValueError(translate('Could not read the cluster VMIDs'))
+    return vmid
+
+
+def guest_config(vmid):
+    """The configuration of the guest at the VMID on any node, VM or
+    container; None when there is none."""
+    for path in sorted(PVE.glob(f'nodes/*/lxc/{vmid}.conf')) + sorted(PVE.glob(f'nodes/*/qemu-server/{vmid}.conf')):
+        try:
+            return path.read_text(errors='ignore')
+        except FileNotFoundError:
+            continue
+    return None
+
+
+def abandon(root, vmid, installation_id, created):
+    """The record of an installation that failed. One whose container was
+    never created gives the VMID up when another guest took it meanwhile."""
+    value = read(root, vmid)
+    if installation_id and value.get('installation_id') != installation_id:
+        return
+    config = None if created else guest_config(vmid)
+    if config is not None and f'{MARKER}{value["installation_id"]}' not in config:
+        retire(root, vmid, value)
+        return
+    value.update(status='failed', failed_at=now())
+    write(location(root, vmid), value)
+
+
 def retire_absent(root, vmid):
     """The record left at a VMID a new installation takes: one whose guest is
     gone is retired with what it added to the host, as the orphan sweep
@@ -707,12 +772,28 @@ def main():
             p.add_argument('--archive', required=True)
             p.add_argument('--digest', required=True)
             p.add_argument('--address')
+        if action == 'failed':
+            p.add_argument('--instance')
+            p.add_argument('--not-created', action='store_true')
     sub.add_parser('reconcile')
+    sub.add_parser('next-free')
+    sub.add_parser('in-use').add_argument('vmid', type=int)
     resume = sub.add_parser('resume-stack-recording')
     resume.add_argument('vmid', type=int)
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error(translate('Root privileges are required'))
+    # Read-only questions about VMIDs, asked before the registry lock is taken.
+    if args.action == 'in-use':
+        return 3 if guest_exists(args.vmid) else 0
+    if args.action == 'next-free':
+        try:
+            print(next_free(args.root))
+            return 0
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            with contextlib.redirect_stdout(sys.stderr):
+                msg_error(translate('Could not read the cluster VMIDs'))
+            return 1
     try:
         with locked(args.root, timeout=OPERATION_WAIT):
             if args.action == 'resume-stack-recording':
@@ -725,9 +806,7 @@ def main():
             elif args.action == 'complete':
                 finish(args.root, args.vmid, args.archive, args.digest, args.address)
             elif args.action == 'failed':
-                value = read(args.root, args.vmid)
-                value.update(status='failed', failed_at=now())
-                write(location(args.root, args.vmid), value)
+                abandon(args.root, args.vmid, args.instance, not args.not_created)
             else:
                 resources = json.loads(command('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
                 configs = {}

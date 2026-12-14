@@ -48,6 +48,7 @@ SETTLE_SECONDS = 3
 SHUTDOWN_SECONDS = 20
 RUN_DIR = Path('/run')
 CONF_DIR = Path('/etc/pve/lxc')
+VM_CONF_DIR = Path('/etc/pve/qemu-server')
 SYS = Path('/sys')
 DEV = Path('/dev')
 
@@ -544,6 +545,41 @@ def present(device):
     if 'serial_link' in device:
         return device['serial_link'] if os.path.exists(device['serial_link']) else None
     return f"/dev/bus/usb/{int(_read(chosen / 'busnum')):03d}/{int(_read(chosen / 'devnum')):03d}"
+
+
+def names(node):
+    """Every way a guest configuration can name the device behind a host node:
+    the node, its links under /dev/serial and, as a VM names a USB device,
+    its vendor:product pair and its port."""
+    real = os.path.realpath(node)
+    result = {node, real}
+    for kind in ('by-id', 'by-path'):
+        folder = DEV / 'serial' / kind
+        try:
+            entries = os.listdir(folder)
+        except OSError:
+            continue
+        result.update(str(folder / name) for name in entries if os.path.realpath(folder / name) == real)
+    try:
+        identity = _identity(_usb_directory(real))
+    except (OSError, ValueError):
+        return result
+    result.update((f"{identity['vendor']}:{identity['product']}", identity['port']))
+    return result
+
+
+def guests_using(node, folders=None):
+    """The guests of this node whose configuration names the device behind a
+    host node, so that a device chosen without asking is never one another
+    guest has."""
+    wanted = names(node)
+    found = []
+    for folder in folders or (CONF_DIR, VM_CONF_DIR):
+        for config in sorted(Path(folder).glob('*.conf')):
+            current = _read(config).split('\n[', 1)[0]
+            if wanted & set(re.split(r'[\s,=;]+', current)):
+                found.append(config.stem)
+    return found
 
 
 def main(argv=None):

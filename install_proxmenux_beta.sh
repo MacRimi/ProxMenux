@@ -685,6 +685,65 @@ select_language() {
     msg_ok "Language set to: $LANGUAGE"
 }
 
+# An OCI operation holds the instance registry lock while it changes
+# containers: the engine it runs is replaced between operations, in one
+# rename. The update waits for an operation in progress to end, so the
+# engine never stays behind the menu and the Monitor it is installed with.
+replace_oci_engine() {
+    local engine="$BASE_DIR/oci/engine" staged="$BASE_DIR/oci/engine.new" previous="$BASE_DIR/oci/engine.old"
+    local registry="$BASE_DIR/oci/instances"
+    rm -rf "$staged" "$previous"
+    mkdir -p "$staged"
+    if ! cp -r "./oci/"* "$staged/"; then
+        rm -rf "$staged"
+        msg_warn "The OCI engine could not be copied; the installed one is kept."
+        return 1
+    fi
+    find "$staged" -type f -name '*.sh' -exec chmod +x {} +
+    if [ -d "$registry" ] && [ ! -L "$registry" ] && [ ! -L "$registry/.lock" ]; then
+        local status=0
+        (
+            exec 9>>"$registry/.lock"
+            chmod 600 "$registry/.lock"
+            if ! flock -n 9; then
+                echo -e "${TAB}Waiting for the OCI operation in progress to finish..."
+                until flock -E 75 -w 60 9; do
+                    [ $? -eq 75 ] || exit 2
+                    echo -e "${TAB}Still waiting for the OCI operation in progress to finish..."
+                done
+            fi
+            swap_oci_engine "$engine" "$staged" "$previous"
+        ) || status=$?
+        if [ "$status" -ne 0 ]; then
+            rm -rf "$staged"
+            if [ "$status" -eq 2 ]; then
+                msg_warn "The OCI engine could not be locked; the installed one is kept."
+            else
+                msg_warn "The OCI engine could not be replaced; the installed one is kept."
+            fi
+            return 1
+        fi
+    else
+        if ! swap_oci_engine "$engine" "$staged" "$previous"; then
+            rm -rf "$staged"
+            msg_warn "The OCI engine could not be replaced; the installed one is kept."
+            return 1
+        fi
+    fi
+    rm -rf "$previous"
+}
+
+swap_oci_engine() {
+    local engine=$1 staged=$2 previous=$3
+    if [ -e "$engine" ] && ! mv "$engine" "$previous"; then
+        return 1
+    fi
+    if ! mv "$staged" "$engine"; then
+        [ ! -e "$previous" ] || mv "$previous" "$engine"
+        return 1
+    fi
+}
+
 install_beta() {
     local total_steps=5
     local current_step=1
@@ -850,11 +909,7 @@ install_beta() {
 
     # The OCI engine is replaced on every install; instance records and
     # addon state stored next to it in $BASE_DIR/oci are preserved.
-    if [ -d "./oci" ]; then
-        rm -rf "$BASE_DIR/oci/engine"
-        mkdir -p "$BASE_DIR/oci/engine"
-        cp -r "./oci/"* "$BASE_DIR/oci/engine/"
-        find "$BASE_DIR/oci/engine" -type f -name '*.sh' -exec chmod +x {} +
+    if [ -d "./oci" ] && replace_oci_engine; then
         # The catalog of this version is used until the next refresh: one
         # refreshed before the update would hide what this version changed.
         # The applications it brings are not new since the last visit: that

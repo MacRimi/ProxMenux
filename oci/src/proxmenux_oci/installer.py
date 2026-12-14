@@ -8,10 +8,12 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +21,7 @@ from . import host
 from . import network as access
 from . import password_hash
 from .i18n import source_text, translate
-from .ui import DialogUI, ReadableTags, TerminalUI, UserCancelled
+from .ui import AnswerError, DialogUI, ReadableTags, TerminalUI, UserCancelled
 from .custom_mounts import ask_custom_mounts
 from .host_paths import ask_host_path, offer_host_access
 from .extra_devices import device_permissions
@@ -27,6 +29,11 @@ from .extra_devices import device_permissions
 
 class InstallError(RuntimeError):
     pass
+
+
+class PlanError(InstallError):
+    """A plan this host cannot carry out that no answer of the wizard caused,
+    so asking the last question again does not help."""
 
 
 DEFAULT_MODE = "default"
@@ -220,6 +227,29 @@ def ups_device_request(item: dict[str, Any], advanced: bool) -> dict[str, Any]:
     return item
 
 
+def default_serial_paths(item: dict[str, Any], ui, attached=()) -> list[str]:
+    """The node of a serial or user-chosen device in a default installation:
+    the declared one when this host has it, otherwise the only USB serial
+    adapter connected that no guest and no other device of this plan uses,
+    once the user accepts it. Without one, a device the application can run
+    without is left out with a notice; a required one stops the plan."""
+    path = str(item.get("host_path_default") or "")
+    if path and os.path.exists(path):
+        return [path]
+    from .extra_devices import usb_passthrough
+    found = [row for row in host.usb_devices() if row["path"].startswith("/dev/tty") and row["path"] not in attached]
+    missing = f"{translate('The USB device is not connected')}: {path or item['id']}"
+    if len(found) == 1 and not usb_passthrough().guests_using(found[0]["path"]):
+        adapter = found[0]
+        if ui.confirm(f"{missing}\n\n{translate('Use this USB serial adapter instead?')}\n"
+                      f"{adapter['name']} · {adapter['path']}", False):
+            return [adapter["path"]]
+    if item.get("required_for_runtime"):
+        raise PlanError(missing)
+    ui.message(f"{missing}\n\n{translate('The application is installed without it; it can be added later with Modify.')}")
+    return []
+
+
 def _nut_config():
     from .extra_devices import usb_passthrough
     usb_passthrough()
@@ -287,6 +317,46 @@ def external_services_notice(template: dict[str, Any]) -> str | None:
     if documentation:
         lines.append(f"{translate('They are described in the image documentation:')} {documentation}")
     return "\n\n".join(lines)
+
+
+HOSTNAME_LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+
+
+def checked_vmid(text: Any) -> int | None:
+    """A VMID typed in the wizard: free on every node, VMs included, and not
+    held by a record of the OCI registry. None for the next free one."""
+    text = str(text or "").strip()
+    if not text:
+        return None
+    import oci_instances
+    import oci_stack_vmids
+    try:
+        vmid = oci_stack_vmids.vmid(text)
+    except ValueError as error:
+        raise AnswerError(str(error)) from None
+    if oci_instances.guest_exists(vmid):
+        raise AnswerError(f"{translate('This VMID is already in use in the cluster.')} {vmid}")
+    if vmid in oci_instances.held_vmids(oci_instances.ROOT):
+        raise AnswerError(f"VMID {vmid} {translate('belongs to another OCI installation')}")
+    return vmid
+
+
+def checked_hostname(value: Any) -> str:
+    """A hostname Proxmox accepts: RFC 1123 labels, optionally joined by dots."""
+    value = str(value or "").strip()
+    if len(value) > 253 or not re.fullmatch(rf"({HOSTNAME_LABEL}\.)*{HOSTNAME_LABEL}", value):
+        raise AnswerError(f"{translate('Invalid hostname (letters, digits and hyphens; each part up to 63 characters, not starting or ending with a hyphen):')} {value}")
+    return value
+
+
+def ask_whole_number(ui, prompt: str, default: Any, minimum: int, maximum: int | None = None) -> int:
+    """A whole number checked as soon as it is answered, so a value out of
+    range asks that same question again."""
+    value = int(ui.ask(prompt, str(default)))
+    if value < minimum or (maximum is not None and value > maximum):
+        limits = f"{minimum}-{maximum}" if maximum is not None else f"{translate('minimum')} {minimum}"
+        raise AnswerError(f"{prompt}: {limits}")
+    return value
 
 
 def _hostname_default(value: str) -> str:
@@ -402,10 +472,10 @@ def ask_shared_directories(ui, template: dict[str, Any], mounts: list[dict[str, 
         name = str(ui.ask(translate("Name of the directory to share (lowercase letters, digits, - or _)"))).strip()
         target = f"{root}/{name}"
         if not SHARED_DIRECTORY_NAME.fullmatch(name) or name in reserved:
-            raise ValueError(translate("The name must start with a lowercase letter and use only lowercase "
-                                       "letters, digits, - or _"))
+            raise AnswerError(translate("The name must start with a lowercase letter and use only lowercase "
+                                        "letters, digits, - or _"))
         if target in taken:
-            raise ValueError(f"{translate('This directory is already shared:')} {target}")
+            raise AnswerError(f"{translate('This directory is already shared:')} {target}")
         location = ui.choose(f"{translate('Where to store')} {target}", labels, "managed-volume")
         if location is None:
             raise UserCancelled(translate("Volume configuration cancelled"))
@@ -494,8 +564,8 @@ def ask_application_resources(ui, cores: int, memory_mb: int, swap_mb: int) -> d
     """CPU and memory of the application container of a multi-container
     application. An advanced installation asks them; a default one does not."""
     if not _answers_from_recipe(ui):
-        cores = int(ui.ask(translate("CPU cores"), str(cores)))
-        memory_mb = int(ui.ask(translate("Memory in MB"), str(memory_mb)))
+        cores = ask_whole_number(ui, translate("CPU cores"), cores, 1)
+        memory_mb = ask_whole_number(ui, translate("Memory in MB"), memory_mb, 256)
     if cores < 1 or memory_mb < 256:
         raise InstallError(translate("Invalid resources"))
     return {"cores": cores, "memory_mb": memory_mb, "swap_mb": swap_mb}
@@ -685,22 +755,22 @@ def build_deployment(
     # starts, unless a stack is planning this container and asked them itself.
     silent = not advanced and _answers_from_recipe(ui)
     if advanced:
-        vmid_text = ui.ask(translate("VMID (empty = next free)"), "", required=False)
-        hostname = ui.ask(translate("Hostname"), hostname_default)
-        cores = int(ui.ask(translate("CPU cores"), str(cores_default)))
+        vmid = checked_vmid(ui.ask(translate("VMID (empty = next free)"), "", required=False))
+        hostname = checked_hostname(ui.ask(translate("Hostname"), hostname_default))
+        cores = ask_whole_number(ui, translate("CPU cores"), cores_default, 1, host.cpu_count())
         cpu_units = (int(ui.ask(translate("Relative CPU priority (cpuunits)"),
                                 str(_cpu_units_default(int(cpu_shares)))))
                      if cpu_shares is not None else None)
-        memory = int(ui.ask(translate("Memory in MB"), str(memory_default)))
-        swap = int(ui.ask(translate("Swap in MB"), str(defaults["swap_mb"])))
+        memory = ask_whole_number(ui, translate("Memory in MB"), memory_default, 16)
+        swap = ask_whole_number(ui, translate("Swap in MB"), defaults["swap_mb"], 0)
         rootfs_storage = ask_storage(ui, translate("Storage for rootfs"), "rootdir", defaults["rootfs_storage"])
-        rootfs_size = int(ui.ask(translate("Rootfs size in GB"), str(defaults["rootfs_size_gb"])))
+        rootfs_size = ask_whole_number(ui, translate("Rootfs size in GB"), defaults["rootfs_size_gb"], 1)
         template_storage = ask_storage(ui, translate("Storage for the OCI image cache"), "vztmpl",
                                        defaults["template_storage"])
         # Each container volume asks for its own storage; this is the first one proposed.
         volume_storage = rootfs_storage
     else:
-        vmid_text = ""
+        vmid = None
         hostname = hostname_default
         if silent:
             rootfs_storage = ask_storage(ui, "", "rootdir", defaults["rootfs_storage"], DEFAULT_MODE)
@@ -1055,7 +1125,7 @@ def build_deployment(
         "host_monitor": host_monitor,
         "monitor_scope": monitor_scope,
         "host_firewall": host_firewall,
-        "vmid": int(vmid_text) if vmid_text else None,
+        "vmid": vmid,
         "ostype": defaults.get("ostype", "auto-from-image"),
         "hostname": hostname,
         "template_storage": template_storage,
@@ -1125,12 +1195,10 @@ def _build_rclone_deployment(
                       + "\n\n" + translate("Create this LXC in privileged mode?"), False):
         raise UserCancelled(translate("Privileged installation declined"))
 
-    vmid_text = ui.ask(translate("VMID (empty = next free)"), "", required=False)
-    hostname = ui.ask(translate("Hostname"), schema["hostname"]["default"])
-    cores = int(ui.ask(translate("CPU cores"), str(defaults["cores"])))
-    memory = int(ui.ask(translate("Memory in MB"), str(defaults["memory_mb"])))
-    if cores < 1 or memory < 256:
-        raise InstallError(translate("Invalid resources"))
+    vmid = checked_vmid(ui.ask(translate("VMID (empty = next free)"), "", required=False))
+    hostname = checked_hostname(ui.ask(translate("Hostname"), schema["hostname"]["default"]))
+    cores = ask_whole_number(ui, translate("CPU cores"), defaults["cores"], 1, host.cpu_count())
+    memory = ask_whole_number(ui, translate("Memory in MB"), defaults["memory_mb"], 256)
     rootfs_storage = ask_storage(ui, translate("Storage for rootfs"), "rootdir", schema["rootfs_storage"]["default"])
     config_storage = ask_storage(ui, translate("Storage for the persistent configuration"), "rootdir",
                                  schema["config_storage"]["default"])
@@ -1157,7 +1225,7 @@ def _build_rclone_deployment(
     vlan_tag = access.ask_vlan_tag(ui)
 
     return {
-        "vmid": int(vmid_text) if vmid_text else None,
+        "vmid": vmid,
         "hostname": hostname,
         "template_storage": template_storage,
         "rootfs": {"storage": rootfs_storage, "size_gb": rootfs_size},
@@ -1945,7 +2013,7 @@ def _run_remote_install(
             shutil.copy2(project_root / 'remote' / 'oci_installation_state.py', temporary / 'oci_installation_state.py')
             shutil.copy2(project_root / 'remote' / 'oci_instances.py', temporary / 'oci_instances.py')
             shutil.copy2(project_root / 'remote' / 'oci_image_mountpoints.py', temporary / 'oci_image_mountpoints.py')
-            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 shutil.copy2(project_root / 'remote' / helper, temporary / helper)
             if deployment_kind in stack_installers:
                 shutil.copy2(project_root / "remote" / "oci_stack_vmids.py", temporary / "oci_stack_vmids.py")
@@ -1984,7 +2052,7 @@ def _run_remote_install(
             archive.add(project_root / 'remote' / 'haos_healthcheck.py', arcname='haos_healthcheck.py')
             archive.add(project_root / 'remote' / 'oci_installation_state.py', arcname='oci_installation_state.py')
             archive.add(project_root / 'remote' / 'oci_instances.py', arcname='oci_instances.py')
-            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 archive.add(project_root / 'remote' / helper, arcname=helper)
             if deployment_kind in stack_installers:
                 archive.add(project_root / "remote" / "oci_stack_vmids.py", arcname="oci_stack_vmids.py")
@@ -2084,6 +2152,10 @@ def _run_remote_rclone_mount(
 
 
 def _stream_process(command: list[str], standard_input: bytes | None = None) -> dict[str, Any] | None:
+    """Relay the installer's output until it exits. Ctrl-C, a closed terminal
+    or a stop request reach the installer, which rolls back what it created:
+    this front end keeps reading until then, so the rollback is neither cut
+    short by a closed pipe nor left without its files."""
     environment = os.environ.copy()
     environment["OCI_SPINNER"] = "1" if sys.stdout.isatty() else "0"
     process = subprocess.Popen(
@@ -2094,22 +2166,63 @@ def _stream_process(command: list[str], standard_input: bytes | None = None) -> 
         text=False,
         env=environment,
     )
+    interrupted: list[int] = []
+    previous = {}
+
+    def interrupt(number, _frame):
+        interrupted.append(number)
+        # The terminal signals the whole foreground group; a stop request
+        # sent to this process alone is passed on.
+        if number == signal.SIGTERM and process.poll() is None:
+            try:
+                process.send_signal(signal.SIGTERM)
+            except OSError:
+                pass
+
+    if threading.current_thread() is threading.main_thread():
+        for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+            previous[number] = signal.signal(number, interrupt)
+    try:
+        result = _relay_process(process, standard_input)
+        return_code = process.wait()
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+    if return_code != 0:
+        if signal.SIGINT in interrupted:
+            raise KeyboardInterrupt()
+        raise InstallError(f"{translate('The installation ended with exit code')} {return_code}")
+    return result
+
+
+def _relay_process(process: subprocess.Popen, standard_input: bytes | None) -> dict[str, Any] | None:
     if standard_input is not None:
         assert process.stdin is not None
-        process.stdin.write(standard_input)
-        process.stdin.close()
+        try:
+            process.stdin.write(standard_input)
+            process.stdin.close()
+        except BrokenPipeError:
+            pass
     result: dict[str, Any] | None = None
     assert process.stdout is not None
     pending = b""
     binary_output = getattr(sys.stdout, "buffer", None)
+    relaying = [True]
 
     def emit(data: bytes) -> None:
-        if binary_output is not None:
-            binary_output.write(data)
-            binary_output.flush()
-        else:
-            sys.stdout.write(data.decode("utf-8", errors="replace"))
-            sys.stdout.flush()
+        if not relaying[0]:
+            return
+        try:
+            if binary_output is not None:
+                binary_output.write(data)
+                binary_output.flush()
+            else:
+                sys.stdout.write(data.decode("utf-8", errors="replace"))
+                sys.stdout.flush()
+        except (OSError, ValueError):
+            # The terminal is gone: the installer is still followed to its end.
+            relaying[0] = False
+            _silence_output()
 
     while True:
         chunk = os.read(process.stdout.fileno(), 1024)
@@ -2142,10 +2255,17 @@ def _stream_process(command: list[str], standard_input: bytes | None = None) -> 
         else:
             emit(pending)
     process.stdout.close()
-    return_code = process.wait()
-    if return_code != 0:
-        raise InstallError(f"{translate('The installation ended with exit code')} {return_code}")
     return result
+
+
+def _silence_output() -> None:
+    try:
+        null = os.open(os.devnull, os.O_WRONLY)
+        for fd in (1, 2):
+            os.dup2(null, fd)
+        os.close(null)
+    except OSError:
+        pass
 
 def detected_detector_devices(installer_profile, root=Path("/")):
     """Object detection devices the template accepts and this host has.
@@ -2392,6 +2512,8 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
             if item.get("purpose") == "ups":
                 item = ups_device_request(item, advanced)
                 host_paths = ups_paths(item, advanced, ui, attached)
+            elif not advanced and item.get("purpose") in ("serial", "user-selected-device"):
+                host_paths = default_serial_paths(item, ui, attached)
             elif not advanced:
                 host_paths = [item["host_path_default"]]
             elif item.get("purpose") in ("serial", "user-selected-device"):

@@ -9,6 +9,7 @@ from contextlib import nullcontext, redirect_stdout
 import io
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -322,7 +323,7 @@ class InstallerDownloadTests(unittest.TestCase):
 set -Eeuo pipefail
 SCRIPT_DIR={ROOT / "remote"}
 ARCH=amd64 APP_ID=image-demo IMAGE_REF=example/demo:latest SKOPEO_IMAGE_REF=example/demo:latest
-DIGEST=sha256:{"a" * 64} TOTAL_LAYER_BYTES=0 TOTAL_LAYER_COUNT=1 OCI_LOG=
+DIGEST=sha256:{"a" * 64} TOTAL_LAYER_BYTES=0 TOTAL_LAYER_COUNT=1 OCI_LOG= VMID=120
 ARCHIVE_PATH={archive}
 INSPECT=$(cat {self.directory / "inspect.json"})
 translate() {{ printf '%s' "$1"; }}
@@ -332,6 +333,7 @@ stat() {{ wc -c <"${{@: -1}}" | tr -d ' '; }}
 sleep() {{ :; }}
 skopeo() {{
   printf '%s\\n' "$*" >>{calls}
+  printf 'TMPDIR=%s\\n' "$TMPDIR" >>{calls}
   local target=${{@: -1}}; target=${{target#oci-archive:}}; target=${{target%:*}}
   cp {self.fixture} "$target"
 }}
@@ -349,6 +351,9 @@ download_and_verify_archive 1
         self.assertIn("docker://example/demo@sha256:" + "a" * 64 + " ", calls)
         self.assertNotIn("docker://example/demo:latest", calls)
         self.assertEqual(image_from_archive(archive)["layers"], self.image["layers"])
+        work = re.search(r"^TMPDIR=(.*)$", calls, re.M).group(1)
+        self.assertRegex(Path(work).name, r"^proxmenux-oci-download-120\.")
+        self.assertFalse(Path(work).exists())
 
     def test_a_download_of_another_image_is_not_kept(self):
         result, archive, _ = self.run_download(self.other["layers"])

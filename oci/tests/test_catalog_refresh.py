@@ -44,11 +44,14 @@ class CatalogRefreshTests(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(data)
         self.revision = "a" * 40
+        self.lang_revision = None
         self.requests = []
         self.langs = {}
 
     def fetch(self, url, etag=None):
         self.requests.append((url, etag))
+        if "/commits?" in url and "path=lang&" in url:
+            return json.dumps([{"sha": self.lang_revision or self.revision}]).encode(), '"lang-etag"'
         if "/commits?" in url:
             return json.dumps([{"sha": self.revision}]).encode(), '"catalog-etag"'
         if "/git/trees/" in url:
@@ -293,7 +296,8 @@ class CatalogRefreshTests(unittest.TestCase):
                          {self.tagline(): "Frase traducida"})
         self.requests.clear()
         self.assertFalse(self.sync())
-        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(len(self.requests), 2)
+        self.assertTrue(all("/commits?" in url for url, _ in self.requests))
 
     def test_the_menu_translates_new_catalog_texts_from_the_snapshot(self):
         from proxmenux_oci import i18n
@@ -340,14 +344,13 @@ class CatalogRefreshTests(unittest.TestCase):
     def test_unchanged_revision_does_not_fetch_tree_or_recipes(self):
         self.sync(); self.requests.clear()
         self.assertFalse(self.sync())
-        self.assertEqual(len(self.requests), 1)
-        self.assertEqual(self.requests[0][1], '"catalog-etag"')
+        self.assertEqual([etag for _, etag in self.requests], ['"catalog-etag"', '"lang-etag"'])
 
     def test_not_modified_uses_cached_snapshot(self):
         self.sync()
         fetch = Mock(return_value=(None, '"catalog-etag"'))
         self.assertFalse(refresh.synchronize(self.root, "main", fetch))
-        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(fetch.call_count, 2)
 
     def test_formatting_and_unrelated_categories_do_not_count_as_recipe_updates(self):
         before = refresh.visible_recipes(Catalog(self.root))

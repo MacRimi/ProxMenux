@@ -97,8 +97,14 @@ def ask_host_path(ui, text: str, default: str, writable: bool = True, alternativ
         if repeated >= 3:
             # An interface that keeps giving the same answer is not asked forever.
             raise ValueError(translate("Choose another host directory"))
-        if accept_host_path(ui, str(source).strip(), writable):
-            return source
+        from .custom_mounts import valid_path
+        try:
+            valid_path(str(source).strip())
+        except ValueError as error:
+            ui.message(str(error))
+        else:
+            if accept_host_path(ui, str(source).strip(), writable):
+                return source
         rejected = source
         default = alternative if alternative and alternative != source else source
 

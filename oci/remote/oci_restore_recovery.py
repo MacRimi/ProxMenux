@@ -588,9 +588,17 @@ def add_firewall_rule(rule):
     path = f'/nodes/{node()}/firewall/rules'
     try:
         rules = json.loads(checked('pvesh', 'get', path, '--output-format', 'json'))
-        if any(str(item.get('type', '')).lower() == 'in' and str(item.get('action', '')).upper() == 'ACCEPT'
-               and str(item.get('proto', '')).lower() == 'tcp' and item.get('source') == rule['source']
-               and str(item.get('dport')) == str(rule['port']) for item in rules):
+        same = [item for item in rules
+                if str(item.get('type', '')).lower() == 'in' and str(item.get('action', '')).upper() == 'ACCEPT'
+                and str(item.get('proto', '')).lower() == 'tcp' and item.get('source') == rule['source']
+                and str(item.get('dport')) == str(rule['port'])]
+        # The installation's own rule is kept as the user left it; removal
+        # expects one rule with its comment.
+        if any(item.get('comment') == rule['comment'] for item in same):
+            return True
+        # A disabled or narrower foreign rule does not let the subnet in.
+        if any(str(item.get('enable', 0)) == '1' and not any(item.get(key) for key in ('iface', 'dest', 'sport'))
+               for item in same):
             return True
         checked('pvesh', 'create', path, '--type', 'in', '--action', 'ACCEPT', '--proto', 'tcp',
                 '--dport', str(rule['port']), '--source', rule['source'], '--enable', '1',
