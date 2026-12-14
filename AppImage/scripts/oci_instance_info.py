@@ -6,7 +6,8 @@ multi-container application, whether it uses host directories (which its
 backup does not revert), whether an operation is pending, whether it is
 restarted when it stops on its own and whether it was restored from a backup
 and is not registered on this host yet. Nothing here
-changes the record or runs inside the container.
+changes the record or runs inside the container; restore_mark only puts the
+ProxMenux mark back in the Notes of a container confirmed as the application.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ import time
 import oci_console_logs
 
 ROOT = "/usr/local/share/proxmenux/oci/instances"
+ENGINE_REMOTE = "/usr/local/share/proxmenux/oci/engine/remote"
 
 
 def _record(vmid: int) -> dict | None:
@@ -34,16 +36,139 @@ def _record(vmid: int) -> dict | None:
     return record if isinstance(record, dict) else None
 
 
+def _conf_dir() -> Path:
+    return Path(f"/etc/pve/nodes/{socket.gethostname().split('.', 1)[0]}/lxc")
+
+
+def _config(vmid: int, conf_dir: Path | None = None) -> str | None:
+    try:
+        with open(Path(conf_dir or _conf_dir()) / f"{int(vmid)}.conf", encoding="utf-8", errors="ignore") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
 def _installation(vmid: int) -> str | None:
     """The installation the container says it belongs to: the mark OCI manager
     Apps leaves in its notes, which a backup keeps."""
-    path = f"/etc/pve/nodes/{socket.gethostname().split('.', 1)[0]}/lxc/{int(vmid)}.conf"
+    text = _config(vmid)
+    return installation_marker(text) if text is not None else None
+
+
+def valid_record(vmid: int, root=None) -> dict | None:
+    """The record of the container at this VMID, when it is one the engine
+    reads as such."""
+    path = Path(root or ROOT) / str(int(vmid)) / "oci-compose.json"
     try:
-        with open(path, encoding="utf-8", errors="ignore") as handle:
-            text = handle.read()
+        if path.is_symlink() or path.parent.is_symlink():
+            return None
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(record, dict) or record.get("schema_version") != 1
+            or record.get("vmid") != int(vmid)
+            or not re.fullmatch(r"[0-9a-f-]{36}", str(record.get("installation_id") or ""))):
+        return None
+    return record
+
+
+def copy_of(vmid: int, installation: str | None, root=None, conf_dir=None) -> int | None:
+    """The container of this node a guest is a copy of: a clone, or a backup
+    restored beside the original, carries the mark of an installation whose
+    record names another container that still carries it. The engine's
+    recovery of restored applications follows the same rule."""
+    if not installation:
+        return None
+    try:
+        names = sorted(entry.name for entry in os.scandir(root or ROOT))
     except OSError:
         return None
-    return installation_marker(text)
+    for name in names:
+        if not name.isdecimal() or int(name) == int(vmid):
+            continue
+        record = valid_record(int(name), root)
+        if not record or record.get("installation_id") != installation:
+            continue
+        text = _config(int(name), conf_dir)
+        if text is not None and installation_marker(text) == installation:
+            return int(name)
+    return None
+
+
+def _engine():
+    if ENGINE_REMOTE not in sys.path:
+        sys.path.insert(0, ENGINE_REMOTE)
+    import oci_instances
+    return oci_instances
+
+
+def _mark_verdict(record: dict, config: str) -> str | None:
+    """What the engine makes of a container whose Notes lost the mark:
+    'confirmed' when its disks, mount points, network and image are those
+    its record saw, 'other' when they differ, None when it cannot tell."""
+    try:
+        engine = _engine()
+        if engine.lost_mark(record, config.encode()):
+            return "confirmed"
+        if engine.other_guest(record, config.encode()):
+            return "other"
+    except Exception:
+        pass
+    return None
+
+
+def restore_mark(vmid: int) -> bool:
+    """Put the ProxMenux mark back at the end of the Notes of a container
+    that lost it, as OCI manager Apps does: only when the live configuration
+    still confirms it as the application's, keeping the Notes it has now.
+    Returns False, and writes nothing, for any other container."""
+    vmid = int(vmid)
+    if valid_record(vmid) is None:
+        return False
+    engine = _engine()
+    root = Path(ROOT)
+    with engine.locked(root, timeout=engine.OPERATION_WAIT):
+        record = valid_record(vmid, root)
+        if not record or record.get("status") != "installed" or engine.operation_pending(record):
+            return False
+        config = engine.command("pct", "config", str(vmid))
+        if engine.identity(config) is not None or not engine.lost_mark(record, config):
+            return False
+        engine.restore_mark(vmid, record["installation_id"], config)
+        return True
+
+
+_MARK = re.compile(r"proxmenux-instance=([0-9a-f-]{36})(?![0-9a-f-])")
+_MARK_COMMENT = re.compile(r"[ \t]*<!--\s*proxmenux-instance=[0-9a-f-]{36}\s*-->[ \t]*\n?")
+
+
+def notes_of_copy(vmid: int, previous: str) -> bool:
+    """Whether the Notes of a container carry the mark of another container
+    of this node it is a copy of, and not the one of its own record. A
+    guest of another node is never one: its own node may hold its record."""
+    found = _MARK.search(previous or "")
+    if not found or _installation(vmid) != found.group(1):
+        return False
+    record = valid_record(vmid)
+    return ((record is None or record.get("installation_id") != found.group(1))
+            and copy_of(vmid, found.group(1)) is not None)
+
+
+def keep_mark(previous: str, description: str, copy: bool = False) -> str:
+    """Notes saved from the Monitor keep the ProxMenux mark the previous
+    Notes carried: without it OCI manager Apps no longer recognises its
+    container. A different mark typed in its place is not taken. The Notes
+    of a copy, which carry the mark of the container it was copied from,
+    are the user's and are saved as written."""
+    found = _MARK.search(previous or "")
+    if not found or copy:
+        return description
+    first = _MARK.search(description or "")
+    if first and first.group(1) == found.group(1):
+        return description
+    text = _MARK.sub("", _MARK_COMMENT.sub("", description or "")).rstrip()
+    mark = f"<!-- proxmenux-instance={found.group(1)} -->"
+    return f"{text}\n{mark}" if text else mark
 
 
 def installation_marker(config: str) -> str | None:
@@ -164,11 +289,29 @@ def info(vmid: int) -> dict:
     record = _record(vmid)
     installation = _installation(vmid)
     if installation and (record is None or record.get("installation_id") != installation):
-        # Restored from a backup: the record stayed on the host it came from.
-        result["restored"] = not _unrecoverable(vmid, installation)
+        original = copy_of(vmid, installation)
+        if original is not None:
+            # A clone, or a backup restored beside the original: the
+            # application is the original's, never recovered here.
+            result["copy_of"] = original
+        else:
+            # Restored from a backup: the record stayed on the host it came from.
+            result["restored"] = not _unrecoverable(vmid, installation)
         return result
     if record is None or not installation:
         result["console_log"] = False
+        own = valid_record(vmid) if record is not None else None
+        if own and (own.get("status") != "installed" or own.get("pending_transaction")
+                    or own.get("pending_stack_transaction")):
+            own = None
+        config = _config(vmid) if own else None
+        if own and config is not None:
+            # Its Notes lost the mark: it is still the application's when
+            # its configuration is the one the record saw.
+            verdict = _mark_verdict(own, config)
+            result.update(mark_missing=True, installation_id=own["installation_id"],
+                          mark_confirmed=verdict == "confirmed",
+                          mark_other_guest=verdict == "other")
         return result
     primary_id = int((record.get("stack_member") or {}).get("primary_vmid") or vmid)
     primary = record if primary_id == vmid else (_record(primary_id) or {})

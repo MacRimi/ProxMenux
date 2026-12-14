@@ -612,6 +612,7 @@ def _manage_incomplete(project, ui, row, action=None, runner=None):
         if action == 'remove':
             return _remove(project, ui, row['vmid'])
         return False
+    _unmatched(ui)
     ui.message(translate('The instance identity or status must be reviewed before updating.'), translate('OCI management'))
     return False
 
@@ -626,6 +627,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
     # carries the record that describes it; the one of this host is not used.
     checked = carry_records(project, vmids=[row['vmid']], verify=True, **shown).get(row['vmid'])
     if checked == 'stale':
+        _unmatched(ui)
         ui.message(translate('This container was restored or came back from another host after its record on this host was written. Open this menu again to recover it; the container was not modified.'),
                    translate('OCI management'))
         return False
@@ -646,6 +648,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
             # records of the stack still name it.
             if not row.get('stack'):
                 return _offer_forget(project, ui, row['vmid'])
+        _unmatched(ui)
         ui.message(translate('The selected CT does not match its OCI record. Its configuration will not be modified or deleted.'), translate('OCI management'))
         return False
     import oci_work_backup
@@ -667,6 +670,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         if row['status'] in ('failed', 'installing') and row['reason'] == 'matched':
             return _manage_incomplete(project, ui, row, action, runner)
         if row['status'] != 'installed' or row['reason'] != 'matched':
+            _unmatched(ui)
             ui.message(translate('The instance identity or status must be reviewed before updating.'), translate('OCI management'))
             return False
         sys.path.insert(0, str(project / 'remote'))
@@ -890,6 +894,12 @@ def _ask_unconfirmed(ui, members, answers, alone=False):
     return True
 
 
+def _unmatched(ui):
+    """A scheduled run reports that the container no longer matches its record."""
+    if getattr(ui, 'unattended', False):
+        ui.unmatched = True
+
+
 def _remove(project, ui, vmid):
     answers, targeted = {}, []
     while True:
@@ -937,6 +947,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
         # and the summary of the removal says so.
         if action in (None, 'remove') and runner is None and not getattr(ui, 'unattended', False):
             return _remove(project, ui, row['vmid'])
+        _unmatched(ui)
         ui.message(translate('The main container of the application this container belonged to no longer exists. '
                              'This container can only be removed.'), translate('OCI stack management'))
         return False
@@ -1058,6 +1069,7 @@ class UnattendedUI:
 
     def __init__(self):
         self.declined = None
+        self.unmatched = False
 
     def message(self, text, title=None):
         print(f"{title}: {text}" if title else text, flush=True)
@@ -1084,6 +1096,14 @@ class UnattendedUI:
 EXIT_DONE, EXIT_FAILED, EXIT_NOT_OCI, EXIT_BUSY, EXIT_NEEDS_REVIEW, EXIT_TOO_RECENT = 0, 1, 2, 3, 4, 5
 EXIT_CANCELLED = 6  # Explicit interactive cancellation; never a successful update.
 EXIT_PENDING = 7  # An interrupted operation waits for its recovery; nothing was changed.
+# Only for scheduled runs:
+EXIT_REGISTRY_UNREACHABLE = 8  # The age of the new image could not be checked; nothing was changed.
+EXIT_FAILED_PENDING = 9  # The update failed and left an operation that needs recovery.
+EXIT_NOT_MATCHED = 10  # The container does not match its record; nothing was changed.
+EXIT_UP_TO_DATE = 11  # No newer image; nothing was changed.
+EXIT_RESTORED = 12  # The update failed and the previous installation was restored.
+EXIT_TAG_CHANGING = 13  # The tag moved again before any new image reached the minimum age.
+RELEASE_DELAY_FILE = 'release-delay.json'
 
 
 def _interrupted_operation(project, vmid):
@@ -1097,24 +1117,81 @@ def _interrupted_operation(project, vmid):
                for item in (record, primary))
 
 
-def _image_too_recent(project, vmid, min_age_days):
-    """Whether a new image of the instance, or of any member of its stack, is
-    younger than the given number of days. An unchanged digest is never too
-    recent: there is nothing to install."""
+def _first_seen(instances, vmid, record):
+    """When each new image of an instance was first seen by a scheduled run,
+    since its installed image was installed."""
+    path = instances.location(instances.ROOT, vmid).parent / RELEASE_DELAY_FILE
+    installed = ((record.get('observed') or {}).get('image') or {}).get('manifest_digest')
+    try:
+        saved = json.loads(path.read_text())
+    except (OSError, ValueError):
+        saved = None
+    if (not isinstance(saved, dict) or not isinstance(saved.get('seen'), dict)
+            or saved.get('installation_id') != record.get('installation_id') or saved.get('installed') != installed):
+        saved = {'installation_id': record.get('installation_id'), 'installed': installed, 'seen': {}}
+    return path, saved
+
+
+def _seen_at(entry, now):
+    import datetime
+    try:
+        value = datetime.datetime.fromisoformat(str(entry.get('first_seen')))
+    except ValueError:
+        return now
+    return value if value.tzinfo else value.replace(tzinfo=datetime.timezone.utc)
+
+
+def _save_first_seen(path, saved, now, limit, current=None):
+    """Keep at most 20 images: the newest ones that reached the age, the one
+    seen now, and the oldest still waiting, which reach the age first even
+    when the tag moves more often than the age allows."""
+    entries = sorted(saved['seen'].items(), key=lambda item: _seen_at(item[1], now))
+    matured = [item for item in entries if _seen_at(item[1], now) <= limit][-5:]
+    waiting = [item for item in entries if _seen_at(item[1], now) > limit and item[0] != current]
+    kept = dict(matured + waiting[:19 - len(matured)])
+    if current in saved['seen']:
+        kept[current] = saved['seen'][current]
+    saved = dict(saved, seen=kept)
+    try:
+        fd, name = tempfile.mkstemp(dir=path.parent, prefix='.release-delay-')
+        with os.fdopen(fd, 'w') as stream:
+            json.dump(saved, stream, indent=2)
+        os.replace(name, path)
+    except OSError:
+        pass
+
+
+def _image_too_recent(project, vmid, min_age_days, pins=None):
+    """Whether the update must wait for the minimum age of scheduled updates,
+    for the instance or any member of its stack: False when it can go on,
+    'tag-changing' when the tag moved to another image before any reached the
+    age, and True when the new image is younger. The age counts from when a
+    scheduled run first saw the image, not from its build date, which a tag
+    rebuilt or a fixed date would make meaningless. `pins` receives, for each
+    member, the registry digest and release the update installs: the newest
+    image that reached the age, even when the tag moved again since."""
     import datetime
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
-    from oci_installation_state import (installed_recipe, parse_config, postgres_major, resolve_candidate,
-                                        same_image, same_major_reference, update_reference, update_references)
+    from oci_installation_state import (image_repository, installed_recipe, parse_config, postgres_major,
+                                        resolve_candidate, same_image, same_major_reference, update_reference,
+                                        update_references)
+    pins = {} if pins is None else pins
     record = instances.read(instances.ROOT, vmid)
     primary = instances.stack_primary(instances.ROOT, record) or record
     members = [m['vmid'] for m in primary.get('stack', {}).get('members', [])] or [vmid]
-    limit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=min_age_days)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    limit = now - datetime.timedelta(days=min_age_days)
     records = {member: instances.read(instances.ROOT, member) for member in members}
     # An image that follows its versions is updated to its next release.
     published = {}
     recipe = installed_recipe(record, primary)
     releases = update_references({member: item['template'] for member, item in records.items()}, published, recipe)
+    verdict = False
+
+    def first_seen(entry):
+        return _seen_at(entry, now)
+
     for member in members:
         member_record = records[member]
         reference = (releases.get(member)
@@ -1130,6 +1207,7 @@ def _image_too_recent(project, vmid, min_age_days):
                 break
             reference = following
             candidate = resolve_candidate(reference, arch)
+        release = reference if member in releases else None
         # What the update installs: the major version of the data, when the
         # tag followed moved to the next one.
         kept = same_major_reference(reference, installed_image, candidate)
@@ -1140,15 +1218,74 @@ def _image_too_recent(project, vmid, min_age_days):
                 same = None
             if same and postgres_major(same) == postgres_major(installed_image):
                 candidate = same
-        installed = installed_image.get('manifest_digest')
-        if candidate.get('manifest_digest') == installed or not candidate.get('created'):
+        path, saved = _first_seen(instances, member, member_record)
+        registry_digest = candidate.get('registry_digest') or candidate['manifest_digest']
+        # Archives of images published in the Docker format have another
+        # manifest digest than the registry: the image is compared, not the digest.
+        if installed_image and same_image(candidate, installed_image):
+            pins[member] = (registry_digest, release)
+            _save_first_seen(path, saved, now, limit)
             continue
-        created = datetime.datetime.fromisoformat(str(candidate['created']).replace('Z', '+00:00'))
-        if created.tzinfo is None:
-            created = created.replace(tzinfo=datetime.timezone.utc)
-        if created > limit:
-            return True
-    return False
+        seen = saved['seen']
+        current = candidate['manifest_digest']
+        entry = seen.setdefault(current, {'first_seen': now.isoformat()})
+        entry.update(registry_digest=registry_digest, release=release)
+        pin = (registry_digest, release) if first_seen(entry) <= limit else None
+        # Otherwise the newest image that reached the age, while the registry
+        # still serves it: publishers delete the images their tag left.
+        matured = sorted(((key, item) for key, item in seen.items()
+                          if key != current and first_seen(item) <= limit and item.get('registry_digest')),
+                         key=lambda pair: first_seen(pair[1]), reverse=True)
+        for key, item in matured if pin is None else ():
+            lookup = f"{image_repository(item.get('release') or reference)}@{item['registry_digest']}"
+            try:
+                resolve_candidate(lookup, arch)
+            except (RuntimeError, ValueError):
+                del seen[key]
+                continue
+            pin = (item['registry_digest'], item.get('release'))
+            break
+        _save_first_seen(path, saved, now, limit, current)
+        if pin:
+            pins[member] = pin
+        elif len(seen) > 1:
+            verdict = verdict or 'tag-changing'
+        else:
+            verdict = True
+    return verdict
+
+
+def _pinned_arguments(row, pins):
+    """The arguments that make the update install the images checked."""
+    arguments = []
+    for member, (digest, release) in sorted(pins.items()):
+        if row['stack']:
+            arguments += ['--pinned', str(member), digest]
+            if release:
+                arguments += ['--pinned-release', str(member), release]
+        elif member == row['vmid']:
+            arguments += ['--pinned-digest', digest]
+            if release:
+                arguments += ['--pinned-release', release]
+    return arguments
+
+
+def _unattended_result(project, vmid, ui, completed, outcome):
+    """The exit code of a scheduled run, from how the operation ended."""
+    if ui.declined:
+        return EXIT_NEEDS_REVIEW
+    if ui.unmatched:
+        return EXIT_NOT_MATCHED
+    if outcome == 'busy':
+        return EXIT_BUSY
+    if completed:
+        return EXIT_UP_TO_DATE if outcome == 'up-to-date' else EXIT_DONE
+    try:
+        if _interrupted_operation(project, vmid):
+            return EXIT_FAILED_PENDING
+    except (OSError, ValueError, KeyError):
+        pass
+    return EXIT_RESTORED if outcome == 'restored' else EXIT_FAILED
 
 
 def direct_management(project, vmid, action, lifecycle_args=(), unattended=False, min_image_age_days=0):
@@ -1176,15 +1313,43 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
             ui.message(translate('An interrupted operation of this application needs recovery. Open it in OCI management and recover it; a scheduled update does not recover it, and nothing was changed.'),
                        translate('OCI management'))
             return EXIT_PENDING
-        if min_image_age_days > 0 and action == 'update' and _image_too_recent(project, vmid, min_image_age_days):
-            ui.message(translate('The new image is more recent than the minimum age set for scheduled updates; it is not installed yet.'), translate('Update OCI'))
-            return EXIT_TOO_RECENT
-        completed = manage_instance(project, ui, row, action, lifecycle_args)
+        if min_image_age_days > 0 and action == 'update':
+            pins = {}
+            try:
+                verdict = _image_too_recent(project, vmid, min_image_age_days, pins)
+            except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+                ui.message(f"{translate('The new image could not be checked in the registry; it is not installed yet.')} {error}",
+                           translate('Update OCI'))
+                return EXIT_REGISTRY_UNREACHABLE
+            except (ValueError, KeyError) as error:
+                # Not a registry that failed for a moment: an image or a
+                # record the update cannot use.
+                ui.message(f"{translate('The new image could not be installed:')} {error}",
+                           translate('Update OCI'))
+                return EXIT_FAILED
+            if verdict == 'tag-changing':
+                ui.message(translate('The tag of the image moved to another image before any new image reached the minimum age set for scheduled updates; it is not installed yet.'),
+                           translate('Update OCI'))
+                return EXIT_TAG_CHANGING
+            if verdict:
+                ui.message(translate('The new image is more recent than the minimum age set for scheduled updates; it is not installed yet.'), translate('Update OCI'))
+                return EXIT_TOO_RECENT
+            lifecycle_args = [*lifecycle_args, *_pinned_arguments(row, pins)]
+        if not unattended:
+            completed = manage_instance(project, ui, row, action, lifecycle_args)
+        else:
+            with tempfile.TemporaryDirectory() as folder:
+                result = Path(folder) / 'result'
+                os.environ['OCI_RESULT_FILE'] = str(result)
+                try:
+                    completed = manage_instance(project, ui, row, action, lifecycle_args)
+                finally:
+                    os.environ.pop('OCI_RESULT_FILE', None)
+                outcome = result.read_text().strip() if result.is_file() else None
+            return _unattended_result(project, vmid, ui, completed, outcome)
     except BlockingIOError:
         ui.message(translate('Another OCI operation is using the instance registry. Wait for it to finish and open this menu again; no container is modified.'), translate('OCI management'))
         return EXIT_BUSY
-    if unattended and ui.declined:
-        return EXIT_NEEDS_REVIEW
-    if completed is CANCELLED and not unattended:
+    if completed is CANCELLED:
         return EXIT_CANCELLED
     return EXIT_DONE if completed else EXIT_FAILED

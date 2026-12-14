@@ -66,6 +66,10 @@ _GITHUB_TIMEOUT_SEC = 15
 # ignore this TTL, so the user never has to wait for the timer to
 # see a fresh result they explicitly asked for.
 _UPSTREAM_CACHE_TTL_SEC = 24 * 3600
+# The daily sweep checks again every result older than this, a little less
+# than its own interval, so an app checked shortly before the last sweep is
+# not left for the next one. A restart of the Monitor reuses fresher results.
+SWEEP_MAX_AGE_SEC = 20 * 3600
 
 _VALID_METHODS = ("dpkg", "apk", "file", "binary",
                   "python_dist", "docker_label", "docker_exec",
@@ -4305,6 +4309,13 @@ def _app_update_notification_payload(vmid, app: dict) -> Optional[dict]:
         # one notification, and tells the reader what actually changed.
         latest = _oci_image_label(latest, state.get("latest_image_created"), state.get("latest_digest"))
         installed = _oci_image_label(installed, state.get("image_created"), state.get("installed_digest"))
+        changed = [member for member in state.get("changed_members") or [] if isinstance(member, dict)]
+        if changed:
+            # A stack names the members whose image changed.
+            latest = "; ".join(([latest] if state.get("image_update_available") else []) + [
+                f"{member.get('name')}: "
+                f"{_oci_image_label(member.get('version'), member.get('created'), member.get('digest'))}"
+                for member in changed])
     if not state.get("update_available") or not latest:
         return None
     return {
@@ -4608,19 +4619,20 @@ _oci_check_locks_guard = threading.Lock()
 
 
 def check_app(
-    vmid, app_id: str, force: bool = False, notify: bool = True,
+    vmid, app_id: str, force: bool = False, notify: bool = True, max_age: Optional[int] = None,
 ) -> Optional[dict]:
     # Keep legacy detectors' locking unchanged. OCI network requests use a
     # per-app lock and hold the shared cache lock only while reading/saving.
+    # `max_age` is how old a result may be to be kept, when not forced.
     with _cache_lock:
         sidecar = _read_sidecar(vmid)
         app = _find_app(sidecar, app_id) if sidecar else None
         if not app or app.get("installed_via") != "oci_image":
-            return _check_non_oci_app(vmid, app_id, force=force, notify=notify)
-    return _check_oci_app(vmid, app_id, force=force, notify=notify)
+            return _check_non_oci_app(vmid, app_id, force=force, notify=notify, max_age=max_age)
+    return _check_oci_app(vmid, app_id, force=force, notify=notify, max_age=max_age)
 
 
-def _check_oci_app(vmid, app_id, force=False, notify=True):
+def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
     key = (int(vmid), app_id)
     with _oci_check_locks_guard:
         lock = _oci_check_locks.setdefault(key, threading.Lock())
@@ -4635,7 +4647,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
                 try:
                     checked = datetime.datetime.strptime(state["checked_at"].rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
                     age = (datetime.datetime.utcnow() - checked).total_seconds()
-                    if 0 <= age < _UPSTREAM_CACHE_TTL_SEC:
+                    if 0 <= age < (_UPSTREAM_CACHE_TTL_SEC if max_age is None else max_age):
                         return sidecar
                 except (ValueError, TypeError):
                     pass
@@ -4648,6 +4660,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
         # native resolver, credentials and digest comparisons are retained.
         result = _oci_image_versions(
             vmid, known=state, with_latest=not _oci_secondary_member(before_record))
+        result = _oci_with_members(vmid, before_record, result, state)
         if result.get("busy"):
             _recheck_after_oci_operation(vmid, app_id)
             return _read_sidecar(vmid)
@@ -4677,7 +4690,12 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
                 "latest_image_created": result.get("latest_image_created"),
                 "image_reference": result.get("image_reference"),
                 "image_repository": result.get("image_repository"),
+                "catalog_reference": result.get("catalog_reference"),
             }
+            if "members" in result:
+                app["state"].update(members=result["members"], changed_members=result["changed_members"],
+                                    image_update_available=result["image_update_available"],
+                                    failed_member=result.get("failed_member"))
             sidecar["updated_at"] = _now_iso()
             _write_sidecar(vmid, sidecar)
         if app["state"]["registry_retry"]:
@@ -4688,7 +4706,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
 
 
 def _check_non_oci_app(
-    vmid, app_id: str, force: bool = False, notify: bool = True,
+    vmid, app_id: str, force: bool = False, notify: bool = True, max_age: Optional[int] = None,
 ) -> Optional[dict]:
     with _cache_lock:
         sidecar = _read_sidecar(vmid)
@@ -4713,7 +4731,7 @@ def _check_non_oci_app(
             try:
                 t = datetime.datetime.strptime(checked_at.rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
                 age = (datetime.datetime.utcnow() - t).total_seconds()
-                if age < _UPSTREAM_CACHE_TTL_SEC:
+                if age < (_UPSTREAM_CACHE_TTL_SEC if max_age is None else max_age):
                     return sidecar
             except (ValueError, TypeError):
                 pass
@@ -4796,11 +4814,9 @@ def emit_all_pending_updates() -> int:
                 print(f"[ProxMenux] emit_all_pending_updates: CT {vmid} sidecar empty", flush=True)
                 continue
             apps = sidecar.get("apps") or []
-            pending = [
-                app for app in apps
-                if (app.get("state") or {}).get("update_available")
-                and (app.get("state") or {}).get("latest_version")
-            ]
+            # The payload decides what can be announced: an OCI image is
+            # named by its build and digest when it states no version.
+            pending = [app for app in apps if (app.get("state") or {}).get("update_available")]
             print(f"[ProxMenux] emit_all_pending_updates: CT {vmid} apps={len(apps)} pending={len(pending)}", flush=True)
             for app in pending:
                 payload = _app_update_notification_payload(vmid, app)
@@ -4963,20 +4979,21 @@ def store_installed_observations(vmid, observations) -> dict:
 
 
 def check_all(
-    vmid, force: bool = False, notify: bool = True,
+    vmid, force: bool = False, notify: bool = True, max_age: Optional[int] = None,
 ) -> Optional[dict]:
     sidecar = _read_sidecar(vmid)
     if not sidecar:
         return None
+    limit = {} if max_age is None else {"max_age": max_age}
     for app in (sidecar.get("apps") or []):
         try:
-            check_app(vmid, app.get("id"), force=force, notify=notify)
+            check_app(vmid, app.get("id"), force=force, notify=notify, **limit)
         except Exception as e:
             print(f"[ProxMenux] lxc_apps.check_all: CT {vmid} app {app.get('id')} failed: {e}")
     return _read_sidecar(vmid)
 
 
-def refresh_all_apps(force: bool = False, notify: bool = True) -> int:
+def refresh_all_apps(force: bool = False, notify: bool = True, max_age: Optional[int] = None) -> int:
     """Called from the polling collector's daily cycle so header
     badges stay fresh without needing to open every modal."""
     try:
@@ -4992,7 +5009,7 @@ def refresh_all_apps(force: bool = False, notify: bool = True) -> int:
         except ValueError:
             continue
         try:
-            check_all(vmid, force=force, notify=notify)
+            check_all(vmid, force=force, notify=notify, max_age=max_age)
             n += 1
         except Exception as e:
             print(f"[ProxMenux] lxc_apps refresh_all: CT {vmid} failed: {e}")
@@ -6572,8 +6589,33 @@ _OCI_POSTGRES_MAJOR = "postgres major change"
 
 # What the panel shows, translated, when the registry of an image did not answer.
 _OCI_REGISTRY_UNREACHABLE = "registry unreachable"
+# Answers of the registry that asking again does not change, by the cause the
+# engine reports, and what the panel shows for each, translated.
+_OCI_LASTING_REGISTRY_ERRORS = {
+    "The registry refused access to the image.": "registry access refused",
+    "The image or its tag does not exist in the registry.": "image tag not found",
+    "A single matching image platform cannot be resolved": "image platform unsupported",
+    "Incompatible image platform": "image platform unsupported",
+}
 _OCI_REGISTRY_RETRY_WAITS = (120, 600, 1800)
 _oci_registry_retries: set = set()
+
+
+def _oci_registry_failure(module, error) -> dict:
+    """What a failed registry lookup means for the panel. The engine reports
+    the cause in a message free of credentials: a refusal, a missing tag or
+    a platform the image does not publish stay as they are until something
+    changes; anything else may pass and is asked again."""
+    text = str(error)
+    translate = getattr(module, "translate", None)
+    for cause, error_key in _OCI_LASTING_REGISTRY_ERRORS.items():
+        try:
+            translated = translate(cause) if callable(translate) else cause
+        except Exception:
+            translated = cause
+        if text in (cause, translated):
+            return {"error": error_key}
+    return {"error": _OCI_REGISTRY_UNREACHABLE, "registry_retry": True}
 
 
 def _retry_oci_registry(vmid, app_id: str) -> None:
@@ -6640,14 +6682,32 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
             result["installed_version"] = installed.get("version")
             result["image_created"] = installed.get("created")
             result["installed_registry_digest"] = installed.get("manifest_digest")
-        except Exception:
-            return {**result, "error": _OCI_REGISTRY_UNREACHABLE, "registry_retry": True}
+        except Exception as error:
+            # A registry can stop serving an image once a newer one replaces
+            # it. The record describes the installed image well enough to be
+            # compared with what is published now.
+            saved = meta.get("installed_image") or {}
+            if not (saved.get("layers") and saved.get("created")):
+                return {**result, **_oci_registry_failure(module, error)}
+            stated = getattr(module, "version_from_environment", None)
+            result["installed_version"] = (stated(_oci_repository(reference), (saved.get("defaults") or {}).get("Env"))
+                                           if callable(stated) else None)
+            result["image_created"] = saved.get("created")
+            result["installed_registry_digest"] = None
     if not result.get("installed_version"):
         # The container runs the installed digest, so what it states is the
         # version of that image; once read it is kept with the digest.
         result["installed_version"] = _oci_guest_version(vmid, meta.get("template_id"))
     if not with_latest:
         return result
+    try:
+        # The catalog may name another image for this application than the
+        # one its installation keeps and updates.
+        change = getattr(module, "catalog_image_change", None)
+        if callable(change):
+            result["catalog_reference"] = change(meta.get("image_template"), meta.get("image_recipe"))
+    except Exception:
+        pass
     current_digest = result.get("installed_registry_digest") or installed_digest
     same_installed = (known.get("installed_digest") == installed_digest
                       and known.get("image_reference") == reference)
@@ -6679,19 +6739,27 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
             return False
         return not (meta.get("installed_image") and module.same_image(found, meta["installed_image"]))
 
+    # The data of a PostgreSQL image is of one major version. A lookup that
+    # names only the digest says nothing about the major version the tag
+    # serves now, so such an image is always read in full.
+    postgres = getattr(module, "postgres_major", None)
+    database = bool(callable(postgres) and meta.get("installed_image") and postgres(meta["installed_image"]))
     try:
         # An image that follows its versions is updated to its next release,
         # asked again on every check, as the update itself does.
         released = _oci_next_release(module, meta)
         if released:
             track, same_check = released, False
-            reuse = same_installed and known.get("latest_reference") == released
+            reuse = same_installed and known.get("latest_reference") == released and not database
         else:
-            # The tag the update follows, decided once for the installed image:
-            # the reference, or the one of the PostgreSQL major version of its data.
-            same_check = same_installed and bool(known.get("latest_reference")) and not known.get("latest_tag")
+            # The tag of the major version of the data, once the reference
+            # moved to another one, is kept for the installed image; the
+            # reference itself is checked for a move on every new image.
+            same_check = (same_installed and bool(known.get("latest_reference")) and not known.get("latest_tag")
+                          and known.get("latest_reference") != reference)
             track = known["latest_reference"] if same_check else reference
-            reuse = same_check
+            reuse = (same_installed and known.get("latest_reference") == track and not known.get("latest_tag")
+                     and (same_check or not database))
         latest = published(track, saved(reuse))
         if released:
             # A newer release that serves the installed image is no update:
@@ -6707,16 +6775,19 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         elif not same_check:
             try:
                 kept = _oci_same_major(module, reference, meta.get("installed_image"), latest, architecture)
-            except Exception:
+            except Exception as error:
                 # The tag of the major version of the data did not answer:
-                # that says nothing about the data, and it is asked again.
-                return {**result, "error": _OCI_REGISTRY_UNREACHABLE, "registry_retry": True}
+                # that says nothing about the data.
+                return {**result, **_oci_registry_failure(module, error)}
             if kept:
                 track, latest = kept
             elif _oci_major_moved(module, meta.get("installed_image"), latest):
                 # Nothing is kept as the tag to follow: the next check asks again.
                 return {**result, "error": _OCI_POSTGRES_MAJOR, "update_available": False}
-    except Exception:
+    except Exception as error:
+        failure = _oci_registry_failure(module, error)
+        if not failure.get("registry_retry"):
+            return {**result, **failure}
         # A registry that does not answer says nothing new about the image:
         # what the last check found for this same image still stands.
         if known.get("installed_digest") == installed_digest and known.get("latest_digest"):
@@ -6726,12 +6797,66 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                           latest_image_created=known.get("latest_image_created"),
                           update_available=known.get("update_available"), registry_retry=True)
             return result
-        return {**result, "error": _OCI_REGISTRY_UNREACHABLE, "registry_retry": True}
+        return {**result, **failure}
     # The release an update moves to is named by its tag.
     latest_tag = module.image_tag(released) if released else None
     result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or latest.get("version"),
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
                   latest_reference=track, latest_tag=latest_tag, update_available=newer(latest))
+    return result
+
+
+def _oci_stack_members(record) -> list:
+    """The other containers of the stack a main container runs."""
+    if not isinstance(record, dict) or _oci_secondary_member(record):
+        return []
+    stack = record.get("stack") if isinstance(record.get("stack"), dict) else {}
+    found = []
+    for member in stack.get("members") or []:
+        try:
+            vmid = int(member.get("vmid") if isinstance(member, dict) else member)
+        except (TypeError, ValueError):
+            continue
+        if vmid != record.get("vmid") and vmid not in found:
+            found.append(vmid)
+    return found
+
+
+def _oci_with_members(vmid, record, result: dict, known: dict) -> dict:
+    """The check of a stack, from its main container: the image of every
+    member is checked as the main one is, and the stack has an update when
+    any of them has one. The stack is updated as one application, so it is
+    announced once, naming the members whose image changed."""
+    members = _oci_stack_members(record)
+    if not members or result.get("busy") or result.get("error"):
+        return result
+    saved = known.get("members") if isinstance(known.get("members"), dict) else {}
+    checked, changed, failed = {}, [], None
+    for member in members:
+        found = _oci_image_versions(member, known=saved.get(str(member)) or {})
+        if found.get("busy"):
+            return {"busy": True}
+        if not found.get("installed_digest"):
+            continue  # Not a container of this node with a record: the stack says so on its own.
+        checked[str(member)] = found
+        if found.get("update_available"):
+            meta = _oci_instance_meta(member) or {}
+            changed.append({"vmid": member, "name": meta.get("role") or meta.get("name") or f"CT {member}",
+                            "version": found.get("latest_version"), "created": found.get("latest_image_created"),
+                            "digest": found.get("latest_digest")})
+        elif found.get("error") and failed is None:
+            meta = _oci_instance_meta(member) or {}
+            failed = {**found, "member": {"vmid": member, "name": meta.get("role") or meta.get("name") or f"CT {member}"}}
+    result = {**result, "members": checked, "changed_members": changed,
+              "image_update_available": result.get("update_available")}
+    if changed:
+        result["update_available"] = True
+    elif failed is not None and not result.get("update_available"):
+        # A member whose image could not be checked keeps the stack from
+        # being called up to date; the error names that member.
+        result.update(error=failed["error"], failed_member=failed["member"],
+                      registry_retry=bool(failed.get("registry_retry")),
+                      update_available=None if failed.get("registry_retry") else False)
     return result
 
 

@@ -81,6 +81,7 @@ interface LxcPackageUpdate {
 }
 // A container installed by OCI manager Apps, read from its record.
 interface OciInstanceInfo {
+  vmid: number
   oci_instance: boolean
   console_log: boolean
   stack: boolean
@@ -90,6 +91,16 @@ interface OciInstanceInfo {
   pending: boolean
   restored?: boolean
   watchdog?: boolean
+  // A clone, or a backup restored beside the original, of the application
+  // in that container.
+  copy_of?: number
+  // Its Notes lost the ProxMenux mark; confirmed when its configuration is
+  // still the one its record saw.
+  mark_missing?: boolean
+  mark_confirmed?: boolean
+  // Its disks, mount points, network or image differ from its record.
+  mark_other_guest?: boolean
+  installation_id?: string
 }
 
 interface LxcUpdateCheck {
@@ -1041,6 +1052,13 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // A container restored from a backup carries the mark of its installation
   // and has no record on this host until it is recovered from the menu.
   const [ociRestored, setOciRestored] = useState(false)
+  // A copy of another container's application, or one whose Notes lost
+  // the ProxMenux mark: neither is managed here as an OCI application.
+  const [ociUnmanaged, setOciUnmanaged] = useState<OciInstanceInfo | null>(null)
+  const [restoringMark, setRestoringMark] = useState(false)
+  // The container whose OCI state was asked last: an earlier answer for
+  // another one is dropped.
+  const ociRequestRef = useRef<number | null>(null)
   const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove"; recoverPrevious?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
@@ -1375,6 +1393,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     setConsoleLogAvailable(false)
     setOciInstance(null)
     setOciRestored(false)
+    setOciUnmanaged(null)
+    ociRequestRef.current = null
 
     // Prime UI from last-known payloads so a reopened guest never
     // flashes "Loading…" — the backend and this cache both revalidate
@@ -1539,18 +1559,24 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vmidsKey])
 
-  const fetchOciInstance = (vmid: number) =>
-    fetchApi<OciInstanceInfo>(`/api/lxc/${vmid}/oci-instance`)
+  const fetchOciInstance = (vmid: number) => {
+    ociRequestRef.current = vmid
+    return fetchApi<OciInstanceInfo>(`/api/lxc/${vmid}/oci-instance`)
       .then((r) => {
+        if (ociRequestRef.current !== vmid) return
         setConsoleLogAvailable(!!r?.console_log)
         setOciInstance(r?.oci_instance ? r : null)
         setOciRestored(!!r?.restored)
+        setOciUnmanaged(r && !r.oci_instance && (r.copy_of || r.mark_missing) ? r : null)
       })
       .catch(() => {
+        if (ociRequestRef.current !== vmid) return
         setConsoleLogAvailable(false)
         setOciInstance(null)
         setOciRestored(false)
+        setOciUnmanaged(null)
       })
+  }
 
   // An operation that is still running when the modal opens clears on its
   // own: the record is read again until it is published.
@@ -3119,7 +3145,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
 
     setSavingNotes(true)
     try {
-      await fetchApi(`/api/vms/${selectedVM.vmid}/description`, {
+      const saved = await fetchApi<{ description?: string }>(`/api/vms/${selectedVM.vmid}/description`, {
         method: "PUT",
         body: JSON.stringify({
           description: editedNotes, // Send as-is, pvesh will handle encoding
@@ -3130,7 +3156,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         ...vmDetails,
         config: {
           ...vmDetails.config,
-          description: editedNotes, // Store unencoded
+          // The backend keeps the mark of an OCI application in the Notes.
+          description: typeof saved?.description === "string" ? saved.description : editedNotes,
         },
       })
       setIsEditingNotes(false)
@@ -3139,6 +3166,31 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       alert(t("vmLxc.errors.saveNotesFailed"))
     } finally {
       setSavingNotes(false)
+    }
+  }
+
+  // Put the ProxMenux mark back at the end of the Notes, keeping the text.
+  // The backend reads the live Notes and confirms the container itself.
+  const handleRestoreMark = async () => {
+    if (!selectedVM || !ociUnmanaged?.mark_confirmed || ociUnmanaged.vmid !== selectedVM.vmid) return
+    const vmid = selectedVM.vmid
+    setRestoringMark(true)
+    try {
+      await fetchApi(`/api/lxc/${vmid}/oci-mark`, { method: "POST" })
+      vmModalCacheRef.current.details.delete(vmid)
+      try {
+        const details = await fetchApi<VMDetails>(`/api/vms/${vmid}`)
+        vmModalCacheRef.current.details.set(vmid, details)
+        if (selectedVMRef.current?.vmid === vmid) setVMDetails(details)
+      } catch {
+        // The mark is back; detail polling refreshes the Notes.
+      }
+      await fetchOciInstance(vmid)
+    } catch (error) {
+      console.error("Error restoring the mark:", error)
+      alert(t("vmLxc.errors.restoreMarkFailed"))
+    } finally {
+      setRestoringMark(false)
     }
   }
 
@@ -5900,7 +5952,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     {/* Branch 1 — OCI-image container not installed by
                         OCI manager Apps */}
                     {!selectedVM.update_check?.managed_oci_app && !ociInstance &&
-                      (ociRestored || selectedVM.update_check?.is_oci_lxc) && (
+                      (ociRestored || !!ociUnmanaged || selectedVM.update_check?.is_oci_lxc) && (
                       <Card className="border border-border bg-card/50">
                         <CardContent className="p-4 space-y-2">
                           <div className="flex items-center gap-2 mb-1">
@@ -5908,12 +5960,35 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                               <Container className="h-4 w-4 text-blue-400" />
                             </div>
                             <h3 className="text-sm font-semibold text-foreground">
-                              {t(ociRestored ? "vmLxc.updates.ociRestoredTitle" : "vmLxc.updates.ociTitle")}
+                              {t(ociUnmanaged?.mark_other_guest ? "vmLxc.updates.ociMarkOtherTitle"
+                                : ociUnmanaged?.mark_missing ? "vmLxc.updates.ociMarkMissingTitle"
+                                : ociUnmanaged?.copy_of ? "vmLxc.updates.ociCopyTitle"
+                                  : ociRestored ? "vmLxc.updates.ociRestoredTitle" : "vmLxc.updates.ociTitle")}
                             </h3>
                           </div>
                           <p className="text-sm text-muted-foreground leading-relaxed">
-                            {t(ociRestored ? "vmLxc.updates.ociRestoredBody" : "vmLxc.updates.ociBody")}
+                            {ociUnmanaged?.mark_missing
+                              ? t(ociUnmanaged.mark_confirmed ? "vmLxc.updates.ociMarkMissingConfirmedBody"
+                                : ociUnmanaged.mark_other_guest ? "vmLxc.updates.ociMarkOtherBody" : "vmLxc.updates.ociMarkMissingBody")
+                              : ociUnmanaged?.copy_of
+                                ? t("vmLxc.updates.ociCopyBody", { vmid: ociUnmanaged.copy_of })
+                                : t(ociRestored ? "vmLxc.updates.ociRestoredBody" : "vmLxc.updates.ociBody")}
                           </p>
+                          {ociUnmanaged?.mark_missing && ociUnmanaged.mark_confirmed && capabilities.guests && (
+                            <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
+                              <Button
+                                size="sm"
+                                disabled={restoringMark}
+                                className="border border-input bg-background text-foreground/80 hover:bg-accent hover:text-accent-foreground"
+                                onClick={handleRestoreMark}
+                              >
+                                {restoringMark
+                                  ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                                  : <RotateCcw className="h-4 w-4 mr-1.5" />}
+                                {t("vmLxc.ociUpdates.restoreMark")}
+                              </Button>
+                            </div>
+                          )}
                           {ociRestored && capabilities.update && (
                             <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
                               <Button
@@ -5944,7 +6019,10 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                         Individual actions stay with their section. The
                         optional reusable bulk action is configured in its
                         own card immediately before Options. */}
+                    {/* A guest without the mark that is not confirmed as the
+                        application keeps its OS updates. */}
                     {!selectedVM.update_check?.managed_oci_app && !ociInstance && !ociRestored &&
+                      !ociUnmanaged?.copy_of && !ociUnmanaged?.mark_confirmed &&
                       !selectedVM.update_check?.is_oci_lxc && (() => {
                         const uc = selectedVM.update_check
                         const osUpdateStale = isLxcUpdateStale(uc)

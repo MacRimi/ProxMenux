@@ -24,8 +24,17 @@ import oci_native_reads as native_reads
 
 # A registry login saved by ProxMenux lets skopeo read private images.
 REGISTRY_AUTH_FILE = '/etc/pve/priv/proxmenux/registry-auth.json'
-if not os.environ.get('REGISTRY_AUTH_FILE') and os.path.isfile(REGISTRY_AUTH_FILE):
-    os.environ['REGISTRY_AUTH_FILE'] = REGISTRY_AUTH_FILE
+
+
+def registry_environment():
+    """The environment skopeo runs with: the registry logins saved by
+    ProxMenux, looked up at every call, so a long-running process uses an
+    account added after it started. An auth file chosen by the caller is kept."""
+    environment = dict(os.environ)
+    if not environment.get('REGISTRY_AUTH_FILE') and os.path.isfile(REGISTRY_AUTH_FILE):
+        environment['REGISTRY_AUTH_FILE'] = REGISTRY_AUTH_FILE
+    return environment
+
 
 ROOT = Path('/var/lib/proxmenux/oci-installations')
 FIELDS = ('Entrypoint', 'Cmd', 'Env', 'User', 'WorkingDir', 'StopSignal', 'Volumes', 'ExposedPorts', 'Healthcheck')
@@ -104,7 +113,8 @@ def command(*args):
     if args[:2] in (('skopeo', 'inspect'), ('skopeo', 'list-tags')):
         # A registry that fails for a moment is asked again before giving up.
         args = args[:2] + ('--retry-times', '3', '--retry-delay', '5s') + args[2:]
-    result = subprocess.run(args, capture_output=True, timeout=300)
+    result = subprocess.run(args, capture_output=True, timeout=300,
+                            env=registry_environment() if args[0] == 'skopeo' else None)
     if result.returncode:
         # Tool errors may contain credentials or environment values.
         reason = registry_error(result.stderr) if args[0] == 'skopeo' else None
@@ -352,6 +362,8 @@ def image_repository(reference):
 # Images their publisher serves now from another repository: the same image,
 # with the same digests, under another name. The previous address no longer
 # answers anonymous requests, so saved recipes follow the image to the new one.
+# Kept in the engine: a move rewrites every saved recipe that names the old
+# repository, so it is reviewed with the code and not taken from catalog data.
 MOVED_IMAGE_REPOSITORIES = {
     'docker.stirlingpdf.com/stirlingtools/stirling-pdf': 'ghcr.io/stirling-tools/stirling-pdf',
 }
@@ -507,6 +519,69 @@ def version_tracking(template, recipe=None):
     repository = image_repository(reference)
     return (declared_version_tracking(template, repository)
             or catalog_version_tracking(template if recipe is None else recipe, repository))
+
+
+@functools.lru_cache(maxsize=2)
+def _catalog_items(directory, _stamp):
+    from proxmenux_oci.catalog import Catalog
+    catalog = Catalog(Path(__file__).resolve().parent.parent, catalog_dir=Path(directory))
+    found = {}
+    for item in catalog.load_index().get('applications') or []:
+        if isinstance(item, dict) and isinstance(item.get('template_id'), str):
+            found.setdefault(item['template_id'], []).append(item)
+    return found
+
+
+@functools.lru_cache(maxsize=64)
+def _catalog_recipe(directory, stamp, template_id):
+    """The recipe the catalog installs for a template id, composed as an
+    installation is made: with its overlay. None when the id names no single
+    application."""
+    matching = _catalog_items(directory, stamp).get(template_id) or []
+    if len(matching) != 1:
+        return None
+    from proxmenux_oci.catalog import Catalog
+    catalog = Catalog(Path(__file__).resolve().parent.parent, catalog_dir=Path(directory))
+    return json.dumps(catalog._compose_item(matching[0]))
+
+
+def catalog_image_change(template, recipe=None):
+    """The image the active catalog installs now for the recipe an
+    installation was made from, when it is not the one the installation
+    keeps: another repository, or another tag for an image that follows its
+    tag. An update keeps the image of the installation, so this is what tells
+    the user the catalog moved on. None when both agree, for a definition the
+    user wrote, for a stack and for an image pinned by digest."""
+    recipe = template if recipe is None else recipe
+    image = ((template or {}).get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    reference = moved_reference((image or {}).get('reference'))
+    proxmox = recipe.get('proxmox') if isinstance(recipe, dict) else None
+    if (not isinstance(reference, str) or not reference or '@' in reference or not isinstance(recipe, dict)
+            or not isinstance(recipe.get('id'), str) or stacked(recipe) or stacked(template)
+            or isinstance(proxmox, dict) and proxmox.get('custom_definition')):
+        return None
+    directory = active_catalog()
+    try:
+        stamp = max(item.stat().st_mtime_ns for item in (directory / 'index.json', directory / 'apps',
+                                                         directory / 'curated', directory / 'overlays')
+                    if item.exists())
+        composed = _catalog_recipe(str(directory), stamp, recipe['id'])
+        current = json.loads(composed) if composed else None
+        latest = moved_reference(current['container_contract']['image']['reference']) if current else None
+    except Exception:
+        # A catalog that cannot be read says nothing about the installation.
+        return None
+    if not isinstance(latest, str) or '@' in latest or current.get('id') != recipe['id'] or stacked(current):
+        return None
+    if image_repository(latest) != image_repository(reference):
+        return latest
+    # One of the images the recipe offers to choose from at installation.
+    choices = (((current.get('proxmox') or {}).get('installer_profile') or {}).get('image_choices') or {})
+    offered = {item.get('tag') for item in choices.get('choices') or [] if isinstance(item, dict)} \
+        if isinstance(choices, dict) else set()
+    if image_tag(latest) == image_tag(reference) or image_tag(reference) in offered:
+        return None
+    return None if version_tracking(template, recipe) else latest
 
 
 def installed_recipe(record, primary=None):

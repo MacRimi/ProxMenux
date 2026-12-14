@@ -129,9 +129,13 @@ class VersionTrackingTests(unittest.TestCase):
         self.assertTrue(retained["registry_retry"])
         self.assertTrue(retained["update_available"])
         self.assertEqual(retained["latest_tag"], "2026.8.7")
-        unknown = self.versions(Engine(failure=RuntimeError("The registry refused access to the image.")))
+        unknown = self.versions(Engine(failure=RuntimeError("The registry could not be reached.")))
         self.assertEqual(unknown["error"], "registry unreachable")
         self.assertTrue(unknown["registry_retry"])
+        # A refusal is said as it is, and asking again does not change it.
+        refused = self.versions(Engine(failure=RuntimeError("The registry refused access to the image.")), known=first)
+        self.assertEqual(refused["error"], "registry access refused")
+        self.assertFalse(refused.get("registry_retry"))
 
     def test_the_notification_names_the_release(self):
         result = self.versions(Engine())

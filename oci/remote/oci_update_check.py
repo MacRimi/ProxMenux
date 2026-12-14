@@ -22,7 +22,9 @@ from oci_ui import translate
 
 APPS = Path('/etc/proxmenux/apps')
 SOCKET = Path('/run/proxmenux-monitor/oci-check.sock')
-MAX_AGE = 24 * 60 * 60
+# The Monitor checks once a day; a result is kept a while longer, so the menu
+# does not show it as unknown just before the next check.
+MAX_AGE = 36 * 60 * 60
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 
 

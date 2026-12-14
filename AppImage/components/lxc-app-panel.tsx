@@ -153,6 +153,11 @@ interface DetectedApp {
   scheme?: "http" | "https" | null
 }
 
+interface OciChangedMember {
+  vmid: number
+  name?: string | null
+}
+
 interface AppState {
   installed_version: string | null
   latest_version: string | null
@@ -169,6 +174,15 @@ interface AppState {
   latest_image_created?: string | null
   image_reference?: string | null
   image_repository?: string | null
+  // A stack: whether the image of its main container changed, and the
+  // members whose image changed.
+  image_update_available?: boolean | null
+  changed_members?: OciChangedMember[] | null
+  // The member whose image could not be checked: the error is its own.
+  failed_member?: OciChangedMember | null
+  // The image the catalog installs now, when it is not the one this
+  // installation keeps.
+  catalog_reference?: string | null
 }
 
 // The repository of an OCI image, shown the way the repository of a tracked
@@ -820,6 +834,15 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     }
     if (lower.startsWith("postgres major change")) {
       return t("vmLxc.appEditor.upstreamErrorPostgresMajor")
+    }
+    if (lower.startsWith("registry access refused")) {
+      return t("vmLxc.appEditor.upstreamErrorRegistryRefused")
+    }
+    if (lower.startsWith("image tag not found")) {
+      return t("vmLxc.appEditor.upstreamErrorImageNotFound")
+    }
+    if (lower.startsWith("image platform unsupported")) {
+      return t("vmLxc.appEditor.upstreamErrorPlatform")
     }
     return localizeAppEditorError(msg, t)
   }
@@ -3116,7 +3139,8 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                 // carries and the image it runs — and the image decides.
                 if (app.installed_via === "oci_image") {
                   if (!tracking) return null
-                  const newImage = st?.update_available === true
+                  const newImage = (st?.image_update_available ?? st?.update_available) === true
+                  const changedMembers = (st?.changed_members || []).map((member: OciChangedMember) => member.name || `CT ${member.vmid}`)
                   const appMoved = !!(st?.latest_version && st.latest_version !== st.installed_version)
                   return (
                     <div className="mb-3 grid gap-3 grid-cols-1 sm:grid-cols-2">
@@ -3139,10 +3163,24 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                             {t("vmLxc.appEditor.ociNewImage")}: {ociImageLabel(st?.latest_image_created, st?.latest_digest)}
                             <ArrowUpCircle className="h-5 w-5 text-purple-400 flex-shrink-0" aria-label={t("vmLxc.appEditor.updateAvailableBadge")} />
                           </div>
-                        ) : st?.latest_digest ? (
+                        ) : st?.latest_digest && !changedMembers.length ? (
                           <div className="text-xs text-muted-foreground mt-1">{t("vmLxc.appEditor.ociImageCurrent")}</div>
                         ) : null}
+                        {changedMembers.length > 0 && (
+                          <div className="text-sm font-semibold text-purple-400 mt-1 flex items-center gap-2 break-all">
+                            {t("vmLxc.appEditor.ociMembersUpdated", { members: changedMembers.join(", ") })}
+                            <ArrowUpCircle className="h-5 w-5 text-purple-400 flex-shrink-0" aria-label={t("vmLxc.appEditor.updateAvailableBadge")} />
+                          </div>
+                        )}
                       </div>
+                      {st?.catalog_reference && (
+                        <div className="sm:col-span-2 p-2 rounded-md bg-muted/40 flex items-start gap-2">
+                          <Info className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                          <div className="text-xs text-muted-foreground break-all">
+                            {t("vmLxc.appEditor.ociCatalogImage", { reference: st.catalog_reference })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )
                 }
@@ -3185,7 +3223,14 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
               {tracking && st?.error && (
                 <div className="mb-3 p-2 rounded-md bg-amber-500/10 border border-amber-500/30 flex items-start gap-2">
                   <Info className="h-4 w-4 text-amber-400 flex-shrink-0 mt-0.5" />
-                  <div className="text-xs text-amber-300">{localizeUpstreamError(st.error)}</div>
+                  <div className="text-xs text-amber-300">
+                    {st.failed_member
+                      ? t("vmLxc.appEditor.upstreamErrorMember", {
+                          member: st.failed_member.name || `CT ${st.failed_member.vmid}`,
+                          reason: localizeUpstreamError(st.error),
+                        })
+                      : localizeUpstreamError(st.error)}
+                  </div>
                 </div>
               )}
 

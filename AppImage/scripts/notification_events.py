@@ -4101,7 +4101,10 @@ class PollingCollector:
             # has been refreshed. Suppress the per-app emit here so the user
             # does not receive the individual messages before that summary.
             # Explicit UI checks keep the default notify=True behaviour.
-            lxc_apps.refresh_all_apps(force=False, notify=False)
+            # Results younger than a cycle are checked again too, so an app
+            # checked a little less than a cycle ago does not wait for the
+            # next one; a restart of the Monitor reuses fresher results.
+            lxc_apps.refresh_all_apps(force=False, notify=False, max_age=lxc_apps.SWEEP_MAX_AGE_SEC)
             # Docker images have an independent lifecycle from both the OS
             # packages and the Docker engine.  Refresh their read-only
             # registry digest inventory on the same daily cadence; this never

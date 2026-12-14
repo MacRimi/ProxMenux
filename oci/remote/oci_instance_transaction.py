@@ -238,6 +238,37 @@ def pending_journal():
     return None if phase in TERMINAL else journal
 
 
+def journal_phase():
+    """The phase of the journal of this run; None when the run opened none."""
+    journal = _run['journal']
+    if journal is None:
+        return None
+    try:
+        return json.loads(Path(journal).read_text()).get('phase')
+    except (OSError, ValueError):
+        return 'unknown'
+
+
+def report_result(outcome):
+    """Tell the caller that asked for it (OCI_RESULT_FILE) how the run ended:
+    busy, up-to-date, not-modified or restored."""
+    path = os.environ.get('OCI_RESULT_FILE')
+    if path:
+        try:
+            Path(path).write_text(outcome)
+        except OSError:
+            pass
+
+
+def failure_result():
+    """The outcome of a failed update or Modify, once its recovery ran."""
+    phase = journal_phase()
+    if phase is None:
+        report_result('not-modified')
+    elif phase == 'rolled-back':
+        report_result('restored')
+
+
 def recovery_hint(after_recovery=False):
     if after_recovery:
         source = 'The recovery did not complete. Review the log and choose "{choice}" again for this container in the OCI management menu.'

@@ -118,32 +118,42 @@ class VmControlRoute(unittest.TestCase):
 
 
 class ScheduledRunResult(unittest.TestCase):
-    def run_update(self, returncode, calls=None):
-        finished = {}
+    def setUp(self):
+        self.queued = set()
 
-        def run(*a, **k):
-            if calls is not None:
-                calls.append(k)
-            return subprocess.CompletedProcess(a, returncode, "", "")
+    def run_update(self, returncode, delay=0, queued=None):
+        finished = {}
+        codes = list(returncode) if isinstance(returncode, list) else [returncode]
+        self.calls = []
+        self.options = []
 
         def finalize(vmid, **kwargs):
             finished.update(kwargs)
             return {}
 
+        def run(command, **kwargs):
+            self.calls.append(command)
+            self.options.append(kwargs)
+            return subprocess.CompletedProcess(command, codes.pop(0) if len(codes) > 1 else codes[0], "", "")
+
+        self.clock = mock.Mock(wraps=time)
+        self.clock.sleep = mock.Mock()
         scope = dict(
-            time=time, uuid=mock.Mock(uuid4=lambda: mock.Mock(hex="a" * 32)), os=os, re=__import__("re"),
+            time=self.clock, uuid=mock.Mock(uuid4=lambda: mock.Mock(hex="a" * 32)), os=os, re=__import__("re"),
             datetime=__import__("datetime").datetime,
-            subprocess=mock.Mock(run=run,
-                                 TimeoutExpired=subprocess.TimeoutExpired, DEVNULL=subprocess.DEVNULL),
+            subprocess=mock.Mock(run=run, TimeoutExpired=subprocess.TimeoutExpired, DEVNULL=subprocess.DEVNULL),
             _create_lxc_update_log=lambda vmid, run_id: ("log", "/nonexistent/log"),
             _fast_guest_status=lambda vmid, kind: "running",
             _normalise_schedule_targets=lambda sched: ["oci_image"],
             _lxc_update_snapshot=lambda vmid: {},
             _lxc_update_target_labels=lambda *a: {},
             _append_lxc_update_log=lambda *a: None, _prune_lxc_update_logs=lambda *a: None,
-            _finalize_lxc_update=finalize)
+            _finalize_lxc_update=finalize, _SCHEDULED_OCI_LOCK=__import__("threading").Lock(),
+            _SCHEDULED_OCI_BUSY_ATTEMPTS=3, _SCHEDULED_OCI_BUSY_WAIT=0,
+            _SCHEDULED_OCI_QUEUED=self.queued if queued is None else queued,
+            _SCHEDULED_OCI_QUEUED_LOCK=__import__("threading").Lock())
         run = functions(SCRIPTS / "flask_server.py", "_run_scheduled_update", **scope)["_run_scheduled_update"]
-        return run(120, {"targets": ["oci_image"]}), finished
+        return run(120, {"targets": ["oci_image"], "release_delay_days": delay}), finished
 
     def test_an_interrupted_operation_is_named_and_skipped(self):
         result, finished = self.run_update(7)
@@ -153,11 +163,110 @@ class ScheduledRunResult(unittest.TestCase):
         self.assertNotIn("restored", result["reason"])
 
     def test_a_long_update_is_waited_for_and_never_reported_while_it_runs(self):
-        calls = []
-        result, _ = self.run_update(0, calls)
+        result, _ = self.run_update(0)
         self.assertEqual(result["status"], "success")
-        self.assertEqual(len(calls), 1)
-        self.assertIsNone(calls[0].get("timeout"))
+        self.assertEqual(len(self.calls), 1)
+        self.assertIsNone(self.options[0].get("timeout"))
+
+    def test_an_image_already_up_to_date_is_skipped_without_a_notice(self):
+        result, finished = self.run_update(11)
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["executed_targets"], [])
+        self.assertIn("already up to date", result["reason"])
+        self.assertIs(finished["notify"], False)
+        result, finished = self.run_update(0)
+        self.assertEqual(result["executed_targets"], ["oci_image"])
+        self.assertNotIn("notify", finished)
+
+    def test_a_restore_is_named_only_when_the_engine_reports_it(self):
+        result, _ = self.run_update(12)
+        self.assertEqual(result["status"], "failure")
+        self.assertIn("previous installation was restored", result["reason"])
+        for code in (1, 99):
+            result, _ = self.run_update(code)
+            self.assertEqual(result["status"], "failure")
+            self.assertNotIn("restored", result["reason"])
+
+    def test_a_failure_that_left_an_operation_to_recover_is_a_failure(self):
+        result, finished = self.run_update(9)
+        self.assertEqual(result["status"], "failure")
+        self.assertIn("needs recovery", result["reason"])
+        self.assertNotIn("restored", result["reason"])
+        self.assertNotIn("notify", finished)
+
+    def test_each_refusal_has_its_own_reason(self):
+        reasons = {}
+        for code in (2, 4, 10):
+            result, _ = self.run_update(code)
+            self.assertEqual(result["status"], "skipped")
+            reasons[code] = result["reason"]
+        self.assertNotIn("outside ProxMenux", reasons[4])
+        self.assertIn("no longer matches its OCI record", reasons[10])
+        self.assertIn("no longer a registered OCI application", reasons[2])
+        self.assertEqual(len(set(reasons.values())), 3)
+
+    def test_deferrals_name_why(self):
+        for code, text in ((5, "first seen less than 7 days ago"), (8, "registry could not be read"),
+                           (13, "keeps moving")):
+            result, _ = self.run_update(code, delay=7)
+            self.assertEqual(result["status"], "deferred")
+            self.assertIn(text, result["reason"])
+        self.assertIn("--min-image-age-days", self.calls[-1])
+
+    def test_a_busy_registry_is_tried_again_in_the_same_run(self):
+        result, _ = self.run_update([3, 3, 0])
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(self.clock.sleep.call_count, 2)
+        result, _ = self.run_update([3])
+        self.assertEqual(result["status"], "skipped")
+        self.assertIn("another OCI operation was running", result["reason"])
+        self.assertEqual(len(self.calls), 3)
+
+    def test_scheduled_oci_updates_run_one_after_another(self):
+        lock = __import__("threading").Lock()
+        lock.acquire()
+        original = functions
+        with mock.patch.dict(globals(), functions=lambda path, *names, **scope: original(
+                path, *names, **dict(scope, _SCHEDULED_OCI_LOCK=lock))):
+            import threading
+            outcome = {}
+            self.calls = []
+            worker = threading.Thread(target=lambda: outcome.update(result=self.run_update(0)[0]))
+            worker.start()
+            worker.join(0.3)
+            self.assertTrue(worker.is_alive())
+            self.assertEqual(self.calls, [])
+            lock.release()
+            worker.join(5)
+        self.assertEqual(outcome["result"]["status"], "success")
+
+    def test_the_end_of_a_long_queue_still_runs(self):
+        class Queue:
+            """A lock whose earlier holders outlast any bounded wait."""
+            def acquire(self, blocking=True, timeout=-1):
+                return timeout == -1
+
+            def release(self):
+                pass
+
+        original = functions
+        with mock.patch.dict(globals(), functions=lambda path, *names, **scope: original(
+                path, *names, **dict(scope, _SCHEDULED_OCI_LOCK=Queue()))):
+            result, finished = self.run_update(0)
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(finished["status"], "success")
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.queued, set())
+
+    def test_a_container_whose_previous_run_is_still_queued_is_not_queued_again(self):
+        result, _ = self.run_update(0, queued={120})
+        self.assertEqual(result["status"], "skipped")
+        self.assertIn("previous scheduled update of this container is still running", result["reason"])
+        self.assertEqual(self.calls, [])
+        result, _ = self.run_update(0)
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(self.queued, set())
 
 
 def image(major, digest):

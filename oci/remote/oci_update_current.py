@@ -182,17 +182,74 @@ def resolve_archive(desired, config, current=None, check=None, required_digest=N
     # `reference` is the next release of an image that follows its versions.
     reference = reference or moved_reference(desired['template']['container_contract']['image']['reference'])
     architecture = transaction.parse_config(config)['arch']
-    msg_info(translate('Checking the image in the registry...'))
-    transaction.log(f'image: {reference} ({architecture})')
     if required_digest is not None and not re.fullmatch(r'sha256:[a-f0-9]{64}', required_digest):
         raise ValueError(translate('Invalid saved image digest'))
+    verifier = Path(__file__).with_name('verify_oci_archive.py')
+    # An archive that failed the integrity check is not checked again.
+    damaged = set()
+    # An unverified archive may hold well-formed JSON of the wrong shape; it
+    # is rejected and downloaded again, never a reason to stop.
+    unreadable = (RuntimeError, OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError)
+
+    def intact(path, image):
+        if str(path) in damaged:
+            return False
+        try:
+            # Metadata is only a rejection filter. A stale archive is never
+            # read/decompressed in full just to discover it is the old image.
+            if not same_image(image, image_from_archive(str(path))):
+                return False
+        except unreadable:
+            return False
+        try:
+            verify_shown(verifier, path, translate('The image did not pass the integrity check'))
+        except unreadable:
+            damaged.add(str(path))
+            return False
+        try:
+            # Recheck the contract after verification as well: a candidate
+            # must still match before it can be returned to the transaction.
+            return same_image(image, image_from_archive(str(path)))
+        except unreadable:
+            return False
+
+    def saved_archives():
+        # Never delete a rejected recorded path: another instance may still refer to it.
+        return [Path(saved) for saved in local_archives
+                if saved and not Path(saved).is_symlink() and Path(saved).is_file()]
+
+    required_is_installed = False
+    if required_digest is not None:
+        # The image the application runs, kept on this node and verified,
+        # needs no registry.
+        recorded = desired.get('observed') or {}
+        installed = recorded.get('image') or {}
+        required_is_installed = bool(installed.get('manifest_digest')) and required_digest in (
+            recorded.get('resolved_registry_digest'), installed['manifest_digest'])
+        if required_is_installed:
+            for path in saved_archives():
+                if intact(path, installed):
+                    transaction.log(f'image: {reference} ({architecture}) from {path}')
+                    msg_ok(translate('Using the verified image from the cache'))
+                    return path, required_digest
+    msg_info(translate('Checking the image in the registry...'))
+    transaction.log(f'image: {reference} ({architecture})')
     lookup = repository(reference) + '@' + required_digest if required_digest else reference
     # The reason of a failure reaches the log as one line, not as a traceback.
     code = ('import json,sys; from oci_installation_state import resolve_candidate\n'
             'try: print(json.dumps(resolve_candidate(sys.argv[1],sys.argv[2])))\n'
             'except (RuntimeError, ValueError, OSError) as error: sys.exit(str(error))')
-    candidate = json.loads(run_quiet([sys.executable, '-c', code, lookup, architecture],
-                                     translate('Could not query the image registry'), capture=True))
+    try:
+        candidate = json.loads(run_quiet([sys.executable, '-c', code, lookup, architecture],
+                                         translate('Could not query the image registry'), capture=True))
+    except RuntimeError:
+        if required_digest is None:
+            raise
+        if not required_is_installed:
+            raise RuntimeError(f"{translate('The new image checked for this update could not be downloaded from the registry:')} "
+                               f"{lookup}") from None
+        raise RuntimeError(f"{translate('The installed image is not on this node and could not be downloaded from the registry:')} "
+                           f"{reference}") from None
     kept = None if required_digest else same_major_reference(reference, current or desired.get('observed', {}).get('image'), candidate)
     if kept:
         try:
@@ -223,33 +280,13 @@ def resolve_archive(desired, config, current=None, check=None, required_digest=N
         return None, digest
     if check:
         check()
-    verifier = Path(__file__).with_name('verify_oci_archive.py')
-
-    def intact(path):
-        try:
-            # Metadata is only a rejection filter. A stale archive is never
-            # read/decompressed in full just to discover it is the old image.
-            if not same_image(candidate, image_from_archive(str(path))):
-                return False
-            verify_shown(verifier, path, translate('The image did not pass the integrity check'))
-            # Recheck the contract after verification as well: a candidate
-            # must still match before it can be returned to the transaction.
-            return same_image(candidate, image_from_archive(str(path)))
-        # An unverified archive may hold well-formed JSON of the wrong shape;
-        # it is rejected and downloaded again, never a reason to stop.
-        except (RuntimeError, OSError, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError):
-            return False
-
     # Initial installations and updates use different archive names. The
     # instance record knows the actual archive; validate it before looking
-    # only for the deterministic update-cache name. Never delete a rejected
-    # recorded path: another instance may still refer to it.
-    for saved in local_archives:
-        path = Path(saved) if saved else None
-        if path and not path.is_symlink() and path.is_file():
-            if intact(path):
-                msg_ok(translate('Using the verified image from the cache'))
-                return path, digest
+    # only for the deterministic update-cache name.
+    for path in saved_archives():
+        if intact(path, candidate):
+            msg_ok(translate('Using the verified image from the cache'))
+            return path, digest
     storage = desired['deployment']['template_storage']
     if not re.fullmatch(r'[A-Za-z0-9_-]+', storage):
         raise ValueError(translate('Invalid template storage'))
@@ -259,7 +296,7 @@ def resolve_archive(desired, config, current=None, check=None, required_digest=N
     if archive.is_symlink():
         raise ValueError(translate('Unsafe OCI archive path'))
     if archive.exists():
-        if intact(archive):
+        if intact(archive, candidate):
             msg_ok(translate('Using the verified image from the cache'))
             return archive, digest
         msg_warn(translate('The cached image is damaged; it will be downloaded again.'))
@@ -299,7 +336,7 @@ def resolve_archive(desired, config, current=None, check=None, required_digest=N
                     run_quiet(['skopeo', 'copy', '--override-arch', architecture, source,
                         'oci-archive:' + str(partial)], translate('Could not download the image'))
             msg_ok(translate('Image downloaded'))
-            if intact(partial):
+            if intact(partial, candidate):
                 partial.chmod(0o644)
                 os.replace(partial, archive)
                 msg_ok(translate('Image integrity verified'))
@@ -400,8 +437,11 @@ def backup_room(vmid, record, desired):
                               [vmid], record, vmid, extra)
 
 
-def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None):
+def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None, pinned=None):
+    """`pinned` is the image a scheduled update checked: its registry digest
+    and, for an image that follows its versions, the release it belongs to."""
     operation = 'recreate' if proposal is not None else 'update'
+    pinned = pinned if operation == 'update' else None
     msg_info(translate('Checking the container before the update...') if operation == 'update'
              else translate('Checking the container before modifying it...'))
     with native_reads.session(log=transaction.log), instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
@@ -453,9 +493,20 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         current = record['observed']['image'] if operation == 'update' else None
         check = lambda: backup_room(vmid, record, desired)
         published = {}
-        target = next_version(desired, published=published) if operation == 'update' else None
+        if pinned:
+            # The image the scheduled run checked, never what the tag moved to since.
+            pinned_digest, target = pinned
+            archive = None
+            if pinned_digest not in (record['observed'].get('resolved_registry_digest'), current.get('manifest_digest')):
+                if target:
+                    msg_info2(f"{translate('New version:')} {image_tag(target)}")
+                moved = {'reference': target} if target else {}
+                archive, digest = resolve_archive(desired, config, current, check, required_digest=pinned_digest,
+                                                  **moved)
+        else:
+            target = next_version(desired, published=published) if operation == 'update' else None
         cached = operation == 'recreate' or layer_cache.enabled()
-        while True:
+        while not pinned:
             moved = {'reference': target} if target else {}
             if cached:
                 archive, digest = resolve_archive(desired, config, current, check,
@@ -473,6 +524,7 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
             target = following
         if archive is None:
             msg_ok(translate('The image is already up to date; nothing was changed.'))
+            transaction.report_result('up-to-date')
             return
         report_own_address(record, desired)
         file_storage = None
@@ -509,22 +561,29 @@ def main():
     parser.add_argument('--acknowledge-external-data', action='store_true')
     parser.add_argument('--proposal', type=Path)
     parser.add_argument('--keep-backup', metavar='STORAGE')
+    parser.add_argument('--pinned-digest', metavar='DIGEST')
+    parser.add_argument('--pinned-release', metavar='REFERENCE')
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error(translate('Root privileges are required'))
     try:
         proposal = json.loads(args.proposal.read_text()) if args.proposal else None
-        update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup)
+        if args.pinned_digest and not re.fullmatch(r'sha256:[a-f0-9]{64}', args.pinned_digest):
+            raise ValueError(translate('Invalid registry digest'))
+        pinned = (args.pinned_digest, args.pinned_release) if args.pinned_digest else None
+        update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup, pinned)
         return 0
     except BlockingIOError as error:
         msg_error(instances.busy_reason(
             error, translate('Another OCI operation is using the registry. This operation was not started.')))
+        transaction.report_result('busy')
         return 1
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         transaction.report_error(error, f'update-{args.vmid}')
         journal = transaction.pending_journal()
         if journal and not transaction.recover_failed_update(instances.ROOT, journal):
             transaction.recovery_hint()
+        transaction.failure_result()
         return 1
 
 

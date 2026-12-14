@@ -165,7 +165,7 @@ class UpdateWording(unittest.TestCase):
                                     await_watchdog_start=lambda vmids, timeout=None: None)
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
                                       external_changes=lambda *args: {}, preflight=lambda *args: None,
-                                      warn_nearly_full=lambda *args: [],
+                                      warn_nearly_full=lambda *args: [], report_result=events.append,
                                       require_backup_space=lambda *args: self.fail('backup space checked on no-op'),
                                       apply=lambda *args, **kwargs: self.fail('apply on no-op'))
         scope = {'instances': instances, 'transaction': transaction,
@@ -181,6 +181,7 @@ class UpdateWording(unittest.TestCase):
                 scope['layer_cache'] = SimpleNamespace(enabled=lambda: enabled)
                 extracted(UPDATE, 'update', scope)(101, keep_backup='not-a-real-storage')
         self.assertIn('The image is already up to date; nothing was changed.', events)
+        self.assertIn('up-to-date', events)
 
     def test_new_keys_extracted_and_shipped_and_missing_locale_fallback(self):
         generator = runpy.run_path(str(ROOT / '.github/scripts/build_translation_cache.py'))

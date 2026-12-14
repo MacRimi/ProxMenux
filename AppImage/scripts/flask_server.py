@@ -15230,6 +15230,7 @@ def _finalize_lxc_update(
     before_snapshot: dict | None = None,
     reboot_required: bool | None = None,
     reboot_packages=None,
+    notify: bool = True,
 ) -> dict:
     safe_run_id = _normalise_lxc_update_run_id(run_id)
     key = (int(vmid), safe_run_id)
@@ -15363,36 +15364,37 @@ def _finalize_lxc_update(
         reboot_packages=list(reboot_packages or []),
     )
     try:
-        notification_manager.emit_event(
-            event_type='lxc_update_applied',
-            severity='WARNING' if status in {'failure', 'partial'} else 'INFO',
-            data={
-                'hostname': get_proxmox_node_name(),
-                'vmid': vmid,
-                'ct_name': resolved_name,
-                'target': ', '.join(labels),
-                'result': result_words[status],
-                'duration': duration,
-                'details': details,
-                'lxc_update': {
-                    'status': status,
-                    'source': source,
-                    'targets': executed,
-                    'labels': labels,
-                    'deferred_targets': deferred,
+        if notify:
+            notification_manager.emit_event(
+                event_type='lxc_update_applied',
+                severity='WARNING' if status in {'failure', 'partial'} else 'INFO',
+                data={
+                    'hostname': get_proxmox_node_name(),
+                    'vmid': vmid,
+                    'ct_name': resolved_name,
+                    'target': ', '.join(labels),
+                    'result': result_words[status],
                     'duration': duration,
-                    'reason': str(reason)[:500] if reason else None,
-                    'before': before,
-                    'after': after,
-                    'verification_pending': verification_pending,
-                    'verification_errors': verification_errors,
-                    'reboot_required': reboot_required,
+                    'details': details,
+                    'lxc_update': {
+                        'status': status,
+                        'source': source,
+                        'targets': executed,
+                        'labels': labels,
+                        'deferred_targets': deferred,
+                        'duration': duration,
+                        'reason': str(reason)[:500] if reason else None,
+                        'before': before,
+                        'after': after,
+                        'verification_pending': verification_pending,
+                        'verification_errors': verification_errors,
+                        'reboot_required': reboot_required,
+                    },
                 },
-            },
-            source=source,
-            entity='ct',
-            entity_id=f'{vmid}:{safe_run_id}',
-        )
+                source=source,
+                entity='ct',
+                entity_id=f'{vmid}:{safe_run_id}',
+            )
     except Exception as exc:
         verification_errors.append(f'notification failed: {exc}')
         print(f'[ProxMenux] lxc_update_applied notification failed: {exc}', flush=True)
@@ -16292,6 +16294,26 @@ def api_lxc_oci_instance(vmid):
     try:
         import oci_instance_info
         return jsonify(oci_instance_info.info(vmid))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/lxc/<int:vmid>/oci-mark', methods=['POST'])
+@require_auth
+def api_lxc_oci_restore_mark(vmid):
+    """Put the ProxMenux mark back in the Notes of an OCI container that
+    lost it. The container and its current Notes are read live here, so
+    only a container its configuration confirms as the application's
+    gets the mark of its own installation."""
+    try:
+        import oci_instance_info
+        if not oci_instance_info.restore_mark(vmid):
+            return jsonify({"ok": False, "error": "The container is not confirmed as its OCI application"}), 409
+        _vm_cache_invalidate(vmid, _vm_details_cache, _vm_mounts_cache)
+        _invalidate_vm_list_search_notes()
+        return jsonify({"ok": True})
+    except BlockingIOError:
+        return jsonify({"ok": False, "error": "Another OCI operation is in progress"}), 409
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -17915,6 +17937,23 @@ def api_vm_config_update(vmid):
             
             vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
             node = vm_info.get('node', 'pve')
+            if vm_type == 'lxc':
+                # The mark of an OCI application stays in its Notes.
+                current = subprocess.run(
+                    ['pvesh', 'get', f'/nodes/{node}/lxc/{vmid}/config', '--output-format', 'json'],
+                    capture_output=True, text=True, timeout=30)
+                previous = None
+                if current.returncode == 0:
+                    try:
+                        value = json.loads(current.stdout)
+                        previous = (value.get('description') or '') if isinstance(value, dict) else None
+                    except ValueError:
+                        pass
+                if previous is None:
+                    return jsonify({'success': False, 'error': 'The current notes could not be read'}), 502
+                import oci_instance_info
+                description = oci_instance_info.keep_mark(
+                    previous, description, oci_instance_info.notes_of_copy(vmid, previous))
             
             # Update configuration with description
             config_result = subprocess.run(
@@ -17930,6 +17969,7 @@ def api_vm_config_update(vmid):
                 return jsonify({
                     'success': True,
                     'vmid': vmid,
+                    'description': description,
                     'message': f'Successfully updated configuration for {vm_info.get("name")}'
                 })
             else:
@@ -24247,6 +24287,15 @@ _DOCKER_ENGINE_INTEGRATED_COMMAND = (
     'update_docker_engine.py --vmid "$VMID"'
 )
 _scheduled_fired_this_minute: set = set()
+# Scheduled OCI updates share the engine's registry lock: they run one after
+# another, and one that finds the registry busy waits and tries again. Each
+# waits for the runs queued before it, however long they take: a container
+# whose previous run is still queued or running is not queued again.
+_SCHEDULED_OCI_LOCK = threading.Lock()
+_SCHEDULED_OCI_QUEUED: set = set()
+_SCHEDULED_OCI_QUEUED_LOCK = threading.Lock()
+_SCHEDULED_OCI_BUSY_ATTEMPTS = 3
+_SCHEDULED_OCI_BUSY_WAIT = 120
 _LXC_UPDATE_LOG_DIR = "/usr/local/share/proxmenux/logs/lxc-updates"
 _LXC_UPDATE_LOG_RE = re.compile(r'^[1-9][0-9]*-scheduled-[a-f0-9]{32}\.log$')
 _LXC_UPDATE_LOG_KEEP_PER_CT = 10
@@ -24701,7 +24750,7 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
     reboot_packages: list[str] = []
     reboot_check_error: str | None = None
 
-    def finish(status: str, actual_target: str, executed: list[str]) -> dict:
+    def finish(status: str, actual_target: str, executed: list[str], notify: bool = True) -> dict:
         reason = '; '.join(dict.fromkeys(value for value in reasons if value)) or None
         duration_seconds = max(0, int(time.monotonic() - started_at))
         labels = _lxc_update_target_labels(requested_targets, [], before)
@@ -24743,6 +24792,7 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
             before_snapshot=before,
             reboot_required=reboot_required,
             reboot_packages=reboot_packages,
+            **({} if notify else {'notify': False}),
         )
         return {
             'status': status,
@@ -24773,41 +24823,77 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
         # may have intentionally stopped the CT after the scheduler's first
         # observation, and the OCI transaction can start a replacement CT
         # while validating its new image.
-        if _fast_guest_status(vmid, 'lxc') != 'running':
-            reason_code = 'stopped_container'
-            reasons.append('container was stopped before scheduled update could begin')
+        with _SCHEDULED_OCI_QUEUED_LOCK:
+            already_queued = vmid in _SCHEDULED_OCI_QUEUED
+            if not already_queued:
+                _SCHEDULED_OCI_QUEUED.add(vmid)
+        if already_queued:
+            reasons.append('the previous scheduled update of this container is still running')
             return finish('skipped', 'oci_image', [])
-        command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
-                   'manage', str(vmid), '--action', 'update', '--unattended']
-        storage = (sched.get('backup_storage') or '').strip()
-        if sched.get('backup') and storage:
-            command += ['--keep-backup', storage]
-        command.append('--acknowledge-external-data')
-        delay = int(sched.get('release_delay_days') or 0)
-        if delay > 0:
-            command += ['--min-image-age-days', str(delay)]
-        # No time limit: the update runs in a scope of its own and this run
-        # waits for its result, however long the image takes to download.
-        proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                              env=dict(os.environ, TERM='dumb'))
-        output = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\r', '', (proc.stdout or '') + (proc.stderr or ''))
-        _append_lxc_update_log(log_path, output)
+        try:
+            _SCHEDULED_OCI_LOCK.acquire()
+            try:
+                started_at = time.monotonic()
+                before = _lxc_update_snapshot(vmid)
+                if _fast_guest_status(vmid, 'lxc') != 'running':
+                    reason_code = 'stopped_container'
+                    reasons.append('container was stopped before scheduled update could begin')
+                    return finish('skipped', 'oci_image', [])
+                command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
+                           'manage', str(vmid), '--action', 'update', '--unattended']
+                storage = (sched.get('backup_storage') or '').strip()
+                if sched.get('backup') and storage:
+                    command += ['--keep-backup', storage]
+                command.append('--acknowledge-external-data')
+                delay = int(sched.get('release_delay_days') or 0)
+                if delay > 0:
+                    command += ['--min-image-age-days', str(delay)]
+                # No time limit: the update runs in a scope of its own and this run
+                # waits for its result, however long the image takes to download.
+                for attempt in range(1, _SCHEDULED_OCI_BUSY_ATTEMPTS + 1):
+                    proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                          env=dict(os.environ, TERM='dumb'))
+                    output = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\r', '', (proc.stdout or '') + (proc.stderr or ''))
+                    _append_lxc_update_log(log_path, output)
+                    if proc.returncode != 3 or attempt == _SCHEDULED_OCI_BUSY_ATTEMPTS:
+                        break
+                    _append_lxc_update_log(log_path, f'Another OCI operation was running; trying again in {_SCHEDULED_OCI_BUSY_WAIT}s\n')
+                    time.sleep(_SCHEDULED_OCI_BUSY_WAIT)
+            finally:
+                _SCHEDULED_OCI_LOCK.release()
+        finally:
+            with _SCHEDULED_OCI_QUEUED_LOCK:
+                _SCHEDULED_OCI_QUEUED.discard(vmid)
+        # The exit codes of `manage --unattended`.
         if proc.returncode == 0:
             return finish('success', 'oci_image', ['oci_image'])
-        if proc.returncode == 5:
+        if proc.returncode == 11:
+            reasons.append('the image is already up to date')
+            return finish('skipped', 'oci_image', [], notify=False)
+        if proc.returncode in (5, 8, 13):
             deferred_targets.append('oci_image')
-            reasons.append(f'the new image is younger than {delay} days')
+            reasons.append({
+                5: f'the new image was first seen less than {delay} days ago',
+                8: 'the registry could not be read to check the age of the new image',
+                13: f'the image tag keeps moving to new images; none was first seen at least {delay} days ago',
+            }[proc.returncode])
             return finish('deferred', 'oci_image', [])
-        if proc.returncode == 4:
-            reasons.append('the container has changes made outside ProxMenux; review them in OCI manager Apps')
+        skipped = {
+            2: 'the container is no longer a registered OCI application',
+            3: 'another OCI operation was running',
+            4: 'the update needs a decision that a scheduled run cannot take; run it from OCI manager Apps',
+            7: 'an interrupted OCI operation needs recovery; recover it in OCI manager Apps',
+            10: 'the container no longer matches its OCI record; it was not modified',
+        }
+        if proc.returncode in skipped:
+            reasons.append(skipped[proc.returncode])
             return finish('skipped', 'oci_image', [])
-        if proc.returncode == 3:
-            reasons.append('another OCI operation was running')
-            return finish('skipped', 'oci_image', [])
-        if proc.returncode == 7:
-            reasons.append('an interrupted OCI operation needs recovery; recover it in OCI manager Apps')
-            return finish('skipped', 'oci_image', [])
-        reasons.append('the OCI image update failed; the previous installation is restored when the update started')
+        if proc.returncode == 12:
+            reasons.append('the OCI image update failed; the previous installation was restored')
+        elif proc.returncode == 9:
+            reasons.append('the OCI image update failed and left an operation that needs recovery; recover it in OCI manager Apps')
+        else:
+            reasons.append('the OCI image update failed; the log of this run shows what was done')
         return finish('failure', 'oci_image', [])
     if not os.path.isfile(_APPLY_UPDATES_SCRIPT):
         reasons.append('update runner is not installed')

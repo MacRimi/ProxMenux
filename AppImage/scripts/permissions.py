@@ -236,6 +236,8 @@ _ACTION = {
     "/api/vms/<int:vmid>/firewall/settings": "admin",
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
+    # Restoring the mark rewrites the Notes, as editing them does.
+    "/api/lxc/<int:vmid>/oci-mark": "guests",
     "/api/oci/installed/": "guests",
     # Confirming that a container is the app's own lets it be managed as a guest.
     "/api/oci/installed/<app_id>/adopt": "guests",

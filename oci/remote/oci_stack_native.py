@@ -5,6 +5,7 @@ import copy
 import json
 import ipaddress
 import os
+import re
 from pathlib import Path
 import socket
 import stat
@@ -506,7 +507,14 @@ class NativeAdapter:
             archive, digest = resolve_archive(record, config, required_digest=digest,
                                               local_archives=local_archives)
         else:
-            reference = self.next_release(record['vmid'])
+            # A scheduled run installs the image it checked, never what the
+            # tag moved to since.
+            pin = None if force else (getattr(self, 'pinned', None) or {}).get(int(record['vmid']))
+            if pin:
+                required_digest, reference = pin
+                local_archives = ()
+            else:
+                reference = self.next_release(record['vmid'])
             kwargs = {'local_archives': local_archives,
                       'current': None if force else record['observed']['image']}
             if reference:
@@ -1405,7 +1413,8 @@ def follow_frontend_addresses(root, primary_id):
     return stale
 
 
-def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False):
+def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False,
+        pinned=None):
     if operation not in ('update', 'recreate'):
         raise ValueError(translate('Invalid stack operation'))
     root = instances.ROOT
@@ -1494,6 +1503,7 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
         adapter = NativeAdapter(root, journal, plan, acknowledge_external_data)
         adapter.keep_backup_requested = bool(keep_backup)
         adapter.forced = followed
+        adapter.pinned = pinned if operation == 'update' else None
         adapter.preflight()
         adapter.identify_hook_contract()
         msg_ok(f"{translate('Stack checked:')} {len(plan['members'])} {translate('containers')}")
@@ -1524,6 +1534,8 @@ def failure_summary(recovering):
     """What state the stack was left in after a failure, and what to do next."""
     journal = _current['journal']
     if journal is None or not journal.exists():
+        if not recovering:
+            member_tx.report_result('not-modified')
         return
     try:
         state = json.loads(journal.read_text())
@@ -1537,13 +1549,16 @@ def failure_summary(recovering):
     if phase == 'rolled-back':
         if state.get('stop_intent'):
             msg_warn(translate('Every member of the stack is back to its previous installation.'))
+            member_tx.report_result('restored')
         else:
             msg_warn(translate('No container of the stack was modified.'))
+            member_tx.report_result('not-modified')
     elif phase == 'committed':
         msg_warn(translate('The stack update was saved.'))
     elif phase in ('prepared', 'preparing') and not state.get('stop_intent'):
         # Still preparing: no member was stopped or changed.
         msg_warn(translate('No container of the stack was modified.'))
+        member_tx.report_result('not-modified')
     else:
         msg_warn(translate('The stack operation stopped halfway. Select the stack again in the OCI management menu to recover it.'))
         return
@@ -1561,18 +1576,29 @@ def main():
     parser.add_argument('--recovery-backend', choices=['backup', 'auto'])
     parser.add_argument('--keep-current', action='store_true',
                         help='close a recovery whose members were all restored, keeping their current state')
+    parser.add_argument('--pinned', nargs=2, action='append', default=[], metavar=('VMID', 'DIGEST'))
+    parser.add_argument('--pinned-release', nargs=2, action='append', default=[], metavar=('VMID', 'REFERENCE'))
     args = parser.parse_args()
     if args.recovery_backend:
         os.environ['PROXMENUX_OCI_RECOVERY'] = args.recovery_backend
     if os.geteuid() != 0:
         parser.error(translate('Root privileges on the Proxmox node are required'))
     try:
-        run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
-            keep_current=args.keep_current)
+        releases = {int(member): reference for member, reference in args.pinned_release}
+        pinned = {}
+        for member, digest in args.pinned:
+            if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
+                raise ValueError(translate('Invalid registry digest'))
+            pinned[int(member)] = (digest, releases.get(int(member)))
+        result = run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
+                     keep_current=args.keep_current, pinned=pinned or None)
+        if not args.recover and isinstance(result, dict) and result.get('no_change'):
+            member_tx.report_result('up-to-date')
         return 0
     except BlockingIOError as error:
         msg_error(instances.busy_reason(
             error, translate('Another OCI operation is using the registry. This operation was not started.')))
+        member_tx.report_result('busy')
         return 1
     except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as error:
         # An error that started an automatic recovery was already shown before it.
