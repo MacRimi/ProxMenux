@@ -75,6 +75,22 @@ class ScriptParameters(unittest.TestCase):
                          ("C.UTF-8", "105", "web", "/tmp/web.log"))
 
 
+    def test_a_menu_the_script_opens_knows_the_permissions_of_the_account(self):
+        # Modify of an OCI application offers the firewall of its second
+        # network device only to an account that administers.
+        with mock.patch.dict(os.environ, {"PROXMENUX_MONITOR_PERMISSIONS": "admin execute"}):
+            env = self.t["_script_env"]({"VMID": "105"}, "/tmp/web.log",
+                                        permissions.permissions_of("operator_no_terminal"))
+            self.assertEqual(env["PROXMENUX_MONITOR_PERMISSIONS"].split(),
+                             sorted(permissions.permissions_of("operator_no_terminal")))
+            self.assertNotIn("admin", env["PROXMENUX_MONITOR_PERMISSIONS"].split())
+            # Never the Monitor's own value, nor one the client sends.
+            self.assertNotIn("PROXMENUX_MONITOR_PERMISSIONS", self.t["_script_env"]({}, "/tmp/web.log"))
+        with self.assertRaises(ValueError):
+            self.t["_script_params"]("oci/manage_instance.sh", {"PROXMENUX_MONITOR_PERMISSIONS": "admin"})
+        self.assertIn("env = _script_env(params, web_log_path, granted)", TERMINAL.read_text())
+
+
 class ScriptNeeds(unittest.TestCase):
     def setUp(self):
         self.need = terminal()["_script_need"]

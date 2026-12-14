@@ -2341,6 +2341,7 @@
       "memberNote": "This container belongs to a multi-container application whose main container is {primary}, and it is not updated on its own. Updates are applied from the main container, which updates all {count} containers together.",
       "openPrimary": "Open the main container",
       "pendingNote": "An operation on this container was interrupted; Recover opens its recovery.",
+      "unmanagedNetworkNote": "The second network device (net1) of this application is not host-managed, so Proxmox does not give it its address and it stays down. Modify offers to fix it.",
       "busyNote": "An OCI operation is working on this container or waits for its recovery.",
       "update": "Update",
       "modify": "Modify",

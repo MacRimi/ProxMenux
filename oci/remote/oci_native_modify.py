@@ -140,7 +140,8 @@ def plan(record, candidate, config):
             raise ValueError(translate('Unsupported network settings'))
         if not re.fullmatch(r'[A-Za-z0-9_.:-]+', network['bridge']):
             raise ValueError(translate('Invalid bridge'))
-        if not Path('/sys/class/net', network['bridge'], 'bridge').is_dir():
+        import oci_extra_network
+        if not oci_extra_network.bridge_exists(network['bridge']):
             raise ValueError(translate('The selected bridge does not exist'))
         address = network['ipv4']
         if address not in ('dhcp', 'manual'):

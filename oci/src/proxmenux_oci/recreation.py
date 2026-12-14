@@ -3,6 +3,7 @@ import copy
 import json
 import os
 import re
+import subprocess
 from pathlib import Path, PurePosixPath
 
 from .i18n import N_, translate
@@ -251,7 +252,7 @@ def apply_path_changes(deployment, changes):
     deployment['mounts'] = mounts + changes['add']
 
 
-def modification_options(candidate):
+def modification_options(candidate, config=None):
     """Only offer supported settings; never put environment values in the menu."""
     deployment = candidate['deployment']
     resources = deployment['resources']
@@ -268,8 +269,12 @@ def modification_options(candidate):
         ('network', row(translate('Network'),
                         f"{network.get('bridge', '-')} · {'DHCP' if address == 'dhcp' else address}"
                         + (f" · VLAN {network['vlan_tag']}" if network.get('vlan_tag') else ''))),
-        ('paths', row(translate('Paths'), len(editable_paths(deployment)))),
     ]
+    from . import extra_network
+    if extra_network.offered(candidate):
+        shown = config if config is not None else (candidate.get('observed') or {}).get('config')
+        options.append(('network2', row(translate('Second network'), extra_network.summary(shown))))
+    options.append(('paths', row(translate('Paths'), len(editable_paths(deployment)))))
     from . import mount_idmap
     if not candidate.get('stack') and mount_idmap.eligible(deployment) and mount_idmap.backend().supported():
         options.append(('idmap', translate('Mount user mapping (idmap)')))
@@ -396,9 +401,48 @@ def edit_section(candidate, ui, setting):
         wizard.close()
 
 
-def edit_recreation(record, ui, *, cancelled_result=None):
-    """Keep a draft; optionally distinguish cancellation from an unchanged review."""
+# Modify ended without a proposal after a change of the second network
+# device was applied: the operation completed.
+APPLIED = object()
+
+
+def second_network(ui, record, action=None):
+    """Apply a change of net1 at once. The record as it is afterwards and
+    whether the change was applied, or (None, False) when nothing ran."""
+    from . import extra_network
+    try:
+        result = extra_network.edit(ui, record, action)
+    except UserCancelled:
+        return None, False
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        ui.message(str(error), extra_network.title())
+        return None, False
+    if result is None:
+        return None, False
+    import oci_instances as instances
+    return instances.read(instances.ROOT, record['vmid']), bool(result)
+
+
+def offer_host_managed(ui, record, config):
+    """A net1 that is not host-managed never gets its address in an
+    application container: the fix is offered when Modify opens."""
+    from . import extra_network
+    if not config or not extra_network.offered(record) or not extra_network._engine().unmanaged(config):
+        return None, False
+    if not ui.confirm(translate('The second network device (net1) of this application is not host-managed, so '
+                                'Proxmox does not give it its address and it stays down. Make it host-managed now?'), True):
+        return None, False
+    return second_network(ui, record, 'host-managed')
+
+
+def edit_recreation(record, ui, *, cancelled_result=None, config=None):
+    """Keep a draft; optionally distinguish cancellation from an unchanged review.
+    A change of the second network device is applied at once, on its own;
+    leaving Modify after it returns APPLIED."""
     from .cli import _deployment_summary_text
+    changed, applied = offer_host_managed(ui, record, config)
+    if changed is not None:
+        record, config = changed, None
     candidate = copy.deepcopy(record)
     selected = 'cores'
     while True:
@@ -407,14 +451,16 @@ def edit_recreation(record, ui, *, cancelled_result=None):
         text = (f"CT {record.get('vmid', '-')}: {candidate['deployment'].get('hostname', '')}\n"
                 f"{status}\n\n"
                 + translate('Choose a setting. Changes are applied only after the final review.'))
-        selected = ui.choose(text, modification_options(candidate), selected,
+        selected = ui.choose(text, modification_options(candidate, config), selected,
                              title=translate('Modify OCI'), show_tags=False)
         if selected is None or selected == 'discard':
             if not pending or ui.confirm(translate('Discard unapplied changes?'), False):
-                return cancelled_result
+                return APPLIED if applied else cancelled_result
             selected = 'apply'
         elif selected == 'apply':
             if not pending:
+                if applied:
+                    return APPLIED
                 ui.message(translate('Nothing was changed.'), translate('Modify OCI'))
                 return None
             if ui.review(_deployment_summary_text(candidate['template'], candidate['deployment']),
@@ -423,6 +469,16 @@ def edit_recreation(record, ui, *, cancelled_result=None):
                 if record.get('observed', {}).get('config_sha256'):
                     proposal['base_config_sha256'] = record['observed']['config_sha256']
                 return proposal
+        elif selected == 'network2':
+            if pending:
+                ui.message(translate('Apply or discard the other changes first: the second network device is changed on its own.'),
+                           translate('Modify OCI'))
+                continue
+            changed, done = second_network(ui, record)
+            if changed is not None:
+                record, config = changed, None
+                candidate = copy.deepcopy(record)
+                applied = applied or done
         else:
             candidate = edit_section(candidate, ui, selected)
 

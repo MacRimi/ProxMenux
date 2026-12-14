@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Removes an OCI installation: its containers with the volumes they own, the
-private network of a multi-container application, its saved record and what
+private network of a multi-container application or the one created from
+Modify once no guest uses it, its saved record and what
 it left on the host for those containers. Host directories are left exactly
 as they are."""
 from __future__ import annotations
@@ -23,6 +24,7 @@ import oci_compose_jobs as compose_jobs
 import oci_stack_public_routes as public_routes
 from oci_installation_state import parse_config
 import oci_console
+import oci_extra_network as extra_network
 import oci_runtime_settings as runtime_settings
 import oci_usb_passthrough as usb_passthrough
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error
@@ -708,6 +710,10 @@ def sweep_orphans(root):
             cleaned.append(vmid)
     if cleaned:
         release_shared_host_files(hookscripts)
+    try:
+        extra_network.release_unused(root, quiet=True)
+    except (OSError, ValueError):
+        pass
     return cleaned
 
 
@@ -1016,6 +1022,9 @@ def remove(root, vmid, answers=None):
                 msg_warn(f"{translate('Could not restore the ProxMenux mark in the Notes of the container:')} CT {member}")
     msg_info(translate('Removing the containers...'))
     hookscripts, removed = [], set()
+    # The private networks created from Modify that these containers were on.
+    own_bridges = set().union(*(extra_network.bridges_of(config) for _, _, config, state in plan
+                                if state in ('destroy', 'gone')))
     for member, record, config, state in plan:
         identity = record['installation_id'] if record is not None else None
         if state == 'destroy':
@@ -1062,6 +1071,15 @@ def remove(root, vmid, answers=None):
             incomplete = True
         else:
             msg_ok(f"{translate('Private network of the application released:')} {bridge}")
+    # A private network created from Modify goes with the last guest on it.
+    try:
+        if not extra_network.release_unused(root, removed, own=own_bridges):
+            incomplete = True
+    except (OSError, ValueError):
+        unreleased = sorted(own_bridges & set(extra_network.registry(root)))
+        if unreleased:
+            msg_warn(f"{translate('Could not complete private network release:')} {', '.join(unreleased)}")
+            incomplete = True
     if not remove_owned_host_firewall(primary):
         incomplete = True
     release_shared_host_files(hookscripts)

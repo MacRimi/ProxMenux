@@ -718,9 +718,13 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         proposal = None
         if action == 'modify':
             from .recreation import edit_recreation
-            proposal = edit_recreation(record, ui, cancelled_result=CANCELLED)
+            proposal = edit_recreation(record, ui, cancelled_result=CANCELLED, config=current_config)
             if proposal is CANCELLED:
                 return CANCELLED
+            from .recreation import APPLIED
+            if proposal is APPLIED:
+                # Only the second network device changed, and it is applied.
+                return True
             if proposal is None:
                 return False
         else:

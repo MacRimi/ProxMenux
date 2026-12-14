@@ -2030,6 +2030,7 @@
       "memberNote": "Tento kontajner patrí do aplikácie s viacerými kontajnermi, ktorej hlavný CT je {primary}, a neaktualizuje sa samostatne. Aktualizácia sa vykonáva z hlavného CT, ktorý aktualizuje všetkých {count} kontajnerov naraz.",
       "openPrimary": "Otvoriť hlavný CT",
       "pendingNote": "Operácia na tomto kontajneri zostala nedokončená. Tlačidlo Obnoviť otvorí možnosti obnovenia.",
+      "unmanagedNetworkNote": "Druhé sieťové zariadenie (net1) tejto aplikácie nie je host-managed, preto mu Proxmox nepridelí adresu a zostane neaktívne. Upraviť ponúkne opravu.",
       "busyNote": "Na tomto kontajneri prebieha operácia OCI alebo čaká na obnovenie.",
       "update": "Aktualizovať",
       "modify": "Upraviť",

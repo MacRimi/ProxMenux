@@ -201,12 +201,16 @@ def _script_need(relative, params):
     return _SCRIPT_NEEDS.get(relative, 'execute')
 
 
-def _script_env(params, web_log_path):
+def _script_env(params, web_log_path, granted=None):
     """The environment of a script: the Monitor's own, without what changes
-    how bash starts, plus the validated parameters."""
+    how bash starts, plus the validated parameters and the permissions of
+    the account, so a menu the script opens offers no more than they allow."""
     env = {k: v for k, v in os.environ.items()
-           if k not in _UNSAFE_ENV_NAMES and not k.startswith('BASH_FUNC_')}
+           if k not in _UNSAFE_ENV_NAMES and not k.startswith('BASH_FUNC_')
+           and k != 'PROXMENUX_MONITOR_PERMISSIONS'}
     env.update(params)
+    if granted is not None:
+        env['PROXMENUX_MONITOR_PERMISSIONS'] = ' '.join(sorted(granted))
     env['EXECUTION_MODE'] = 'web'
     env['WEB_LOG'] = web_log_path
     env['PYTHONUNBUFFERED'] = '1'
@@ -763,7 +767,7 @@ def script_websocket(ws, session_id):
     # Create pseudo-terminal for script execution
     master_fd, slave_fd = pty.openpty()
     
-    env = _script_env(params, web_log_path)
+    env = _script_env(params, web_log_path, granted)
 
     script_started_at = time.monotonic()
     script_process = subprocess.Popen(

@@ -1896,6 +1896,7 @@
       "memberNote": "Este contenedor forma parte de una aplicación multicontenedor cuyo contenedor principal es {primary}, y no se actualiza de forma individual. La actualización se hace desde el contenedor principal, que actualiza a la vez los {count} contenedores.",
       "openPrimary": "Abrir el contenedor principal",
       "pendingNote": "Una operación sobre este contenedor quedó interrumpida; Recuperar abre su recuperación.",
+      "unmanagedNetworkNote": "El segundo dispositivo de red (net1) de esta aplicación no es host-managed, así que Proxmox no le asigna su dirección y queda inactivo. Modificar ofrece corregirlo.",
       "busyNote": "Una operación OCI está trabajando en este contenedor o espera su recuperación.",
       "update": "Actualizar",
       "modify": "Modificar",

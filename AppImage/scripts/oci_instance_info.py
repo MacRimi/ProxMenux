@@ -4,8 +4,9 @@ Read-only view of the installation record OCI manager Apps keeps for every
 container it created: whether the container is one, whether it belongs to a
 multi-container application, whether it uses host directories (which its
 backup does not revert), whether an operation is pending, whether it is
-restarted when it stops on its own and whether it was restored from a backup
-and is not registered on this host yet. Nothing here
+restarted when it stops on its own, whether it was restored from a backup
+and is not registered on this host yet, and whether its second network device
+lacks the host-managed setting it needs. Nothing here
 changes the record or runs inside the container; restore_mark only puts the
 ProxMenux mark back in the Notes of a container confirmed as the application.
 """
@@ -272,6 +273,21 @@ def _host_dirs(record: dict) -> bool:
     return any(isinstance(m, dict) and m.get("type") == "host-bind" for m in mounts)
 
 
+def unmanaged_network(record: dict, config: str | None) -> bool:
+    """Whether the second network device (net1) of a standalone application
+    is not host-managed: Proxmox does not give it its address then, and
+    nothing inside an application container does. Modify offers the fix."""
+    if not config:
+        return False
+    try:
+        if ENGINE_REMOTE not in sys.path:
+            sys.path.insert(0, ENGINE_REMOTE)
+        import oci_extra_network
+        return bool(oci_extra_network.eligible(record) and oci_extra_network.unmanaged(config))
+    except Exception:
+        return False
+
+
 def info(vmid: int) -> dict:
     vmid = int(vmid)
     result = {
@@ -331,6 +347,8 @@ def info(vmid: int) -> dict:
         watchdog=len(records) == (len(members) or 1)
         and all((r.get("deployment") or {}).get("watchdog") is True for r in records),
     )
+    if not result["stack"] and unmanaged_network(record, _config(vmid)):
+        result["unmanaged_network"] = True
     return result
 
 

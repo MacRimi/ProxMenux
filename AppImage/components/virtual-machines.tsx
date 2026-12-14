@@ -101,6 +101,9 @@ interface OciInstanceInfo {
   // Its disks, mount points, network or image differ from its record.
   mark_other_guest?: boolean
   installation_id?: string
+  // Its second network device (net1) is not host-managed, so Proxmox does
+  // not give it its address.
+  unmanaged_network?: boolean
 }
 
 interface LxcUpdateCheck {
@@ -5727,6 +5730,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                               )}
                               {ociInstance.pending && (
                                 <div className="text-xs text-amber-400 mt-3 leading-relaxed">{t("vmLxc.ociUpdates.pendingNote")}</div>
+                              )}
+                              {ociInstance.unmanaged_network && !ociInstance.pending && (
+                                <div className="text-xs text-amber-400 mt-3 leading-relaxed">{t("vmLxc.ociUpdates.unmanagedNetworkNote")}</div>
                               )}
                               <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
                                 {!ociInstance.pending && capabilities.guests && (

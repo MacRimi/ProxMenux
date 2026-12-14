@@ -1743,6 +1743,7 @@
       "memberNote": "Ce conteneur fait partie d'une application multi-conteneurs dont le CT principal est {primary} et n'est pas mis à jour séparément. La mise à jour se fait depuis le CT principal, qui met à jour les {count} conteneurs ensemble.",
       "openPrimary": "Ouvrir le CT principal",
       "pendingNote": "Une opération sur ce conteneur a été interrompue ; « Récupérer » ouvre sa procédure de récupération.",
+      "unmanagedNetworkNote": "Le deuxième périphérique réseau (net1) de cette application n’est pas host-managed : Proxmox ne lui attribue pas son adresse et il reste inactif. « Modifier » propose de le corriger.",
       "busyNote": "Une opération OCI est en cours sur ce conteneur ou attend sa récupération.",
       "update": "Mettre à jour",
       "modify": "Modifier",

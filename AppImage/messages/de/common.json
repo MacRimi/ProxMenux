@@ -1743,6 +1743,7 @@
       "memberNote": "Dieser Container gehört zu einer Multi-Container-Anwendung mit dem Haupt-CT {primary} und wird nicht einzeln aktualisiert. Die Aktualisierung erfolgt über den Haupt-CT, der alle {count} Container gemeinsam aktualisiert.",
       "openPrimary": "Haupt-CT öffnen",
       "pendingNote": "Ein Vorgang an diesem Container wurde unterbrochen. Wiederherstellen öffnet seine Wiederherstellung.",
+      "unmanagedNetworkNote": "Das zweite Netzwerkgerät (net1) dieser Anwendung ist nicht host-managed, daher vergibt Proxmox ihm keine Adresse und es bleibt inaktiv. Ändern bietet die Korrektur an.",
       "busyNote": "Ein OCI-Vorgang arbeitet an diesem Container oder wartet auf seine Wiederherstellung.",
       "update": "Aktualisieren",
       "modify": "Ändern",

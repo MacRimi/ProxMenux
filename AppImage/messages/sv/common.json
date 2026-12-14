@@ -1743,6 +1743,7 @@
       "memberNote": "Den här containern ingår i en applikation med flera containrar vars huvud-CT är {primary} och uppdateras inte separat. Uppdateringen görs från huvud-CT:n, som uppdaterar alla {count} containrar tillsammans.",
       "openPrimary": "Öppna huvud-CT:n",
       "pendingNote": "En åtgärd på den här containern avbröts; Återställ öppnar dess återställning.",
+      "unmanagedNetworkNote": "Den andra nätverksenheten (net1) i det här programmet är inte host-managed, så Proxmox ger den ingen adress och den förblir nere. Ändra erbjuder att rätta det.",
       "busyNote": "En OCI-åtgärd pågår på den här containern eller väntar på återställning.",
       "update": "Uppdatera",
       "modify": "Ändra",

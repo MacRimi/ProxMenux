@@ -62,6 +62,8 @@ def removal_scope(path, scope):
     scope.setdefault('private_network', lambda primary: (
         (scope['private_bridge'](primary), '10.77.9.0/24') if scope['private_bridge'](primary) else None))
     scope.setdefault('foreign_bridge', lambda bridge, subnet: False)
+    scope.setdefault('extra_network', SimpleNamespace(release_unused=lambda *args, **kwargs: True,
+                                                      bridges_of=lambda config: set(), registry=lambda root: {}))
     scope.setdefault('SYS_NET', Path('/inert/net'))
     scope.setdefault('STACK_CONTRACTS', Path('/inert/priv'))
     scope.setdefault('_oci_registrations_only', lambda vmid: True)
