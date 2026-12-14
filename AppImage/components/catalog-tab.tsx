@@ -1027,9 +1027,9 @@ function CollectionNameDialog({ title, initial, submitLabel, busy, error, onSubm
 function NewCollectionTile({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick}
-      className="flex h-full w-full items-center gap-3 rounded-xl border border-dashed border-border bg-card p-3 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-[10px] border border-border text-muted-foreground">
-        <Plus className="h-4 w-4" />
+      className="flex h-full w-full items-center gap-3.5 rounded-xl border border-dashed border-border bg-card p-3.5 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="grid h-12 w-12 flex-shrink-0 place-items-center rounded-[13px] border border-border text-muted-foreground">
+        <Plus className="h-7 w-7" />
       </span>
       <b className="truncate font-semibold">{label}</b>
     </button>
@@ -1461,12 +1461,12 @@ export function CatalogTab() {
             <h2 className="m-0 text-lg font-semibold">{t("catalog.collections.title")}</h2>
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {newDays > 0 && (
-                <Tile className="h-full" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
+                <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
                   hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
                   onClick={() => setView({ type: "new" })} />
               )}
               {collections.map(collection => (
-                <Tile key={collection.id} className="h-full" size="sm"
+                <Tile key={collection.id} className="h-full"
                   icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
                   hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
                   onClick={() => setView({ type: "collection", id: collection.id })} />
