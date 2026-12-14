@@ -78,6 +78,10 @@
                 "Sex program som väljs slumpmässigt vid varje besök, de med skärmbilder först. De byts med några sekunders mellanrum och stannar medan pekaren är över dem. <strong>Visa detaljer</strong> öppnar bladet."
               ],
               [
+                "Samlingar",
+                "Rutan <strong>Nya de senaste 30 dagarna</strong> och kontots samlingar i ett rutnät under Utvalda. Bokmärket på ett kort eller i bladet sparar en app i dem."
+              ],
+              [
                 "ProxMenux-verktyg",
                 "En ruta per avsnitt i konsolmenyn. <strong>ProxMenux-tillägg</strong> visas som <strong>Kommer snart</strong>."
               ],
@@ -87,7 +91,7 @@
               ],
               [
                 "Appkategorier",
-                "<strong>Nya de senaste 30 dagarna</strong>, <strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
+                "<strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
               ]
             ]
           }
@@ -110,6 +114,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Avsnittet Disk Manager med sju verktyg från konsolmenyn, vart och ett med ProxMenux-logotypen och etiketten Disk Manager",
             "caption": "Avsnittet Disk Manager, med samma alternativ som konsolmenyn."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Samlingar",
+      "intro": "Appar kan sparas i kontots samlingar utan att installeras först.",
+      "blocks": [
+        {
+          "p": "Bokmärket på ett kort och i en apps blad öppnar <strong>Spara i en samling</strong>. Det sparar aldrig appen direkt: dialogen listar kontots samlingar, markerar de som redan innehåller den och har ett fält för att skapa en ny."
+        },
+        {
+          "p": "<strong>Sparade</strong> är standardsamlingen. De andra samlingarna är dina: du kan skapa, byta namn på och ta bort dem. De tillhör det inloggade kontot och lagras i Monitorns databas, så de följer kontot mellan webbläsare och delas inte med andra konton."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>Spara i en samling</strong>: öppnar väljaren från ett kort eller bladet. En app kan finnas i flera samlingar; bokmärket är fyllt när den finns i minst en.",
+              "<strong>Spara</strong>: med ett nytt namn skapas samlingen och appen läggs till; med en vald samling stängs väljaren.",
+              "<strong>Samlingsvy</strong>: öppnas från rutan under Utvalda och listar apparna i den. <strong>Byt namn</strong> och <strong>Ta bort</strong> visas bara för dina egna samlingar; <strong>Sparade</strong> kan inte byta namn på eller tas bort.",
+              "<strong>Monitor med skrivskydd</strong>: samlingarna syns, men bokmärkena och åtgärderna som ändrar dem är inaktiverade."
+            ]
+          }
+        },
+        {
+          "p": "Under Utvalda delar rutan <strong>Nya de senaste 30 dagarna</strong>, <strong>Sparade</strong>, dina samlingar och <strong>Ny samling</strong> samma rutnät som rutorna nedanför; fler än fyra går vidare till en ny rad."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Dialogen Spara i en samling med samlingarna Sparade och Media, namnfältet och knapparna Avbryt och Spara.",
+            "caption": "Väljaren från ett kort eller bladet, med kontots samlingar."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Per konto",
+            "body": "Samlingarna lagras i Monitorns databas för det inloggade kontot, inte i webbläsaren. Två konton i samma Monitor ser inte varandras samlingar. I en Monitor utan konton tillhör de den enda lokala ägaren."
           }
         }
       ]

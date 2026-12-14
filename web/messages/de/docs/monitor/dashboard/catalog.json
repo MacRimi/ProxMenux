@@ -78,6 +78,10 @@
                 "Sechs bei jedem Besuch zufällig gewählte Anwendungen, die mit Screenshots zuerst. Sie wechseln alle paar Sekunden und halten an, solange der Mauszeiger darüber steht. <strong>Details anzeigen</strong> öffnet das Datenblatt."
               ],
               [
+                "Sammlungen",
+                "Die Kachel <strong>Neu in den letzten 30 Tagen</strong> und die Sammlungen des Kontos, in einem Raster unter Empfohlen. Über das Lesezeichen einer Karte oder des Datenblatts wird eine Anwendung darin gespeichert."
+              ],
+              [
                 "ProxMenux-Werkzeuge",
                 "Eine Kachel pro Abschnitt des Konsolenmenüs. <strong>ProxMenux-Plugins</strong> wird als <strong>Demnächst</strong> angezeigt."
               ],
@@ -87,7 +91,7 @@
               ],
               [
                 "App-Kategorien",
-                "<strong>Neu in den letzten 30 Tagen</strong>, <strong>Alle Apps</strong> und eine Kachel pro Kategorie, beginnend mit der Kategorie mit den meisten Anwendungen."
+                "<strong>Alle Apps</strong> und eine Kachel pro Kategorie, beginnend mit der Kategorie mit den meisten Anwendungen."
               ]
             ]
           }
@@ -110,6 +114,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Abschnitt Disk Manager mit sieben Werkzeugen des Konsolenmenüs, jedes mit dem ProxMenux-Logo und dem Chip Disk Manager",
             "caption": "Der Abschnitt Disk Manager, mit denselben Optionen wie das Konsolenmenü."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Sammlungen",
+      "intro": "Anwendungen lassen sich in den Sammlungen des Kontos speichern, ohne sie zuerst zu installieren.",
+      "blocks": [
+        {
+          "p": "Das Lesezeichen auf einer Karte und im Datenblatt einer Anwendung öffnet <strong>In einer Sammlung speichern</strong>. Es speichert die Anwendung nie direkt: Der Dialog zeigt die Sammlungen des Kontos, markiert die, die sie bereits enthalten, und bietet ein Feld zum Erstellen einer neuen."
+        },
+        {
+          "p": "<strong>Gespeichert</strong> ist die Standardsammlung. Die anderen Sammlungen gehören dir: Du kannst sie erstellen, umbenennen und löschen. Sie gehören zum angemeldeten Konto und liegen in der Datenbank des Monitors, sodass sie dem Konto über Browser hinweg folgen und nicht mit anderen Konten geteilt werden."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>In einer Sammlung speichern</strong>: öffnet die Auswahl von einer Karte oder dem Datenblatt. Eine Anwendung kann in mehreren Sammlungen sein; das Lesezeichen ist gefüllt, wenn sie in mindestens einer ist.",
+              "<strong>Speichern</strong>: Mit einem neuen Namen wird die Sammlung erstellt und die Anwendung hinzugefügt; mit einer ausgewählten Sammlung wird die Auswahl geschlossen.",
+              "<strong>Sammlungsansicht</strong>: öffnet sich über die Kachel unter Empfohlen und listet die Anwendungen darin. <strong>Umbenennen</strong> und <strong>Löschen</strong> erscheinen nur bei deinen eigenen Sammlungen; <strong>Gespeichert</strong> kann nicht umbenannt oder gelöscht werden.",
+              "<strong>Monitor mit Leserechten</strong>: Die Sammlungen sind sichtbar, aber die Lesezeichen und die Aktionen, die sie ändern, sind deaktiviert."
+            ]
+          }
+        },
+        {
+          "p": "Unter Empfohlen teilen sich die Kachel <strong>Neu in den letzten 30 Tagen</strong>, <strong>Gespeichert</strong>, deine Sammlungen und <strong>Neue Sammlung</strong> dasselbe Raster wie die Kacheln darunter; ab mehr als vier geht es in eine neue Zeile."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Dialog „In einer Sammlung speichern“ mit den Sammlungen Gespeichert und Media, dem Feld für den Namen und den Schaltflächen Abbrechen und Speichern.",
+            "caption": "Die Auswahl einer Karte oder des Datenblatts mit den Sammlungen des Kontos."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Pro Konto",
+            "body": "Sammlungen werden in der Datenbank des Monitors für das angemeldete Konto gespeichert, nicht im Browser. Zwei Konten desselben Monitors sehen die Sammlungen des jeweils anderen nicht. In einem Monitor ohne Konten gehören sie dem einzigen lokalen Eigentümer."
           }
         }
       ]

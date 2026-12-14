@@ -71,6 +71,10 @@
                 "Six applications chosen at random on each visit, those with screenshots first. They change every few seconds and stop while the pointer is over them. <strong>View details</strong> opens the sheet."
               ],
               [
+                "Collections",
+                "The <strong>New in the last 30 days</strong> tile and the collections of the account, in a grid under Featured. The bookmark of a card or the sheet saves an application in them."
+              ],
+              [
                 "ProxMenux tools",
                 "One tile per section of the console menu. <strong>ProxMenux plugins</strong> is shown as <strong>Coming soon</strong>."
               ],
@@ -80,7 +84,7 @@
               ],
               [
                 "App categories",
-                "<strong>New in the last 30 days</strong>, <strong>All apps</strong> and one tile per category, from the one with most applications."
+                "<strong>All apps</strong> and one tile per category, from the one with most applications."
               ]
             ]
           }
@@ -103,6 +107,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Disk Manager section with seven tools of the console menu, each with the ProxMenux logo and the Disk Manager chip",
             "caption": "The Disk Manager section, with the same options as the console menu."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Collections",
+      "intro": "Applications can be saved in the collections of the account without installing them first.",
+      "blocks": [
+        {
+          "p": "The bookmark on a card and in the sheet of an application opens <strong>Save in a collection</strong>. It never saves the application directly: the dialog lists the collections of the account, marks the ones that already contain it, and has a field to create a new one."
+        },
+        {
+          "p": "<strong>Saved</strong> is the default collection. The other collections are yours: you can create, rename and delete them. They belong to the signed-in account and are kept in the Monitor database, so they follow the account across browsers and are not shared with other accounts."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>Save in a collection</strong>: opens the picker from a card or the sheet. An application can be in more than one collection; the bookmark is filled when it is in at least one.",
+              "<strong>Save</strong>: with a new name, creates the collection and adds the application; with a collection selected, closes the picker.",
+              "<strong>Collection view</strong>: opens from the tile under Featured and lists the applications in it. <strong>Rename</strong> and <strong>Delete</strong> appear only for your own collections; <strong>Saved</strong> cannot be renamed or deleted.",
+              "<strong>Read-only Monitor</strong>: the collections are visible, but the bookmarks and the actions that change them are disabled."
+            ]
+          }
+        },
+        {
+          "p": "The row under Featured shows the <strong>New in the last 30 days</strong> tile, <strong>Saved</strong>, your collections and <strong>New collection</strong>, in the same grid as the tiles below. With more than four it wraps to a new row."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Save in a collection dialog with the Saved and Media collections, the collection name field and the Cancel and Save buttons.",
+            "caption": "The picker of a card or the sheet, with the collections of the account."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Per account",
+            "body": "Collections are stored in the Monitor database for the signed-in account, not in the browser. Two accounts of the same Monitor do not see each other's collections. In a Monitor without accounts, they belong to the single local owner."
           }
         }
       ]

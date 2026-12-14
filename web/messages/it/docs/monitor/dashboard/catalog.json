@@ -78,6 +78,10 @@
                 "Sei applicazioni scelte a caso a ogni visita, prima quelle con screenshot. Cambiano ogni pochi secondi e si fermano mentre il puntatore è sopra di esse. <strong>Vedi dettagli</strong> apre la scheda informativa."
               ],
               [
+                "Collezioni",
+                "Il riquadro <strong>Nuove negli ultimi 30 giorni</strong> e le collezioni dell’account, in una griglia sotto In evidenza. Il segnalibro di una scheda o della scheda informativa salva un’applicazione al loro interno."
+              ],
+              [
                 "Strumenti di ProxMenux",
                 "Un riquadro per ogni sezione del menu della console. <strong>Plugin di ProxMenux</strong> è mostrato come <strong>Prossimamente</strong>."
               ],
@@ -87,7 +91,7 @@
               ],
               [
                 "Categorie di app",
-                "<strong>Nuove negli ultimi 30 giorni</strong>, <strong>Tutte le app</strong> e un riquadro per categoria, a partire da quella con più applicazioni."
+                "<strong>Tutte le app</strong> e un riquadro per categoria, a partire da quella con più applicazioni."
               ]
             ]
           }
@@ -110,6 +114,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Sezione Disk Manager con sette strumenti del menu della console, ognuno con il logo di ProxMenux e l’etichetta Disk Manager",
             "caption": "La sezione Disk Manager, con le stesse opzioni del menu della console."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Collezioni",
+      "intro": "Le applicazioni possono essere salvate nelle collezioni dell’account senza installarle prima.",
+      "blocks": [
+        {
+          "p": "Il segnalibro su una scheda e nella scheda informativa di un’applicazione apre <strong>Salva in una collezione</strong>. Non salva mai l’applicazione direttamente: la finestra elenca le collezioni dell’account, segna quelle che la contengono già e ha un campo per crearne una nuova."
+        },
+        {
+          "p": "<strong>Salvate</strong> è la collezione predefinita. Le altre collezioni sono tue: puoi crearle, rinominarle ed eliminarle. Appartengono all’account con cui hai effettuato l’accesso e sono conservate nel database del Monitor, quindi seguono l’account tra i browser e non sono condivise con altri account."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>Salva in una collezione</strong>: apre il selettore da una scheda o dalla scheda informativa. Un’applicazione può essere in più collezioni; il segnalibro è pieno quando è in almeno una.",
+              "<strong>Salva</strong>: con un nuovo nome, crea la collezione e aggiunge l’applicazione; con una collezione selezionata, chiude il selettore.",
+              "<strong>Vista della collezione</strong>: si apre dal riquadro sotto In evidenza e mostra le applicazioni che contiene. <strong>Rinomina</strong> ed <strong>Elimina</strong> compaiono solo per le tue collezioni; <strong>Salvate</strong> non può essere rinominata o eliminata.",
+              "<strong>Monitor in sola lettura</strong>: le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati."
+            ]
+          }
+        },
+        {
+          "p": "Sotto In evidenza, il riquadro <strong>Nuove negli ultimi 30 giorni</strong>, <strong>Salvate</strong>, le tue collezioni e <strong>Nuova collezione</strong> condividono la stessa griglia dei riquadri sottostanti; oltre quattro passano a una nuova riga."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Finestra Salva in una collezione con le collezioni Salvate e Media, il campo del nome e i pulsanti Annulla e Salva.",
+            "caption": "Il selettore di una scheda o della scheda informativa, con le collezioni dell’account."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Per account",
+            "body": "Le collezioni sono conservate nel database del Monitor per l’account con cui hai effettuato l’accesso, non nel browser. Due account dello stesso Monitor non vedono le collezioni dell’altro. In un Monitor senza account, appartengono all’unico proprietario locale."
           }
         }
       ]
