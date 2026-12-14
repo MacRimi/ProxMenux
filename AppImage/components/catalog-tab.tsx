@@ -18,9 +18,11 @@ import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/categ
 import { getCategoryLabel } from "../lib/category-label"
 import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
 import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
-import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
 import { Button } from "./ui/button"
 import { Input } from "./ui/input"
+import { Label } from "./ui/label"
+import { cancelButtonClass } from "../lib/utils"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
@@ -957,36 +959,48 @@ function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, o
   }
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent className="max-w-md">
-        <DialogTitle className="text-lg">{t("catalog.collections.pickerTitle")}</DialogTitle>
-        <p className="-mt-2 m-0 truncate text-sm text-muted-foreground" title={item.name}>{item.name}</p>
-        <div className="grid max-h-[min(60vh,22rem)] gap-1 overflow-y-auto">
-          {collections.map(collection => {
-            const checked = collection.item_keys.includes(item.key)
-            return (
-              <button key={collection.id} type="button" role="checkbox" aria-checked={checked}
-                disabled={!canEdit || busy} onClick={() => onToggle(collection.id, !checked)}
-                className="flex min-w-0 items-center gap-3 rounded-lg border border-border px-3 py-2 text-left hover:bg-muted disabled:opacity-60">
-                <span className={`grid h-4 w-4 flex-shrink-0 place-items-center rounded border ${checked ? "border-sky-500 bg-sky-500 text-white" : "border-border"}`}>
-                  {checked && <Check className="h-3 w-3" />}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {collection.is_default ? t("catalog.collections.saved") : collection.name}
-                </span>
-                <span className="text-xs tabular-nums text-muted-foreground">{collection.item_keys.length}</span>
-              </button>
-            )
-          })}
-        </div>
-        {canEdit && (
-          <form onSubmit={submit} className="flex items-center gap-2 border-t border-border pt-3">
-            <Input value={name} onChange={event => setName(event.target.value)} maxLength={64}
-              placeholder={t("catalog.collections.newName")} aria-label={t("catalog.collections.newName")}
-              className="h-9" />
-            <Button type="submit" size="sm" disabled={(!name.trim() && !selected) || busy}>{t("catalog.collections.save")}</Button>
-          </form>
-        )}
-        {error && <p role="alert" className="m-0 text-sm text-red-500">{error}</p>}
+      <DialogContent className="sm:max-w-[520px] bg-accent [&_input]:bg-background [&_[role=combobox]]:bg-background">
+        <DialogHeader>
+          <DialogTitle>{t("catalog.collections.pickerTitle")}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit}>
+          <div className="grid gap-3 py-2">
+            <p className="m-0 truncate text-sm text-muted-foreground" title={item.name}>{item.name}</p>
+            <div className="grid max-h-[min(50vh,20rem)] gap-1.5 overflow-y-auto">
+              {collections.map(collection => {
+                const checked = collection.item_keys.includes(item.key)
+                return (
+                  <button key={collection.id} type="button" role="checkbox" aria-checked={checked}
+                    disabled={!canEdit || busy} onClick={() => onToggle(collection.id, !checked)}
+                    className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-left hover:bg-muted disabled:opacity-60">
+                    <span className={`grid h-4 w-4 flex-shrink-0 place-items-center rounded border ${checked ? "border-sky-500 bg-sky-500 text-white" : "border-border"}`}>
+                      {checked && <Check className="h-3 w-3" />}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {collection.is_default ? t("catalog.collections.saved") : collection.name}
+                    </span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{collection.item_keys.length}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {canEdit && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="collection-picker-name" className="text-xs uppercase tracking-wider text-muted-foreground">{t("catalog.collections.newName")}</Label>
+                <Input id="collection-picker-name" autoFocus value={name} onChange={event => setName(event.target.value)} maxLength={64}
+                  placeholder={t("catalog.collections.newName")} className="text-sm" />
+              </div>
+            )}
+            {error && <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">{error}</div>}
+          </div>
+          <DialogFooter className="gap-2 sm:justify-between">
+            <div />
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className={cancelButtonClass} onClick={onClose} disabled={busy}>{t("actions.cancel")}</Button>
+              {canEdit && <Button type="submit" disabled={(!name.trim() && !selected) || busy} className="bg-blue-500 hover:bg-blue-600 !text-white">{t("catalog.collections.save")}</Button>}
+            </div>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )
@@ -1008,16 +1022,26 @@ function CollectionNameDialog({ title, initial, submitLabel, busy, error, onSubm
   }
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent className="max-w-sm">
-        <DialogTitle className="text-lg">{title}</DialogTitle>
-        <form onSubmit={submit} className="grid gap-3">
-          <Input autoFocus value={name} onChange={event => setName(event.target.value)} maxLength={64}
-            placeholder={t("catalog.collections.newName")} aria-label={t("catalog.collections.newName")} />
-          {error && <p role="alert" className="m-0 text-sm text-red-500">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>{t("actions.cancel")}</Button>
-            <Button type="submit" size="sm" disabled={!name.trim() || busy}>{submitLabel}</Button>
+      <DialogContent className="sm:max-w-[520px] bg-accent [&_input]:bg-background [&_[role=combobox]]:bg-background">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit}>
+          <div className="grid gap-3 py-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="collection-name-dialog" className="text-xs uppercase tracking-wider text-muted-foreground">{t("catalog.collections.newName")}</Label>
+              <Input id="collection-name-dialog" autoFocus value={name} onChange={event => setName(event.target.value)} maxLength={64}
+                placeholder={t("catalog.collections.newName")} className="text-sm" />
+            </div>
+            {error && <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">{error}</div>}
           </div>
+          <DialogFooter className="gap-2 sm:justify-between">
+            <div />
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" className={cancelButtonClass} onClick={onClose} disabled={busy}>{t("actions.cancel")}</Button>
+              <Button type="submit" disabled={!name.trim() || busy} className="bg-blue-500 hover:bg-blue-600 !text-white">{submitLabel}</Button>
+            </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -1589,18 +1613,25 @@ export function CatalogTab() {
 
       {removeTarget && (
         <Dialog open onOpenChange={open => { if (!open) { setRemoveTarget(null); setRemoveError("") } }}>
-          <DialogContent className="max-w-md">
-            <DialogTitle className="text-lg">{t("catalog.collections.delete")}</DialogTitle>
-            <p className="m-0 text-sm text-muted-foreground">
-              {t("catalog.collections.deleteConfirm", { name: collectionName(removeTarget) })}
-            </p>
-            {removeError && <p role="alert" className="m-0 text-sm text-red-500">{removeError}</p>}
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" disabled={removeBusy}
-                onClick={() => { setRemoveTarget(null); setRemoveError("") }}>{t("actions.cancel")}</Button>
-              <Button variant="destructive" size="sm" disabled={removeBusy}
-                onClick={() => { void confirmRemoveCollection() }}>{t("catalog.collections.delete")}</Button>
+          <DialogContent className="sm:max-w-[520px] bg-accent [&_input]:bg-background [&_[role=combobox]]:bg-background">
+            <DialogHeader>
+              <DialogTitle>{t("catalog.collections.delete")}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3 py-2">
+              <p className="m-0 text-sm text-muted-foreground">
+                {t("catalog.collections.deleteConfirm", { name: collectionName(removeTarget) })}
+              </p>
+              {removeError && <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">{removeError}</div>}
             </div>
+            <DialogFooter className="gap-2 sm:justify-between">
+              <div />
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" className={cancelButtonClass} disabled={removeBusy}
+                  onClick={() => { setRemoveTarget(null); setRemoveError("") }}>{t("actions.cancel")}</Button>
+                <Button type="button" variant="destructive" disabled={removeBusy}
+                  onClick={() => { void confirmRemoveCollection() }}>{t("catalog.collections.delete")}</Button>
+              </div>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
