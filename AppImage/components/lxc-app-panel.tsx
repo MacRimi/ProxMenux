@@ -818,6 +818,9 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     if (lower.startsWith("registry unreachable")) {
       return t("vmLxc.appEditor.upstreamErrorRegistry")
     }
+    if (lower.startsWith("postgres major change")) {
+      return t("vmLxc.appEditor.upstreamErrorPostgresMajor")
+    }
     return localizeAppEditorError(msg, t)
   }
 

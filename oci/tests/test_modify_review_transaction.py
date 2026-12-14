@@ -238,6 +238,35 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'Lab interruption'):self.apply(interrupt_after='data-parked')
         transaction.recover(self.root,self.journal());self.assert_retained()
 
+    def onboot(self):return transaction.parse_config(self.configs[115]).get('onboot','0')
+
+    def test_the_container_is_not_started_at_boot_while_its_data_is_moved_aside(self):
+        with self.assertRaisesRegex(RuntimeError,'Lab interruption'):self.apply(interrupt_after='data-parked')
+        self.assertEqual(self.onboot(),'0')
+        self.assertTrue(json.loads(self.journal().read_text())['start_at_boot_held'])
+        transaction.recover(self.root,self.journal())
+        self.assertEqual(self.onboot(),'1')
+
+    def test_an_interruption_before_any_data_moved_gives_the_start_at_boot_back_without_a_restore(self):
+        self.interrupt=lambda args:args==('pct','set','115','--onboot','0')
+        with self.assertRaisesRegex(RuntimeError,'interrupted after'):self.apply()
+        self.assertEqual(self.onboot(),'0')
+        transaction.recover(self.root,self.journal())
+        self.assertEqual(self.onboot(),'1')
+        self.assertEqual(self.restores,[])
+        self.assertEqual(json.loads(self.journal().read_text())['phase'],'rolled-back')
+
+    def test_the_automatic_recovery_accepts_a_container_whose_start_at_boot_is_held(self):
+        self.interrupt=lambda args:args==('pct','set','115','--onboot','0')
+        with self.assertRaisesRegex(RuntimeError,'interrupted after'):self.apply()
+        self.assertTrue(transaction.recover_untouched(self.root,self.journal()))
+        self.assertEqual(self.onboot(),'1')
+        self.assertEqual(instances.read(self.root,115)['status'],'installed')
+
+    def test_a_completed_update_keeps_the_start_at_boot_of_the_record(self):
+        self.apply()
+        self.assertEqual(self.onboot(),'1')
+
     def test_recovery_handles_an_interruption_while_returning_unused_disks(self):
         self.interrupt_return=True
         with self.assertRaisesRegex(RuntimeError,'interrupted return'):self.apply()
@@ -651,6 +680,19 @@ class RestoreArgumentTests(unittest.TestCase):
             transaction.check_restore_room(115,config)
         self.assertIn('not checked',log.call_args.args[0])
 
+class StartAtBootTests(unittest.TestCase):
+    def test_only_the_start_at_boot_of_the_current_settings_may_differ(self):
+        before=b'arch: amd64\nonboot: 1\nmemory: 512\n[snap]\nonboot: 1\n'
+        state={'before_config':before.decode(),'start_at_boot_held':True}
+        self.assertTrue(transaction.as_found(state,before))
+        self.assertTrue(transaction.as_found(state,b'arch: amd64\nonboot: 0\nmemory: 512\n[snap]\nonboot: 1\n'))
+        self.assertTrue(transaction.as_found(state,b'arch: amd64\nmemory: 512\n[snap]\nonboot: 1\n'))
+        self.assertFalse(transaction.as_found(state,b'arch: amd64\nonboot: 0\nmemory: 1024\n[snap]\nonboot: 1\n'))
+        self.assertFalse(transaction.as_found(state,b'arch: amd64\nonboot: 1\nmemory: 512\n[snap]\nonboot: 0\n'))
+        self.assertFalse(transaction.as_found({'before_config':before.decode()},
+                                              b'arch: amd64\nonboot: 0\nmemory: 512\n[snap]\nonboot: 1\n'))
+
+
 class AutomaticRecoveryGuardTests(unittest.TestCase):
     def test_committed_rolled_back_and_coordinated_journals_are_not_recovered(self):
         for state in ({'phase':'committed'}, {'phase':'rolled-back'},
@@ -683,8 +725,8 @@ class AutomaticRecoveryGuardTests(unittest.TestCase):
                 self.assertFalse(transaction.recover_untouched(root,journal))
             recover.assert_not_called()
             run.assert_not_called()
-            # The untouched recovery waits a short hold out instead of giving up at once.
-            self.assertIn(unittest.mock.call(root,timeout=30),locked.call_args_list)
+            # Both recoveries wait a short hold out instead of giving up at once.
+            self.assertEqual(locked.call_args_list,[unittest.mock.call(root,timeout=instances.OPERATION_WAIT)]*2)
 
 
 if __name__=='__main__':unittest.main()

@@ -1742,6 +1742,7 @@
       "memberNote": "Dieser Container gehört zu einer Multi-Container-Anwendung mit dem Haupt-CT {primary} und wird nicht einzeln aktualisiert. Die Aktualisierung erfolgt über den Haupt-CT, der alle {count} Container gemeinsam aktualisiert.",
       "openPrimary": "Haupt-CT öffnen",
       "pendingNote": "Ein Vorgang an diesem Container wurde unterbrochen. Wiederherstellen öffnet seine Wiederherstellung.",
+      "busyNote": "Ein OCI-Vorgang arbeitet an diesem Container oder wartet auf seine Wiederherstellung.",
       "update": "Aktualisieren",
       "modify": "Ändern",
       "recover": "Wiederherstellen",
@@ -2253,6 +2254,7 @@
       "upstreamErrorNetwork": "Netzwerkfehler: {detail}",
       "upstreamErrorGithubRateLimit": "Das GitHub-Anfragelimit wurde erreicht. Konfigurieren Sie unter Einstellungen → GitHub API ein optionales Token oder versuchen Sie es später erneut.",
       "upstreamErrorRegistry": "Die Registry des Images war nicht erreichbar. In einigen Minuten wird erneut geprüft.",
+      "upstreamErrorPostgresMajor": "Das neue Image wechselt zu einer anderen PostgreSQL-Hauptversion. Die Daten müssen vor dem Update migriert werden.",
       "upstreamErrorGeneric": "Upstream-Prüfung fehlgeschlagen: {detail}",
       "notificationsEnabled": "Upstream-Update-Benachrichtigungen EIN – zum Stummschalten klicken",
       "notificationsMuted": "Upstream-Update-Benachrichtigungen stummgeschaltet – zum Aktivieren klicken",
@@ -4108,7 +4110,19 @@
         "updateAuthKeyFailed": "Der Authentifizierungsschlüssel konnte nicht aktualisiert werden",
         "couldNotLoadSetupData": "Setup-Daten konnten nicht geladen werden.",
         "packageInstallFailed": "Tailscale konnte im Gateway-Container nicht installiert werden: {detail}. Der Container wurde entfernt. Meist bekommt er auf seiner Bridge keine Adresse oder keinen Internetzugang; prüfen Sie das und versuchen Sie es erneut.",
-        "packageInstallFailedKept": "Tailscale konnte im Gateway-Container nicht installiert werden: {detail}. Entfernen Sie den Container {vmid}, bevor Sie es erneut versuchen. Meist bekommt er auf seiner Bridge keine Adresse oder keinen Internetzugang."
+        "packageInstallFailedKept": "Tailscale konnte im Gateway-Container nicht installiert werden: {detail}. Entfernen Sie den Container {vmid}, bevor Sie es erneut versuchen. Meist bekommt er auf seiner Bridge keine Adresse oder keinen Internetzugang.",
+        "tailscaleLoginFailed": "Tailscale konnte sich nicht anmelden: {detail}. Der Container wurde entfernt; prüfen Sie den Authentifizierungsschlüssel und stellen Sie erneut bereit.",
+        "tailscaleLoginFailedKept": "Tailscale konnte sich nicht anmelden: {detail}. Entfernen Sie Container {vmid}, bevor Sie es erneut versuchen.",
+        "tailscaleNotConnected": "Der Authentifizierungsschlüssel wurde akzeptiert und das Gerät im Tailnet registriert, aber das Gateway hat sich nicht mit dem Tailscale-Steuerungsserver verbunden. Der Container wurde entfernt. Ist der Schlüssel ein Einmalschlüssel, ist er jetzt verbraucht. Entfernen Sie das Offline-Gerät aus der Machines-Liste der Tailscale-Admin-Konsole, bevor Sie erneut bereitstellen.",
+        "tailscaleNotConnectedKept": "Der Authentifizierungsschlüssel wurde akzeptiert und das Gerät im Tailnet registriert, aber das Gateway hat sich nicht mit dem Tailscale-Steuerungsserver verbunden. Entfernen Sie Container {vmid}, bevor Sie es erneut versuchen. Ist der Schlüssel ein Einmalschlüssel, ist er jetzt verbraucht. Entfernen Sie das Offline-Gerät aus der Machines-Liste der Tailscale-Admin-Konsole, bevor Sie erneut bereitstellen.",
+        "startFailed": "Der Gateway-Container konnte nicht starten: {detail}. Der Container wurde entfernt.",
+        "startFailedKept": "Der Gateway-Container konnte nicht starten: {detail}. Entfernen Sie Container {vmid}, bevor Sie es erneut versuchen.",
+        "lxcConfigFailed": "Die Einstellungen des Gateway-Containers konnten nicht geschrieben werden: {detail}. Der Container wurde entfernt.",
+        "lxcConfigFailedKept": "Die Einstellungen des Gateway-Containers konnten nicht geschrieben werden: {detail}. Entfernen Sie Container {vmid}, bevor Sie es erneut versuchen.",
+        "identityGone": "Container {vmid} von Secure Gateway existiert nicht mehr. Entfernen Sie Secure Gateway, um den Eintrag zu löschen.",
+        "identityOther": "Container {vmid} ist jetzt ein anderer Gast; es wurde nichts daran geändert. Entfernen Sie Secure Gateway, um den Eintrag zu löschen; der Container bleibt unberührt.",
+        "identityUnverified": "Container {vmid} konnte nicht als Container von Secure Gateway bestätigt werden; es wurde nichts daran geändert. Bestätigen Sie, dass es das Gateway ist, um ihn wieder zu verwalten.",
+        "actionFailed": "Die Aktion konnte nicht abgeschlossen werden."
       },
       "messages": {
         "updateApplied": "Update wurde angewendet.",
@@ -4191,7 +4205,8 @@
       },
       "installed": {
         "description": "Secure Gateway wird vom Monitor bereitgestellt und verwaltet.",
-        "uptime": "Betriebszeit"
+        "uptime": "Betriebszeit",
+        "unverifiedNotice": "Container {vmid} ({hostname}) stimmt nur teilweise mit dem von Secure Gateway bereitgestellten Container überein: sein Hostname oder seine Einstellungen wurden geändert. Es wird nichts daran getan, bis Sie bestätigen, dass es das Gateway ist."
       },
       "actions": {
         "start": "Start",
@@ -4202,7 +4217,8 @@
         "back": "Zurück",
         "continue": "Weitermachen",
         "deploying": "Bereitstellung...",
-        "deployGateway": "Gateway bereitstellen"
+        "deployGateway": "Gateway bereitstellen",
+        "adopt": "Bestätigen, dass es das Gateway ist"
       },
       "updates": {
         "lastChecked": "Zuletzt überprüft",
@@ -4218,14 +4234,17 @@
         "newKey": "Neuer Authentifizierungsschlüssel",
         "generateAt": "Generieren Sie es unter",
         "adminKeys": "Tailscale Admin → Schlüssel",
-        "updateKey": "Schlüssel aktualisieren"
+        "updateKey": "Schlüssel aktualisieren",
+        "needsApproval": "Authentifizierungsschlüssel aktualisiert. Genehmigen Sie das Gerät in der Machines-Liste der Tailscale-Admin-Konsole, damit es sich verbinden kann."
       },
       "tailscale": {
         "openAdmin": "Öffnen Sie Tailscale Admin"
       },
       "remove": {
         "title": "Secure Gateway entfernen?",
-        "description": "Dadurch wird der Gateway-Container gestoppt und entfernt. Der Tailscale-Status kann in den gespeicherten Daten verbleiben, wenn das Backend ihn beibehält."
+        "description": "Dadurch wird der Gateway-Container gestoppt und entfernt. Der Tailscale-Status kann in den gespeicherten Daten verbleiben, wenn das Backend ihn beibehält.",
+        "staleDescription": "Container {vmid} ist nicht mehr der Gateway-Container. Nur der Eintrag von Secure Gateway wird entfernt; kein Container wird angefasst.",
+        "unverifiedDescription": "Container {vmid} konnte nicht als Gateway bestätigt werden; er bleibt daher unberührt und nur der Eintrag von Secure Gateway wird entfernt. Um auch den Container zu entfernen, bestätigen Sie zuerst, dass es das Gateway ist."
       },
       "postDeploy": {
         "title": "Beenden Sie die Einrichtung im Tailscale Admin",
@@ -4248,7 +4267,8 @@
         "accessAfterApproval": "Nach der Genehmigung können Sie öffnen",
         "or": "oder",
         "fromAnyDevice": "von jedem Gerät in Ihrem Tailnet.",
-        "doLater": "Ich mache das später"
+        "doLater": "Ich mache das später",
+        "deviceApproval": "Dieses Tailnet verlangt, dass der Administrator neue Geräte genehmigt. Genehmigen Sie das Gerät in der Machines-Liste der Tailscale-Admin-Konsole, damit es sich verbinden kann."
       },
       "notInstalled": {
         "subtitle": "Das Tailscale-Gateway ist noch nicht bereitgestellt.",

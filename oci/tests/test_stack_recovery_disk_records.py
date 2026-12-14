@@ -170,6 +170,19 @@ class KeptDisks(unittest.TestCase):
         self.assertEqual(disk['source'], 'pool:subvol-121-disk-1')
         self.assertEqual(mount['source'], 'local:vm-121-disk-1')
 
+    def test_adapter_member_settings_waiting_for_a_restart_are_refused(self):
+        plan = self.members[1]['deployment']
+        plan.update(replay_profile={'adapter': 'test'}, native_config=self.members[1]['observed']['config'])
+        self.enterContext(patch.dict(modify.CONVERTERS, {'test': lambda record: record}))
+        (self.root / '121.conf').write_bytes(self.live[121] + b'\n[pve:pending]\nmemory: 4096\n')
+        original = [native.instances.read(self.root, n) for n in self.live]
+        with patch.object(native.reconcile, 'CONFIGS', self.root), \
+                patch.object(modify, 'adopt_member_settings') as adopt:
+            with self.assertRaisesRegex(ValueError, 'wait for the container to restart'):
+                self.restore()
+            adopt.assert_not_called()
+        self.assertEqual([native.instances.read(self.root, n) for n in self.live], original)
+
     def test_a_change_during_observation_leaves_both_records_pending(self):
         observe = native.instances.observe
 

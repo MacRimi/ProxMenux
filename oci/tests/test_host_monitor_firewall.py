@@ -79,7 +79,7 @@ class HostMonitorFirewallInstallerContractTests(unittest.TestCase):
 
     def test_removal_only_targets_a_uniquely_owned_firewall_rule(self):
         source = (ROOT / "remote" / "oci_remove.py").read_text(encoding="utf-8")
-        self.assertIn("def remove_owned_host_firewall(record):", source)
+        self.assertIn("def remove_owned_host_firewall(record, quiet=False):", source)
         self.assertIn("ProxMenux OCI firewall {installation_id}", source)
         self.assertIn("len(matches) != 1", source)
         self.assertIn("firewall/rules/{matches[0]['pos']}", source)
@@ -96,6 +96,16 @@ class HostMonitorFirewallInstallerContractTests(unittest.TestCase):
                 CompletedProcess([], 0, json.dumps(rules), ""), CompletedProcess([], 0, "", "")]) as run:
             oci_remove.remove_owned_host_firewall(record)
         self.assertIn("/firewall/rules/7", run.call_args_list[1].args[0][-1])
+
+    def test_the_quiet_removal_of_the_sweep_reports_nothing(self):
+        record = {"installation_id": "123e4567-e89b-12d3-a456-426614174000",
+                  "deployment": {"host_firewall": {"source": "192.0.2.0/24", "port": 61208}}}
+        with patch("oci_remove.subprocess.run", side_effect=OSError("pvesh")), \
+                patch("oci_remove.msg_warn") as warn:
+            self.assertFalse(oci_remove.remove_owned_host_firewall(record, quiet=True))
+            warn.assert_not_called()
+            self.assertFalse(oci_remove.remove_owned_host_firewall(record))
+            warn.assert_called_once()
 
     def test_removal_keeps_an_unowned_matching_rule(self):
         record = {"installation_id": "123e4567-e89b-12d3-a456-426614174000",

@@ -63,6 +63,7 @@ DEPLOYMENT_FILE="$FIXTURE/deployment.json"
 HOST_BIND_UID=110001; HOST_BIND_GID=110001
 HOST_ROOT_UID=100000; HOST_ROOT_GID=100000
 SCRIPT_DIR="$REMOTE"
+rootfs_path() { python3 "$SCRIPT_DIR/oci_rootfs_paths.py" resolve "$@"; }
 oci_quiet() { printf "WRITE cleanup %s\n" "${!#}"; "$@"; }
 failed=0; volumes_prepared=0
 oci_log() { printf 'log %s\n' "$*"; }

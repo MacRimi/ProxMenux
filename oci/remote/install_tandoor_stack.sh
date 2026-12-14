@@ -82,9 +82,11 @@ rollback() {
     for ((index=${#created_ids[@]}-1; index>=0; index--)); do
       id=${created_ids[index]}
       pct stop "$id" --skiplock 1 >/dev/null 2>&1 || true
-      pct destroy "$id" --force 1 --purge 1 >/dev/null 2>&1 \
-        || pct destroy "$id" --purge 1 >/dev/null 2>&1 \
-        || true
+      if pct destroy "$id" --force 1 --purge 1 >/dev/null 2>&1 \
+          || pct destroy "$id" --purge 1 >/dev/null 2>&1; then
+        # The udev rule of its USB devices would act on the next container given this VMID.
+        oci_quiet python3 "$SCRIPT_DIR/oci_usb_passthrough.py" remove "$id" || true
+      fi
     done
     if (( PRIVATE_BRIDGE_CREATED == 1 )); then
       oci_log "Removing the private bridge created by this installation"
@@ -254,9 +256,15 @@ resolve_image_manifest() {
   rm -f "$manifest_file" "$error_file"
 }
 
+# The archive holds the image that was inspected: the same manifest, or the
+# same layers when the copy rewrote a Docker manifest.
+archive_is_image() {
+  python3 "${SCRIPT_DIR}/oci_image_cache.py" matches "$1" "$ARCH" <<<"$2" 2>>"${OCI_LOG:-/dev/null}"
+}
+
 ensure_image() {
   local key=$1 image=$2 transport_image inspect digest short archive_name archive_volume archive_path
-  local partial log pid bytes elapsed status attempt
+  local partial log pid bytes elapsed status attempt pull_name
   msg_info "$(translate "Checking the image in the registry...")"
   oci_log "Resolving ${key}: ${image}"
   transport_image=$(skopeo_transport_reference "$image")
@@ -270,7 +278,7 @@ ensure_image() {
   archive_volume="${TEMPLATE_STORAGE}:vztmpl/${archive_name}"
   archive_path=$(pvesm path "$archive_volume")
   mkdir -p "$(dirname "$archive_path")"
-  if [[ -s $archive_path ]] && oci_verify_archive "$archive_path"; then
+  if [[ -s $archive_path ]] && archive_is_image "$archive_path" "$inspect" && oci_verify_archive "$archive_path"; then
     oci_log "Reusing ${archive_volume}"
   else
     rm -f "$archive_path"
@@ -281,9 +289,11 @@ ensure_image() {
       partial="${archive_path}.partial.$$"
       log="${partial}.log"
       oci_log "Downloading ${image} by digest ${digest} (attempt ${attempt}/2)"
+      pull_name=${transport_image%@sha256:*}
+      [[ ${pull_name##*/} != *:* ]] || pull_name=${pull_name%:*}
       skopeo copy --override-os linux --override-arch "$ARCH" --retry-times 3 \
         --retry-delay 5s --image-parallel-copies 1 \
-        "docker://${transport_image}" "oci-archive:${partial}:image-tandoor-${key}" >"$log" 2>&1 &
+        "docker://${pull_name}@${digest}" "oci-archive:${partial}:image-tandoor-${key}" >"$log" 2>&1 &
       pid=$!
       elapsed=0
       while kill -0 "$pid" 2>/dev/null; do
@@ -299,6 +309,13 @@ ensure_image() {
       if (( status != 0 )); then
         rm -f "$partial"
         (( attempt < 2 )) || die "$(translate "Image download failed:") $image"
+        msg_warn "$(translate "The image download did not complete correctly; downloading it again...")"
+        continue
+      fi
+      if ! archive_is_image "$partial" "$inspect"; then
+        oci_log "The downloaded archive of ${key} is not the inspected image ${digest}"
+        rm -f "$partial"
+        (( attempt < 2 )) || die "$(translate "The downloaded image is corrupt:") $image"
         msg_warn "$(translate "The image download did not complete correctly; downloading it again...")"
         continue
       fi
@@ -330,6 +347,10 @@ source "$SCRIPT_DIR/oci_native_stack.sh"
 oci_native_begin "$APPLICATION_ID" \
   --member application "$APPLICATION_ID" "$APPLICATION_IMAGE" "$APPLICATION_ARCHIVE" \
   --member database "$DATABASE_ID" "$DATABASE_IMAGE" "$DATABASE_ARCHIVE"
+# The installation of each member: the udev rule of its USB devices and the
+# start hook name it.
+APPLICATION_INSTANCE=$(oci_native_instance "$APPLICATION_ID")
+DATABASE_INSTANCE=$(oci_native_instance "$DATABASE_ID")
 
 DB_PASSWORD=$(openssl rand -hex 24)
 SECRET_KEY=$(openssl rand -hex 48)
@@ -351,6 +372,7 @@ oci_create_container "$DATABASE_ID" "$DATABASE_ARCHIVE" --rootfs "${ROOTFS_STORA
   --startup order=10,up=10,down=30 --tags "$TAGS" \
   --description 'Tandoor PostgreSQL native OCI'
 created_ids+=("$DATABASE_ID")
+oci_native_created "$DATABASE_ID"
 
 oci_quiet pct mount "$DATABASE_ID"
 DATABASE_ROOT="/var/lib/lxc/${DATABASE_ID}/rootfs"
@@ -390,8 +412,9 @@ oci_create_container "$APPLICATION_ID" "$APPLICATION_ARCHIVE" --rootfs "${ROOTFS
   --startup order=20,up=15,down=30 --tags "$TAGS" \
   --description 'Tandoor Recipes native OCI'
 created_ids+=("$APPLICATION_ID")
+oci_native_created "$APPLICATION_ID"
 oci_apply_extra_mounts "$APPLICATION_ID"
-oci_apply_extra_devices "$APPLICATION_ID"
+oci_apply_extra_devices "$APPLICATION_ID" "$APPLICATION_INSTANCE"
 
 oci_quiet pct mount "$APPLICATION_ID"
 APPLICATION_ROOTFS="/var/lib/lxc/${APPLICATION_ID}/rootfs"
@@ -411,12 +434,13 @@ msg_ok "$(translate "Container created:") CT $APPLICATION_ID (Tandoor)"
 
 msg_info "$(translate "Installing the stack startup hook...")"
 LIFECYCLE_SPEC=$(mktemp /tmp/proxmenux-stack-lifecycle.XXXXXX)
-jq -nc --arg stack "$STACK_NAME" --argjson db "$DATABASE_ID" --arg db_ip "$DATABASE_IP" '
+jq -nc --arg stack "$STACK_NAME" --argjson db "$DATABASE_ID" --arg db_instance "$DATABASE_INSTANCE" \
+  --arg db_ip "$DATABASE_IP" '
   {
     schema: 1,
     stack: $stack,
     dependencies: [
-      {vmid: $db, label: "PostgreSQL", healthcheck: {
+      {vmid: $db, label: "PostgreSQL", installation_id: $db_instance, healthcheck: {
         type: "exec", timeout_seconds: 120,
         argv: ["pg_isready", "-h", $db_ip, "-U", "djangouser", "-d", "djangodb"]
       }}

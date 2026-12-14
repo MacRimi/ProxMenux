@@ -22,7 +22,7 @@ PG19 = "sha256:" + "3" * 64
 
 def image(digest, major, version):
     return {"manifest_digest": digest, "registry_digest": digest, "version": version, "created": "2026-12-01",
-            "layers": [digest], "defaults": {"Env": [f"PG_MAJOR={major}"]}}
+            "layers": [digest], "defaults": {"Env": [f"PG_MAJOR={major}"] if major else []}}
 
 
 class Registry:
@@ -86,9 +86,25 @@ class PostgresNotice(unittest.TestCase):
     def test_an_image_without_postgres_follows_its_reference(self):
         served = {INSTALLED: {**image(INSTALLED, 18, "1"), "defaults": {"Env": []}},
                   "postgres:latest": {**image(PG19, 19, "2"), "defaults": {"Env": []}}}
-        module_meta = versions(Registry(served))
+        module_meta = versions(Registry(served), installed_major=None)
         self.assertEqual(module_meta["latest_reference"], "postgres:latest")
         self.assertTrue(module_meta["update_available"])
+
+    def test_a_major_move_whose_own_tag_does_not_answer_is_asked_again(self):
+        served = self.served()
+        del served["postgres:18"]
+        result = versions(Registry(served))
+        self.assertNotIn("update_available", result)
+        self.assertEqual(result["error"], lxc_apps._OCI_REGISTRY_UNREACHABLE)
+        self.assertTrue(result["registry_retry"])
+
+    def test_a_major_move_without_a_tag_of_the_major_of_the_data_needs_a_migration(self):
+        served = self.served()
+        served["postgres:18"] = image(PG19, 19, "19.0")
+        result = versions(Registry(served))
+        self.assertFalse(result["update_available"])
+        self.assertEqual(result["error"], lxc_apps._OCI_POSTGRES_MAJOR)
+        self.assertNotIn("registry_retry", result)
 
 
 if __name__ == "__main__":

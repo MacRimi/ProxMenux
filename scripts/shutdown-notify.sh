@@ -105,8 +105,12 @@ log "Event type: $event_type, Hostname: $hostname"
 # Try to send notification via internal API endpoint
 log "Sending notification to http://127.0.0.1:$PORT/api/internal/shutdown-event"
 
+# The Monitor accepts internal events only with the token it gave root.
+internal_token=$(cat /run/proxmenux/monitor-internal.token 2>/dev/null)
+
 response=$(curl -s -w "\n%{http_code}" -X POST "http://127.0.0.1:$PORT/api/internal/shutdown-event" \
     -H "Content-Type: application/json" \
+    -H "X-ProxMenux-Internal-Token: $internal_token" \
     -d "{\"event_type\": \"$event_type\", \"hostname\": \"$hostname\", \"reason\": \"$reason\"}" \
     --max-time 10 2>&1)
 

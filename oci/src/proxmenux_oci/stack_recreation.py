@@ -13,6 +13,7 @@ import tempfile
 
 from .custom_mounts import edit_paths
 from .extra_devices import ask_extra_devices, by_identity, device_label, usb_passthrough
+from .host_paths import editing
 from .i18n import translate
 from .recreation import edit_environment, positive_integer
 from .ui import UserCancelled
@@ -52,6 +53,36 @@ def application_members(primary):
     main = (primary.get('stack', {}).get('template') or {}).get('compose_stack', {}).get('main_service')
     named = [m for m in members if (m.get('stack_member') or {}).get('name') == main]
     return named or members
+
+
+def host_directories_notice(primary, read=None):
+    """The host directories the containers of an application write to, for a
+    review: no backup of the operation restores them. `read` gives the current
+    record of a member; without it, the saved copies of the main one are read."""
+    written = []
+    for member in primary.get('stack', {}).get('members', []):
+        record = member
+        if read is not None:
+            try:
+                record = read(int(member['vmid']))
+            except (OSError, ValueError, KeyError, TypeError):
+                record = member
+        for mount in (record or {}).get('deployment', {}).get('mounts', []):
+            if mount.get('type') == 'host-bind' and not mount.get('read_only') and mount.get('source') not in written:
+                written.append(mount['source'])
+    if not written:
+        return ''
+    return ('\n\n' + translate('Host directories mounted in its containers are not restored by the backups:') + '\n'
+            + '\n'.join(f'  {path}' for path in written))
+
+
+def current_records():
+    """How the current record of a member is read, when the engine is loaded."""
+    try:
+        import oci_instances as instances
+    except ImportError:
+        return None
+    return lambda vmid: instances.read(instances.ROOT, vmid)
 
 
 def recipe_paths(member):
@@ -96,7 +127,8 @@ def plan_changes(ui, member):
     """Ask what to remove and what to add. None when nothing changes."""
     mounts, devices, storage, immich = current_state(member)
     changes = {'remove_mounts': [], 'add_mounts': [], 'change_mounts': {}, 'remove_devices': [], 'add_devices': []}
-    paths = edit_paths(ui, mounts, storage)
+    with editing(member['vmid']):
+        paths = edit_paths(ui, mounts, storage)
     changes.update(remove_mounts=paths['remove'], add_mounts=paths['add'], change_mounts=paths['change'])
     removable = [device for device in devices if device['removable']]
     if removable:
@@ -247,7 +279,8 @@ def change_recognition(project, ui, primary, member, run_lifecycle):
                         'cache, the library and the database are kept. The whole application is stopped and '
                         'updated, as in an update. If the operation fails after a container was changed, the '
                         'previous containers and the previous choice are restored. An operation that stops '
-                        'halfway is recovered from the OCI management menu.'))
+                        'halfway is recovered from the OCI management menu.')
+            + host_directories_notice(primary, current_records()))
     if not ui.review(text, translate('Modify OCI stack'), question=translate('Change the recognition now?'), default=True):
         return False
     command = [sys.executable, str(project / 'remote/oci_immich_recognition.py'), str(primary['vmid']),

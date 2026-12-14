@@ -29,7 +29,9 @@ def extracted(name, **dependencies):
         if isinstance(n, (ast.If, ast.With)):
             n.body = [x for x in n.body if not (isinstance(x, ast.Import) and
                       any(a.name in ('oci_instances', 'oci_stack_replay') for a in x.names))]
-    scope = dict(dependencies)
+    node.body = [n for n in node.body if not (isinstance(n, ast.ImportFrom) and n.module == 'stack_recreation'
+                 and [a.name for a in n.names] == ['host_directories_notice'])]
+    scope = {'host_directories_notice': lambda *args: '', **dependencies}
     exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])),
                  str(MENU), 'exec'), scope)
     return scope[name]
@@ -99,7 +101,7 @@ class SelectionSetupWording(TestCase):
             def __enter__(self): return None
             def __exit__(self, *_): return False
         fake = SimpleNamespace(ROOT=SimpleNamespace(iterdir=lambda: [Entry()]),
-            locked=lambda _: Lock(), has_contract=lambda *args: True,
+            locked=lambda _, timeout=0: Lock(), OPERATION_WAIT=0, has_contract=lambda *args: True,
             guest_exists=lambda _: False, read=Mock())
         fn = extracted('saved_inventory', sys=SimpleNamespace(path=[]),
             instances=fake, public_row=Mock(), on_this_node=lambda _: False)
@@ -117,7 +119,8 @@ class SelectionSetupWording(TestCase):
 
     def _stack(self, stack, expected):
         record = {'stack': stack}
-        fake = SimpleNamespace(ROOT=Path('/fixture'), read=lambda *args: record)
+        fake = SimpleNamespace(ROOT=Path('/fixture'), read=lambda *args: record,
+                               stack_primary=lambda _root, selected: selected)
         replay = SimpleNamespace(**{n + '_menu_ready': lambda _: False
             for n in ('nextcloud', 'paperless', 'tandoor', 'immich')})
         ui = SimpleNamespace(message=Mock(), choose=Mock(return_value=None), review=Mock())

@@ -18,7 +18,9 @@ STACK_RECREATION = ROOT / 'oci/src/proxmenux_oci/stack_recreation.py'
 
 def extracted_stack_manager(scope):
     source = MENU.read_text(encoding='utf-8').replace(
-        '            from .stack_recreation import modify_stack\n', '')
+        '            from .stack_recreation import modify_stack\n', '').replace(
+        '    from .stack_recreation import host_directories_notice\n', '')
+    scope.setdefault('host_directories_notice', lambda *_args: '')
     node = next(item for item in ast.parse(source).body
                 if isinstance(item, ast.FunctionDef) and item.name == '_manage_stack')
     exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])),
@@ -71,6 +73,7 @@ class MonitorModifyContractTests(TestCase):
         instances = ModuleType('oci_instances')
         instances.ROOT = Path('/inert')
         instances.read = lambda _root, vmid: records[vmid]
+        instances.stack_primary = lambda _root, _record: primary
         adapters = ModuleType('oci_stack_adapters')
         adapters.menu_ready = lambda _primary: True
         modify_stack = Mock(return_value=True)

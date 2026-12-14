@@ -191,6 +191,17 @@ def info(vmid: int) -> dict:
     return result
 
 
+def operation_in_progress(vmid: int) -> bool:
+    """Whether an OCI operation is working on the container, or one was
+    interrupted and waits for its recovery: a start or a stop from the
+    Monitor would interfere with either."""
+    try:
+        import oci_operations
+        return oci_operations.active(vmid, grace=0) or bool(info(vmid).get("pending"))
+    except Exception:
+        return False
+
+
 if __name__ == "__main__":
     # Native worker runs the same check after acquiring Proxmox's config lock.
     if len(sys.argv) != 3:

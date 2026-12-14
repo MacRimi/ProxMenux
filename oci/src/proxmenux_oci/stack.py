@@ -597,15 +597,22 @@ def stack_lxc_hostname(stack_name, service_name, main=False):
     return _hostname_default(f'{stack}-{suffix}')
 
 
-def _service_plan(template, service):
-    """The single-container template and plan of one stack member."""
-    from .installer import build_deployment, DEFAULT_MODE
+def member_template(template, service):
+    """The single-container template of one stack member, with the volume
+    paths its installation uses."""
     single = service_template(template, service, service['name'] == template['compose_stack']['main_service'])
     if kind(service['image']) == 'postgres':
         # Official PostgreSQL 18+ stores versioned PGDATA under this parent.
         for m in single['container_contract']['volumes']:
             if m['container_path'] == '/var/lib/postgresql/data' and service['image'].endswith(':latest'):
                 m['container_path'] = normalized_dependency_mount_path(m['container_path'], service['image'])
+    return single
+
+
+def _service_plan(template, service):
+    """The single-container template and plan of one stack member."""
+    from .installer import build_deployment, DEFAULT_MODE
+    single = member_template(template, service)
     for e in single['container_contract']['environment']:
         e['required'] = bool(e['example'])
         e['example'] = 'stack-resolved-value' if e['example'] else ''
@@ -632,6 +639,7 @@ def build_stack(template, ui, mode='advanced'):
     from . import host
     from . import network as access
     from .installer import _ask_size, ask_bridge, ask_storage
+    from .host_paths import ask_host_path
     if mode == DEFAULT_MODE:
         root = ask_storage(ui, translate('Storage for the containers and their data'), 'rootdir',
                            defaults['rootfs_storage'])
@@ -670,7 +678,8 @@ def build_stack(template, ui, mode='advanced'):
                     slug = re.sub(r'[^A-Za-z0-9_.-]+', '-', source).strip('.-') or 'data'
                     identity = hashlib.sha256(source.encode()).hexdigest()[:8]
                     default_path = source if source.startswith('/') else '/mnt/oci-shared/'+name+'/shared/'+slug+'-'+identity
-                    shared_paths[source] = ui.ask(f"{translate('Host path for')} {source}", default_path)
+                    shared_paths[source] = ask_host_path(ui, f"{translate('Host path for')} {source}", default_path,
+                                                         writable=not source_mount.get('read_only'))
                     chosen = shared_paths[source]
                     if not chosen.startswith('/') or any(c in chosen for c in ',\n\r') or '..' in chosen.split('/'):
                         raise StackError(translate('Invalid volume target'))
@@ -683,9 +692,16 @@ def build_stack(template, ui, mode='advanced'):
                 # when creating the directory, just like private volumes.
                 if 'PUID' in env or 'PGID' in env:
                     uid, gid = env.get('PUID', '1000'), env.get('PGID', '1000')
-                    if not str(uid).isdigit() or not str(gid).isdigit() or int(uid) > 65535 or int(gid) > 65535:
-                        raise StackError(translate('Invalid resources'))
-                    offset = 100000 if plan.get('security', {}).get('unprivileged', True) else 0
+                    unprivileged = plan.get('security', {}).get('unprivileged', True)
+                    # The user map of an unprivileged container covers IDs
+                    # 0-65535 only; a privileged one runs with the host's IDs.
+                    upper = 65535 if unprivileged else 4294967294
+                    for key, value in (('PUID', uid), ('PGID', gid)):
+                        if not re.fullmatch(r'[0-9]{1,10}', str(value)):
+                            raise StackError(f"{translate('The application user or group is not numeric')}: {key}={value}")
+                        if int(value) > upper:
+                            raise StackError(f"{translate('The application user or group is outside the supported range')}: {key}={value}")
+                    offset = 100000 if unprivileged else 0
                     m['host_owner'] = [int(uid)+offset, int(gid)+offset]
                 continue
             mount_mode = (ui.choose(f"{translate('Where to store')} {label}",
@@ -696,8 +712,8 @@ def build_stack(template, ui, mode='advanced'):
                 raise StackError(translate('Storage selection cancelled'))
             m.update(type=mount_mode, source=volumes, backup=mount_mode=='managed-volume')
             if mount_mode == 'host-bind':
-                m['source'] = ui.ask(f"{translate('Host path for')} {label}",
-                                     '/mnt/oci-shared/'+name+'/'+s['name']+'/'+m['container_path'].strip('/').replace('/','-'))
+                m['source'] = ask_host_path(ui, f"{translate('Host path for')} {label}",
+                                            '/mnt/oci-shared/'+name+'/'+s['name']+'/'+m['container_path'].strip('/').replace('/','-'))
                 m['size_gb'] = None
             elif asked:
                 if mode != DEFAULT_MODE:

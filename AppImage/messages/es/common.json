@@ -1895,6 +1895,7 @@
       "memberNote": "Este contenedor forma parte de una aplicación multicontenedor cuyo contenedor principal es {primary}, y no se actualiza de forma individual. La actualización se hace desde el contenedor principal, que actualiza a la vez los {count} contenedores.",
       "openPrimary": "Abrir el contenedor principal",
       "pendingNote": "Una operación sobre este contenedor quedó interrumpida; Recuperar abre su recuperación.",
+      "busyNote": "Una operación OCI está trabajando en este contenedor o espera su recuperación.",
       "update": "Actualizar",
       "modify": "Modificar",
       "recover": "Recuperar",
@@ -2301,6 +2302,7 @@
       "upstreamErrorNetwork": "Error de red: {detail}",
       "upstreamErrorGithubRateLimit": "Se ha alcanzado el límite de solicitudes de GitHub. Configura un token opcional en Ajustes → API de GitHub o vuelve a intentarlo más tarde.",
       "upstreamErrorRegistry": "No se ha podido consultar el registro de la imagen. Se vuelve a comprobar en unos minutos.",
+      "upstreamErrorPostgresMajor": "La nueva imagen pasa a otra versión principal de PostgreSQL. Hay que migrar los datos antes de actualizar.",
       "upstreamErrorGeneric": "Fallo al comprobar el origen: {detail}",
       "updateAvailableBadge": "Actualización disponible",
       "portDescriptionPlaceholder": "Descripción (por ejemplo, interfaz de usuario web, go2rtc, administrador)",
@@ -4261,7 +4263,19 @@
         "updateAuthKeyFailed": "No se ha podido actualizar la clave de autenticación",
         "couldNotLoadSetupData": "No se han podido cargar los datos de configuración.",
         "packageInstallFailed": "No se ha podido instalar Tailscale en el contenedor de la puerta de enlace: {detail}. El contenedor se ha eliminado. Suele deberse a que no recibe dirección o salida a Internet en su puente; compruébalo y vuelve a intentarlo.",
-        "packageInstallFailedKept": "No se ha podido instalar Tailscale en el contenedor de la puerta de enlace: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo. Suele deberse a que no recibe dirección o salida a Internet en su puente."
+        "packageInstallFailedKept": "No se ha podido instalar Tailscale en el contenedor de la puerta de enlace: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo. Suele deberse a que no recibe dirección o salida a Internet en su puente.",
+        "tailscaleLoginFailed": "Tailscale no ha podido iniciar sesión: {detail}. El contenedor se ha eliminado; comprueba la clave de autenticación y vuelve a desplegarlo.",
+        "tailscaleLoginFailedKept": "Tailscale no ha podido iniciar sesión: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo.",
+        "tailscaleNotConnected": "La clave de autenticación se ha aceptado y la máquina se ha registrado en la tailnet, pero la puerta de enlace no se ha conectado al servidor de control de Tailscale. El contenedor se ha eliminado. Si la clave es de un solo uso, ya está gastada. Elimina la máquina desconectada de la lista Machines de la consola de administración de Tailscale antes de volver a desplegarla.",
+        "tailscaleNotConnectedKept": "La clave de autenticación se ha aceptado y la máquina se ha registrado en la tailnet, pero la puerta de enlace no se ha conectado al servidor de control de Tailscale. Elimina el contenedor {vmid} antes de volver a intentarlo. Si la clave es de un solo uso, ya está gastada. Elimina la máquina desconectada de la lista Machines de la consola de administración de Tailscale antes de volver a desplegarla.",
+        "startFailed": "El contenedor de la puerta de enlace no ha podido arrancar: {detail}. El contenedor se ha eliminado.",
+        "startFailedKept": "El contenedor de la puerta de enlace no ha podido arrancar: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo.",
+        "lxcConfigFailed": "No se han podido escribir los ajustes del contenedor de la puerta de enlace: {detail}. El contenedor se ha eliminado.",
+        "lxcConfigFailedKept": "No se han podido escribir los ajustes del contenedor de la puerta de enlace: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo.",
+        "identityGone": "El contenedor {vmid} de Secure Gateway ya no existe. Elimina Secure Gateway para borrar su entrada.",
+        "identityOther": "El contenedor {vmid} es ahora otro invitado; no se le ha hecho nada. Elimina Secure Gateway para borrar su entrada; el contenedor no se toca.",
+        "identityUnverified": "No se ha podido verificar que el contenedor {vmid} sea el de Secure Gateway; no se le ha hecho nada. Confirma que es la puerta de enlace para volver a gestionarlo.",
+        "actionFailed": "No se ha podido completar la acción."
       },
       "messages": {
         "updateApplied": "Actualización aplicada.",
@@ -4344,7 +4358,8 @@
       },
       "installed": {
         "description": "Secure Gateway está desplegado y lo gestiona el Monitor.",
-        "uptime": "Tiempo en marcha"
+        "uptime": "Tiempo en marcha",
+        "unverifiedNotice": "El contenedor {vmid} ({hostname}) solo coincide en parte con el que desplegó Secure Gateway: se cambió su nombre de host o sus ajustes. No se le hace nada hasta que confirmes que es la puerta de enlace."
       },
       "actions": {
         "start": "Iniciar",
@@ -4355,7 +4370,8 @@
         "back": "Atrás",
         "continue": "Continuar",
         "deploying": "Desplegando…",
-        "deployGateway": "Desplegar la puerta de enlace"
+        "deployGateway": "Desplegar la puerta de enlace",
+        "adopt": "Confirmar que es la puerta de enlace"
       },
       "updates": {
         "lastChecked": "Última comprobación",
@@ -4371,14 +4387,17 @@
         "newKey": "Nueva clave de autenticación",
         "generateAt": "Genérala en",
         "adminKeys": "Tailscale Admin → Claves",
-        "updateKey": "Actualizar la clave"
+        "updateKey": "Actualizar la clave",
+        "needsApproval": "Clave de autenticación actualizada. Aprueba la máquina en la lista Machines de la consola de administración de Tailscale para que pueda conectarse."
       },
       "tailscale": {
         "openAdmin": "Abrir Tailscale Admin"
       },
       "remove": {
         "title": "¿Eliminar Secure Gateway?",
-        "description": "Se detiene y se elimina el contenedor de la puerta de enlace. El estado de Tailscale puede quedarse en los datos guardados si el backend los conserva."
+        "description": "Se detiene y se elimina el contenedor de la puerta de enlace. El estado de Tailscale puede quedarse en los datos guardados si el backend los conserva.",
+        "staleDescription": "El contenedor {vmid} ya no es el de la puerta de enlace. Solo se elimina la entrada de Secure Gateway; no se toca ningún contenedor.",
+        "unverifiedDescription": "No se ha podido verificar que el contenedor {vmid} sea la puerta de enlace, así que no se toca y solo se elimina la entrada de Secure Gateway. Para eliminar también el contenedor, confirma antes que es la puerta de enlace."
       },
       "postDeploy": {
         "title": "Finalizar la configuración en Tailscale Admin",
@@ -4401,7 +4420,8 @@
         "accessAfterApproval": "Después de aprobarlo, puedes abrir",
         "or": "o",
         "fromAnyDevice": "desde cualquier dispositivo de tu tailnet.",
-        "doLater": "Lo haré más tarde"
+        "doLater": "Lo haré más tarde",
+        "deviceApproval": "Esta tailnet pide a su administrador que apruebe los dispositivos nuevos. Aprueba la máquina en la lista Machines de la consola de administración de Tailscale para que pueda conectarse."
       },
       "notInstalled": {
         "subtitle": "La puerta de enlace de Tailscale aún no está desplegada.",

@@ -21,6 +21,7 @@ from . import password_hash
 from .i18n import source_text, translate
 from .ui import DialogUI, ReadableTags, TerminalUI, UserCancelled
 from .custom_mounts import ask_custom_mounts
+from .host_paths import ask_host_path, offer_host_access
 from .extra_devices import device_permissions
 
 
@@ -306,13 +307,32 @@ def _is_system_bind(item: dict[str, Any]) -> bool:
     return target in exact_system_files or target.startswith(system_prefixes) or source.startswith(system_prefixes)
 
 
-def _shared_host_path_default(template: dict[str, Any], item: dict[str, Any]) -> str:
+def _shared_host_path_default(template: dict[str, Any], item: dict[str, Any], root: str | None = None) -> str:
     if _is_system_bind(item):
         return str(item.get("compose_source_example") or item["container_path"])
+    volume_name = re.sub(r"[^a-z0-9]+", "-", item["container_path"].casefold()).strip("-")
+    return f"{root or _shared_app_root(template)}/{volume_name or 'data'}"
+
+
+def _shared_app_root(template: dict[str, Any]) -> str:
     app_id = template["id"].removeprefix("image-")
     app_id = app_id.removeprefix("linuxserver-")
-    volume_name = re.sub(r"[^a-z0-9]+", "-", item["container_path"].casefold()).strip("-")
-    return f"/mnt/oci-shared/{app_id}/{volume_name or 'data'}"
+    return f"{host.SHARED_ROOT}/{app_id}"
+
+
+def _free_shared_app_root(template: dict[str, Any], hostname: str) -> str:
+    """The directory below which the host directories of a new installation
+    are proposed: the one of the application, unless another container
+    already mounts it or something inside it, as a second installation of the
+    same application does. One mounting a directory above it, as a file
+    share of the shared root, does not count."""
+    base = _shared_app_root(template)
+    if not host.host_bind_users(base, within=True):
+        return base
+    name = _hostname_default(hostname)
+    candidates = ([f"{base}-{name}"] if not base.endswith(f"/{name}") else []) + [f"{base}-{n}" for n in range(2, 100)]
+    return next((path for path in candidates
+                 if not host.host_bind_users(path, within=True) and not os.path.exists(path)), base)
 
 
 def _ask_size(ui, container_path: str, default: int) -> int:
@@ -404,43 +424,49 @@ def ask_shared_directories(ui, template: dict[str, Any], mounts: list[dict[str, 
             if preparation not in profile.setdefault("volume_preparations", []):
                 profile["volume_preparations"].append(preparation)
         else:
-            mount["source"] = ui.ask(f"{translate('Host path for')} {target}",
-                                     f"/mnt/oci-shared/{app_id}/{name}")
-            # A directory that is already there belongs to whoever made it. The
-            # identity the application writes with is the one of its volumes,
-            # shifted by the range of an unprivileged container.
-            owner = profile.get("volume_owner") or {}
-            shift = 100000 if unprivileged else 0
-            uid, gid = int(owner.get("uid", 0)) + shift, int(owner.get("gid", 0)) + shift
-            if os.path.isdir(mount["source"]) and not host.can_write(mount["source"], uid, gid):
-                title = source_text(template["catalog_ui"]["title"]) or app_id
-                # The rules name the identity of the application and, in an
-                # unprivileged container, the one its root has on the host.
-                ids = ", ".join(str(value) for value in dict.fromkeys([uid, gid, *([shift] if shift else [])]))
-                text = translate(
-                        "{path} already exists and belongs to another user of the host, so {app} cannot "
-                        "write to it.\n\nProxMenux can add access rules (ACL) to this directory, to "
-                        "everything inside it and to what is created there later, for the users and groups "
-                        "{app} runs as on the host (IDs {ids}). The owner of the files does not change and "
-                        "whatever reads or writes them today keeps doing so; the owner of the directory "
-                        "also gets access to the files {app} creates.\n\nGrant {app} access to this "
-                        "directory?").format(path=mount["source"], app=title, ids=ids)
-                datasets = host.zfs_datasets_without_acl(mount["source"])
-                if datasets:
-                    # A ZFS dataset keeps no ACL until it is told to.
-                    body, _, question = text.rpartition("\n\n")
-                    text = "\n\n".join([body, translate(
-                        "The directory is on ZFS without ACL support ({datasets}). ProxMenux turns it on "
-                        "for it (acltype=posixacl, xattr=sa); the permissions of the files that are there "
-                        "do not change.").format(datasets=", ".join(datasets)), question])
-                if ui.confirm(text, True):
-                    mount["grant_access"] = True
+            # Whether the application can write to a directory that is already
+            # there is asked once its identity is known (offer_host_access).
+            mount["source"] = ask_host_path(ui, f"{translate('Host path for')} {target}",
+                                            f"{host.SHARED_ROOT}/{app_id}/{name}")
         from .custom_mounts import validate_mount
         mount["container_path"] = validate_mount(mount, [*mounts, *added])
         added.append(mount)
         taken.add(target)
         if not ui.confirm(translate("Add another directory to share?"), False):
             return added
+
+
+def _review_existing_data(ui, template: dict[str, Any], profile: dict[str, Any],
+                          mounts: list[dict[str, Any]]) -> bool:
+    """A writable host directory that already holds data, in an installation
+    that generates passwords or keys: the data may need the values it was
+    written with. True when the user enters them instead of generating them."""
+    generated = profile.get("generated_sensitive_environment") or {}
+    names = [item["name"] for item in template["container_contract"]["environment"]
+             if item.get("sensitive") and item["name"] in generated]
+    if not names or _answers_from_recipe(ui):
+        return False
+    from .host_paths import system_path
+    title = source_text(template["catalog_ui"]["title"]) or template["id"].removeprefix("image-")
+    while True:
+        filled = [mount for mount in mounts if mount["type"] == "host-bind" and not mount.get("read_only")
+                  and not system_path(str(mount["source"])) and host.holds_entries(str(mount["source"]))]
+        if not filled:
+            return False
+        text = translate("These host directories already hold data: {paths}\n\nThe installation generates new "
+                         "values for {names}. If {app} saved the earlier ones with its data, such as an "
+                         "encryption key or a database password, it may not open that data with new ones.").format(
+            paths=", ".join(mount["source"] for mount in filled), names=", ".join(names), app=title)
+        choice = ui.choose(text, [("previous", translate("Enter the previous values")),
+                                  ("another", translate("Choose other host directories")),
+                                  ("continue", translate("Continue with new values"))], "previous")
+        if choice is None:
+            raise UserCancelled(translate("Volume configuration cancelled"))
+        if choice != "another":
+            return choice == "previous"
+        for mount in filled:
+            mount["source"] = ask_host_path(ui, f"{translate('Host path for')} {mount['container_path']}",
+                                            mount["source"])
 
 
 def ask_application_extra_paths(ui, existing: list[str], storage: str) -> list[dict[str, Any]]:
@@ -693,6 +719,7 @@ def build_deployment(
         swap = int(defaults["swap_mb"])
 
     mounts: list[dict[str, Any]] = []
+    shared_root: str | None = None
     host_bind_policies = installer_profile.get("host_bind_policies", {})
     required_host_path_prompts = set(installer_profile.get("required_host_path_prompts", []))
     labels = {"managed-volume": translate("Container volume (included in backups)"),
@@ -727,9 +754,23 @@ def build_deployment(
             source = volume_storage
             backup = item["managed_volume"]["backup"]
         else:
-            source = _shared_host_path_default(template, item)
-            if (chosen or item["container_path"] in required_host_path_prompts) and not _is_system_bind(item):
-                source = ui.ask(f"{translate('Host path for')} {item['container_path']}", source)
+            writable = not item["read_only"]
+            if shared_root is None and not _is_system_bind(item):
+                # A second installation of the application gets directories
+                # of its own instead of those the first one writes to.
+                shared_root = (_shared_app_root(template) if _answers_from_recipe(ui)
+                               else _free_shared_app_root(template, hostname))
+            source = _shared_host_path_default(template, item, shared_root)
+            # A directory that is not offered is still asked when it would land
+            # below a mount point that is not mounted now, or when another
+            # container already mounts it.
+            prompted = (chosen or item["container_path"] in required_host_path_prompts
+                        or (not _answers_from_recipe(ui)
+                            and (host.unmounted_mountpoint(source) is not None
+                                 or (writable and bool(host.host_bind_users(source, within=True, writers_only=True))))))
+            if prompted and not _is_system_bind(item):
+                source = ask_host_path(ui, f"{translate('Host path for')} {item['container_path']}", source,
+                                       writable=writable, alternative=source)
             size = None
             backup = False
         policy = host_bind_policies.get(item["container_path"], {})
@@ -762,6 +803,7 @@ def build_deployment(
             mounts.append({"type": "host-bind", "container_path": item["target"],
                            "source": item["source"], "size_gb": None, "backup": False,
                            "read_only": True, "create_if_missing": False})
+    previous_secrets = _review_existing_data(ui, template, installer_profile, mounts)
 
     tmpfs_mounts: list[dict[str, Any]] = []
     for item in installer_profile.get("tmpfs_mounts", []):
@@ -897,7 +939,7 @@ def build_deployment(
                 if not ui.confirm(question, False):
                     continue
         if item["sensitive"]:
-            if generated and (not advanced or not generated.get("prompt", True)):
+            if generated and (not advanced or not generated.get("prompt", True)) and not previous_secrets:
                 value = ""
             else:
                 prompt = f"{label} ({translate('empty = generate')})" if generated else label
@@ -1067,6 +1109,7 @@ def build_deployment(
         from . import mount_idmap
         if mount_idmap.eligible(deployment) and mount_idmap.backend().supported():
             mount_idmap.configure(ui, deployment, installer_profile, ask=True)
+    offer_host_access(ui, template, deployment, installer_profile)
     return deployment
 
 
@@ -1099,8 +1142,8 @@ def _build_rclone_deployment(
         raise InstallError(translate("The Rclone rootfs needs at least 2 GB"))
     if config_size < schema["config_size_gb"]["minimum"]:
         raise InstallError(translate("The Rclone configuration needs at least 1 GB"))
-    data_host_path = ui.ask(translate("Shared directory for copy/sync operations"),
-                            schema["data_host_path"]["default"])
+    data_host_path = ask_host_path(ui, translate("Shared directory for copy/sync operations"),
+                                   schema["data_host_path"]["default"])
     username = ui.ask(translate("Web UI user"), schema["webui_username"]["default"])
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", username):
         raise InstallError(translate("The web UI user contains characters that are not allowed"))
@@ -1349,7 +1392,7 @@ def _build_immich_deployment(
         media_root = None
     else:
         media_default = defaults["shared_media_root"].replace("${stack_name}", stack_name)
-        media_root = essential_ui(ui).ask(translate("Shared host directory"), media_default)
+        media_root = ask_host_path(essential_ui(ui), translate("Shared host directory"), media_default)
         media_storage = None
         media_size = None
     database_storage = ask_storage(ui, translate("Local storage for PostgreSQL"), "rootdir", chosen_storage or defaults["database_storage"])
@@ -1469,7 +1512,7 @@ def _build_nextcloud_stack_deployment(
         shared_default = defaults["shared_application_root"].replace(
             "${stack_name}", stack_name
         )
-        application_root = essential_ui(ui).ask(translate("Shared host directory"), shared_default)
+        application_root = ask_host_path(essential_ui(ui), translate("Shared host directory"), shared_default)
         application_storage = None
         application_size = None
 
@@ -1607,8 +1650,8 @@ def _build_paperless_stack_deployment(
         transfer_default = defaults["shared_transfer_root"].replace(
             "${stack_name}", stack_name
         )
-        transfer_root = essential_ui(ui).ask(
-            translate("Shared directory for consume and export"), transfer_default
+        transfer_root = ask_host_path(
+            essential_ui(ui), translate("Shared directory for consume and export"), transfer_default
         )
 
     extra_mounts = ask_application_extra_paths(
@@ -1722,7 +1765,7 @@ def _build_tandoor_stack_deployment(
         media_default = defaults["shared_media_root"].replace(
             "${stack_name}", stack_name
         )
-        media_root = essential_ui(ui).ask(translate("Shared host directory"), media_default)
+        media_root = ask_host_path(essential_ui(ui), translate("Shared host directory"), media_default)
         media_storage = None
         media_size = None
 
@@ -1902,7 +1945,7 @@ def _run_remote_install(
             shutil.copy2(project_root / 'remote' / 'oci_installation_state.py', temporary / 'oci_installation_state.py')
             shutil.copy2(project_root / 'remote' / 'oci_instances.py', temporary / 'oci_instances.py')
             shutil.copy2(project_root / 'remote' / 'oci_image_mountpoints.py', temporary / 'oci_image_mountpoints.py')
-            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 shutil.copy2(project_root / 'remote' / helper, temporary / helper)
             if deployment_kind in stack_installers:
                 shutil.copy2(project_root / "remote" / "oci_stack_vmids.py", temporary / "oci_stack_vmids.py")
@@ -1941,7 +1984,7 @@ def _run_remote_install(
             archive.add(project_root / 'remote' / 'haos_healthcheck.py', arcname='haos_healthcheck.py')
             archive.add(project_root / 'remote' / 'oci_installation_state.py', arcname='oci_installation_state.py')
             archive.add(project_root / 'remote' / 'oci_instances.py', arcname='oci_instances.py')
-            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 archive.add(project_root / 'remote' / helper, arcname=helper)
             if deployment_kind in stack_installers:
                 archive.add(project_root / "remote" / "oci_stack_vmids.py", arcname="oci_stack_vmids.py")

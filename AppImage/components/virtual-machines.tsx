@@ -4145,7 +4145,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 {/* Logs tab — native OCI containers only: the console
                     output of the image's main process, read live from
                     the host on every open. */}
-                {selectedVM?.type === "lxc" && (consoleLogAvailable || selectedVM?.update_check?.is_oci_lxc) && (
+                {selectedVM?.type === "lxc" && capabilities.guests && (consoleLogAvailable || selectedVM?.update_check?.is_oci_lxc) && (
                   <button
                     onClick={() => setActiveModalTab("logs")}
                     className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
@@ -7669,7 +7669,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   ) : <p className="text-sm text-muted-foreground">{t("vmLxc.firewall.guestChanged")}</p>
                 )}
 
-                {activeModalTab === "logs" && selectedVM?.type === "lxc" && (
+                {activeModalTab === "logs" && selectedVM?.type === "lxc" && capabilities.guests && (
                   <OciConsoleLogPanel
                     key={selectedVM.vmid}
                     vmid={selectedVM.vmid}
@@ -7695,6 +7695,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   const pendingAction = controlAction?.vmid === selectedVM?.vmid ? controlAction?.action : null
                   const controlLabel = (action: string, key: string) => pendingAction === action
                     ? t(`vmLxc.actions.${action}Pending`) : t(key)
+                  // An OCI operation working on the container, or waiting for
+                  // its recovery, keeps the power controls to itself.
+                  const ociBusy = selectedVM?.type === "lxc" && !!ociInstance?.pending
+                  const controlTitle = (action: string, key: string) => ociBusy
+                    ? t("vmLxc.ociUpdates.busyNote") : controlLabel(action, key)
+                  const busyCls = "disabled:pointer-events-auto disabled:cursor-not-allowed"
                   return (
                     <>
                     <div aria-busy={controlLoading} className={selectedVM?.type === "lxc"
@@ -7711,45 +7717,45 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                       )}
                       {controls && (<>
                       <Button
-                        className="w-full bg-green-600/20 border border-green-600/50 text-green-400 hover:bg-green-600/30"
-                        disabled={selectedVM?.status === "running" || controlLoading}
+                        className={cn("w-full bg-green-600/20 border border-green-600/50 text-green-400 hover:bg-green-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status === "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && handleVMControl(selectedVM.vmid, "start")}
-                        title={controlLabel("start", "vmLxc.actions.start")}
+                        title={controlTitle("start", "vmLxc.actions.start")}
                       >
                         {pendingAction === "start" ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <Play className="h-4 w-4 sm:mr-2" />}
                         <span className="hidden sm:inline">{controlLabel("start", "vmLxc.actions.start")}</span>
                       </Button>
                       <Button
-                        className="w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30"
-                        disabled={selectedVM?.status !== "running" || controlLoading}
+                        className={cn("w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status !== "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && handleVMControl(selectedVM.vmid, "shutdown")}
-                        title={controlLabel("shutdown", "vmLxc.actions.shutdown")}
+                        title={controlTitle("shutdown", "vmLxc.actions.shutdown")}
                       >
                         {pendingAction === "shutdown" ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <Power className="h-4 w-4 sm:mr-2" />}
                         <span className="hidden sm:inline">{controlLabel("shutdown", "vmLxc.actions.shutdown")}</span>
                       </Button>
                       <Button
-                        className="w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30"
-                        disabled={selectedVM?.status !== "running" || controlLoading}
+                        className={cn("w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status !== "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && setConfirmDestructive({
                           action: "reboot",
                           vmid: selectedVM.vmid,
                           vmName: selectedVM.name,
                         })}
-                        title={controlLabel("reboot", "vmLxc.actions.reboot")}
+                        title={controlTitle("reboot", "vmLxc.actions.reboot")}
                       >
                         {pendingAction === "reboot" ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <RotateCcw className="h-4 w-4 sm:mr-2" />}
                         <span className="hidden sm:inline">{controlLabel("reboot", "vmLxc.actions.reboot")}</span>
                       </Button>
                       <Button
-                        className="w-full gap-1.5 px-2 whitespace-normal leading-tight bg-red-600/20 border border-red-600/50 text-red-400 hover:bg-red-600/30"
-                        disabled={selectedVM?.status !== "running" || controlLoading}
+                        className={cn("w-full gap-1.5 px-2 whitespace-normal leading-tight bg-red-600/20 border border-red-600/50 text-red-400 hover:bg-red-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status !== "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && setConfirmDestructive({
                           action: "stop",
                           vmid: selectedVM.vmid,
                           vmName: selectedVM.name,
                         })}
-                        title={controlLabel("stop", "vmLxc.actions.forceStop")}
+                        title={controlTitle("stop", "vmLxc.actions.forceStop")}
                       >
                         {pendingAction === "stop" ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <StopCircle className="size-4 shrink-0" />}
                         <span className="hidden sm:inline">{controlLabel("stop", "vmLxc.actions.forceStop")}</span>

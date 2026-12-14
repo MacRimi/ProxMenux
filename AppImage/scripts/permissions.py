@@ -122,6 +122,9 @@ _READING = {
     "/api/vms/<int:vmid>/remove-preview": "admin",
     "/api/vms/<int:vmid>/remove-operation": "admin",
     "/api/vms/<int:vmid>/backups/delete-status": "backup",
+    # What an application prints may include its passwords, or a login link.
+    "/api/lxc/<int:vmid>/console-log": "guests",
+    "/api/oci/installed/<app_id>/logs": "guests",
     "/api/host-backups/archives/<path:archive_id>/download": "backup",
     "/api/host-backups/pbs-encryption/download-keyfile": "backup",
     "/api/host-backups/remote-archives/export/<task_id>/download": "backup",
@@ -147,7 +150,6 @@ _AREA = {
     "/api/security/": BASE,
     "/api/ssl/": BASE,
     "/api/terminal/": BASE,
-    "/api/scripts/": BASE,
     "/api/lxc-updates/": BASE,
     "/api/apps/github-token": BASE,
     "/api/apps/categories": BASE,
@@ -222,7 +224,6 @@ _ACTION = {
     "/api/cloud-vm/v1/": "admin",
     "/api/zfs-boot/v1/": "admin",
     # Scripts and tools.
-    "/api/scripts/": "execute",
     "/api/storage/analysis/": "admin",
     "/api/storage/smart/": "execute",
     "/api/managed-installs/refresh": "execute",
@@ -236,6 +237,8 @@ _ACTION = {
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
     "/api/oci/installed/": "guests",
+    # Confirming that a container is the app's own lets it be managed as a guest.
+    "/api/oci/installed/<app_id>/adopt": "guests",
     # Backups.
     "/api/host-backups/": "backup",
     "/api/vm-backup-jobs": "backup",
@@ -253,6 +256,12 @@ _ACTION = {
     "/api/oci/installed/<app_id>/update": "update",
     # Terminals, scripts and updates ask for a ticket first.
     "/api/terminal/ticket": TICKET,
+}
+
+# Actions whose need depends on the method of the exact rule.
+_METHOD_ACTION = {
+    # Removing an app destroys its container, as removing a guest does.
+    ("DELETE", "/api/oci/installed/<app_id>"): "admin",
 }
 
 
@@ -282,6 +291,8 @@ def classify(rule, method):
     method = (method or "GET").upper()
     if method in _READ_METHODS:
         return _READING.get(rule, "view")
+    if (method, rule) in _METHOD_ACTION:
+        return _METHOD_ACTION[(method, rule)]
     prefix = _longest(_ACTION, rule)
     return _ACTION[prefix] if prefix is not None else None
 
@@ -301,5 +312,5 @@ def allows(permissions, need, signed_in=False, areas=BASE):
     if need == SELF:
         return signed_in or "admin" in permissions
     if need == TICKET:
-        return bool(permissions & {"execute", "update", "terminal", "backup"})
+        return bool(permissions & {"execute", "guests", "update", "terminal", "backup"})
     return need in permissions

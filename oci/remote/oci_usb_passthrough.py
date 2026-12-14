@@ -36,6 +36,8 @@ CONTAINER_PATH = re.compile(r'/dev/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*')
 HEX4 = re.compile(r'[0-9a-f]{4}')
 PORT = re.compile(r'[0-9]+-[0-9]+(?:\.[0-9]+)*')
 SERIAL = re.compile(r'[A-Za-z0-9._-]{1,64}')
+INSTANCE = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+NAMED = re.compile(r'# ProxMenux OCI [0-9]+ proxmenux-instance=(' + INSTANCE.pattern + r'):')
 RULES = Path('/etc/udev/rules.d')
 # Where the engine is installed: udev runs the reconnection from there.
 ENGINE_SCRIPT = '/usr/local/share/proxmenux/oci/engine/remote/oci_usb_passthrough.py'
@@ -234,13 +236,22 @@ def check(config, deployment):
         raise ValueError(translate('The USB devices of the container do not match the saved record'))
 
 
-def rules(vmid, deployment):
+def _instance(instance):
+    if instance is not None and not INSTANCE.fullmatch(str(instance)):
+        raise ValueError(translate('The USB device record is not valid'))
+    return instance
+
+
+def rules(vmid, deployment, instance=None):
     """The udev rule that lets the container write to its devices, and to no
-    other USB device of the host."""
+    other USB device of the host. A rule of an OCI installation names it: a
+    reconnection restarts only the container that still carries it."""
     devices = [device for device in deployment.get('devices', []) if recorded(device) and not device.get('tree')]
     if not devices:
         return ''
-    text = [f'# ProxMenux OCI {int(vmid)}: USB devices passed to the container']
+    instance = _instance(instance)
+    owner = f' proxmenux-instance={instance}' if instance else ''
+    text = [f'# ProxMenux OCI {int(vmid)}{owner}: USB devices passed to the container']
     for device in devices:
         _valid(device)
         if device.get('tree'):
@@ -252,6 +263,10 @@ def rules(vmid, deployment):
         match = [f'{attr}{{idVendor}}=="{usb["vendor"]}"', f'{attr}{{idProduct}}=="{usb["product"]}"']
         if usb.get('serial'):
             match.append(f'{attr}{{serial}}=="{usb["serial"]}"')
+        else:
+            # Without a serial number the port tells identical units apart,
+            # as present() finds the device.
+            match.append(f'KERNELS=="{usb["port"]}"')
         head = 'SUBSYSTEM=="tty"' if 'serial_link' in device else 'SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device"'
         text.append(', '.join([head, *match, 'MODE="0666"']))
         # A device that comes back on its own as part of its work, as a Coral
@@ -261,7 +276,7 @@ def rules(vmid, deployment):
         # The device coming back while the container runs: the application
         # gets it again with a restart of the container.
         run = (f'/usr/bin/systemd-run --no-block --quiet --collect --unit=proxmenux-usb-reconnect-{int(vmid)} '
-               f'/usr/bin/python3 {ENGINE_SCRIPT} reconnect {int(vmid)}')
+               f'/usr/bin/python3 {ENGINE_SCRIPT} reconnect {int(vmid)}' + (f' --instance {instance}' if instance else ''))
         text.append(', '.join(['ACTION=="add"', head, *match, f'RUN+="{run}"']))
     return '\n'.join(text) + '\n'
 
@@ -297,10 +312,21 @@ def _retrigger(pairs, action):
         _udev('settle', '--timeout=10')
 
 
-def write_rules(vmid, deployment):
+def rule_instance(vmid):
+    """The OCI installation the udev rule of a VMID names, if any."""
+    path = rule_path(vmid)
+    try:
+        first = path.read_text().split('\n', 1)[0]
+    except OSError:
+        return None
+    match = NAMED.match(first)
+    return match.group(1) if match else None
+
+
+def write_rules(vmid, deployment, instance=None):
     """Write, replace or remove the udev rule of a container."""
     path = rule_path(vmid)
-    text = rules(vmid, deployment)
+    text = rules(vmid, deployment, instance)
     old = path.read_text() if path.exists() else ''
     if text == old:
         return False
@@ -317,7 +343,7 @@ def write_rules(vmid, deployment):
     return True
 
 
-def apply(vmid, deployment):
+def apply(vmid, deployment, instance=None):
     """Write the lines and the udev rule of the recorded USB devices, and no
     others. Any snapshot section is left as it is."""
     wanted = lines(deployment)
@@ -330,7 +356,7 @@ def apply(vmid, deployment):
         rebuilt += '\n[' + snapshots
     if rebuilt != text:
         conf.write_text(rebuilt)
-    write_rules(vmid, deployment)
+    write_rules(vmid, deployment, instance)
     return wanted
 
 
@@ -345,13 +371,120 @@ def remove(vmid):
         _retrigger(_pairs(old), 'add')
 
 
-def reconnect(vmid, sleep=None, now=None):
+def serves(config, deployment):
+    """Whether a container configuration carries every line the USB devices
+    of a deployment need."""
+    try:
+        wanted = lines(deployment or {})
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+    text = config.decode(errors='ignore') if isinstance(config, bytes) else config
+    present = {line.strip() for line in text.split('\n[', 1)[0].splitlines()}
+    return bool(wanted) and set(wanted) <= present
+
+
+def release(vmid, instance, deployment, config=None):
+    """Remove the udev rule of a VMID when it was written for this
+    installation: it names it or, written before rules named their
+    installation, it is exactly the rule its devices give. A rule that names
+    another installation is kept, and so is the rule of a container, given
+    as `config`, that still has every line these devices need: the
+    container of the installation with its Notes and name changed in
+    Proxmox, or an ordinary one given the same devices. Returns whether it
+    was removed."""
+    path = rule_path(vmid)
+    try:
+        text = path.read_text()
+    except OSError:
+        return False
+    owner = rule_instance(vmid)
+    if owner is None:
+        try:
+            if text != rules(vmid, deployment or {}):
+                return False
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return False
+    elif owner != instance:
+        return False
+    if config is not None and serves(config, deployment):
+        return False
+    remove(vmid)
+    return True
+
+
+def rule_owner(root, vmid, named=None):
+    """The record, current or retired, of the installation the udev rule of
+    a VMID was written for: the one the rule names or, for a rule written
+    before rules named their installation, the one whose devices give
+    exactly that rule. None when no record wrote it, as for an ordinary
+    container."""
+    import json
+    import oci_instances as instances
+    named = named or rule_instance(vmid)
+    candidates = []
+    try:
+        candidates.append(instances.read(root, int(vmid)))
+    except (OSError, ValueError, KeyError):
+        pass
+    try:
+        directory = instances.location(root, int(vmid)).parent
+    except ValueError:
+        return None
+    for path in sorted(directory.glob('retired-*.json')) if directory.is_dir() else []:
+        try:
+            candidates.append(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            continue
+    for record in candidates:
+        if not isinstance(record, dict) or not isinstance(record.get('installation_id'), str):
+            continue
+        if named:
+            if record['installation_id'] == named:
+                return record
+            continue
+        try:
+            if rule_path(vmid).read_text() == rules(vmid, record.get('deployment') or {}):
+                return record
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return None
+
+
+def _live_config(vmid):
+    try:
+        result = subprocess.run(['pct', 'config', str(int(vmid))], capture_output=True, check=False, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def _carries(vmid, instance, config, deployment=None):
+    """Whether the container of a configuration is this installation: it
+    carries it or, with Notes edited in Proxmox, it is still the container
+    its record saw. One that carries no installation and still has every
+    line these devices need uses them too."""
+    import oci_instances as instances
+    live = instances.identity(config)
+    if live is not None:
+        return live == instance
+    if serves(config, deployment):
+        return True
+    try:
+        record = instances.read(instances.ROOT, int(vmid))
+    except (OSError, ValueError, KeyError):
+        return False
+    return record['installation_id'] == instance and instances.lost_mark(record, config)
+
+
+def reconnect(vmid, sleep=None, now=None, instance=None):
     """A device of the container came back while it runs: restart it so the
     application opens the device again. Nothing happens when the container is
     stopped, as at boot, while Proxmox, ProxMenux or a backup works on it, or
-    when another device restarted it a moment ago."""
+    when another device restarted it a moment ago. A rule of an OCI
+    installation restarts nothing when the VMID holds another container."""
     import fcntl
     import time
+    import oci_instances as instances
     import oci_watchdog as watchdog
     (sleep or time.sleep)(SETTLE_SECONDS)
     stamp = RUN_DIR / f'proxmenux-usb-reconnect-{int(vmid)}'
@@ -363,6 +496,15 @@ def reconnect(vmid, sleep=None, now=None):
                 return 'recent'
         except OSError:
             pass
+        # A rule of an OCI installation, named or written before rules named
+        # their installation, restarts only a container that is that
+        # installation or uses its devices.
+        owner = rule_owner(instances.ROOT, vmid, instance)
+        if instance is not None or owner is not None:
+            config = _live_config(vmid)
+            if config is None or not _carries(vmid, instance or owner['installation_id'], config,
+                                              (owner or {}).get('deployment')):
+                return 'replaced'
         if not watchdog.is_running(vmid):
             return 'stopped'
         if watchdog.is_busy(vmid, moment):
@@ -410,16 +552,19 @@ def main(argv=None):
     parser.add_argument('action', choices=('apply', 'remove', 'reconnect'))
     parser.add_argument('vmid', type=int)
     parser.add_argument('deployment', nargs='?')
+    parser.add_argument('--instance')
     args = parser.parse_args(argv)
+    if args.instance is not None and not INSTANCE.fullmatch(args.instance):
+        parser.error('invalid installation identity')
     if os.geteuid() != 0:
         parser.error(translate('Root privileges are required'))
     if args.action == 'reconnect':
-        print(reconnect(args.vmid), flush=True)
+        print(reconnect(args.vmid, instance=args.instance), flush=True)
         return 0
     if args.action == 'apply':
         if not args.deployment:
             parser.error('the deployment file is required')
-        apply(args.vmid, json.loads(Path(args.deployment).read_text()))
+        apply(args.vmid, json.loads(Path(args.deployment).read_text()), args.instance)
     else:
         remove(args.vmid)
     return 0

@@ -9,6 +9,7 @@ import os
 
 import oci_console
 import oci_gpu_devices
+import oci_image_names
 import oci_nested_mounts
 from oci_installation_state import (disk_size_gb, proxmox_mount_options, transient_image_volumes,
                                     unmounted_image_volumes)
@@ -360,6 +361,9 @@ def portable_record(record, profile):
         deployment['ostype'] = 'unmanaged'
     if record['deployment'].get('custom_lxc'):
         deployment['custom_lxc'] = copy.deepcopy(record['deployment']['custom_lxc'])
+    # The image cache finds the archives of this member by the installer's name.
+    if group := oci_image_names.archive_group(record):
+        deployment['archive_group'] = group
     result['deployment'] = deployment
     template = result['template']
     template.setdefault('schema_version', '0.5.0')

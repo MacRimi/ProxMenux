@@ -34,10 +34,54 @@ def extracted(path, name, scope):
         # Operational cache cleanup is exercised by the engine tests; keep wording tests inert.
         scope.setdefault('compose_jobs', SimpleNamespace(forget_completed=lambda *args: None))
         scope.setdefault('public_routes', SimpleNamespace(remove=lambda *args: None))
-    node = next(n for n in ast.parse(path.read_text()).body
+        removal_scope(path, scope)
+    source = path.read_text()
+    if name == '_manage_stack':
+        # The notice of host directories is exercised by its own tests.
+        source = source.replace('    from .stack_recreation import host_directories_notice\n', '')
+        scope.setdefault('host_directories_notice', lambda *args: '')
+    node = next(n for n in ast.parse(source).body
                 if isinstance(n, ast.FunctionDef) and n.name == name)
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
     return scope[name]
+
+
+REMOVE_HELPERS = ('removal_plan', 'member_record', '_blocked', 'current_settings', '_destroy', '_remove_routes',
+                  'leftover_member')
+
+
+def removal_scope(path, scope):
+    """The helpers the extracted remove() calls, running on the fakes of the scope."""
+    for name in REMOVE_HELPERS:
+        if name not in scope:
+            node = next(n for n in ast.parse(path.read_text()).body
+                        if isinstance(n, ast.FunctionDef) and n.name == name)
+            exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
+    scope.setdefault('host_directories_of', lambda records: scope['host_directories'](None, []))
+    scope.setdefault('granted_directories_of', lambda records: scope['granted_directories'](None, []))
+    scope.setdefault('private_network', lambda primary: (
+        (scope['private_bridge'](primary), '10.77.9.0/24') if scope['private_bridge'](primary) else None))
+    scope.setdefault('foreign_bridge', lambda bridge, subnet: False)
+    scope.setdefault('SYS_NET', Path('/inert/net'))
+    scope.setdefault('STACK_CONTRACTS', Path('/inert/priv'))
+    scope.setdefault('_oci_registrations_only', lambda vmid: True)
+    fake = scope.get('instances')
+    if fake is not None:
+        for name, value in (('has_contract', lambda root, vmid: False), ('other_guest', lambda record, config: False),
+                            ('guest_exists', lambda vmid: False), ('retire', lambda root, vmid, record: None)):
+            if not hasattr(fake, name):
+                setattr(fake, name, value)
+
+
+def summary_planner(primary_id, primary, members, records):
+    """A removal plan for the summary, from the configurations its reader returns."""
+    def plan(root, vmid, reader, answers=None):
+        rows = []
+        for member in members:
+            config = reader(member)
+            rows.append((member, records.get(member), config, 'destroy' if config else 'gone'))
+        return primary_id, primary, rows
+    return plan
 
 
 class InventoryMessages(unittest.TestCase):
@@ -50,11 +94,12 @@ class InventoryMessages(unittest.TestCase):
             return records[vmid]
         instances.read = read
         remover = ModuleType('oci_remove')
-        remover.members_of = lambda root, vmid: (101, {}, [102, 101])
+        remover.removal_plan = summary_planner(101, {}, [102, 101], records)
         remover.guest_config = lambda vmid: configs.get(vmid)
-        remover.host_directories = lambda root, members: cache or []
-        remover.granted_directories = lambda root, members: []
-        remover.private_bridge = lambda primary: None
+        remover.current_settings = extracted(REMOVE, 'current_settings', {})
+        remover.host_directories_of = lambda records: cache or []
+        remover.private_network = lambda primary: None
+        remover.leftover_member = lambda primary: False
         state = ModuleType('oci_installation_state')
         state.parse_config = lambda raw: dict(line.split(': ', 1) for line in raw.decode().splitlines())
         scope = {'sys': SimpleNamespace(path=[]), 'source_text': lambda text: text or '',
@@ -80,7 +125,7 @@ class InventoryMessages(unittest.TestCase):
         host = Path(self.enterContext(tempfile.TemporaryDirectory()))
         inert_path = lambda value: host / Path(value).name if str(value).startswith('/etc/pve/') else Path(value)
         events = []
-        scope = {'members_of': lambda root, vmid: (101, {}, [101]),
+        scope = {'members_of': lambda root, vmid: (101, {'installation_id': 'owned'}, [101]),
                  'instances': SimpleNamespace(read=lambda root, vmid: {'installation_id': 'owned'},
                     identity=lambda raw: 'owned', location=lambda root, vmid: Path('/inert/absent/record.json')),
                  'guest_config': lambda vmid: b'description: owned',
@@ -123,6 +168,7 @@ class RecoveryMessages(unittest.TestCase):
         instances = ModuleType('oci_instances')
         instances.ROOT = Path('/inert')
         instances.read = lambda root, vmid: self.primary
+        instances.stack_primary = lambda root, record: self.primary
         self.modules = {'oci_instances': instances, 'oci_stack_replay': ModuleType('oci_stack_replay'),
                         'oci_stack_adapters': SimpleNamespace(menu_ready=lambda *args: False)}
         self.scope = {'sys': SimpleNamespace(path=[], executable='python3'), 'Path': Path, 'CANCELLED': None,

@@ -1742,6 +1742,7 @@
       "memberNote": "Den här containern ingår i en applikation med flera containrar vars huvud-CT är {primary} och uppdateras inte separat. Uppdateringen görs från huvud-CT:n, som uppdaterar alla {count} containrar tillsammans.",
       "openPrimary": "Öppna huvud-CT:n",
       "pendingNote": "En åtgärd på den här containern avbröts; Återställ öppnar dess återställning.",
+      "busyNote": "En OCI-åtgärd pågår på den här containern eller väntar på återställning.",
       "update": "Uppdatera",
       "modify": "Ändra",
       "recover": "Återställ",
@@ -2253,6 +2254,7 @@
       "upstreamErrorNetwork": "Nätverksfel: {detail}",
       "upstreamErrorGithubRateLimit": "GitHubs förfrågningsgräns har nåtts. Konfigurera en valfri token under Inställningar → GitHub API eller försök igen senare.",
       "upstreamErrorRegistry": "Avbildens register kunde inte nås. Det kontrolleras igen om några minuter.",
+      "upstreamErrorPostgresMajor": "Den nya avbilden byter till en annan huvudversion av PostgreSQL. Data måste migreras innan uppdateringen.",
       "upstreamErrorGeneric": "Uppströmskontroll misslyckades: {detail}",
       "notificationsEnabled": "Uppströmsuppdateringsmeddelanden PÅ – klicka för att stänga av ljudet",
       "notificationsMuted": "Uppströmsuppdateringsmeddelanden AVSTÄLLD – klicka för att aktivera",
@@ -4108,7 +4110,19 @@
         "updateAuthKeyFailed": "Det gick inte att uppdatera autentiseringsnyckeln",
         "couldNotLoadSetupData": "Det gick inte att ladda inställningsdata.",
         "packageInstallFailed": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Behållaren togs bort. Detta betyder vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga; kontrollera det och försök igen.",
-        "packageInstallFailedKept": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Ta bort behållaren {vmid} innan du försöker igen. Detta innebär vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga."
+        "packageInstallFailedKept": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Ta bort behållaren {vmid} innan du försöker igen. Detta innebär vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga.",
+        "tailscaleLoginFailed": "Tailscale kunde inte logga in: {detail}. Behållaren togs bort; kontrollera autentiseringsnyckeln och distribuera igen.",
+        "tailscaleLoginFailedKept": "Tailscale kunde inte logga in: {detail}. Ta bort behållaren {vmid} innan du försöker igen.",
+        "tailscaleNotConnected": "Autentiseringsnyckeln godkändes och enheten registrerades i tailnet, men gatewayen anslöt inte till Tailscales kontrollserver. Behållaren togs bort. Om nyckeln är en engångsnyckel är den nu förbrukad. Ta bort den frånkopplade enheten från listan Machines i Tailscales administratörskonsol innan du distribuerar igen.",
+        "tailscaleNotConnectedKept": "Autentiseringsnyckeln godkändes och enheten registrerades i tailnet, men gatewayen anslöt inte till Tailscales kontrollserver. Ta bort behållaren {vmid} innan du försöker igen. Om nyckeln är en engångsnyckel är den nu förbrukad. Ta bort den frånkopplade enheten från listan Machines i Tailscales administratörskonsol innan du distribuerar igen.",
+        "startFailed": "Gateway-behållaren kunde inte starta: {detail}. Behållaren togs bort.",
+        "startFailedKept": "Gateway-behållaren kunde inte starta: {detail}. Ta bort behållaren {vmid} innan du försöker igen.",
+        "lxcConfigFailed": "Inställningarna för gateway-behållaren kunde inte skrivas: {detail}. Behållaren togs bort.",
+        "lxcConfigFailedKept": "Inställningarna för gateway-behållaren kunde inte skrivas: {detail}. Ta bort behållaren {vmid} innan du försöker igen.",
+        "identityGone": "Behållaren {vmid} för Secure Gateway finns inte längre. Ta bort Secure Gateway för att rensa dess post.",
+        "identityOther": "Behållaren {vmid} är nu en annan gäst; inget gjordes med den. Ta bort Secure Gateway för att rensa dess post; behållaren lämnas orörd.",
+        "identityUnverified": "Behållaren {vmid} kunde inte verifieras som Secure Gateways behållare; inget gjordes med den. Bekräfta att det är gatewayen för att hantera den igen.",
+        "actionFailed": "Åtgärden kunde inte slutföras."
       },
       "messages": {
         "updateApplied": "Uppdatering tillämpades.",
@@ -4191,7 +4205,8 @@
       },
       "installed": {
         "description": "Secure Gateway distribueras och hanteras av monitorn.",
-        "uptime": "Upptid"
+        "uptime": "Upptid",
+        "unverifiedNotice": "Behållaren {vmid} ({hostname}) stämmer bara delvis med behållaren som Secure Gateway distribuerade: dess värdnamn eller inställningar har ändrats. Inget görs med den förrän du bekräftar att det är gatewayen."
       },
       "actions": {
         "start": "Start",
@@ -4202,7 +4217,8 @@
         "back": "Tillbaka",
         "continue": "Fortsätta",
         "deploying": "Distribuerar...",
-        "deployGateway": "Distribuera gateway"
+        "deployGateway": "Distribuera gateway",
+        "adopt": "Bekräfta att det är gatewayen"
       },
       "updates": {
         "lastChecked": "Senast kontrollerad",
@@ -4218,14 +4234,17 @@
         "newKey": "Ny autentiseringsnyckel",
         "generateAt": "Generera den på",
         "adminKeys": "Tailscale Admin → Knappar",
-        "updateKey": "Uppdatera nyckel"
+        "updateKey": "Uppdatera nyckel",
+        "needsApproval": "Autentiseringsnyckeln uppdaterades. Godkänn enheten i listan Machines i Tailscales administratörskonsol så att den kan ansluta."
       },
       "tailscale": {
         "openAdmin": "Öppna Tailscale Admin"
       },
       "remove": {
         "title": "Ta bort Secure Gateway?",
-        "description": "Detta stoppar och tar bort gateway-behållaren. Tailscale status kan finnas kvar i sparad data om backend bevarar den."
+        "description": "Detta stoppar och tar bort gateway-behållaren. Tailscale status kan finnas kvar i sparad data om backend bevarar den.",
+        "staleDescription": "Behållaren {vmid} är inte längre gateway-behållaren. Bara posten för Secure Gateway tas bort; ingen behållare rörs.",
+        "unverifiedDescription": "Behållaren {vmid} kunde inte verifieras som gatewayen, så den lämnas orörd och bara posten för Secure Gateway tas bort. Bekräfta först att det är gatewayen för att även ta bort behållaren."
       },
       "postDeploy": {
         "title": "Avsluta installationen i Tailscale Admin",
@@ -4248,7 +4267,8 @@
         "accessAfterApproval": "Efter godkännande kan du öppna",
         "or": "eller",
         "fromAnyDevice": "från vilken enhet som helst på ditt tailnet.",
-        "doLater": "Jag ska göra det här senare"
+        "doLater": "Jag ska göra det här senare",
+        "deviceApproval": "Detta tailnet kräver att administratören godkänner nya enheter. Godkänn enheten i listan Machines i Tailscales administratörskonsol så att den kan ansluta."
       },
       "notInstalled": {
         "subtitle": "Tailscale gateway är inte utplacerad än.",

@@ -99,7 +99,7 @@ class ConfigurationTests(unittest.TestCase):
                 self.assertIn('\n[snap]\narch: amd64\n', text)
                 rule = (rules / '99-proxmenux-oci-120.rules').read_text()
                 self.assertIn('SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0463", '
-                              'ATTR{idProduct}=="ffff", MODE="0666"', rule)
+                              'ATTR{idProduct}=="ffff", KERNELS=="3-3", MODE="0666"', rule)
                 self.assertIn('SUBSYSTEM=="tty", ATTRS{idVendor}=="1cf1", ATTRS{idProduct}=="0030", '
                               'ATTRS{serial}=="DE2141544", MODE="0666"', rule)
                 self.assertTrue(run.called)
@@ -137,7 +137,7 @@ class ConfigurationTests(unittest.TestCase):
         run = ('RUN+="/usr/bin/systemd-run --no-block --quiet --collect --unit=proxmenux-usb-reconnect-122 '
                f'/usr/bin/python3 {usb.ENGINE_SCRIPT} reconnect 122"')
         self.assertIn('ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0463", '
-                      f'ATTR{{idProduct}}=="ffff", {run}', rule)
+                      f'ATTR{{idProduct}}=="ffff", KERNELS=="3-3", {run}', rule)
         self.assertIn('ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="1cf1", ATTRS{idProduct}=="0030", '
                       f'ATTRS{{serial}}=="DE2141544", {run}', rule)
         self.assertEqual(usb._pairs(rule), {('usb', '0463', 'ffff'), ('tty', '1cf1', '0030')})
@@ -145,7 +145,7 @@ class ConfigurationTests(unittest.TestCase):
     def test_a_device_that_comes_back_by_itself_gets_its_rule_without_a_restart(self):
         coral = {**UPS, 'id': 'coral', 'reconnect': False, 'usb': {'vendor': '18d1', 'product': '9302', 'port': '2-1'}}
         rule = usb.rules(122, {'devices': [coral]})
-        self.assertIn('ATTR{idVendor}=="18d1", ATTR{idProduct}=="9302", MODE="0666"', rule)
+        self.assertIn('ATTR{idVendor}=="18d1", ATTR{idProduct}=="9302", KERNELS=="2-1", MODE="0666"', rule)
         self.assertNotIn('RUN+=', rule)
         with self.assertRaises(ValueError):
             usb.rules(122, {'devices': [{**coral, 'reconnect': 'no'}]})

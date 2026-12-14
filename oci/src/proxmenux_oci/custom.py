@@ -839,12 +839,20 @@ def describe(template: dict[str, Any]) -> str:
         # its own address, which is what the installation gives it.
         lines.append(f"{translate('Network') + ':':<14} "
                      f"{translate('it asks for the network of the host; the container gets its own address instead')}")
-    volumes = contract.get('volumes') or []
+    # Each container of a stack keeps its own data; a stack that cannot be
+    # installed keeps its summary and the reasons below.
+    if (len(services) > 1 and profile.get('stack_driver') == 'generic-multi-lxc-stack'
+            and (template.get('compatibility') or {}).get('automatic_install_candidate')):
+        from .stack import member_template
+        volumes = [(f"{service['name']}: ", volume) for service in services
+                   for volume in member_template(template, service)['container_contract'].get('volumes') or []]
+    else:
+        volumes = [('', volume) for volume in contract.get('volumes') or []]
     if volumes:
         lines += ['', translate('Persistent data:')]
-        lines += [f"  {volume['container_path']}"
+        lines += [f"  {owner}{volume['container_path']}"
                   + ('' if volume.get('default') != 'skip' else f" ({translate('optional')})")
-                  for volume in volumes]
+                  for owner, volume in volumes]
     environment = contract.get('environment') or []
     if environment:
         # A stack takes its values from the Compose file; none is asked here.

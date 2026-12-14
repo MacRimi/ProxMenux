@@ -1742,6 +1742,7 @@
       "memberNote": "Ce conteneur fait partie d'une application multi-conteneurs dont le CT principal est {primary} et n'est pas mis à jour séparément. La mise à jour se fait depuis le CT principal, qui met à jour les {count} conteneurs ensemble.",
       "openPrimary": "Ouvrir le CT principal",
       "pendingNote": "Une opération sur ce conteneur a été interrompue ; « Récupérer » ouvre sa procédure de récupération.",
+      "busyNote": "Une opération OCI est en cours sur ce conteneur ou attend sa récupération.",
       "update": "Mettre à jour",
       "modify": "Modifier",
       "recover": "Récupérer",
@@ -2253,6 +2254,7 @@
       "upstreamErrorNetwork": "Erreur réseau : {detail}",
       "upstreamErrorGithubRateLimit": "La limite de requêtes GitHub a été atteinte. Configurez un jeton facultatif dans Paramètres → API GitHub ou réessayez plus tard.",
       "upstreamErrorRegistry": "Le registre d'images n'a pas pu être joint. Une nouvelle vérification aura lieu dans quelques minutes.",
+      "upstreamErrorPostgresMajor": "La nouvelle image passe à une autre version majeure de PostgreSQL. Les données doivent être migrées avant la mise à jour.",
       "upstreamErrorGeneric": "Échec de la vérification amont : {detail}",
       "notificationsEnabled": "Notifications de mise à jour amont activées — cliquez pour les couper",
       "notificationsMuted": "Notifications de mise à jour amont COUPÉES — cliquez pour les activer",
@@ -4108,7 +4110,19 @@
         "updateAuthKeyFailed": "Échec de la mise à jour de la clé d'authentification",
         "couldNotLoadSetupData": "Impossible de charger les données de configuration.",
         "packageInstallFailed": "Tailscale n'a pas pu être installé dans le conteneur de passerelle : {detail}. Le conteneur a été supprimé. Cela signifie généralement qu'il n'a ni adresse ni accès Internet sur son pont ; vérifiez cela et réessayez.",
-        "packageInstallFailedKept": "Tailscale n'a pas pu être installé dans le conteneur de passerelle : {detail}. Supprimez le conteneur {vmid} avant de réessayer. Cela signifie généralement qu'il n'a ni adresse ni accès Internet sur son pont."
+        "packageInstallFailedKept": "Tailscale n'a pas pu être installé dans le conteneur de passerelle : {detail}. Supprimez le conteneur {vmid} avant de réessayer. Cela signifie généralement qu'il n'a ni adresse ni accès Internet sur son pont.",
+        "tailscaleLoginFailed": "Tailscale n'a pas pu se connecter : {detail}. Le conteneur a été supprimé ; vérifiez la clé d'authentification et redéployez.",
+        "tailscaleLoginFailedKept": "Tailscale n'a pas pu se connecter : {detail}. Supprimez le conteneur {vmid} avant de réessayer.",
+        "tailscaleNotConnected": "La clé d'authentification a été acceptée et la machine enregistrée dans le tailnet, mais la passerelle ne s'est pas connectée au serveur de contrôle Tailscale. Le conteneur a été supprimé. Si la clé est à usage unique, elle est désormais consommée. Supprimez la machine hors ligne de la liste Machines de la console d'administration Tailscale avant de redéployer.",
+        "tailscaleNotConnectedKept": "La clé d'authentification a été acceptée et la machine enregistrée dans le tailnet, mais la passerelle ne s'est pas connectée au serveur de contrôle Tailscale. Supprimez le conteneur {vmid} avant de réessayer. Si la clé est à usage unique, elle est désormais consommée. Supprimez la machine hors ligne de la liste Machines de la console d'administration Tailscale avant de redéployer.",
+        "startFailed": "Le conteneur de la passerelle n'a pas pu démarrer : {detail}. Le conteneur a été supprimé.",
+        "startFailedKept": "Le conteneur de la passerelle n'a pas pu démarrer : {detail}. Supprimez le conteneur {vmid} avant de réessayer.",
+        "lxcConfigFailed": "Les paramètres du conteneur de la passerelle n'ont pas pu être écrits : {detail}. Le conteneur a été supprimé.",
+        "lxcConfigFailedKept": "Les paramètres du conteneur de la passerelle n'ont pas pu être écrits : {detail}. Supprimez le conteneur {vmid} avant de réessayer.",
+        "identityGone": "Le conteneur {vmid} de Secure Gateway n'existe plus. Supprimez Secure Gateway pour effacer son entrée.",
+        "identityOther": "Le conteneur {vmid} est maintenant un autre invité ; rien ne lui a été fait. Supprimez Secure Gateway pour effacer son entrée ; le conteneur n'est pas touché.",
+        "identityUnverified": "Le conteneur {vmid} n'a pas pu être vérifié comme celui de Secure Gateway ; rien ne lui a été fait. Confirmez qu'il s'agit de la passerelle pour le gérer à nouveau.",
+        "actionFailed": "L'action n'a pas pu être effectuée."
       },
       "messages": {
         "updateApplied": "La mise à jour a été appliquée.",
@@ -4191,7 +4205,8 @@
       },
       "installed": {
         "description": "Secure Gateway est déployé et géré par le Monitor.",
-        "uptime": "Temps de fonctionnement"
+        "uptime": "Temps de fonctionnement",
+        "unverifiedNotice": "Le conteneur {vmid} ({hostname}) ne correspond qu'en partie au conteneur déployé par Secure Gateway : son nom d'hôte ou ses paramètres ont été modifiés. Rien ne lui est fait tant que vous n'avez pas confirmé qu'il s'agit de la passerelle."
       },
       "actions": {
         "start": "Démarrer",
@@ -4202,7 +4217,8 @@
         "back": "Retour",
         "continue": "Continuer",
         "deploying": "Déploiement…",
-        "deployGateway": "Déployer la passerelle"
+        "deployGateway": "Déployer la passerelle",
+        "adopt": "Confirmer qu'il s'agit de la passerelle"
       },
       "updates": {
         "lastChecked": "Dernière vérification",
@@ -4218,14 +4234,17 @@
         "newKey": "Nouvelle clé d'authentification",
         "generateAt": "Générez-la sur",
         "adminKeys": "Tailscale Admin → Clés",
-        "updateKey": "Mettre à jour la clé"
+        "updateKey": "Mettre à jour la clé",
+        "needsApproval": "Clé d'authentification mise à jour. Approuvez la machine dans la liste Machines de la console d'administration Tailscale pour qu'elle puisse se connecter."
       },
       "tailscale": {
         "openAdmin": "Ouvrir Tailscale Admin"
       },
       "remove": {
         "title": "Supprimer Secure Gateway ?",
-        "description": "Cela arrête et supprime le conteneur de la passerelle. L'état Tailscale peut subsister dans les données enregistrées si le backend le conserve."
+        "description": "Cela arrête et supprime le conteneur de la passerelle. L'état Tailscale peut subsister dans les données enregistrées si le backend le conserve.",
+        "staleDescription": "Le conteneur {vmid} n'est plus celui de la passerelle. Seule l'entrée de Secure Gateway est supprimée ; aucun conteneur n'est touché.",
+        "unverifiedDescription": "Le conteneur {vmid} n'a pas pu être vérifié comme étant la passerelle ; il n'est donc pas touché et seule l'entrée de Secure Gateway est supprimée. Pour supprimer aussi le conteneur, confirmez d'abord qu'il s'agit de la passerelle."
       },
       "postDeploy": {
         "title": "Terminer la configuration dans Tailscale Admin",
@@ -4248,7 +4267,8 @@
         "accessAfterApproval": "Après approbation, vous pouvez ouvrir",
         "or": "ou",
         "fromAnyDevice": "depuis n’importe quel appareil sur votre tailnet.",
-        "doLater": "Je le ferai plus tard"
+        "doLater": "Je le ferai plus tard",
+        "deviceApproval": "Ce tailnet demande à son administrateur d'approuver les nouveaux appareils. Approuvez la machine dans la liste Machines de la console d'administration Tailscale pour qu'elle puisse se connecter."
       },
       "notInstalled": {
         "subtitle": "La passerelle Tailscale n’est pas encore déployée.",

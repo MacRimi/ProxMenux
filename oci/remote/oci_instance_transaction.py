@@ -256,11 +256,11 @@ def recover_untouched(root, journal):
         # A short hold by the menu or the watchdog is waited for, as the
         # other engine operations do; it is not a reason to leave the
         # container stopped.
-        with native_reads.session(log=log), instances.locked(root, timeout=30):
+        with native_reads.session(log=log), instances.locked(root, timeout=instances.OPERATION_WAIT):
             state = json.loads(Path(journal).read_text())
             if state.get('coordinated') or state.get('phase') in TERMINAL:
                 return False
-            if run('pct', 'config', str(state['vmid'])).decode() != state['before_config']:
+            if not as_found(state, run('pct', 'config', str(state['vmid']))):
                 return False
             recover(root, Path(journal))
             return True
@@ -278,7 +278,7 @@ def recover_failed_update(root, journal):
     Stack transactions remain the responsibility of their coordinator.
     """
     try:
-        with native_reads.session(log=log), instances.locked(root):
+        with native_reads.session(log=log), instances.locked(root, timeout=instances.OPERATION_WAIT):
             state = json.loads(Path(journal).read_text())
             if state.get('coordinated') or state.get('phase') in TERMINAL:
                 return False
@@ -837,7 +837,8 @@ def check_lxc_overrides(deployment):
             continue
         value = line.split(':', 1)[1].strip()
         if key in ('lxc.init.uid', 'lxc.init.gid'):
-            valid = re.fullmatch(r'[0-9]{1,10}', value) and int(value) < mount_idmap.CONTAINER_IDS
+            valid = re.fullmatch(r'[0-9]{1,10}', value) and int(value) < (
+                mount_idmap.CONTAINER_IDS if unprivileged else mount_idmap.LIMIT)
         elif key == 'lxc.init.groups':
             valid = re.fullmatch(r'[0-9]+(?:,[0-9]+)*', value) and not (
                 unprivileged and any(int(group) >= mount_idmap.CONTAINER_IDS for group in value.split(',')))
@@ -860,6 +861,51 @@ def without_backup_snapshot(config):
     """The configuration without the mark of a snapshot a backup left behind:
     it is not a setting, and a snapshot of the user is not this one."""
     return b''.join(line for line in config.splitlines(keepends=True) if line.strip() != b'parent: vzdump')
+
+
+def without_start_at_boot(config):
+    """The configuration without the start at boot of its current settings."""
+    lines, current = [], True
+    for line in config.splitlines(keepends=True):
+        if line.startswith(b'['):
+            current = False
+        if not (current and line.startswith(b'onboot: ')):
+            lines.append(line)
+    return b''.join(lines)
+
+
+def with_recorded_start_at_boot(config, record):
+    """The configuration with the start at boot of its record in its current
+    settings."""
+    recorded = parse_config(record['observed']['config'].encode().split(b'\n[', 1)[0]).get('onboot')
+    lines = without_start_at_boot(config).splitlines(keepends=True)
+    if recorded is None:
+        return b''.join(lines)
+    at = next((index for index, line in enumerate(lines) if line.startswith(b'[')), len(lines))
+    while at and not lines[at - 1].strip():
+        at -= 1
+    if at and not lines[at - 1].endswith(b'\n'):
+        lines[at - 1] += b'\n'
+    lines.insert(at, b'onboot: ' + recorded.encode() + b'\n')
+    return b''.join(lines)
+
+
+def as_found(state, config):
+    """Whether the container is as the operation found it, but for the start
+    at boot the operation turns off while the data of the container is moved
+    aside."""
+    before = state['before_config'].encode()
+    if config == before:
+        return True
+    return bool(state.get('start_at_boot_held')
+                and parse_config(config.split(b'\n[', 1)[0]).get('onboot', '0') == '0'
+                and without_start_at_boot(config) == without_start_at_boot(before))
+
+
+def restore_start_at_boot(vmid, state):
+    """Give back the start at boot the operation turned off."""
+    if state.get('start_at_boot_held') and parse_config(run('pct', 'config', str(vmid))).get('onboot', '0') != '1':
+        run('pct', 'set', str(vmid), '--onboot', '1')
 
 
 def as_written(config):
@@ -1487,8 +1533,10 @@ def previous_application_ids(record):
     replaced: a reused volume it still owns follows a new one. None when it
     cannot be told."""
     saved = record.get(instances.ADOPTED_FROM_IDS)
+    privileged = record.get('deployment', {}).get('security', {}).get('unprivileged', True) is False
+    upper = mount_idmap.LIMIT if privileged else mount_idmap.CONTAINER_IDS
     if (isinstance(saved, list) and len(saved) == 2
-            and all(type(value) is int and 0 <= value < mount_idmap.CONTAINER_IDS for value in saved)):
+            and all(type(value) is int and 0 <= value < upper for value in saved)):
         return list(saved)
     return configured_application_ids(record)
 
@@ -2601,7 +2649,11 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     before = run('pct', 'config', str(vmid))
     for contract in (record, candidate):
         with_root_disk_options(contract, before)
-    cfg, actual, mac = preflight(record, candidate, before, coordinated)
+    # Its stack turned off the start at boot of the member while the members
+    # are replaced: the checks compare the one of the record.
+    held_by_stack = bool(coordinated and coordinated.get('start_at_boot_held'))
+    cfg, actual, mac = preflight(record, candidate, with_recorded_start_at_boot(before, record) if held_by_stack
+                                 else before, coordinated)
     description = original_description({'record': record, 'before_config': before.decode()})
     original_sources, desired_sources = freeze_host_sources(record, candidate, acknowledge_external_data,
                                                             runtime_settings.file_binds(before))
@@ -2757,6 +2809,14 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     checkpoint(journal, state, 'creating-stage')
     create_data_holder(stage, record['deployment']['rootfs']['storage'], state['id'],
                        directory, previous['architecture'])
+    if cfg.get('onboot') == '1' and not held_by_stack:
+        # A host that restarts while the data is moved aside must not start
+        # the container without it. The recovery gives the setting back, and
+        # the new container takes the one of its record.
+        state['start_at_boot_held'] = True
+        instances.write(journal, state)
+        owned(vmid, record['installation_id'])
+        run('pct', 'set', str(vmid), '--onboot', '0')
     checkpoint(journal, state, 'parking-data')
     for mount in actual.values():
         owned(vmid, record['installation_id'])
@@ -2786,6 +2846,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     current = owned(vmid, record['installation_id'])
     expected = b''.join(line for line in before.splitlines(keepends=True)
                         if not re.match(rb'(mp|unused)[0-9]+: ', line))
+    if state.get('start_at_boot_held'):
+        current, expected = without_start_at_boot(current), without_start_at_boot(expected)
     if mounts(current) or unused_volumes(current) or as_written(current) != as_written(expected):
         raise ValueError(translate('A concurrent change was detected; the container is not removed'))
     host_mounts.verify_sources(original_sources)
@@ -3035,7 +3097,7 @@ def complete_recovery(root, journal, state):
     public_routes.restore(record['deployment'], vmid, record['installation_id'])
     # The udev rule lives on the host: it goes back to the USB devices of the
     # restored installation, whatever the failed one had written.
-    usb_passthrough.write_rules(vmid, record['deployment'])
+    usb_passthrough.write_rules(vmid, record['deployment'], record['installation_id'])
     restored_ids = runtime_settings.recovery_ids(state)
     check_runtime_mounts(config, record['deployment'], *restored_ids)
     gpu_devices.check(config, record['deployment'], *restored_ids)
@@ -3249,13 +3311,14 @@ def recover(root, journal):
     # Coordinated recovery also restores unchanged members: an application
     # migration may have changed their data without changing their config.
     untouched = (not state.get('coordinated') and current_path.exists()
-                 and run('pct', 'config', str(vmid)).decode() == state['before_config'])
+                 and as_found(state, run('pct', 'config', str(vmid))))
     if not backup or untouched:
         if not untouched:
             raise ValueError(translate('There is no verified backup; a modified container is not touched'))
         release_stage(state)
         if not state.get('coordinated'):
             release_local_recovery(journal.parent)
+        restore_start_at_boot(vmid, state)
         if state['was_running'] and run('pct', 'status', str(vmid)).strip() == b'status: stopped':
             start_restored(vmid)
         instances.write(instances.location(root, vmid), state['record'])
@@ -3411,7 +3474,7 @@ def main():
         if args.action == 'pin-host-source':
             pin_host_source(args.root, args.vmid, args.journal, args.source)
             return 0
-        with native_reads.session(log=log), instances.locked(args.root):
+        with native_reads.session(log=log), instances.locked(args.root, timeout=instances.OPERATION_WAIT):
             if args.action == 'apply':
                 if args.archive is None:
                     raise ValueError(translate('apply requires the OCI archive of the resolved image'))
@@ -3420,24 +3483,27 @@ def main():
                       args.registry_digest, args.interrupt_after, args.backup_compression,
                       args.acknowledge_external_data)
             else:
-                path = args.journal or Path(instances.read(args.root, args.vmid)['pending_transaction'])
-                if args.action == 'recover' and release_stale_marker(args.root, args.vmid, path):
-                    return 0
-                state = json.loads(path.read_text())
-                if state['vmid'] != args.vmid:
-                    raise ValueError(translate('The journal belongs to another VMID'))
-                if args.action == 'status':
-                    show_status(path, state)
-                elif args.action == 'recover':
-                    if state.get('coordinated'):
-                        raise ValueError(translate('This container belongs to a stack; recover the whole stack'))
-                    open_log(path.parent)
-                    _run['journal'] = path
-                    recover(args.root, path)
-                else:
-                    if state.get('coordinated'):
-                        raise ValueError(translate('This container belongs to a stack; publish the whole stack'))
-                    commit(args.root, path, state)
+                import oci_operation_notice
+                with (contextlib.nullcontext() if args.action == 'status'
+                      else oci_operation_notice.resumed([args.vmid])):
+                    path = args.journal or Path(instances.read(args.root, args.vmid)['pending_transaction'])
+                    if args.action == 'recover' and release_stale_marker(args.root, args.vmid, path):
+                        return 0
+                    state = json.loads(path.read_text())
+                    if state['vmid'] != args.vmid:
+                        raise ValueError(translate('The journal belongs to another VMID'))
+                    if args.action == 'status':
+                        show_status(path, state)
+                    elif args.action == 'recover':
+                        if state.get('coordinated'):
+                            raise ValueError(translate('This container belongs to a stack; recover the whole stack'))
+                        open_log(path.parent)
+                        _run['journal'] = path
+                        recover(args.root, path)
+                    else:
+                        if state.get('coordinated'):
+                            raise ValueError(translate('This container belongs to a stack; publish the whole stack'))
+                        commit(args.root, path, state)
         return 0
     except BlockingIOError:
         with contextlib.redirect_stdout(output):

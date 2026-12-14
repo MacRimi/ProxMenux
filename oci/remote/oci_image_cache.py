@@ -10,12 +10,14 @@ import os
 from pathlib import Path
 import re
 import sys
+import tarfile
+import tempfile
 import time
 
 import oci_instances as instances
-from oci_installation_state import image_from_archive
+from oci_installation_state import REGISTRY_TRANSIENT, image_from_archive, moved_reference, registry_cause, sha
 from oci_ui import translate
-from oci_image_names import NAME
+from oci_image_names import NAME, archive_group
 
 # Names given by the OCI installers and by updates; other archives are never touched.
 # The archive an installation downloads: <application>_<architecture>_<digest>.tar
@@ -32,18 +34,132 @@ def safe_app(app_id):
     return name[:-1] if name.endswith('_') else name
 
 
+def cache_group(record):
+    """The name prefix of the archives of an installation: the template id,
+    or the name a dedicated stack installer gave them."""
+    group = archive_group(record)
+    if group:
+        return group
+    app_id = (record.get('template') or {}).get('id')
+    return safe_app(app_id) if app_id else None
+
+
+def normalized_reference(reference):
+    """The image a reference names, in one spelling: a digest that follows a
+    tag is checked on its own, and Docker Hub names get their full form."""
+    reference = moved_reference(str(reference))
+    name, _, digest = reference.partition('@')
+    tag = None
+    if ':' in name.rsplit('/', 1)[-1]:
+        name, tag = name.rsplit(':', 1)
+    first = name.split('/', 1)[0]
+    if '/' not in name or not ('.' in first or ':' in first or first == 'localhost'):
+        name = 'docker.io/' + name
+    if name.startswith('docker.io/') and name.count('/') == 1:
+        name = 'docker.io/library/' + name[len('docker.io/'):]
+    if tag:
+        return f'{name}:{tag}'
+    return f'{name}@{digest}' if digest else f'{name}:latest'
+
+
+def record_reference(record):
+    reference = (((record.get('template') or {}).get('container_contract') or {}).get('image') or {}).get('reference')
+    return normalized_reference(reference) if isinstance(reference, str) and reference else None
+
+
+def reference_file(archive):
+    """The image references an archive was downloaded for, kept beside it."""
+    archive = Path(archive)
+    return archive.with_name(f'.{archive.name}.reference')
+
+
+def noted_references(archive):
+    try:
+        references = json.loads(reference_file(archive).read_text()).get('references')
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [r for r in references if isinstance(r, str)] if isinstance(references, list) else []
+
+
+def note_reference(archive, reference):
+    """Adds the reference an archive holds the image of. The archive name holds
+    the digest, so every reference noted for it names the same image."""
+    path = reference_file(archive)
+    if path.is_symlink() or Path(archive).is_symlink():
+        raise ValueError(translate('Unsafe OCI archive path'))
+    references = noted_references(archive)
+    reference = normalized_reference(reference)
+    if reference in references:
+        return
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix='.proxmenux-reference-')
+    try:
+        with os.fdopen(fd, 'w') as out:
+            json.dump({'references': references + [reference]}, out)
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def forget_references(archive):
+    path = reference_file(archive)
+    if not path.is_symlink():
+        path.unlink(missing_ok=True)
+
+
+def diff_ids(archive, config_digest):
+    """The uncompressed layer digests the configuration of an archive lists."""
+    name = 'blobs/sha256/' + config_digest.removeprefix('sha256:')
+    with tarfile.open(archive) as tar:
+        member = next(m for m in tar.getmembers() if m.isfile() and m.name.removeprefix('./') == name)
+        if member.size > 16 * 1024 * 1024:
+            raise ValueError(translate('OCI metadata too large'))
+        data = tar.extractfile(member).read()
+    if 'sha256:' + sha(data) != config_digest:
+        raise ValueError(translate('OCI metadata integrity mismatch'))
+    return json.loads(data)['rootfs']['diff_ids']
+
+
+def matches_inspection(archive, inspection, architecture):
+    """Whether an archive holds the image the registry described: the same
+    manifest, or the same layers when the copy rewrote the manifest. A layer
+    the registry serves uncompressed is compressed by the copy: its registry
+    digest is then the uncompressed digest the configuration lists."""
+    try:
+        image = image_from_archive(archive)
+        if image['architecture'] != architecture or image.get('os') not in (None, 'linux'):
+            return False
+        if image['manifest_digest'] == inspection.get('Digest'):
+            return True
+        layers = inspection.get('Layers')
+        if not layers or len(layers) != len(image['layers']):
+            return False
+        if image['layers'] == layers:
+            return True
+        uncompressed = diff_ids(archive, image['config_digest'])
+        return len(uncompressed) == len(layers) and all(
+            wanted in (stored, plain) for wanted, stored, plain in zip(layers, image['layers'], uncompressed))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration, tarfile.TarError):
+        return False
+
+
 def unused_archives(root=instances.ROOT):
     """Archives no installed guest uses, except the newest one of each
-    application that is no longer installed; empty while any operation is
-    pending or a record cannot be read."""
-    keep, folders, installed = set(), set(), set()
+    application and noted image reference that is no longer installed; empty
+    while any operation is pending, a record cannot be read or the cluster
+    cannot list its guests."""
+    guests = instances.cluster_guests()
+    if guests is None:
+        return []
+    keep, folders, installed_images = set(), set(), set()
     for path in Path(root).glob('*/oci-compose.json'):
         try:
             record = json.loads(path.read_text())
             vmid = int(record['vmid'])
         except (OSError, ValueError, KeyError, TypeError):
             return []
-        exists = instances.guest_exists(vmid)
+        exists = vmid in guests or instances.guest_exists(vmid)
         if (record.get('pending_transaction') or record.get('pending_stack_transaction')
                 or (exists and record.get('status') in IN_PROGRESS)):
             return []
@@ -55,9 +171,10 @@ def unused_archives(root=instances.ROOT):
         if exists:
             keep.add(Path(archive))
             architecture = (observed.get('image') or {}).get('architecture')
-            app_id = (record.get('template') or {}).get('id')
-            if architecture and app_id:
-                installed.add((Path(archive).parent, f'{safe_app(app_id)}_{architecture}'))
+            group = cache_group(record)
+            reference = record_reference(record)
+            if architecture and group and reference:
+                installed_images.add((Path(archive).parent, f'{group}_{architecture}', reference))
     now = time.time()
     result, newest = [], {}
     for folder in folders:
@@ -69,45 +186,69 @@ def unused_archives(root=instances.ROOT):
                 continue
             result.append((candidate, info.st_size))
             match = APP_ARCHIVE.fullmatch(candidate.name)
-            group = (folder, match.group(1)) if match else None
-            if group and group not in installed and (
-                    group not in newest or info.st_mtime > newest[group].stat().st_mtime):
-                newest[group] = candidate
+            if not match:
+                continue
+            # An archive without a noted reference is never installed without
+            # the registry, so it is not kept for that.
+            for reference in noted_references(candidate):
+                group = (folder, match.group(1), reference)
+                if group not in installed_images and (group not in newest
+                                                      or info.st_mtime > newest[group].stat().st_mtime):
+                    newest[group] = candidate
     kept = set(newest.values())
     return [(candidate, size) for candidate, size in result if candidate not in kept]
 
 
+def note_record_reference(archive, record):
+    reference = record_reference(record)
+    if reference and archive.is_file() and not archive.is_symlink():
+        try:
+            note_reference(archive, reference)
+        except (OSError, ValueError):
+            pass
+
+
 def keep_for_reinstall(record):
-    """The archive an updated installation uses carries the update's name: it
-    is linked under the application's name, so the archive is kept when the
-    installation is removed and found when the application is installed again."""
+    """Runs before the record of a removed installation is deleted, so its
+    archive is found when the application is installed again: the image
+    reference is noted, and an archive that carries an update's name is linked
+    under the application's name. Returns the linked archive."""
     archive = (record.get('observed') or {}).get('archive_path')
-    match = UPDATE_ARCHIVE.fullmatch(Path(archive).name) if archive else None
-    app_id = (record.get('template') or {}).get('id')
-    if not match or not app_id:
+    if not archive:
         return None
     path = Path(archive)
-    target = path.with_name(f'{safe_app(app_id)}_{match.group(1)}_{match.group(2)[:16]}.tar')
+    if APP_ARCHIVE.fullmatch(path.name):
+        note_record_reference(path, record)
+        return None
+    match = UPDATE_ARCHIVE.fullmatch(path.name)
+    group = cache_group(record)
+    if not match or not group:
+        return None
+    target = path.with_name(f'{group}_{match.group(1)}_{match.group(2)[:16]}.tar')
     if not APP_ARCHIVE.fullmatch(target.name) or path.is_symlink() or not path.is_file() or target.exists():
         return None
     try:
         os.link(path, target)
     except OSError:
         return None
+    note_record_reference(target, record)
     return target
 
 
-def saved_archive(folder, app_id, architecture, digest=None):
-    """The newest archive kept for this application, for an installation that
-    cannot reach the registry. A reference pinned to a digest accepts only that
-    image. The registry digest of a multi-platform image is not stored in the
-    archive: the image's own manifest digest stands for it then."""
+def saved_archive(folder, app_id, architecture, reference, digest=None):
+    """The newest archive kept for this application and image reference, for
+    an installation that cannot reach the registry. A reference pinned to a
+    digest accepts only that image. The registry digest of a multi-platform
+    image is not stored in the archive: the image's own manifest digest
+    stands for it then."""
     group = f'{safe_app(app_id)}_{architecture}'
+    wanted = normalized_reference(reference)
     found = []
     for candidate in Path(folder).glob(f'{group}_*.tar'):
         match = APP_ARCHIVE.fullmatch(candidate.name)
         if (not match or match.group(1) != group or candidate.is_symlink() or not candidate.is_file()
-                or (digest and not digest.startswith(f'sha256:{match.group(2)}'))):
+                or (digest and not digest.startswith(f'sha256:{match.group(2)}'))
+                or wanted not in noted_references(candidate)):
             continue
         found.append(candidate)
     if not found:
@@ -126,34 +267,110 @@ def prune(root=instances.ROOT, lock=True):
     if lock:
         with instances.locked(root):
             return prune(root, lock=False)
+    note_installed_references(root)
     removed = []
     for candidate, size in unused_archives(root):
         try:
             candidate.unlink()
         except OSError:
             continue
+        forget_references(candidate)
         removed.append((candidate, size))
+    forget_stale_references(root)
     return removed
 
 
+def recorded_archives(root):
+    for path in Path(root).glob('*/oci-compose.json'):
+        try:
+            record = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        archive = (record.get('observed') or {}).get('archive_path') if isinstance(record, dict) else None
+        if isinstance(archive, str) and archive:
+            yield record, Path(archive)
+
+
+def note_installed_references(root):
+    """Notes the image of each archive an installation was created from, for
+    archives downloaded before their references were kept."""
+    for record, archive in recorded_archives(root):
+        reference = record_reference(record)
+        if (reference and APP_ARCHIVE.fullmatch(archive.name) and archive.is_file()
+                and not archive.is_symlink() and not reference_file(archive).exists()):
+            try:
+                note_reference(archive, reference)
+            except (OSError, ValueError):
+                continue
+
+
+def forget_stale_references(root):
+    folders = {archive.parent for _, archive in recorded_archives(root)}
+    for folder in folders:
+        for path in folder.glob('.*.tar.reference'):
+            name = path.name[1:-len('.reference')]
+            if NAME.fullmatch(name) and not (folder / name).exists() and not path.is_symlink():
+                path.unlink(missing_ok=True)
+
+
 def archives_of(vmids, root=instances.ROOT):
-    """The downloaded archives the given installations were created from."""
+    """The downloaded archives the given installations were created from and
+    no other installed guest still uses; none while that cannot be told."""
+    vmids = {int(vmid) for vmid in vmids}
+    guests = instances.cluster_guests()
+    if guests is None:
+        return {}
+    used = set()
+    for path in Path(root).glob('*/oci-compose.json'):
+        try:
+            record = json.loads(path.read_text())
+            vmid = int(record['vmid'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return {}
+        if vmid in vmids or not (vmid in guests or instances.guest_exists(vmid)):
+            continue
+        if (record.get('pending_transaction') or record.get('pending_stack_transaction')
+                or record.get('status') in IN_PROGRESS):
+            return {}
+        archive = (record.get('observed') or {}).get('archive_path')
+        if archive:
+            used.add(Path(archive))
     result = {}
-    for vmid in vmids:
+    for vmid in sorted(vmids):
         archive = (instances.read(root, vmid).get('observed') or {}).get('archive_path')
         path = Path(archive) if archive else None
-        if path and NAME.fullmatch(path.name) and path.is_file() and not path.is_symlink():
+        if (path and path not in used and NAME.fullmatch(path.name) and path.is_file()
+                and not path.is_symlink()):
             result[path] = path.stat().st_size
     return result
 
 
+def registry_refusal(errors):
+    """The reason the registry gave when it answered and refused the image;
+    None when it could not be reached, limited the requests or the cause is
+    not known, the only cases an installation may use a kept image instead."""
+    cause = registry_cause(errors)
+    return None if cause is None or cause in REGISTRY_TRANSIENT else translate(cause)
+
+
 def main(arguments):
     command = arguments[0] if arguments else 'prune'
-    if command == 'saved' and len(arguments) in (4, 5):
+    if command == 'saved' and len(arguments) in (5, 6):
         saved = saved_archive(*arguments[1:])
         if not saved:
             return 1
         print(json.dumps(saved))
+        return 0
+    if command == 'note' and len(arguments) == 3:
+        note_reference(arguments[1], arguments[2])
+        return 0
+    if command == 'matches' and len(arguments) == 3:
+        return 0 if matches_inspection(arguments[1], json.load(sys.stdin), arguments[2]) else 1
+    if command == 'registry-refusal' and len(arguments) == 2:
+        refusal = registry_refusal(Path(arguments[1]).read_bytes())
+        if not refusal:
+            return 1
+        print(refusal)
         return 0
     if command == 'prune':
         for path, size in prune():
@@ -163,12 +380,19 @@ def main(arguments):
         print(translate('Usage:') + ' oci_image_cache.py [prune | list VMID... | remove VMID...]', file=sys.stderr)
         return 2
     with instances.locked(instances.ROOT):
-        archives = archives_of([int(a) for a in arguments[1:]])
+        archives = archives_of([int(a) for a in arguments[1:]], instances.ROOT)
         freed = 0
         if command == 'remove':
+            removed = {}
             for path, size in archives.items():
-                path.unlink()
+                try:
+                    path.unlink()
+                except OSError:
+                    continue
+                forget_references(path)
+                removed[path] = size
                 freed += size
+            archives = removed
     print(json.dumps({'archives': [{'path': str(p), 'size': s} for p, s in archives.items()],
                       'freed': freed}))
     return 0

@@ -94,7 +94,6 @@ from smartctl_resolver import (  # noqa: E402
 )
 from temperature_sensor_resolver import get_storage_temperatures  # noqa: E402
 from zram_metrics import read_zram_metrics  # noqa: E402
-from flask_script_runner import script_runner
 import threading
 from proxmox_storage_monitor import classify_storage_state, proxmox_storage_monitor
 from flask_terminal_routes import (  # noqa: E402
@@ -387,12 +386,75 @@ _UNDECIDED_ROUTES = frozenset({
 })
 
 
+# Headers a reverse proxy adds. A request that carries one came through a
+# proxy on this host, not from this host, whatever its loopback peer says.
+_PROXY_HEADERS = ('X-Forwarded-For', 'X-Real-IP', 'Forwarded')
+# A secret only root of this host can read, sent by the scripts that report
+# to the internal routes. A proxy on this host that adds none of the headers
+# above still cannot reach them.
+_INTERNAL_TOKEN_FILE = '/run/proxmenux/monitor-internal.token'
+_INTERNAL_TOKEN_HEADER = 'X-ProxMenux-Internal-Token'
+_INTERNAL_TOKEN_LOCK = threading.Lock()
+
+
+def _internal_token():
+    """The token of the internal routes, written anew when it is missing or
+    readable by anyone but root. None when it cannot be written."""
+    import secrets
+    import stat
+    with _INTERNAL_TOKEN_LOCK:
+        try:
+            fd = os.open(_INTERNAL_TOKEN_FILE, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(fd)
+                token = os.read(fd, 256).decode('ascii', 'ignore').strip()
+            finally:
+                os.close(fd)
+            if (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid() and not info.st_mode & 0o077
+                    and len(token) >= 32):
+                return token
+        except OSError:
+            pass
+        token = secrets.token_hex(32)
+        temporary = f'{_INTERNAL_TOKEN_FILE}.{os.getpid()}.tmp'
+        try:
+            os.makedirs(os.path.dirname(_INTERNAL_TOKEN_FILE), mode=0o755, exist_ok=True)
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            try:
+                os.write(fd, (token + '\n').encode())
+            finally:
+                os.close(fd)
+            os.replace(temporary, _INTERNAL_TOKEN_FILE)
+        except OSError:
+            return None
+        return token
+
+
+def _internal_request_allowed():
+    """Whether a request to an internal route comes from a script of this
+    host: no proxy header, and the token only root can read."""
+    import hmac
+    if any(header in request.headers for header in _PROXY_HEADERS):
+        return False
+    sent = request.headers.get(_INTERNAL_TOKEN_HEADER, '')
+    token = _internal_token()
+    return bool(token and sent) and hmac.compare_digest(sent.encode(), token.encode())
+
+
 @app.before_request
 def require_access_decision():
     path = request.path or '/'
     if not (path.startswith('/api/') or path.startswith('/ws/')):
         return None
-    if path in _UNDECIDED_ROUTES or path.startswith('/api/internal/'):
+    if path.startswith('/api/internal/'):
+        if not _internal_request_allowed():
+            return jsonify({'error': 'forbidden', 'detail': 'localhost only'}), 403
+        return None
+    if path in _UNDECIDED_ROUTES:
         return None
     try:
         from auth_manager import access_mode
@@ -2371,6 +2433,11 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
             _vm_cache_invalidate(guest_id, _vm_schedule_cache)
         except Exception as exc:
             print(f'[ProxMenux] could not forget the applications of {guest_type} {guest_id}: {exc}', flush=True)
+        try:
+            import oci_manager
+            oci_manager.forget_destroyed_container(guest_id)
+        except Exception as exc:
+            print(f'[ProxMenux] could not forget the managed app of {guest_type} {guest_id}: {exc}', flush=True)
         if guest_type == 'lxc':
             with _guest_lifecycle_lock:
                 _guest_app_sources.pop(guest_id, None)
@@ -2380,12 +2447,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
 
 def _oci_operation_running(guest_id: int) -> bool:
     """An OCI operation on the guest is running or ended moments ago."""
-    try:
-        with open(f'/run/proxmenux/oci-operations/{int(guest_id)}', encoding='utf-8') as handle:
-            mark = json.load(handle)
-        return mark.get('ended') is None or time.time() - float(mark['ended']) < 120
-    except (OSError, ValueError, TypeError, KeyError):
-        return False
+    import oci_operations
+    return oci_operations.active(guest_id, grace=120)
 
 # Filesystem types that never count towards VM disk usage:
 # read-only image / CD formats, ram-backed pseudo-fs, kernel virtual
@@ -16031,7 +16094,8 @@ def api_vms_modal_cache_all():
             entry = {
                 'vmid': vmid,
                 'type': vm_type,
-                'details': _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL),
+                'details': _guest_details_for_reader(
+                    _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL)),
                 'backups': _vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL),
             }
             if vm_type == 'lxc':
@@ -16049,12 +16113,41 @@ def api_vms_modal_cache_all():
 # The endpoint returns the complete IP information.
 # Guest settings that hold credentials: left out for read-only access.
 _GUEST_SECRET_KEYS = ('cipassword', 'sshkeys')
+_MASKED = '********'
+
+
+def _masked_variable(text):
+    """A KEY=VALUE variable with its name and without its value."""
+    name, separator, _ = str(text).partition('=')
+    return f'{name}={_MASKED}' if separator else _MASKED
+
+
+def _masked_lxc_line(entry):
+    """An `lxc.environment*` line keeps the name of its variable, never its
+    value: an OCI application passes its passwords there."""
+    if not (isinstance(entry, (list, tuple)) and len(entry) == 2 and isinstance(entry[0], str)
+            and entry[0].startswith('lxc.environment')):
+        return entry
+    return [entry[0], _masked_variable(entry[1])]
+
+
+def _masked_env(value):
+    """Proxmox's `env` setting of a container, its variables separated by NUL,
+    with their names and without their values."""
+    if not value:
+        return value
+    separator = '\0' if '\0' in value else '\\0'
+    return separator.join(_masked_variable(item) for item in value.split(separator))
 
 
 def _guest_details_for_reader(details):
-    if has_full_access() or not isinstance(details.get('config'), dict):
+    if has_full_access() or not isinstance(details, dict) or not isinstance(details.get('config'), dict):
         return details
     config = {key: value for key, value in details['config'].items() if key not in _GUEST_SECRET_KEYS}
+    if isinstance(config.get('lxc'), list):
+        config['lxc'] = [_masked_lxc_line(entry) for entry in config['lxc']]
+    if isinstance(config.get('env'), str):
+        config['env'] = _masked_env(config['env'])
     return dict(details, config=config)
 
 
@@ -17603,6 +17696,10 @@ def api_vm_control(vmid):
             vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
             node = vm_info.get('node', 'pve')
             if vm_type == 'lxc':
+                import oci_instance_info
+                if oci_instance_info.operation_in_progress(vmid):
+                    return jsonify({'error': 'An OCI operation is working on this container or waits '
+                                             'for its recovery in OCI manager Apps'}), 409
                 import lxc_check_job
                 try:
                     operation_lock = lxc_check_job.acquire(vmid)
@@ -17846,92 +17943,6 @@ def api_vm_config_update(vmid):
         # print(f"Error updating VM configuration: {e}")
         pass
         return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/scripts/execute', methods=['POST'])
-@require_auth
-def execute_script():
-    """Execute a script with real-time logging"""
-    try:
-        data = request.json
-        script_name = data.get('script_name')
-        script_params = data.get('params', {})
-        
-
-        script_relative_path = data.get('script_relative_path')
-
-        if not script_relative_path:
-            return jsonify({'error': 'script_relative_path is required'}), 400
-
-
-        BASE_SCRIPTS_DIR = '/usr/local/share/proxmenux/scripts'
-        script_path = os.path.join(BASE_SCRIPTS_DIR, script_relative_path)
-
-
-        # Inside the scripts folder only: a sibling such as `scripts-other`
-        # shares the prefix, and a symlink could point anywhere.
-        script_path = os.path.realpath(script_path)
-        if os.path.commonpath([script_path, os.path.realpath(BASE_SCRIPTS_DIR)]) != os.path.realpath(BASE_SCRIPTS_DIR):
-            return jsonify({'error': 'Invalid script path'}), 403
-
-        
-        if not os.path.exists(script_path):
-            return jsonify({'success': False, 'error': 'Script file not found'}), 404
-        
-        # Create session and start execution in background thread
-        session_id = script_runner.create_session(script_name)
-        
-        def run_script():
-            script_runner.execute_script(script_path, session_id, script_params)
-        
-        thread = threading.Thread(target=run_script, daemon=True)
-        thread.start()
-        
-        return jsonify({
-            'success': True,
-            'session_id': session_id
-        })
-        
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/status/<session_id>', methods=['GET'])
-@require_auth
-def get_script_status(session_id):
-    """Get status of a running script"""
-    try:
-        status = script_runner.get_session_status(session_id)
-        return jsonify(status)
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/respond', methods=['POST'])
-@require_auth
-def respond_to_script():
-    """Respond to script interaction"""
-    try:
-        data = request.json
-        session_id = data.get('session_id')
-        interaction_id = data.get('interaction_id')
-        value = data.get('value')
-        
-        result = script_runner.respond_to_interaction(session_id, interaction_id, value)
-        return jsonify(result)
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/logs/<session_id>', methods=['GET'])
-@require_auth
-def stream_script_logs(session_id):
-    """Stream logs from a running script"""
-    try:
-        def generate():
-            for log_entry in script_runner.stream_logs(session_id):
-                yield f"data: {log_entry}\n\n"
-        
-        return Response(generate(), mimetype='text/event-stream')
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
 
 
 # ── Host Backup (Sprint 13D, 1.3.0 preview) ──────────────────
@@ -24795,6 +24806,9 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
         if proc.returncode == 3:
             reasons.append('another OCI operation was running')
             return finish('skipped', 'oci_image', [])
+        if proc.returncode == 7:
+            reasons.append('an interrupted OCI operation needs recovery; recover it in OCI manager Apps')
+            return finish('skipped', 'oci_image', [])
         reasons.append('the OCI image update failed; the previous installation is restored when the update started')
         return finish('failure', 'oci_image', [])
     if not os.path.isfile(_APPLY_UPDATES_SCRIPT):
@@ -25089,6 +25103,14 @@ def _scheduler_loop():
 if __name__ == '__main__':
     import sys
     import logging
+
+    # A new token on every start, ready before any script reports.
+    try:
+        os.unlink(_INTERNAL_TOKEN_FILE)
+    except OSError:
+        pass
+    if _internal_token() is None:
+        print("[startup] internal route token could not be written", file=sys.stderr)
 
     # The root terminal menu shares the Monitor's checker and sidecar cache.
     # This local socket changes neither the web API nor its authentication.

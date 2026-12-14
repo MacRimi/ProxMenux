@@ -529,7 +529,8 @@ def check_host_resources(plan):
                 plan['blockers'].append(f"{label}: {translate('unknown include:')} {path}")
         hookscript = values.get('hookscript', '')
         if hookscript.endswith(f':snippets/{STACK_HOOK}'):
-            dependents = {member['vmid'] for member in plan['members']} - {vmid}
+            dependents = {member['vmid']: member.get('installation_id') for member in plan['members']
+                          if member['vmid'] != vmid}
             candidates = [entry['copy'].get('stack_contract')]
             current = Path(carried.STACK_CONTRACT.format(vmid))
             if current.is_file():
@@ -667,6 +668,9 @@ def restore_rclone_mount(entry):
 
 
 def valid_contract(contract, dependents):
+    """A saved start hook contract that names only these dependents. Given as
+    {vmid: installation}, a dependency that names its installation must name
+    the one restored at its VMID."""
     if not isinstance(contract, dict) or contract.get('schema') != 1:
         return False
     dependencies = contract.get('dependencies')
@@ -678,6 +682,13 @@ def valid_contract(contract, dependents):
                 or not isinstance(item.get('label'), str) or type(check.get('timeout_seconds')) is not int
                 or check['timeout_seconds'] < 1):
             return False
+        if 'installation_id' in item:
+            identity = item['installation_id']
+            if not isinstance(identity, str) or not re.fullmatch(
+                    r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', identity):
+                return False
+            if isinstance(dependents, dict) and dependents[item['vmid']] not in (None, identity):
+                return False
         if check.get('type') == 'exec':
             argv = check.get('argv')
             if not isinstance(argv, list) or not argv or not all(isinstance(part, str) for part in argv):
@@ -753,6 +764,7 @@ def prepare(root):
     recovery and what the user has to know."""
     plans = applications(root, [examine(entry) for entry in pending(root)])
     for plan in plans:
+        secure_copies(root, plan)
         check_records(root, plan)
         if not plan['blockers']:
             check_public_route_members(root, plan)
@@ -785,7 +797,7 @@ def restore_host_files(entry):
     public_routes.restore(deployment, vmid, entry.get('installation_id'))
     # The udev rule that lets the container write to its USB devices lives on
     # the host, not in the backup.
-    usb_passthrough.write_rules(vmid, deployment)
+    usb_passthrough.write_rules(vmid, deployment, entry.get('installation_id'))
     for line in entry['config'].splitlines():
         key, _, value = line.partition(': ')
         if key == 'lxc.include':
@@ -942,10 +954,195 @@ def standalone_record(entry):
     return record
 
 
+def confine(deployment, config):
+    """The security settings of a plan, as far as the configuration Proxmox
+    restored confirms them. The copy inside the container is not trusted to
+    add a raw LXC line, a feature, an AppArmor or seccomp relaxation, a USB
+    device, or to make an unprivileged container privileged."""
+    if not isinstance(deployment, dict):
+        return
+    lines = set(config.splitlines())
+    values = parse_config(config.encode())
+    if isinstance(deployment.get('devices'), list):
+        current = {line.strip() for line in config.split('\n[', 1)[0].splitlines()}
+        deployment['devices'] = [device for device in deployment['devices']
+                                 if not usb_passthrough.recorded(device) or usb_confirmed(device, current)]
+    if 'custom_lxc' in deployment:
+        kept = [line for line in deployment.get('custom_lxc') or [] if isinstance(line, str) and line in lines]
+        if kept:
+            deployment['custom_lxc'] = kept
+        else:
+            deployment.pop('custom_lxc')
+    if isinstance(deployment.get('features'), list):
+        live = set(filter(None, values.get('features', '').split(',')))
+        deployment['features'] = [item for item in deployment['features'] if item in live]
+    security = deployment.get('security')
+    if not isinstance(security, dict):
+        return
+    if values.get('unprivileged') == '1' and security.get('unprivileged') is not True:
+        security['unprivileged'] = True
+        security.pop('privileged_acknowledged', None)
+    options = security.get('options')
+    if isinstance(options, dict):
+        keys = {line.partition(': ')[0] for line in lines}
+        if 'lxc.apparmor.profile' not in keys:
+            options.pop('apparmor_profile', None)
+        if 'lxc.seccomp.profile' not in keys:
+            options.pop('seccomp_profile', None)
+
+
+def usb_confirmed(device, lines):
+    """Whether the restored configuration has every line a USB device needs."""
+    try:
+        return set(usb_passthrough.lines({'devices': [device]})) <= lines
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def retired_record(root, entry):
+    """The record this host kept of the installation until its container came
+    back, when it set it aside for this same container."""
+    try:
+        path = instances.location(root, entry['vmid']).with_name(f"retired-{entry['installation_id']}.json")
+        if path.is_symlink():
+            return None
+        value = json.loads(path.read_text())
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if (not isinstance(value, dict) or value.get('schema_version') != 1
+            or value.get('installation_id') != entry['installation_id'] or value.get('vmid') != entry['vmid']
+            or not isinstance(value.get('deployment'), dict)):
+        return None
+    return value
+
+
+def written_here(root, entry):
+    """Whether the copy a container carries is, generation and content, one
+    this host wrote into it: a snapshot or a backup brought it back as it was."""
+    value = entry['copy']
+    generation = value.get('generation')
+    directory = instances.location(root, entry['vmid']).parent
+    return bool(generation) and carried.written(directory).get(generation) == carried.digest(value)
+
+
+def catalog_directories():
+    """The catalog shipped with the engine and the reviewed ones it downloaded."""
+    cache = ENGINE.parent.parent / 'catalog-cache' if ENGINE.parent.name == 'engine' else ENGINE.parent / '.catalog-cache'
+    snapshots = sorted(path for path in (cache / 'snapshots').glob('*') if path.is_dir()) \
+        if (cache / 'snapshots').is_dir() else []
+    return [ENGINE.parent / 'catalog', *snapshots]
+
+
+def host_module_lists(value):
+    """Every list of host kernel modules in a record, template or plan."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == 'host_modules' and isinstance(item, list):
+                yield item
+            else:
+                yield from host_module_lists(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from host_module_lists(item)
+
+
+def module_name(item):
+    """The name of a module as a plan (a name) or a recipe (an entry) lists it."""
+    return item.get('name') if isinstance(item, dict) else item
+
+
+def catalog_modules():
+    """Every host kernel module a recipe of the catalog asks for."""
+    found = set()
+    for directory in catalog_directories():
+        for path in [*directory.glob('apps/*.json'), *directory.glob('curated/*.json')]:
+            try:
+                text = path.read_text()
+                if '"host_modules"' in text:
+                    for items in host_module_lists(json.loads(text)):
+                        found.update(name for name in map(module_name, items) if isinstance(name, str))
+            except (OSError, ValueError):
+                continue
+    return found
+
+
+def limit_host_modules(record, allowed):
+    """Leave in a record, its templates and its plans only the host modules
+    `allowed()` returns: a container loads those of its plan on the host each
+    time it starts, and an update those of its template. Returns the ones
+    left out."""
+    lists = list(host_module_lists(record))
+    if not any(lists):
+        return []
+    names = allowed()
+    dropped = []
+    for items in lists:
+        kept = [item for item in items if isinstance(module_name(item), str) and module_name(item) in names]
+        dropped += [str(module_name(item)) for item in items if item not in kept]
+        items[:] = kept
+    return list(dict.fromkeys(dropped))
+
+
+def secure_copies(root, plan):
+    """Take from the copy each container carries only what can be trusted,
+    before anything of the host is written from it. A copy this host wrote is
+    taken as it is. Of any other, the plan and template come from the record
+    this host set aside for it when there is one, and the host modules only
+    from that record or the catalog. In every case only the security settings
+    the restored configuration confirms are kept."""
+    configs = {entry['vmid']: entry['config'] for entry in plan['restored'] if entry.get('config')}
+    catalog = []
+    for entry in plan['restored']:
+        if not entry.get('copy') or entry.get('secured'):
+            continue
+        record = entry['copy']['record']
+        trusted = entry.get('trusted') or written_here(root, entry)
+        retired = None if trusted else retired_record(root, entry)
+        if retired is not None:
+            record['deployment'] = copy.deepcopy(retired['deployment'])
+            if isinstance(retired.get('template'), dict):
+                record['template'] = copy.deepcopy(retired['template'])
+        if not trusted:
+            def allowed(retired=retired):
+                if not catalog:
+                    catalog.append(catalog_modules())
+                own = {name for items in host_module_lists(retired) for name in map(module_name, items)
+                       if isinstance(name, str)}
+                return catalog[0] | own
+            dropped = limit_host_modules(record, allowed)
+            if dropped:
+                plan.setdefault('notes', []).append(
+                    f"CT {entry['vmid']}: {translate('these host kernel modules are not loaded when it starts, because neither the catalog nor this host names them for it:')} "
+                    f"{', '.join(dropped)}")
+        confine_record(record, configs)
+        entry['secured'] = True
+
+
+def confine_record(record, configs):
+    """Confine every plan a record carries: its own and, in the main container
+    of a multi-container application, the ones of its members."""
+    def config_of(vmid):
+        if vmid not in configs:
+            done = run('pct', 'config', str(vmid))
+            configs[vmid] = done.stdout if done.returncode == 0 else ''
+        return configs[vmid]
+
+    confine(record.get('deployment'), config_of(record['vmid']))
+    stack = record.get('stack') if isinstance(record.get('stack'), dict) else {}
+    plans = [member for member in stack.get('members') or [] if isinstance(member, dict)]
+    plans += [service for service in (stack.get('deployment') or {}).get('services') or []
+              if isinstance(service, dict)]
+    for item in plans:
+        vmid = item.get('vmid')
+        if isinstance(vmid, int) and isinstance(item.get('deployment'), dict):
+            confine(item['deployment'], config_of(vmid))
+
+
 def register(root, plan):
     """Write the records of the application. Either all of them are left
     registered or none is."""
     written = []
+    configs = {entry['vmid']: entry['config'] for entry in plan['restored'] if entry.get('config')}
     try:
         for entry in plan['restored']:
             vmid = entry['vmid']
@@ -954,6 +1151,7 @@ def register(root, plan):
             value = copy.deepcopy(record) if stack else standalone_record(entry)
             if stack:
                 adopt_storage(value['deployment'], parse_config(entry['config'].encode()))
+            confine_record(value, configs)
             path = instances.location(root, vmid)
             if path.exists():
                 previous = instances.read(root, vmid)
@@ -1041,7 +1239,9 @@ def refresh_completed_jobs(root, plan):
             service['healthcheck'] = {'type': 'completed', 'timeout_seconds': timeout,
                                      'job': compose_jobs.job_spec_from_record(record, config, timeout)}
         dependencies = [{'vmid': service['vmid'], 'label': service['name'],
-                         'healthcheck': service['healthcheck']} for service in services
+                         'healthcheck': service['healthcheck'],
+                         'installation_id': instances.read(root, service['vmid'])['installation_id']}
+                        for service in services
                         if service['vmid'] != primary_id and not service.get('deferred_setup')]
         contract = {'schema': 1, 'stack': primary['stack']['deployment'].get('stack_name', ''),
                     'dependencies': dependencies}
@@ -1076,6 +1276,7 @@ def start_order(entry):
 
 
 def recover(root, plan, start=False, host_firewall=()):
+    secure_copies(root, plan)
     for bridge, subnet in plan['bridges'].items():
         msg_info(f"{translate('Creating the private network...')} {bridge}")
         create_bridge(bridge, subnet)
@@ -1167,7 +1368,7 @@ def main():
         print(json.dumps(pending(args.root)))
         return 0
     try:
-        with instances.locked(args.root):
+        with instances.locked(args.root, timeout=instances.OPERATION_WAIT):
             plans = prepare(args.root)
             if args.action == 'plan':
                 print(json.dumps([describe(plan) for plan in plans], indent=2))

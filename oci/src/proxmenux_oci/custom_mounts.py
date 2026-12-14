@@ -57,7 +57,9 @@ def ask_custom_mount(ui, existing, storage):
         mount['source'] = ask_storage(ui, translate('Proxmox storage for the volume'), 'rootdir', storage)
         mount['size_gb'] = int(ui.ask(translate('Volume size in GB'), '8'))
     else:
-        mount['source'] = ui.ask(translate('Host directory (created if it does not exist)'), '/mnt/oci-shared/custom')
+        from .host_paths import ask_host_path
+        mount['source'] = ask_host_path(ui, translate('Host directory (created if it does not exist)'),
+                                        '/mnt/oci-shared/custom', writable=not mount['read_only'])
     mount['container_path'] = validate_mount(mount, existing)
     return mount
 
@@ -139,8 +141,9 @@ def edit_paths(ui, paths, storage):
             selected = 'done'
             continue
         if action == 'source':
+            from .host_paths import accept_host_path
             value = valid_path(ui.ask(translate('Host directory (created if it does not exist)'), path['source']))
-            if value == path['source']:
+            if value == path['source'] or not accept_host_path(ui, value, not path['read_only']):
                 continue
             path['source'] = value
         else:
@@ -174,6 +177,10 @@ def ask_stack_custom_mounts(ui, services, storage):
                   ui.ask(translate('Host directory (created if it does not exist)'), '/mnt/oci-shared/custom'))
         size = int(ui.ask(translate('Volume size in GB'), '8')) if mode == 'managed-volume' else None
         read_only = ui.confirm(translate('Mount read-only'), False)
+        if mode == 'host-bind':
+            from .host_paths import accept_host_path
+            if not accept_host_path(ui, source, not read_only):
+                continue
         default_target = '/media-extra'
         additions = []
         for service in services:

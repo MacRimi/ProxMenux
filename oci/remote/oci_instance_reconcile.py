@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 import re
 import uuid
 
@@ -14,6 +15,8 @@ import oci_instance_transaction as transaction
 import oci_native_modify as native_modify
 from oci_installation_state import disk_size_gb, parse_config, proxmox_mount_options, sha
 from oci_ui import translate
+
+CONFIGS = Path('/etc/pve/lxc')
 
 
 def _managed_size(value):
@@ -270,6 +273,49 @@ def adopt_settings(record, config, deployment, owned=()):
     return details
 
 
+def pending_changes(vmid):
+    """The settings changed in Proxmox that wait for the container to restart,
+    each with the path it mounts when it is a disk, a directory or a device.
+    `pct config` shows them as already done."""
+    try:
+        text = (CONFIGS / f'{int(vmid)}.conf').read_text(errors='replace')
+    except (OSError, TypeError, ValueError):
+        return []
+    current, pending, section = {}, {}, None
+    for line in text.splitlines():
+        if line.startswith('['):
+            section = line.strip()
+            continue
+        key, separator, value = line.partition(':')
+        if not separator or line.startswith('#'):
+            continue
+        if section is None:
+            current[key.strip()] = value.strip()
+        elif section == '[pve:pending]':
+            pending[key.strip()] = value.strip()
+    removed = {name.lstrip('!') for name in re.split(r'[,;\s]+', pending.pop('delete', '')) if name.lstrip('!')}
+    result = []
+    for key in sorted(removed | set(pending)):
+        value = current.get(key) or pending.get(key) or ''
+        options = dict(part.split('=', 1) for part in value.split(',')[1:] if '=' in part)
+        path = '/' if key == 'rootfs' else options.get('mp') or options.get('path')
+        if path is None and re.fullmatch(r'dev[0-9]+', key):
+            path = value.split(',', 1)[0] or None
+        result.append(f'{key} ({path})' if path else key)
+    return result
+
+
+def refuse_pending(vmid):
+    """Proxmox applies what waits for a restart when the container starts
+    again: taken before, the new container would get what the running one
+    does not have yet. Nothing is stopped or changed."""
+    pending = pending_changes(vmid)
+    if pending:
+        raise ValueError(translate('These settings were changed in Proxmox and wait for the container to restart: '
+                                   '{settings}. Restart the container, or revert the pending changes in Proxmox, '
+                                   'and try again; nothing was changed.').format(settings=', '.join(pending)))
+
+
 def propose(record, config, member=False):
     if (record.get('status') != 'installed' or (not member and (
             record.get('stack') or record.get('stack_member') or record.get('native_stack_intent')
@@ -277,6 +323,7 @@ def propose(record, config, member=False):
         raise ValueError(translate('Only an installed standalone OCI instance can adopt external changes'))
     if instances.identity(config) != record['installation_id']:
         raise ValueError(translate('The container identity changed; nothing was adopted'))
+    refuse_pending(record.get('vmid'))
     if transaction.nested_mounts.idmapped_overlays(config):
         raise ValueError(translate('An ID-mapped mount is shadowed by a recursive bind. Revert the manual mapping and apply it through OCI Modify.'))
     if transaction.nested_mounts.stale(config):
@@ -357,9 +404,14 @@ def propose(record, config, member=False):
     for key in unused:
         if key in current:
             details.append(f"{key}: {current[key].split(',', 1)[0]} ({translate('disk detached in Proxmox')})")
+    declared = {volume.get('container_path') for volume in
+                ((record.get('template') or {}).get('container_contract') or {}).get('volumes', [])}
     for key in new_keys:
         if key.startswith('mp'):
             mount = _mount(key, current[key], record['vmid'], is_unprivileged(current))
+            # A path added in Proxmox is an extra one, which Modify can remove.
+            if mount['container_path'] not in declared:
+                mount['custom'] = True
             deployment.setdefault('mounts', []).append(mount)
             details.append(f"{key}: {mount['container_path']} <- {current[key].split(',', 1)[0]} "
                            f"({mount['type']}, backup={int(mount['backup'])})")

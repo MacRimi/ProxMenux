@@ -809,9 +809,12 @@ if command -v curl >/dev/null 2>&1; then
     NOTIFY_SCHEME="http"
     grep -Eq '"enabled"[[:space:]]*:[[:space:]]*true' /etc/proxmenux/ssl_config.json 2>/dev/null && \
         NOTIFY_SCHEME="https"
+    # The Monitor accepts internal events only with the token it gave root.
+    NOTIFY_TOKEN=$(cat /run/proxmenux/monitor-internal.token 2>/dev/null)
     NOTIFY_HTTP=$(curl -sk -o /dev/null -w '%{http_code}' \
         -X POST "${NOTIFY_SCHEME}://127.0.0.1:8008/api/internal/restore-event" \
         -H "Content-Type: application/json" \
+        -H "X-ProxMenux-Internal-Token: ${NOTIFY_TOKEN}" \
         -d "$PAYLOAD" \
         --max-time 5 2>/dev/null || echo "000")
     if [[ "$NOTIFY_HTTP" == "200" ]]; then

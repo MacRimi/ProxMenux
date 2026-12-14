@@ -1087,10 +1087,6 @@ def validate_schedule(payload: Any) -> tuple[bool, Any]:
         "backup_storage": backup_storage,
         "restart": restart,
         "release_delay_days": release_delay_days,
-        # Host directories of an OCI container are not reverted by its
-        # backup; a scheduled image update runs only when this was
-        # confirmed when the schedule was saved.
-        "acknowledge_external_data": bool(payload.get("acknowledge_external_data")),
     }
     # Preserve `last_run_at` / `last_run_status` when the caller sent
     # them (typical when the scheduler writes back after firing);
@@ -3743,9 +3739,30 @@ def forget_guest(vmid) -> None:
         _file_probe_cache.pop(probe, None)
 
 
+def _oci_rebuilding(vmid) -> bool:
+    """Whether an OCI operation may be recreating the container, which is
+    absent from the cluster for a moment: its operation mark is live, or its
+    record is in an active status or has a pending transaction."""
+    try:
+        import oci_operations
+        if oci_operations.active(vmid, root=oci_operations.MARKERS):
+            return True
+    except Exception:
+        pass
+    try:
+        with open(f"{_OCI_INSTANCE_ROOT}/{int(vmid)}/oci-compose.json", encoding="utf-8") as handle:
+            record = json.load(handle)
+    except (OSError, ValueError, TypeError):
+        return False
+    return isinstance(record, dict) and bool(
+        record.get("status") in ("installing", "assembling", "updating", "recovering")
+        or record.get("pending_transaction") or record.get("pending_stack_transaction"))
+
+
 def forget_missing_guests() -> None:
     """Registrations of guests that no node of the cluster has any more,
-    removed while the Monitor was not running."""
+    removed while the Monitor was not running. A container an OCI operation
+    is recreating keeps them."""
     if not os.path.isdir(_PVE_NODES):
         return
     try:
@@ -3757,7 +3774,7 @@ def forget_missing_guests() -> None:
         if not vmid.isdigit():
             continue
         if not (glob.glob(f"{_PVE_NODES}/*/lxc/{vmid}.conf")
-                or glob.glob(f"{_PVE_NODES}/*/qemu-server/{vmid}.conf")):
+                or glob.glob(f"{_PVE_NODES}/*/qemu-server/{vmid}.conf")) and not _oci_rebuilding(vmid):
             forget_guest(vmid)
 
 
@@ -6515,7 +6532,8 @@ def _oci_resolve(module, reference: str, architecture: str, known=None) -> dict:
 def _oci_same_major(module, reference: str, installed_image, latest: dict, architecture: str):
     """The tag the updater installs when the moving tag of a PostgreSQL image
     went to another major version than its data, and what it serves: the
-    engine decides it, so the panel and the update agree."""
+    engine decides it, so the panel and the update agree. A lookup that
+    fails raises: it says nothing about the data."""
     same_major = getattr(module, "same_major_reference", None)
     major = getattr(module, "postgres_major", None)
     if not callable(same_major) or not callable(major) or not installed_image:
@@ -6523,11 +6541,22 @@ def _oci_same_major(module, reference: str, installed_image, latest: dict, archi
     kept = same_major(reference, installed_image, latest)
     if not kept:
         return None
-    try:
-        candidate = _oci_resolve(module, kept, architecture)
-    except Exception:
-        return None
+    candidate = _oci_resolve(module, kept, architecture)
     return (kept, candidate) if major(candidate) == major(installed_image) else None
+
+
+def _oci_major_moved(module, installed_image, latest: dict) -> bool:
+    """Whether the image moved to another PostgreSQL major version than the
+    data has: the updater refuses it until the data is migrated."""
+    major = getattr(module, "postgres_major", None)
+    if not callable(major) or not installed_image:
+        return False
+    old = major(installed_image)
+    return old is not None and major(latest) != old
+
+
+# What the panel shows, translated, when the update needs a migration of the data.
+_OCI_POSTGRES_MAJOR = "postgres major change"
 
 
 # What the panel shows, translated, when the registry of an image did not answer.
@@ -6628,9 +6657,17 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     try:
         latest = _oci_resolve(module, track, architecture, known=cached_metadata)
         if not same_check:
-            kept = _oci_same_major(module, reference, meta.get("installed_image"), latest, architecture)
+            try:
+                kept = _oci_same_major(module, reference, meta.get("installed_image"), latest, architecture)
+            except Exception:
+                # The tag of the major version of the data did not answer:
+                # that says nothing about the data, and it is asked again.
+                return {**result, "error": _OCI_REGISTRY_UNREACHABLE, "registry_retry": True}
             if kept:
                 track, latest = kept
+            elif _oci_major_moved(module, meta.get("installed_image"), latest):
+                # Nothing is kept as the tag to follow: the next check asks again.
+                return {**result, "error": _OCI_POSTGRES_MAJOR, "update_available": False}
     except Exception:
         # A registry that does not answer says nothing new about the image:
         # what the last check found for this same image still stands.

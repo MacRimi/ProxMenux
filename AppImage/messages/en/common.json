@@ -2339,6 +2339,7 @@
       "memberNote": "This container belongs to a multi-container application whose main container is {primary}, and it is not updated on its own. Updates are applied from the main container, which updates all {count} containers together.",
       "openPrimary": "Open the main container",
       "pendingNote": "An operation on this container was interrupted; Recover opens its recovery.",
+      "busyNote": "An OCI operation is working on this container or waits for its recovery.",
       "update": "Update",
       "modify": "Modify",
       "recover": "Recover",
@@ -2863,6 +2864,7 @@
       "upstreamErrorNetwork": "Network error: {detail}",
       "upstreamErrorGithubRateLimit": "GitHub's request limit has been reached. Configure an optional token in Settings → GitHub API, or try again later.",
       "upstreamErrorRegistry": "The image registry could not be reached. It is checked again in a few minutes.",
+      "upstreamErrorPostgresMajor": "The new image moves to another PostgreSQL major version. The data must be migrated before updating.",
       "upstreamErrorGeneric": "Upstream check failed: {detail}",
       "portDescriptionPlaceholder": "Description (e.g. Web UI, go2rtc, admin)",
       "portPortPlaceholder": "port",
@@ -4570,7 +4572,19 @@
         "updateAuthKeyFailed": "Failed to update auth key",
         "couldNotLoadSetupData": "Could not load setup data.",
         "packageInstallFailed": "Tailscale could not be installed in the gateway container: {detail}. The container was removed. This usually means it got no address or Internet access on its bridge; check that and try again.",
-        "packageInstallFailedKept": "Tailscale could not be installed in the gateway container: {detail}. Remove container {vmid} before trying again. This usually means it got no address or Internet access on its bridge."
+        "packageInstallFailedKept": "Tailscale could not be installed in the gateway container: {detail}. Remove container {vmid} before trying again. This usually means it got no address or Internet access on its bridge.",
+        "tailscaleLoginFailed": "Tailscale could not log in: {detail}. The container was removed; check the auth key and deploy again.",
+        "tailscaleLoginFailedKept": "Tailscale could not log in: {detail}. Remove container {vmid} before trying again.",
+        "tailscaleNotConnected": "The auth key was accepted and the machine was registered in the tailnet, but the gateway did not connect to the Tailscale control server. The container was removed. If the key is single-use, it is now used up. Remove the offline machine from the Machines list of the Tailscale admin console before deploying again.",
+        "tailscaleNotConnectedKept": "The auth key was accepted and the machine was registered in the tailnet, but the gateway did not connect to the Tailscale control server. Remove container {vmid} before trying again. If the key is single-use, it is now used up. Remove the offline machine from the Machines list of the Tailscale admin console before deploying again.",
+        "startFailed": "The gateway container could not start: {detail}. The container was removed.",
+        "startFailedKept": "The gateway container could not start: {detail}. Remove container {vmid} before trying again.",
+        "lxcConfigFailed": "The settings of the gateway container could not be written: {detail}. The container was removed.",
+        "lxcConfigFailedKept": "The settings of the gateway container could not be written: {detail}. Remove container {vmid} before trying again.",
+        "identityGone": "Container {vmid} of Secure Gateway no longer exists. Remove Secure Gateway to clear its entry.",
+        "identityOther": "Container {vmid} is now another guest; nothing was done to it. Remove Secure Gateway to clear its entry; the container is left untouched.",
+        "identityUnverified": "Container {vmid} could not be verified as the Secure Gateway container; nothing was done to it. Confirm that it is the gateway to manage it again.",
+        "actionFailed": "The action could not be completed."
       },
       "messages": {
         "updateApplied": "Update was applied.",
@@ -4653,7 +4667,8 @@
       },
       "installed": {
         "description": "Secure Gateway is deployed and managed by the Monitor.",
-        "uptime": "Uptime"
+        "uptime": "Uptime",
+        "unverifiedNotice": "Container {vmid} ({hostname}) only partly matches the container Secure Gateway deployed: its hostname or its settings were changed. Nothing is done to it until you confirm that it is the gateway."
       },
       "actions": {
         "start": "Start",
@@ -4664,7 +4679,8 @@
         "back": "Back",
         "continue": "Continue",
         "deploying": "Deploying...",
-        "deployGateway": "Deploy gateway"
+        "deployGateway": "Deploy gateway",
+        "adopt": "Confirm it is the gateway"
       },
       "updates": {
         "lastChecked": "Last checked",
@@ -4680,14 +4696,17 @@
         "newKey": "New auth key",
         "generateAt": "Generate it at",
         "adminKeys": "Tailscale Admin → Keys",
-        "updateKey": "Update key"
+        "updateKey": "Update key",
+        "needsApproval": "Auth key updated. Approve the machine in the Machines list of the Tailscale admin console so it can connect."
       },
       "tailscale": {
         "openAdmin": "Open Tailscale Admin"
       },
       "remove": {
         "title": "Remove Secure Gateway?",
-        "description": "This stops and removes the gateway container. Tailscale state may remain in saved data if the backend preserves it."
+        "description": "This stops and removes the gateway container. Tailscale state may remain in saved data if the backend preserves it.",
+        "staleDescription": "Container {vmid} is no longer the gateway container. Only the entry of Secure Gateway is removed; no container is touched.",
+        "unverifiedDescription": "Container {vmid} could not be verified as the gateway, so it is left untouched and only the entry of Secure Gateway is removed. To remove the container too, first confirm that it is the gateway."
       },
       "postDeploy": {
         "title": "Finish setup in Tailscale Admin",
@@ -4710,7 +4729,8 @@
         "accessAfterApproval": "After approval, you can open",
         "or": "or",
         "fromAnyDevice": "from any device on your tailnet.",
-        "doLater": "I'll do this later"
+        "doLater": "I'll do this later",
+        "deviceApproval": "This tailnet asks its admin to approve new devices. Approve the machine in the Machines list of the Tailscale admin console so it can connect."
       },
       "notInstalled": {
         "subtitle": "Tailscale gateway is not deployed yet.",

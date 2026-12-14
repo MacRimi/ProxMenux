@@ -119,7 +119,8 @@ class SlovakEditorTests(unittest.TestCase):
         candidate['template']['proxmox']['installer_profile']['shared_directories'] = {
             'container_root': '/shares'}
         ui = EditorUI(['host-bind'], ['media', '/fixture/nonexistent'], confirms=[True, False])
-        with patch.object(installer.os.path, 'isdir', return_value=False):
+        with patch.object(installer.os.path, 'isdir', return_value=False), \
+                patch('proxmenux_oci.host_paths.accept_host_path', return_value=True):
             recreation.edit_setting(candidate, ui, 'shares')
         self.assertIn('Cesta na hostiteľovi pre /shares/media', self.text(ui))
         self.assertEqual(candidate['deployment']['mounts'][-1]['source'], '/fixture/nonexistent')
@@ -127,7 +128,8 @@ class SlovakEditorTests(unittest.TestCase):
     def test_extra_path_cannot_cover_system_directories(self):
         ui = EditorUI(['add', 'host-bind'], ['/etc', '/fixture/host', UserCancelled()],
                       confirms=[False])
-        self.assertIs(recreation.edit_section(self.original, ui, 'paths'), self.original)
+        with patch('proxmenux_oci.host_paths.accept_host_path', return_value=True):
+            self.assertIs(recreation.edit_section(self.original, ui, 'paths'), self.original)
         self.assertIn('Vlastná cesta nemôže skryť systémové adresáre', self.text(ui))
 
     def test_network_gateway_explains_outbound_route(self):

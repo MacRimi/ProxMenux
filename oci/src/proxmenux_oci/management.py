@@ -83,11 +83,12 @@ def on_this_node(vmid, configs=Path('/etc/pve/lxc')):
     return (configs / f'{int(vmid)}.conf').is_file()
 
 
-def saved_inventory(project):
-    """Open the selector without invoking Proxmox or changing saved contracts."""
+def saved_inventory(project, wait=True):
+    """Open the selector without invoking Proxmox or changing saved contracts.
+    Without `wait`, a registry held by anything else is not waited for."""
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
-    with instances.locked(instances.ROOT):
+    with instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT if wait else 0):
         rows = []
         for directory in sorted(instances.ROOT.iterdir(), key=lambda path: path.name.zfill(10)):
             if not (directory.name.isdecimal() and instances.has_contract(instances.ROOT, int(directory.name))
@@ -113,10 +114,14 @@ def _row_title(instances, record, row):
 
 def _stack_title(instances, record):
     """Members of a dedicated stack keep a minimal template: name them after the stack."""
-    primary_id = record.get('stack_member', {}).get('primary_vmid', record['vmid'])
+    member = record.get('stack_member') or {}
+    primary_id = member.get('primary_vmid', record['vmid'])
     try:
         primary = record if primary_id == record['vmid'] else instances.read(instances.ROOT, primary_id)
     except (OSError, ValueError, KeyError):
+        return ''
+    # Another installation that took the VMID of the main container is not its stack.
+    if primary is not record and primary.get('installation_id') != member.get('stack_id'):
         return ''
     for source in (primary.get('stack', {}), primary.get('native_stack_intent', {})):
         title = source_text(source.get('template', {}).get('catalog_ui', {}).get('title'))
@@ -162,12 +167,128 @@ def check_selected(project, row):
     """Validate only the chosen container; lifecycle backends validate its stack."""
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
-    with instances.locked(instances.ROOT):
+    with instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
         record = instances.read(instances.ROOT, row['vmid'])
         config = _selected_configuration(row['vmid'])
         marker = instances.identity(config)
-        reason = 'matched' if marker == record['installation_id'] else 'identity-unconfirmed'
+        if marker == record['installation_id']:
+            reason = 'matched'
+        elif marker is None:
+            # Its configuration decides whether it is still the application's:
+            # when it is, the mark goes back to its Notes.
+            reason = 'unmarked'
+            if instances.lost_mark(record, config):
+                try:
+                    instances.restore_mark(row['vmid'], record['installation_id'], config)
+                    reason = 'matched'
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        else:
+            reason = 'identity-unconfirmed'
         return public_row(record, {'reason': reason})
+
+
+def forget_record(project, vmid):
+    """Retire the record of an application whose container cannot be confirmed
+    as its own. When the container there carries another installation, or
+    none and differs from the one the record saw in its disks, mount points,
+    network or image, what the record added to the host is released first,
+    as the orphan sweep does; otherwise nothing but the record is touched.
+    Returns 'forgotten', or why the record was kept: 'busy', 'marked',
+    'unreadable' or 'unreleased'."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    with instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
+        record = instances.read(instances.ROOT, vmid)
+        if instances.operation_pending(record) or record.get('status') in instances.ACTIVE:
+            return 'busy'
+        try:
+            config = instances.command('pct', 'config', str(vmid))
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            return 'unreadable'
+        live = instances.identity(config)
+        if live == record['installation_id']:
+            return 'marked'
+        if live is not None or instances.other_guest(record, config):
+            import oci_remove
+            return 'forgotten' if oci_remove.retire_replaced(instances.ROOT, vmid) else 'unreleased'
+        instances.retire(instances.ROOT, vmid, record)
+        return 'forgotten'
+
+
+FORGET_KEPT = {
+    'busy': N_('The OCI record was kept: an operation of this application is under way.'),
+    'marked': N_('The OCI record was kept: its container carries the mark again.'),
+    'unreadable': N_('The OCI record was kept: the configuration of its container could not be read on this node.'),
+    'unreleased': N_('The OCI record was kept: the host resources of this application could not be released. Try again later.'),
+}
+
+
+def _offer_forget(project, ui, vmid):
+    """The container at the VMID of a record is never touched when it cannot
+    be confirmed as the application's; the record alone can be forgotten."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    record = instances.read(instances.ROOT, vmid)
+    try:
+        config = instances.command('pct', 'config', str(vmid))
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        config = None
+    live = instances.identity(config) if config is not None else None
+    text = translate('The selected CT does not match its OCI record. Its configuration will not be modified or deleted.')
+    released = translate('Forget this OCI record? What this application added to the host for its own container, such as its host firewall rule, is released with it.')
+    if live is not None and live != record['installation_id']:
+        text += (f"\n\n{translate('The container at this VMID belongs to another OCI installation and is not touched.')}"
+                 f"\n\n{released}")
+    elif config is not None and instances.other_guest(record, config):
+        text += (f"\n\n{translate('The container at this VMID lacks the ProxMenux mark and its disks, mount points, network or image differ from its record, so it is not confirmed as this application. It is not touched.')}"
+                 f"\n\n{released}")
+    else:
+        text += (f"\n\n{translate('If this container is still the application and only its Notes were edited, add this mark back to its Notes instead:')}"
+                 f"\n\n  proxmenux-instance={record['installation_id']}\n\n"
+                 f"{translate('Forget this OCI record? Only the saved record is removed from this host; the container, its disks and the host are not touched.')}")
+    if not ui.confirm(text, default=False):
+        return CANCELLED
+    result = forget_record(project, vmid)
+    if result != 'forgotten':
+        ui.message(translate(FORGET_KEPT[result]), translate('OCI management'))
+        return False
+    ui.message(translate('OCI record forgotten. The container was not touched.'), translate('OCI management'))
+    return True
+
+
+def _manage_unmarked(project, ui, row, action):
+    """A container whose Notes lost the ProxMenux mark and that is not
+    confirmed as the application's: the removal asks the user whether it
+    still is. Updating or modifying waits for the mark."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    record = instances.read(instances.ROOT, row['vmid'])
+    primary = instances.stack_primary(instances.ROOT, record) if row.get('stack') else None
+    if action is None:
+        options = [('remove', translate('Remove: delete the application and its containers'))]
+        # A container of a stack is never forgotten alone: the other records
+        # of the stack still name it.
+        if not row.get('stack'):
+            options.append(('forget', translate('Forget the OCI record: the container is not touched')))
+        try:
+            config = _selected_configuration(row['vmid'])
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            config = None
+        mark = f"\n\n  proxmenux-instance={record['installation_id']}"
+        if config is not None and instances.lost_mark(record, config):
+            # Its mark could not be put back.
+            text = translate('CT {vmid} lacks the ProxMenux mark in its Notes. To update or modify the application, add this mark back to its Notes:').format(vmid=row['vmid']) + mark
+        elif config is not None and instances.other_guest(record, config):
+            text = translate('CT {vmid} lacks the ProxMenux mark in its Notes and its disks, mount points, network or image differ from its record, so it is not confirmed as this application and cannot be updated or modified.').format(vmid=row['vmid'])
+        else:
+            text = translate('CT {vmid} lacks the ProxMenux mark in its Notes. If it is still the application and only its Notes were edited, add this mark back to its Notes to update or modify it:').format(vmid=row['vmid']) + mark
+        action = ui.choose(text, options, 'remove', title=translate('OCI management'))
+        if action is None:
+            return CANCELLED
+        if action == 'forget':
+            return _offer_forget(project, ui, row['vmid'])
+    return _remove(project, ui, primary['vmid'] if primary else row['vmid'])
 
 
 def _run_lifecycle(command, title):
@@ -251,7 +372,7 @@ def offer_recovery(project, ui):
             f"\n\n{lines}\n\n"
             f"{translate('Until they are registered again they cannot be updated or managed from here. The recovery checks first what prevents their registration; an application with such a problem is not registered. A Rclone mount that has to be enabled again does not prevent it, but then the applications are not started automatically.')}"
             f"\n\n{translate('Recover them now?')}")
-    if not ui.confirm(text, default=True):
+    if not ui.confirm(text, default=False):
         return CANCELLED
     command = [sys.executable, str(project / 'remote/oci_restore_recovery.py'), 'recover']
     for rule in _restored_firewall_rules(project):
@@ -371,10 +492,11 @@ def set_watchdog(project, vmids, enabled):
     return True
 
 
-def _work_backup_ready(project, ui, vmid):
+def _work_backup_ready(project, ui, vmid, update=False):
     """Before an operation that backs the application up: when the backup
     does not fit on the system disk of the host, the user chooses the storage
-    where it is made. False when there is nowhere to make it."""
+    where it is made. False when there is nowhere to make it. An update
+    counts what it carries from the rootfs next to the backup."""
     if getattr(ui, 'unattended', False):
         # The engine uses the storage chosen earlier, or says why it stops.
         return True
@@ -382,7 +504,7 @@ def _work_backup_ready(project, ui, vmid):
     import oci_instances as instances
     import oci_work_backup
     try:
-        state = oci_work_backup.status(instances.ROOT, vmid, only_needed=True)
+        state = oci_work_backup.status(instances.ROOT, vmid, only_needed=True, update=update)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
         # What cannot be measured here is told by the engine when it stops.
         return True
@@ -472,6 +594,14 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         return False
     row = check_selected(project, row)
     if row['reason'] != 'matched':
+        if (action in (None, 'remove') and runner is None and not getattr(ui, 'unattended', False)
+                and not (row.get('pending') or row.get('stack_pending'))):
+            if row['reason'] == 'unmarked':
+                return _manage_unmarked(project, ui, row, action)
+            # A container of a stack is never forgotten alone: the other
+            # records of the stack still name it.
+            if not row.get('stack'):
+                return _offer_forget(project, ui, row['vmid'])
         ui.message(translate('The selected CT does not match its OCI record. Its configuration will not be modified or deleted.'), translate('OCI management'))
         return False
     import oci_work_backup
@@ -531,6 +661,10 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
             except (OSError, ValueError, RuntimeError) as error:
                 ui.message(str(error), translate('Review external OCI changes'))
                 return False
+            # Accepted without a person: the log of the run says what was kept.
+            if getattr(ui, 'unattended', False):
+                ui.message('\n'.join([translate('Changes made in Proxmox kept in the application record'),
+                                      *adoption['details']]))
         proposal = None
         if action == 'modify':
             from .recreation import edit_recreation
@@ -549,7 +683,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
             return CANCELLED
         # Opening/cancelling a confirmation needs no disk or storage probes.
         # Both accepted operations retain this check before the backend starts.
-        if not _work_backup_ready(project, ui, row['vmid']):
+        if not _work_backup_ready(project, ui, row['vmid'], proposal is None):
             return False
         command = [sys.executable, str(project / 'remote/oci_update_current.py'), str(row['vmid']),
                    *lifecycle_args]
@@ -591,35 +725,45 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
                           translate('Recover OCI') if action == 'recover' else translate('OCI management'))
 
 
-def _removal_summary(project, vmid):
+def _removal_summary(project, vmid, answers=None, targeted=None):
     """What the removal deletes and what it keeps, read from the containers
     themselves. A container of a multi-container application is never removed
-    on its own."""
+    on its own, unless the main container of its application is gone.
+    `answers` says, for a container whose Notes lost the mark and whose
+    configuration changed, whether it is still part of the application.
+    The containers targeted for removal are added to `targeted`."""
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
     import oci_remove
-    from oci_installation_state import parse_config
-    primary_id, primary, members = oci_remove.members_of(instances.ROOT, vmid)
-    titles = [(primary.get('template') or {}).get('catalog_ui', {}).get('title'),
-              ((primary.get('stack') or {}).get('template') or {}).get('catalog_ui', {}).get('title')]
-    application = next((source_text(title) for title in titles if source_text(title)), f'CT {primary_id}')
-    lines, volumes, kept = [], [], []
-    for member in members:
+
+    def reader(member):
         try:
-            record = instances.read(instances.ROOT, member)
-        except (OSError, ValueError, KeyError):
-            record = {}
-        try:
-            config = _selected_configuration(member)
+            return _selected_configuration(member)
         except (OSError, RuntimeError, subprocess.SubprocessError):
-            config = None
-        cfg = parse_config(config) if config else {}
+            return None
+    primary_id, primary, plan = oci_remove.removal_plan(instances.ROOT, vmid, reader, answers)
+    members = [member for member, *_ in plan]
+    # In a stack the main container's own template is that of its service.
+    titles = [((primary.get(key) or {}).get('template') or {}).get('catalog_ui', {}).get('title')
+              for key in ('stack', 'native_stack_intent')]
+    titles.append((primary.get('template') or {}).get('catalog_ui', {}).get('title'))
+    application = next((source_text(title) for title in titles if source_text(title)), f'CT {primary_id}')
+    lines, volumes, unused, kept, others, chosen = [], [], [], [], [], []
+    for member, record, config, state in plan:
+        if state in ('other', 'kept'):
+            (others if state == 'other' else chosen).append(f'  CT {member}')
+            continue
+        record = record or {}
+        cfg = oci_remove.current_settings(config) if config else {}
         name = (cfg.get('hostname') or (record.get('stack_member') or {}).get('name')
                 or record.get('deployment', {}).get('hostname') or '')
         lines.append(f'  CT {member}  {name}')
         size = re.search(r'size=(\S+)', cfg.get('rootfs', ''))
         volumes.append(f"  CT {member}: rootfs {size.group(1) if size else '-'}")
         for key, value in cfg.items():
+            if re.fullmatch(r'unused[0-9]+', key):
+                unused.append(f'  CT {member}: {value}')
+                continue
             if not re.fullmatch(r'mp[0-9]+', key):
                 continue
             source, *rest = value.split(',')
@@ -629,12 +773,24 @@ def _removal_summary(project, vmid):
                 kept.append(source)
             else:
                 volumes.append(f"  CT {member}: {target} ({options.get('size', '-')})")
-    for path in oci_remove.host_directories(instances.ROOT, members):
+    for path in oci_remove.host_directories_of([record for _, record, _, _ in plan if record]):
         if path not in kept:
             kept.append(path)
-    bridge = oci_remove.private_bridge(primary)
+    network = oci_remove.private_network(primary)
+    bridge = network[0] if network else None
+    removed = {member for member, _, _, state in plan if state not in ('other', 'kept')}
+    if targeted is not None:
+        targeted[:] = sorted(removed)
+    partial = len(removed) < len(members)
     text = []
-    if len(members) > 1 and vmid == primary_id:
+    if oci_remove.leftover_member(primary) and not partial:
+        text += [translate('The main container of the application this container belonged to no longer exists: '
+                           'only this container is targeted for removal.'), '']
+    elif len(members) > 1 and partial:
+        text += [translate('{application} runs in {count} containers; {removed} of them are targeted for removal '
+                           'and the others stay as they are.').format(
+            application=application, count=len(members), removed=len(removed)), '']
+    elif len(members) > 1 and vmid == primary_id:
         sentence = translate('{application} runs in {count} containers.').format(
             application=application, count=len(members))
         text += [f"{sentence} {translate('All of them are targeted for removal.')}", '']
@@ -644,9 +800,18 @@ def _removal_summary(project, vmid):
         sentence = translate('CT {vmid} is one of the {count} containers of {application}.').format(
             vmid=vmid, count=len(members), application=application)
         text += [f"{sentence} {alone}", '']
-    text += [translate('Containers targeted for removal:'), *lines, '',
-             translate('Container data targeted for deletion:'), *volumes]
-    if bridge and not oci_remove.bridge_in_use(bridge, set(members)):
+    if lines:
+        text += [translate('Containers targeted for removal:'), *lines, '',
+                 translate('Container data targeted for deletion:'), *volumes]
+    else:
+        text += [translate('No container is deleted.')]
+    if unused:
+        text += ['', translate('Unused disks targeted for deletion (backups do not include them):'), *unused]
+    if others:
+        text += ['', translate('The VMID belongs to another container now and is not touched:'), *others]
+    if chosen:
+        text += ['', translate('Kept as you chose, with their configuration unchanged; they are no longer part of the application:'), *chosen]
+    if bridge and not oci_remove.bridge_in_use(bridge, removed):
         text += ['', f"{translate('Private network targeted for release if no other guest uses it:')} {bridge}"]
     elif bridge:
         text += ['', f"{translate('Private network kept, because other guests still use it:')} {bridge}"]
@@ -660,18 +825,58 @@ def _removal_summary(project, vmid):
     return '\n'.join(text)
 
 
+def _ask_unconfirmed(ui, members, answers, alone=False):
+    """Whether each container whose Notes lost the mark and whose configuration
+    changed is still part of the application, as the user answers. False when
+    the user cancels. Not destroying it is the default. When it is the only
+    container of the application, keeping it leaves only the record to forget."""
+    for member, role in members:
+        text = (f"{translate('CT {vmid} lacks the ProxMenux mark in its Notes and its configuration changed since it was recorded.').format(vmid=member)}"
+                f"\n\n{translate('Is it still the {role} of this application?').format(role=role)}")
+        keep = (translate('No: leave it as it is and forget the OCI record of the application') if alone
+                else translate('No: leave it as it is and remove the rest of the application without it'))
+        choice = ui.choose(text, [
+            ('yes', translate('Yes: remove it with the application')),
+            ('no', keep)], 'no', title=translate('Remove OCI'))
+        if choice not in ('yes', 'no'):
+            return False
+        answers[member] = choice == 'yes'
+    return True
+
+
 def _remove(project, ui, vmid):
-    try:
-        summary = _removal_summary(project, vmid)
-    except (OSError, ValueError, KeyError) as error:
-        ui.message(f"{translate('The removal could not be prepared:')} {error}", translate('Remove OCI'))
+    answers, targeted = {}, []
+    while True:
+        try:
+            summary = _removal_summary(project, vmid, answers, targeted)
+            break
+        except (OSError, ValueError, KeyError) as error:
+            unconfirmed = getattr(error, 'members', None)
+            if not unconfirmed:
+                ui.message(f"{translate('The removal could not be prepared:')} {error}", translate('Remove OCI'))
+                return False
+            # oci_remove.Unconfirmed: only a person can say whether such a
+            # container is still the application's; nobody answering destroys nothing.
+            if getattr(ui, 'unattended', False):
+                ui.message(str(error), translate('Remove OCI'))
+                return False
+            import oci_remove
+            _, primary, members = oci_remove.members_of(oci_remove.instances.ROOT, vmid)
+            alone = members == [vmid] and not (primary.get('stack') or primary.get('stack_member')
+                                                or primary.get('native_stack_intent'))
+            if not _ask_unconfirmed(ui, unconfirmed, answers, alone):
+                return False
+            if alone and answers.get(vmid) is False:
+                return _offer_forget(project, ui, vmid)
+    question = (translate('Remove the application? Its container disks are deleted, '
+                          'and only a backup can bring them back.') if targeted else
+                translate('Release the application? No container is deleted: its saved records and '
+                          'what it added to the host, such as its private network and host firewall rule, are released.'))
+    if not ui.review(summary, translate('Remove OCI'), question=question, default=False):
         return False
-    if not ui.review(summary, translate('Remove OCI'),
-                     question=translate('Remove the application? Its container disks are deleted, '
-                                        'and only a backup can bring them back.'),
-                     default=False):
-        return False
-    return _run_lifecycle([sys.executable, str(project / 'remote/oci_remove.py'), str(vmid)],
+    choices = [argument for member, answer in sorted(answers.items())
+               for argument in ('--confirmed' if answer else '--kept', str(member))]
+    return _run_lifecycle([sys.executable, str(project / 'remote/oci_remove.py'), str(vmid), *choices],
                           translate('Remove OCI'))
 
 
@@ -679,10 +884,23 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
     record = instances.read(instances.ROOT, row['vmid'])
+    primary = instances.stack_primary(instances.ROOT, record)
+    if primary is None:
+        # The main container of its application is gone, or another
+        # installation holds its VMID now: this container can only be removed,
+        # and the summary of the removal says so.
+        if action in (None, 'remove') and runner is None and not getattr(ui, 'unattended', False):
+            return _remove(project, ui, row['vmid'])
+        ui.message(translate('The main container of the application this container belonged to no longer exists. '
+                             'This container can only be removed.'), translate('OCI stack management'))
+        return False
     primary_id = record.get('stack_member', {}).get('primary_vmid', row['vmid'])
-    primary = instances.read(instances.ROOT, primary_id)
     pending = primary.get('pending_stack_transaction')
     changed = []
+    # The reviews name the host directories the containers write to: no
+    # backup restores them.
+    from .stack_recreation import host_directories_notice
+    notice = host_directories_notice(primary, lambda vmid: instances.read(instances.ROOT, vmid))
     if pending and runner is not None:
         ui.message(translate('Finish or recover pending OCI operations before preparing a batch.'), translate('OCI management'))
         return False
@@ -726,7 +944,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                                        'backed up and replaced, then checked. If the operation fails after a container was '
                                        'changed, the backups are restored. An operation that stops halfway is recovered from '
                                        'the OCI management menu.')
-                             .format(count=len(members), vmid=primary_id), translate('Recreate OCI stack'),
+                             .format(count=len(members), vmid=primary_id) + notice, translate('Recreate OCI stack'),
                              question=translate('Recreate the whole stack?'), default=False):
                 return CANCELLED
         else:
@@ -734,11 +952,13 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                                        'nothing is stopped or recreated. Otherwise the required images are prepared, the application is stopped '
                                        'and every container is backed up. Only changed members and any required setup jobs are recreated. If '
                                        "the operation fails after a container was changed, the whole application's backups are restored. "
-                                       'Interrupted operations can be recovered from the OCI management menu.').format(count=len(members), vmid=primary_id),
+                                       'Interrupted operations can be recovered from the OCI management menu.').format(count=len(members), vmid=primary_id)
+                             + notice,
                     translate('Update OCI stack'), question=translate('Update the whole stack?'), default=True):
                 return CANCELLED
     else:
-        if not ui.review(translate('A coordinated operation has a saved journal. Continuing attempts to recover the previous stack where needed, or finish cleanup for a completed operation. Recovery or cleanup can fail.'), translate('Recover OCI stack'),
+        if not ui.review(translate('A coordinated operation has a saved journal. Continuing attempts to recover the previous stack where needed, or finish cleanup for a completed operation. Recovery or cleanup can fail.')
+                         + notice, translate('Recover OCI stack'),
                 question=translate('Recover or complete the operation?'), default=True):
             return CANCELLED
         import json
@@ -817,6 +1037,18 @@ class UnattendedUI:
 # Exit codes of `manage`, read by ProxMenux Monitor.
 EXIT_DONE, EXIT_FAILED, EXIT_NOT_OCI, EXIT_BUSY, EXIT_NEEDS_REVIEW, EXIT_TOO_RECENT = 0, 1, 2, 3, 4, 5
 EXIT_CANCELLED = 6  # Explicit interactive cancellation; never a successful update.
+EXIT_PENDING = 7  # An interrupted operation waits for its recovery; nothing was changed.
+
+
+def _interrupted_operation(project, vmid):
+    """Whether an update or recovery of the instance, or of its stack, was
+    left halfway: its journal waits for a person to recover it."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    record = instances.read(instances.ROOT, vmid)
+    primary = instances.stack_primary(instances.ROOT, record) or record
+    return any(item.get('pending_transaction') or item.get('pending_stack_transaction')
+               for item in (record, primary))
 
 
 def _image_too_recent(project, vmid, min_age_days):
@@ -828,8 +1060,7 @@ def _image_too_recent(project, vmid, min_age_days):
     import oci_instances as instances
     from oci_installation_state import parse_config, postgres_major, resolve_candidate, same_major_reference
     record = instances.read(instances.ROOT, vmid)
-    primary_id = record.get('stack_member', {}).get('primary_vmid', vmid)
-    primary = instances.read(instances.ROOT, primary_id) if primary_id != vmid else record
+    primary = instances.stack_primary(instances.ROOT, record) or record
     members = [m['vmid'] for m in primary.get('stack', {}).get('members', [])] or [vmid]
     limit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=min_age_days)
     for member in members:
@@ -877,6 +1108,12 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
         if row is None:
             ui.message(translate('This container is not a registered OCI instance.'), translate('OCI management'))
             return EXIT_NOT_OCI
+        # A scheduled run never recovers: restoring the backups would undo
+        # what the user did with the containers since the interruption.
+        if unattended and _interrupted_operation(project, vmid):
+            ui.message(translate('An interrupted operation of this application needs recovery. Open it in OCI management and recover it; a scheduled update does not recover it, and nothing was changed.'),
+                       translate('OCI management'))
+            return EXIT_PENDING
         if min_image_age_days > 0 and action == 'update' and _image_too_recent(project, vmid, min_image_age_days):
             ui.message(translate('The new image is more recent than the minimum age set for scheduled updates; it is not installed yet.'), translate('Update OCI'))
             return EXIT_TOO_RECENT

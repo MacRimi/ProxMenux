@@ -148,9 +148,13 @@ class ManagedRouteLifecycleTests(unittest.TestCase):
         self.assertEqual(old['deployment']['stack_public_routes']['routes'][0]['destination'],'192.0.2.10')
 
     def test_orphan_sweep_cleans_only_absent_owned_routes_and_keeps_pending_or_reused_ids(self):
-        for case in ('absent','pending','reused','changed'):
+        # 'cluster': another node may be recreating the container and no cluster copy names this one.
+        for case in ('absent','pending','reused','changed','cluster'):
             with self.subTest(case=case),tempfile.TemporaryDirectory() as folder,self.assets(folder):
                 root=Path(folder)/'records';root.mkdir()
+                (root/'4901').mkdir()
+                (Path(folder)/'nodes'/removal.this_node()).mkdir(parents=True)
+                if case=='cluster':(Path(folder)/'nodes'/'other-node').mkdir()
                 routes.install(deployment(),4901,WORKER)
                 if case=='changed':routes.include_path(4901).write_text('foreign hook')
                 with patch.multiple(removal,CLUSTER_NODES=Path(folder)/'nodes',
@@ -161,6 +165,7 @@ class ManagedRouteLifecycleTests(unittest.TestCase):
                      patch.object(removal.runtime_settings,'seccomp_path',lambda vmid:Path(folder)/f'{vmid}.seccomp'), \
                      patch.object(removal.oci_console,'LOG_DIR',Path(folder)/'logs'), \
                      patch.object(removal.instances,'guest_exists',return_value=case=='reused'), \
+                     patch.object(removal.instances,'cluster_guests',return_value={}), \
                      patch.object(removal.instances,'has_contract',return_value=case=='pending'), \
                      patch.object(removal.instances,'read',return_value={'installation_id':WORKER}), \
                      patch.object(removal.instances,'release_orphan',return_value=False), \

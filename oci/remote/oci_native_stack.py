@@ -11,9 +11,7 @@ import subprocess
 import sys
 import time
 
-import oci_console
 import oci_instances as instances
-import oci_nested_mounts
 from oci_installation_state import command, image_from_archive, sha
 import oci_stack_replay
 from oci_ui import translate
@@ -28,7 +26,7 @@ def begin(root, primary, template, deployment, members, adapter):
         raise ValueError(translate('Invalid Proxmox inventory'))
     occupied = {int(r['vmid']) for r in resources}
     for vmid in ids:
-        if vmid in occupied or not instances.release_orphan(root, vmid):
+        if vmid in occupied or not instances.retire_absent(root, vmid):
             raise ValueError(translate('The VMID or its contract is already in use; it is not adopted'))
     adapter_source = Path(adapter).read_text()
     prepared = []
@@ -69,30 +67,6 @@ def begin(root, primary, template, deployment, members, adapter):
     }
     parent['native_stack_intent']['deployment']['base_vmid'] = primary
     instances.write(instances.location(root, primary), parent)
-
-
-def create(root, args):
-    vmid = int(args[0])
-    record = instances.read(root, vmid)
-    if record['status'] != 'installing' or args[1] != record['deployment']['archive_volume']:
-        raise ValueError(translate('The container creation does not match the prepared instance'))
-    argv = list(args)
-    if '--description' in argv:
-        index = argv.index('--description')
-        del argv[index:index + 2]
-    argv += ['--description', instances.MARKER + record['installation_id']]
-    record['deployment']['create_arguments'] = argv
-    instances.write(instances.location(root, vmid), record)
-    # No inherited registry/network locks in long-lived Proxmox processes.
-    # Keep PVE extraction directories traversable inside its standard idmap.
-    code = subprocess.run(['pct', 'create', *argv], close_fds=True, umask=0o022).returncode
-    if code == 0:
-        # Every member keeps its console as its own log and opens a Proxmox
-        # console as a shell, set before the stack records its configuration
-        # so an update rebuilds them the same way.
-        oci_console.configure(vmid)
-        oci_nested_mounts.follow(vmid)
-    return code
 
 
 def capture_rootfs(root, vmid):
@@ -206,8 +180,6 @@ def main():
     for option in ('template', 'deployment', 'adapter'):
         p.add_argument('--' + option, required=True)
     p.add_argument('--member', action='append', nargs=4, required=True)
-    p = sub.add_parser('create')
-    p.add_argument('arguments', nargs=argparse.REMAINDER)
     for action in ('finalize', 'failed'):
         p = sub.add_parser(action)
         p.add_argument('primary', type=int)
@@ -217,12 +189,10 @@ def main():
     if os.geteuid() != 0:
         parser.error(translate('Root privileges are required'))
     try:
-        with instances.locked(instances.ROOT):
+        with instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
             if args.action == 'begin':
                 begin(instances.ROOT, args.primary, json.loads(Path(args.template).read_text()),
                       json.loads(Path(args.deployment).read_text()), args.member, args.adapter)
-            elif args.action == 'create':
-                return create(instances.ROOT, args.arguments)
             elif args.action == 'finalize':
                 finalize(instances.ROOT, args.primary)
             elif args.action == 'capture-rootfs':

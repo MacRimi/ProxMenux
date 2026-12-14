@@ -9,9 +9,11 @@ import importlib.util
 import json
 import logging
 import logging.handlers
+import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -68,8 +70,11 @@ class AccessModes(unittest.TestCase):
 
         app = Flask(__name__)
         app.register_blueprint(self.routes.auth_bp)
-        gate = functions(SCRIPTS / "flask_server.py", "_UNDECIDED_ROUTES", "require_access_decision",
-                         request=request, jsonify=jsonify)
+        gate = functions(SCRIPTS / "flask_server.py", "_UNDECIDED_ROUTES", "_PROXY_HEADERS", "_INTERNAL_TOKEN_HEADER",
+                         "_INTERNAL_TOKEN_LOCK", "_internal_token", "_internal_request_allowed",
+                         "require_access_decision", request=request, jsonify=jsonify, os=os, threading=threading,
+                         _INTERNAL_TOKEN_FILE=str(self.root / "monitor-internal.token"))
+        self.internal_token = gate["_internal_token"]()
         app.before_request(gate["require_access_decision"])
 
         @app.route("/api/read")
@@ -112,9 +117,10 @@ class AccessModes(unittest.TestCase):
                 self.client.get("/api/admin", headers=headers).status_code)
 
     def ws_check(self, ticket_ok=False):
-        terminal = functions(SCRIPTS / "flask_terminal_routes.py", "_ws_auth_check",
+        terminal = functions(SCRIPTS / "flask_terminal_routes.py", "_ws_auth_check", "_ws_granted",
                              request=types.SimpleNamespace(args={"ticket": "t"}),
-                             _consume_terminal_ticket=lambda ticket, need: ticket_ok)
+                             permissions=auth_manager.permissions,
+                             _take_terminal_ticket=lambda ticket: frozenset({"terminal"}) if ticket_ok else None)
         return terminal["_ws_auth_check"]("terminal")
 
     # ── the mode a configuration describes ───────────────────────────
@@ -147,7 +153,8 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.client.get("/api/read").json["error"], "setup_required")
         self.assertEqual(self.client.get("/api/auth/status").status_code, 200)
         self.assertEqual(self.client.get("/_next/static/app.js").status_code, 200)
-        self.assertEqual(self.client.post("/api/internal/event").status_code, 200)
+        self.assertEqual(self.client.post("/api/internal/event",
+                                          headers={"X-ProxMenux-Internal-Token": self.internal_token}).status_code, 200)
         self.assertFalse(self.ws_check(ticket_ok=True))
 
     def test_a_new_installation_asks_for_its_setup_code(self):

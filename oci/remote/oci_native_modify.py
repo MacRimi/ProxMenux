@@ -402,6 +402,9 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
     operation = plan(record, candidate, config)
     if not operation:
         raise ValueError(translate('The changes need the application installer'))
+    for mount in candidate['deployment'].get('mounts', []):
+        if mount['type'] == 'host-bind' and mount.get('create_if_missing'):
+            host_mounts.refuse_unmounted(mount['source'])
     original_sources, desired_sources = transaction.freeze_host_sources(
         record, candidate, acknowledge_external_data)
     vmid = record['vmid']

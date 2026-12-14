@@ -18,12 +18,13 @@ import oci_host_mounts as host_mounts
 import oci_instance_reconcile as reconcile
 import oci_instance_transaction as transaction
 import oci_instances as instances
+import oci_mount_idmap as mount_idmap
 import oci_native_modify as native_modify
 import oci_nested_mounts
 import oci_stack_adapters as adapters
 import oci_stack_replay as replay
 import oci_usb_passthrough as usb_passthrough
-from oci_ui import msg_error, msg_info, msg_ok, translate
+from oci_ui import msg_error, msg_info, msg_info2, msg_ok, msg_warn, translate
 
 CONVERTERS = adapters.converters()
 
@@ -124,7 +125,9 @@ def recorded_usb(record):
 
 
 def validate(vmid, changes, record=None):
-    """Everything that can be refused is refused before the container stops."""
+    """Everything that can be refused is refused before the container stops.
+    Returns the mount point key of each path to remove or change, as found
+    now, so a path removed and added again is never taken for the other."""
     validate_settings(changes)
     usb = {device.get('id'): device for device in recorded_usb(record)}
     mounts = {options(value).get('mp'): (key, value) for key, value in entries(vmid, 'mp').items()}
@@ -147,6 +150,7 @@ def validate(vmid, changes, record=None):
             if not mounts[path][1].split(',', 1)[0].startswith('/'):
                 raise ValueError(f"{translate('Only a path mounted from the host can change its directory:')} {path}")
             host_mounts.validate_source(host_mounts.valid_path(change['source']), allow_missing=True)
+            host_mounts.refuse_unmounted(change['source'])
     kept = [path for path in mounts if path not in changes['remove_mounts']]
     for mount in changes['add_mounts']:
         target = host_mounts.valid_path(mount['container_path'])
@@ -160,6 +164,7 @@ def validate(vmid, changes, record=None):
                 raise ValueError(f"{translate('Invalid volume size:')} {target}")
         elif mount['type'] == 'host-bind':
             host_mounts.validate_source(mount['source'], allow_missing=True)
+            host_mounts.refuse_unmounted(mount['source'])
         else:
             raise ValueError(f"{translate('Unsupported mount type:')} {mount['type']}")
     usb_kept = [device for device in usb.values() if f"usb:{device.get('id')}" not in changes['remove_devices']]
@@ -180,28 +185,165 @@ def validate(vmid, changes, record=None):
         if path in devices and path not in changes['remove_devices']:
             raise ValueError(f"{translate('This device is already attached')}: {path}")
         gpu_devices.snapshot(path)
+    check_room(changes)
+    return {'remove': {path: mounts[path][0] for path in changes['remove_mounts']},
+            'change': {path: mounts[path][0] for path in changes.get('change_mounts', {})}}
 
 
-def host_directory(path):
-    """A host directory for a path, created for the container user when missing."""
+def creatable(path):
+    """Whether a host directory is there or can be created."""
+    path = Path(path)
+    if path.exists():
+        return True
+    parent = path.parent
+    while not parent.exists():
+        parent = parent.parent
+    return parent.is_dir() and os.access(parent, os.W_OK | os.X_OK)
+
+
+def check_room(changes):
+    """Before the container stops: each new volume goes to a storage active on
+    this node, with room for it on a thick LVM, which takes its full size at
+    once, and each new host directory can be created."""
+    volumes = [mount for mount in changes['add_mounts'] if mount['type'] == 'managed-volume']
+    free = None
+    if volumes:
+        try:
+            free = transaction.storages_free()
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            transaction.log(f'room for the new volumes not checked: {error}')
+    if free is not None:
+        needed = {}
+        for mount in volumes:
+            if mount['source'] not in free:
+                raise ValueError(f"{translate('The chosen storage is unavailable for this purpose.')} {mount['source']}")
+            needed[mount['source']] = needed.get(mount['source'], 0) + mount['size_gb'] * 1024 ** 3
+        for storage, amount in sorted(needed.items()):
+            if free[storage][0] == 'lvm' and amount > free[storage][1]:
+                raise ValueError(translate('Not enough free space on {storage}. Free some space or select another '
+                                           'storage.').format(storage=storage))
+    sources = [mount['source'] for mount in changes['add_mounts'] if mount['type'] == 'host-bind']
+    sources += [change['source'] for change in changes.get('change_mounts', {}).values() if 'source' in change]
+    for source in sources:
+        if not creatable(source):
+            raise ValueError(f"{translate('The container is not modified because a host directory is not available:')} {source}")
+
+
+def host_id(text, kind, value, unprivileged):
+    """The host ID a container ID has: through the lxc.idmap lines set in
+    Proxmox when there are any, else the standard map of the container."""
+    ranges = []
+    for line in text.splitlines():
+        fields = line.partition(':')[2].split() if line.startswith('lxc.idmap:') else []
+        if len(fields) == 4 and fields[0] in 'ug' and all(field.isdigit() for field in fields[1:]):
+            ranges.append((fields[0], *map(int, fields[1:])))
+    for map_kind, inside, outside, count in ranges:
+        if map_kind == kind and inside <= value < inside + count:
+            return outside + value - inside
+    return value + (100000 if unprivileged else 0)
+
+
+def directory_owner(record, config):
+    """The host owner of a directory Modify creates: the application user of
+    the member, as the installer resolves it, through the user map of the
+    container. The variables are those of the container now, as `config`
+    shows them after this Modify set its own."""
+    unprivileged = str(transaction.settings(config).get('unprivileged', '0')).strip() == '1'
+    text = config.decode() if isinstance(config, bytes) else str(config)
+    try:
+        deployment = dict(record['deployment'])
+        if any(line.startswith(('env: ', 'lxc.environment.runtime: ')) for line in text.splitlines()):
+            live = native_modify.environment(text.encode())
+            deployment['environment'] = [{'name': name, 'value': value} for name, value in live.items()]
+        uid, gid = mount_idmap.application_ids(deployment, record.get('template'), config)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        uid, gid = 0, 0
+    return host_id(text, 'u', uid, unprivileged), host_id(text, 'g', gid, unprivileged)
+
+
+def host_directory(path, owner=(100000, 100000), target='', writable=True):
+    """A host directory for a path, created for the application user when
+    missing. One that is there keeps its owner, and a warning when the
+    application cannot write to it."""
     source = Path(path)
     if not source.exists():
         source.mkdir(parents=True, mode=0o775)
-        os.chown(source, 100000, 100000)
+        os.chown(source, *owner)
+    elif writable and host_mounts.unwritable(str(source), *owner, target):
+        msg_warn(host_mounts.unwritable_warning(str(source), *owner))
     return source
 
 
-def apply(vmid, changes):
+def new_progress():
+    """What a Modify has changed so far: the keys it set or deleted, the
+    volumes and host directories it created, the volumes of removed paths
+    still kept as unused, and whether it rewrote the USB lines."""
+    return {'values': set(), 'keys': set(), 'created': [], 'detached': [], 'directories': [], 'usb': False}
+
+
+def new_directory(path, progress):
+    """Note the first directory of `path` that is not there yet, before it is
+    created, so a failure removes what it created, and only while empty."""
+    path = Path(path)
+    if path.exists():
+        return
+    top = path
+    while not top.parent.exists():
+        top = top.parent
+    progress['directories'].append((str(path), str(top)))
+
+
+def remove_new_directories(progress):
+    for path, top in reversed(progress['directories']):
+        current = Path(path)
+        while True:
+            try:
+                current.rmdir()
+            except OSError:
+                break
+            if str(current) == top:
+                break
+            current = current.parent
+
+
+def apply(vmid, changes, owner=(100000, 100000), targets=None, progress=None):
+    """Removals first, each by the key validate found, then changes and
+    additions. The volume of a removed path is only detached: it is deleted
+    once the new configuration is saved, so a failure can still give it back."""
+    if targets is None:
+        mounts = {options(value).get('mp'): key for key, value in entries(vmid, 'mp').items()}
+        targets = {'remove': {path: mounts[path] for path in changes['remove_mounts']},
+                   'change': {path: mounts[path] for path in changes.get('change_mounts', {})}}
+    progress = new_progress() if progress is None else progress
+    for path in changes['remove_mounts']:
+        key = targets['remove'][path]
+        source = entries(vmid, 'mp')[key].split(',', 1)[0]
+        progress['keys'].add(key)
+        run('pct', 'set', str(vmid), '--delete', key)
+        if not source.startswith('/'):
+            progress['detached'].append(source)
+        msg_ok(f"{translate('Path removed:')} {path}")
+    for path in changes['remove_devices']:
+        if path.startswith('usb:'):
+            continue
+        key = next(key for key, value in entries(vmid, 'dev').items() if device_path(value) == path)
+        progress['keys'].add(key)
+        run('pct', 'set', str(vmid), '--delete', key)
+        msg_ok(f"{translate('Device removed:')} {path}")
     for path, change in changes.get('change_mounts', {}).items():
-        key, value = next((key, value) for key, value in entries(vmid, 'mp').items()
-                          if options(value).get('mp') == path)
-        source, *fields = value.split(',')
+        key = targets['change'][path]
+        source, *fields = entries(vmid, 'mp')[key].split(',')
         if 'source' in change:
-            source = str(host_directory(change['source']))
+            read_only = change['read_only'] if 'read_only' in change else 'ro=1' in fields
+            new_directory(change['source'], progress)
+            source = str(host_directory(change['source'], owner, path, not read_only))
+        elif change.get('read_only') is False and source.startswith('/') and Path(source).is_dir():
+            host_directory(source, owner, path)
         if 'read_only' in change:
             fields = [field for field in fields if not field.startswith('ro=')]
             if change['read_only']:
                 fields.append('ro=1')
+        progress['keys'].add(key)
         run('pct', 'set', str(vmid), '--' + key, ','.join([source, *fields]))
         msg_ok(f"{translate('Path changed:')} {path}")
     for mount in changes['add_mounts']:
@@ -209,39 +351,92 @@ def apply(vmid, changes):
         if mount['type'] == 'managed-volume':
             value = f"{mount['source']}:{mount['size_gb']},mp={target},backup=1"
         else:
-            value = f"{host_directory(mount['source'])},mp={target},backup=0"
+            new_directory(mount['source'], progress)
+            value = f"{host_directory(mount['source'], owner, target, not mount.get('read_only'))},mp={target},backup=0"
         if mount.get('read_only'):
             value += ',ro=1'
-        run('pct', 'set', str(vmid), '--' + free_key(vmid, 'mp'), value)
+        key = free_key(vmid, 'mp')
+        progress['keys'].add(key)
+        run('pct', 'set', str(vmid), '--' + key, value)
+        if mount['type'] == 'managed-volume':
+            progress['created'].append(entries(vmid, 'mp')[key].split(',', 1)[0])
         msg_ok(f"{translate('Path added:')} {target}")
-    for path in changes['remove_devices']:
-        if path.startswith('usb:'):
-            continue
-        key = next(key for key, value in entries(vmid, 'dev').items() if device_path(value) == path)
-        run('pct', 'set', str(vmid), '--delete', key)
-        msg_ok(f"{translate('Device removed:')} {path}")
     for device in changes['add_devices']:
         if usb_passthrough.recorded(device):
             continue
         path = device['host_path']
         value = (f"path={path},mode={device.get('mode', '0660')},"
                  f"deny-write={'1' if device.get('deny_write') else '0'},gid={os.stat(path).st_gid}")
-        run('pct', 'set', str(vmid), '--' + free_key(vmid, 'dev'), value)
+        key = free_key(vmid, 'dev')
+        progress['keys'].add(key)
+        run('pct', 'set', str(vmid), '--' + key, value)
         msg_ok(f"{translate('Device added:')} {path}")
-    for path in changes['remove_mounts']:
-        key, value = next((key, value) for key, value in entries(vmid, 'mp').items()
-                          if options(value).get('mp') == path)
-        source = value.split(',', 1)[0]
-        run('pct', 'set', str(vmid), '--delete', key)
-        if not source.startswith('/'):
-            # A detached disk would be destroyed with the container on its next
-            # update, so the volume of a removed path is deleted here, as confirmed.
-            unused = next((key for key, value in entries(vmid, 'unused').items() if value == source), None)
-            if unused:
-                run('pct', 'set', str(vmid), '--delete', unused)
-        msg_ok(f"{translate('Path removed:')} {path}")
     if changes['add_mounts'] or changes['remove_mounts'] or changes.get('change_mounts'):
         oci_nested_mounts.follow(vmid)
+    return progress
+
+
+def delete_detached(vmid, volumes):
+    """The volumes of the removed paths, as confirmed: a detached disk would be
+    destroyed with the container on its next update anyway."""
+    for volume in volumes:
+        key = next((key for key, value in entries(vmid, 'unused').items() if value == volume), None)
+        if key:
+            run('pct', 'set', str(vmid), '--delete', key)
+
+
+def config_values(config):
+    text = config.decode() if isinstance(config, bytes) else config
+    return dict(line.split(': ', 1) for line in text.split('\n[', 1)[0].splitlines() if ': ' in line)
+
+
+def undo(vmid, installation_id, before, progress):
+    """Put back what a failed Modify changed, as the configuration saved
+    before it shows it, and delete only the volumes it created. A volume of
+    a removed path is attached again; Proxmox then drops it from the unused
+    ones. Returns the keys that could not be put back."""
+    failed = []
+    original = config_values(before)
+    if progress['values']:
+        try:
+            now = instances.command('pct', 'config', str(vmid))
+            current = config_values(now)
+            restore = {key: original[key] for key in progress['values']
+                       if key in original and key != 'env' and current.get(key) != original[key]}
+            remove = [key for key in progress['values'] if key not in original and key != 'env' and key in current]
+            env = native_modify.environment(before)
+            if 'env' in progress['values'] and env != native_modify.environment(now):
+                if env:
+                    restore['env'] = '\0'.join(f'{name}={value}' for name, value in env.items())
+                elif native_modify.environment(now):
+                    remove.append('env')
+            if restore or remove:
+                native_modify.set_config(vmid, installation_id, now, restore, remove)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            failed += sorted(progress['values'])
+    for key in sorted(progress['keys']):
+        try:
+            current = config_values(run('pct', 'config', str(vmid)))
+            if key in original:
+                if current.get(key) != original[key]:
+                    run('pct', 'set', str(vmid), '--' + key, original[key])
+            elif key in current:
+                run('pct', 'set', str(vmid), '--delete', key)
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            failed.append(key)
+    try:
+        for key, value in entries(vmid, 'unused').items():
+            if value in progress['created']:
+                try:
+                    run('pct', 'set', str(vmid), '--delete', key)
+                except RuntimeError:
+                    failed.append(key)
+        if any(key.startswith('mp') for key in progress['keys']):
+            oci_nested_mounts.follow(vmid)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        failed.append('lxc.mount.entry')
+    remove_new_directories(progress)
+    return failed
 
 
 def usb_name(device):
@@ -269,7 +464,7 @@ def apply_usb(root, vmid, changes):
             device['id'], number = f'{base}-{number}', number + 1
         taken.add(device['id'])
     plan['devices'] = kept + added
-    usb_passthrough.apply(vmid, plan)
+    usb_passthrough.apply(vmid, plan, record['installation_id'])
     instances.write(instances.location(root, vmid), record)
     for device in added:
         msg_ok(f"{translate('Device added:')} {usb_name(device)}")
@@ -292,6 +487,57 @@ def recorded_mounts(config):
     return result
 
 
+def declared_paths(record):
+    return {volume.get('container_path') for volume in
+            ((record.get('template') or {}).get('container_contract') or {}).get('volumes', [])}
+
+
+def mark_extra(previous, mounts, declared):
+    """A path added after the installation, through Modify or in Proxmox, is
+    an extra one and can be removed again; a path the recipe declares never is."""
+    known = {mount.get('container_path'): mount for mount in previous}
+    for mount in mounts:
+        before = known.get(mount['container_path'])
+        if (before.get('custom') if before else mount['container_path'] not in declared):
+            mount['custom'] = True
+    return mounts
+
+
+def out_of_date(mount, value):
+    """Whether a recorded mount no longer says where its mount point is
+    mounted from or whether it is read-only."""
+    source = value.split(',', 1)[0]
+    if (mount.get('type') == 'host-bind') != source.startswith('/'):
+        return True
+    if source.startswith('/'):
+        if not transaction.same_directory(source, mount.get('source') or ''):
+            return True
+    elif not source.startswith(f"{mount.get('source')}:"):
+        return True
+    return (options(value).get('ro', '0') == '1') != bool(mount.get('read_only'))
+
+
+def current_mounts(vmid, plan, previous_config, config, declared):
+    """The mounts of a member as Proxmox has them now. A path that was there
+    takes from its mount point where it is mounted from and how, as an
+    adoption does, and keeps what only the record knows of it."""
+    known = {mount['container_path']: mount for mount in plan.get('mounts', [])}
+    before = {options(value).get('mp'): value for key, value in config_values(previous_config).items()
+              if re.fullmatch(r'mp[0-9]+', key)}
+    unprivileged = reconcile.is_unprivileged(transaction.settings(config.encode()))
+    result = []
+    for key, value in entries(vmid, 'mp').items():
+        path = options(value).get('mp')
+        mount = known.get(path)
+        if mount is None:
+            mount = reconcile._mount(key, value, vmid, unprivileged)
+        elif before.get(path) != value or out_of_date(mount, value):
+            holder = {'mounts': [copy.deepcopy(mount)]}
+            mount = reconcile._storage_change(key, value, holder, vmid, unprivileged) or holder['mounts'][0]
+        result.append(mount)
+    return mark_extra(plan.get('mounts', []), result, declared)
+
+
 def register(root, vmid):
     """Record the member as it is now, the way a stack update leaves it, and
     refresh the copy its main container keeps."""
@@ -307,6 +553,8 @@ def refresh_member(record, vmid):
     record['observed'] = instances.observe(vmid, record['installation_id'], previous['archive_path'],
                                            previous['resolved_registry_digest'], previous['image'])
     plan = record['deployment']
+    previous_mounts = copy.deepcopy(plan.get('mounts', []))
+    declared = declared_paths(record)
     adapter = (plan.get('replay_profile') or {}).get('adapter')
     if adapter in CONVERTERS:
         if 'native_config' in plan:
@@ -321,12 +569,12 @@ def refresh_member(record, vmid):
             # The paths an update must find are the ones mounted now.
             record['template']['container_contract']['volumes'] = \
                 converted['template']['container_contract']['volumes']
+        mark_extra(previous_mounts, plan['mounts'], declared)
         # The stack must stay updatable with what was just changed.
         CONVERTERS[adapter](record)
     else:
-        known = {mount['container_path']: mount for mount in plan.get('mounts', [])}
-        plan['mounts'] = [known.get(options(value).get('mp')) or reconcile._mount(key, value, vmid)
-                          for key, value in entries(vmid, 'mp').items()]
+        plan['mounts'] = current_mounts(vmid, plan, previous.get('config') or '',
+                                        record['observed'].get('config') or '', declared)
         attached = {device_path(value): (key, value) for key, value in entries(vmid, 'dev').items()}
         kept = [device for device in plan.get('devices', [])
                 if device.get('kind', 'character-device') not in ('character-device', 'block-device')
@@ -341,27 +589,85 @@ def adopt(root, vmid):
     operation on the stack keeps it. The caller holds the registry lock."""
     record = instances.read(root, vmid)
     config = instances.command('pct', 'config', str(vmid))
-    if instances.same_config_except_notes(record, config, ignore_tags=True):
-        return
-    if (record['deployment'].get('replay_profile') or {}).get('adapter') in CONVERTERS:
-        record_member(root, vmid)
-        return
-    proposal = reconcile.propose(record, config, member=True)
-    if proposal:
-        reconcile.commit_locked(root, vmid, proposal, member=True)
-        snapshot(root, vmid)
+    details = []
+    if not instances.same_config_except_notes(record, config, ignore_tags=True):
+        reconcile.refuse_pending(vmid)
+        if (record['deployment'].get('replay_profile') or {}).get('adapter') in CONVERTERS:
+            details = record_member(root, vmid)
+        else:
+            proposal = reconcile.propose(record, config, member=True)
+            if proposal:
+                reconcile.commit_locked(root, vmid, proposal, member=True)
+                snapshot(root, vmid)
+                details = proposal['details']
+    if details:
+        msg_ok(f"{translate('Changes made in Proxmox kept in the application record')}: CT {vmid}")
+        for line in details:
+            msg_info2(line)
+            transaction.log(f'adopted from Proxmox: CT {vmid}: {line}')
+    rebind_job(root, vmid)
+
+
+def rebind_job(root, vmid):
+    """A completed job runs once for the configuration its container has, and
+    the start hook of the main container checks that binding. When the
+    configuration changes, the binding follows it and the job runs again on
+    the next start of the application. Returns whether it changed."""
+    import oci_compose_jobs as compose_jobs
+    import oci_stack_native as stack_native
+    record = instances.read(root, vmid)
+    member = record.get('stack_member')
+    primary_id = member.get('primary_vmid') if isinstance(member, dict) else None
+    if primary_id in (None, vmid) or record.get('pending_transaction') or record.get('pending_stack_transaction'):
+        return False
+    primary = instances.read(root, primary_id)
+    services = primary.get('stack', {}).get('deployment', {}).get('services', [])
+    service = next((service for service in services if service.get('vmid') == vmid
+                    and (service.get('healthcheck') or {}).get('type') == 'completed'), None)
+    if service is None:
+        return False
+    timeout = service['healthcheck'].get('timeout_seconds', 300)
+    check = {'type': 'completed', 'timeout_seconds': timeout,
+             'job': compose_jobs.job_spec_from_record(record, instances.command('pct', 'config', str(vmid)), timeout)}
+    if service['healthcheck'] == check:
+        return False
+    path = stack_native.hook_contract_path(primary_id)
+    previous = json.loads(path.read_text())
+    contract = copy.deepcopy(previous)
+    for item in contract.get('dependencies') or []:
+        if item.get('vmid') == vmid:
+            item['healthcheck'] = check
+    service['healthcheck'] = check
+    stack_native.write_hook_contract(path, contract)
+    try:
+        instances.write(instances.location(root, primary_id), primary)
+    except BaseException:
+        stack_native.write_hook_contract(path, previous)
+        raise
+    try:
+        compose_jobs.forget_completed(vmid, record['installation_id'])
+    except (compose_jobs.JobError, OSError) as error:
+        transaction.log(f'completion of the job of CT {vmid} kept: {error}')
+    transaction.log(f'completed job of CT {vmid} bound to its current configuration')
+    msg_info2(f"{translate('The job of this container runs again on the next start of the application:')} CT {vmid}")
+    return True
 
 
 def record_member(root, vmid):
     """Take the member as it is now into its record: its settings through the
-    common adoption every container uses, then what its adapter reads itself."""
+    common adoption every container uses, then what its adapter reads itself.
+    Returns what the common adoption took."""
     record = instances.read(root, vmid)
-    if adopt_member_settings(record, instances.command('pct', 'config', str(vmid))):
+    details = adopt_member_settings(record, instances.command('pct', 'config', str(vmid)))
+    if details is not None:
         instances.write(instances.location(root, vmid), record)
     register(root, vmid)
+    return details or []
 
 
 def adopt_member_settings(record, config):
+    """Adopt the common settings into `record`. Returns what was taken, or
+    None when the member's adapter reads its own configuration instead."""
     plan = record['deployment']
     # A member an adapter installed and no stack update has rebuilt yet is
     # read from its native configuration by the adapter itself. Any other is
@@ -370,11 +676,11 @@ def adopt_member_settings(record, config):
         keys = (transaction.settings(record['observed']['config'].encode()).keys()
                 | transaction.settings(config).keys())
         before = copy.deepcopy(record)
-        reconcile.adopt_settings(record, config, plan,
-                                 owned=[key for key in keys if reconcile.MOUNT_OR_DEVICE.fullmatch(key)])
+        details = reconcile.adopt_settings(record, config, plan,
+                                           owned=[key for key in keys if reconcile.MOUNT_OR_DEVICE.fullmatch(key)])
         transaction.remember_application_ids(before, record)
-        return True
-    return False
+        return details
+    return None
 
 
 def snapshot(root, vmid):
@@ -404,7 +710,10 @@ def modify(root, vmid, changes):
         raise ValueError(translate('This container is not a member of a multi-container application'))
     if instances.identity(instances.command('pct', 'config', str(vmid))) != record['installation_id']:
         raise ValueError(translate('The container identity does not match'))
-    validate(vmid, changes, record)
+    # The member is recorded as `pct config` shows it, which includes what
+    # waits for a restart.
+    reconcile.refuse_pending(vmid)
+    targets = validate(vmid, changes, record)
     backup = instances.location(root, vmid).parent / f"config-before-recreate-{time.strftime('%Y%m%d-%H%M%S')}.conf"
     backup.write_text(run('pct', 'config', str(vmid)))
     backup.chmod(0o600)
@@ -413,11 +722,13 @@ def modify(root, vmid, changes):
     primary_id = (record.get('stack_member') or {}).get('primary_vmid', vmid)
     name = oci_update_current.application_name(instances.read(root, primary_id), primary_id)
     with oci_operation_notice.operation([vmid], 'modify', name, primary_id):
-        _modify(root, vmid, changes)
+        _modify(root, vmid, changes, targets, backup)
 
 
-def _modify(root, vmid, changes):
+def _modify(root, vmid, changes, targets=None, backup=None):
     record = instances.read(root, vmid)
+    primary_id = (record.get('stack_member') or {}).get('primary_vmid', vmid)
+    primary = instances.read(root, primary_id)
     config = instances.command('pct', 'config', str(vmid))
     values = settings_values(record, config, changes)
     # Resources apply to a running container; paths, devices and variables
@@ -432,21 +743,100 @@ def _modify(root, vmid, changes):
         except RuntimeError:
             run('pct', 'stop', str(vmid))
         msg_ok(translate('Container stopped'))
+    progress = new_progress()
     try:
         if values:
+            progress['values'].update(values)
             native_modify.set_config(vmid, record['installation_id'],
                                      instances.command('pct', 'config', str(vmid)), values)
             msg_ok(translate('Resources and variables applied'))
-        apply(vmid, changes)
+        apply(vmid, changes, directory_owner(record, instances.command('pct', 'config', str(vmid))),
+              targets, progress)
+        progress['usb'] = any(path.startswith('usb:') for path in changes['remove_devices']) \
+            or any(usb_passthrough.recorded(device) for device in changes['add_devices'])
         apply_usb(root, vmid, changes)
         msg_info(translate('Saving the new configuration of the application...'))
         record_member(root, vmid)
+        rebind_job(root, vmid)
         msg_ok(translate('Configuration saved'))
+    except Exception:
+        restore(root, vmid, record, primary, config, progress, backup)
+        raise
+    else:
+        if progress['detached']:
+            try:
+                delete_detached(vmid, progress['detached'])
+            except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                transaction.log(f'removed volume cleanup: {error}')
+                msg_warn(f"{translate('The volume of the removed path is still a detached disk of the container:')} "
+                         + ', '.join(progress['detached']))
+            register(root, vmid)
     finally:
         if running:
             msg_info(translate('Starting the container...'))
             run('pct', 'start', str(vmid))
             msg_ok(translate('Container started'))
+
+
+def on_disk(path):
+    """The record on disk, or None when it cannot be read."""
+    try:
+        return None if path.is_symlink() else json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def restore(root, vmid, record, primary, config, progress, backup=None):
+    """After a failure, the records, the container and its USB lines are put
+    back as they were before this Modify. Every step is tried, and what was
+    put back and what was not is named."""
+    unrecorded, unread = [], []
+    records = [(vmid, record)]
+    if primary.get('vmid', record.get('vmid')) != vmid:
+        records.append((primary['vmid'], primary))
+    for owner, value in records:
+        path = instances.location(root, owner)
+        if on_disk(path) == value:
+            continue
+        try:
+            instances.write(path, value)
+        except Exception as error:
+            # A write that fails leaves the record as it was, which may be
+            # the one before this Modify.
+            current = on_disk(path)
+            if current == value:
+                continue
+            transaction.log(f'record not put back: {path}: {error}')
+            (unread if current is None else unrecorded).append(f'{path} ({error})')
+    try:
+        failed = undo(vmid, record['installation_id'], config, progress)
+    except Exception as error:
+        transaction.log(f'configuration not put back: CT {vmid}: {error}')
+        failed = sorted(progress['values'] | progress['keys']) or ['pct config']
+    if progress['usb']:
+        try:
+            usb_passthrough.apply(vmid, record['deployment'], record['installation_id'])
+        except Exception:
+            failed.append('lxc.cgroup2.devices.allow')
+    if not failed and not unrecorded and not unread:
+        msg_warn(translate('The change was undone; the container keeps its previous configuration.'))
+        return
+    if failed:
+        text = translate('The change could not be undone completely; check these settings of the container '
+                         'in Proxmox:') + ' ' + ', '.join(failed)
+        if backup:
+            text += f". {translate('Configuration before the change:')} {backup}"
+        msg_error(text)
+    else:
+        msg_ok(translate('The container keeps its previous configuration.'))
+    if unrecorded:
+        msg_error(translate('These records of the application could not be put back and still describe '
+                            'the change:') + ' ' + ', '.join(unrecorded))
+    if unread:
+        msg_error(translate('These records of the application could not be put back or read:')
+                  + ' ' + ', '.join(unread))
+    if not unrecorded and not unread:
+        msg_ok(translate('The records of the application were put back.'))
 
 
 def main():
@@ -461,7 +851,7 @@ def main():
                'resources': {}, **json.loads(args.changes.read_text())}
     changes['environment'] = {'set': {}, 'unset': [], **changes.get('environment', {})}
     try:
-        with instances.locked(args.root):
+        with instances.locked(args.root, timeout=instances.OPERATION_WAIT):
             modify(args.root, args.vmid, changes)
     except BlockingIOError:
         msg_error(translate('Another OCI operation is using the instance registry. Wait for it to finish.'))

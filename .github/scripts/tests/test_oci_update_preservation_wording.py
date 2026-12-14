@@ -138,7 +138,7 @@ class UpdateWording(unittest.TestCase):
                  '_selected_configuration': lambda vmid: instances.command('pct', 'config', str(vmid)),
                  'images': SimpleNamespace(offer_removal=lambda *args: None),
                  'carry_records': lambda project, **options: {},
-                 '_work_backup_ready': lambda project, ui, vmid: True,
+                 '_work_backup_ready': lambda project, ui, vmid, update=False: True,
                  '_apply_recommended': lambda project, ui, vmid, record: True,
                  '_run_lifecycle': lambda command, title: events.append(('run', command, title)) or True}
         row = {'vmid': 101, 'reason': 'matched', 'stack': False, 'pending': False, 'status': 'installed'}
@@ -160,7 +160,7 @@ class UpdateWording(unittest.TestCase):
     def test_noop_image_digest_returns_before_any_backup_or_apply(self):
         events = []
         record = {'status': 'installed', 'observed': {'image': {'manifest_digest': 'sha256:current'}}}
-        instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root: nullcontext(),
+        instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root, timeout=0: nullcontext(), OPERATION_WAIT=0,
                                     read=lambda root, vmid: record, command=lambda *args: b'arch: amd64')
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
                                       external_changes=lambda *args: {}, preflight=lambda *args: None,

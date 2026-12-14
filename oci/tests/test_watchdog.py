@@ -172,6 +172,33 @@ class Registry(unittest.TestCase):
                     self.assertEqual(watchdog.watched(root), {})
 
 
+    def test_the_containers_of_a_stack_take_the_name_of_the_stack(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            primary_id = "11111111-1111-4111-8111-111111111111"
+            member = {"primary_vmid": 200, "stack_id": primary_id}
+            stack_template = {"catalog_ui": {"title": {"en_US": "openGym"}}}
+            records = {
+                200: (primary_id, {"stack": {"template": stack_template}, "stack_member": member,
+                                   "template": {"catalog_ui": {"title": "web"}}}),
+                201: ("22222222-2222-4222-8222-222222222222",
+                      {"stack_member": {**member, "name": "api"}, "template": {"catalog_ui": {"title": "api"}}}),
+                202: ("33333333-3333-4333-8333-333333333333",
+                      {"stack_member": {"primary_vmid": 200, "stack_id": "44444444-4444-4444-8444-444444444444",
+                                        "name": "db"},
+                       "template": {"catalog_ui": {"title": "db"}}}),
+            }
+            for vmid, (identity, extra) in records.items():
+                (root / str(vmid)).mkdir()
+                (root / str(vmid) / "oci-compose.json").write_text(json.dumps({
+                    "schema_version": 1, "vmid": vmid, "installation_id": identity, "status": "installed",
+                    "deployment": {"watchdog": True}, **extra}))
+            found = watchdog.watched(root)
+            self.assertEqual(found[200][0], "openGym")
+            self.assertEqual(found[201][0], "openGym · api")
+            self.assertEqual(found[202][0], "db")
+
+
 class Start(unittest.TestCase):
     def test_the_container_is_started_outside_the_service(self):
         from unittest.mock import patch
@@ -338,8 +365,9 @@ class Switch(unittest.TestCase):
         ids = {101: "11111111-1111-4111-8111-111111111111", 102: "22222222-2222-4222-8222-222222222222",
                103: "33333333-3333-4333-8333-333333333333"}
         stack = {"members": [{"vmid": 101}, {"vmid": 102}]}
-        records = {101: {"stack": stack, "stack_member": {"primary_vmid": 101}},
-                   102: {"stack_member": {"primary_vmid": 101}}, 103: {}}
+        member = {"primary_vmid": 101, "stack_id": ids[101]}
+        records = {101: {"stack": stack, "stack_member": member},
+                   102: {"stack_member": member}, 103: {}}
         for vmid, extra in records.items():
             (root / str(vmid)).mkdir()
             (root / str(vmid) / "oci-compose.json").write_text(json.dumps({
@@ -431,6 +459,25 @@ class DependencyLocks(unittest.TestCase):
         self.assertFalse(watchdog.is_busy(112, 1000))
         (self.root / "lxc" / "112.conf").unlink()
         self.assertTrue(watchdog.is_busy(112, 1000))
+
+    def test_an_operation_waits_only_while_its_process_runs(self):
+        notice = watchdog.oci_operation_notice
+        proc = self.root / "proc"
+        (proc / "4242").mkdir(parents=True)
+        (proc / "4242" / "stat").write_text("4242 (python3) S " + " ".join(["1"] * 18) + " 777 0\n")
+        for name, value in (("PROC", proc), ("INSTANCES", self.root / "instances")):
+            patcher = patch.object(notice, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        (self.root / "markers").mkdir()
+        (self.root / "markers" / "110").write_text(json.dumps(
+            {"started": 900, "ended": None, "process": {"pid": 4242, "start": 777}}))
+        self.assertTrue(watchdog.is_busy(110, 1000))
+        (proc / "4242" / "stat").unlink()
+        self.assertFalse(watchdog.is_busy(110, 1000))
+        (self.root / "markers" / "110").write_text(json.dumps({"started": 950, "ended": 950}))
+        self.assertTrue(watchdog.is_busy(110, 1000))
+        self.assertFalse(watchdog.is_busy(110, 950 + watchdog.OPERATION_GRACE))
 
 
 if __name__ == "__main__":

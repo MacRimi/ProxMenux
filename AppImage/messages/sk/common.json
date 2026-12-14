@@ -2028,6 +2028,7 @@
       "memberNote": "Tento kontajner patrí do aplikácie s viacerými kontajnermi, ktorej hlavný CT je {primary}, a neaktualizuje sa samostatne. Aktualizácia sa vykonáva z hlavného CT, ktorý aktualizuje všetkých {count} kontajnerov naraz.",
       "openPrimary": "Otvoriť hlavný CT",
       "pendingNote": "Operácia na tomto kontajneri zostala nedokončená. Tlačidlo Obnoviť otvorí možnosti obnovenia.",
+      "busyNote": "Na tomto kontajneri prebieha operácia OCI alebo čaká na obnovenie.",
       "update": "Aktualizovať",
       "modify": "Upraviť",
       "recover": "Obnoviť",
@@ -2681,6 +2682,7 @@
       "upstreamErrorNetwork": "Chyba siete: {detail}",
       "upstreamErrorGithubRateLimit": "Bol dosiahnutý limit požiadaviek GitHubu. V časti Nastavenia → GitHub API nakonfigurujte voliteľný token alebo to skúste znova neskôr.",
       "upstreamErrorRegistry": "Register obrazu sa nepodarilo kontaktovať. O niekoľko minút sa skontroluje znova.",
+      "upstreamErrorPostgresMajor": "Nový obraz prechádza na inú hlavnú verziu PostgreSQL. Pred aktualizáciou je potrebné dáta migrovať.",
       "upstreamErrorGeneric": "Kontrola zdroja dostupnej verzie zlyhala: {detail}",
       "notificationsEnabled": "Upozornenia na nové verzie sú zapnuté — kliknutím ich stlmíte",
       "notificationsMuted": "Upozornenia na nové verzie sú stlmené — kliknutím ich zapnete",
@@ -4259,7 +4261,19 @@
         "updateAuthKeyFailed": "Overovací kľúč Tailscale sa nepodarilo aktualizovať.",
         "couldNotLoadSetupData": "Nepodarilo sa načítať údaje nastavenia.",
         "packageInstallFailed": "Tailscale sa nepodarilo nainštalovať do kontajnera brány ({detail}). Kontajner sa odstránil. Pred ďalším pokusom skontrolujte, či kontajner na vybranom sieťovom moste môže získať IP adresu a prístup na internet.",
-        "packageInstallFailedKept": "Tailscale sa nepodarilo nainštalovať do kontajnera brány ({detail}). Skontrolujte, či má kontajner na vybranom sieťovom moste IP adresu a prístup na internet. Pred ďalším pokusom odstráňte kontajner {vmid}."
+        "packageInstallFailedKept": "Tailscale sa nepodarilo nainštalovať do kontajnera brány ({detail}). Skontrolujte, či má kontajner na vybranom sieťovom moste IP adresu a prístup na internet. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "tailscaleLoginFailed": "Tailscale sa nepodarilo prihlásiť: {detail}. Kontajner bol odstránený; skontrolujte overovací kľúč a nasaďte bránu znova.",
+        "tailscaleLoginFailedKept": "Tailscale sa nepodarilo prihlásiť: {detail}. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "tailscaleNotConnected": "Overovací kľúč bol prijatý a zariadenie bolo zaregistrované v tailnete, ale brána sa nepripojila k riadiacemu serveru Tailscale. Kontajner bol odstránený. Ak je kľúč jednorazový, je už spotrebovaný. Pred opätovným nasadením odstráňte offline zariadenie zo zoznamu Machines v administrátorskej konzole Tailscale.",
+        "tailscaleNotConnectedKept": "Overovací kľúč bol prijatý a zariadenie bolo zaregistrované v tailnete, ale brána sa nepripojila k riadiacemu serveru Tailscale. Pred ďalším pokusom odstráňte kontajner {vmid}. Ak je kľúč jednorazový, je už spotrebovaný. Pred opätovným nasadením odstráňte offline zariadenie zo zoznamu Machines v administrátorskej konzole Tailscale.",
+        "startFailed": "Kontajner brány sa nepodarilo spustiť: {detail}. Kontajner bol odstránený.",
+        "startFailedKept": "Kontajner brány sa nepodarilo spustiť: {detail}. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "lxcConfigFailed": "Nastavenia kontajnera brány sa nepodarilo zapísať: {detail}. Kontajner bol odstránený.",
+        "lxcConfigFailedKept": "Nastavenia kontajnera brány sa nepodarilo zapísať: {detail}. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "identityGone": "Kontajner {vmid} služby Secure Gateway už neexistuje. Odstráňte Secure Gateway, aby sa jeho záznam vymazal.",
+        "identityOther": "Kontajner {vmid} je teraz iný hosť; nič sa s ním neurobilo. Odstráňte Secure Gateway, aby sa jeho záznam vymazal; kontajner zostane nedotknutý.",
+        "identityUnverified": "Kontajner {vmid} sa nepodarilo overiť ako kontajner služby Secure Gateway; nič sa s ním neurobilo. Potvrďte, že ide o bránu, aby ste ho mohli znova spravovať.",
+        "actionFailed": "Akciu sa nepodarilo dokončiť."
       },
       "messages": {
         "updateApplied": "Aktualizácia bola použitá.",
@@ -4342,7 +4356,8 @@
       },
       "installed": {
         "description": "Brána je nasadená a spravuje ju Monitor.",
-        "uptime": "Doba behu"
+        "uptime": "Doba behu",
+        "unverifiedNotice": "Kontajner {vmid} ({hostname}) sa len čiastočne zhoduje s kontajnerom, ktorý nasadila služba Secure Gateway: zmenil sa jeho názov hostiteľa alebo nastavenia. Nič sa s ním nerobí, kým nepotvrdíte, že ide o bránu."
       },
       "actions": {
         "start": "Spustiť",
@@ -4353,7 +4368,8 @@
         "back": "Späť",
         "continue": "Pokračovať",
         "deploying": "Nasadzujem...",
-        "deployGateway": "Nasadiť bránu"
+        "deployGateway": "Nasadiť bránu",
+        "adopt": "Potvrdiť, že ide o bránu"
       },
       "updates": {
         "lastChecked": "Naposledy kontrolované",
@@ -4369,14 +4385,17 @@
         "newKey": "Nový overovací kľúč",
         "generateAt": "Vygenerujte ho na",
         "adminKeys": "Tailscale Admin → Keys",
-        "updateKey": "Aktualizovať kľúč"
+        "updateKey": "Aktualizovať kľúč",
+        "needsApproval": "Overovací kľúč bol aktualizovaný. Schváľte zariadenie v zozname Machines v administrátorskej konzole Tailscale, aby sa mohlo pripojiť."
       },
       "tailscale": {
         "openAdmin": "Otvoriť Tailscale Admin"
       },
       "remove": {
         "title": "Odstrániť Secure Gateway?",
-        "description": "Kontajner brány sa zastaví a odstráni. Stav služby Tailscale môže zostať v uložených dátach, ak ho serverová časť zachováva."
+        "description": "Kontajner brány sa zastaví a odstráni. Stav služby Tailscale môže zostať v uložených dátach, ak ho serverová časť zachováva.",
+        "staleDescription": "Kontajner {vmid} už nie je kontajnerom brány. Odstráni sa iba záznam Secure Gateway; žiadny kontajner sa nezmení.",
+        "unverifiedDescription": "Kontajner {vmid} sa nepodarilo overiť ako bránu, preto zostane nedotknutý a odstráni sa iba záznam Secure Gateway. Ak chcete odstrániť aj kontajner, najprv potvrďte, že ide o bránu."
       },
       "postDeploy": {
         "title": "Dokončite nastavenie v Tailscale Admin",
@@ -4399,7 +4418,8 @@
         "accessAfterApproval": "Po schválení môžete otvoriť",
         "or": "alebo",
         "fromAnyDevice": "z ľubovoľného zariadenia vo vašom tailnete.",
-        "doLater": "Spravím to neskôr"
+        "doLater": "Spravím to neskôr",
+        "deviceApproval": "V tomto tailnete schvaľuje nové zariadenia administrátor. Schváľte zariadenie v zozname Machines v administrátorskej konzole Tailscale, aby sa mohlo pripojiť."
       },
       "notInstalled": {
         "subtitle": "Brána Tailscale ešte nie je nasadená.",

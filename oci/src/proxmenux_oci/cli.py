@@ -675,7 +675,7 @@ def _installed_count() -> int | None:
     records. None while another operation holds the registry."""
     from .management import saved_inventory
     try:
-        return len(saved_inventory(PROJECT_ROOT))
+        return len(saved_inventory(PROJECT_ROOT, wait=False))
     except (BlockingIOError, OSError, ValueError):
         return None
 

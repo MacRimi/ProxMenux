@@ -8,10 +8,12 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from proxmenux_oci import management  # noqa: E402
 
-PRIMARY = {"vmid": 5053, "status": "installed", "template": {"catalog_ui": {"title": {"en_US": "app"}}},
+STACK_ID = "11111111-1111-4111-8111-111111111111"
+PRIMARY = {"vmid": 5053, "installation_id": STACK_ID, "status": "installed",
+           "template": {"catalog_ui": {"title": {"en_US": "app"}}},
            "stack": {"template": {"catalog_ui": {"title": {"en_US": "BookOrbit"}}}}}
 MEMBER = {"vmid": 5054, "status": "installed", "template": {"catalog_ui": {"title": {"en_US": "postgres"}}},
-          "stack_member": {"primary_vmid": 5053, "name": "postgres"}}
+          "stack_member": {"primary_vmid": 5053, "stack_id": STACK_ID, "name": "postgres"}}
 SINGLE = {"vmid": 4021, "status": "installed", "template": {"catalog_ui": {"title": {"en_US": "Open WebUI"}}}}
 records = {5053: PRIMARY, 5054: MEMBER, 4021: SINGLE}
 instances = SimpleNamespace(ROOT=Path("/nonexistent"), read=lambda root, vmid: records[vmid])
@@ -36,6 +38,12 @@ class StackTitles(unittest.TestCase):
         broken = SimpleNamespace(ROOT=Path("/nonexistent"),
                                  read=lambda root, vmid: (_ for _ in ()).throw(OSError("gone")))
         self.assertEqual(management._row_title(broken, lost, management.public_row(lost, {})), "postgres")
+
+    def test_a_member_whose_main_vmid_holds_another_installation_keeps_its_service_name(self):
+        other = dict(PRIMARY, installation_id="99999999-9999-4999-8999-999999999999",
+                     stack={"template": {"catalog_ui": {"title": {"en_US": "Another"}}}})
+        replaced = SimpleNamespace(ROOT=Path("/nonexistent"), read=lambda root, vmid: {5053: other}[vmid])
+        self.assertEqual(management._row_title(replaced, MEMBER, management.public_row(MEMBER, {})), "postgres")
 
 
 if __name__ == "__main__":

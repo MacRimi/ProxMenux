@@ -244,6 +244,8 @@ def apply_path_changes(deployment, changes):
         if 'source' in change:
             mount['source'] = change['source']
             mount['create_if_missing'] = True
+            # An access rule belongs to the directory it was added to.
+            mount.pop('grant_access', None)
         if 'read_only' in change:
             mount['read_only'] = change['read_only']
     deployment['mounts'] = mounts + changes['add']
@@ -291,6 +293,18 @@ def modification_options(candidate):
     return options
 
 
+def offer_new_host_access(candidate, ui, mounts):
+    """The write check and ACL offer for host directories a Modify adds or
+    points elsewhere. Only the installer of a standalone container grants it."""
+    deployment = candidate['deployment']
+    if candidate.get('stack') or candidate.get('stack_member') or deployment.get('stack_managed') or not mounts:
+        return
+    from .host_paths import offer_host_access
+    template = candidate.get('template', {})
+    offer_host_access(ui, template, deployment, template.get('proxmox', {}).get('installer_profile', {}), mounts,
+                      config=candidate.get('observed', {}).get('config') or None)
+
+
 def edit_setting(candidate, ui, setting):
     deployment = candidate['deployment']
     template = candidate.get('template', {})
@@ -312,9 +326,11 @@ def edit_setting(candidate, ui, setting):
                               config=candidate.get('observed', {}).get('config', '').encode())
     elif setting == 'shares':
         from .installer import ask_shared_directories
-        deployment['mounts'] += ask_shared_directories(
+        added = ask_shared_directories(
             ui, template, deployment['mounts'], deployment['rootfs']['storage'], True, optional=True,
             unprivileged=deployment.get('security', {}).get('unprivileged', True))
+        deployment['mounts'] += added
+        offer_new_host_access(candidate, ui, added)
     elif setting == 'paths':
         from .custom_mounts import edit_paths
         shown = editable_paths(deployment)
@@ -323,6 +339,9 @@ def edit_setting(candidate, ui, setting):
                                    'read_only': bool(m.get('read_only')), 'extra': bool(m.get('custom'))}
                                   for m in shown], deployment['rootfs']['storage'])
         apply_path_changes(deployment, changes)
+        touched = {path for path, change in changes['change'].items() if 'source' in change or
+                   change.get('read_only') is False} | {mount['container_path'] for mount in changes['add']}
+        offer_new_host_access(candidate, ui, [m for m in deployment['mounts'] if m['container_path'] in touched])
     elif setting == 'acceleration':
         edit_acceleration(candidate, ui, confirm=False)
     elif setting == 'detector':
@@ -356,12 +375,14 @@ def edit_setting(candidate, ui, setting):
 
 def edit_section(candidate, ui, setting):
     """A cancelled or invalid section cannot leave a half-edited draft."""
+    from .host_paths import editing
     wizard = BacktrackUI(ui)
     try:
         while True:
             edited = copy.deepcopy(candidate)
             try:
-                edit_setting(edited, wizard, setting)
+                with editing(candidate.get('vmid')):
+                    edit_setting(edited, wizard, setting)
                 return edited
             except RestartWizard:
                 wizard.restart()
@@ -462,6 +483,7 @@ def refresh_template(candidate, ui):
         raise ValueError(translate('The current template changes the template identity or image repository; an explicit migration is required'))
     deployment = candidate['deployment']
     mounted = {m['container_path'] for m in deployment.get('mounts', [])}
+    added = []
     for volume in latest['container_contract'].get('volumes', []):
         if not volume.get('required', True) or volume['container_path'] in mounted:
             continue
@@ -479,8 +501,11 @@ def refresh_template(candidate, ui):
             mount.update(source=ui.ask(translate('Proxmox storage for the volume'), deployment['rootfs']['storage']),
                          size_gb=positive_integer(ui, translate('Volume size in GB'), volume.get('managed_volume', {}).get('default_size_gb', 4)), backup=True)
         else:
-            mount.update(source=absolute_path(ui.ask(translate('Host directory'), '/mnt/oci-shared/' + name + '/' + volume.get('id', 'data'))),
-                         backup=False, size_gb=None, create_if_missing=True)
+            from .host_paths import ask_host_path
+            source = ask_host_path(ui, translate('Host directory'), '/mnt/oci-shared/' + name + '/' + volume.get('id', 'data'),
+                                   writable=not mount['read_only'])
+            mount.update(source=absolute_path(source), backup=False, size_gb=None, create_if_missing=True)
+            added.append(mount)
         deployment.setdefault('mounts', []).append(mount)
         mounted.add(target)
     for item in latest['container_contract'].get('environment', []):
@@ -516,3 +541,5 @@ def refresh_template(candidate, ui):
             sysctls.append(copy.deepcopy(item))
             deployment.setdefault('security', {})['sysctls'] = sysctls
     candidate['template'] = latest
+    if added:
+        offer_new_host_access(candidate, ui, added)

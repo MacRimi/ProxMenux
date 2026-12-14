@@ -64,6 +64,13 @@ mount_ct_rootfs() {
   oci_quiet pct mount "$VMID" || die "$(translate "Could not mount the container filesystem:") CT $VMID"
 }
 
+# $1: the mounted rootfs, $2: a path inside the container, [$3: --no-follow-last].
+# The host path it names, with any link of the image followed inside the
+# rootfs, never out of it.
+rootfs_path() {
+  python3 "${SCRIPT_DIR}/oci_rootfs_paths.py" resolve "$@" 2>>"${OCI_LOG:-/dev/stderr}"
+}
+
 merge_json_defaults() {
   jq -n --slurpfile existing "$1" --slurpfile defaults "$2" '
     def fill($d):
@@ -492,6 +499,10 @@ cleanup_failed_install() {
   if (( status != 0 )) && ! { [[ -n ${VMID:-} ]] && pct config "$VMID" >/dev/null 2>&1; }; then
     [[ -z $SYSCTL_INCLUDE ]] || rm -f "$SYSCTL_INCLUDE"
     [[ -z $SECCOMP_PROFILE_FILE ]] || rm -f "$SECCOMP_PROFILE_FILE"
+    # The udev rule of its USB devices would act on the next container given this VMID.
+    if (( CT_CREATED == 1 )); then
+      oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" remove "$VMID" || true
+    fi
   fi
   return "$status"
 }
@@ -1201,14 +1212,14 @@ apply_extra_hosts() {
   count=$(jq '.extra_hosts? // [] | length' "$DEPLOYMENT_FILE")
   (( count > 0 )) || return 0
   rootfs="/var/lib/lxc/${VMID}/rootfs"
-  hosts_file="${rootfs}/etc/hosts"
   bridge_address=$(host_gateway_address)
   mount_ct_rootfs
-  if [[ ! -e $hosts_file ]]; then
+  hosts_file=$(rootfs_path "$rootfs" /etc/hosts) || failed=1
+  if (( failed == 0 )) && [[ ! -e $hosts_file ]]; then
     install -D -m 0644 /dev/null "$hosts_file" || failed=1
   fi
   temporary=$(mktemp)
-  awk '
+  (( failed == 0 )) && awk '
     $0 == "# BEGIN PROXMENUX EXTRA HOSTS" {skip=1; next}
     $0 == "# END PROXMENUX EXTRA HOSTS" {skip=0; next}
     !skip {print}
@@ -1254,6 +1265,10 @@ apply_kept_settings() {
       oci_quiet pct set "$VMID" "--$key" "$value"
     fi || die "$(translate "Could not restore the container setting:") $key"
   done < <(jq -r '.kept_proxmox_settings // {} | to_entries[] | [.key, .value] | @tsv' "$DEPLOYMENT_FILE")
+  # Raw lines the user added in Proxmox, hooks and includes among them, taken
+  # from the live configuration (a recovered copy keeps only those Proxmox
+  # restored), so any kind is written back: refusing one would undo a change
+  # the user made.
   while IFS= read -r value; do
     [[ -n $value ]] || continue
     [[ $value =~ ^lxc\.[A-Za-z0-9._-]+:\  ]] \
@@ -1374,7 +1389,8 @@ apply_installer_profile() {
   local generated_count preparation_count tls_count seeded_volumes mounted=0 failed=0
   local rootfs="/var/lib/lxc/${VMID}/rootfs"
   local encoded item path mode owner destination target remove_lost_found owner_strategy
-  local only_when_mount_type selected_mount_type preparation_mode
+  local only_when_mount_type selected_mount_type preparation_mode target_path
+  local preparation_mount_type preparation_mount_source preparation_created created_source
   local entrypoint working_directory halt_signal command_json compose_entrypoint_json user_spec
   local supplemental_groups tls_config cert_path key_path cert_destination key_destination
   local tls_directory valid_days common_name san
@@ -1405,7 +1421,8 @@ apply_installer_profile() {
       || { oci_log "Invalid generated file path: $path"; failed=1; break; }
     [[ $mode =~ ^0?[0-7]{3}$ ]] \
       || { oci_log "Invalid generated file mode: $mode"; failed=1; break; }
-    destination="${rootfs}${path}"
+    destination=$(rootfs_path "$rootfs" "$path" --no-follow-last) \
+      || { oci_log "Invalid generated file path: $path"; failed=1; break; }
     [[ ! -L $destination ]] \
       || { oci_log "A generated file is not written over a link: $path"; failed=1; break; }
     [[ ! -e $destination || -f $destination ]] \
@@ -1485,7 +1502,9 @@ apply_installer_profile() {
           continue
         fi
       fi
-      [[ -d ${rootfs}${target} ]] \
+      target_path=$(rootfs_path "$rootfs" "$target") \
+        || { oci_log "Invalid volume preparation path: $target"; failed=1; break; }
+      [[ -d $target_path ]] \
         || { oci_log "The volume to prepare does not exist: $target"; failed=1; break; }
       # A reused volume may intentionally be mounted read-only (for example,
       # /run/secrets). Do not remove files or change ownership/mode on it.
@@ -1497,6 +1516,29 @@ apply_installer_profile() {
         "$DEPLOYMENT_FILE") == true ]]; then
         oci_log "Skipping preparation of read-only volume: $target"
         continue
+      fi
+      # A host directory that was there before this installation belongs to
+      # the user: its owner, its mode and what is in it stay. Only an owner
+      # still the one of the previous application user follows a new one.
+      read -r preparation_mount_type preparation_mount_source < <(jq -r --arg target "$target" '
+        [.mounts[]? | select(.container_path as $path |
+          $target == $path or ($target | startswith($path + "/")))]
+        | sort_by(.container_path | length) | last
+        | [(.type // "none"), (.source // "")] | @tsv' "$DEPLOYMENT_FILE")
+      if [[ $preparation_mount_type == host-bind ]]; then
+        preparation_created=0
+        for created_source in ${CREATED_HOST_SOURCES[@]+"${CREATED_HOST_SOURCES[@]}"}; do
+          [[ $created_source == "$preparation_mount_source" ]] && preparation_created=1
+        done
+        if (( preparation_created == 0 )); then
+          if [[ $owner_strategy == mapped-application-user ]] && owned_by_previous_application_user "$target_path"; then
+            chown "$HOST_BIND_UID:$HOST_BIND_GID" "$target_path" || { failed=1; break; }
+            oci_log "The host directory follows the new application user: $target"
+          else
+            oci_log "Keeping the owner of the existing host directory: $target"
+          fi
+          continue
+        fi
       fi
       if [[ $remove_lost_found == true ]]; then
         oci_quiet python3 "${SCRIPT_DIR}/oci_managed_volumes.py" prepare \
@@ -1519,9 +1561,9 @@ apply_installer_profile() {
         continue
       fi
       case "$owner_strategy" in
-        mapped-root) chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "${rootfs}${target}" || failed=1 ;;
+        mapped-root) chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "$target_path" || failed=1 ;;
         mapped-application-user)
-          chown "$HOST_BIND_UID:$HOST_BIND_GID" "${rootfs}${target}" || failed=1
+          chown "$HOST_BIND_UID:$HOST_BIND_GID" "$target_path" || failed=1
           ;;
         *) oci_log "Unsupported owner strategy: $owner_strategy"; failed=1 ;;
       esac
@@ -1531,7 +1573,7 @@ apply_installer_profile() {
       if [[ -n $preparation_mode ]]; then
         [[ $preparation_mode =~ ^[0-7]{3,4}$ ]] \
           || { oci_log "Invalid volume preparation mode: $preparation_mode"; failed=1; break; }
-        chmod "$preparation_mode" "${rootfs}${target}" || { failed=1; break; }
+        chmod "$preparation_mode" "$target_path" || { failed=1; break; }
       fi
       oci_log "Volume prepared before the first start: $target"
       volumes_prepared=$((volumes_prepared + 1))
@@ -1548,10 +1590,12 @@ apply_installer_profile() {
       || { oci_log "The TLS paths must be absolute"; failed=1; }
     [[ $valid_days =~ ^[0-9]+$ && $valid_days -ge 1 ]] \
       || { oci_log "Invalid TLS validity"; failed=1; }
-    cert_destination="${rootfs}${cert_path}"
-    key_destination="${rootfs}${key_path}"
+    if (( failed == 0 )); then
+      cert_destination=$(rootfs_path "$rootfs" "$cert_path") || failed=1
+      key_destination=$(rootfs_path "$rootfs" "$key_path") || failed=1
+    fi
     tls_directory=$(dirname "$cert_destination")
-    install -d -m 0700 "$tls_directory" || failed=1
+    (( failed == 0 )) && install -d -m 0700 "$tls_directory" || failed=1
     if (( failed == 0 )); then
       chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "$tls_directory" || failed=1
     fi
@@ -1791,7 +1835,7 @@ skopeo_transport_reference() {
 }
 
 resolve_image_manifest() {
-  local image=$1 manifest_file error_file pid elapsed=0 status=0
+  local image=$1 errors_copy=${2:-} manifest_file error_file pid elapsed=0 status=0
   manifest_file=$(mktemp /tmp/proxmenux-oci-inspect.XXXXXX)
   error_file="${manifest_file}.err"
   oci_log "Querying the registry for ${image} (${ARCH})"
@@ -1805,6 +1849,7 @@ resolve_image_manifest() {
   wait "$pid" || status=$?
   if (( status != 0 )); then
     [[ -z ${OCI_LOG:-} ]] || cat "$error_file" >>"$OCI_LOG"
+    [[ -z $errors_copy ]] || cat "$error_file" >"$errors_copy"
     rm -f "$manifest_file" "$error_file"
     return "$status"
   fi
@@ -1828,19 +1873,29 @@ fi
 msg_info "$(translate "Checking the image in the registry...")"
 SAFE_APP=$(tr -cs 'a-zA-Z0-9._-' '_' <<<"$APP_ID" | sed 's/_$//')
 SAVED_IMAGE=0
-if INSPECT=$(resolve_image_manifest "$SKOPEO_IMAGE_REF"); then
+INSPECT_ERRORS=$(mktemp /tmp/proxmenux-oci-inspect-errors.XXXXXX)
+if INSPECT=$(resolve_image_manifest "$SKOPEO_IMAGE_REF" "$INSPECT_ERRORS"); then
+  rm -f "$INSPECT_ERRORS"
   DIGEST=$(jq -er '.Digest' <<<"$INSPECT")
   CREATED=$(jq -r '.Created // empty' <<<"$INSPECT")
   IMAGE_VERSION=$(jq -r '.Labels["org.opencontainers.image.version"] // .Labels.build_version // empty' <<<"$INSPECT")
   TOTAL_LAYER_BYTES=$(jq -r '[.LayersData[]?.Size] | add // 0' <<<"$INSPECT")
   TOTAL_LAYER_COUNT=$(jq -r '[.LayersData[]?] | length' <<<"$INSPECT")
 else
+  # A registry that answered and refused the image is reported as it is; only
+  # one that cannot be reached lets a kept image stand in for it.
+  REGISTRY_REFUSAL=""
+  REGISTRY_REFUSAL=$(python3 "${SCRIPT_DIR}/oci_image_cache.py" registry-refusal "$INSPECT_ERRORS" \
+    2>>"${OCI_LOG:-/dev/null}") || REGISTRY_REFUSAL=""
+  rm -f "$INSPECT_ERRORS"
+  [[ -z $REGISTRY_REFUSAL ]] \
+    || die "$(translate "Could not resolve the OCI manifest of the image:") $IMAGE_REF. $REGISTRY_REFUSAL"
   # Without the registry, the image kept from an earlier installation of this
-  # application is installed, if there is one.
+  # application and reference is installed, if there is one.
   PINNED_DIGEST=""
   [[ $SKOPEO_IMAGE_REF != *@sha256:* ]] || PINNED_DIGEST="sha256:${SKOPEO_IMAGE_REF##*@sha256:}"
   ARCHIVE_DIR=$(dirname "$(pvesm path "${TEMPLATE_STORAGE}:vztmpl/${SAFE_APP}_${ARCH}_0000000000000000.tar")")
-  SAVED=$(python3 "${SCRIPT_DIR}/oci_image_cache.py" saved "$ARCHIVE_DIR" "$APP_ID" "$ARCH" \
+  SAVED=$(python3 "${SCRIPT_DIR}/oci_image_cache.py" saved "$ARCHIVE_DIR" "$APP_ID" "$ARCH" "$IMAGE_REF" \
     ${PINNED_DIGEST:+"$PINNED_DIGEST"} 2>>"${OCI_LOG:-/dev/null}") \
     || die "$(translate "Could not resolve the OCI manifest of the image:") $IMAGE_REF"
   SAVED_IMAGE=1
@@ -1863,6 +1918,14 @@ fi
 ARCHIVE_VOLUME="${TEMPLATE_STORAGE}:vztmpl/${ARCHIVE_NAME}"
 ARCHIVE_PATH=$(pvesm path "$ARCHIVE_VOLUME")
 mkdir -p "$(dirname "$ARCHIVE_PATH")"
+# The image is copied by the digest that was inspected, never by a tag that
+# may have moved since.
+PULL_NAME=${SKOPEO_IMAGE_REF%@sha256:*}
+[[ ${PULL_NAME##*/} != *:* ]] || PULL_NAME=${PULL_NAME%:*}
+
+archive_is_inspected_image() {
+  python3 "${SCRIPT_DIR}/oci_image_cache.py" matches "$1" "$ARCH" <<<"$INSPECT" 2>>"${OCI_LOG:-/dev/null}"
+}
 
 download_and_verify_archive() {
   local attempt=$1
@@ -1876,7 +1939,7 @@ download_and_verify_archive() {
   oci_log "Downloading $IMAGE_REF by digest $DIGEST (attempt $attempt/2)"
   skopeo copy --override-os linux --override-arch "$ARCH" \
     --retry-times 3 --retry-delay 5s --image-parallel-copies 1 \
-    "docker://$SKOPEO_IMAGE_REF" "oci-archive:${partial_path}:${APP_ID}" \
+    "docker://${PULL_NAME}@${DIGEST}" "oci-archive:${partial_path}:${APP_ID}" \
     >"$download_log" 2>&1 &
   copy_pid=$!
   elapsed=0
@@ -1935,6 +1998,11 @@ download_and_verify_archive() {
   [[ -z ${OCI_LOG:-} ]] || cat "$download_log" >>"$OCI_LOG"
   rm -f "$download_log"
   msg_ok "$(translate "Image downloaded") ($(( ($(stat -c %s "$partial_path") + 1048575) / 1048576 )) MiB)"
+  if ! archive_is_inspected_image "$partial_path"; then
+    oci_log "The downloaded archive is not the inspected image $DIGEST"
+    rm -f "$partial_path"
+    return 1
+  fi
   if ! oci_verify_archive "$partial_path"; then
     rm -f "$partial_path"
     return 1
@@ -1946,7 +2014,11 @@ download_and_verify_archive() {
 
 if [[ -s $ARCHIVE_PATH ]]; then
   oci_log "Verifying the cached image: $ARCHIVE_VOLUME"
-  if oci_verify_archive "$ARCHIVE_PATH"; then
+  if [[ $SAVED_IMAGE == 0 ]] && ! archive_is_inspected_image "$ARCHIVE_PATH"; then
+    oci_log "The cached archive is not the inspected image $DIGEST"
+    msg_warn "$(translate "The cached image is damaged; it will be downloaded again.")"
+    rm -f "$ARCHIVE_PATH"
+  elif oci_verify_archive "$ARCHIVE_PATH"; then
     msg_ok "$(translate "Using the verified image from the cache")"
   else
     msg_warn "$(translate "The cached image is damaged; it will be downloaded again.")"
@@ -1965,6 +2037,8 @@ if [[ ! -s $ARCHIVE_PATH ]]; then
     msg_warn "$(translate "The image download did not complete correctly; downloading it again...")"
   done
 fi
+python3 "${SCRIPT_DIR}/oci_image_cache.py" note "$ARCHIVE_PATH" "$IMAGE_REF" 2>>"${OCI_LOG:-/dev/null}" \
+  || oci_log "The image reference of the archive could not be noted"
 fi
 
 DESCRIPTION="proxmenux-instance=${INSTANCE_ID}"
@@ -2278,6 +2352,9 @@ grant_shared_access() {
 MOUNT_ENTRIES=$(jq '.mounts | if type == "array" then length else 0 end' "$DEPLOYMENT_FILE")
 MOUNT_NOTES=()
 MOUNT_WARNINGS=()
+# Host directories this run creates: only these take the owner and mode of a
+# volume preparation. One that was there keeps its own.
+CREATED_HOST_SOURCES=()
 if (( MOUNT_ENTRIES > 0 )); then
   msg_info "$(translate "Adding the mount points...")"
 fi
@@ -2327,8 +2404,13 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
     MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}"
   elif [[ $TYPE == host-bind ]]; then
     [[ $SOURCE == /* && $SOURCE != *","* ]] || die "$(translate "Invalid host path:") $SOURCE"
+    SOURCE_CREATED=0
     if [[ ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
+      REFUSAL=$(python3 "${SCRIPT_DIR}/oci_host_mounts.py" refuse-unmounted "$SOURCE" 2>&1) \
+        || die "${REFUSAL:-$(translate "Could not check the host directory:") $SOURCE}"
       install -d -m 0775 -o "$MOUNT_BIND_UID" -g "$MOUNT_BIND_GID" "$SOURCE"
+      CREATED_HOST_SOURCES+=("$SOURCE")
+      SOURCE_CREATED=1
       oci_log "Shared directory created: $SOURCE (uid=$MOUNT_BIND_UID gid=$MOUNT_BIND_GID)"
       MOUNT_NOTES+=("$(translate "Shared directory created:") $SOURCE")
     fi
@@ -2344,6 +2426,26 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
       if (( ${#ACL_DATASETS[@]} )); then
         MOUNT_NOTES+=("$(translate "ACL support turned on for the ZFS dataset:") ${ACL_DATASETS[*]}")
         ACL_DATASETS=()
+      fi
+    elif [[ -d $SOURCE && $SOURCE_CREATED == 0 && $READ_ONLY != true && -z $IDMAP ]]; then
+      # An existing directory keeps its owner: tell when the application
+      # cannot write to it as the user it runs as, known only here.
+      WRITE_UID=$HOST_BIND_UID
+      WRITE_GID=$HOST_BIND_GID
+      WRITE_STRATEGY=$(jq -r --arg target "$TARGET" '[.proxmox.installer_profile.volume_preparations[]?
+          | select(.container_path == $target and ((.only_when_mount_type // "host-bind") == "host-bind"))
+          | .owner_strategy] | first // empty' "$TEMPLATE_FILE")
+      if [[ $WRITE_STRATEGY == mapped-root ]]; then
+        WRITE_UID=$HOST_ROOT_UID
+        WRITE_GID=$HOST_ROOT_GID
+      fi
+      # One the previous application user owns follows the new one with its
+      # volume preparation.
+      if ! { [[ $WRITE_STRATEGY == mapped-application-user ]] && owned_by_previous_application_user "$SOURCE"; } \
+          && WRITE_WARNING=$(python3 "${SCRIPT_DIR}/oci_host_mounts.py" unwritable "$SOURCE" "$TARGET" \
+          "$WRITE_UID" "$WRITE_GID" 2>>"${OCI_LOG:-/dev/null}"); then
+        oci_log "The application cannot write to the existing host directory: $SOURCE (uid=$WRITE_UID gid=$WRITE_GID)"
+        MOUNT_WARNINGS+=("$WRITE_WARNING")
       fi
     fi
     if [[ -d $SOURCE ]]; then
@@ -2448,7 +2550,7 @@ while IFS= read -r DEVICE_ENCODED; do
   esac
 done < <(jq -r '.devices[]? | @base64' "$DEPLOYMENT_FILE")
 if (( USB_DEVICE_COUNT > 0 )); then
-  oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" apply "$VMID" "$DEPLOYMENT_FILE" \
+  oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" apply "$VMID" "$DEPLOYMENT_FILE" --instance "$INSTANCE_ID" \
     || die "$(translate "Could not add the USB devices to the container")"
 fi
 if (( DEVICE_INDEX - NVIDIA_DEVICE_COUNT + USB_DEVICE_COUNT > 0 )); then

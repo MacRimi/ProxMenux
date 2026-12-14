@@ -13,10 +13,12 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import unquote
 import uuid
 
 from oci_installation_state import command, image_from_archive, private_directory, sha, without_guest_identity
@@ -25,11 +27,15 @@ from oci_accelerators import capture as capture_gpu_devices
 from oci_ui import translate, msg_error, msg_ok
 
 ROOT = Path('/usr/local/share/proxmenux/oci/instances')
+PVE = Path('/etc/pve')
 MARKER = 'proxmenux-instance='
 # Stands for the address of the container until the installation knows it.
 ADDRESS_MARK = '@CONTAINER_ADDRESS@'
 STACK_ADDRESS_MARK = '@STACK_LAN_IP@'
 ACTIVE = {'installing', 'assembling', 'updating', 'recovering'}
+# Background checks, such as the watchdog's look at a container that just
+# stopped, hold the registry for moments; an operation waits this long for them.
+OPERATION_WAIT = 30
 _registry_lock = ContextVar('oci_registry_lock', default=None)
 # The user the installer last gave the application, kept when a change made
 # in Proxmox that gives it another one is saved before the next operation.
@@ -147,26 +153,68 @@ def guest_exists(vmid):
     return any(nodes.glob(f'*/lxc/{vmid}.conf')) or any(nodes.glob(f'*/qemu-server/{vmid}.conf'))
 
 
-def release_orphan(root, vmid):
+def cluster_guests():
+    """Every guest of the cluster as {vmid: 'lxc' or 'qemu'}, or None when the
+    list cannot be trusted: the cluster filesystem is not mounted, this node
+    has no folder in it, or Proxmox does not answer. Every guest would look
+    deleted then."""
+    node = socket.gethostname().split('.', 1)[0]
+    if not os.path.ismount(PVE) or not (PVE / 'nodes' / node).is_dir():
+        return None
+    try:
+        rows = json.loads(command('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
+        if not isinstance(rows, list):
+            return None
+        return {int(row['vmid']): row['type'] for row in rows
+                if isinstance(row, dict) and row.get('type') in ('lxc', 'qemu')}
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return None
+
+
+def operation_pending(record):
+    """Whether an update or recovery of the installation was left halfway: its
+    record and backup may still be needed."""
+    return bool(record.get('status') in ('updating', 'recovering')
+                or record.get('pending_transaction') or record.get('pending_stack_transaction'))
+
+
+def retire(root, vmid, record):
+    """Keep the record in the same directory as history; it no longer owns the VMID."""
+    path = location(root, vmid)
+    path.replace(path.with_name(f"retired-{record['installation_id']}.json"))
+
+
+def release_orphan(root, vmid, replaced=False):
     """A record whose guest no longer exists on any node does not own the VMID:
-    a failed install, or a container deleted from the Proxmox UI. An update or
-    recovery left halfway keeps it, because its backup may still be needed.
-    The record stays in the same directory as history."""
+    a failed install, or a container deleted from the Proxmox UI. With
+    `replaced`, the caller proved that the guest now at the VMID is another
+    one. An update or recovery left halfway keeps it, because its backup may
+    still be needed. The record stays in the same directory as history."""
     path = location(root, vmid)
     if not path.exists():
         return True
     previous = read(root, vmid)
-    if (previous.get('status') in ('updating', 'recovering')
-            or previous.get('pending_transaction') or previous.get('pending_stack_transaction')
-            or guest_exists(vmid)):
+    if operation_pending(previous) or (not replaced and guest_exists(vmid)):
         return False
-    path.replace(path.with_name(f"retired-{previous['installation_id']}.json"))
+    retire(root, vmid, previous)
     return True
+
+
+def retire_absent(root, vmid):
+    """The record left at a VMID a new installation takes: one whose guest is
+    gone is retired with what it added to the host, as the orphan sweep
+    does. False when it is kept."""
+    if not has_contract(root, vmid):
+        return True
+    if operation_pending(read(root, vmid)) or guest_exists(vmid):
+        return False
+    import oci_remove
+    return oci_remove.retire_absent(root, vmid)
 
 
 def prepare(root, vmid, template, deployment):
     path = location(root, vmid)
-    if not release_orphan(root, vmid):
+    if not retire_absent(root, vmid):
         raise ValueError(f"VMID {vmid} {translate('belongs to another OCI installation')}")
     deployment = dict(deployment, vmid=vmid)
     value = {'schema_version': 1, 'vmid': vmid, 'installation_id': str(uuid.uuid4()),
@@ -376,6 +424,29 @@ def publish_stack(root, primary_id, template, deployment, members):
             write(location(root, vmid), record)
 
 
+def stack_primary(root, record):
+    """The record of the main container of the stack `record` belongs to: the
+    record itself when it is no member of another one. None when the record
+    at the main container's VMID is not the stack the member names: deleted,
+    retired, or another installation that took the VMID."""
+    member = record.get('stack_member') or {}
+    if not member:
+        return record
+    if not isinstance(member, dict):
+        return None
+    try:
+        primary_id = int(member.get('primary_vmid'))
+    except (TypeError, ValueError):
+        return None
+    if primary_id == record['vmid']:
+        return record
+    try:
+        primary = read(root, primary_id)
+    except (OSError, ValueError, KeyError):
+        return None
+    return primary if primary['installation_id'] == member.get('stack_id') else None
+
+
 def identity(config):
     # Description is URL-escaped by pct; UUID characters remain unchanged.
     text = config.decode()
@@ -386,6 +457,90 @@ def identity(config):
                             if line.startswith('description: ')), '')
     match = re.search(r'proxmenux-instance=([0-9a-f-]{36})(?![0-9a-f-])', description)
     return match.group(1) if match else None
+
+
+def _option(options, name):
+    return next((item.split('=', 1)[1] for item in options if item.startswith(name + '=')), '')
+
+
+def _identifying(config):
+    """What makes a container this installation's, whatever its Notes or
+    hostname say: its disks and mount points, its network devices and the
+    image it runs (architecture and OS type)."""
+    text = config.decode(errors='ignore') if isinstance(config, bytes) else config
+    values = {}
+    for line in text.splitlines():
+        if line.startswith('['):
+            break
+        key, separator, value = line.partition(': ')
+        if not separator:
+            continue
+        value = value.strip()
+        if key in ('arch', 'ostype'):
+            values[key] = value
+        elif key == 'rootfs' or re.fullmatch(r'unused[0-9]+', key):
+            values[key] = value.split(',', 1)[0]
+        elif re.fullmatch(r'mp[0-9]+', key):
+            source, *options = value.split(',')
+            values[key] = f"{source} mp={_option(options, 'mp')}"
+        elif re.fullmatch(r'net[0-9]+', key):
+            options = value.split(',')
+            values[key] = ' '.join((_option(options, 'name'), _option(options, 'bridge'),
+                                    _option(options, 'hwaddr').lower()))
+    return values
+
+
+def _seen_identifying(record, config):
+    """What made the container the record saw its own, when the container of
+    `config` carries no installation; None otherwise."""
+    if identity(config) is not None:
+        return None
+    observed = (record.get('observed') or {}).get('config')
+    if not isinstance(observed, str) or identity(observed.encode()) != record.get('installation_id'):
+        return None
+    return _identifying(observed) or None
+
+
+def lost_mark(record, config):
+    """Whether a container whose Notes carry no installation, as after they
+    were edited, is still the container of this record: its disks, mount
+    points, network and image are those the record saw. Its Notes and
+    hostname are the user's to change."""
+    before = _seen_identifying(record, config)
+    return before is not None and before == _identifying(config)
+
+
+def other_guest(record, config):
+    """Whether a container whose Notes carry no installation differs from the
+    container the record saw in its disks, mount points, network or image:
+    it cannot be taken for the installation's without a person saying so."""
+    before = _seen_identifying(record, config)
+    return before is not None and before != _identifying(config)
+
+
+def notes(config):
+    """The Notes of a container configuration, as the user wrote them."""
+    text = config.decode(errors='ignore') if isinstance(config, bytes) else config
+    try:
+        value = json.loads(text)
+        return (value.get('description') or '') if isinstance(value, dict) else ''
+    except ValueError:
+        pass
+    for line in text.splitlines():
+        if line.startswith('['):
+            break
+        if line.startswith('description: '):
+            return unquote(line[len('description: '):])
+    return ''
+
+
+def restore_mark(vmid, installation_id, config):
+    """Put the mark of the installation back at the end of the Notes of its
+    container, keeping what the user wrote."""
+    text = notes(config).rstrip()
+    mark = f'<!-- {MARKER}{installation_id} -->'
+    subprocess.run(['pct', 'set', str(vmid), '--description', f'{text}\n{mark}' if text else mark],
+                   check=True, capture_output=True)
 
 
 def same_config_except_notes(record, config, ignore_tags=False):
@@ -559,7 +714,7 @@ def main():
     if os.geteuid() != 0:
         parser.error(translate('Root privileges are required'))
     try:
-        with locked(args.root):
+        with locked(args.root, timeout=OPERATION_WAIT):
             if args.action == 'resume-stack-recording':
                 resume_assembly(args.root, args.vmid)
                 msg_ok(translate('Stack records saved; no container was reinstalled.'))

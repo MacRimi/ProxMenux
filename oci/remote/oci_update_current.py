@@ -18,7 +18,8 @@ import oci_native_reads as native_reads
 import oci_instance_transaction as transaction
 import oci_work_backup as work_backup
 import oci_layer_cache as layer_cache
-from oci_installation_state import image_from_archive, moved_reference, postgres_major, same_image, same_major_reference, sha
+from oci_installation_state import (image_from_archive, moved_reference, postgres_major, same_image, same_major_reference, sha,
+                                     validate_database_transition)
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, msg_progress
 
 # A registry login saved by ProxMenux lets skopeo read private images.
@@ -185,12 +186,17 @@ def resolve_archive(desired, config, current=None, check=None, required_digest=N
             same_major = json.loads(run_quiet([sys.executable, '-c', code, kept, architecture],
                                               translate('Could not query the image registry'), capture=True))
         except (RuntimeError, ValueError, subprocess.SubprocessError):
-            same_major = None
+            # Not an answer about the data: the update is tried again later.
+            raise ValueError(f"{translate('The tag of the PostgreSQL version of the data could not be read; try again later:')} {kept}") from None
         if same_major and postgres_major(same_major) == postgres_major(current or desired.get('observed', {}).get('image')):
             transaction.log(f'{reference} moved to PostgreSQL {postgres_major(candidate)}; '
                             f'the data is of PostgreSQL {postgres_major(same_major)}: {kept}')
             msg_info2(f"{translate('The image moved to another PostgreSQL major version; the update stays on the one of the data:')} {kept}")
             reference, candidate = kept, same_major
+    # Without the tag of its major version, the data is never given another one.
+    installed = current or desired.get('observed', {}).get('image')
+    if installed:
+        validate_database_transition(installed, candidate)
     digest = candidate['manifest_digest']
     if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
         raise ValueError(translate('Invalid registry digest'))
@@ -373,11 +379,19 @@ def adopt_proxmox_changes(record, config, vmid):
     return record, instances.command('pct', 'config', str(vmid))
 
 
+def backup_room(vmid, record, desired):
+    """Room for the backup before the image is downloaded, with what the
+    update carries from the rootfs next to it, as the update counts it."""
+    extra = work_backup.carry_room(vmid, record, desired['deployment'])
+    return work_backup.locate(instances.location(instances.ROOT, vmid).parent / 'transactions' / 'check',
+                              [vmid], record, vmid, extra)
+
+
 def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None):
     operation = 'recreate' if proposal is not None else 'update'
     msg_info(translate('Checking the container before the update...') if operation == 'update'
              else translate('Checking the container before modifying it...'))
-    with native_reads.session(log=transaction.log), instances.locked(instances.ROOT):
+    with native_reads.session(log=transaction.log), instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
         record = instances.read(instances.ROOT, vmid)
         if record['status'] != 'installed' or record.get('pending_transaction') or record.get('pending_stack_transaction'):
             raise ValueError(translate('The instance is not ready to be updated'))
@@ -421,8 +435,7 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         if operation == 'update':
             transaction.warn_nearly_full([vmid])
         current = record['observed']['image'] if operation == 'update' else None
-        check = lambda: work_backup.locate(
-            instances.location(instances.ROOT, vmid).parent / 'transactions' / 'check', [vmid], record, vmid)
+        check = lambda: backup_room(vmid, record, desired)
         if operation == 'recreate' or layer_cache.enabled():
             archive, digest = resolve_archive(desired, config, current, check,
                 local_archives=[record['observed'].get('archive_path')])

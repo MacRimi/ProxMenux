@@ -610,6 +610,26 @@ def apply_volume_preparation(service, mount, target, imported_owner=None):
     return True, owner
 
 
+def warn_unwritable(service, mount, imported_owner):
+    """An existing host directory keeps its owner: tell when the member
+    cannot write to it as the user its application runs as."""
+    import oci_host_mounts
+    preparations = service.get('template', {}).get('proxmox', {}) \
+        .get('installer_profile', {}).get('volume_preparations', [])
+    strategy = next((p.get('owner_strategy') for p in preparations
+                     if p.get('container_path') == mount['container_path']
+                     and p.get('only_when_mount_type', 'host-bind') == 'host-bind'), None)
+    try:
+        uid, gid = resolve_volume_owner(service, strategy if strategy == 'mapped-root' else 'mapped-application-user',
+                                        imported_owner)
+    except (RuntimeError, KeyError, TypeError, ValueError):
+        return
+    if oci_host_mounts.unwritable(mount['source'], uid, gid, mount['container_path']):
+        message = oci_host_mounts.unwritable_warning(mount['source'], uid, gid)
+        log(LOG, message)
+        msg_warn(message)
+
+
 def attach_mounts(service, temporary):
     """Populate new managed volumes from the image, preserving its ownership."""
     vmid = service['vmid']
@@ -648,6 +668,11 @@ def attach_mounts(service, temporary):
             if not source.is_absolute() or ',' in str(source) or '\n' in str(source):
                 raise RuntimeError(translate('Invalid shared path'))
             if not source.exists():
+                import oci_host_mounts
+                try:
+                    oci_host_mounts.refuse_unmounted(str(source))
+                except ValueError as error:
+                    raise RuntimeError(str(error)) from None
                 shared_owner = mount.get('host_owner')
                 if shared_owner is not None:
                     if (not isinstance(shared_owner, list) or len(shared_owner) != 2
@@ -657,6 +682,8 @@ def attach_mounts(service, temporary):
                 source.mkdir(parents=True)
                 os.chown(source,*owner[:2])
                 source.chmod(owner[2])
+            elif source.is_dir() and not mount.get('read_only'):
+                warn_unwritable(service, mount, imported_owner)
             if not source.is_dir():
                 raise RuntimeError(translate('The shared destination is not a directory'))
             value=f"{source},mp={mount['container_path']},backup=0"
@@ -1114,8 +1141,12 @@ def main():
             install_public_routes(services, primary_id, bridge)
             bind_completed_jobs(services)
             hook_spec = Path(tmp)/'lifecycle.json'
+            # Each dependency with its installation: the hook starts no other
+            # container that takes its VMID later.
             write_json(hook_spec,{'schema':1,'stack':deployment['stack_name'],'dependencies':[
-                {'vmid':s['vmid'],'label':s['name'],'healthcheck':s['healthcheck']} for s in services if not s['main'] and not s.get('deferred_setup')]})
+                {'vmid':s['vmid'],'label':s['name'],'healthcheck':s['healthcheck'],
+                 'installation_id':oci_instances.read(oci_instances.ROOT, s['vmid'])['installation_id']}
+                for s in services if not s['main'] and not s.get('deferred_setup')]})
             if len(services) > 1:
                 msg_info(translate('Installing the stack startup hook...'))
                 run('bash',HERE/'stack_dependency_hook.sh','--install',primary_id,hook_spec,capture=False)

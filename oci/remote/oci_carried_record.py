@@ -8,7 +8,9 @@ it. Two copies are kept with it, written together after every operation:
   container restored on another Proxmox host, or on this one after a
   reinstall, still has what is needed to register it again. The container
   could change this copy, so it is checked against the configuration Proxmox
-  restored before anything is taken from it;
+  restored before anything is taken from it. The main container of a
+  multi-container application keeps the plan of its members without their
+  secrets;
 - in /etc/pve, which every node of a cluster shares and only root of the host
   reads, so a container that migrates finds its record on the node it moves
   to. This one is trusted.
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import datetime
 import json
 import os
@@ -40,6 +43,10 @@ NAME = 'oci-record.json'
 KIND = 'proxmenux.oci-carried-record'
 STAMP = 'carried.sha256'
 CONFIG_CACHE = 'carried-config.json'
+# The copies this host wrote into a container, by generation, with their
+# digest: a snapshot or a backup brings one of them back as it was.
+WRITTEN = 'carried-generations.json'
+WRITTEN_LIMIT = 256
 LOCAL_CONFIGS = Path('/etc/pve/lxc')
 ROOTFS = Path('/var/lib/lxc')
 LIMIT = 16 * 1024 * 1024
@@ -50,6 +57,12 @@ SNIPPETS = Path('/var/lib/vz/snippets')
 # a container that moves to another node finds its record there.
 CLUSTER = Path('/etc/pve/priv/proxmenux/oci')
 RCLONE_HOOK = re.compile(r'^hookscript: local:snippets/(proxmenux-rclone-[0-9]+-fuse-hook\.sh)$', re.MULTILINE)
+# The task lists of this node, where Proxmox notes a restore or a rollback.
+TASKS = (Path('/var/log/pve/tasks/active'), Path('/var/log/pve/tasks/index'),
+         Path('/var/log/pve/tasks/index.1'))
+RESTORE_TASKS = {'vzrestore', 'vzrollback'}
+# The clock of a task has one second of resolution.
+TASK_TOLERANCE = 2
 
 
 def _run(*args):
@@ -264,6 +277,68 @@ def bundle(record, config):
     return value
 
 
+ENV_LINE = re.compile(r'^(?:lxc\.environment[A-Za-z0-9._]*|env)\s*[:=]')
+
+
+def _without_env_lines(text):
+    if not any(ENV_LINE.match(line) for line in text.splitlines()):
+        return text
+    return ''.join(line for line in text.splitlines(keepends=True) if not ENV_LINE.match(line))
+
+
+def _without_secrets(value):
+    """A plan or record without the values of its environment: the names
+    stay, and so do the identities and the structure."""
+    if isinstance(value, str):
+        return _without_env_lines(value)
+    if isinstance(value, list):
+        return [_without_secrets(item) for item in value
+                if not (isinstance(item, str) and ENV_LINE.match(item))]
+    if not isinstance(value, dict):
+        return value
+    result = {}
+    for key, item in value.items():
+        if key == 'environment' and isinstance(item, list):
+            result[key] = [{name: field for name, field in entry.items() if name != 'value'}
+                           if isinstance(entry, dict)
+                           else entry.partition('=')[0] if isinstance(entry, str) else entry
+                           for entry in item]
+        elif key == 'environment' and isinstance(item, dict):
+            result[key] = {name: None for name in item}
+        else:
+            result[key] = _without_secrets(item)
+    return result
+
+
+def guest_record(record):
+    """The record as its container carries it. The main container of a
+    multi-container application keeps the plan of every member, but only
+    its own secrets: each member carries its own full record, and the full
+    copy stays in the cluster folder only root of the host reads."""
+    stack = record.get('stack') if isinstance(record, dict) else None
+    if not isinstance(stack, dict):
+        return record
+    vmid = record.get('vmid')
+    projected = copy.deepcopy(record)
+    stack = projected['stack']
+
+    def others(items):
+        return [item if not isinstance(item, dict) or item.get('vmid') == vmid else _without_secrets(item)
+                for item in items]
+
+    if isinstance(stack.get('members'), list):
+        stack['members'] = others(stack['members'])
+    deployment = stack.get('deployment')
+    if isinstance(deployment, dict) and isinstance(deployment.get('services'), list):
+        deployment['services'] = others(deployment['services'])
+    return projected
+
+
+def guest_copy(value):
+    """What is written inside the container for a bundle."""
+    return dict(value, record=guest_record(value['record']))
+
+
 def digest(value):
     stable = {key: item for key, item in value.items() if key not in ('saved_at', 'generation')}
     return sha(json.dumps(stable, sort_keys=True, separators=(',', ':')).encode())
@@ -334,7 +409,66 @@ def superseded(record, existing, stamp):
         return False
     carried_record = existing['record']
     return (carried_record.get('installation_id') == record['installation_id']
-            and carried_record.get('vmid') == record['vmid'] and carried_record != record)
+            and carried_record.get('vmid') == record['vmid'] and carried_record != guest_record(record))
+
+
+def restored_since(vmid, since):
+    """Whether Proxmox restored the container from a backup, or rolled it back
+    to a snapshot, on this node after `since`."""
+    for path in TASKS:
+        try:
+            text = path.read_text(errors='ignore')
+        except OSError:
+            continue
+        for line in text.splitlines():
+            fields = line.split()
+            parts = fields[0].split(':') if fields else []
+            if len(parts) < 8 or parts[0] != 'UPID' or parts[5] not in RESTORE_TASKS \
+                    or parts[6] != str(int(vmid)):
+                continue
+            try:
+                started = int(parts[4], 16)
+            except ValueError:
+                continue
+            if started >= since - TASK_TOLERANCE:
+                return True
+    return False
+
+
+def written(directory):
+    """The generations of the copies this host wrote, with their digest."""
+    try:
+        value = json.loads((directory / WRITTEN).read_text())
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def remember(directory, generation, value_digest):
+    """Note a copy this host wrote, keeping the most recent ones."""
+    history = written(directory)
+    if not generation or history.get(generation) == value_digest:
+        return
+    history.pop(generation, None)
+    history[generation] = value_digest
+    for old in list(history)[:max(0, len(history) - WRITTEN_LIMIT)]:
+        history.pop(old)
+    instances.write(directory / WRITTEN, history)
+
+
+def restore_confirmed(record, existing, stamp_path):
+    """Whether the container came back with a copy this host wrote: a restore
+    or a rollback task of Proxmox after this host last wrote the copy, or a
+    copy that is, generation and content, one this host wrote before. What
+    the container can produce by itself, such as a copy describing its own
+    configuration, is not enough."""
+    try:
+        if restored_since(record['vmid'], stamp_path.stat().st_mtime):
+            return True
+    except OSError:
+        pass
+    generation = existing.get('generation')
+    return bool(generation) and written(stamp_path.parent).get(generation) == digest(existing)
 
 
 def carry(root, vmid, mount_stopped=True, verify=False, adopted=False):
@@ -343,8 +477,11 @@ def carry(root, vmid, mount_stopped=True, verify=False, adopted=False):
     instance is in the middle of an operation or cannot be reached, or
     'stale' when the container came back with another record: the record of
     this host is set aside, and the container is then recovered like any
-    restored one. A stopped container is opened only when its copy is known to
-    be old, or when `verify` asks to look anyway before an operation. A record
+    restored one. Only a restore or a rollback that Proxmox confirms, or a
+    copy this host wrote before, sets it aside; a copy that changed otherwise
+    is written again from this host. A
+    stopped container is opened only when its copy is known to be old, or
+    when `verify` asks to look anyway before an operation. A record
     that was just recovered is `adopted`: it replaces the copies it came from."""
     try:
         record = instances.read(root, vmid)
@@ -357,10 +494,15 @@ def carry(root, vmid, mount_stopped=True, verify=False, adopted=False):
     if config is None or instances.identity(config.encode()) != record['installation_id']:
         return 'skipped'
     value = bundle(record, config)
-    expected = digest(value)
+    expected = digest(guest_copy(value))
     record_path = instances.location(root, vmid)
     path = record_path.parent / STAMP
     stamp = read_stamp(path)
+    if stamp.get('generation') and stamp.get('digest') and not (path.parent / WRITTEN).exists():
+        # A copy written before this host kept their history: a snapshot or a
+        # backup that brings it back is recognised like any later one.
+        with contextlib.suppress(OSError, ValueError):
+            remember(path.parent, stamp['generation'], stamp['digest'])
     if not adopted and replaced_elsewhere(record, record_path, read_cluster(vmid), value['node']):
         record_path.replace(record_path.with_name(f"retired-{record['installation_id']}.json"))
         with contextlib.suppress(OSError):
@@ -377,7 +519,8 @@ def carry(root, vmid, mount_stopped=True, verify=False, adopted=False):
             if rootfs is None:
                 return 'skipped'
             existing = read_copy(rootfs)
-            if existing is not None and not adopted and superseded(record, existing, stamp):
+            if existing is not None and not adopted and superseded(record, existing, stamp) \
+                    and restore_confirmed(record, existing, path):
                 outcome = 'stale'
             elif existing is not None and digest(existing) == expected and existing.get('generation') \
                     and existing.get('generation') == stamp.get('generation'):
@@ -385,7 +528,7 @@ def carry(root, vmid, mount_stopped=True, verify=False, adopted=False):
             else:
                 value['saved_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 value['generation'] = uuid.uuid4().hex
-                write_copy(rootfs, value, mapped_root(config))
+                write_copy(rootfs, guest_copy(value), mapped_root(config))
                 stamp = {'generation': value['generation']}
                 outcome = 'carried'
         if outcome == 'stale':
@@ -396,6 +539,7 @@ def carry(root, vmid, mount_stopped=True, verify=False, adopted=False):
         path.write_text(json.dumps({'digest': expected, 'generation': stamp.get('generation')}) + '\n')
         path.chmod(0o600)
         if stamp.get('generation'):
+            remember(path.parent, stamp['generation'], expected)
             keep_cluster(vmid, value, stamp['generation'])
     except OSError:
         return 'skipped'
@@ -457,6 +601,7 @@ def carry_backup(root, vmid, original_record, validated_config_text):
         value = bundle(original_record, config)
         value['saved_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         value['generation'] = uuid.uuid4().hex
+        value = guest_copy(value)
         write_copy(rootfs, value, mapped_root(config))
         copied = read_copy(rootfs)
         if copied != value or digest(copied) != digest(value):
@@ -468,6 +613,7 @@ def carry_backup(root, vmid, original_record, validated_config_text):
             raise ValueError(failure)
     instances.write(instances.location(root, vmid).parent / STAMP,
                     {'digest': digest(value), 'generation': value['generation']})
+    remember(instances.location(root, vmid).parent, value['generation'], digest(value))
     return {'status': 'carried', 'generation': value['generation'], 'digest': digest(value)}
 
 

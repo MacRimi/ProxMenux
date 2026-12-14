@@ -141,8 +141,9 @@ class Choice(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             ids = {104: "11111111-1111-4111-8111-111111111111", 105: "22222222-2222-4222-8222-222222222222"}
-            for vmid, extra in ((104, {"stack": {"members": [{"vmid": 104}, {"vmid": 105}]}, "stack_member": {"primary_vmid": 104}}),
-                                (105, {"stack_member": {"primary_vmid": 104}})):
+            member = {"primary_vmid": 104, "stack_id": ids[104]}
+            for vmid, extra in ((104, {"stack": {"members": [{"vmid": 104}, {"vmid": 105}]}, "stack_member": member}),
+                                (105, {"stack_member": member})):
                 (root / str(vmid)).mkdir()
                 (root / str(vmid) / "oci-compose.json").write_text(json.dumps({
                     "schema_version": 1, "vmid": vmid, "installation_id": ids[vmid], "status": "installed",

@@ -49,6 +49,14 @@ interface AppStatus {
   health: string
   uptime_seconds: number
   last_check: string
+  // The entry's container is gone or is another guest.
+  stale?: boolean
+  // Only the hostname or the settings of the container match the gateway.
+  unverified?: boolean
+  code?: string
+  vmid?: number
+  hostname?: string
+  message?: string
 }
 
 interface ConfigSchema {
@@ -93,6 +101,31 @@ export function SecureGatewaySetup() {
     maybeSg(`schema.${fieldName}.options.${value}.${part}`, fallback)
   const stepText = (step: WizardStep, part: "title" | "description") =>
     maybeSg(`steps.${step.id}.${part}`, step[part])
+  // Text of a failed or refused gateway operation, translated by its code.
+  const failureText = (body: any, fallback: string) => {
+    const params = {
+      detail: String(body?.detail ?? ""),
+      vmid: String(body?.vmid ?? ""),
+      hostname: String(body?.hostname ?? ""),
+    }
+    const removable: Record<string, string> = {
+      package_install_failed: "packageInstallFailed",
+      tailscale_login_failed: "tailscaleLoginFailed",
+      tailscale_not_connected: "tailscaleNotConnected",
+      start_failed: "startFailed",
+      lxc_config_failed: "lxcConfigFailed",
+    }
+    const identity: Record<string, string> = {
+      identity_gone: "identityGone",
+      identity_other: "identityOther",
+      identity_unverified: "identityUnverified",
+    }
+    if (body?.code && removable[body.code]) {
+      return sg(`errors.${removable[body.code]}${body.removed ? "" : "Kept"}`, params)
+    }
+    if (body?.code && identity[body.code]) return sg(`errors.${identity[body.code]}`, params)
+    return body?.message || fallback
+  }
 
   // State
   const [loading, setLoading] = useState(true)
@@ -118,6 +151,7 @@ export function SecureGatewaySetup() {
   
   // Installed state
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [actionError, setActionError] = useState("")
   const [showLogs, setShowLogs] = useState(false)
   const [logs, setLogs] = useState("")
   const [logsLoading, setLogsLoading] = useState(false)
@@ -127,6 +161,8 @@ export function SecureGatewaySetup() {
   // Post-deploy confirmation
   const [showPostDeployInfo, setShowPostDeployInfo] = useState(false)
   const [deployedConfig, setDeployedConfig] = useState<Record<string, any>>({})
+  // The tailnet asks its admin to approve new devices.
+  const [deviceApproval, setDeviceApproval] = useState(false)
   
   // Host IP for "Host Only" mode
   const [hostIp, setHostIp] = useState("")
@@ -136,6 +172,7 @@ export function SecureGatewaySetup() {
   const [newAuthKey, setNewAuthKey] = useState("")
   const [updateAuthKeyLoading, setUpdateAuthKeyLoading] = useState(false)
   const [updateAuthKeyError, setUpdateAuthKeyError] = useState("")
+  const [authKeyNotice, setAuthKeyNotice] = useState("")
 
   // Sprint 14.6: Tailscale / Alpine package update flow.
   //   `updateInfo`: result of GET /api/oci/installed/<id>/update-check.
@@ -353,7 +390,7 @@ export function SecureGatewaySetup() {
 
       setDeployProgress(sg("messages.creatingLxc"))
       
-      const result = await fetchApi("/api/oci/deploy", {
+      const result = await fetchApi<any>("/api/oci/deploy", {
         method: "POST",
         body: JSON.stringify({
           app_id: "secure-gateway",
@@ -373,6 +410,7 @@ export function SecureGatewaySetup() {
       }
 
       setDeployProgress(sg("messages.gatewayDeployed"))
+      const needsDeviceApproval = !!result.needs_approval
 
       // Wipe the Tailscale auth_key from React state so it's no longer
       // reachable from a future XSS / state-inspection. The key only needs
@@ -389,7 +427,8 @@ export function SecureGatewaySetup() {
         
         // Show post-deploy confirmation - always show when access mode is set (routes need approval)
         const needsApproval = deployConfig.access_mode && deployConfig.access_mode !== "none"
-        if (needsApproval) {
+        setDeviceApproval(needsDeviceApproval)
+        if (needsApproval || needsDeviceApproval) {
           // Ensure advertise_routes is set for the dialog
           const finalConfig = { ...deployConfig }
           if (deployConfig.access_mode === "host_only" && hostIp) {
@@ -401,30 +440,24 @@ export function SecureGatewaySetup() {
       }, 2000)
 
     } catch (err: any) {
-      const body = err?.body
-      // The container could not install its packages, usually because it
-      // could not reach the package mirror. The half-made container is removed.
-      setDeployError(body?.code === "package_install_failed"
-        ? sg(body.removed ? "errors.packageInstallFailed" : "errors.packageInstallFailedKept",
-          { detail: String(body.detail ?? ""), vmid: String(body.vmid ?? "") })
-        : err.message || sg("errors.deploymentFailed"))
+      // A container that failed to set up, start or log in is removed.
+      setDeployError(failureText(err?.body, err?.message || sg("errors.deploymentFailed")))
       setDeploying(false)
     }
   }
 
-  const handleAction = async (action: "start" | "stop" | "restart") => {
+  const handleAction = async (action: "start" | "stop" | "restart" | "adopt") => {
     if (actionLoading) return
     setActionLoading(action)
+    setActionError("")
     try {
-      const result = await fetchApi(`/api/oci/installed/secure-gateway/${action}`, {
+      await fetchApi(`/api/oci/installed/secure-gateway/${action}`, {
         method: "POST"
       })
-      if (result.success) {
-        await loadStatus()
-      }
-    } catch (err) {
-      console.error(`Failed to ${action}:`, err)
+    } catch (err: any) {
+      setActionError(failureText(err?.body, err?.message || sg("errors.actionFailed")))
     } finally {
+      await loadStatus()
       setActionLoading(null)
     }
   }
@@ -440,7 +473,7 @@ export function SecureGatewaySetup() {
     setUpdateAuthKeyError("")
 
     try {
-      const result = await fetchApi("/api/oci/installed/secure-gateway/update-auth-key", {
+      const result = await fetchApi<any>("/api/oci/installed/secure-gateway/update-auth-key", {
         method: "POST",
         body: JSON.stringify({
           auth_key: newAuthKey.trim()
@@ -456,9 +489,10 @@ export function SecureGatewaySetup() {
       // Success - close dialog and reload status
       setShowUpdateAuthKey(false)
       setNewAuthKey("")
+      setAuthKeyNotice(result.needs_approval ? sg("authKey.needsApproval") : "")
       await loadStatus()
     } catch (err: any) {
-      setUpdateAuthKeyError(err.message || sg("errors.updateAuthKeyFailed"))
+      setUpdateAuthKeyError(failureText(err?.body, err?.message || sg("errors.updateAuthKeyFailed")))
     } finally {
       setUpdateAuthKeyLoading(false)
     }
@@ -467,6 +501,7 @@ export function SecureGatewaySetup() {
   const handleRemove = async () => {
     if (actionLoading) return
     setActionLoading("remove")
+    setActionError("")
     try {
       const result = await fetchApi("/api/oci/installed/secure-gateway?remove_data=false", {
         method: "DELETE"
@@ -475,8 +510,9 @@ export function SecureGatewaySetup() {
         setAppStatus({ state: "not_installed", health: "unknown", uptime_seconds: 0, last_check: "" })
         setShowRemoveConfirm(false)
       }
-    } catch (err) {
-      console.error("Failed to remove:", err)
+    } catch (err: any) {
+      setShowRemoveConfirm(false)
+      setActionError(failureText(err?.body, err?.message || sg("errors.actionFailed")))
     } finally {
       setActionLoading(null)
     }
@@ -1006,6 +1042,8 @@ export function SecureGatewaySetup() {
 
   // Installed state
   if (appStatus.state !== "not_installed") {
+    // Nothing is done to a container that is not known to be the gateway.
+    const managed = !appStatus.stale && !appStatus.unverified
     const isRunning = appStatus.state === "running"
     const isStopped = appStatus.state === "stopped"
     const isError = appStatus.state === "error"
@@ -1040,9 +1078,47 @@ export function SecureGatewaySetup() {
               </div>
             )}
 
+            {!managed && (
+              <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3 space-y-2">
+                <p className="text-xs text-yellow-500 flex items-start gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
+                  {appStatus.unverified
+                    ? sg("installed.unverifiedNotice", { vmid: String(appStatus.vmid ?? ""), hostname: appStatus.hostname || "" })
+                    : failureText(appStatus, sg("status.error"))}
+                </p>
+                {appStatus.unverified && capabilities.guests && (<Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleAction("adopt")}
+                  disabled={actionLoading !== null}
+                >
+                  {actionLoading === "adopt" ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  ) : (
+                    <CheckCircle className="h-4 w-4 mr-1" />
+                  )}
+                  {sg("actions.adopt")}
+                </Button>)}
+              </div>
+            )}
+
+            {actionError && (
+              <div className="text-xs text-red-400 flex items-start gap-1.5">
+                <XCircle className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
+                {actionError}
+              </div>
+            )}
+
+            {authKeyNotice && managed && (
+              <div className="text-xs text-cyan-400 flex items-start gap-1.5">
+                <Info className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
+                {authKeyNotice}
+              </div>
+            )}
+
             {/* Actions */}
             <div className="flex flex-wrap gap-2">
-              {isStopped && (
+              {managed && isStopped && (
                 capabilities.guests && (<Button
                   size="sm"
                   onClick={() => handleAction("start")}
@@ -1057,7 +1133,7 @@ export function SecureGatewaySetup() {
                   {sg("actions.start")}
                 </Button>)
               )}
-              {isRunning && (
+              {managed && isRunning && (
                 <>
                   {capabilities.guests && (<Button
                     size="sm"
@@ -1087,7 +1163,7 @@ export function SecureGatewaySetup() {
                   </Button>)}
                 </>
               )}
-              <Button
+              {managed && capabilities.guests && (<Button
                 size="sm"
                 variant="outline"
                 onClick={() => {
@@ -1097,8 +1173,8 @@ export function SecureGatewaySetup() {
               >
                 <FileText className="h-4 w-4 mr-1" />
                 {sg("actions.logs")}
-              </Button>
-              {capabilities.guests && (<Button
+              </Button>)}
+              {capabilities.admin && (<Button
                 size="sm"
                 variant="outline"
                 className="text-red-500 hover:text-red-400 hover:bg-red-500/10"
@@ -1113,7 +1189,7 @@ export function SecureGatewaySetup() {
             {/* Updates panel — only when we have a probe result. The
                 cached 24h backend means this stays cheap; the user
                 doesn't see anything during the very first load. */}
-            {updateInfo && !updateInfo.error && (
+            {managed && updateInfo && !updateInfo.error && (
               <div className="pt-2 border-t border-border space-y-2">
                 {updateInfo.available ? (
                   <>
@@ -1173,7 +1249,7 @@ export function SecureGatewaySetup() {
 
             {/* Update Auth Key button */}
             <div className="pt-2 border-t border-border flex items-center justify-between">
-              {capabilities.guests && (<Button
+              {managed && capabilities.guests && (<Button
                 size="sm"
                 variant="ghost"
                 onClick={() => setShowUpdateAuthKey(true)}
@@ -1228,7 +1304,11 @@ export function SecureGatewaySetup() {
             <DialogHeader>
               <DialogTitle>{sg("remove.title")}</DialogTitle>
               <DialogDescription>
-                {sg("remove.description")}
+                {appStatus.unverified
+                  ? sg("remove.unverifiedDescription", { vmid: String(appStatus.vmid ?? "") })
+                  : appStatus.stale
+                    ? sg("remove.staleDescription", { vmid: String(appStatus.vmid ?? "") })
+                    : sg("remove.description")}
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-end gap-2">
@@ -1334,6 +1414,14 @@ export function SecureGatewaySetup() {
             </DialogHeader>
             
             <div className="space-y-4">
+              {deviceApproval && (
+                <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
+                  <p className="text-sm text-yellow-500 flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                    {sg("postDeploy.deviceApproval")}
+                  </p>
+                </div>
+              )}
               <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-lg p-4">
                 <p className="text-sm font-medium text-cyan-400 flex items-center gap-2 mb-2">
                   <Info className="h-4 w-4" />

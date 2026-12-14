@@ -68,18 +68,32 @@ REGISTRY_ERRORS = (
      'The registry refused access to the image.'),
     (('manifest unknown', 'name unknown', '404 not found'),
      'The image or its tag does not exist in the registry.'),
+    (('no image found in manifest list',),
+     'A single matching image platform cannot be resolved'),
     (('no such host', 'i/o timeout', 'connection refused', 'connection reset', 'network is unreachable',
       'tls handshake timeout', 'context deadline exceeded', ': eof'),
      'The registry could not be reached. Check the connection and try again.'),
 )
 
 
-def registry_error(errors):
-    text = errors.decode(errors='replace').casefold()
+REGISTRY_UNREACHABLE = REGISTRY_ERRORS[-1][1]
+REGISTRY_RATE_LIMITED = REGISTRY_ERRORS[0][1]
+# Causes that pass on their own: the registry did not refuse the image.
+REGISTRY_TRANSIENT = (REGISTRY_RATE_LIMITED, REGISTRY_UNREACHABLE)
+
+
+def registry_cause(errors):
+    """The untranslated cause of a registry failure; None when unknown."""
+    text = (errors.decode(errors='replace') if isinstance(errors, bytes) else str(errors)).casefold()
     for patterns, message in REGISTRY_ERRORS:
         if any(pattern in text for pattern in patterns):
-            return translate(message)
+            return message
     return None
+
+
+def registry_error(errors):
+    cause = registry_cause(errors)
+    return translate(cause) if cause else None
 
 
 def command(*args):
@@ -377,6 +391,13 @@ def follow_moved_image(template):
 def postgres_major(image):
     return next((value.split('=', 1)[1] for value in (image or {}).get('defaults', {}).get('Env') or []
                  if isinstance(value, str) and value.startswith('PG_MAJOR=')), None)
+
+
+def validate_database_transition(previous, candidate):
+    """The data of one PostgreSQL major version does not start on another."""
+    old = postgres_major(previous)
+    if old is not None and old != postgres_major(candidate):
+        raise ValueError(translate('The new image changes the PostgreSQL major version; the data must be migrated before updating'))
 
 
 def same_major_reference(reference, current, candidate):

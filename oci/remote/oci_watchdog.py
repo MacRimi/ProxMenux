@@ -117,6 +117,26 @@ def decide(state, running, now, busy, requested):
     return 'start'
 
 
+def _title(template):
+    title = ((template or {}).get('catalog_ui') or {}).get('title')
+    if isinstance(title, dict):
+        title = title.get('en_US') or next(iter(title.values()), '')
+    return title.strip() if isinstance(title, str) else ''
+
+
+def application_name(root, record):
+    """The name of the application: the template of a stack names its own
+    services, so its containers take the name of the stack."""
+    primary = instances.stack_primary(root, record) or {}
+    for source in (primary.get('stack'), primary.get('native_stack_intent')):
+        title = _title(source.get('template')) if isinstance(source, dict) else ''
+        if title:
+            role = (record.get('deployment', {}).get('role')
+                    or (record.get('stack_member') or {}).get('name'))
+            return f'{title} · {role}' if role and primary is not record else title
+    return _title(record.get('template'))
+
+
 def watched(root):
     """The installed applications that asked for it: {vmid: (name, identity)}."""
     found = {}
@@ -129,8 +149,7 @@ def watched(root):
                 continue
             if record.get('pending_stack_transaction') or record.get('pending_transaction'):
                 continue
-            title = record.get('template', {}).get('catalog_ui', {}).get('title')
-            name = (title.get('en_US') if isinstance(title, dict) else title) or f'CT {vmid}'
+            name = application_name(root, record) or f'CT {vmid}'
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
         found[vmid] = (name, record['installation_id'])
@@ -176,12 +195,8 @@ def is_busy(vmid, now):
     such as a backup, or on the host: look again later."""
     if is_locked(vmid) or any(is_locked(dependency, missing=False) for dependency in dependencies(vmid)):
         return True
-    try:
-        mark = json.loads((oci_operation_notice.MARKERS / str(vmid)).read_text())
-        if mark.get('ended') is None or now - float(mark['ended']) < OPERATION_GRACE:
-            return True
-    except (OSError, ValueError, TypeError, KeyError):
-        pass
+    if oci_operation_notice.active(vmid, OPERATION_GRACE, now):
+        return True
     try:
         if any(line.split(':', 1)[0].strip() == 'ct' and line.split(':', 1)[1].strip() == str(vmid)
                for line in HA_RESOURCES.read_text().splitlines() if ':' in line):
@@ -313,8 +328,7 @@ def application(root, vmid):
     """The containers of the application `vmid` belongs to: itself, or every
     member of its stack."""
     record = instances.read(root, vmid)
-    primary_id = int((record.get('stack_member') or {}).get('primary_vmid') or vmid)
-    primary = record if primary_id == vmid else instances.read(root, primary_id)
+    primary = instances.stack_primary(root, record) or record
     members = [int(member['vmid']) for member in (primary.get('stack') or {}).get('members') or []]
     return members or [vmid]
 
