@@ -101,6 +101,7 @@ class StackRecreationTests(unittest.TestCase):
             self.assertIn(expected, text)
 
 
+@patch("oci_host_mounts.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 class StackModifyValidationTests(unittest.TestCase):
     def setUp(self):
         import oci_stack_modify

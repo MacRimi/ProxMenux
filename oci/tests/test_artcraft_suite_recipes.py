@@ -12,6 +12,7 @@ from proxmenux_oci.installer import build_deployment,DEFAULT_MODE,ADVANCED_MODE
 from test_advanced_flow_order import RecordingUI,storages,addresses
 APPS=('cadcraft','deckcraft','designcraft','effectcraft','figcraft','filmcraft','gridcraft','lightcraft','pdfcraft','photocraft','soundcraft','vectorcraft','wordcraft')
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 class ArtCraftRecipeTests(unittest.TestCase):
  def test_native_images_remain_distinct_from_flatpak_and_wasm_builds(self):
   catalog=Catalog(ROOT)

@@ -169,7 +169,8 @@ class PathReviewTests(unittest.TestCase):
     def test_a_missing_directory_outside_the_shared_root_is_created_only_when_confirmed(self, *_):
         ui, accepted = self.review("/mnt/meida/library", {"does not exist": [False]})
         self.assertFalse(accepted)
-        self.assertIn("below /, on the ext4 filesystem mounted at /", ui.asked[0])
+        parent = host.existing_parent("/mnt/meida/library")
+        self.assertIn(f"below {parent}, on the ext4 filesystem mounted at /", ui.asked[0])
         _ui, accepted = self.review("/mnt/meida/library")
         self.assertTrue(accepted)
         ui, accepted = self.review("/mnt/oci-shared/app/data")

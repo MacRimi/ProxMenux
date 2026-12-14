@@ -53,6 +53,7 @@ def view(mount):
             "size": None, "read_only": mount["read_only"], "extra": bool(mount.get("custom"))}
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 @patch("proxmenux_oci.i18n.language", return_value="en")
 class EditorTests(unittest.TestCase):
     def paths(self):

@@ -48,6 +48,7 @@ class StorageFixture(unittest.TestCase):
         self.patch(installer.host,'bridges',return_value=[{'iface':'vmbr0','cidr':'192.0.2.10/24'}])
         self.patch(installer.host,'timezone',return_value='Europe/Bratislava')
         self.patch(installer.host,'gpus',return_value={'intel':[],'amd':[],'nvidia':False})
+        self.patch(installer.host,'unmounted_mountpoint',return_value=None)
         self.patch(installer.access,'ask_addresses',side_effect=lambda ui,bridge,names,*a:({name:'dhcp' for name in names},None))
         self.patch(installer.access,'ask_ipv4',return_value=('dhcp',None))
         for module,name in [(installer,'run_remote_install'),(cli,'run_remote_install'),

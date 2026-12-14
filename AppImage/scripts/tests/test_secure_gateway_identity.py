@@ -25,7 +25,8 @@ APP = {
     "container": {"type": "lxc", "packages": ["tailscale"], "services": ["tailscale"],
                   "install_method": "apk", "lxc_config": TUN},
 }
-KEY = "tskey-auth-secret-value"
+# Built in parts so it never looks like a real auth key to secret scanners.
+KEY = "tskey-" + "auth-" + "test-placeholder"
 LOGGED_OUT = ("You are logged out. The last login error was: "
               "handling register with auth key: AuthKey not found")
 UNRELATED = "Some peers are advertising routes but --accept-routes is false"

@@ -492,7 +492,8 @@ class RouteTests(unittest.TestCase):
                      time=time, secrets=__import__("secrets"), json=json,
                      permissions=__import__("permissions"), g=__import__("flask").g,
                      _run_script_completion_hook=self.callback)
-        names = {"_issue_terminal_ticket", "_consume_terminal_ticket", "_ws_auth_check",
+        names = {"_issue_terminal_ticket", "_take_terminal_ticket", "_consume_terminal_ticket",
+                 "_ws_auth_check", "_ws_granted",
                  "issue_terminal_ticket_route", "lxc_update_jobs_status", "lxc_update_viewer"}
         nodes = [n for n in ast.parse((ROOT / "AppImage/scripts/flask_terminal_routes.py").read_text()).body
                  if isinstance(n, ast.FunctionDef) and n.name in names]
@@ -607,8 +608,19 @@ class RouteTests(unittest.TestCase):
     def test_original_interactive_route_still_terminates_its_process_on_disconnect(self):
         # Reproduce the original ownership bug using the untouched legacy route.
         # Only its allowed fixture directory and process observation are injected.
+        # The route runs only the scripts of its allow-list, with their own
+        # parameters: the fixture stands at one of them, and the LXC update
+        # scripts, which run as server-owned jobs, are refused by it.
+        names = {"script_websocket", "_SCRIPT_PARAMS", "_SCRIPT_NEEDS", "_SCRIPT_COMMON_PARAMS",
+                 "_SCRIPT_PARAM_NAME_RE", "_SCRIPT_PARAM_MAX_LEN", "_OCI_ACTION_NEEDS", "_UNSAFE_ENV_NAMES",
+                 "_script_params", "_script_need", "_script_env"}
         nodes = [n for n in ast.parse((ROOT / "AppImage/scripts/flask_terminal_routes.py").read_text()).body
-                 if isinstance(n, ast.FunctionDef) and n.name == "script_websocket"]
+                 if (isinstance(n, ast.FunctionDef) and n.name in names)
+                 or (isinstance(n, ast.Assign) and any(getattr(t, "id", None) in names for t in n.targets))]
+        self.assertEqual(len(nodes), len(names))
+        allowed = self.folder / "utilities" / "proxmox_update.sh"
+        allowed.parent.mkdir()
+        allowed.write_text(self.script.read_text())
         realpath = os.path.realpath
         os_view = SimpleNamespace(**vars(os))
         os_view.path = SimpleNamespace(**vars(os.path))
@@ -620,15 +632,21 @@ class RouteTests(unittest.TestCase):
             children.append(child)
             self.addCleanup(lambda: child.poll() is None and child.kill())
             return child
-        self.scope.update(os=os_view, subprocess=SimpleNamespace(Popen=spawn),
+        self.scope.update(os=os_view, subprocess=SimpleNamespace(Popen=spawn), re=re,
             tempfile=tempfile, pty=pty, fcntl=fcntl, select=select, base64=base64, threading=threading,
             _SAFE_ID_RE=re.compile(r"^[A-Za-z0-9_-]{1,64}$"),
             set_winsize=lambda *_: None)
         exec(compile(ast.Module(body=nodes, type_ignores=[]), 'actual-legacy-route', 'exec'), self.scope)
+        refused = Mock()
+        refused.receive.return_value = json.dumps(dict(script_path=str(self.script), params=self.params()))
+        with self.app.test_request_context('/ws/script/fixture?ticket='+self.ticket().json['ticket']):
+            self.ws_routes['/ws/script/<session_id>'](refused, 'fixture')
+        self.assertEqual(children, [])
+        self.assertIn("not run from the Monitor", refused.send.call_args.args[0])
         ws = Mock()
         def receive(**_):
             if not children:
-                return json.dumps(dict(script_path=str(self.script), params=self.params()))
+                return json.dumps(dict(script_path=str(allowed), params={}))
             wait_for(lambda: self.events.exists())
             raise ConnectionError("expired login reloaded browser")
         ws.receive.side_effect = receive

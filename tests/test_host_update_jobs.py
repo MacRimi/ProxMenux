@@ -251,7 +251,7 @@ class Routes(unittest.TestCase):
                    _TICKET_MAX_INFLIGHT=256,time=time,secrets=__import__('secrets'),json=json,
                    permissions=__import__('permissions'),g=__import__('flask').g,
                    _host_update_completed=self.callback)
-        names={'_issue_terminal_ticket','_consume_terminal_ticket','_ws_auth_check',
+        names={'_issue_terminal_ticket','_take_terminal_ticket','_consume_terminal_ticket','_ws_auth_check','_ws_granted',
                'issue_terminal_ticket_route','host_update_jobs_status','host_update_result','host_update_viewer'}
         nodes=[n for n in ast.parse((ROOT/'AppImage/scripts/flask_terminal_routes.py').read_text()).body if isinstance(n,ast.FunctionDef) and n.name in names]
         self.assertEqual(len(nodes),len(names))
