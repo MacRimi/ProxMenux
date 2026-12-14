@@ -1453,15 +1453,19 @@ export function CatalogTab() {
               tiles: each one shows how many applications it holds. */}
           <section aria-label={t("catalog.collections.title")} className="flex gap-3 overflow-x-auto pb-1">
             {newDays > 0 && (
-              <Tile className="w-[15rem] flex-shrink-0" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
-                hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
-                onClick={() => setView({ type: "new" })} />
+              <div className="w-[15rem] flex-shrink-0">
+                <Tile className="h-full" size="sm" icon="__new" label={t("catalog.newApps", { days: newDays })}
+                  hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
+                  onClick={() => setView({ type: "new" })} />
+              </div>
             )}
             {collections.map(collection => (
-              <Tile key={collection.id} className="w-[15rem] flex-shrink-0" size="sm"
-                icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
-                hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
-                onClick={() => setView({ type: "collection", id: collection.id })} />
+              <div key={collection.id} className="w-[15rem] flex-shrink-0">
+                <Tile className="h-full" size="sm"
+                  icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
+                  hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
+                  onClick={() => setView({ type: "collection", id: collection.id })} />
+              </div>
             ))}
             {canSaveCollections && (
               <NewCollectionTile label={t("catalog.collections.new")}
