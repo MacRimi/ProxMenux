@@ -194,7 +194,7 @@ digest does not follow newer tags.
 
 | Operation | What changes | What is kept |
 |---|---|---|
-| **Update** | The rootfs is replaced by the image the saved tag publishes today | Record, container disks, host directories, network and devices |
+| **Update** | The rootfs is replaced by the image the saved tag publishes today, or by the next release of an image that follows its versions | Record, container disks, host directories, network and devices |
 | **Modify** | Edit and confirm the configuration; supported native settings apply directly, while other changes use the existing recreation flow | Native edits keep the installed image and rootfs; both paths preserve persistent data |
 | **Recreate** (multi-container) | Every container is rebuilt from the image it was installed with | Data, network and devices |
 | **Watchdog** | Whether the application is started again when it stops on its own | Everything; only the choice is saved |
@@ -202,7 +202,7 @@ digest does not follow newer tags.
 
 An update is a transaction:
 
-1. The tag is resolved. When the registry still serves the installed digest, nothing is downloaded and the container is not touched.
+1. The tag is resolved; for an image that follows its versions, the tag of its next release (see below). When the registry still serves the installed digest, nothing is downloaded and the container is not touched.
 2. The new image is downloaded and verified, and the operation checks that the backup fits, and that each storage has room to restore it, before the container stops. The room needed on a storage is the data in use on its mount points included in the backup, or the full size of each of its disks, the root disk included, on a thick LVM storage; a storage that `pvesm status` does not report as active is not checked. What the installer needs of the host network is checked at the same point, with the network the container has in Proxmox VE: an IPv4 address on the bridge for a `host-gateway` entry of the extra hosts and for a host monitor, and an address setting it can use (a fixed IPv4 in CIDR form, `dhcp` or `manual`; a network line without `ip=` counts as `manual`). With `dhcp` or `manual`, the check of the application uses the address the container has, or its loopback from inside its network. A stack checks every member before it stops any of them, and the room to restore the backups of all its members, added up on each storage. Sizes below 1 GB are shown in MB.
 3. The container is stopped and backed up.
 4. The new rootfs is imported and the record is applied again: mount points, environment, network, devices and security. The guest firewall rules of the previous container (`/etc/pve/firewall/<vmid>.fw`), which `pct destroy` removes, are written as soon as the new container is created, before anything starts it.
@@ -232,6 +232,30 @@ metadata comparison before reuse. Both standalone and coordinated updates share
 this resolver. No verification result is persisted or reused across operations.
 
 A rolling tag is not an unattended update: the digest changes only through an explicit update.
+
+### Images without a rolling tag
+
+Some projects publish no rolling tag such as `latest`, only one tag per release. An oci-compose declares how updates follow the releases of such an image in `lifecycle.version_tracking`, one entry per image repository:
+
+```json
+"lifecycle": {
+  "version_tracking": [
+    {"repository": "ghcr.io/goauthentik/server", "pattern": "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$", "sequential": "branch"}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `repository` | The image repository the entry applies to, as `container_contract.image.repository` or the `image` of a service of `compose_stack` names it |
+| `pattern` | A regular expression that a release tag matches whole. Each capture group is a number, compared as an integer, so `2026.11.0` is newer than `2026.8.7` and `10.0.0` newer than `9.5.1`. Release candidates, variants (`-rc1`, `-distroless`) and moving tags (`stable`, `2026.8`) do not match and are never installed |
+| `sequential` | `branch` for an application that must be upgraded one release branch at a time; the branch is every component but the last. Without it, an update goes straight to the newest release |
+
+The installation keeps the tag it was installed with in its record, and that tag is the installed release. Each check lists the tags of the repository in the registry, with the same registry logins as any other image, and takes the next release: with `branch`, the newest release of the installed branch when there is a newer one, and otherwise the newest release of the next branch only, so an installation several branches behind receives several updates in a row, never a jump. Without `sequential`, the newest release. A newer release that serves the image already installed (the same build published under another tag) is no update: the check and the update take the release that follows it, so with `branch` the next branch. A newer release is an update available, named by its version in the Monitor, in its notification and in the menu. When no newer release is published, the installed tag is followed as any other tag, so a rebuild of the same release is still an update.
+
+The update moves the tag of the record to that release and runs the usual transaction: backup, health check and rollback, keeping the VMID, network, volumes, variables and everything changed in Proxmox VE. The members of a stack that run the same image move together to the same release, from the oldest release any of them has, and none moves back; members with other images follow their own tags. Recreate keeps the recorded digest. Modify with a newer oci-compose keeps the installed release: only updates move it.
+
+An installation whose record does not declare the tracking, because it was installed before its oci-compose declared it, follows the declaration that the active catalog (the one the menu installs from) makes now for the same oci-compose and repository; the members of a stack follow the oci-compose of their stack. An application installed from a Compose file, a `docker run` command or an image reference the user gave keeps the tags written in it. An oci-compose follows its own `lifecycle.version_tracking`, and the catalog's for its id when it is the oci-compose of a catalog application. An installed tag that does not match the pattern, an image pinned to a digest and any image without the field keep following their tag as before.
 
 For standalone applications, CPU and RAM changes apply live. Supported network settings, environment overrides, directory mounts, additional managed volumes and native devices use a controlled stop/start when needed. Modify does not query the registry or download an image for these native edits, even if the cached archive has already been cleaned. Removing a managed mount detaches its disk without deleting its data; subsequent image updates park that unused disk and return it to the container. An optional retained backup does not force recreation.
 

@@ -4671,6 +4671,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True):
                 "latest_digest": result.get("latest_digest"),
                 "latest_layers": result.get("latest_layers"),
                 "latest_reference": result.get("latest_reference"),
+                "latest_tag": result.get("latest_tag"),
                 "image_created": result.get("image_created"),
                 "latest_image_created": result.get("latest_image_created"),
                 "image_reference": result.get("image_reference"),
@@ -6280,6 +6281,7 @@ def _oci_instance_meta(vmid) -> Optional[dict]:
             "installed", "installing", "assembling", "updating", "recovering"):
         return None
     template = record.get("template") or {}
+    own_template = template
     contract = template.get("container_contract") or {}
     image = contract.get("image") or {}
     observed_image = (record.get("observed") or {}).get("image") or {}
@@ -6364,9 +6366,13 @@ def _oci_instance_meta(vmid) -> Optional[dict]:
     # which the catalog does not list: the application it belongs to does.
     stack_id = str(stack_template.get("id") or "").strip()
     secondary = _oci_secondary_member(record)
+    # The recipe the installation was made from: the stack's for its members.
+    recipe = stack_template or own_template
     if not stack_id and secondary:
         primary = _read_oci_record(member.get("primary_vmid")) or {}
-        stack_id = str(((primary.get("stack") or {}).get("template") or {}).get("id") or "").strip()
+        recipe = (primary.get("stack") or {}).get("template") or {}
+        recipe = recipe if isinstance(recipe, dict) else {}
+        stack_id = str(recipe.get("id") or "").strip()
     application = stack_id.removeprefix("image-").removesuffix("-stack")
     if not logo and stack_id and (not secondary or (application and basename.startswith(application))):
         # The main container, or one that carries the application in its own
@@ -6406,6 +6412,10 @@ def _oci_instance_meta(vmid) -> Optional[dict]:
         # The archive can have a different manifest from the registry image.
         "installed_digest": str(observed_image.get("manifest_digest") or "").strip() or None,
         "installed_image": observed_image,
+        # The recipe of the container itself, which says whether its image
+        # follows its versions.
+        "image_template": own_template,
+        "image_recipe": recipe,
         # The digest the registry served that image under. An image published
         # with a Docker-format manifest is saved under another one.
         "registry_digest": registry_digest if re.fullmatch(r"sha256:[0-9a-f]{64}", registry_digest) else None,
@@ -6638,25 +6648,62 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     if not with_latest:
         return result
     current_digest = result.get("installed_registry_digest") or installed_digest
-    # The tag the update follows, decided once for the installed image: the
-    # reference, or the one of the PostgreSQL major version of its data.
-    same_check = (known.get("installed_digest") == installed_digest
-                  and known.get("image_reference") == reference and bool(known.get("latest_reference")))
-    track = known["latest_reference"] if same_check else reference
-    cached_metadata = None
-    if (same_check and known.get("latest_digest")
-            and (known["latest_digest"] == current_digest
-                 or isinstance(known.get("latest_layers"), list))):
-        # A previously different digest needs its layers for the updater's
-        # comparison; older Monitor caches did not store them.
-        cached_metadata = {"manifest_digest": known["latest_digest"],
-                           "version": known.get("latest_version"),
-                           "created": known.get("latest_image_created"),
-                           "layers": known.get("latest_layers"),
-                           "architecture": architecture}
+    same_installed = (known.get("installed_digest") == installed_digest
+                      and known.get("image_reference") == reference)
+
+    def saved(reuse):
+        if (reuse and known.get("latest_digest")
+                and (known["latest_digest"] == current_digest
+                     or isinstance(known.get("latest_layers"), list))):
+            # A previously different digest needs its layers for the updater's
+            # comparison; older Monitor caches did not store them.
+            return {"manifest_digest": known["latest_digest"],
+                    "version": known.get("latest_version"),
+                    "created": known.get("latest_image_created"),
+                    "layers": known.get("latest_layers"),
+                    "architecture": architecture}
+        return None
+
+    def published(track, cached):
+        found = _oci_resolve(module, track, architecture, known=cached)
+        if cached and found.get("manifest_digest") == cached["manifest_digest"] and "layers" not in found:
+            # A fresh lookup confirmed the immutable platform digest. The
+            # metadata fast path omits layers, so reuse the matching saved list.
+            found = {**found, "layers": cached["layers"]}
+        return found
+
+    def newer(found):
+        digest = found.get("manifest_digest")
+        if not digest or digest == current_digest:
+            return False
+        return not (meta.get("installed_image") and module.same_image(found, meta["installed_image"]))
+
     try:
-        latest = _oci_resolve(module, track, architecture, known=cached_metadata)
-        if not same_check:
+        # An image that follows its versions is updated to its next release,
+        # asked again on every check, as the update itself does.
+        released = _oci_next_release(module, meta)
+        if released:
+            track, same_check = released, False
+            reuse = same_installed and known.get("latest_reference") == released
+        else:
+            # The tag the update follows, decided once for the installed image:
+            # the reference, or the one of the PostgreSQL major version of its data.
+            same_check = same_installed and bool(known.get("latest_reference")) and not known.get("latest_tag")
+            track = known["latest_reference"] if same_check else reference
+            reuse = same_check
+        latest = published(track, saved(reuse))
+        if released:
+            # A newer release that serves the installed image is no update:
+            # the release after it is, as the updater decides.
+            while latest.get("manifest_digest") and not newer(latest):
+                following = _oci_next_release(module, meta, after=track)
+                if not following:
+                    break
+                track = released = following
+                latest = published(track, saved(same_installed and known.get("latest_reference") == track))
+            if _oci_major_moved(module, meta.get("installed_image"), latest):
+                return {**result, "error": _OCI_POSTGRES_MAJOR, "update_available": False}
+        elif not same_check:
             try:
                 kept = _oci_same_major(module, reference, meta.get("installed_image"), latest, architecture)
             except Exception:
@@ -6674,22 +6721,31 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         if known.get("installed_digest") == installed_digest and known.get("latest_digest"):
             result.update(latest_digest=known.get("latest_digest"), latest_version=known.get("latest_version"),
                           latest_layers=known.get("latest_layers"), latest_reference=known.get("latest_reference"),
+                          latest_tag=known.get("latest_tag"),
                           latest_image_created=known.get("latest_image_created"),
                           update_available=known.get("update_available"), registry_retry=True)
             return result
         return {**result, "error": _OCI_REGISTRY_UNREACHABLE, "registry_retry": True}
-    latest_digest = latest.get("manifest_digest")
-    if cached_metadata and latest_digest == cached_metadata["manifest_digest"] and "layers" not in latest:
-        # A fresh lookup confirmed the immutable platform digest. The
-        # metadata fast path omits layers, so reuse the matching saved list.
-        latest = {**latest, "layers": cached_metadata["layers"]}
-    replaced = bool(latest_digest) and latest_digest != current_digest
-    if replaced and meta.get("installed_image"):
-        replaced = not module.same_image(latest, meta["installed_image"])
-    result.update(latest_digest=latest_digest, latest_version=latest.get("version"),
+    # The release an update moves to is named by its tag.
+    latest_tag = module.image_tag(released) if released else None
+    result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or latest.get("version"),
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
-                  latest_reference=track, update_available=replaced)
+                  latest_reference=track, latest_tag=latest_tag, update_available=newer(latest))
     return result
+
+
+def _oci_next_release(module, meta: dict, after: Optional[str] = None) -> Optional[str]:
+    """The reference of the next release of an image that follows its
+    versions, as the engine decides it; None for any other image and for an
+    engine that does not follow versions. `after` is a newer release that
+    serves the installed image. A registry that does not answer raises."""
+    following = getattr(module, "update_reference", None)
+    template = meta.get("image_template")
+    recipe = meta.get("image_recipe")
+    if not callable(following) or not isinstance(template, dict) or not template:
+        return None
+    recipe = recipe if isinstance(recipe, dict) else {}
+    return following(template, after=after, recipe=recipe) if after else following(template, recipe=recipe)
 
 
 def _oci_guest_version(vmid, template_id) -> Optional[str]:

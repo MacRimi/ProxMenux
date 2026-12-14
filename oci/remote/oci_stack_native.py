@@ -31,8 +31,9 @@ import oci_stack_adapters as adapters
 import oci_stack_replay as replay
 import oci_work_backup as work_backup
 import oci_zfs_recovery as zfs_recovery
-from oci_installation_state import (container_curl, container_namespace, image_from_archive, parse_config,
-                                    private_directory, sha, transient_image_volumes, unmounted_image_volumes,
+from oci_installation_state import (container_curl, container_namespace, image_from_archive, image_tag,
+                                    installed_recipe, parse_config, private_directory, sha, transient_image_volumes,
+                                    unmounted_image_volumes, update_reference, update_references,
                                     validate_database_transition)
 from oci_update_current import resolve_archive
 from oci_ui import translate, msg_info, msg_info2, msg_ok, msg_warn, msg_error
@@ -225,6 +226,8 @@ class NativeAdapter:
         self.learned = None
         # Members rebuilt even when their image is unchanged.
         self.forced = set()
+        # The next release of each member whose image follows its versions.
+        self.releases = None
 
     def state(self):
         return json.loads(self.journal.read_text())
@@ -421,6 +424,34 @@ class NativeAdapter:
     def is_running(self, vmid):
         return instances.command('pct', 'status', str(vmid)).strip() == b'status: running'
 
+    def next_release(self, vmid):
+        """The release a member moves to when its image follows its versions:
+        decided once for the whole stack, so the members that run the same
+        image move to the same one."""
+        if getattr(self, 'releases', None) is None:
+            self.published = {}
+            # The main container keeps the recipe of the stack.
+            self.recipe = installed_recipe(next((record for record in self.records.values()
+                                                 if isinstance(record.get('stack'), dict)), {}))
+            self.releases = update_references({member: record.get('template') for member, record in self.records.items()},
+                                              self.published, self.recipe)
+            for member, reference in sorted(self.releases.items()):
+                member_tx.log(f'next release of CT {member}: {reference}')
+                msg_info2(f"{translate('New version:')} {image_tag(reference)} ({self.describe(member)})")
+        return self.releases.get(int(vmid))
+
+    def following_release(self, vmid, reference):
+        """The release after one that serves the image a member runs: a newer
+        tag of the installed image is no update. None when none follows."""
+        member_tx.log(f'{reference} serves the image of CT {vmid}')
+        following = update_reference(self.records[int(vmid)].get('template'), self.published, after=reference,
+                                     recipe=self.recipe)
+        if following:
+            self.releases[int(vmid)] = following
+            member_tx.log(f'next release of CT {vmid}: {following}')
+            msg_info2(f"{translate('New version:')} {image_tag(following)} ({self.describe(vmid)})")
+        return following
+
     def prepare(self, record, operation, force=False, required_digest=None):
         if not getattr(self, '_marked_pending', False):
             for vmid in self.records:
@@ -430,16 +461,26 @@ class NativeAdapter:
             self._marked_pending = True
         config = instances.command('pct', 'config', str(record['vmid']))
         local_archives = (record.get('observed', {}).get('archive_path'),)
+        reference = None
         if operation == 'recreate':
             digest = record.get('observed', {}).get('resolved_registry_digest')
             archive, digest = resolve_archive(record, config, required_digest=digest,
                                               local_archives=local_archives)
         else:
+            reference = self.next_release(record['vmid'])
             kwargs = {'local_archives': local_archives,
                       'current': None if force else record['observed']['image']}
+            if reference:
+                kwargs['reference'] = reference
             if required_digest:
                 kwargs['required_digest'] = required_digest
             archive, digest = resolve_archive(record, config, **kwargs)
+            while archive is None and reference and kwargs['current'] is not None and not required_digest:
+                reference = self.following_release(record['vmid'], reference)
+                if not reference:
+                    break
+                kwargs['reference'] = reference
+                archive, digest = resolve_archive(record, config, **kwargs)
             if archive is None:
                 if int(record['vmid']) in self.forced:
                     # The same image, for a container that runs with
@@ -473,7 +514,10 @@ class NativeAdapter:
             config_hash = record.get('observed', {}).get('config_sha256')
             if config_hash:
                 proposal['base_config_sha256'] = config_hash
-        return {'archive': str(archive), 'digest': digest, 'proposal': proposal, 'import_image': import_image}
+        prepared = {'archive': str(archive), 'digest': digest, 'proposal': proposal, 'import_image': import_image}
+        if reference:
+            prepared['reference'] = reference
+        return prepared
 
     def prepare_changed_stack(self, state):
         for vmid in self.records:
@@ -598,6 +642,7 @@ class NativeAdapter:
         operation = self.plan['operation']
         member_tx.apply(self.root, vmid, Path(prepared['archive']), operation,
             proposal=prepared.get('proposal'), registry_digest=prepared['digest'],
+            **({'reference': prepared['reference']} if prepared.get('reference') else {}),
             acknowledge_external_data=self.acknowledge, coordinated=context,
             progress=f"{translate('Recreating') if operation == 'recreate' else translate('Updating')} "
                      f"{self.describe(vmid)}:")

@@ -18,8 +18,8 @@ import oci_native_reads as native_reads
 import oci_instance_transaction as transaction
 import oci_work_backup as work_backup
 import oci_layer_cache as layer_cache
-from oci_installation_state import (image_from_archive, moved_reference, postgres_major, same_image, same_major_reference, sha,
-                                     validate_database_transition)
+from oci_installation_state import (image_from_archive, image_tag, moved_reference, postgres_major, same_image,
+                                     same_major_reference, sha, update_reference, validate_database_transition)
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, msg_progress
 
 # A registry login saved by ProxMenux lets skopeo read private images.
@@ -163,11 +163,24 @@ def verify_shown(verifier, path, error):
             run_quiet([sys.executable, str(verifier), str(path)], error)
 
 
-def resolve_archive(desired, config, current=None, check=None, required_digest=None, local_archives=()):
+def next_version(desired, after=None, published=None):
+    """The reference of the next release an update installs for an image
+    that follows its versions, said on screen; None for any other image.
+    `after` is a newer release that serves the installed image."""
+    reference = update_reference(desired.get('template'), published, after)
+    if reference:
+        transaction.log(f'next release: {reference}')
+        msg_info2(f"{translate('New version:')} {image_tag(reference)}")
+    return reference
+
+
+def resolve_archive(desired, config, current=None, check=None, required_digest=None, local_archives=(),
+                    reference=None):
     # Shared by individual and coordinated operations; no guest mutation here.
     # When the registry still serves the current digest nothing is downloaded.
     # Stack members reach here with their saved record, not a candidate contract.
-    reference = moved_reference(desired['template']['container_contract']['image']['reference'])
+    # `reference` is the next release of an image that follows its versions.
+    reference = reference or moved_reference(desired['template']['container_contract']['image']['reference'])
     architecture = transaction.parse_config(config)['arch']
     msg_info(translate('Checking the image in the registry...'))
     transaction.log(f'image: {reference} ({architecture})')
@@ -436,11 +449,25 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
             transaction.warn_nearly_full([vmid])
         current = record['observed']['image'] if operation == 'update' else None
         check = lambda: backup_room(vmid, record, desired)
-        if operation == 'recreate' or layer_cache.enabled():
-            archive, digest = resolve_archive(desired, config, current, check,
-                local_archives=[record['observed'].get('archive_path')])
-        else:
-            archive, digest = resolve_archive(desired, config, current, check)
+        published = {}
+        target = next_version(desired, published=published) if operation == 'update' else None
+        cached = operation == 'recreate' or layer_cache.enabled()
+        while True:
+            moved = {'reference': target} if target else {}
+            if cached:
+                archive, digest = resolve_archive(desired, config, current, check,
+                    local_archives=[record['observed'].get('archive_path')], **moved)
+            else:
+                archive, digest = resolve_archive(desired, config, current, check, **moved)
+            if archive is not None or not target:
+                break
+            # A newer release that serves the installed image is no update:
+            # the release after it is.
+            transaction.log(f'{target} serves the installed image')
+            following = next_version(desired, after=target, published=published)
+            if not following:
+                break
+            target = following
         if archive is None:
             msg_ok(translate('The image is already up to date; nothing was changed.'))
             return
@@ -464,7 +491,7 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         with oci_operation_notice.operation([vmid], kind, application_name(record, vmid)):
             transaction.apply(instances.ROOT, vmid, archive, operation, proposal=proposal,
                               registry_digest=digest, acknowledge_external_data=acknowledge_external_data,
-                              keep_backup=file_storage, **({'force_archive': True} if keep_backup else {}))
+                              keep_backup=file_storage, **({'force_archive': True} if keep_backup else {}), **moved)
     marker = os.environ.get('OCI_RECREATED_MARKER')
     if marker:
         Path(marker).touch()

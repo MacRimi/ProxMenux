@@ -172,6 +172,7 @@ class UpdateWording(unittest.TestCase):
                  'translate': lambda text: text,
                  'msg_info': lambda text: events.append(text), 'msg_ok': lambda text: events.append(text),
                  'adopt_proxmox_changes': lambda record, config, vmid: (record, config),
+                 'next_version': lambda desired, **kwargs: None,
                  'resolve_archive': lambda desired, config, current, check, **kwargs: (None, current),
                  'kept_settings': lambda *args: self.fail('kept settings on no-op')}
         for enabled in (False, True):

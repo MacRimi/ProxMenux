@@ -467,13 +467,15 @@ def refresh_template(candidate, ui):
         latest = catalog.compose(name)
     except ConversionError as error:
         raise ConversionError(_catalog_message(error)) from error
-    # The image the installation uses stays: the one chosen at installation
-    # and the one of its GPU profile.
+    # The image the installation uses stays: the one chosen at installation,
+    # the release an image that follows its versions has reached, and the one
+    # of its GPU profile.
     from .gpu import apply_profile_image
     from .image_choice import keep
-    from .recommended import followed
+    from .recommended import followed, keep_release
     current = followed(old)
     keep(current, latest)
+    keep_release(current, latest)
     apply_profile_image(latest, candidate['deployment'].get('hardware_profile'))
     if latest == current:
         return

@@ -75,6 +75,12 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertFalse(state['checked']); self.assertEqual(state['unknown'], 1)
         self.assertFalse(state['available'])
 
+    def test_an_image_that_follows_its_versions_names_its_next_release(self):
+        self.record(); self.sidecar(latest_tag='2026.8.7')
+        self.assertEqual(self.status()['available'], [{'vmid': 110, 'title': 'app-110', 'version': '2026.8.7'}])
+        self.sidecar(latest_tag='not a tag')
+        self.assertEqual(self.status()['available'], [{'vmid': 110, 'title': 'app-110'}])
+
     def test_native_false_is_current_without_recomputing_digests(self):
         self.record(); self.sidecar(update_available=False)
         state = self.status()

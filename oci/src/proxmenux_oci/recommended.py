@@ -27,6 +27,20 @@ def followed(previous: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def keep_release(previous: dict[str, Any], template: dict[str, Any]) -> None:
+    """A newer recipe of an installation whose image follows its versions
+    keeps the release installed: its updates move it, not the recipe."""
+    remote = str(Path(__file__).resolve().parents[2] / 'remote')
+    if remote not in sys.path:
+        sys.path.insert(0, remote)
+    from oci_installation_state import image_repository, version_tracking, with_image_reference
+    reference = ((previous.get('container_contract') or {}).get('image') or {}).get('reference')
+    image = template['container_contract']['image']
+    if (isinstance(reference, str) and '@' not in reference and ':' in reference.rsplit('/', 1)[-1]
+            and image_repository(reference) == image_repository(image['reference']) and version_tracking(template)):
+        with_image_reference(template, reference)
+
+
 def latest_template(project: Path, record: dict[str, Any]) -> dict[str, Any] | None:
     """The current catalog recipe of the installed application, if it is the
     same application and image."""

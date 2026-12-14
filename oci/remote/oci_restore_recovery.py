@@ -45,7 +45,7 @@ import oci_mount_idmap as mount_idmap
 import oci_stack_modify
 from oci_host_mounts import capture_sources, validate_source
 from oci_accelerators import capture as capture_gpu_devices
-from oci_installation_state import parse_config, sha
+from oci_installation_state import catalog_directories, parse_config, sha
 from oci_ui import msg_error, msg_info, msg_info2, msg_ok, msg_warn, translate
 
 PRIVATE = ipaddress.ip_network('10.77.0.0/16')
@@ -1023,14 +1023,6 @@ def written_here(root, entry):
     generation = value.get('generation')
     directory = instances.location(root, entry['vmid']).parent
     return bool(generation) and carried.written(directory).get(generation) == carried.digest(value)
-
-
-def catalog_directories():
-    """The catalog shipped with the engine and the reviewed ones it downloaded."""
-    cache = ENGINE.parent.parent / 'catalog-cache' if ENGINE.parent.name == 'engine' else ENGINE.parent / '.catalog-cache'
-    snapshots = sorted(path for path in (cache / 'snapshots').glob('*') if path.is_dir()) \
-        if (cache / 'snapshots').is_dir() else []
-    return [ENGINE.parent / 'catalog', *snapshots]
 
 
 def host_module_lists(value):

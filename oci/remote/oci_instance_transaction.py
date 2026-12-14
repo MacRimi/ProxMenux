@@ -34,7 +34,7 @@ import oci_native_reads as native_reads
 from oci_installation_state import (container_curl, disk_size_gb, existing_disk_size, follow_moved_image,
                                     image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
                                     stated_image_volumes, transient_image_volumes, unmounted_image_volumes,
-                                    without_guest_identity, is_port_variable, told_port)
+                                    without_guest_identity, is_port_variable, told_port, with_image_reference)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -2679,8 +2679,9 @@ def create_data_holder(vmid, storage, identity, directory, architecture='amd64')
 
 def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, interrupt_after=None,
           backup_compression='zstd', acknowledge_external_data=False, coordinated=None, progress=None,
-          keep_backup=None, force_archive=False):
+          keep_backup=None, force_archive=False, reference=None):
     # A coordinated member is shown by its stack; progress prefixes the installer steps.
+    # `reference` is the next release of an image that follows its versions.
     show = not coordinated
     update = operation == 'update'
     if backup_compression not in ('zstd', 'gzip'):
@@ -2701,6 +2702,10 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
         if 'stack' in expected:
             record['stack'] = copy.deepcopy(expected['stack'])
     candidate = candidate_contract(record, operation, proposal)
+    if reference is not None:
+        if operation != 'update':
+            raise ValueError(translate('Unsupported operation'))
+        with_image_reference(candidate['template'], reference)
     drop_backup_snapshot(vmid)
     before = run('pct', 'config', str(vmid))
     for contract in (record, candidate):

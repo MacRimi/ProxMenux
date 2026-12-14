@@ -34,10 +34,10 @@ class AuthentikRecipeTests(unittest.TestCase):
         self.assertEqual(set(self.services), {"postgresql", "server", "worker"})
         self.assertEqual(self.curated["compose_stack"]["main_service"], "server")
         self.assertEqual(
-            self.services["server"]["image"], "ghcr.io/goauthentik/server:2026.8.5"
+            self.services["server"]["image"], "ghcr.io/goauthentik/server:2026.11.0"
         )
         self.assertEqual(
-            self.services["worker"]["image"], "ghcr.io/goauthentik/server:2026.8.5"
+            self.services["worker"]["image"], "ghcr.io/goauthentik/server:2026.11.0"
         )
         self.assertEqual(
             self.services["postgresql"]["image"],
@@ -151,6 +151,26 @@ class AuthentikRecipeTests(unittest.TestCase):
         self.assertTrue(services["server"]["frontend"])
         self.assertEqual(services["server"]["frontend_ipv4"], selected["server"])
         self.assertNotIn("frontend", services["postgresql"])
+
+    def test_server_and_worker_follow_releases_one_branch_at_a_time(self):
+        # Authentik publishes no rolling tag and upgrades one release branch at
+        # a time; PostgreSQL keeps following its own tag.
+        self.assertEqual(self.curated["lifecycle"]["version_tracking"], [{
+            "repository": "ghcr.io/goauthentik/server",
+            "pattern": "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$",
+            "sequential": "branch",
+        }])
+        with patch("proxmenux_oci.installer.ask_storage", return_value="local-zfs"), \
+             patch("proxmenux_oci.installer.ask_bridge", return_value="vmbr0"), \
+             patch("proxmenux_oci.host.timezone", return_value="UTC"), \
+             patch("proxmenux_oci.network.ask_addresses",
+                   return_value=({"worker": "192.0.2.21/24", "server": "192.0.2.22/24"}, "192.0.2.1")):
+            plan = build_stack(self.curated, DefaultsUI(), DEFAULT_MODE)
+        tracking = {service["name"]: (service["template"].get("lifecycle") or {}).get("version_tracking")
+                    for service in plan["services"]}
+        self.assertEqual(tracking["server"], self.curated["lifecycle"]["version_tracking"])
+        self.assertEqual(tracking["worker"], self.curated["lifecycle"]["version_tracking"])
+        self.assertIsNone(tracking["postgresql"])
 
     def test_first_run_discloses_the_initial_admin_setup_without_faking_a_password(self):
         # akadmin has no password until it is created in the setup wizard,

@@ -1058,17 +1058,32 @@ def _image_too_recent(project, vmid, min_age_days):
     import datetime
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
-    from oci_installation_state import parse_config, postgres_major, resolve_candidate, same_major_reference
+    from oci_installation_state import (installed_recipe, parse_config, postgres_major, resolve_candidate,
+                                        same_image, same_major_reference, update_reference, update_references)
     record = instances.read(instances.ROOT, vmid)
     primary = instances.stack_primary(instances.ROOT, record) or record
     members = [m['vmid'] for m in primary.get('stack', {}).get('members', [])] or [vmid]
     limit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=min_age_days)
+    records = {member: instances.read(instances.ROOT, member) for member in members}
+    # An image that follows its versions is updated to its next release.
+    published = {}
+    recipe = installed_recipe(record, primary)
+    releases = update_references({member: item['template'] for member, item in records.items()}, published, recipe)
     for member in members:
-        member_record = instances.read(instances.ROOT, member)
-        reference = member_record['template']['container_contract']['image']['reference']
+        member_record = records[member]
+        reference = (releases.get(member)
+                     or member_record['template']['container_contract']['image']['reference'])
         arch = parse_config(instances.command('pct', 'config', str(member)))['arch']
         candidate = resolve_candidate(reference, arch)
         installed_image = member_record.get('observed', {}).get('image') or {}
+        # A newer release that serves the installed image is passed over for
+        # the one after it, as the update does.
+        while member in releases and installed_image and same_image(candidate, installed_image):
+            following = update_reference(member_record['template'], published, after=reference, recipe=recipe)
+            if not following:
+                break
+            reference = following
+            candidate = resolve_candidate(reference, arch)
         # What the update installs: the major version of the data, when the
         # tag followed moved to the next one.
         kept = same_major_reference(reference, installed_image, candidate)

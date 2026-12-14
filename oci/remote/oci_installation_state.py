@@ -7,6 +7,7 @@ import contextlib
 import datetime
 import decimal
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -100,7 +101,7 @@ def command(*args):
     fresh = native_reads.read(args)
     if fresh is not None:
         return fresh
-    if args[:2] == ('skopeo', 'inspect'):
+    if args[:2] in (('skopeo', 'inspect'), ('skopeo', 'list-tags')):
         # A registry that fails for a moment is asked again before giving up.
         args = args[:2] + ('--retry-times', '3', '--retry-delay', '5s') + args[2:]
     result = subprocess.run(args, capture_output=True, timeout=300)
@@ -386,6 +387,252 @@ def follow_moved_image(template):
     source = template.get('source')
     if isinstance(source, dict) and source.get('image_repository_url') == 'https://' + old:
         source['image_repository_url'] = 'https://' + new
+
+
+def catalog_directories():
+    """The catalog shipped with the engine and the reviewed ones it downloaded."""
+    engine = Path(__file__).resolve().parent
+    cache = engine.parent.parent / 'catalog-cache' if engine.parent.name == 'engine' else engine.parent / '.catalog-cache'
+    snapshots = sorted(path for path in (cache / 'snapshots').glob('*') if path.is_dir()) \
+        if (cache / 'snapshots').is_dir() else []
+    return [engine.parent / 'catalog', *snapshots]
+
+
+TAG = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}')
+NUMBER = re.compile(r'[0-9]{1,9}')
+
+
+def tracking_entry(entry):
+    """A version tracking declaration of a recipe, checked: None when it is
+    not one the engine can follow."""
+    if not isinstance(entry, dict):
+        return None
+    repository, pattern, sequential = entry.get('repository'), entry.get('pattern'), entry.get('sequential')
+    if (not isinstance(repository, str) or not repository or not isinstance(pattern, str)
+            or not 0 < len(pattern) <= 256 or sequential not in (None, 'branch')):
+        return None
+    try:
+        groups = re.compile(pattern).groups
+    except re.error:
+        return None
+    if groups < (2 if sequential == 'branch' else 1):
+        return None
+    return {'repository': image_repository(moved_reference(repository)), 'pattern': pattern,
+            'sequential': sequential}
+
+
+def declared_version_tracking(template, repository):
+    """The version tracking a recipe declares for one image repository."""
+    lifecycle = (template or {}).get('lifecycle') if isinstance(template, dict) else None
+    entries = lifecycle.get('version_tracking') if isinstance(lifecycle, dict) else None
+    for entry in entries if isinstance(entries, list) else ():
+        checked = tracking_entry(entry)
+        if checked and checked['repository'] == repository:
+            return checked
+    return None
+
+
+def active_catalog():
+    """The catalog the menu installs and modifies from: the snapshot its
+    channel points to when the engine accepts it, otherwise the one shipped
+    with the engine."""
+    root = Path(__file__).resolve().parent.parent
+    source = str(root / 'src')
+    try:
+        if source not in sys.path:
+            sys.path.append(source)
+        from proxmenux_oci.catalog_refresh import current_catalog
+        return Path(current_catalog(root))
+    except (ImportError, OSError, ValueError):
+        return root / 'catalog'
+
+
+def stacked(recipe):
+    """Whether a recipe installs as a stack of several containers."""
+    services = (recipe.get('compose_stack') or {}).get('services') if isinstance(recipe, dict) else None
+    return isinstance(services, list) and len(services) > 1
+
+
+@functools.lru_cache(maxsize=4)
+def _catalog_tracking(directory, _stamp):
+    found = {}
+    for path in sorted([*Path(directory).glob('curated/*.json'), *Path(directory).glob('apps/*.json')]):
+        try:
+            text = path.read_text(encoding='utf-8')
+            if '"version_tracking"' not in text:
+                continue
+            template = json.loads(text)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(template, dict) or not isinstance(template.get('id'), str):
+            continue
+        lifecycle = template.get('lifecycle')
+        entries = lifecycle.get('version_tracking') if isinstance(lifecycle, dict) else None
+        for entry in entries if isinstance(entries, list) else ():
+            checked = tracking_entry(entry)
+            if checked:
+                found.setdefault((template['id'], stacked(template), checked['repository']), checked)
+    return found
+
+
+def catalog_version_tracking(recipe, repository):
+    """The version tracking the active catalog declares now for an image of
+    the recipe an installation was made from, the stack's for its members:
+    installations made before their recipe declared it follow it too. None
+    for a definition the user wrote, which keeps the tags it was given."""
+    proxmox = recipe.get('proxmox') if isinstance(recipe, dict) else None
+    if (not isinstance(recipe, dict) or not isinstance(recipe.get('id'), str)
+            or isinstance(proxmox, dict) and proxmox.get('custom_definition')):
+        return None
+    directory = active_catalog()
+    try:
+        stamp = max(item.stat().st_mtime_ns for item in (directory, directory / 'apps', directory / 'curated')
+                    if item.exists())
+    except (OSError, ValueError):
+        return None
+    found = _catalog_tracking(str(directory), stamp).get((recipe['id'], stacked(recipe), repository))
+    return dict(found) if found else None
+
+
+def version_tracking(template, recipe=None):
+    """How updates follow the versions of the image of a saved recipe: the
+    declaration the recipe kept, or the one the catalog makes now for the
+    recipe the installation was made from (`recipe`, the stack's for its
+    members; the template itself when not given). None for an image that
+    follows its tag."""
+    image = ((template or {}).get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    reference = moved_reference((image or {}).get('reference'))
+    if not isinstance(reference, str) or not reference or '@' in reference:
+        return None
+    repository = image_repository(reference)
+    return (declared_version_tracking(template, repository)
+            or catalog_version_tracking(template if recipe is None else recipe, repository))
+
+
+def installed_recipe(record, primary=None):
+    """The recipe an installation was made from: the stack's for a member of
+    one, read from its main container (`primary`); {} when that is unknown."""
+    if not isinstance(record, dict):
+        return {}
+    for holder in (record, primary):
+        stack = holder.get('stack') if isinstance(holder, dict) else None
+        if isinstance(stack, dict) and isinstance(stack.get('template'), dict):
+            return stack['template']
+    member = record.get('stack_member')
+    if isinstance(member, dict) and member.get('primary_vmid') not in (None, record.get('vmid')):
+        return {}
+    return record.get('template') if isinstance(record.get('template'), dict) else {}
+
+
+def image_tag(reference):
+    name = reference.split('@', 1)[0].rsplit('/', 1)[-1]
+    return name.split(':', 1)[1] if ':' in name else 'latest'
+
+
+def release(tag, tracking):
+    """The numeric components of a release tag, compared as integers; None
+    for any other tag, such as a candidate, a variant or a moving tag."""
+    match = re.fullmatch(tracking['pattern'], tag) if isinstance(tag, str) and TAG.fullmatch(tag) else None
+    if not match or not all(isinstance(group, str) and NUMBER.fullmatch(group) for group in match.groups()):
+        return None
+    return tuple(int(group) for group in match.groups())
+
+
+def next_release(installed, tags, tracking):
+    """The tag an update of the installed release moves to, or None when no
+    newer release is published. An image updated by branch (every component
+    but the last) takes the newest release of its own branch first, and only
+    then the newest release of the next branch: it never skips one."""
+    current = release(installed, tracking)
+    if current is None:
+        return None
+    newer = {}
+    for tag in sorted(tag for tag in tags if isinstance(tag, str)):
+        value = release(tag, tracking)
+        if value is not None and value > current:
+            newer.setdefault(value, tag)
+    if not newer:
+        return None
+    if tracking.get('sequential') == 'branch':
+        same = [value for value in newer if value[:-1] == current[:-1]]
+        branch = current[:-1] if same else min(value[:-1] for value in newer)
+        return newer[max(value for value in newer if value[:-1] == branch)]
+    return newer[max(newer)]
+
+
+def list_tags(repository):
+    """The tags the registry publishes for an image repository."""
+    data = json.loads(command('skopeo', 'list-tags', 'docker://' + repository))
+    tags = data.get('Tags') if isinstance(data, dict) else None
+    if not isinstance(tags, list):
+        raise RuntimeError(translate('Could not query the image registry'))
+    return [tag for tag in tags if isinstance(tag, str)]
+
+
+def update_reference(template, published=None, after=None, recipe=None):
+    """The reference an update installs for an image that follows its
+    versions: the next release the registry publishes. None when the image
+    follows its tag, its tag names no release, or no newer one exists.
+    `published` keeps the tags read, by repository, for the next calls.
+    `after` is a newer release that serves the installed image: the release
+    taken is the one that follows it. `recipe` is the one the installation
+    was made from, as for version_tracking()."""
+    tracking = version_tracking(template, recipe)
+    if not tracking:
+        return None
+    reference = moved_reference(template['container_contract']['image']['reference'])
+    if after is not None:
+        if not isinstance(after, str) or image_repository(after) != image_repository(reference):
+            raise ValueError(translate('Invalid image tag.'))
+        reference = after
+    installed = image_tag(reference)
+    if release(installed, tracking) is None:
+        return None
+    repository = image_repository(reference)
+    published = {} if published is None else published
+    if repository not in published:
+        published[repository] = list_tags(repository)
+    target = next_release(installed, published[repository], tracking)
+    return f'{repository}:{target}' if target else None
+
+
+def update_references(templates, published=None, recipe=None):
+    """The reference each recipe of the members of a stack updates to, by
+    key. The members that run the same image move together, from the oldest
+    release any of them has, and none of them moves back. `recipe` is the
+    stack's, the one the installation was made from."""
+    published = {} if published is None else published
+    groups = {}
+    for key, template in templates.items():
+        tracking = version_tracking(template, {} if recipe is None else recipe)
+        if not tracking:
+            continue
+        reference = moved_reference(template['container_contract']['image']['reference'])
+        value = release(image_tag(reference), tracking)
+        if value is not None:
+            groups.setdefault(image_repository(reference), []).append((value, key, tracking))
+    result = {}
+    for members in groups.values():
+        _, oldest, tracking = min(members, key=lambda member: member[0])
+        target = update_reference(templates[oldest], published, recipe={} if recipe is None else recipe)
+        if not target:
+            continue
+        wanted = release(image_tag(target), tracking)
+        result.update({key: target for value, key, _ in members if wanted is not None and wanted > value})
+    return result
+
+
+def with_image_reference(template, reference):
+    """Point a recipe at another tag of the same image repository: the
+    release an update of an image that follows its versions moved to."""
+    image = template['container_contract']['image']
+    current = moved_reference(image['reference'])
+    if (not isinstance(reference, str) or '@' in reference or image_repository(reference) != image_repository(current)
+            or not TAG.fullmatch(image_tag(reference)) or not reference.endswith(':' + image_tag(reference))):
+        raise ValueError(translate('Invalid image tag.'))
+    image['reference'] = reference
+    image['tag'] = image_tag(reference)
+    return template
 
 
 def postgres_major(image):

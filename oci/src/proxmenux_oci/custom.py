@@ -185,6 +185,8 @@ def template_from_compose(text: str, title: str | None = None, *, interpolated: 
         raise ConversionError(
             f"{translate('These container mount paths have an extension-like suffix:')} {', '.join(files)}. "
             f"{translate('This import rejects these paths without checking whether they are files or directories.')}")
+    # Written by the user: it keeps the tags it gives, whatever the catalog declares.
+    template['proxmox']['custom_definition'] = True
     return template
 
 
@@ -247,6 +249,7 @@ def _template_from_stack(compose: dict[str, Any], title: str | None, *, interpol
     if template['proxmox'].get('generic_stack_review'):
         template['compatibility']['automatic_install_candidate'] = False
         template['compatibility']['untranslated_blockers'] = template['proxmox']['generic_stack_review']
+    template['proxmox']['custom_definition'] = True
     return template
 
 

@@ -38,28 +38,28 @@
       "The worker gets an interface on the selected Proxmox bridge for outbound access; PostgreSQL stays on the private stack network."
     ],
     "mini_changelog": [],
-    "display_version": "2026.8.5",
-    "updated_at": "2026-10-21"
+    "display_version": "2026.11.0",
+    "updated_at": "2026-12-13"
   },
   "source": {
     "provider": "goauthentik",
     "repository": "https://github.com/goauthentik/authentik",
     "default_branch": "main",
     "revision": "4ec0d19b98da3c329781894cd550da95d3033954",
-    "readme_raw_url": "https://goauthentik.io/version/2026.8/lifecycle/container/compose.yml",
+    "readme_raw_url": "https://goauthentik.io/version/2026.11/lifecycle/container/compose.yml",
     "image_repository_url": "https://github.com/goauthentik/authentik/pkgs/container/server",
     "readme_pushed_at": "2026-10-21T12:57:59Z",
-    "compose_sha256": "a3e138b5a85844d15c4a7ba6339997e43c0479d9d198582c67dd19523aadc694",
+    "compose_sha256": "eadabfc4fb9a22b7ee6e9a80c86cc81aea2b59e171c59098d7d07dfaf77c8246",
     "generated_at": "2026-10-30T18:09:01+00:00"
   },
   "container_contract": {
     "service_name": "server",
     "container_name": "authentik-server",
     "image": {
-      "reference": "ghcr.io/goauthentik/server:2026.8.5",
+      "reference": "ghcr.io/goauthentik/server:2026.11.0",
       "registry": "ghcr.io",
       "repository": "ghcr.io/goauthentik/server",
-      "tag": "2026.8.5",
+      "tag": "2026.11.0",
       "digest": null,
       "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
     },
@@ -155,12 +155,12 @@
       },
       {
         "name": "worker",
-        "image": "ghcr.io/goauthentik/server:2026.8.5"
+        "image": "ghcr.io/goauthentik/server:2026.11.0"
       }
     ],
     "restart": "unless-stopped",
     "stop_grace_period": null,
-    "original_compose": "name: authentik\nservices:\n  postgresql:\n    environment:\n      POSTGRES_DB: authentik\n      POSTGRES_PASSWORD: ${GENERATED_PG_PASS}\n      POSTGRES_USER: authentik\n    healthcheck:\n      interval: 30s\n      retries: 5\n      start_period: 20s\n      test:\n        - CMD-SHELL\n        - pg_isready -h 127.0.0.1 -d authentik -U authentik\n      timeout: 5s\n    image: docker.io/library/postgres:16-alpine\n    restart: unless-stopped\n    volumes:\n      - read_only: false\n        source: database\n        target: /var/lib/postgresql/data\n  server:\n    command: server\n    depends_on:\n      postgresql:\n        condition: service_healthy\n    environment:\n      AUTHENTIK_POSTGRESQL__HOST: postgresql\n      AUTHENTIK_POSTGRESQL__NAME: authentik\n      AUTHENTIK_POSTGRESQL__PASSWORD: ${GENERATED_PG_PASS}\n      AUTHENTIK_POSTGRESQL__USER: authentik\n      AUTHENTIK_SECRET_KEY: ${GENERATED_AUTHENTIK_SECRET_KEY}\n    image: ghcr.io/goauthentik/server:2026.8.5\n    ports:\n      - 9000:9000\n      - 9443:9443\n    restart: unless-stopped\n    shm_size: 512mb\n    volumes:\n      - read_only: false\n        source: ./data\n        target: /data\n      - read_only: false\n        source: ./custom-templates\n        target: /templates\n  worker:\n    command: worker\n    depends_on:\n      postgresql:\n        condition: service_healthy\n    environment:\n      AUTHENTIK_POSTGRESQL__HOST: postgresql\n      AUTHENTIK_POSTGRESQL__NAME: authentik\n      AUTHENTIK_POSTGRESQL__PASSWORD: ${GENERATED_PG_PASS}\n      AUTHENTIK_POSTGRESQL__USER: authentik\n      AUTHENTIK_SECRET_KEY: ${GENERATED_AUTHENTIK_SECRET_KEY}\n    image: ghcr.io/goauthentik/server:2026.8.5\n    restart: unless-stopped\n    shm_size: 512mb\n    user: root\n    volumes:\n      - read_only: false\n        source: ./data\n        target: /data\n      - read_only: false\n        source: ./certs\n        target: /certs\n      - read_only: false\n        source: ./custom-templates\n        target: /templates\nvolumes:\n  database: {}\n"
+    "original_compose": "name: authentik\nservices:\n  postgresql:\n    environment:\n      POSTGRES_DB: authentik\n      POSTGRES_PASSWORD: ${GENERATED_PG_PASS}\n      POSTGRES_USER: authentik\n    healthcheck:\n      interval: 30s\n      retries: 5\n      start_period: 20s\n      test:\n        - CMD-SHELL\n        - pg_isready -h 127.0.0.1 -d authentik -U authentik\n      timeout: 5s\n    image: docker.io/library/postgres:16-alpine\n    restart: unless-stopped\n    volumes:\n      - read_only: false\n        source: database\n        target: /var/lib/postgresql/data\n  server:\n    command: server\n    depends_on:\n      postgresql:\n        condition: service_healthy\n    environment:\n      AUTHENTIK_POSTGRESQL__HOST: postgresql\n      AUTHENTIK_POSTGRESQL__NAME: authentik\n      AUTHENTIK_POSTGRESQL__PASSWORD: ${GENERATED_PG_PASS}\n      AUTHENTIK_POSTGRESQL__USER: authentik\n      AUTHENTIK_SECRET_KEY: ${GENERATED_AUTHENTIK_SECRET_KEY}\n    image: ghcr.io/goauthentik/server:2026.11.0\n    ports:\n      - 9000:9000\n      - 9443:9443\n    restart: unless-stopped\n    shm_size: 512mb\n    volumes:\n      - read_only: false\n        source: ./data\n        target: /data\n      - read_only: false\n        source: ./custom-templates\n        target: /templates\n  worker:\n    command: worker\n    depends_on:\n      postgresql:\n        condition: service_healthy\n    environment:\n      AUTHENTIK_POSTGRESQL__HOST: postgresql\n      AUTHENTIK_POSTGRESQL__NAME: authentik\n      AUTHENTIK_POSTGRESQL__PASSWORD: ${GENERATED_PG_PASS}\n      AUTHENTIK_POSTGRESQL__USER: authentik\n      AUTHENTIK_SECRET_KEY: ${GENERATED_AUTHENTIK_SECRET_KEY}\n    image: ghcr.io/goauthentik/server:2026.11.0\n    restart: unless-stopped\n    shm_size: 512mb\n    user: root\n    volumes:\n      - read_only: false\n        source: ./data\n        target: /data\n      - read_only: false\n        source: ./certs\n        target: /certs\n      - read_only: false\n        source: ./custom-templates\n        target: /templates\nvolumes:\n  database: {}\n"
   },
   "compose_stack": {
     "project_name": "authentik",
@@ -207,7 +207,7 @@
       },
       {
         "name": "worker",
-        "image": "ghcr.io/goauthentik/server:2026.8.5",
+        "image": "ghcr.io/goauthentik/server:2026.11.0",
         "is_main": false,
         "role": "dependency",
         "vmid_offset": 2,
@@ -230,7 +230,7 @@
             "AUTHENTIK_POSTGRESQL__USER": "authentik",
             "AUTHENTIK_SECRET_KEY": "${GENERATED_AUTHENTIK_SECRET_KEY}"
           },
-          "image": "ghcr.io/goauthentik/server:2026.8.5",
+          "image": "ghcr.io/goauthentik/server:2026.11.0",
           "restart": "unless-stopped",
           "shm_size": "512mb",
           "user": "root",
@@ -255,7 +255,7 @@
       },
       {
         "name": "server",
-        "image": "ghcr.io/goauthentik/server:2026.8.5",
+        "image": "ghcr.io/goauthentik/server:2026.11.0",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -278,7 +278,7 @@
             "AUTHENTIK_POSTGRESQL__USER": "authentik",
             "AUTHENTIK_SECRET_KEY": "${GENERATED_AUTHENTIK_SECRET_KEY}"
           },
-          "image": "ghcr.io/goauthentik/server:2026.8.5",
+          "image": "ghcr.io/goauthentik/server:2026.11.0",
           "ports": [
             "9000:9000",
             "9443:9443"
@@ -622,10 +622,17 @@
   },
   "lifecycle": {
     "update_strategy": "resolve-selected-tag-and-architecture-digest-then-apply-reviewed-native-lxc-update",
+    "version_tracking": [
+      {
+        "repository": "ghcr.io/goauthentik/server",
+        "pattern": "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$",
+        "sequential": "branch"
+      }
+    ],
     "registry_state": {
       "resolved_architecture": null,
       "resolved_digest": null,
-      "image_version_label": "2026.8.5",
+      "image_version_label": "2026.11.0",
       "image_created": null
     },
     "change_detection": "compare-compose-sha256-and-resolved-image-digest",

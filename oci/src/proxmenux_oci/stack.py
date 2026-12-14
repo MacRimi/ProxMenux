@@ -206,6 +206,11 @@ def service_template(parent, service, main=False):
     if image.get('digest') or ':' in service['image'].split('@', 1)[0].rsplit('/', 1)[-1]:
         image['pull_policy'] = 'resolve-written-reference-to-architecture-digest-at-install'
     single['container_contract']['image'] = image
+    # The service keeps the version tracking its stack declares for its image.
+    tracking = [copy.deepcopy(entry) for entry in (parent.get('lifecycle') or {}).get('version_tracking') or []
+                if isinstance(entry, dict) and entry.get('repository') == image['repository']]
+    if tracking:
+        single.setdefault('lifecycle', {})['version_tracking'] = tracking
     single['container_contract']['environment'] = [
         {'name': k, 'example': v, 'required': True, 'sensitive': True, 'prompt_user': False}
         for k, v in c['environment'].items()
