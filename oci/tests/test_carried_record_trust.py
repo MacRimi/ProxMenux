@@ -181,7 +181,7 @@ class RecoveryConfinementTests(unittest.TestCase):
 
     def test_settings_the_configuration_does_not_have_are_dropped(self):
         plan = self.deployment()
-        recovery.confine(plan, config(APP, "features: nesting=1\nlxc.cap.drop: \n"))
+        recovery.confine(plan, config(APP, "features: nesting=1\nlxc.cap.drop: \n"), 120)
         self.assertEqual(plan["custom_lxc"], ["lxc.cap.drop: "])
         self.assertEqual(plan["features"], ["nesting=1"])
         self.assertEqual(plan["security"], {"unprivileged": True, "options": {}})
@@ -191,8 +191,47 @@ class RecoveryConfinementTests(unittest.TestCase):
         live = config(APP, "features: nesting=1,keyctl=1,mount=nfs\nlxc.apparmor.profile: unconfined\n"
                            f"lxc.cap.drop: \n{HOOK}\nlxc.seccomp.profile: /etc/pve/lxc/120.proxmenux-seccomp\n")
         live = live.replace("unprivileged: 1\n", "")
-        recovery.confine(plan, live)
+        recovery.confine(plan, live, 120)
         self.assertEqual(plan, self.deployment())
+
+    def test_a_profile_of_the_users_own_is_not_replaced_by_the_relaxation(self):
+        for profile in ("/root/strict.seccomp", "/etc/pve/proxmenux/121.seccomp", "/etc/pve/lxc/121.proxmenux-seccomp"):
+            with self.subTest(profile=profile):
+                plan = self.deployment()
+                recovery.confine(plan, config(APP, "lxc.apparmor.profile: generated\n"
+                                                   f"lxc.seccomp.profile: {profile}\n"), 120)
+                self.assertEqual(plan["security"]["options"], {})
+
+    def test_the_relaxation_in_the_cluster_folder_is_kept(self):
+        plan = self.deployment()
+        recovery.confine(plan, config(APP, "lxc.apparmor.profile: unconfined\n"
+                                           "lxc.seccomp.profile: /etc/pve/proxmenux/120.seccomp\n"), 120)
+        self.assertEqual(plan["security"]["options"], {"apparmor_profile": "unconfined", "seccomp_profile": "relaxed"})
+
+    def test_a_container_restored_with_another_id_keeps_the_relaxation_of_its_old_id(self):
+        live = config(APP, "lxc.apparmor.profile: unconfined\nlxc.seccomp.profile: /etc/pve/proxmenux/105.seccomp\n")
+        plan = self.deployment()
+        recovery.confine(plan, live, 108, recorded=105)
+        self.assertEqual(plan["security"]["options"], {"apparmor_profile": "unconfined", "seccomp_profile": "relaxed"})
+        plan = self.deployment()
+        recovery.confine(plan, live, 108)
+        self.assertEqual(plan["security"]["options"], {"apparmor_profile": "unconfined"})
+
+    def test_the_old_id_of_each_member_comes_from_the_renumbering(self):
+        relaxed = {"security": {"options": {"seccomp_profile": "relaxed"}}}
+        value = {"vmid": 108, "deployment": copy.deepcopy(relaxed),
+                 "stack": {"members": [{"vmid": 109, "deployment": copy.deepcopy(relaxed)}]}}
+        configs = {108: config(APP, "lxc.seccomp.profile: /etc/pve/proxmenux/105.seccomp\n"),
+                   109: config(DB, "lxc.seccomp.profile: /etc/pve/proxmenux/106.seccomp\n")}
+        recovery.confine_record(value, configs, {105: 108, 106: 109})
+        for plan in (value["deployment"], value["stack"]["members"][0]["deployment"]):
+            self.assertEqual(plan["security"]["options"], {"seccomp_profile": "relaxed"})
+
+    def test_a_relaxation_named_only_in_a_snapshot_is_dropped(self):
+        plan = self.deployment()
+        recovery.confine(plan, config(APP, "[before]\nlxc.apparmor.profile: unconfined\n"
+                                           "lxc.seccomp.profile: /etc/pve/proxmenux/120.seccomp\n"), 120)
+        self.assertEqual(plan["security"]["options"], {})
 
     def test_registration_confines_the_record_and_its_member_plans(self):
         tmp = tempfile.TemporaryDirectory()
@@ -223,7 +262,7 @@ class RecoveryConfinementTests(unittest.TestCase):
 
     def test_a_usb_device_the_configuration_does_not_pass_is_dropped(self):
         plan = {"devices": [dict(self.USB), dict(self.SERIAL), {"id": "gpu", "kind": "character-device"}]}
-        recovery.confine(plan, config(APP))
+        recovery.confine(plan, config(APP), 120)
         self.assertEqual(plan["devices"], [{"id": "gpu", "kind": "character-device"}])
 
     def test_a_usb_device_the_configuration_passes_is_kept(self):
@@ -232,7 +271,7 @@ class RecoveryConfinementTests(unittest.TestCase):
                            "lxc.mount.entry: /dev/bus/usb dev/bus/usb none bind,optional,create=dir\n"
                            "lxc.cgroup2.devices.allow: c 188:* rwm\n"
                            "lxc.mount.entry: /dev/serial/by-id/usb-zigbee dev/ttyUSB0 none bind,optional,create=file\n")
-        recovery.confine(plan, live)
+        recovery.confine(plan, live, 120)
         self.assertEqual(plan["devices"], [self.USB, self.SERIAL])
 
     def test_the_copy_is_confined_before_any_host_file_is_written(self):

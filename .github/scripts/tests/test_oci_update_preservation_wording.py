@@ -137,7 +137,7 @@ class UpdateWording(unittest.TestCase):
                  'translate': lambda text: text, 'check_selected': lambda project, row: row,
                  '_selected_configuration': lambda vmid: instances.command('pct', 'config', str(vmid)),
                  'images': SimpleNamespace(offer_removal=lambda *args: None),
-                 'carry_records': lambda project, **options: {},
+                 'carry_records': lambda project, vmids=None, **options: dict.fromkeys(vmids or (), 'current'),
                  '_work_backup_ready': lambda project, ui, vmid, update=False: True,
                  '_apply_recommended': lambda project, ui, vmid, record: True,
                  '_run_lifecycle': lambda command, title: events.append(('run', command, title)) or True}
@@ -161,7 +161,8 @@ class UpdateWording(unittest.TestCase):
         events = []
         record = {'status': 'installed', 'observed': {'image': {'manifest_digest': 'sha256:current'}}}
         instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root, timeout=0: nullcontext(), OPERATION_WAIT=0,
-                                    read=lambda root, vmid: record, command=lambda *args: b'arch: amd64')
+                                    read=lambda root, vmid: record, command=lambda *args: b'arch: amd64',
+                                    await_watchdog_start=lambda vmids, timeout=None: None)
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
                                       external_changes=lambda *args: {}, preflight=lambda *args: None,
                                       warn_nearly_full=lambda *args: [],

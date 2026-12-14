@@ -79,6 +79,16 @@ def recover_state(path, state, adapter):
     held = state.get('start_at_boot_held', [])
     if not isinstance(held, list) or not {str(vmid) for vmid in held} <= ids:
         raise ValueError(translate('The journal has an incomplete recovery state'))
+    if hasattr(adapter, 'release_stale_locks'):
+        adapter.release_stale_locks(state)
+    if not state['stop_intent'] and not state['replacement_intent']:
+        # No member was stopped: nothing is restored, and a change made in
+        # Proxmox meanwhile stays; the members are only identified.
+        getattr(adapter, 'check_untouched', adapter.validate)(state['plan'])
+        save(path, state, 'rolled-back')
+        if hasattr(adapter, 'finalize'):
+            adapter.finalize(state)
+        return state
     adapter.validate(state['plan'])
     if state['replacement_intent'] and hasattr(adapter, 'verify_backups'):
         msg_info(translate('Verifying the backups...'))

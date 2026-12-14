@@ -161,6 +161,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             patch.object(transaction,'container_uptime',side_effect=lambda vmid:self.uptime),
             patch.object(transaction,'candidate_host_sources',return_value={}),
             patch.object(transaction,'prune_backups'),patch.object(transaction.image_cache,'prune',return_value=[]),
+            patch.object(transaction,'carry_record',return_value=True),
             patch.object(transaction,'cleanup_restored_format_dirs'),patch.object(transaction.runtime_settings,'restore'),
             patch.object(transaction.work_backup,'locate',side_effect=lambda directory,*a:directory),
             patch.object(instances,'observe',side_effect=observe),patch.object(Path,'exists',exists)]

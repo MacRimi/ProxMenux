@@ -625,15 +625,21 @@ def registered(root):
 
 
 def sync(root, vmids=None, mount_stopped=True, verify=False):
-    """Bring the copies of the given instances, or of all, up to date. Never
-    waits for the registry: an operation in progress carries its own copy
-    when it ends."""
+    """Bring the copies of the given instances, or of all, up to date. The
+    check before an operation, and the refresh after one, which may open a
+    stopped container, wait for the registry like an operation does; the
+    instances asked for are 'unchecked' when it could not be held, and
+    'failed' when they could not be looked at. A refresh of the running ones
+    only never waits: an operation in progress carries its own copy when it
+    ends."""
     try:
-        with instances.locked(root):
+        with instances.locked(root, timeout=instances.OPERATION_WAIT if verify or mount_stopped else 0):
             return {vmid: carry(root, vmid, mount_stopped, verify)
                     for vmid in (registered(root) if vmids is None else vmids)}
-    except (BlockingIOError, OSError, ValueError):
-        return {}
+    except BlockingIOError:
+        return dict.fromkeys(vmids or (), 'unchecked')
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return dict.fromkeys(vmids or (), 'failed')
 
 
 def main():

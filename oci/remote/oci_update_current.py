@@ -408,6 +408,7 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         record = instances.read(instances.ROOT, vmid)
         if record['status'] != 'installed' or record.get('pending_transaction') or record.get('pending_stack_transaction'):
             raise ValueError(translate('The instance is not ready to be updated'))
+        instances.await_watchdog_start([vmid])
         config = instances.command('pct', 'config', str(vmid))
         if operation == 'update':
             # A Modify proposal was prepared on the record as it is; it is not
@@ -434,7 +435,9 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
                 import oci_operation_notice
                 with oci_operation_notice.operation([vmid], 'modify', application_name(record, vmid)):
                     # Validate the native plan before an optional full backup.
-                    oci_native_modify.plan(record, desired, config)
+                    running = instances.command('pct', 'status', str(vmid)).strip() == b'status: running'
+                    oci_native_modify.refuse_high_availability(vmid, oci_native_modify.plan(record, desired, config),
+                                                               running)
                     report_own_address(record, desired)
                     backup_native_settings(vmid, keep_backup)
                     return oci_native_modify.apply(instances.ROOT, record, desired, config,
@@ -513,8 +516,9 @@ def main():
         proposal = json.loads(args.proposal.read_text()) if args.proposal else None
         update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup)
         return 0
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the registry. This operation was not started.'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(
+            error, translate('Another OCI operation is using the registry. This operation was not started.')))
         return 1
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         transaction.report_error(error, f'update-{args.vmid}')

@@ -196,6 +196,7 @@ if [[ $DRY_RUN == 1 ]]; then
 fi
 
 NODE=$(hostname)
+NODE=${NODE%%.*}
 if ! pvesh get "/nodes/${NODE}/network/${PRIVATE_BRIDGE}" >/dev/null 2>&1; then
   oci_log "Creating the persistent configuration for $PRIVATE_BRIDGE"
   oci_quiet pvesh create "/nodes/${NODE}/network" --iface "$PRIVATE_BRIDGE" --type bridge \

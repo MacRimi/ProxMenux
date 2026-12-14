@@ -93,7 +93,8 @@ class RecoveryEndsMarks(unittest.TestCase):
                 journal = registry / "transaction.json"
                 journal.write_text(json.dumps({"phase": "rolling-back", "plan": {
                     "primary_vmid": 130, "members": [{"vmid": 130}, {"vmid": 131}]}}))
-                adapter = type("Adapter", (), {"recovered_members": lambda self: {}, "records": {}})()
+                adapter = type("Adapter", (), {"recovered_members": lambda self: {}, "records": {},
+                                               "release_stale_locks": lambda self, state: None})()
                 records = {130: {"pending_stack_transaction": str(journal)}, 131: {"stack_member": {"primary_vmid": 130}}}
                 with patch.object(native.native_reads, "session", return_value=contextlib.nullcontext()), \
                         patch.object(native.instances, "locked", return_value=contextlib.nullcontext()), \

@@ -322,7 +322,7 @@ def carry_records(project, mount_stopped=True, vmids=None, verify=False, shown=F
         import oci_carried_record
         return oci_carried_record.sync(oci_carried_record.instances.ROOT, vmids, mount_stopped, verify)
     except (ImportError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-        return {}
+        return dict.fromkeys(vmids or (), 'failed')
     finally:
         if shown:
             console.stop_spinner()
@@ -439,12 +439,28 @@ def _clean_orphans(project):
         pass
 
 
+def _move_legacy_seccomp(project):
+    """Containers installed before the shared seccomp folder take it, before
+    any operation reads them; one in use is moved on a later visit."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    import oci_runtime_settings
+    if not instances.ROOT.is_dir():
+        return
+    try:
+        oci_runtime_settings.migrate_legacy_seccomp(instances.ROOT)
+    except Exception:
+        # Never in the way of the operation asked for.
+        pass
+
+
 def _interactive_management(project, ui):
     if os.geteuid() != 0 or not shutil.which('pct'):
         ui.message(translate('This interface runs on the Proxmox node as root. Open OCI manager Apps from the ProxMenux menu on the Proxmox host.'), translate('OCI management'))
         return
     _clean_orphans(project)
     recover_automatically(project)
+    _move_legacy_seccomp(project)
     offer_recovery(project, ui)
     carry_records(project, mount_stopped=False, shown=_records_unread(project),
                   heading=translate('Manage installed OCI applications'))
@@ -608,8 +624,16 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
     shown = {'shown': True, 'heading': heading, 'message': translate('Checking the container...')} if heading else {}
     # A container that came back from another node or from an older backup
     # carries the record that describes it; the one of this host is not used.
-    if carry_records(project, vmids=[row['vmid']], verify=True, **shown).get(row['vmid']) == 'stale':
+    checked = carry_records(project, vmids=[row['vmid']], verify=True, **shown).get(row['vmid'])
+    if checked == 'stale':
         ui.message(translate('This container was restored or came back from another host after its record on this host was written. Open this menu again to recover it; the container was not modified.'),
+                   translate('OCI management'))
+        return False
+    # Without the check, a container that came back would be overwritten.
+    if checked == 'unchecked':
+        raise BlockingIOError(translate('Another OCI operation is using the instance registry. Wait for it to finish and open this menu again; no container is modified.'))
+    if checked not in ('carried', 'current', 'skipped'):
+        ui.message(translate('The container could not be checked against its record. Try again later; the container was not modified.'),
                    translate('OCI management'))
         return False
     row = check_selected(project, row)
@@ -1141,6 +1165,7 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
         return EXIT_FAILED
     try:
         recover_automatically(project)
+        _move_legacy_seccomp(project)
         row = next((r for r in saved_inventory(project) if r['vmid'] == vmid), None)
         if row is None:
             ui.message(translate('This container is not a registered OCI instance.'), translate('OCI management'))

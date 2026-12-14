@@ -4,14 +4,17 @@
 Proxmox has no restart policy: when the process of an application container
 ends, the container stays stopped. This service watches the containers whose
 record asks for it and starts again the one that stopped without anybody
-asking: a stop, a shutdown, a backup, a migration or a ProxMenux operation is
-never undone, and neither is a container that was already stopped when the
-service first saw it.
+asking: a stop, a shutdown, a backup that stops it, a snapshot rollback, a
+migration or a ProxMenux operation is never undone, and neither is a
+container that was already stopped when the service first saw it.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -28,7 +31,8 @@ CGROUPS = Path('/sys/fs/cgroup/lxc')
 CONFIGS = Path('/etc/pve/lxc')
 STACK_CONTRACTS = Path('/etc/pve/priv')
 HA_RESOURCES = Path('/etc/pve/ha/resources.cfg')
-TASKS = (Path('/var/log/pve/tasks/active'), Path('/var/log/pve/tasks/index'))
+TASK_LOGS = Path('/var/log/pve/tasks')
+TASKS = (TASK_LOGS / 'active', TASK_LOGS / 'index')
 INTERVAL = 10
 # The clock of a task has one second of resolution.
 TOLERANCE = 2
@@ -42,13 +46,19 @@ NOTICE_EVERY = 3600
 DELAYS = (0, 30, 60, 120, 300)
 # The marks of an operation are kept for the notices that arrive after it ends.
 OPERATION_GRACE = 120
-STOP_TASKS = {'vzstop', 'vzshutdown', 'vzsuspend', 'vzreboot', 'vzdestroy', 'vzmigrate', 'vzrestore', 'vzdump'}
+# How long the start of a container may take, and the start of each container
+# the hook of a multi-container application starts first, on top of its check.
+START_LIMIT = 300
+# How long a start stopped at its limit has to end.
+STOP_WAIT = 30
+STOP_TASKS = {'vzstop', 'vzshutdown', 'vzsuspend', 'vzreboot', 'vzdestroy', 'vzmigrate', 'vzrestore', 'vzdump',
+              'vzrollback'}
 HOST_TASKS = {'stopall', 'migrateall'}
 
 
 def new_state(installation_id=None):
     return {'installation_id': installation_id, 'seen': None, 'since': None,
-            'attempts': 0, 'retry_at': 0.0, 'settled': False, 'noticed': None}
+            'attempts': 0, 'retry_at': 0.0, 'settled': False, 'noticed': None, 'starting': None}
 
 
 def notice_due(state, now):
@@ -61,8 +71,8 @@ def notice_due(state, now):
 
 
 def parse_tasks(text, active):
-    """The tasks of a Proxmox task list as (type, id, end); `end` is None
-    while the task runs. The list of active tasks carries one more column."""
+    """The tasks of a Proxmox task list as (type, id, end, upid); `end` is
+    None while the task runs. The list of active tasks carries one more column."""
     tasks = []
     for line in text.splitlines():
         fields = line.split()
@@ -76,16 +86,39 @@ def parse_tasks(text, active):
             end = int(stamp[0], 16) if stamp else None
         except ValueError:
             continue
-        tasks.append((parts[5], parts[6], end))
+        tasks.append((parts[5], parts[6], end, fields[0]))
     return tasks
 
 
+def backup_stops(upid):
+    """Whether a backup accounts for the stop of its container: it ran in
+    stop mode, or the container was already stopped. A snapshot or suspend
+    backup leaves the container running, so a stop during one is a crash.
+    A log that cannot be read counts as a stop."""
+    try:
+        start = upid.split(':')[4]
+        with (TASK_LOGS / start[-1].upper() / upid).open('rb') as handle:
+            text = handle.read(65536).decode(errors='replace')
+    except (OSError, IndexError, ValueError):
+        return True
+    mode = re.search(r'backup mode: (\w+)', text)
+    status = re.search(r'status = (\w+)', text)
+    return not (mode and mode.group(1) in ('snapshot', 'suspend') and status and status.group(1) == 'running')
+
+
 def stop_requested(tasks, vmid, seen):
-    """Whether somebody asked for the container, or for every guest of the
-    host, to stop: the request is still running or ended after the container
-    was last seen running."""
-    return any((kind in HOST_TASKS or (kind in STOP_TASKS and target == str(vmid)))
-               and (end is None or end >= seen - TOLERANCE) for kind, target, end in tasks)
+    """The task by which somebody asked for the container, or for every guest
+    of the host, to stop: the request is still running or ended after the
+    container was last seen running. None when nobody asked."""
+    for kind, target, end, upid in tasks:
+        if not (kind in HOST_TASKS or (kind in STOP_TASKS and target == str(vmid))):
+            continue
+        if end is not None and end < seen - TOLERANCE:
+            continue
+        if kind == 'vzdump' and not backup_stops(upid):
+            continue
+        return kind
+    return None
 
 
 def decide(state, running, now, busy, requested):
@@ -190,6 +223,18 @@ def dependencies(vmid):
         return []
 
 
+def start_limit(vmid):
+    """How long the start of the container may run: the hook of a
+    multi-container application starts each dependency first and waits for
+    its health check."""
+    try:
+        contract = json.loads((STACK_CONTRACTS / f'proxmenux-stack-{vmid}.json').read_text())
+        return START_LIMIT + sum(START_LIMIT + int(item['healthcheck']['timeout_seconds'])
+                                 for item in contract.get('dependencies', []))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return START_LIMIT
+
+
 def is_busy(vmid, now):
     """Something is working on the container, on a container it depends on,
     such as a backup, or on the host: look again later."""
@@ -220,12 +265,83 @@ def read_tasks():
     return tasks
 
 
-def start(vmid):
+def launch(vmid):
     # In a scope of its own: what Proxmox leaves running for the container,
     # such as its DHCP client, must not end when this service is restarted.
-    result = subprocess.run(['systemd-run', '--scope', '--quiet', '--collect', 'pct', 'start', str(vmid)],
-                            capture_output=True, text=True, check=False, timeout=300)
-    return result.returncode == 0
+    return subprocess.Popen(['systemd-run', '--scope', '--quiet', '--collect', 'pct', 'start', str(vmid)],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def started(state, now, vmid):
+    """How the last start of the watchdog went: None when there is none,
+    'running' while it runs, else 'started' or 'failed'. A start that runs
+    past its limit is stopped and failed. The wait before the next attempt
+    counts from the end of the start."""
+    starting = state.get('starting')
+    if starting is None:
+        return None
+    process, began, limit = starting
+    code = process.poll()
+    if code is None:
+        if now - began < limit:
+            return 'running'
+        process.terminate()
+        try:
+            process.wait(timeout=STOP_WAIT)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        code = -1
+    state['starting'] = None
+    instances.clear_start(vmid)
+    state['retry_at'] += max(0, now - began)
+    return 'started' if code == 0 else 'failed'
+
+
+def installing_elsewhere(root, vmid):
+    """Whether the registry is held by the installation of another, new
+    container: an installer holds it while it runs and works only on its own
+    container."""
+    for path in root.glob('*/oci-compose.json'):
+        try:
+            record = json.loads(path.read_text())
+            if (record.get('status') == 'installing' and int(record.get('vmid')) != vmid
+                    and not record.get('pending_transaction') and not record.get('pending_stack_transaction')
+                    and oci_operation_notice.alive(record.get('installer'))):
+                return True
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return False
+
+
+def registry(vmid):
+    """The registry lock for a look at the container. A new installation
+    holds it for its whole run and never touches the container, so its run
+    does not hold up the look. BlockingIOError while another operation
+    holds it."""
+    held = contextlib.ExitStack()
+    held.bypassed = False
+    try:
+        held.enter_context(instances.locked(instances.ROOT))
+    except BlockingIOError:
+        if not installing_elsewhere(instances.ROOT, vmid):
+            raise
+        held.bypassed = True
+    return held
+
+
+def mark_before_start(vmid, limit, now, bypassed):
+    """Mark the start before it is launched, so an operation that takes the
+    registry lock waits for it. Without the lock, the start goes on only while
+    the new installation still holds the lock."""
+    try:
+        instances.mark_start(vmid, [vmid, *dependencies(vmid)], os.getpid(), now + limit + INTERVAL + STOP_WAIT)
+    except (OSError, ValueError):
+        return not bypassed
+    if bypassed and not installing_elsewhere(instances.ROOT, vmid):
+        instances.clear_start(vmid)
+        return False
+    return True
 
 
 def look(states, now):
@@ -236,16 +352,30 @@ def look(states, now):
         state = states.get(vmid)
         if state is None or state.get('installation_id') != installation_id:
             state = states[vmid] = new_state(installation_id)
+        outcome = started(state, now, vmid)
+        if outcome == 'running':
+            # No decision, and no attempt charged, while its start runs.
+            continue
+        if outcome == 'started' and notice_due(state, now):
+            oci_operation_notice.notify('oci_watchdog_restarted',
+                                        {'app_name': name, 'vmid': vmid, 'containers': f'CT {vmid}'})
         running = is_running(vmid)
         if running or state['seen'] is None or state['settled']:
             decide(state, running, now, lambda: is_busy(vmid, now),
                    lambda seen: stop_requested(read_tasks(), vmid, seen))
             continue
         notice = None
+        request = []
+
+        def requested(seen):
+            request.append(stop_requested(read_tasks(), vmid, seen))
+            return request[-1] is not None
+
         try:
             # Updates/removals hold this lock too. Recheck the record and the
             # live identity before deciding, without charging busy operations a retry.
-            with instances.locked(instances.ROOT):
+            # The start begins under the lock and runs without it.
+            with registry(vmid) as held:
                 current = watched(instances.ROOT).get(vmid)
                 if current is None or current[1] != installation_id:
                     states.pop(vmid, None)
@@ -257,17 +387,35 @@ def look(states, now):
                     states.pop(vmid, None)
                     continue
                 name = current[0]
-                action = decide(state, is_running(vmid), now, lambda: is_busy(vmid, now),
-                                lambda seen: stop_requested(read_tasks(), vmid, seen))
+                charged = (state['attempts'], state['retry_at'])
+                action = decide(state, is_running(vmid), now, lambda: is_busy(vmid, now), requested)
+                limit = start_limit(vmid) if action == 'start' else None
+                if action == 'start' and not mark_before_start(vmid, limit, now, held.bypassed):
+                    # Started on a later look, without charging an attempt.
+                    state['attempts'], state['retry_at'] = charged
+                    action = None
+                if request and request[-1] == 'vzdump':
+                    print(translate('CT {vmid} ({name}) stopped during its backup; it is not started again').format(
+                        vmid=vmid, name=name), flush=True)
                 if action == 'start':
                     print(translate('CT {vmid} ({name}) stopped on its own; starting it again (attempt {attempt})').format(
                         vmid=vmid, name=name, attempt=state['attempts']), flush=True)
                     try:
-                        started = start(vmid)
+                        process = launch(vmid)
                     except (OSError, subprocess.SubprocessError):
-                        started = False
-                    if started and notice_due(state, now):
-                        notice = 'oci_watchdog_restarted'
+                        process = None
+                    if process is None:
+                        instances.clear_start(vmid)
+                    else:
+                        state['starting'] = (process, now, limit)
+                        try:
+                            # Operations wait for the start through its mark.
+                            instances.mark_start(vmid, [vmid, *dependencies(vmid)], process.pid,
+                                                 now + limit + INTERVAL + STOP_WAIT)
+                        except (OSError, ValueError):
+                            # Without a mark the start runs under the lock.
+                            with contextlib.suppress(subprocess.TimeoutExpired):
+                                process.wait(timeout=limit)
                 elif action == 'give-up':
                     print(translate('CT {vmid} ({name}) could not be kept running; it is left stopped').format(
                         vmid=vmid, name=name), flush=True)
@@ -354,13 +502,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('run')
-    commands.add_parser('install')
+    install = commands.add_parser('install')
+    # Only when an installed application has the watchdog on.
+    install.add_argument('--if-watched', action='store_true')
     change = commands.add_parser('set')
     change.add_argument('vmid', type=int)
     change.add_argument('state', choices=['on', 'off'])
     args = parser.parse_args()
     if args.command == 'install':
-        ensure_service()
+        if not args.if_watched or watched(instances.ROOT):
+            ensure_service()
     elif args.command == 'set':
         try:
             vmids = set_watchdog(instances.ROOT, args.vmid, args.state == 'on')

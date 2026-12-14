@@ -298,7 +298,8 @@ def remove_host_state(vmid, shared=True, apps=True):
     node of the cluster reads are left alone; without `apps`, the App tab
     registration is."""
     for include in (runtime_settings.legacy_include_path(vmid), runtime_settings.seccomp_path(vmid),
-                    *((runtime_settings.include_path(vmid),) if shared else ())):
+                    *((runtime_settings.include_path(vmid), runtime_settings.cluster_seccomp_path(vmid))
+                      if shared else ())):
         _unlink(include)
     usb_passthrough.remove(vmid)
     hook = SNIPPETS / f'proxmenux-rclone-{int(vmid)}-fuse-hook.sh'
@@ -368,7 +369,8 @@ def _leftovers(vmid, shared=True):
              usb_passthrough.rule_path(vmid), SNIPPETS / f'proxmenux-rclone-{int(vmid)}-fuse-hook.sh',
              MONITOR_APPS / f'{int(vmid)}.json', *oci_console.LOG_DIR.glob(f'{int(vmid)}.console.log*')]
     if shared:
-        paths += [runtime_settings.include_path(vmid), CLUSTER_RECORDS / f'{int(vmid)}.json',
+        paths += [runtime_settings.include_path(vmid), runtime_settings.cluster_seccomp_path(vmid),
+                  CLUSTER_RECORDS / f'{int(vmid)}.json',
                   public_routes.include_path(vmid), public_routes.contract_path(vmid)]
         if _oci_app_copy(vmid):
             return True
@@ -669,6 +671,7 @@ def sweep_orphans(root):
     for directory, pattern in ((runtime_settings.include_path(0).parent, r'([0-9]+)\.sysctls'),
                                (runtime_settings.legacy_include_path(0).parent, r'([0-9]+)\.proxmenux-sysctls'),
                                (runtime_settings.seccomp_path(0).parent, r'([0-9]+)\.proxmenux-seccomp'),
+                               (runtime_settings.cluster_seccomp_path(0).parent, r'([0-9]+)\.seccomp'),
                                (usb_passthrough.RULES, r'99-proxmenux-oci-([0-9]+)\.rules'),
                                (oci_console.LOG_DIR, r'([0-9]+)\.console\.log.*'),
                                (SNIPPETS, r'proxmenux-rclone-([0-9]+)-fuse-hook\.sh'),
@@ -808,6 +811,22 @@ def _blocked(member, config):
     return None
 
 
+def _high_availability():
+    """The guests HA manages, as `ct:<vmid>`. Proxmox leaves the stop of
+    such a container to the HA manager, which acts later, so its destroy
+    would fail with the container still running."""
+    unreadable = translate('The high availability resources of the cluster could not be read; nothing was removed.')
+    try:
+        resources = json.loads(instances.command('pvesh', 'get', '/cluster/ha/resources', '--output-format', 'json'))
+    except FileNotFoundError:
+        return set()  # Not a Proxmox VE node: there is no HA manager.
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        raise ValueError(unreadable) from error
+    if not isinstance(resources, list):
+        raise ValueError(unreadable)
+    return {resource.get('sid') for resource in resources if isinstance(resource, dict)}
+
+
 def _drop_stack_contract(primary_id, records, keep_rest=False):
     """Remove the start contract at the VMID of a main container when it
     names one of `records` as it is recorded: it is this installation's.
@@ -943,6 +962,19 @@ def removal_plan(root, vmid, reader=None, answers=None):
     return primary_id, primary, plan
 
 
+def refuse_high_availability(plan):
+    """Refuses, before any container is touched, the removal of one that HA
+    manages."""
+    destroyed = [member for member, _, _, state in plan if state == 'destroy']
+    managed = _high_availability() if destroyed else set()
+    for member in destroyed:
+        if f'ct:{member}' in managed:
+            raise ValueError(translate(
+                'This container is managed by high availability. Remove ct:{vmid} from HA (Datacenter → HA, '
+                'or ha-manager remove ct:{vmid}) and remove the application again; nothing was removed.'
+            ).replace('{vmid}', str(member)))
+
+
 def _destroy(member):
     subprocess.run(['pct', 'stop', str(member)], check=False, capture_output=True)
     try:
@@ -966,6 +998,8 @@ def _remove_routes(member, identity):
 
 def remove(root, vmid, answers=None):
     primary_id, primary, plan = removal_plan(root, vmid, answers=answers)
+    refuse_high_availability(plan)
+    instances.await_watchdog_start([member for member, _, _, _ in plan])
     owned = [record for _, record, _, _ in plan if record is not None]
     kept = host_directories_of(owned)
     granted = granted_directories_of(owned)
@@ -1093,8 +1127,8 @@ def main():
         with instances.locked(args.root, timeout=instances.OPERATION_WAIT):
             answers = {**dict.fromkeys(args.kept, False), **dict.fromkeys(args.confirmed, True)}
             incomplete = remove(args.root, args.vmid, answers)
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the instance registry'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(error, translate('Another OCI operation is using the instance registry')))
         return 1
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
         msg_error(str(error) or type(error).__name__)

@@ -43,7 +43,8 @@ class SelectionSetupWording(TestCase):
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: [],
             _clean_orphans=lambda project: None,
-            recover_automatically=lambda project: None, offer_recovery=lambda project, ui: None,
+            recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
+            offer_recovery=lambda project, ui: None,
             carry_records=lambda project, **options: {}, _records_unread=lambda project: False,
             translate=lambda s: s)
         fn(Path('/fixture'), ui)
@@ -58,7 +59,8 @@ class SelectionSetupWording(TestCase):
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: next(rows),
             _clean_orphans=lambda project: None,
-            recover_automatically=lambda project: None, offer_recovery=lambda project, ui: None,
+            recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
+            offer_recovery=lambda project, ui: None,
             carry_records=refresh, _records_unread=lambda project: unread,
             manage_instance=manage, menu_size=lambda: 10,
             STATUS_LABELS={}, translate=lambda s: s)

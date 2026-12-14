@@ -46,8 +46,8 @@ def extracted(path, name, scope):
     return scope[name]
 
 
-REMOVE_HELPERS = ('removal_plan', 'member_record', '_blocked', 'current_settings', '_destroy', '_remove_routes',
-                  'leftover_member')
+REMOVE_HELPERS = ('removal_plan', 'refuse_high_availability', 'member_record', '_blocked', 'current_settings',
+                  '_destroy', '_remove_routes', 'leftover_member')
 
 
 def removal_scope(path, scope):
@@ -65,10 +65,12 @@ def removal_scope(path, scope):
     scope.setdefault('SYS_NET', Path('/inert/net'))
     scope.setdefault('STACK_CONTRACTS', Path('/inert/priv'))
     scope.setdefault('_oci_registrations_only', lambda vmid: True)
+    scope.setdefault('_high_availability', lambda: set())
     fake = scope.get('instances')
     if fake is not None:
         for name, value in (('has_contract', lambda root, vmid: False), ('other_guest', lambda record, config: False),
-                            ('guest_exists', lambda vmid: False), ('retire', lambda root, vmid, record: None)):
+                            ('guest_exists', lambda vmid: False), ('retire', lambda root, vmid, record: None),
+                            ('await_watchdog_start', lambda vmids, timeout=None: None)):
             if not hasattr(fake, name):
                 setattr(fake, name, value)
 

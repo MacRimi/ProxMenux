@@ -47,7 +47,7 @@ class MonitorModifyContractTests(TestCase):
                     if isinstance(item, ast.FunctionDef) and item.name == 'manage_instance')
         row = {'vmid': 101, 'reason': 'matched', 'stack': None, 'pending': False, 'status': 'installed'}
         run_lifecycle = Mock()
-        scope = {'carry_records': lambda *_, **__: {}, 'check_selected': lambda _project, selected: selected,
+        scope = {'carry_records': lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current'), 'check_selected': lambda _project, selected: selected,
                  'translate': lambda text: text, '_run_lifecycle': run_lifecycle, '_manage_stack': Mock()}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), str(MENU), 'exec'), scope)
         ui = Mock()

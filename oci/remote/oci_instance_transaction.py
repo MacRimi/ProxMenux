@@ -262,6 +262,10 @@ def recover_untouched(root, journal):
             state = json.loads(Path(journal).read_text())
             if state.get('coordinated') or state.get('phase') in TERMINAL:
                 return False
+            # A backup killed when it ran out of time leaves its lock.
+            identity = (state.get('record') or {}).get('installation_id')
+            if identity and state.get('phase') in STEP_LOCKS:
+                release_stale_lock(state['vmid'], {state['phase']}, identity)
             if not as_found(state, run('pct', 'config', str(state['vmid']))):
                 return False
             recover(root, Path(journal))
@@ -321,7 +325,9 @@ def run(*args):
     log_output(None if private_description or tuple(args[:2]) in DATA_COMMANDS else result.stdout,
                None if private_description else result.stderr)
     if result.returncode:
-        error = RuntimeError(f"{args[0]} {translate('failed with exit code')} {result.returncode}")
+        locked = LOCKED.search(result.stderr or b'')
+        error = RuntimeError(f"{args[0]} {translate('failed with exit code')} {result.returncode}"
+                             + (f': {locked[0].decode()}' if locked else ''))
         error.stderr = None if private_description else result.stderr
         raise error
     if tuple(args[:2]) == ('pct', 'config'):
@@ -881,6 +887,23 @@ def without_backup_snapshot(config):
     return b''.join(line for line in config.splitlines(keepends=True) if line.strip() != b'parent: vzdump')
 
 
+def without_snapshot_mark(config):
+    """The current settings of a configuration, without the line that names
+    its latest snapshot and without the sections of its snapshots: taking or
+    removing a snapshot in Proxmox changes no setting."""
+    current = config.split(b'\n[', 1)[0] + (b'\n' if b'\n[' in config else b'')
+    return b''.join(line for line in current.splitlines(keepends=True) if not line.startswith(b'parent: '))
+
+
+def refuse_snapshots(config):
+    """A container is replaced with its disks, and Proxmox deletes its
+    snapshots with it. One with snapshots of the user is not replaced: they
+    are removed in Proxmox first, by the user."""
+    snapshot = parse_config(without_backup_snapshot(config).split(b'\n[', 1)[0]).get('parent')
+    if snapshot:
+        raise ValueError(f"{translate('The container has snapshots in Proxmox, which replacing it would delete. Remove them in Proxmox and try again. Latest snapshot:')} {snapshot}")
+
+
 def without_start_at_boot(config):
     """The configuration without the start at boot of its current settings."""
     lines, current = [], True
@@ -957,11 +980,11 @@ def drop_backup_snapshot(vmid):
 
 def settings(config):
     """The settings of a configuration to compare with those saved: without
-    that mark, without the lines that follow the mount points, and with the
+    its snapshots, without the lines that follow the mount points, and with the
     start command as the application has it, without the init ProxMenux may
     run it behind."""
     values = parse_config(oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(
-        without_guest_identity(without_backup_snapshot(config))))))
+        without_guest_identity(without_snapshot_mark(config))))))
     if 'entrypoint' in values:
         values['entrypoint'] = halt_relay.unwrap(values['entrypoint'])
     return values
@@ -1384,7 +1407,9 @@ def required_paths_kept(record, candidate):
         raise ValueError(f"{translate('Required persistent paths cannot be removed')}: {', '.join(missing)}")
 
 
-def preflight(record, candidate, config, coordinated=None, in_place=False, baseline=True):
+def preflight(record, candidate, config, coordinated=None, in_place=False, baseline=True, adopting=False):
+    # `adopting`: the record takes the settings of the container, which is
+    # not replaced now.
     check_runtime(candidate.get('template'))
     deployment = record['deployment']
     desired = candidate['deployment']
@@ -1398,6 +1423,8 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('Stack members are updated together with their stack'))
     if instances.identity(config) != record['installation_id']:
         raise ValueError(translate('The container identity changed; the container is not replaced'))
+    if not in_place and not adopting:
+        refuse_snapshots(config)
     if not in_place and not coordinated:
         # A stack checks its members itself; an in-place edit keeps the container.
         refuse_high_availability(record['vmid'])
@@ -1413,8 +1440,10 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         # and backed up: one it cannot use is refused before.
         mount_idmap.application_ids(desired, candidate.get('template'))
     check_lxc_overrides(desired)
-    # Lines the user added are carried over and are not part of what is checked.
-    config = runtime_settings.without_custom_lxc(without_backup_snapshot(config), deployment)
+    # Lines the user added are carried over and are not part of what is
+    # checked, nor is the name of the latest snapshot.
+    config = runtime_settings.without_custom_lxc(
+        b''.join(line for line in config.splitlines(keepends=True) if not line.startswith(b'parent: ')), deployment)
     cfg = parse_config(config)
     for key in ('lxc.init.uid', 'lxc.init.gid'):
         if key in cfg and not re.fullmatch(r'[0-9]+', cfg[key]):
@@ -2243,6 +2272,116 @@ def owned(vmid, marker):
     return data
 
 
+# The Proxmox locks each step can leave on a guest when it is killed.
+STEP_LOCKS = {
+    'backing-up': {'backup'},
+    'parking-data': {'disk'},
+    'data-parked': {'mounted'},
+    'installing-candidate': {'create', 'disk', 'mounted'},
+    'recovering': {'disk'},
+    'restoring-backup': {'create', 'disk'},
+    'checking-recovery': {'mounted'},
+}
+# Steps that create the container itself, and those that create its
+# temporary data container: the journal holds the VMID before `pct create`.
+CREATING_STEPS = {'installing-candidate', 'restoring-backup'}
+STAGE_CREATING_STEPS = {'creating-stage', 'backup-ready'}
+# Steps that remove the container itself. While `pct destroy` runs, the
+# configuration holds only its `destroyed` lock.
+DESTROYING_STEPS = {'replacing-root'}
+DEAD_LOCKS = frozenset({'create', 'destroyed'})
+PROC = Path('/proc')
+LOCKED = re.compile(rb'\b(?:CT|VM)(?: [0-9]+)? is locked \([a-z-]+\)')
+
+
+def lock_holder_alive(vmid):
+    """Whether a process that can hold a Proxmox lock on the guest still
+    runs: a Proxmox task naming it, `pct` with it as an argument, or any
+    backup. Unknown counts as alive."""
+    wanted = str(int(vmid)).encode()
+    try:
+        entries = [entry for entry in PROC.iterdir() if entry.name.isdigit()]
+    except OSError:
+        return True
+    for entry in entries:
+        if int(entry.name) == os.getpid():
+            continue
+        try:
+            argv = [arg for arg in (entry / 'cmdline').read_bytes().split(b'\0') if arg]
+        except OSError:
+            continue
+        if not argv:
+            continue
+        if argv[0].startswith(b'task UPID:'):
+            # task UPID:node:pid:pstart:starttime:type:id:user:
+            fields = argv[0].split(b':')
+            if len(fields) > 7 and (fields[6] == wanted or (fields[5] == b'vzdump' and not fields[6])):
+                return True
+            continue
+        names = {os.path.basename(arg) for arg in argv[:3]}
+        if b'vzdump' in names or (names & {b'pct', b'lxc-usernsexec'} and wanted in argv[1:]):
+            return True
+    return False
+
+
+def main_settings(config):
+    return parse_config(config.split(b'\n[', 1)[0])
+
+
+def dead_locks(steps):
+    """The locks a killed creation or removal of the container itself, in
+    these steps, can leave on a configuration without notes."""
+    if steps & CREATING_STEPS:
+        return DEAD_LOCKS
+    return frozenset({'destroyed'}) if steps & DESTROYING_STEPS else frozenset()
+
+
+def discard_dead_creation(vmid, locks=DEAD_LOCKS):
+    """Remove what a killed `pct create`, `pct restore` or `pct destroy` of
+    this operation left: a configuration locked `create` or `destroyed`,
+    without notes, that no process is writing. Only for a step whose journal
+    recorded the VMID before creating or removing it. Returns whether it
+    removed it."""
+    settings = main_settings(run('pct', 'config', str(vmid)))
+    lock = settings.get('lock')
+    if lock not in locks or 'description' in settings or lock_holder_alive(vmid):
+        return False
+    log(f'removing the container a killed creation or removal left: CT {vmid} ({lock})')
+    run('pct', 'unlock', str(vmid))
+    run('pct', 'destroy', str(vmid))
+    return True
+
+
+def release_stale_lock(vmid, steps, marker):
+    """Free the Proxmox lock a killed step of this operation left on a guest
+    of its own, when no process holds it any more. Returns the lock left on
+    the guest; None when there is none or those steps leave none."""
+    allowed = set().union(*(STEP_LOCKS.get(step, set()) for step in steps))
+    if not allowed:
+        return None
+    settings = main_settings(run('pct', 'config', str(vmid)))
+    lock = settings.get('lock')
+    if (not lock or lock not in allowed or marker not in settings.get('description', '')
+            or lock_holder_alive(vmid)):
+        return lock or None
+    log(f'releasing the Proxmox lock a killed step left: CT {vmid} ({lock})')
+    if lock == 'mounted':
+        return None if oci_mount_lock.unmount(vmid, run) else lock
+    try:
+        run('pct', 'unlock', str(vmid))
+    except (RuntimeError, subprocess.SubprocessError):
+        return lock
+    return None
+
+
+def config_differences(before, config):
+    """The settings that differ from the configuration the operation found,
+    with the lock Proxmox holds named."""
+    changed = instances.changed_settings({'observed': {'config': before}}, config)
+    lock = main_settings(config).get('lock')
+    return [f'lock ({lock})' if name == 'lock' and lock else name for name in changed]
+
+
 def authorize(root, vmid, journal, template_file, deployment_file):
     state = json.loads(journal.read_text())
     record = instances.read(root, vmid)
@@ -2325,6 +2464,8 @@ def commit(root, journal, state):
     current = instances.read(root, state['vmid'])
     if current.get('last_transaction') == state['id']:
         checkpoint(journal, state, 'committed')
+        if not state.get('coordinated'):
+            carry_record(root, state['vmid'])
         return
     if current.get('transaction_id') != state['id'] or current.get('pending_transaction') != str(journal):
         raise ValueError(translate('The record no longer belongs to this operation'))
@@ -2351,6 +2492,26 @@ def commit(root, journal, state):
     result.pop(instances.ADOPTED_FROM_IDS, None)
     instances.write(instances.location(root, state['vmid']), result)
     checkpoint(journal, state, 'committed')
+    # A member is carried by its stack once the whole stack is saved.
+    if not state.get('coordinated'):
+        carry_record(root, state['vmid'])
+
+
+def carry_record(root, vmid):
+    """Leave the record just saved inside its new container and in the
+    cluster folder, while the registry is still held: a backup made from now
+    on carries it. A copy that cannot be written does not undo the operation;
+    it is said, and written again the next time the application is managed."""
+    import oci_carried_record
+    try:
+        outcome = oci_carried_record.carry(root, vmid, adopted=True)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+        outcome = error_text(error)
+    if outcome in ('carried', 'current'):
+        return True
+    log(f'CT {vmid}: copy of the record not written: {outcome}')
+    msg_warn(f"CT {vmid}: {translate('The copy of the record inside the container could not be updated; it is updated again the next time the application is managed.')}")
+    return False
 
 
 def restore_firewall(vmid, state):
@@ -3174,6 +3335,7 @@ def complete_recovery(root, journal, state):
                                  record.get('template'), state.get('backup'),
                                  state.get('backup_compression', 'zstd'))
     runtime_settings.restore(record['deployment'], vmid)
+    runtime_settings.restore_seccomp(config, record['deployment'], vmid)
     public_routes.restore(record['deployment'], vmid, record['installation_id'])
     # The udev rule lives on the host: it goes back to the USB devices of the
     # restored installation, whatever the failed one had written.
@@ -3383,18 +3545,30 @@ def recover(root, journal):
         if resource['vmid'] == vmid and (resource['type'] != 'lxc' or not current_path.exists()
                 or resource.get('node') != socket.gethostname().split('.', 1)[0]):
             raise ValueError(translate('The VMID was reused or the container is on another node; it is not overwritten'))
+    # A step killed with a power loss leaves its Proxmox lock, or the
+    # container it was creating, behind.
+    steps = {state['phase'], *state.get('interrupted_phases', [])}
+    if current_path.exists() and dead_locks(steps):
+        discard_dead_creation(vmid, dead_locks(steps))
     if current_path.exists():
         owned(vmid, record['installation_id'])
+        release_stale_lock(vmid, steps, record['installation_id'])
+    stage = state.get('stage')
+    if stage and Path(f'/etc/pve/lxc/{stage}.conf').exists():
+        if not (steps & STAGE_CREATING_STEPS and discard_dead_creation(stage)):
+            release_stale_lock(stage, steps, 'proxmenux-transaction=' + state['id'])
     backup = state.get('backup')
     # A failure before the container was changed (while backing it up or
     # creating the temporary container) leaves it exactly as it was.
     # Coordinated recovery also restores unchanged members: an application
     # migration may have changed their data without changing their config.
-    untouched = (not state.get('coordinated') and current_path.exists()
-                 and as_found(state, run('pct', 'config', str(vmid))))
+    current = run('pct', 'config', str(vmid)) if not state.get('coordinated') and current_path.exists() else None
+    untouched = current is not None and as_found(state, current)
     if not backup or untouched:
         if not untouched:
-            raise ValueError(translate('There is no verified backup; a modified container is not touched'))
+            message = translate('There is no verified backup; a modified container is not touched')
+            changed = config_differences(state['before_config'], current) if current is not None else []
+            raise ValueError(message + (f" ({', '.join(changed)})" if changed else ''))
         release_stage(state)
         if not state.get('coordinated'):
             release_local_recovery(journal.parent)
@@ -3426,6 +3600,9 @@ def recover(root, journal):
     if current_path.exists():
         current = owned(vmid, record['installation_id'])
         check_rollback_mounts(current, state, held)
+        if show:
+            # A stack member is never refused halfway through its stack.
+            refuse_high_availability(vmid)
     if show:
         msg_info(translate('Restoring the previous backup...'))
     if held is not None:

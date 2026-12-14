@@ -21,7 +21,7 @@ class UnattendedAdoption(unittest.TestCase):
         row = {"vmid": 106, "reason": "matched", "status": "installed", "stack": False, "pending": False}
         record = {"vmid": 106, "deployment": {}}
         output = io.StringIO()
-        with patch.object(management, "carry_records", return_value={}), \
+        with patch.object(management, "carry_records", side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')), \
                 patch.object(management, "check_selected", return_value=row), \
                 patch("oci_work_backup.unreleased", return_value=[]), \
                 patch("oci_instances.read", return_value=record), \

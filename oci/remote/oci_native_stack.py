@@ -211,6 +211,7 @@ def main():
                 for member in parent['native_stack_intent']['members']:
                     record = instances.read(instances.ROOT, member['vmid'])
                     record['status'] = 'failed'
+                    record.pop('installer', None)
                     instances.write(instances.location(instances.ROOT, member['vmid']), record)
         return 0
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:

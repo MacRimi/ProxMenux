@@ -237,7 +237,10 @@ class NativeAdapter:
         name = self.services.get(vmid, {}).get('name')
         return f'{name} (CT {vmid})' if name else f'CT {vmid}'
 
-    def validate(self, plan, vmids=None):
+    def validate(self, plan, vmids=None, compare=True):
+        """Each member is the guest of its record on this node. With
+        `compare`, a member not replaced yet still has its recorded
+        configuration too."""
         resources = json.loads(instances.command('pvesh', 'get', '/cluster/resources',
             '--type', 'vm', '--output-format', 'json'))
         if not isinstance(resources, list):
@@ -256,14 +259,15 @@ class NativeAdapter:
             record = self.records[vmid]
             row = inventory.get(vmid)
             if row:
-                if row['type'] != 'lxc' or row.get('node') != socket.gethostname().split('.')[0]:
+                if row['type'] != 'lxc' or row.get('node') != instances.local_node():
                     raise ValueError(translate('A member VMID is in use by another guest or is on another node'))
                 config = instances.command('pct', 'config', str(vmid))
                 checked_configs[vmid] = config
-                public_routes.check(config, record['deployment'], vmid, record['installation_id'])
+                if compare:
+                    public_routes.check(config, record['deployment'], vmid, record['installation_id'])
                 if instances.identity(config) != record['installation_id']:
                     raise ValueError(translate('The identity of a member was replaced'))
-                if not state.get('replacement_intent') and not self.as_recorded(vmid, record, config, state):
+                if compare and not state.get('replacement_intent') and not self.as_recorded(vmid, record, config, state):
                     changed = instances.changed_settings(record, config, ignore_tags=True)
                     raise ValueError('%s (CT %s: %s)' % (translate('A member configuration changed during the preparation'),
                                                         vmid, ', '.join(changed) or 'description'))
@@ -279,6 +283,27 @@ class NativeAdapter:
             if pending and pending != str(self.journal):
                 raise ValueError(translate('Another stack operation is pending'))
         return checked_configs
+
+    def check_untouched(self, plan):
+        """An operation that stopped no member closes whatever was changed
+        in Proxmox meanwhile: only who each member is is checked."""
+        self.validate(plan, compare=False)
+
+    def release_stale_locks(self, state):
+        """The Proxmox locks, and the containers being created, that a step
+        killed with a power loss left on the members of this operation."""
+        for vmid, record in self.records.items():
+            if not Path('/etc/pve/lxc/%s.conf' % vmid).exists():
+                continue
+            _, child = self.member_journal(vmid, state['id']) if state.get('replacement_intent') else (None, None)
+            steps = {child['phase'], *child.get('interrupted_phases', [])} if child else {state['phase']}
+            if child and child['phase'] == 'rolled-back':
+                # Its recovery mounts it again to prepare its volumes.
+                steps.add('checking-recovery')
+            dead = member_tx.dead_locks(steps) if child else frozenset()
+            if dead and member_tx.discard_dead_creation(vmid, dead):
+                continue
+            member_tx.release_stale_lock(vmid, steps, record['installation_id'])
 
     def as_recorded(self, vmid, record, config, state=None):
         """Whether the configuration of a member is the one of its record, but
@@ -330,7 +355,20 @@ class NativeAdapter:
             if external and (database or unknown_backend):
                 raise ValueError(translate('Migration jobs cannot safely restore database or unclassified backend data from host directories'))
 
+    def check_job_monitor(self):
+        """Refuses before any member is stopped when the end of a one-time job
+        of the stack could not be read on this host."""
+        if any(self.is_job(vmid) for vmid in self.services):
+            try:
+                compose_jobs.check_monitor_abi()
+            except compose_jobs.JobError as error:
+                raise ValueError(f"{translate('The end of a one-time job of this stack cannot be read with the LXC version of this host; nothing was changed:')} {error}") from error
+
     def preflight(self):
+        # An update checks it once a new image is found: one that finds none
+        # touches no member and needs no monitor.
+        if self.plan.get('operation') != 'update':
+            self.check_job_monitor()
         checked_configs = self.validate(self.plan) or {}
         self._migration_backups()
         ha = json.loads(instances.command('pvesh', 'get', '/cluster/ha/resources', '--output-format', 'json'))
@@ -521,6 +559,7 @@ class NativeAdapter:
         return prepared
 
     def prepare_changed_stack(self, state):
+        self.check_job_monitor()
         for vmid in self.records:
             prepared = state['prepared'][str(vmid)]
             if prepared.get('unchanged') is True and self.is_job(vmid):
@@ -555,10 +594,33 @@ class NativeAdapter:
         finally:
             if mounted:
                 oci_mount_lock.release(vmid, member_tx.run)
-            if Path('/etc/pve/lxc/%s.conf' % vmid).exists():
-                member_tx.owned(vmid, marker)
+            if self.own_probe(vmid, marker):
+                self.unmount_probe(vmid)
                 member_tx.run('pct', 'destroy', str(vmid))
             descriptor.unlink()
+
+    @staticmethod
+    def own_probe(vmid, marker):
+        """Whether the guest at the VMID of an image probe is still that
+        probe. What a killed creation or removal of the probe left there is
+        removed; another guest there is never touched."""
+        if not Path('/etc/pve/lxc/%s.conf' % vmid).exists() or member_tx.discard_dead_creation(vmid):
+            return False
+        config = member_tx.run('pct', 'config', str(vmid))
+        if marker in parse_config(config).get('description', ''):
+            return True
+        member_tx.log(f'image probe CT {vmid}: the guest there is without the probe mark; it is left as it is')
+        msg_warn(f"{translate('The container at the VMID of an image probe does not carry the probe mark; it is left as it is:')} CT {vmid}")
+        return False
+
+    @staticmethod
+    def unmount_probe(vmid):
+        """A probe is never started: its `mounted` lock is the one of the
+        prerequisites check, also when a power loss left nothing mounted."""
+        lock = member_tx.main_settings(member_tx.run('pct', 'config', str(vmid))).get('lock')
+        if os.path.ismount('/var/lib/lxc/%s/rootfs' % vmid) or (
+                lock == 'mounted' and not member_tx.lock_holder_alive(vmid)):
+            oci_mount_lock.release(vmid, member_tx.run)
 
     def check_restore_room(self):
         """Room on each storage for the restore of every member, added up,
@@ -1119,6 +1181,8 @@ class NativeAdapter:
             child['stage'] = instances.next_free(self.root)
             instances.write(journal, child)
         stage = child['stage']
+        if Path('/etc/pve/lxc/%s.conf' % stage).exists():
+            member_tx.discard_dead_creation(stage)
         if not Path('/etc/pve/lxc/%s.conf' % stage).exists():
             member_tx.create_data_holder(stage, original['deployment']['rootfs']['storage'],
                 child['id'], journal.parent, original['observed']['image']['architecture'])
@@ -1129,6 +1193,8 @@ class NativeAdapter:
         child['record'] = copy.deepcopy(child['record'])
         child['record']['pending_stack_transaction'] = str(self.journal)
         child.update(backup=backup['archive'], backup_sha256=backup['sha256'], backup_compression='zstd')
+        # The step it was in still tells which Proxmox locks it can have left.
+        child['interrupted_phases'] = sorted(set(child.get('interrupted_phases', [])) | {child['phase']})
         child['phase'] = 'backup-ready'
         instances.write(journal, child)
         member_tx.recover(self.root, journal)
@@ -1212,7 +1278,10 @@ class NativeAdapter:
     def finalize(self, state):
         if state['phase'] not in stack_tx.TERMINAL:
             raise ValueError(translate('The stack operation has not finished yet'))
-        self.validate(self.plan)
+        # Only members this operation stopped must be as it left them; the
+        # others keep what was changed in Proxmox meanwhile.
+        touched = bool(state.get('stop_intent'))
+        self.validate(self.plan, compare=touched)
         probes = self.journal.parent / 'image-probes'
         if probes.exists():
             for descriptor in probes.glob('*.json'):
@@ -1220,12 +1289,10 @@ class NativeAdapter:
                 vmid, marker = probe['vmid'], probe['marker']
                 if type(vmid) is not int or not marker.startswith('proxmenux-image-probe='):
                     raise ValueError(translate('Invalid image probe descriptor'))
-                if Path('/etc/pve/lxc/%s.conf' % vmid).exists():
-                    member_tx.owned(vmid, marker)
+                if self.own_probe(vmid, marker):
                     if self.is_running(vmid):
                         raise ValueError(translate('An image probe container was started externally'))
-                    if os.path.ismount('/var/lib/lxc/%s/rootfs' % vmid):
-                        oci_mount_lock.release(vmid, member_tx.run)
+                    self.unmount_probe(vmid)
                     member_tx.run('pct', 'destroy', str(vmid))
                 descriptor.unlink()
         # Clear the primary last so interrupted cleanup remains discoverable.
@@ -1235,6 +1302,16 @@ class NativeAdapter:
             record = instances.read(self.root, vmid)
             record.pop('pending_stack_transaction', None)
             instances.write(instances.location(self.root, vmid), record)
+        if not touched:
+            for vmid in order:
+                try:
+                    modify.adopt(self.root, vmid)
+                except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
+                    # The next operation on the stack adopts it or says why not.
+                    member_tx.log(f'CT {vmid}: changes made in Proxmox not adopted yet: {error}')
+        if state['phase'] == 'committed':
+            for vmid in order:
+                member_tx.carry_record(self.root, vmid)
         try:
             self.release_stages(recovered=state['phase'] == 'rolled-back')
             member_tx.release_local_recovery(self.journal.parent)
@@ -1356,6 +1433,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                     raise ValueError(translate('Confirm that host data is not reverted'))
                 adapter = NativeAdapter(root, journal, state['plan'], acknowledge_external_data)
                 if state.get('phase') not in stack_tx.TERMINAL:
+                    # A lock left on a recovered member is not a change of the user.
+                    adapter.release_stale_locks(state)
                     recovered = adapter.recovered_members()
                     changed = [adapter.describe(m) for m, was_changed in recovered.items() if was_changed]
                     if keep_current:
@@ -1375,9 +1454,14 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                     return result
                 msg_ok(translate('Interrupted stack operation found'))
                 result = stack_tx.execute(journal, adapter)
-                msg_ok(translate('Stack operation closed; every member keeps its current state.') if keep_current
-                       else translate('Stack recovery completed; every member is back to its previous installation.'))
+                if keep_current:
+                    msg_ok(translate('Stack operation closed; every member keeps its current state.'))
+                elif not result.get('stop_intent'):
+                    msg_ok(translate('No container of the stack was modified.'))
+                else:
+                    msg_ok(translate('Stack recovery completed; every member is back to its previous installation.'))
                 return result
+        instances.await_watchdog_start([primary_id] + [member['vmid'] for member in primary['stack']['members']])
         import oci_instance_reconcile
         import oci_stack_modify
         # Every member is checked before any record takes a change.
@@ -1451,12 +1535,15 @@ def failure_summary(recovering):
     except (OSError, ValueError, KeyError):
         pending = True
     if phase == 'rolled-back':
-        if recovering or state.get('stop_intent'):
+        if state.get('stop_intent'):
             msg_warn(translate('Every member of the stack is back to its previous installation.'))
         else:
             msg_warn(translate('No container of the stack was modified.'))
     elif phase == 'committed':
         msg_warn(translate('The stack update was saved.'))
+    elif phase in ('prepared', 'preparing') and not state.get('stop_intent'):
+        # Still preparing: no member was stopped or changed.
+        msg_warn(translate('No container of the stack was modified.'))
     else:
         msg_warn(translate('The stack operation stopped halfway. Select the stack again in the OCI management menu to recover it.'))
         return
@@ -1483,8 +1570,9 @@ def main():
         run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
             keep_current=args.keep_current)
         return 0
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the registry. This operation was not started.'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(
+            error, translate('Another OCI operation is using the registry. This operation was not started.')))
         return 1
     except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as error:
         # An error that started an automatic recovery was already shown before it.

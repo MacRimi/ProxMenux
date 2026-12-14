@@ -46,7 +46,7 @@ class BatchTests(unittest.TestCase):
             p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
         for name in ('show_logo','msg_title'):
             p=patch('proxmenux_oci.console.'+name);p.start();self.addCleanup(p.stop)
-        p=patch.object(management,'carry_records',return_value={});self.carry=p.start();self.addCleanup(p.stop)
+        p=patch.object(management,'carry_records',side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current'));self.carry=p.start();self.addCleanup(p.stop)
         self.seed(2401);self.seed(2402)
         self.ui=UI();self.prepared=[];self.executed=[]
         self.rows=[{'vmid':v,'title':f'App {v}'}for v in (2401,2402)]

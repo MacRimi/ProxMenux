@@ -918,7 +918,12 @@ install_beta() {
             "$BASE_DIR/oci/catalog-cache/monitor-refresh.stamp"
         # Multi-container applications already installed take the new start hook.
         bash "$BASE_DIR/oci/engine/remote/stack_dependency_hook.sh" --refresh >/dev/null 2>&1 || true
+        python3 -I "$BASE_DIR/oci/engine/remote/oci_stack_public_routes.py" refresh >/dev/null 2>&1 || true
+        # Applications installed before the shared seccomp folder move their profile to it.
+        python3 "$BASE_DIR/oci/engine/remote/oci_runtime_settings.py" --migrate-seccomp >/dev/null 2>&1 || true
         systemctl try-restart proxmenux-oci-watchdog.service >/dev/null 2>&1 || true
+        # Applications registered with the watchdog on, such as restored ones, are watched.
+        python3 "$BASE_DIR/oci/engine/remote/oci_watchdog.py" install --if-watched >/dev/null 2>&1 || true
     fi
     # The official plugins of the Monitor come with every version, like the
     # OCI catalog. Installed plugins and added repositories are kept.

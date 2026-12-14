@@ -67,7 +67,7 @@ class EditorLatencyTests(unittest.TestCase):
             return proposal
         def backup(*a,**kw):events.append('backup');return backup_ready
         ui=Mock();ui.unattended=True;ui.review.return_value=approved
-        with patch.object(menu,'carry_records',return_value={115:'stale'} if stale else {}) as verify, \
+        with patch.object(menu,'carry_records',return_value={115:'stale' if stale else 'current'}) as verify, \
                 patch.object(menu,'check_selected',return_value=row), \
                 patch.object(menu,'_selected_configuration',return_value=b'current config'), \
                 patch.object(instances,'read',return_value=saved), \

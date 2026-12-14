@@ -13,7 +13,6 @@ import json
 import os
 from pathlib import Path
 import re
-import socket
 import ssl
 import subprocess
 import sys
@@ -1046,6 +1045,18 @@ def finish_independent_suite(services, subnet):
     return result
 
 
+def check_job_monitor(services):
+    """A one-time job is read through the LXC monitor; refuse before any
+    container is created when this host's monitor cannot report its end."""
+    if not any((service.get('healthcheck') or {}).get('type') == 'completed' for service in services):
+        return
+    import oci_compose_jobs
+    try:
+        oci_compose_jobs.check_monitor_abi()
+    except oci_compose_jobs.JobError as error:
+        raise RuntimeError(f"{translate('The end of a one-time job of this stack cannot be read with the LXC version of this host; nothing was changed:')} {error}") from error
+
+
 def check_selinux_labels(template, enforcing_path=Path('/sys/fs/selinux/enforce')):
     if (template.get('proxmox', {}).get('custom_compose_selinux_labels')
             and enforcing_path.is_file() and enforcing_path.read_text().strip() == '1'):
@@ -1065,6 +1076,7 @@ def main():
     if os.geteuid()!=0:
         raise RuntimeError(translate('The installer must run as root on Proxmox VE'))
     check_selinux_labels(json.loads(Path(sys.argv[1]).read_text()))
+    check_job_monitor(deployment['services'])
     init_log(deployment.get('stack_name') or 'stack')
     services = copy.deepcopy(deployment['services'])
     independent = bool(deployment.get('suite_arr'))
@@ -1073,7 +1085,7 @@ def main():
     created = []
     bridge_created = False
     lifecycle = None
-    node = socket.gethostname()
+    node = oci_instances.local_node()
     # Serialize this installer's allocation through creation, and let pct enforce ownership.
     msg_info(translate('Reserving a private network...'))
     with open('/run/lock/proxmenux-private-network.lock','w') as lock, tempfile.TemporaryDirectory(prefix='proxmenux-stack-') as tmp:

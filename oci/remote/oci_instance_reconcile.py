@@ -428,7 +428,7 @@ def propose(record, config, member=False):
     if any(key.startswith('mp') for key in detached):
         # Against the record: the preflight compares the candidate with itself.
         transaction.required_paths_kept(record, candidate)
-    transaction.preflight(candidate, copy.deepcopy(candidate), config, coordinated=member)
+    transaction.preflight(candidate, copy.deepcopy(candidate), config, coordinated=member, adopting=True)
     # A disk or a device is reviewed; the rest is what the user already decided.
     return {'candidate': candidate, 'details': details, 'review': bool(new_keys) or replaced,
             'previous_record_hash': sha(instances.location(instances.ROOT, record['vmid']).read_bytes()),

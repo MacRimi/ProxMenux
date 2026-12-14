@@ -54,6 +54,8 @@ class Fixture(unittest.TestCase):
         self.host_state = []
         self.released = []
         self.destroy_result = subprocess.CompletedProcess([], 0, '', '')
+        # What `pvesh get /cluster/ha/resources` answers.
+        self.ha = '[]'
         patches = [
             patch.object(oci_remove, 'STACK_CONTRACTS', self.contracts),
             patch.object(oci_remove, 'SYS_NET', self.net),
@@ -87,6 +89,10 @@ class Fixture(unittest.TestCase):
     def pct(self, command, *args, **kwargs):
         command = list(command)
         self.commands.append(command)
+        if command[:3] == ['pvesh', 'get', '/cluster/ha/resources']:
+            if self.ha is None:
+                raise subprocess.CalledProcessError(2, command)
+            return subprocess.CompletedProcess(command, 0, self.ha.encode(), b'')
         if command[:2] == ['pct', 'destroy'] and self.destroy_result.returncode:
             raise subprocess.CalledProcessError(self.destroy_result.returncode, command,
                                                 b'', self.destroy_result.stderr.encode())
@@ -293,6 +299,47 @@ class ProxmoxRefusalsUpFront(Fixture):
             oci_remove.remove(self.root, 150)
         self.assertNotIn('--skiplock', [arg for command in self.commands for arg in command])
         self.assertTrue(self.exists(150))
+
+
+class HighAvailabilityUpFront(Fixture):
+    """remove-r3-4: Proxmox stops a container HA manages only through the HA
+    manager, later, so its destroy would fail halfway through a stack."""
+
+    def test_a_member_ha_manages_stops_the_removal_before_any_container_is_touched(self):
+        self.stack()
+        self.live = {201: config(MEMBER), 200: config(STACK)}
+        self.ha = json.dumps([{'sid': 'ct:201', 'state': 'started', 'type': 'ct'}])
+        with self.assertRaisesRegex(ValueError, r'ha-manager remove ct:201\)'):
+            oci_remove.remove(self.root, 200)
+        self.assertEqual([c for c in self.commands if c[0] == 'pct'], [])
+        self.assertTrue(self.exists(200) and self.exists(201))
+
+    def test_ha_resources_that_cannot_be_read_stop_the_removal(self):
+        self.record(150, OTHER)
+        self.live = {150: config(OTHER)}
+        for answer in (None, '{}', 'not json'):
+            with self.subTest(answer=answer):
+                self.ha = answer
+                with self.assertRaisesRegex(ValueError, 'high availability resources'):
+                    oci_remove.remove(self.root, 150)
+                self.assertEqual(self.destroyed(), [])
+
+    def test_ha_on_other_guests_or_a_host_without_pvesh_does_not_block(self):
+        self.record(150, OTHER)
+        self.live = {150: config(OTHER)}
+        self.ha = json.dumps([{'sid': 'ct:151'}, {'sid': 'vm:150'}])
+        oci_remove.remove(self.root, 150)
+        self.assertEqual(self.destroyed(), [150])
+        with patch.object(oci_remove.instances, 'command', side_effect=FileNotFoundError('pvesh')):
+            self.assertEqual(oci_remove._high_availability(), set())
+
+    def test_a_container_that_is_not_destroyed_is_not_asked_about(self):
+        self.stack()
+        # The member VMID holds another installation now: it is not destroyed.
+        self.live = {201: config(OTHER_MEMBER), 200: config(STACK)}
+        self.ha = json.dumps([{'sid': 'ct:201'}])
+        oci_remove.remove(self.root, 200)
+        self.assertEqual(self.destroyed(), [200])
 
 
 class VanishedMembers(Fixture):
@@ -633,7 +680,7 @@ class OwnershipByConfiguration(Fixture):
         row = management.public_row(record, {'reason': 'not-yet-checked'})
         with patch.object(instances, 'ROOT', self.root), \
                 patch.object(instances, 'locked', side_effect=lambda root, timeout=0: contextlib.nullcontext()), \
-                patch.object(management, 'carry_records', return_value={}), \
+                patch.object(management, 'carry_records', side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')), \
                 patch.object(management, '_selected_configuration', side_effect=lambda vmid: self.live[vmid]), \
                 patch.object(management, '_run_lifecycle', return_value=True) as run:
             result = management.manage_instance(ROOT, ui, row)
@@ -724,7 +771,7 @@ class OwnershipByConfiguration(Fixture):
             row = management.public_row(record, {'reason': 'not-yet-checked'})
             with patch.object(instances, 'ROOT', self.root), \
                     patch.object(instances, 'locked', side_effect=lambda root, timeout=0: contextlib.nullcontext()), \
-                    patch.object(management, 'carry_records', return_value={}), \
+                    patch.object(management, 'carry_records', side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')), \
                     patch.object(management, '_selected_configuration', side_effect=lambda vmid: self.live[vmid]), \
                     patch.object(management, '_run_lifecycle', return_value=True) as run:
                 self.assertIs(management.manage_instance(ROOT, ui, row), management.CANCELLED)

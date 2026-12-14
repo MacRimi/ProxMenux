@@ -66,6 +66,16 @@ class ExternalTagsTests(unittest.TestCase):
         self.assertIsNone(reconcile.propose(record(), current))
         self.assertEqual(transaction.external_changes(record(), current), {'cores': 4, 'memory': 2048})
 
+    def test_a_snapshot_of_the_user_needs_no_adoption_and_stops_only_a_replacement(self):
+        saved, current = record(), config('oci;proxmenux') + b'parent: before-upgrade\n'
+        self.assertIsNone(reconcile.propose(saved, current))
+        with patch.object(transaction, 'refuse_high_availability'):
+            with self.assertRaisesRegex(ValueError, 'snapshots in Proxmox.*before-upgrade'):
+                transaction.preflight(saved, copy.deepcopy(saved), current)
+            for kept in ({'adopting': True}, {'in_place': True}):
+                with self.subTest(**kept):
+                    transaction.preflight(saved, copy.deepcopy(saved), current, **kept)
+
     def test_tag_changes_do_not_bypass_identity_or_network_checks(self):
         current = config('homelab').replace(MARKER.encode(), b'22222222-2222-4222-8222-222222222222')
         with self.assertRaises(ValueError):

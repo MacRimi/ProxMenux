@@ -9,6 +9,7 @@ oci_native_begin() {
   chmod 600 "$root/.lock"
   flock -n 8 || die "$(translate "Another OCI operation is using the instance registry")"
   export PROXMENUX_INSTANCE_LOCK_FD=8
+  export PROXMENUX_INSTANCE_LOCK_OWNER=$$
   oci_quiet python3 "$SCRIPT_DIR/oci_native_stack.py" begin "$OCI_NATIVE_PRIMARY" \
     --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE" \
     --adapter "$0" "$@"

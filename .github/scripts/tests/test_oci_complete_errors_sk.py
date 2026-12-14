@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 import urllib.error
@@ -151,8 +152,8 @@ class TechnicalMessages(unittest.TestCase):
         self.patch(oci_watchdog, 'same_installation', return_value=True)
         self.patch(oci_watchdog, 'is_running', return_value=False)
         self.patch(oci_watchdog, 'is_busy', return_value=False)
-        self.patch(oci_watchdog, 'read_tasks', return_value=[('vzshutdown', '777', 75)])
-        start = self.patch(oci_watchdog, 'start', side_effect=AssertionError('manual stop was undone'))
+        self.patch(oci_watchdog, 'read_tasks', return_value=[('vzshutdown', '777', 75, '')])
+        start = self.patch(oci_watchdog, 'launch', side_effect=AssertionError('manual stop was undone'))
         notice = self.patch(oci_watchdog.oci_operation_notice, 'notify')
         state = oci_watchdog.new_state(identity); state['seen'] = 50
         output = io.StringIO()
@@ -169,7 +170,8 @@ class TechnicalMessages(unittest.TestCase):
         self.patch(oci_watchdog, 'is_running', return_value=False)
         self.patch(oci_watchdog, 'is_busy', return_value=False)
         self.patch(oci_watchdog, 'read_tasks', return_value=[])
-        start = self.patch(oci_watchdog, 'start', return_value=True)
+        start = self.patch(oci_watchdog, 'launch', return_value=SimpleNamespace(pid=4242))
+        self.patch(oci_watchdog.instances, 'mark_start')
         notice = self.patch(oci_watchdog.oci_operation_notice, 'notify')
         outcomes = []
         for locale in ('en', 'sk'):

@@ -51,7 +51,7 @@ class ForgetRecordTests(unittest.TestCase):
 
         for item in (patch.object(instances, "ROOT", self.root),
                      patch.object(instances, "command", side_effect=command),
-                     patch.object(management, "carry_records", return_value={}),
+                     patch.object(management, "carry_records", side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')),
                      patch.object(management, "_selected_configuration", side_effect=lambda vmid: self.live)):
             item.start()
             self.addCleanup(item.stop)

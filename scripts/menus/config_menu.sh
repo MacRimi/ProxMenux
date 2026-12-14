@@ -136,6 +136,15 @@ remove_usbip_sharing() {
     rmdir /etc/proxmenux 2>/dev/null || true
 }
 
+# The OCI watchdog runs from the engine removed with ProxMenux.
+remove_oci_watchdog() {
+    local unit=/etc/systemd/system/proxmenux-oci-watchdog.service
+    [[ -f "$unit" ]] || return 0
+    systemctl disable --now proxmenux-oci-watchdog.service >/dev/null 2>&1 || true
+    pmx_remove_file "$unit"
+    systemctl daemon-reload >/dev/null 2>&1 || true
+}
+
 uninstall_proxmenux_monitor() {
 
     # 1. Stop service if it is running
@@ -974,6 +983,15 @@ uninstall_proxmenu() {
         fi
     fi
 
+    # Members of multi-container applications keep their route hook after
+    # ProxMenux is gone: it must be the form that does nothing without it.
+    local public_routes="$BASE_DIR/oci/engine/remote/oci_stack_public_routes.py"
+    if [[ -f "$public_routes" ]] && ! /usr/bin/python3 -I -B "$public_routes" refresh >/dev/null 2>&1; then
+        [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+        dialog --msgbox "$(translate "The network routes of multi-container applications could not be updated. Check that the cluster has quorum and try again.")" 10 70
+        return 1
+    fi
+
     # Perform uninstallation with progress bar
     (
         if [[ -f "$BASE_DIR/scripts/lxc/plain_lxc.py" ]] && ! /usr/bin/python3 -I -B \
@@ -994,6 +1012,7 @@ uninstall_proxmenu() {
 
         echo "50" ; echo "Removing ProxMenu files..."
         remove_usbip_sharing
+        remove_oci_watchdog
         pmx_remove_file "$INSTALL_DIR/$MENU_SCRIPT"
         pmx_remove_file "/usr/local/bin/proxmenux-console"
         pmx_record_execution "Remove ProxMenux application directory" "rm -rf $BASE_DIR"

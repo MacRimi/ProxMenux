@@ -118,11 +118,25 @@ def running(vmid, markers=None):
     return start is not None and _start_time(process.get('pid')) == start
 
 
+def process(pid=None):
+    """A process as it can be recognised later: its PID and when it started."""
+    pid = os.getpid() if pid is None else int(pid)
+    return {'pid': pid, 'start': _start_time(pid)}
+
+
+def alive(owner):
+    """Whether the process `process()` described still runs."""
+    try:
+        return owner['start'] is not None and _start_time(owner['pid']) == owner['start']
+    except (KeyError, TypeError):
+        return False
+
+
 def begin(vmids):
     started = time.time()
-    process = {'pid': os.getpid(), 'start': _start_time(os.getpid())}
+    owner = process()
     for vmid in vmids:
-        _write(vmid, {'started': started, 'ended': None, 'process': process})
+        _write(vmid, {'started': started, 'ended': None, 'process': owner})
 
 
 def end(vmids):

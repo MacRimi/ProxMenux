@@ -24,7 +24,6 @@ import json
 import os
 from pathlib import Path
 import re
-import socket
 import subprocess
 import sys
 import tempfile
@@ -78,7 +77,7 @@ def checked(*args):
 
 
 def node():
-    return socket.gethostname().split('.', 1)[0]
+    return instances.local_node()
 
 
 def local_guests():
@@ -282,12 +281,15 @@ def renumber(value, mapping):
 
 def renumbered_lines(text, old, new):
     """The lines of a configuration that carry the ID of the container: its
-    console log, the hook that marks each start in it, its sysctl include and
-    the hookscript of an Rclone mount. Proxmox renames the volumes itself."""
+    console log, the hook that marks each start in it, its sysctl include, its
+    seccomp profile and the hookscript of an Rclone mount. Proxmox renames
+    the volumes itself."""
     swaps = {f'lxc.console.logfile: {oci_console.log_path(old)}': f'lxc.console.logfile: {oci_console.log_path(new)}',
              oci_console.start_mark_hook(old): oci_console.start_mark_hook(new),
              f'lxc.include: {runtime_settings.include_path(old)}': f'lxc.include: {runtime_settings.include_path(new)}',
              f'lxc.include: {runtime_settings.legacy_include_path(old)}': f'lxc.include: {runtime_settings.include_path(new)}'}
+    for profile in runtime_settings.seccomp_paths(old):
+        swaps[f'lxc.seccomp.profile: {profile}'] = f'lxc.seccomp.profile: {runtime_settings.cluster_seccomp_path(new)}'
     hook = re.compile(rf'(hookscript: \S+:snippets/proxmenux-rclone-){int(old)}(-fuse-hook\.sh)')
     lines = [hook.sub(rf'\g<1>{int(new)}\g<2>', swaps.get(line, line)) if line.startswith('hookscript: ')
              else swaps.get(line, public_routes.renumber_line(line, old, new)) for line in text.split('\n')]
@@ -527,6 +529,16 @@ def check_host_resources(plan):
                     plan['blockers'].append(f"{label}: {translate('its include exists with other content:')} {path}")
             else:
                 plan['blockers'].append(f"{label}: {translate('unknown include:')} {path}")
+        # The relaxed seccomp profile of the installation is written again
+        # from the record; any other profile is the user's own.
+        own_profiles = [path for number in {vmid, entry.get('recorded', vmid)}
+                        for path in runtime_settings.seccomp_paths(number)]
+        profiles = [Path(line.partition(': ')[2].strip()) for line in lines
+                    if line.startswith('lxc.seccomp.profile: ')]
+        if (any(path in own_profiles for path in profiles)
+                and ((deployment.get('security') or {}).get('options') or {}).get('seccomp_profile') != 'unconfined'):
+            plan['blockers'].append(f"{label}: {translate('its seccomp profile is not in the record:')} "
+                                    f"{next(path for path in profiles if path in own_profiles)}")
         hookscript = values.get('hookscript', '')
         if hookscript.endswith(f':snippets/{STACK_HOOK}'):
             dependents = {member['vmid']: member.get('installation_id') for member in plan['members']
@@ -825,6 +837,7 @@ def restore_host_files(entry):
             Path(value).parent.mkdir(parents=True, exist_ok=True, mode=0o755)
             Path(value).write_text(content)
             Path(value).chmod(0o755)
+    runtime_settings.restore_seccomp(entry['config'], deployment, vmid)
     if entry.get('rclone'):
         restore_rclone_mount(entry)
     if entry.get('contract'):
@@ -962,11 +975,14 @@ def standalone_record(entry):
     return record
 
 
-def confine(deployment, config):
+def confine(deployment, config, vmid, recorded=None):
     """The security settings of a plan, as far as the configuration Proxmox
-    restored confirms them. The copy inside the container is not trusted to
-    add a raw LXC line, a feature, an AppArmor or seccomp relaxation, a USB
-    device, or to make an unprivileged container privileged."""
+    restored for container `vmid` confirms them. The copy inside the
+    container is not trusted to add a raw LXC line, a feature, an AppArmor or
+    seccomp relaxation, a USB device, or to make an unprivileged container
+    privileged. A container restored with another ID still names the
+    profile of the ID it had, `recorded`, until its configuration is
+    renumbered."""
     if not isinstance(deployment, dict):
         return
     lines = set(config.splitlines())
@@ -992,10 +1008,17 @@ def confine(deployment, config):
         security.pop('privileged_acknowledged', None)
     options = security.get('options')
     if isinstance(options, dict):
-        keys = {line.partition(': ')[0] for line in lines}
-        if 'lxc.apparmor.profile' not in keys:
+        # Only the relaxation the installer writes is kept: a profile of the
+        # user's own is never replaced by it.
+        named = {}
+        for line in config.split('\n[', 1)[0].splitlines():
+            key, _, value = line.partition(': ')
+            named.setdefault(key.strip(), set()).add(value.strip())
+        if named.get('lxc.apparmor.profile') != {'unconfined'}:
             options.pop('apparmor_profile', None)
-        if 'lxc.seccomp.profile' not in keys:
+        own = {str(path) for number in {vmid, vmid if recorded is None else recorded}
+               for path in runtime_settings.seccomp_paths(number)}
+        if not named.get('lxc.seccomp.profile') or not named['lxc.seccomp.profile'] <= own:
             options.pop('seccomp_profile', None)
 
 
@@ -1114,20 +1137,22 @@ def secure_copies(root, plan):
                 plan.setdefault('notes', []).append(
                     f"CT {entry['vmid']}: {translate('these host kernel modules are not loaded when it starts, because neither the catalog nor this host names them for it:')} "
                     f"{', '.join(dropped)}")
-        confine_record(record, configs)
+        confine_record(record, configs, plan.get('renumbered'))
         entry['secured'] = True
 
 
-def confine_record(record, configs):
+def confine_record(record, configs, renumbered=None):
     """Confine every plan a record carries: its own and, in the main container
-    of a multi-container application, the ones of its members."""
+    of a multi-container application, the ones of its members. `renumbered`
+    maps the ID each container had to the one it was restored with."""
+    recorded = {new: old for old, new in (renumbered or {}).items()}
     def config_of(vmid):
         if vmid not in configs:
             done = run('pct', 'config', str(vmid))
             configs[vmid] = done.stdout if done.returncode == 0 else ''
         return configs[vmid]
 
-    confine(record.get('deployment'), config_of(record['vmid']))
+    confine(record.get('deployment'), config_of(record['vmid']), record['vmid'], recorded.get(record['vmid']))
     stack = record.get('stack') if isinstance(record.get('stack'), dict) else {}
     plans = [member for member in stack.get('members') or [] if isinstance(member, dict)]
     plans += [service for service in (stack.get('deployment') or {}).get('services') or []
@@ -1135,7 +1160,7 @@ def confine_record(record, configs):
     for item in plans:
         vmid = item.get('vmid')
         if isinstance(vmid, int) and isinstance(item.get('deployment'), dict):
-            confine(item['deployment'], config_of(vmid))
+            confine(item['deployment'], config_of(vmid), vmid, recorded.get(vmid))
 
 
 def register(root, plan):
@@ -1151,7 +1176,7 @@ def register(root, plan):
             value = copy.deepcopy(record) if stack else standalone_record(entry)
             if stack:
                 adopt_storage(value['deployment'], parse_config(entry['config'].encode()))
-            confine_record(value, configs)
+            confine_record(value, configs, plan.get('renumbered'))
             path = instances.location(root, vmid)
             if path.exists():
                 previous = instances.read(root, vmid)
@@ -1302,6 +1327,7 @@ def recover(root, plan, start=False, host_firewall=()):
     for vmid in vmids:
         carried.carry(root, vmid, adopted=True)
     msg_ok(f"{translate('Application registered on this host:')} {', '.join(f'CT {vmid}' for vmid in vmids)}")
+    ensure_watchdog(root, vmids, plan)
     for entry in plan['restored']:
         rule = entry.get('firewall')
         if not rule:
@@ -1328,6 +1354,26 @@ def recover(root, plan, start=False, host_firewall=()):
                 msg_warn(f"CT {entry['vmid']}: {translate('it could not be started:')} {detail[0]}")
                 break
             msg_ok(f"{translate('Container started')}: CT {entry['vmid']}")
+
+
+def ensure_watchdog(root, vmids, plan):
+    """An application registered with its watchdog on is watched on this
+    host as well: the service is installed and started when it is not."""
+    def watched(vmid):
+        try:
+            return instances.read(root, vmid).get('deployment', {}).get('watchdog') is True
+        except (OSError, ValueError, KeyError, AttributeError):
+            return False
+
+    if not any(watched(vmid) for vmid in vmids):
+        return False
+    try:
+        import oci_watchdog
+        oci_watchdog.ensure_service()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        plan['notes'].append(translate('The watchdog could not be enabled. Turn it on from Manage installed OCI applications.'))
+        return False
+    return True
 
 
 def automatic(plan):

@@ -209,7 +209,7 @@ class RemovalSlovakTests(unittest.TestCase):
                 self.ui.choose.return_value = 'remove'
                 row = {'vmid': 999990, 'stack': count > 1, 'pending': False,
                        'status': 'installed', 'reason': 'matched'}
-                with patch.object(management, 'carry_records', return_value={}), \
+                with patch.object(management, 'carry_records', side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')), \
                      patch.object(management, 'check_selected', return_value=row):
                     self.assertFalse(management.manage_instance(ROOT / 'oci', self.ui, row))
                 options = self.ui.choose.call_args.args[1]

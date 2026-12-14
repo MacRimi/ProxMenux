@@ -147,6 +147,7 @@ class AppCopyTests(unittest.TestCase):
         config = b"arch: amd64\ndescription: proxmenux-instance=0f8e7d6c-5b4a-4321-9876-0123456789ab\n"
         plan = (181, record, [(181, record, config, "destroy")])
         with patch.object(oci_remove, "removal_plan", return_value=plan), \
+                patch.object(oci_remove, "_high_availability", return_value=set()), \
                 patch.object(oci_remove, "_destroy"), patch.object(oci_remove, "remove_owned_host_firewall", return_value=True), \
                 patch.object(oci_remove.image_cache, "keep_for_reinstall"), \
                 patch.object(oci_remove.image_cache, "prune", return_value=[]), \

@@ -36,6 +36,9 @@ ACTIVE = {'installing', 'assembling', 'updating', 'recovering'}
 # Background checks, such as the watchdog's look at a container that just
 # stopped, hold the registry for moments; an operation waits this long for them.
 OPERATION_WAIT = 30
+# The starts the watchdog runs without the registry lock, one mark for each,
+# naming the containers it brings up.
+WATCHDOG_STARTS = Path('/run/proxmenux/oci-watchdog-starts')
 _registry_lock = ContextVar('oci_registry_lock', default=None)
 # The user the installer last gave the application, kept when a change made
 # in Proxmox that gives it another one is saved before the next operation.
@@ -99,6 +102,66 @@ def _held_registry_lock(path, fd, timeout):
         _registry_lock.reset(token)
 
 
+class StartRunning(BlockingIOError):
+    """The watchdog is starting a container the operation would act on."""
+
+
+def mark_start(vmid, containers, pid, until):
+    """Written by the watchdog before it launches the start of `vmid`, and
+    again with the PID of the start; `containers` are the ones that start
+    brings up."""
+    import oci_operation_notice
+    private_directory(WATCHDOG_STARTS)
+    path = WATCHDOG_STARTS / f'{int(vmid)}.json'
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps({'vmid': int(vmid), 'containers': sorted({int(item) for item in containers}),
+                                     'process': oci_operation_notice.process(pid), 'until': until}))
+    temporary.replace(path)
+
+
+def clear_start(vmid):
+    with contextlib.suppress(OSError):
+        (WATCHDOG_STARTS / f'{int(vmid)}.json').unlink()
+
+
+def watchdog_start(vmids, now=None):
+    """The container whose start by the watchdog brings up one of `vmids`,
+    or None. A mark counts while the start it names runs, up to its limit."""
+    import oci_operation_notice
+    now = time.time() if now is None else now
+    wanted = {int(vmid) for vmid in vmids}
+    try:
+        paths = sorted(WATCHDOG_STARTS.glob('*.json'))
+    except OSError:
+        return None
+    for path in paths:
+        try:
+            mark = json.loads(path.read_text())
+            if (wanted & {int(item) for item in mark['containers']} and now < float(mark['until'])
+                    and oci_operation_notice.alive(mark['process'])):
+                return int(mark['vmid'])
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return None
+
+
+def await_watchdog_start(vmids, timeout=None):
+    """Called under the registry lock, before an operation reads or changes
+    `vmids`: no new start of the watchdog begins while it is held, and one
+    already running is waited for. StartRunning when it does not end in time."""
+    deadline = time.monotonic() + (OPERATION_WAIT if timeout is None else timeout)
+    while (vmid := watchdog_start(vmids)) is not None:
+        if time.monotonic() >= deadline:
+            raise StartRunning(translate('The watchdog is starting CT {vmid} again. Wait for it to finish and try again.')
+                               .format(vmid=vmid))
+        time.sleep(1)
+
+
+def busy_reason(error, default):
+    """What an operation that was not started tells."""
+    return str(error) if isinstance(error, StartRunning) else default
+
+
 def registry_lock_fd(root):
     held = _registry_lock.get()
     if held is None or held[0] != (root / '.lock').resolve():
@@ -148,6 +211,11 @@ def has_contract(root, vmid):
     return path.exists()
 
 
+def local_node():
+    """The name of this node in Proxmox: the host name without its domain."""
+    return socket.gethostname().split('.', 1)[0]
+
+
 def guest_exists(vmid):
     nodes = Path('/etc/pve/nodes')
     return any(nodes.glob(f'*/lxc/{vmid}.conf')) or any(nodes.glob(f'*/qemu-server/{vmid}.conf'))
@@ -158,7 +226,7 @@ def cluster_guests():
     list cannot be trusted: the cluster filesystem is not mounted, this node
     has no folder in it, or Proxmox does not answer. Every guest would look
     deleted then."""
-    node = socket.gethostname().split('.', 1)[0]
+    node = local_node()
     if not os.path.ismount(PVE) or not (PVE / 'nodes' / node).is_dir():
         return None
     try:
@@ -262,6 +330,7 @@ def abandon(root, vmid, installation_id, created):
         retire(root, vmid, value)
         return
     value.update(status='failed', failed_at=now())
+    value.pop('installer', None)
     write(location(root, vmid), value)
 
 
@@ -286,6 +355,13 @@ def prepare(root, vmid, template, deployment):
              'created_at': now(), 'status': 'installing', 'template': template,
              'deployment': deployment, 'observed': None,
              'automatic_update_enabled': False}
+    owner = os.environ.get('PROXMENUX_INSTANCE_LOCK_OWNER', '')
+    if owner.isdecimal() and os.environ.get('PROXMENUX_INSTANCE_LOCK_FD'):
+        # The installer that holds the registry while it runs: the watchdog
+        # knows from it that the registry is not held by an operation on
+        # another container.
+        import oci_operation_notice
+        value['installer'] = oci_operation_notice.process(int(owner))
     write(path, value)
     return value
 
@@ -443,6 +519,7 @@ def finish(root, vmid, archive, digest, address=None):
     value.update(status='assembling' if value['deployment'].get('stack_managed') else 'installed',
                  completed_at=now(), observed=observed)
     value.pop(ADOPTED_FROM_IDS, None)
+    value.pop('installer', None)
     write(location(root, vmid), value)
 
 

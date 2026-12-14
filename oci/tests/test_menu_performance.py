@@ -22,7 +22,7 @@ class UpdateEntryTests(unittest.TestCase):
         row={'vmid':110,'reason':'matched','stack':False,'pending':False,'status':'installed'}
         ui=Mock();ui.unattended=True
         ui.review.side_effect=lambda *a,**kw:events.append('review') or approved
-        with patch.object(menu,'carry_records',return_value={}) as carry, \
+        with patch.object(menu,'carry_records',side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')) as carry, \
                 patch.object(menu,'check_selected',return_value=row), \
                 patch.object(menu,'_selected_configuration',return_value=b'current config'), \
                 patch.object(instances,'read',return_value=record),patch.object(reconcile,'propose',return_value=None), \

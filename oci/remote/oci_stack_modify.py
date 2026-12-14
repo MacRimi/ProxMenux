@@ -708,6 +708,7 @@ def modify(root, vmid, changes):
         raise ValueError(translate('The container has an operation pending; finish or recover it first'))
     if not (record.get('stack_member') or record.get('stack')):
         raise ValueError(translate('This container is not a member of a multi-container application'))
+    instances.await_watchdog_start([vmid])
     if instances.identity(instances.command('pct', 'config', str(vmid))) != record['installation_id']:
         raise ValueError(translate('The container identity does not match'))
     # The member is recorded as `pct config` shows it, which includes what
@@ -737,11 +738,15 @@ def _modify(root, vmid, changes, targets=None, backup=None):
                                      ('add_mounts', 'remove_mounts', 'change_mounts', 'add_devices', 'remove_devices'))
     running = is_running(vmid) and restart
     if running:
+        # HA would stop and start it on its own time, under the change.
+        transaction.refuse_high_availability(vmid)
         msg_info(translate('Stopping the container...'))
         try:
             run('pct', 'shutdown', str(vmid), '--timeout', '60')
         except RuntimeError:
             run('pct', 'stop', str(vmid))
+        if is_running(vmid):
+            raise ValueError(translate('The container did not stop; its disks are not touched'))
         msg_ok(translate('Container stopped'))
     progress = new_progress()
     try:
@@ -853,8 +858,9 @@ def main():
     try:
         with instances.locked(args.root, timeout=instances.OPERATION_WAIT):
             modify(args.root, args.vmid, changes)
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the instance registry. Wait for it to finish.'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(
+            error, translate('Another OCI operation is using the instance registry. Wait for it to finish.')))
         return 1
     except (OSError, ValueError, KeyError, RuntimeError, StopIteration, subprocess.TimeoutExpired) as error:
         msg_error(f"{translate('The application could not be modified:')} {error}")

@@ -294,6 +294,14 @@ def untouched(before, after, keys):
     return keep(before) == keep(after)
 
 
+def refuse_high_availability(vmid, operation, running):
+    """Proxmox leaves the stop and start of a container that HA manages to
+    the HA manager, which acts later: an edit that needs a restart would reach
+    the running container."""
+    if operation['restart'] and running:
+        transaction.refuse_high_availability(vmid)
+
+
 def restore_settings(root, record, before, now, operation):
     vmid = record['vmid']
     keys = set(operation['values']) | set(operation['delete'])
@@ -344,6 +352,9 @@ def recover(root, journal):
         # planned edit is present. Refuse unknown partial/concurrent changes.
         verify_values(now, operation)
     host_mounts.verify_sources(state.get('original_host_sources', {}))
+    if now != before:
+        refuse_high_availability(vmid, operation,
+                                 transaction.run('pct', 'status', str(vmid)).strip() == b'status: running')
     tx_record = restore_settings(root, record, before, now, operation) if now != before else copy.deepcopy(record)
     if state['was_running']:
         restored_healthcheck(vmid, record, state.get('probed_healthcheck'))
@@ -410,6 +421,7 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
     vmid = record['vmid']
     folder = instances.location(root, vmid).parent / 'modifications' / uuid.uuid4().hex
     running = transaction.run('pct', 'status', str(vmid)).strip() == b'status: running'
+    refuse_high_availability(vmid, operation, running)
     base = probed = None
     if operation['restart'] and running:
         # Asked before it is stopped: the way it answers now is how it is

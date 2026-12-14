@@ -2218,6 +2218,7 @@ exec 9>>"$INSTANCE_ROOT/.lock"
 chmod 600 "$INSTANCE_ROOT/.lock"
 flock -n 9 || die "$(translate "Another OCI operation is using the instance registry")"
 export PROXMENUX_INSTANCE_LOCK_FD=9
+export PROXMENUX_INSTANCE_LOCK_OWNER=$$
 SWEEP_LEFTOVERS=1
 python3 "${SCRIPT_DIR}/oci_image_cache.py" leftovers >>"${OCI_LOG:-/dev/null}" 2>&1 || true
 # pct start spawns long-lived monitors; they must not retain our registry lock.
@@ -2701,9 +2702,11 @@ fi
 if [[ -n $SECCOMP_PROFILE ]]; then
   [[ $SECCOMP_PROFILE == unconfined ]] \
     || die "$(translate "Unsupported OCI-LXC seccomp profile:") $SECCOMP_PROFILE"
-  SECCOMP_PROFILE_FILE="/etc/pve/lxc/${VMID}.proxmenux-seccomp"
+  # Every node reads this folder: a migrated container still finds its profile.
+  SECCOMP_PROFILE_FILE="/etc/pve/proxmenux/${VMID}.seccomp"
+  mkdir -p /etc/pve/proxmenux || die "$(translate "Could not create the ProxMenux folder in /etc/pve")"
+  # pmxcfs assigns its own permissions.
   printf '2\ndenylist\n[all]\n' >"$SECCOMP_PROFILE_FILE"
-  chmod 0640 "$SECCOMP_PROFILE_FILE"
   set_lxc_directive "lxc.seccomp.profile" "$SECCOMP_PROFILE_FILE"
 fi
 if [[ $SELINUX_LABEL_DISABLED == true ]]; then

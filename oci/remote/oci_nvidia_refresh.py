@@ -113,6 +113,7 @@ def refresh(root, vmid, apply=False):
             raise ValueError(translate('The instance has a pending operation'))
         if not nv.enabled(record['deployment']):
             raise ValueError(translate('The instance does not use NVIDIA'))
+        instances.await_watchdog_start([vmid])
         config = instances.command('pct', 'config', str(vmid))
         if not instances.same_config_except_notes(record, config):
             raise ValueError(translate('The container identity or configuration changed'))
@@ -173,8 +174,9 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         refresh(args.root, args.vmid, args.apply)
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the registry. This operation was not started.'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(
+            error, translate('Another OCI operation is using the registry. This operation was not started.')))
         raise SystemExit(1)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         msg_error(str(error) if not isinstance(error, KeyError) else
