@@ -34,7 +34,8 @@ import oci_native_reads as native_reads
 from oci_installation_state import (container_curl, disk_size_gb, existing_disk_size, follow_moved_image,
                                     image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
                                     stated_image_volumes, transient_image_volumes, unmounted_image_volumes,
-                                    without_guest_identity, is_port_variable, told_port, with_image_reference)
+                                    guest_identity_override, without_guest_identity, is_port_variable, told_port,
+                                    with_image_reference)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -3676,16 +3677,9 @@ def recover(root, journal):
     restore_archive, restore_args = (zfs_recovery.restore(backup, vmid) if zfs_recovery.is_fast(backup)
                                      else (backup, restore_volumes(state.get('before_config'))))
     if current_path.exists():
-        current = owned(vmid, record['installation_id'])
-        previous = state['before_config'].encode()
-        uid = re.compile(r'(?:^|,)uid=([a-z0-9]+)(?:,|$)')
-        current_uid = uid.search(parse_config(current).get('meta', ''))
-        previous_uid = uid.search(parse_config(previous).get('meta', ''))
-        if current_uid and previous_uid and current_uid[1] != previous_uid[1]:
-            # PVE 9.3 assigns a fresh guest UID on recreation. The journal and
-            # backup were verified above and this CT still belongs to the OCI
-            # installation being recovered.
-            restore_args = [*restore_args, '--allow-identity-mismatch', '1']
+        # The journal and the backup were verified above, and the container
+        # still belongs to the installation being recovered.
+        restore_args = [*restore_args, *guest_identity_override(owned(vmid, record['installation_id']))]
     run('pct', 'restore', str(vmid), str(restore_archive), '--force', '1', '--storage',
         state['record']['deployment']['rootfs']['storage'], *restore_args)
     move_retained_unused(state, to_stage=False)

@@ -166,6 +166,36 @@ def without_guest_identity(config):
     return b''.join(line for line in config.splitlines(keepends=True) if not line.startswith(b'meta: '))
 
 
+GUEST_UID = re.compile(r'(?:^|,)uid=[a-z0-9]+(?:,|$)')
+
+
+@functools.lru_cache(maxsize=1)
+def restore_knows_identity():
+    """Whether `pct restore` of this host has the identity override. The
+    identity is written by the guest library and the option belongs to `pct`:
+    Proxmox VE upgrades them as separate packages."""
+    try:
+        result = subprocess.run(['pct', 'help', 'restore', '--verbose'], capture_output=True, timeout=60,
+                                check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return b'allow-identity-mismatch' in result.stdout
+
+
+def guest_identity_override(config):
+    """The `pct restore` option to restore a verified backup of an
+    installation over its own container `config`. Proxmox VE refuses a backup
+    whose guest identity differs from the container's: a container the
+    operation created again has a new one, and a guest created before
+    identities existed gets its first one with a later configuration write,
+    such as the backup itself. A `pct` without the option does not check
+    identities, and restores without it."""
+    meta = parse_config(config.split(b'\n[', 1)[0]).get('meta', '')
+    if not GUEST_UID.search(meta) or not restore_knows_identity():
+        return []
+    return ['--allow-identity-mismatch', '1']
+
+
 def parse_config(data):
     values = {}
     for line in data.decode().splitlines():
