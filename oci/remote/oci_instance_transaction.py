@@ -49,6 +49,7 @@ import oci_layer_paths as layer_paths
 import oci_console
 import oci_halt_relay as halt_relay
 import oci_rootfs_carry as rootfs_carry
+import oci_uncaught_log as uncaught_log
 import oci_zfs_recovery as zfs_recovery
 import oci_runtime
 from oci_runtime import creatable_archive, USER_DATABASES
@@ -686,12 +687,22 @@ TAILSCALE_PREVIOUS_ENTRYPOINT = ('/bin/sh -c "tailscaled --state=/var/lib/tailsc
                                  'tailscale web --listen 0.0.0.0:5252"')
 TAILSCALE_ENTRYPOINT = ('/bin/sh -c \'sysctl -w net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 >/dev/null 2>&1; tailscaled --state=/var/lib/tailscale/tailscaled.state & i=0; while [ $i -lt 60 ]; do lan=$(ip -4 addr show dev eth0 2>/dev/null | sed -n "s/.*inet \\([0-9.]*\\)\\/.*/\\1/p" | head -n 1); [ -n "$lan" ] && break; i=$((i+1)); sleep 1; done; sleep 10; exec tailscale web --listen "${lan:-0.0.0.0}:5252"\'')
 
+# After an image change Hermes migrates its configuration and rebuilds the
+# dependencies of its plugins before it answers. A saved recipe with the first
+# check gets the current wait; a check the user changed is kept.
+HERMES_PREVIOUS_HEALTHCHECK = {'scheme': 'http', 'port': 9119, 'path': '/', 'verify_tls': True,
+                               'timeout_seconds': 180, 'request_timeout_seconds': 5, 'stability_seconds': 4}
+HERMES_HEALTHCHECK_TIMEOUT = 600
+
 
 def current_recipe(template):
-    runtime = template.get('proxmox', {}).get('installer_profile', {}).get('runtime', {})
+    profile = template.get('proxmox', {}).get('installer_profile', {})
+    runtime = profile.get('runtime', {})
     if (template.get('id') == 'image-tailscale'
             and runtime.get('compose_entrypoint') == TAILSCALE_PREVIOUS_ENTRYPOINT):
         runtime['compose_entrypoint'] = TAILSCALE_ENTRYPOINT
+    if template.get('id') == 'image-hermes' and profile.get('startup_healthcheck') == HERMES_PREVIOUS_HEALTHCHECK:
+        profile['startup_healthcheck'] = dict(HERMES_PREVIOUS_HEALTHCHECK, timeout_seconds=HERMES_HEALTHCHECK_TIMEOUT)
     follow_moved_image(template)
 
 
@@ -2220,6 +2231,7 @@ def healthcheck(vmid, template, check=None, modified=False):
                 raise ValueError(stopped + space_note([vmid]))
         log(f'waiting for the service: {int(time.monotonic() - started)}s')
         time.sleep(2)
+    uncaught_log.report(vmid, log)
     raise ValueError(failed + space_note([vmid]))
 
 

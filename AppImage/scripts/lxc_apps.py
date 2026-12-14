@@ -3703,6 +3703,7 @@ def delete_app(vmid, app_id: str) -> bool:
         # If the CT has no apps left, remove the sidecar entirely so
         # the empty state shows correctly.
         if not sidecar["apps"]:
+            _remove_copies(vmid)
             try:
                 os.unlink(_sidecar_path(vmid))
                 return True

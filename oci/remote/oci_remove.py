@@ -34,6 +34,8 @@ SNIPPETS = Path('/var/lib/vz/snippets')
 # The App tab of ProxMenux Monitor keeps one file per VMID.
 MONITOR_APPS = Path('/etc/proxmenux/apps')
 CLUSTER_RECORDS = Path('/etc/pve/priv/proxmenux/oci')
+APP_COPY_KIND = 'proxmenux.app-watch'
+APP_COPY_LIMIT = 1024 * 1024
 HOST_MONITOR_INCLUDES = (Path('/etc/pve/proxmenux/host-monitor'), Path('/etc/pve/lxc/proxmenux-host-monitor'))
 STACK_HOOK = 'proxmenux-stack-dependencies.sh'
 # Where the start contract of a multi-container application lives.
@@ -236,12 +238,65 @@ def _unlink(path):
         pass
 
 
+def app_copies():
+    """Where the Monitor keeps, for every node of the cluster, a copy of each
+    App tab registration: beside the copies of the OCI records."""
+    return CLUSTER_RECORDS.with_name('apps')
+
+
+def _watch_id(path):
+    """The identity of an App tab registration, or None."""
+    try:
+        if path.is_symlink() or path.stat().st_size > APP_COPY_LIMIT:
+            return None
+        value = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    watch_id = value.get('watch_id') if isinstance(value, dict) else None
+    return watch_id if isinstance(watch_id, str) and watch_id else None
+
+
+def _app_copy(vmid):
+    """The copy of the App tab registration of a VMID the cluster keeps, or None."""
+    path = app_copies() / f'{int(vmid)}.json'
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > APP_COPY_LIMIT:
+            return None
+        value = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(value, dict) or value.get('kind') != APP_COPY_KIND or not isinstance(value.get('apps'), list)
+            or not isinstance(value.get('watch_id'), str) or not value['watch_id']):
+        return None
+    return value
+
+
+def _oci_app_copy(vmid):
+    """The copy of an App tab registration that holds only OCI applications,
+    with no registration on this node it could still be the copy of."""
+    copy = _app_copy(vmid)
+    if copy is None or (MONITOR_APPS / f'{int(vmid)}.json').exists():
+        return None
+    apps = copy['apps']
+    return copy if apps and all(isinstance(app, dict) and app.get('installed_via') == 'oci_image'
+                                for app in apps) else None
+
+
+def _release_app_copy(vmid, watch_id):
+    """The copy of the registration just removed: the one with its identity
+    or, with the registration already gone, one of OCI applications only."""
+    copy = _app_copy(vmid)
+    if copy is not None and (copy['watch_id'] == watch_id or (watch_id is None and _oci_app_copy(vmid))):
+        _unlink(app_copies() / f'{int(vmid)}.json')
+
+
 def remove_host_state(vmid, shared=True, apps=True):
     """What the installation kept on the host for a container that is gone:
     its sysctl include, its seccomp profile, the Rclone mount hookscript and
     the views it published, and its registration in the App tab of ProxMenux
-    Monitor. Without `shared`, the files every node of the cluster reads are
-    left alone; without `apps`, the App tab registration is."""
+    Monitor with its copy in the cluster. Without `shared`, the files every
+    node of the cluster reads are left alone; without `apps`, the App tab
+    registration is."""
     for include in (runtime_settings.legacy_include_path(vmid), runtime_settings.seccomp_path(vmid),
                     *((runtime_settings.include_path(vmid),) if shared else ())):
         _unlink(include)
@@ -264,7 +319,11 @@ def remove_host_state(vmid, shared=True, apps=True):
         _unlink(CLUSTER_RECORDS / f'{int(vmid)}.json')
     if not apps:
         return
-    _unlink(MONITOR_APPS / f'{int(vmid)}.json')
+    registration = MONITOR_APPS / f'{int(vmid)}.json'
+    watch_id = _watch_id(registration)
+    _unlink(registration)
+    if shared:
+        _release_app_copy(vmid, watch_id)
     dismissed = MONITOR_APPS / '.oci-dismissed.json'
     try:
         entries = json.loads(dismissed.read_text())
@@ -311,6 +370,8 @@ def _leftovers(vmid, shared=True):
     if shared:
         paths += [runtime_settings.include_path(vmid), CLUSTER_RECORDS / f'{int(vmid)}.json',
                   public_routes.include_path(vmid), public_routes.contract_path(vmid)]
+        if _oci_app_copy(vmid):
+            return True
     return any(path.exists() for path in paths)
 
 
@@ -624,6 +685,11 @@ def sweep_orphans(root):
         except (OSError, ValueError, AttributeError):
             continue
         if path.stem.isdecimal() and any(app.get('installed_via') == 'oci_image' for app in apps):
+            found.add(int(path.stem))
+    # The cluster copy of one of those registrations, left after the
+    # registration itself was removed.
+    for path in app_copies().glob('*.json') if app_copies().is_dir() else []:
+        if path.stem.isdecimal() and _oci_app_copy(int(path.stem)):
             found.add(int(path.stem))
     node = this_node()
     cleaned, hookscripts = [], []

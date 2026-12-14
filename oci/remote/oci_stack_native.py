@@ -27,6 +27,7 @@ import oci_instance_transaction as member_tx
 import oci_stack_plan
 import oci_stack_modify as modify
 import oci_stack_transaction as stack_tx
+import oci_uncaught_log as uncaught_log
 import oci_stack_adapters as adapters
 import oci_stack_replay as replay
 import oci_work_backup as work_backup
@@ -913,6 +914,7 @@ class NativeAdapter:
                 if member_tx.init_ended(vmid):
                     raise stopped() from None
                 time.sleep(2)
+        uncaught_log.report(vmid, member_tx.log)
         raise NotReady(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
                        + member_tx.space_note(list(self.records), self.describe))
 

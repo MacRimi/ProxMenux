@@ -106,6 +106,12 @@ oci_log() {
   return 0
 }
 
+# $1: VMID. What an s6-overlay image printed inside the container while its
+# console is a terminal, into the log before a recovery destroys it.
+oci_uncaught_output() {
+  python3 "${SCRIPT_DIR}/oci_uncaught_log.py" "$1" >>"${OCI_LOG:-/dev/stderr}" 2>/dev/null || true
+}
+
 # Runs a command with its output in the log instead of the terminal.
 oci_quiet() {
   if [[ -n $OCI_LOG ]]; then

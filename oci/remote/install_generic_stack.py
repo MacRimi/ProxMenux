@@ -33,6 +33,7 @@ import oci_stack_public_routes
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, stop_spinner, log
 import oci_mount_lock
 import oci_stack_vmids
+import oci_uncaught_log
 
 HERE = Path(__file__).resolve().parent
 LOG_DIR = Path(os.environ.get('OCI_LOG_DIR', '/var/log/proxmenux/oci'))
@@ -776,6 +777,7 @@ def wait_web(primary, url):
         except Exception:
             pass
         if time.monotonic()>=deadline:
+            oci_uncaught_log.report(primary['vmid'], lambda line: log(LOG, line))
             raise RuntimeError(f"{translate('The application did not pass its HTTP check:')} {primary['name']}")
         time.sleep(3)
 

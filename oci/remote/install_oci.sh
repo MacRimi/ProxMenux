@@ -985,6 +985,7 @@ own_ipv4() {
 die_container_stopped() {
   oci_log "The container stopped during its first start. Last console messages:"
   [[ -s ${RUNTIME_CONSOLE_LOG:-} ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+  oci_uncaught_output "$VMID"
   die "$1"
 }
 
@@ -1054,6 +1055,7 @@ startup_healthcheck() {
   if [[ $HC_OK != 1 ]]; then
     oci_log "The service did not pass the healthcheck. Last console messages:"
     [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+    oci_uncaught_output "$VMID"
     READY_STOPPED=0
     READY_ERROR="$(translate "The application did not respond in time:") $HC_URL"
     return 1
@@ -1119,6 +1121,7 @@ running_check() {
     if ! container_is_running; then
       oci_log "The container stopped after starting. Last console messages:"
       [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+      oci_uncaught_output "$VMID"
       READY_STOPPED=0
       READY_ERROR="$(translate "The container stopped after starting:") CT $VMID"
       return 1

@@ -147,6 +147,7 @@ curl() { return 7; }
 oci_curl() { shift; curl "$@"; }
 translate() { printf '%s' "$1"; }
 print_first_boot_diagnostics() { :; }
+oci_uncaught_output() { :; }
 die() { printf 'ERROR:%s\\n' "$1"; }
 ''' + command + '\n'
                 run = subprocess.run(['bash', '-c', harness], text=True,
