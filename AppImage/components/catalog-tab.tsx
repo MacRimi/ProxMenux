@@ -978,7 +978,7 @@ function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, o
             <Input value={name} onChange={event => setName(event.target.value)} maxLength={64}
               placeholder={t("catalog.collections.newName")} aria-label={t("catalog.collections.newName")}
               className="h-9" />
-            <Button type="submit" size="sm" disabled={!name.trim() || busy}>{t("catalog.collections.create")}</Button>
+            <Button type="submit" size="sm" disabled={!name.trim() || busy}>{t("catalog.collections.save")}</Button>
           </form>
         )}
         {error && <p role="alert" className="m-0 text-sm text-red-500">{error}</p>}
@@ -1183,6 +1183,7 @@ export function CatalogTab() {
         method: "PUT", body: JSON.stringify({ item_key: picker.key, present: true }),
       })
       setCollectionsVersion(n => n + 1)
+      setPicker(null)
     } catch (error) {
       collectionFailed(error)
     } finally {
@@ -1574,7 +1575,7 @@ export function CatalogTab() {
           key={nameDialog.mode === "create" ? "create" : `rename-${nameDialog.collection.id}`}
           title={nameDialog.mode === "create" ? t("catalog.collections.new") : t("catalog.collections.renameTitle")}
           initial={nameDialog.mode === "rename" ? nameDialog.collection.name : ""}
-          submitLabel={nameDialog.mode === "create" ? t("catalog.collections.create") : t("catalog.collections.save")}
+          submitLabel={t("catalog.collections.save")}
           busy={collectionBusy} error={collectionError}
           onSubmit={name => { void submitCollectionName(name) }}
           onClose={() => { setNameDialog(null); setCollectionError("") }} />
