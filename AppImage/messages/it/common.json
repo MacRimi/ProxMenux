@@ -321,7 +321,28 @@
     "stopped": "Il sistema ospite è arrestato.",
     "agent": "Il guest agent QEMU non ha fornito dati recenti sul disco.",
     "target": "Il sistema ospite selezionato non si trova su questo nodo.",
-    "unavailable": "I dati di utilizzo del disco non sono disponibili."
+    "unavailable": "I dati di utilizzo del disco non sono disponibili.",
+    "content": {
+      "backup": "Backup dei guest rimossi",
+      "iso": "Immagini ISO",
+      "vztmpl": "Modelli di contenitori",
+      "import": "Importa file",
+      "snippets": "Frammenti",
+      "other": "Altro"
+    },
+    "system": "Sistema (/)",
+    "contentsLoading": "Elenco di ciò che contiene questo spazio di archiviazione...",
+    "contentsScope": "Di sola lettura. Proxmox elenca cosa contiene lo spazio di archiviazione; nulla viene modificato o cancellato.",
+    "byGuest": "Per ospite",
+    "guestColumn": "Ospite",
+    "disks": "Dischi",
+    "snapshots": "Istantanee",
+    "backups": "Backup",
+    "otherContent": "Altri contenuti",
+    "empty": "Questo spazio di archiviazione non contiene ancora nulla.",
+    "thinNote": "I dischi mostrano lo spazio che occupano effettivamente rispetto allo spazio loro assegnato; una sottile pozza si riempie man mano che lo spazio cresce. Proxmox non fornisce lettura per i dischi dei guest interrotti, che mostrano lo spazio assegnato.",
+    "pbsNote": "Le dimensioni dei backup sono prima della deduplicazione: lo spazio che occupano sul server di backup è inferiore.",
+    "allocated": "assegnato"
   },
   "storage": {
     "loadingTitle": "Caricamento dati storage...",
@@ -1032,7 +1053,8 @@
       "slowIos": "I/O lenti",
       "via": "tramite {name}",
       "totalSize": "Dimensione totale",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} in linea"
     },
     "storageController": "Controller storage",
     "noController": "Nessun controller rilevato",
@@ -1112,7 +1134,14 @@
       }
     },
     "observationVia": "tramite {bridge}",
-    "observationPreviousConnection": "Registrata tramite un'altra connessione, ad esempio un box USB precedente: non conteggiata per questo disco."
+    "observationPreviousConnection": "Registrata tramite un'altra connessione, ad esempio un box USB precedente: non conteggiata per questo disco.",
+    "groups": {
+      "local": "Su questo nodo",
+      "shared": "Condiviso e in rete",
+      "backup": "Server di backup"
+    },
+    "activeCount": "{active}/{total} attivo",
+    "totalCapacity": "capacità totale"
   },
   "details": {
     "temperature": {

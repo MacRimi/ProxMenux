@@ -321,7 +321,28 @@
     "stopped": "Gästsystemet är stoppat.",
     "agent": "QEMU:s gästagent har inga aktuella diskdata.",
     "target": "Det valda gästsystemet finns inte på den här noden.",
-    "unavailable": "Det går inte att läsa av diskanvändningen."
+    "unavailable": "Det går inte att läsa av diskanvändningen.",
+    "content": {
+      "backup": "Säkerhetskopieringar av borttagna gäster",
+      "iso": "ISO-bilder",
+      "vztmpl": "Behållarmallar",
+      "import": "Importera filer",
+      "snippets": "Snuttar",
+      "other": "Annat"
+    },
+    "system": "System (/)",
+    "contentsLoading": "Listar vad denna lagring innehåller...",
+    "contentsScope": "Skrivskyddad. Proxmox listar vad lagringen rymmer; ingenting ändras eller raderas.",
+    "byGuest": "Av gäst",
+    "guestColumn": "Gäst",
+    "disks": "Diskar",
+    "snapshots": "Ögonblicksbilder",
+    "backups": "Säkerhetskopieringar",
+    "otherContent": "Annat innehåll",
+    "empty": "Denna lagring innehåller ingenting ännu.",
+    "thinNote": "Diskar visar det utrymme de verkligen tar upp från det utrymme som tilldelats dem; en tunn pool fylls upp när det utrymmet växer. Proxmox ger ingen läsning för diskarna för stoppade gäster, som visar det tilldelade utrymmet.",
+    "pbsNote": "Säkerhetskopieringsstorlekar är före deduplicering: utrymmet de tar upp på backupservern är mindre.",
+    "allocated": "tilldelad"
   },
   "storage": {
     "loadingTitle": "Laddar lagringsdata...",
@@ -1032,7 +1053,8 @@
       "slowIos": "Långsamma I/O",
       "via": "via {name}",
       "totalSize": "Total storlek",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} online"
     },
     "storageController": "Storage Controller",
     "noController": "Ingen kontroller upptäckt",
@@ -1112,7 +1134,14 @@
       }
     },
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken."
+    "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken.",
+    "groups": {
+      "local": "På denna nod",
+      "shared": "Delad och nätverk",
+      "backup": "Säkerhetskopieringsservrar"
+    },
+    "activeCount": "{active}/{total} aktiv",
+    "totalCapacity": "total kapacitet"
   },
   "details": {
     "temperature": {

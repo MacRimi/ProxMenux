@@ -321,7 +321,28 @@
     "stopped": "Der Gast ist angehalten.",
     "agent": "Keine aktuellen Speicherdaten vom QEMU-Gastagenten.",
     "target": "Der ausgewählte Gast befindet sich nicht auf diesem Knoten.",
-    "unavailable": "Die Speicherbelegung ist nicht verfügbar."
+    "unavailable": "Die Speicherbelegung ist nicht verfügbar.",
+    "content": {
+      "backup": "Backups entfernter Gäste",
+      "iso": "ISO-Bilder",
+      "vztmpl": "Containervorlagen",
+      "import": "Dateien importieren",
+      "snippets": "Ausschnitte",
+      "other": "Andere"
+    },
+    "system": "System (/)",
+    "contentsLoading": "Auflistung des Inhalts dieses Speichers …",
+    "contentsScope": "Schreibgeschützt. Proxmox listet auf, was der Speicher enthält; Es wird nichts geändert oder gelöscht.",
+    "byGuest": "Von Gast",
+    "guestColumn": "Gast",
+    "disks": "Festplatten",
+    "snapshots": "Schnappschüsse",
+    "backups": "Backups",
+    "otherContent": "Anderer Inhalt",
+    "empty": "Dieser Speicher enthält noch nichts.",
+    "thinNote": "Festplatten zeigen den Speicherplatz an, den sie tatsächlich im Vergleich zum ihnen zugewiesenen Speicherplatz beanspruchen. Ein dünner Pool füllt sich, wenn dieser Raum wächst. Proxmox liefert keine Messwerte für die Festplatten gestoppter Gäste, die den zugewiesenen Speicherplatz anzeigen.",
+    "pbsNote": "Backup-Größen gelten vor der Deduplizierung: Der Platz, den sie auf dem Backup-Server beanspruchen, ist kleiner.",
+    "allocated": "zugewiesen"
   },
   "storage": {
     "loadingTitle": "Speicherdaten werden geladen...",
@@ -1032,7 +1053,8 @@
       "slowIos": "Langsame E/As",
       "via": "über {name}",
       "totalSize": "Gesamtgröße",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} online"
     },
     "storageController": "Speichercontroller",
     "noController": "Kein Controller erkannt",
@@ -1112,7 +1134,14 @@
       }
     },
     "observationVia": "über {bridge}",
-    "observationPreviousConnection": "Über eine andere Verbindung erfasst, z. B. ein früheres USB-Gehäuse: wird für dieses Laufwerk nicht gezählt."
+    "observationPreviousConnection": "Über eine andere Verbindung erfasst, z. B. ein früheres USB-Gehäuse: wird für dieses Laufwerk nicht gezählt.",
+    "groups": {
+      "local": "Auf diesem Knoten",
+      "shared": "Geteilt und vernetzt",
+      "backup": "Backup-Server"
+    },
+    "activeCount": "{active}/{total} aktiv",
+    "totalCapacity": "Gesamtkapazität"
   },
   "details": {
     "temperature": {

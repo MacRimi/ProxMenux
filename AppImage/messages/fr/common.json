@@ -321,7 +321,28 @@
     "stopped": "Le système invité est arrêté.",
     "agent": "L’agent invité QEMU n’a pas fourni de données récentes sur le disque.",
     "target": "Le système invité choisi ne se trouve pas sur ce nœud.",
-    "unavailable": "Les données d’utilisation du disque sont indisponibles."
+    "unavailable": "Les données d’utilisation du disque sont indisponibles.",
+    "content": {
+      "backup": "Sauvegardes des invités supprimés",
+      "iso": "Images ISO",
+      "vztmpl": "Modèles de conteneurs",
+      "import": "Importer des fichiers",
+      "snippets": "Extraits",
+      "other": "Autre"
+    },
+    "system": "Système (/)",
+    "contentsLoading": "Répertorier ce que contient ce stockage…",
+    "contentsScope": "Lecture seule. Proxmox répertorie ce que contient le stockage ; rien n'est modifié ou supprimé.",
+    "byGuest": "Par invité",
+    "guestColumn": "Invité",
+    "disks": "Disques",
+    "snapshots": "Instantanés",
+    "backups": "Sauvegardes",
+    "otherContent": "Autre contenu",
+    "empty": "Ce stockage ne contient encore rien.",
+    "thinNote": "Les disques affichent l'espace qu'ils occupent réellement par rapport à l'espace qui leur est attribué ; une mince piscine se remplit à mesure que cet espace s’agrandit. Proxmox ne donne aucune lecture pour les disques des invités arrêtés, qui affichent l'espace attribué.",
+    "pbsNote": "Les tailles des sauvegardes sont avant la déduplication : l'espace qu'elles occupent sur le serveur de sauvegarde est plus petit.",
+    "allocated": "attribué"
   },
   "storage": {
     "loadingTitle": "Chargement des données de stockage…",
@@ -1032,7 +1053,8 @@
       "slowIos": "E/S lentes",
       "via": "via {name}",
       "totalSize": "Taille totale",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} en ligne"
     },
     "storageController": "Contrôleur de stockage",
     "noController": "Aucun contrôleur détecté",
@@ -1112,7 +1134,14 @@
       }
     },
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Enregistrée via une autre connexion, comme un ancien boîtier USB : non comptée pour ce disque."
+    "observationPreviousConnection": "Enregistrée via une autre connexion, comme un ancien boîtier USB : non comptée pour ce disque.",
+    "groups": {
+      "local": "Sur ce nœud",
+      "shared": "Partagé et réseau",
+      "backup": "Serveurs de sauvegarde"
+    },
+    "activeCount": "{active}/{total} actif",
+    "totalCapacity": "capacité totale"
   },
   "details": {
     "temperature": {

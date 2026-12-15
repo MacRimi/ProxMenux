@@ -321,7 +321,28 @@
     "stopped": "O sistema convidado está parado.",
     "agent": "O agente convidado QEMU não forneceu dados recentes do disco.",
     "target": "O sistema convidado selecionado não está neste nó.",
-    "unavailable": "Não foi possível consultar o uso do disco."
+    "unavailable": "Não foi possível consultar o uso do disco.",
+    "content": {
+      "backup": "Backups de convidados removidos",
+      "iso": "Imagens ISO",
+      "vztmpl": "Modelos de contêiner",
+      "import": "Importar arquivos",
+      "snippets": "Trechos",
+      "other": "Outro"
+    },
+    "system": "Sistema (/)",
+    "contentsLoading": "Listando o que este armazenamento contém…",
+    "contentsScope": "Somente leitura. Proxmox lista o que o armazenamento contém; nada é alterado ou excluído.",
+    "byGuest": "Por convidado",
+    "guestColumn": "Convidado",
+    "disks": "Discos",
+    "snapshots": "Instantâneos",
+    "backups": "Backups",
+    "otherContent": "Outro conteúdo",
+    "empty": "Este armazenamento ainda não contém nada.",
+    "thinNote": "Os discos mostram o espaço que realmente ocupam do espaço atribuído a eles; uma piscina fina se enche à medida que o espaço cresce. Proxmox não fornece leitura para os discos de convidados parados, que mostram o espaço atribuído.",
+    "pbsNote": "Os tamanhos dos backups são anteriores à desduplicação: o espaço que eles ocupam no servidor de backup é menor.",
+    "allocated": "atribuído"
   },
   "storage": {
     "loadingTitle": "Carregando dados de armazenamento...",
@@ -1032,7 +1053,8 @@
       "slowIos": "E/S lentas",
       "via": "via {name}",
       "totalSize": "Tamanho total",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} on-line"
     },
     "storageController": "Controlador de armazenamento",
     "noController": "Nenhum controlador detectado",
@@ -1112,7 +1134,14 @@
       }
     },
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Registrada por outra conexão, como um gabinete USB anterior: não conta para este disco."
+    "observationPreviousConnection": "Registrada por outra conexão, como um gabinete USB anterior: não conta para este disco.",
+    "groups": {
+      "local": "Neste nó",
+      "shared": "Compartilhado e em rede",
+      "backup": "Servidores de backup"
+    },
+    "activeCount": "{active}/{total} ativo",
+    "totalCapacity": "capacidade total"
   },
   "details": {
     "temperature": {
