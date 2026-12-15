@@ -2429,7 +2429,12 @@
         "noApps": "nessuna app registrata per questo vmid",
         "appMissing": "app_id '{appId}' non trovato",
         "appNotFound": "app non trovata"
-      }
+      },
+      "detectorRegistryUnreachable": "Impossibile raggiungere il registro delle immagini. Riprova più tardi.",
+      "detectorMissingRecord": "Non è stato trovato alcun record di installazione OCI corrispondente per questo contenitore.",
+      "detectorEngineUnavailable": "Il motore OCI non è disponibile.",
+      "detectorStackMember": "Questo contenitore appartiene a un'applicazione multi-contenitore. I suoi aggiornamenti vengono controllati dal contenitore principale.",
+      "detectorMissingDigest": "Il registro non ha restituito un digest dell'immagine."
     },
     "statusFilter": {
       "ariaLabel": "Filtra macchine virtuali e container",

@@ -2429,7 +2429,12 @@
         "noApps": "inga appar registrerade för detta vmid",
         "appMissing": "app_id '{appId}' hittades inte",
         "appNotFound": "appen hittades inte"
-      }
+      },
+      "detectorRegistryUnreachable": "Kunde inte nå bildregistret. Försök igen senare.",
+      "detectorMissingRecord": "Ingen matchande OCI installationspost hittades för denna behållare.",
+      "detectorEngineUnavailable": "OCI-motorn är inte tillgänglig.",
+      "detectorStackMember": "Den här behållaren tillhör en applikation med flera behållare. Dess uppdateringar kontrolleras från huvudbehållaren.",
+      "detectorMissingDigest": "Registret returnerade inte ett bildsammandrag."
     },
     "statusFilter": {
       "ariaLabel": "Filtrera virtuella maskiner och containrar",
