@@ -9487,7 +9487,12 @@
       "installsPackages": "Installe les paquets",
       "hardware": "Matériel",
       "service": "Service",
-      "serviceHint": "Fonctionne comme un service sur ce serveur, sans interface web propre."
+      "serviceHint": "Fonctionne comme un service sur ce serveur, sans interface web propre.",
+      "program": "Programme sur ce serveur",
+      "programHint": "Son installateur ajoute à ce serveur le programme à partir duquel ses blocs lisent leurs données.",
+      "forceRemove": "Supprimer sans le programme de désinstallation",
+      "forceRemoveTitle": "Supprimer {name} sans son programme de désinstallation ?",
+      "forceRemoveNote": "Supprime le plugin, son onglet et sa passerelle du moniteur sans réexécuter le programme de désinstallation. Ce que son application installée sur le serveur y reste."
     },
     "repositories": {
       "title": "Dépôts de plugins",
@@ -9524,6 +9529,7 @@
         "error": "Erreur",
         "off": "Éteint"
       }
-    }
+    },
+    "openWindow": "Ouvrir dans une nouvelle fenêtre"
   }
 }

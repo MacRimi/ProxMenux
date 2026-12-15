@@ -9487,7 +9487,12 @@
       "installsPackages": "Installa i pacchetti",
       "hardware": "Hardware",
       "service": "Servizio",
-      "serviceHint": "Funziona come servizio su questo server, senza una propria interfaccia web."
+      "serviceHint": "Funziona come servizio su questo server, senza una propria interfaccia web.",
+      "program": "Programma su questo server",
+      "programHint": "Il suo programma di installazione aggiunge a questo server il programma da cui i suoi blocchi leggono i loro dati.",
+      "forceRemove": "Rimuovi senza il programma di disinstallazione",
+      "forceRemoveTitle": "Rimuovere {name} senza il suo programma di disinstallazione?",
+      "forceRemoveNote": "Rimuove il plugin, la sua scheda e il suo gateway dal Monitor senza eseguire nuovamente il programma di disinstallazione. Ciò che la sua app installata sul server rimane lì."
     },
     "repositories": {
       "title": "Repository di plugin",
@@ -9524,6 +9529,7 @@
         "error": "Errore",
         "off": "Spento"
       }
-    }
+    },
+    "openWindow": "Apri in una nuova finestra"
   }
 }

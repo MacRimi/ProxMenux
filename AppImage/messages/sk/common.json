@@ -9486,7 +9486,12 @@
       "installsPackages": "Inštaluje balíky",
       "hardware": "Hardvér",
       "service": "Služba",
-      "serviceHint": "Beží ako služba na tomto serveri, bez vlastného webového rozhrania."
+      "serviceHint": "Beží ako služba na tomto serveri, bez vlastného webového rozhrania.",
+      "program": "Program na tomto serveri",
+      "programHint": "Jeho inštalátor pridá na tento server program, z ktorého jeho bloky čítajú svoje dáta.",
+      "forceRemove": "Odstráňte bez odinštalačného programu",
+      "forceRemoveTitle": "Odstrániť {name} bez jeho odinštalačného programu?",
+      "forceRemoveNote": "Odstráni doplnok, jeho kartu a bránu z monitora bez opätovného spustenia odinštalačného programu. To, čo je jeho aplikácia nainštalovaná na serveri, tam zostane."
     },
     "repositories": {
       "title": "Repozitáre pluginov",
@@ -9523,6 +9528,7 @@
         "error": "Chyba",
         "off": "Vypnuté"
       }
-    }
+    },
+    "openWindow": "Otvoriť v novom okne"
   }
 }

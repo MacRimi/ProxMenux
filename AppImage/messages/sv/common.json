@@ -9487,7 +9487,12 @@
       "installsPackages": "Installerar paketen",
       "hardware": "Hårdvara",
       "service": "Tjänst",
-      "serviceHint": "Körs som en tjänst på den här servern, utan eget webbgränssnitt."
+      "serviceHint": "Körs som en tjänst på den här servern, utan eget webbgränssnitt.",
+      "program": "Program på denna server",
+      "programHint": "Dess installationsprogram lägger till programmet som dess block läser deras data från till denna server.",
+      "forceRemove": "Ta bort utan avinstallationsprogrammet",
+      "forceRemoveTitle": "Remove {name} without its uninstaller?",
+      "forceRemoveNote": "Tar bort plugin-programmet, dess flik och dess gateway från monitorn utan att köra avinstallationsprogrammet igen. Det som dess app installerat på servern stannar där."
     },
     "repositories": {
       "title": "Pluginförråd",
@@ -9524,6 +9529,7 @@
         "error": "Fel",
         "off": "Av"
       }
-    }
+    },
+    "openWindow": "Öppna i ett nytt fönster"
   }
 }

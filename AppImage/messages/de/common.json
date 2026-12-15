@@ -9487,7 +9487,12 @@
       "installsPackages": "Installiert die Pakete",
       "hardware": "Hardware",
       "service": "Dienst",
-      "serviceHint": "Läuft als Dienst auf diesem Server, ohne eigene Weboberfläche."
+      "serviceHint": "Läuft als Dienst auf diesem Server, ohne eigene Weboberfläche.",
+      "program": "Programm auf diesem Server",
+      "programHint": "Sein Installationsprogramm fügt diesem Server das Programm hinzu, aus dem seine Blöcke ihre Daten lesen.",
+      "forceRemove": "Ohne Deinstallationsprogramm entfernen",
+      "forceRemoveTitle": "{name} ohne Deinstallationsprogramm entfernen?",
+      "forceRemoveNote": "Entfernt das Plugin, seine Registerkarte und sein Gateway aus dem Monitor, ohne das Deinstallationsprogramm erneut auszuführen. Die auf dem Server installierte App bleibt dort."
     },
     "repositories": {
       "title": "Plugin-Repositories",
@@ -9524,6 +9529,7 @@
         "error": "Fehler",
         "off": "Aus"
       }
-    }
+    },
+    "openWindow": "In einem neuen Fenster öffnen"
   }
 }

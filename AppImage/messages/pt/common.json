@@ -9487,7 +9487,12 @@
       "installsPackages": "Instala os pacotes",
       "hardware": "Hardware",
       "service": "Serviço",
-      "serviceHint": "Funciona como um serviço neste servidor, sem interface web própria."
+      "serviceHint": "Funciona como um serviço neste servidor, sem interface web própria.",
+      "program": "Programa neste servidor",
+      "programHint": "Seu instalador adiciona a este servidor o programa do qual seus blocos leem seus dados.",
+      "forceRemove": "Remover sem o desinstalador",
+      "forceRemoveTitle": "Remover {name} sem seu desinstalador?",
+      "forceRemoveNote": "Remove o plugin, sua aba e seu gateway do Monitor sem executar o desinstalador novamente. O que seu aplicativo instalado no servidor permanece lá."
     },
     "repositories": {
       "title": "Repositórios de plugins",
@@ -9524,6 +9529,7 @@
         "error": "Erro",
         "off": "Desligado"
       }
-    }
+    },
+    "openWindow": "Abrir em uma nova janela"
   }
 }
