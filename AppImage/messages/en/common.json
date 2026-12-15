@@ -5077,7 +5077,16 @@
       "arm64": "ARM64 — ProxMenux Monitor runs natively on ARM64 hosts (contributed by @domotick and @jcastro), and an ARM host is offered only what runs on ARM.",
       "ociEngine": "OCI manager Apps — Update and Modify work on Proxmox VE 9.2.33 and later, updates are faster, a failed update restores the previous installation by itself, and many new applications join the catalog.",
       "notifications": "Notifications — Telegram rich cards and a topic for each category in a supergroup (contributed by @devil1210 and @ilopmar), and Rich messages for Apprise.",
-      "russian": "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91)."
+      "russian": "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91).",
+      "pluginsCatalog": "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
+      "cloudImageVms": "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
+      "guestSnapshots": "Snapshots of VMs and LXC — the details of a guest list its snapshots with their creation time, and an optional age limit warns about each snapshot older than it (contributed by @jcastro).",
+      "storageTools": "Storage — a read-only analysis of the space used on the host, an LXC or a VM, SAS SMART tests with their progress (contributed by @jcastro), and the ZFS boot disks of Proxmox replaced or mirrored from Disk Manager.",
+      "pendingHostUpdates": "Pending host updates — the list of what a host update would install, each package with its installed and new version, and the security updates marked.",
+      "ociUpdateSafety": "OCI manager Apps — updates keep what you change in Proxmox and list the Proxmox snapshots they would remove before asking, Modify adds a private network, and new applications such as Unsloth, Penpot and Documenso join the catalog.",
+      "notificationDetails": "Notifications — high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro), and a failed service arrives as one message that says why.",
+      "hiddenLogEntries": "System Logs and GPU — entries can be hidden by a text they contain (suggested by @V4ler1an), and the GPU details show the memory it shares with the system.",
+      "securityHardening": "Security — a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values."
     }
   },
   "network": {

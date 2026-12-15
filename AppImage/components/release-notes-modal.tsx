@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
-import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search } from "lucide-react"
+import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History } from "lucide-react"
 import { Checkbox } from "./ui/checkbox"
 import { useT } from "../lib/i18n/provider"
 import { APP_VERSION } from "../lib/version"
@@ -19,6 +19,25 @@ interface ReleaseNote {
 }
 
 export const CHANGELOG: Record<string, ReleaseNote> = {
+  "1.3.0": {
+    date: "December 2026",
+    changes: {
+      added: [
+        "ProxMenux plugins in the Catalog: EasyZFS, ProxDnx and AOOSTAR LCD cards, and blocks that plugins add to the Monitor pages.",
+        "Virtual machines from official cloud images and from templates with cloud-init or Cloudbase-Init, in the menu and the Monitor.",
+        "Snapshots of VMs and LXC with an age warning, a storage analysis on demand and SAS SMART tests in progress (contributed by @jcastro).",
+        "The ZFS boot disks of Proxmox replaced or mirrored from Disk Manager, and the list of pending host updates.",
+      ],
+      changed: [
+        "OCI manager Apps: updates keep the settings changed in Proxmox, list the Proxmox snapshots they would remove and ask first, and Modify adds a private network.",
+        "High CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro); System Logs can hide entries by text (suggested by @V4ler1an).",
+      ],
+      fixed: [
+        "Security hardening of ProxMenux Monitor: a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values.",
+        "An OCI update that fails on a container created before Proxmox VE 9.3 restores the previous installation.",
+      ],
+    },
+  },
   "1.2.9": {
     date: "November 30, 2026",
     changes: {
@@ -385,43 +404,48 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
 const CURRENT_VERSION_FEATURES = [
   {
     icon: <Shield className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.users",
-    text: "Several users, each with a profile — local users, Proxmox VE accounts and OpenID Connect sign-in, with fixed or custom profiles that choose what each one sees and does, and an access log of who did what.",
+    key: "releaseNotes.currentFeatures.securityHardening",
+    text: "Security — a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values.",
   },
   {
-    icon: <Package className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.menuxTab",
-    text: "Menux tab — everything ProxMenux can install or run in one place: OCI applications, virtual machines and Community Scripts, each with its own sheet and installed from the Monitor.",
+    icon: <Puzzle className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.pluginsCatalog",
+    text: "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
   },
   {
     icon: <Server className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.lxcFromMonitor",
-    text: "Create and remove LXC from the Monitor — new containers from an official Proxmox template, OCI containers as their own type, and a compact list of VMs and LXC.",
+    key: "releaseNotes.currentFeatures.cloudImageVms",
+    text: "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
   },
   {
-    icon: <DatabaseBackup className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.pbsMonitor",
-    text: "Proxmox Backup Server — the Monitor runs on a PBS with its own accounts and profiles, and shows its network and hardware.",
+    icon: <History className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.guestSnapshots",
+    text: "Snapshots of VMs and LXC — the details of a guest list its snapshots with their creation time, and an optional age limit warns about each snapshot older than it (contributed by @jcastro).",
   },
   {
-    icon: <Cpu className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.arm64",
-    text: "ARM64 — ProxMenux Monitor runs natively on ARM64 hosts (contributed by @domotick and @jcastro), and an ARM host is offered only what runs on ARM.",
+    icon: <HardDrive className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.storageTools",
+    text: "Storage — a read-only analysis of the space used on the host, an LXC or a VM, SAS SMART tests with their progress (contributed by @jcastro), and the ZFS boot disks of Proxmox replaced or mirrored from Disk Manager.",
+  },
+  {
+    icon: <ArrowUpCircle className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.pendingHostUpdates",
+    text: "Pending host updates — the list of what a host update would install, each package with its installed and new version, and the security updates marked.",
   },
   {
     icon: <RefreshCw className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.ociEngine",
-    text: "OCI manager Apps — Update and Modify work on Proxmox VE 9.2.33 and later, updates are faster, a failed update restores the previous installation by itself, and many new applications join the catalog.",
+    key: "releaseNotes.currentFeatures.ociUpdateSafety",
+    text: "OCI manager Apps — updates keep what you change in Proxmox and list the Proxmox snapshots they would remove before asking, Modify adds a private network, and new applications such as Unsloth, Penpot and Documenso join the catalog.",
   },
   {
     icon: <Bell className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.notifications",
-    text: "Notifications — Telegram rich cards and a topic for each category in a supergroup (contributed by @devil1210 and @ilopmar), and Rich messages for Apprise.",
+    key: "releaseNotes.currentFeatures.notificationDetails",
+    text: "Notifications — high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro), and a failed service arrives as one message that says why.",
   },
   {
-    icon: <Languages className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.russian",
-    text: "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91).",
+    icon: <ScrollText className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.hiddenLogEntries",
+    text: "System Logs and GPU — entries can be hidden by a text they contain (suggested by @V4ler1an), and the GPU details show the memory it shares with the system.",
   },
 ]
 
