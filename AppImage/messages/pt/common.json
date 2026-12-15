@@ -4615,7 +4615,16 @@
       "arm64": "ARM64 — o ProxMenux Monitor funciona de forma nativa em hosts ARM64 (contribuição de @domotick e @jcastro), e um host ARM recebe apenas o que funciona em ARM.",
       "ociEngine": "OCI manager Apps — Atualizar e Modificar funcionam no Proxmox VE 9.2.33 e posteriores, as atualizações são mais rápidas, uma atualização que falha restaura sozinha a instalação anterior e muitos aplicativos novos chegam ao catálogo.",
       "notifications": "Notificações — cartões avançados do Telegram e um tópico para cada categoria em um supergrupo (contribuição de @devil1210 e @ilopmar), e Mensagens ricas para o Apprise.",
-      "russian": "Russo — o Monitor, suas notificações, os menus do console e a documentação estão disponíveis em russo (sugerido por @Umnov91)."
+      "russian": "Russo — o Monitor, suas notificações, os menus do console e a documentação estão disponíveis em russo (sugerido por @Umnov91).",
+      "pluginsCatalog": "Plug-ins ProxMenux - Catálogo → Os plug-ins ProxMenux instalam placas LCD EasyZFS, ProxDnx e AOOSTAR de sua planilha, com novas versões anunciadas no mesmo local, e um plug-in pode adicionar seus próprios blocos a uma página Monitor.",
+      "cloudImageVms": "Máquinas virtuais de imagens e modelos de nuvem - Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine ou Arch de sua imagem oficial de nuvem, ou um clone de um modelo com cloud-init ou, no Windows, Cloudbase-Init, pronto na primeira inicialização sem instalador.",
+      "guestSnapshots": "Instantâneos de VMs e LXC — os detalhes de um convidado listam seus instantâneos com o horário de criação e um limite de idade opcional avisa sobre cada instantâneo mais antigo (contribuição de @jcastro).",
+      "storageTools": "Armazenamento - uma análise somente leitura do espaço usado no host, um LXC ou VM, testes SAS SMART com seu progresso (contribuição de @jcastro) e os discos de inicialização ZFS de Proxmox substituídos ou espelhados do Disk Manager.",
+      "pendingHostUpdates": "Atualizações pendentes do host — a lista do que uma atualização do host instalaria, cada pacote com sua versão instalada e nova, e as atualizações de segurança marcadas.",
+      "ociUpdateSafety": "OCI manager Apps – as atualizações mantêm o que você altera em Proxmox e listam os instantâneos Proxmox que eles removeriam antes de perguntar, Modify adiciona uma rede privada e novos aplicativos como Unsloth, Penpot e Documenso se juntam ao catálogo.",
+      "notificationDetails": "Notificações – alertas CPU altos nomeiam os processos mais ocupados e o Telegram pode entregar avisos sem som (contribuição de @jcastro), e um serviço com falha chega como uma mensagem que diz o porquê.",
+      "hiddenLogEntries": "Logs do sistema e GPU — as entradas podem ser ocultadas por um texto que contêm (sugerido por @V4ler1an), e os detalhes do GPU mostram a memória que ele compartilha com o sistema.",
+      "securityHardening": "Segurança – uma chave AI salva só é enviada para o endereço com o qual foi salva (relatado por Nguyễn Hưng), e contas somente leitura veem os nomes das variáveis ​​sem seus valores."
     }
   },
   "network": {

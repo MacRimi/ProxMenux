@@ -4766,7 +4766,16 @@
       "arm64": "ARM64 — ProxMenux Monitor beží natívne na hostiteľoch ARM64 (prispeli @domotick a @jcastro) a hostiteľovi ARM sa ponúka len to, čo na ARM funguje.",
       "ociEngine": "OCI manager Apps — Aktualizovať a Upraviť fungujú v Proxmox VE 9.2.33 a novších, aktualizácie sú rýchlejšie, neúspešná aktualizácia sama obnoví predchádzajúcu inštaláciu a do katalógu pribudlo mnoho nových aplikácií.",
       "notifications": "Notifikácie — rozšírené karty Telegramu a samostatná téma pre každú kategóriu v superskupine (prispeli @devil1210 a @ilopmar) a Rozšírené správy pre Apprise.",
-      "russian": "Ruština — Monitor, jeho notifikácie, ponuky konzoly a dokumentácia sú dostupné v ruštine (navrhol @Umnov91)."
+      "russian": "Ruština — Monitor, jeho notifikácie, ponuky konzoly a dokumentácia sú dostupné v ruštine (navrhol @Umnov91).",
+      "pluginsCatalog": "Zásuvné moduly ProxMenux — Katalóg → Zásuvné moduly ProxMenux nainštalujú LCD karty EasyZFS, ProxDnx a AOOSTAR zo svojho listu, pričom nové verzie sú oznámené na rovnakom mieste a zásuvný modul môže pridať svoje vlastné bloky na stránku Monitor.",
+      "cloudImageVms": "Virtuálne počítače z cloudových obrazov a šablón — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine alebo Arch z ich oficiálneho cloudového obrazu alebo klon šablóny s cloud-init alebo, v systéme Windows, Cloudbase-Init, pripravený pri prvom spustení bez inštalačného programu.",
+      "guestSnapshots": "Snímky virtuálnych počítačov a LXC – podrobnosti o hosťovi uvádzajú jeho snímky s časom ich vytvorenia a voliteľný vekový limit varuje pred každou snímkou ​​staršou (prispel @jcastro).",
+      "storageTools": "Storage — analýza len na čítanie priestoru použitého na hostiteľovi, LXC alebo VM, testy SAS SMART s ich priebehom (prispel @jcastro) a zavádzacie disky ZFS z Proxmox nahradené alebo zrkadlené zo Správcu diskov.",
+      "pendingHostUpdates": "Čakajúce aktualizácie hostiteľa – zoznam toho, čo by aktualizácia hostiteľa nainštalovala, každý balík s nainštalovanou a novou verziou a označené aktualizácie zabezpečenia.",
+      "ociUpdateSafety": "OCI manager Apps — aktualizácie uchovávajú to, čo zmeníte v Proxmox a uvádzajú zoznam snímok Proxmox, ktoré by pred požiadaním odstránili, Modify pridá súkromnú sieť a do katalógu sa pridajú nové aplikácie ako Unsloth, Penpot a Documenso.",
+      "notificationDetails": "Upozornenia – vysoké upozornenia CPU pomenujú najrušnejšie procesy a Telegram môže doručiť upozornenia bez zvuku (prispel @jcastro) a zlyhaná služba príde ako jedna správa, ktorá hovorí prečo.",
+      "hiddenLogEntries": "Systémové denníky a GPU – položky môžu byť skryté textom, ktorý obsahujú (navrhol @V4ler1an) a podrobnosti GPU zobrazujú pamäť, ktorú zdieľa so systémom.",
+      "securityHardening": "Zabezpečenie – uložený kľúč AI sa odošle iba na adresu, s ktorou bol uložený (nahlásil Nguyễn Hưng) a účty iba na čítanie vidia názvy premenných bez ich hodnôt."
     }
   },
   "network": {
