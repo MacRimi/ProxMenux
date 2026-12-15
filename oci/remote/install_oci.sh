@@ -798,6 +798,17 @@ is_reused_managed_mount() {
     "$DEPLOYMENT_FILE" >/dev/null
 }
 
+# A new volume an update fills with what the old container kept at its path
+# in the rootfs: it is not filled from the image, and that content keeps its
+# owners, as a reused volume does.
+is_carried_volume() {
+  local target=$1
+  [[ -n ${PROXMENUX_OCI_TRANSACTION:-} && -n $target ]] || return 1
+  jq -e --arg path "$target" \
+    'any(.transaction_rootfs_carry.paths[]?; . == $path) and any(.mounts[]?; .container_path == $path)' \
+    "$DEPLOYMENT_FILE" >/dev/null
+}
+
 # The host uid and gid of the previous application user, which the operation
 # passes when that user changed.
 previous_application_host_ids() {
@@ -910,6 +921,10 @@ capture_volume_seeds() {
       oci_log "Keeping the reused persistent disk without seeding it: $target"
       continue
     fi
+    if is_carried_volume "$target"; then
+      oci_log "Filling the new volume with the data of the previous container: $target"
+      continue
+    fi
     [[ ! -L "${rootfs}${source_path}" ]] \
       || { oci_log "The image volume seed source must not be a link: $source_path"; failed=1; break; }
     source=$(readlink -e -- "${rootfs}${source_path}") \
@@ -931,6 +946,7 @@ capture_volume_seeds() {
     [[ -n $target && -z ${declared_seeds[$target]:-} ]] || continue
     [[ $target == /* && $target != *[[:space:]]* && $target != *","* ]] || continue
     is_reused_managed_mount "$target" && continue
+    is_carried_volume "$target" && continue
     [[ -d "${rootfs}${target}" && ! -L "${rootfs}${target}" ]] || continue
     source=$(readlink -e -- "${rootfs}${target}") || continue
     [[ $source == "${rootfs}"/* ]] || continue
@@ -1895,7 +1911,7 @@ apply_installer_profile() {
   local rootfs="/var/lib/lxc/${VMID}/rootfs"
   local encoded item path mode owner destination target remove_lost_found owner_strategy
   local only_when_mount_type selected_mount_type preparation_mode target_path
-  local preparation_mount_type preparation_mount_source preparation_created created_source
+  local preparation_mount_type preparation_mount_source preparation_created created_source preparation_mount_path
   local entrypoint working_directory halt_signal command_json compose_entrypoint_json user_spec
   local supplemental_groups tls_config cert_path key_path cert_destination key_destination
   local tls_directory valid_days common_name san
@@ -2053,11 +2069,12 @@ apply_installer_profile() {
       # owner and mode it has: it was prepared when it was created, and may
       # have been changed since by the user or the application. Only an owner
       # still the one of the previous application user follows a new one.
-      if is_reused_managed_mount "$(jq -r --arg target "$target" '
+      preparation_mount_path=$(jq -r --arg target "$target" '
         [.mounts[]? | select(.container_path as $path |
           $target == $path or ($target | startswith($path + "/")))]
         | sort_by(.container_path | length) | last | .container_path // empty' \
-        "$DEPLOYMENT_FILE")"; then
+        "$DEPLOYMENT_FILE")
+      if is_reused_managed_mount "$preparation_mount_path" || is_carried_volume "$preparation_mount_path"; then
         if [[ $owner_strategy == mapped-application-user ]] && owned_by_previous_application_user "${rootfs}${target}"; then
           follow_previous_application_user "${rootfs}${target}" "$target" || { failed=1; break; }
         else

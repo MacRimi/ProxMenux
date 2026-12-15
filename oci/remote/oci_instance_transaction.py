@@ -40,6 +40,7 @@ from oci_installation_state import (container_curl, disk_size_gb, existing_disk_
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
+from oci_installation_state import catalog_rootfs_volumes, rootfs_volume_targets
 import oci_nested_mounts as nested_mounts
 import oci_usb_passthrough as usb_passthrough
 import oci_accelerators as gpu_devices
@@ -786,7 +787,9 @@ def candidate_contract(record, operation, proposal=None):
     if operation == 'update':
         if proposal is not None:
             raise ValueError(translate('An update does not accept configuration changes'))
-        return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record))))
+        candidate = without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record))))
+        follow_catalog_volumes(candidate, record)
+        return candidate
     if not isinstance(proposal, dict) or proposal.get('operation') != 'recreate':
         raise ValueError(translate('Recreating requires a confirmed proposal'))
     if (proposal.get('base_config_sha256') is not None
@@ -809,6 +812,7 @@ def candidate_contract(record, operation, proposal=None):
             result['deployment'][key] = copy.deepcopy(record['deployment'][key])
         else:
             result['deployment'].pop(key, None)
+    with_catalog_rootfs_volumes(result, record)
     return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(result, record))))
 
 
@@ -1733,7 +1737,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         if any(target == p or target.startswith(p + '/') or p.startswith(target + '/') for p in protected):
             raise ValueError(translate('The additional path hides a system directory'))
     required_paths_kept(record, candidate)
-    carried_rootfs_paths(record, desired, coordinated)
+    carried_rootfs_paths(record, desired, coordinated, candidate.get('template'))
     check = effective_healthcheck(candidate['template'])
     if not check and not coordinated:
         raise ValueError(translate('Updates are not available yet for this application in this beta'))
@@ -1801,32 +1805,190 @@ def check_host_network(template, deployment):
         raise ValueError(errors[-1] if errors else translate('The host network could not be checked'))
 
 
-def carried_rootfs_paths(record, desired, coordinated=None):
+def mount_targets(deployment, config=b''):
+    """The container paths something is mounted on: the mounts and tmpfs of
+    the deployment, and the raw mount lines it keeps or a configuration has."""
+    targets = [item.get('container_path') for key in ('mounts', 'tmpfs_mounts')
+               for item in deployment.get(key) or [] if isinstance(item, dict)]
+    text = config.decode(errors='replace') if isinstance(config, bytes) else str(config or '')
+    for line in [*(deployment.get('custom_lxc') or []), *text.split('\n[', 1)[0].splitlines()]:
+        key, _, value = str(line).partition(':')
+        fields = value.split()
+        if key.strip() == 'lxc.mount.entry' and len(fields) >= 2:
+            targets.append('/' + fields[1].strip('/'))
+        elif re.fullmatch(r'mp[0-9]+', key.strip()):
+            targets += [option[3:] for option in value.strip().split(',') if option.startswith('mp=')]
+    return {'/' + '/'.join(part for part in target.split('/') if part) for target in targets
+            if isinstance(target, str) and target.startswith('/')}
+
+
+def mount_holds(targets, path):
+    """Whether one of these mount targets is at the path, above it or below it."""
+    return any(isinstance(other, str) and (path == other or path.startswith(other.rstrip('/') + '/')
+                                           or other.startswith(path + '/')) for other in targets)
+
+
+def add_catalog_volume(template, found):
+    """Add to a saved recipe a volume of `volumes_from_rootfs` the catalog
+    declares now (see catalog_rootfs_volumes), with its preparations."""
+    volume = found['volume']
+    volumes = template.setdefault('container_contract', {}).setdefault('volumes', [])
+    ids = {item.get('id') for item in volumes if isinstance(item, dict)}
+    if volume.get('id') in ids:
+        volume['id'] = next(f'volume-{index}' for index in range(len(ids) + 1) if f'volume-{index}' not in ids)
+    volumes.append(volume)
+    profile = template.setdefault('proxmox', {}).setdefault('installer_profile', {})
+    for key, items in found['profile'].items():
+        for item in items:
+            if item not in profile.setdefault(key, []):
+                profile[key].append(item)
+
+
+def follow_catalog_volumes(candidate, record, config=None):
+    """Give an installation of the catalog made before its recipe kept a path
+    in a volume (`volumes_from_rootfs`) that volume, as a new installation
+    has it, on the storage of its other volumes. What the old container kept
+    there is carried into it (see rootfs_volume_paths). A path something
+    already mounts, at it, above it or below it, such as a mount point the
+    user added, keeps that mount. Not for a stack. Returns the paths added."""
+    template, deployment = candidate['template'], candidate['deployment']
+    if any(key in record for key in ('stack', 'stack_member', 'native_stack_intent')) or deployment.get('stack_managed'):
+        return []
+    held = mount_targets(deployment, record.get('observed', {}).get('config', '') if config is None else config)
+    storage = next((m['source'] for m in deployment.get('mounts', []) if m.get('type') == 'managed-volume'
+                    and isinstance(m.get('source'), str)), (deployment.get('rootfs') or {}).get('storage'))
+    added = []
+    for found in catalog_rootfs_volumes(template):
+        volume = found['volume']
+        path = volume['container_path']
+        if not isinstance(storage, str) or mount_holds(held, path):
+            continue
+        add_catalog_volume(template, found)
+        deployment.setdefault('mounts', []).append({
+            'type': 'managed-volume', 'container_path': path, 'source': storage,
+            'size_gb': volume['managed_volume']['default_size_gb'],
+            'backup': bool(volume['managed_volume'].get('backup', True)),
+            'read_only': False, 'create_if_missing': True})
+        held.add(path)
+        added.append(path)
+    return added
+
+
+def with_catalog_rootfs_volumes(candidate, record):
+    """A Modify that adds a container volume, by hand, on a path of
+    `volumes_from_rootfs` of the catalog that the installation does not
+    mount takes the entry of the catalog for that volume, with its
+    preparations, as an update does: the container is then rebuilt and what
+    the old one kept there is moved into the volume. Not for a stack."""
+    deployment = candidate['deployment']
+    if any(key in record for key in ('stack', 'stack_member', 'native_stack_intent')) or deployment.get('stack_managed'):
+        return candidate
+    added = {m.get('container_path') for m in deployment.get('mounts', []) if m.get('type') == 'managed-volume'}
+    found = [item for item in catalog_rootfs_volumes(candidate['template'])
+             if item['volume']['container_path'] in added]
+    if found:
+        held = mount_targets(record['deployment'], record.get('observed', {}).get('config', ''))
+        for item in found:
+            if not mount_holds(held, item['volume']['container_path']):
+                add_catalog_volume(candidate['template'], item)
+    return candidate
+
+
+def rootfs_volume_paths(record, template, desired):
+    """The new container volumes that take what the old container kept at
+    their path in its rootfs: those of `volumes_from_rootfs` the installation
+    did not mount."""
+    wanted = rootfs_volume_targets(template)
+    before = {m.get('container_path') for m in record['deployment'].get('mounts', [])}
+    return [m['container_path'] for m in desired.get('mounts', [])
+            if m.get('type') == 'managed-volume' and m.get('container_path') in wanted
+            and m['container_path'] not in before]
+
+
+GIB = 1024 ** 3
+
+
+def fit_rootfs_volumes(vmid, desired, paths):
+    """Asked before anything is stopped: a new volume that takes what the old
+    container kept at its path is made big enough to hold it and grow.
+    Returns the bytes each of those paths holds."""
+    import oci_carried_record
+    content = {}
+    with oci_carried_record.container_root(vmid) as rootfs:
+        if rootfs is None:
+            raise ValueError(translate('The data of the rootfs could not be kept for the new container'))
+        for mount in desired.get('mounts', []):
+            if mount.get('container_path') not in paths:
+                continue
+            try:
+                used = rootfs_carry.size(rootfs, [mount['container_path']])
+            except (OSError, ValueError) as error:
+                log(f"rootfs content of {mount['container_path']} not readable: {error}")
+                raise ValueError(f"{translate('The data of the rootfs could not be kept for the new container')}: "
+                                 f"{mount['container_path']}") from error
+            content[mount['container_path']] = used
+            needed = -(-used * 5 // (4 * GIB)) + 1
+            if needed > mount['size_gb']:
+                mount['size_gb'] = needed
+    return content
+
+
+def check_rootfs_volume_room(desired, content):
+    """Before anything is stopped: the storage of each new volume that takes
+    what the old container kept at its path has room for it. A thick LVM
+    takes the full size of the volume; elsewhere the content it takes is
+    counted, a lower bound. A storage that cannot be read is not checked."""
+    try:
+        free = storages_free()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f'room for the new volumes not checked: {error}')
+        return
+    needed = {}
+    for mount in desired.get('mounts', []):
+        storage = mount.get('source')
+        if mount.get('container_path') not in content or storage not in free:
+            continue
+        amount = mount['size_gb'] * GIB if free[storage][0] == 'lvm' else content[mount['container_path']]
+        needed[storage] = needed.get(storage, 0) + amount
+    for storage, amount in sorted(needed.items()):
+        if amount > free[storage][1]:
+            raise ValueError(f"{translate('There is no room on this storage for the new volume of the application; the application was not modified:')} "
+                             f"{storage}. {translate('Needed:')} {gib(amount)}. {translate('Free:')} {gib(free[storage][1])}.")
+
+
+def carried_rootfs_paths(record, desired, coordinated=None, template=None):
     """The data paths the image of the container declares that no mount
     holds: their content lives in the rootfs and the new container takes it.
     A stack is rebuilt by its own steps, and a new mount on one of them would
     hide what is taken, so both keep the refusal. A path the installation
     left out is carried too; a mount added on it (see rootfs_carry_room) and
     a stack member (see skipped_paths_with_data) are refused only when it
-    holds data, which is asked of the container."""
-    in_rootfs, skipped, mounted = _rootfs_volumes(record, desired)
-    kept = [path for path in in_rootfs if path not in skipped]
+    holds data, which is asked of the container. With the recipe of
+    `desired` (`template`), a new volume of `volumes_from_rootfs` is carried
+    too, into that volume (see rootfs_volume_paths)."""
+    moved = rootfs_volume_paths(record, template, desired) if template is not None else []
+    in_rootfs, skipped, mounted = _rootfs_volumes(record, desired, moved)
+    kept = [path for path in in_rootfs if path not in skipped] + moved
     covered = sorted(mounted - skipped)
     if covered or kept and coordinated:
         raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: "
                          f"{', '.join(covered or kept)}")
-    return [] if coordinated else [path for path in in_rootfs if path not in mounted]
+    if coordinated:
+        return []
+    carried = [path for path in in_rootfs if path not in mounted]
+    return carried + [path for path in moved if path not in carried]
 
 
-def _rootfs_volumes(record, desired):
+def _rootfs_volumes(record, desired, moved=()):
     """The data paths of the image kept in the rootfs, those of them the
-    installation left out, and those a mount of `desired` would hide."""
+    installation left out, and those a mount of `desired` would hide: not a
+    new volume that takes what the rootfs keeps there (`moved`)."""
     defaults = record['observed']['image']['defaults']
     declared = set(defaults.get('Volumes') or {}) - non_persistent_image_volumes(record['template'])
     in_rootfs = unmounted_image_volumes(declared, [m['container_path'] for m in record['deployment'].get('mounts', [])],
                                         record['deployment'].get('environment'), defaults.get('Env'))
     mounted = set(in_rootfs) - set(unmounted_image_volumes(
-        in_rootfs, [m['container_path'] for m in desired.get('mounts', [])]))
+        in_rootfs, [m['container_path'] for m in desired.get('mounts', []) if m['container_path'] not in moved]))
     return in_rootfs, skipped_image_volumes(record['template']), mounted
 
 
@@ -1836,7 +1998,7 @@ def rootfs_carry_room(vmid, record, desired, carried):
     would hide while it holds data, and a carried path that cannot be read
     safely, stop the operation here."""
     _, skipped, mounted = _rootfs_volumes(record, desired)
-    hidden = sorted(mounted & skipped)
+    hidden = sorted((mounted - set(carried)) & skipped)
     if not carried and not hidden:
         return 0
     import oci_carried_record
@@ -3086,6 +3248,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     before = run('pct', 'config', str(vmid))
     for contract in (record, candidate):
         with_root_disk_options(contract, before)
+    if not coordinated:
+        # A recreation follows the recipe of the catalog the way an update does.
+        follow_catalog_volumes(candidate, record, before)
     # Its stack turned off the start at boot of the member while the members
     # are replaced: the checks compare the one of the record.
     held_by_stack = bool(coordinated and coordinated.get('start_at_boot_held'))
@@ -3107,7 +3272,11 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if not coordinated and operation == 'update' and image['manifest_digest'] == previous['manifest_digest']:
         msg_ok(translate('The image is already up to date; nothing was changed.'))
         return None
-    carried = [] if coordinated else carried_rootfs_paths(record, candidate['deployment'])
+    carried = [] if coordinated else carried_rootfs_paths(record, candidate['deployment'],
+                                                          template=candidate['template'])
+    moved = [] if coordinated else rootfs_volume_paths(record, candidate['template'], candidate['deployment'])
+    if moved:
+        check_rootfs_volume_room(candidate['deployment'], fit_rootfs_volumes(vmid, candidate['deployment'], moved))
     required = {m['container_path'] for m in candidate['deployment'].get('mounts', [])}
     if unmounted_image_volumes(set(image['defaults'].get('Volumes') or {})
                                - transient_image_volumes(candidate['template']) - set(carried),
@@ -3293,8 +3462,13 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
                 'archive': str(work / 'rootfs-carry.tar'), 'paths': kept_paths}
             instances.write(journal, state)
             log(f'rootfs content kept for the new container: {", ".join(kept_paths)}')
-            if show:
-                msg_ok(f"{translate('Data of the rootfs kept for the new container:')} {', '.join(kept_paths)}")
+            in_rootfs = [path for path in kept_paths if path not in moved]
+            into_volume = [path for path in kept_paths if path in moved]
+            if show and in_rootfs:
+                msg_ok(f"{translate('Data of the rootfs kept for the new container:')} {', '.join(in_rootfs)}")
+            if show and into_volume:
+                msg_ok(f"{translate('Data of the rootfs moved into a new volume of the container:')} "
+                       f"{', '.join(into_volume)}")
     if show:
         msg_info(translate('Installing the new image...') if update else translate('Recreating the container...'))
     current = owned(vmid, record['installation_id'])

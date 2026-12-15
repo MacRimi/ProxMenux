@@ -541,16 +541,51 @@ def refresh_template(candidate, ui):
         raise ValueError(translate('The current template changes the template identity or image repository; an explicit migration is required'))
     deployment = candidate['deployment']
     mounted = {m['container_path'] for m in deployment.get('mounts', [])}
-    added = []
+    # A volume of `volumes_from_rootfs` takes what the container keeps at its
+    # path in the rootfs: it is added as an update adds it, and the rebuild
+    # moves that content into it. A mount above or below the path keeps it.
+    from_rootfs = {entry.get('container_path') for entry in
+                   latest.get('proxmox', {}).get('installer_profile', {}).get('volumes_from_rootfs') or []
+                   if isinstance(entry, dict)}
+    held, holds = set(), None
+    if from_rootfs:
+        # What holds a path is decided as an update decides it: mounts, tmpfs
+        # and raw mount lines, at the path, above it or below it.
+        import sys
+        remote = str(Path(__file__).resolve().parents[2] / 'remote')
+        if remote not in sys.path:
+            sys.path.insert(0, remote)
+        import oci_instance_transaction as transaction
+        held = transaction.mount_targets(deployment, (candidate.get('observed') or {}).get('config', ''))
+        holds = transaction.mount_holds
+    storage = next((m['source'] for m in deployment.get('mounts', []) if m.get('type') == 'managed-volume'
+                    and isinstance(m.get('source'), str)), deployment.get('rootfs', {}).get('storage'))
+    added, kept_in_place = [], set()
     for volume in latest['container_contract'].get('volumes', []):
         if not volume.get('required', True) or volume['container_path'] in mounted:
             continue
         target = absolute_path(volume['container_path'])
+        choices = volume.get('installation_choice') or ['managed-volume', 'host-bind']
+        size = volume.get('managed_volume', {}).get('default_size_gb')
+        if target in from_rootfs and 'managed-volume' in choices and isinstance(size, int) and isinstance(storage, str):
+            if holds(held, target):
+                kept_in_place.add(target)
+                continue
+            ui.info(f"{translate('The current template keeps this path in a new volume; what the container holds there is moved into it:')} {target}")
+            deployment.setdefault('mounts', []).append({
+                'type': 'managed-volume', 'container_path': target, 'source': storage, 'size_gb': size,
+                'backup': bool(volume['managed_volume'].get('backup', True)),
+                'read_only': False, 'create_if_missing': True})
+            mounted.add(target)
+            held.add(target)
+            continue
         ui.info(f"{translate('The current template requires a new persistent path:')} {target}. "
                 f"{translate('It is created empty; existing data is not migrated automatically.')}")
-        mode = ui.choose(f"{translate('Persistence for')} {target}",
-                         [('managed-volume', translate('Container volume (included in backups)')),
-                          ('host-bind', translate('Host directory (not included in Proxmox backups)'))],
+        offered = [(mode, label) for mode, label in
+                   (('managed-volume', translate('Container volume (included in backups)')),
+                    ('host-bind', translate('Host directory (not included in Proxmox backups)')))
+                   if mode in choices or not set(choices) & {'managed-volume', 'host-bind'}]
+        mode = ui.choose(f"{translate('Persistence for')} {target}", offered,
                          volume.get('default', 'managed-volume'))
         if mode not in ('managed-volume', 'host-bind'):
             raise UserCancelled(translate('Required new path cancelled'))
@@ -598,6 +633,15 @@ def refresh_template(candidate, ui):
         if not any(s['name'] == item['name'] for s in sysctls):
             sysctls.append(copy.deepcopy(item))
             deployment.setdefault('security', {})['sysctls'] = sysctls
+    if kept_in_place:
+        # The mount of the installation keeps that content, as on an update.
+        latest['container_contract']['volumes'] = [
+            volume for volume in latest['container_contract']['volumes']
+            if absolute_path(volume['container_path']) not in kept_in_place]
+        for key in ('volumes_from_rootfs', 'volume_preparations', 'volume_seeds'):
+            if isinstance(profile.get(key), list):
+                profile[key] = [item for item in profile[key] if not isinstance(item, dict)
+                                or item.get('container_path') not in kept_in_place]
     candidate['template'] = latest
     if added:
         offer_new_host_access(candidate, ui, added)

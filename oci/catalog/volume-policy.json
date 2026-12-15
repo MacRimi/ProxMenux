@@ -270,6 +270,9 @@
     },
     "unsloth": {
       "/opt/unsloth-studio": 32
+    },
+    "wallabag": {
+      "/var/www/wallabag/data": 4
     }
   }
 }

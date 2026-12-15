@@ -97,6 +97,10 @@ def changes(record, candidate, config):
             # The installer also regenerates the recursive bind entries and
             # hooks associated with these mounts.
             return None
+        # A volume that takes what the rootfs keeps at its path is made by a
+        # rebuild, which carries that content into it.
+        if transaction.rootfs_volume_paths(record, candidate['template'], after):
+            return None
         old_mounts = {m['container_path']: m for m in before.get('mounts', [])}
         for mount in after.get('mounts', []):
             original = old_mounts.get(mount['container_path'])

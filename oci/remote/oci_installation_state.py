@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import datetime
 import decimal
 import fcntl
@@ -702,6 +703,66 @@ def catalog_image_change(template, recipe=None):
     if image_tag(latest) == image_tag(reference) or image_tag(reference) in offered:
         return None
     return None if version_tracking(template, recipe) else latest
+
+
+ROOTFS_VOLUMES = 'volumes_from_rootfs'
+
+
+def rootfs_volume_targets(template):
+    """The paths of the volumes a recipe declares in `volumes_from_rootfs`:
+    volumes it added after installations were made without them, which kept
+    that path in their rootfs."""
+    profile = ((template or {}).get('proxmox') or {}).get('installer_profile') if isinstance(template, dict) else None
+    entries = profile.get(ROOTFS_VOLUMES) if isinstance(profile, dict) else None
+    return {entry['container_path'] for entry in entries if isinstance(entry, dict)
+            and isinstance(entry.get('container_path'), str)} if isinstance(entries, list) else set()
+
+
+def catalog_rootfs_volumes(template):
+    """The volumes of `volumes_from_rootfs` the active catalog declares now for
+    the recipe an installation was made from, same application and image,
+    that the saved recipe does not have: each with its preparations, ready to
+    be added to that recipe. Nothing for a definition the user wrote or a
+    stack."""
+    proxmox = template.get('proxmox') if isinstance(template, dict) else None
+    image = (template.get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    reference = moved_reference(image.get('reference')) if isinstance(image, dict) else None
+    if (not isinstance(template.get('id') if isinstance(template, dict) else None, str)
+            or not isinstance(proxmox, dict) or proxmox.get('custom_definition') or stacked(template)
+            or not isinstance(reference, str) or not reference):
+        return []
+    directory = active_catalog()
+    try:
+        # Docker Hub names are compared in their full form.
+        from oci_image_cache import normalized_reference
+        stamp = max(item.stat().st_mtime_ns for item in (directory / 'index.json', directory / 'apps',
+                                                         directory / 'curated', directory / 'overlays',
+                                                         directory / 'volume-policy.json')
+                    if item.exists())
+        composed = _catalog_recipe(str(directory), stamp, template['id'])
+        current = json.loads(composed) if composed else None
+        if (not isinstance(current, dict) or current.get('id') != template['id'] or stacked(current)
+                or image_repository(normalized_reference(current['container_contract']['image']['reference']))
+                != image_repository(normalized_reference(reference))):
+            return []
+        wanted = rootfs_volume_targets(current)
+        profile = (current.get('proxmox') or {}).get('installer_profile') or {}
+        saved = {volume.get('container_path') for volume in (template.get('container_contract') or {}).get('volumes') or []
+                 if isinstance(volume, dict)}
+        found = []
+        for volume in current['container_contract'].get('volumes') or []:
+            path = volume.get('container_path') if isinstance(volume, dict) else None
+            if (path not in wanted or path in saved or 'managed-volume' not in (volume.get('installation_choice') or [])
+                    or not isinstance((volume.get('managed_volume') or {}).get('default_size_gb'), int)):
+                continue
+            found.append({'volume': copy.deepcopy(volume),
+                          'profile': {key: [copy.deepcopy(item) for item in profile.get(key) or []
+                                            if isinstance(item, dict) and item.get('container_path') == path]
+                                      for key in (ROOTFS_VOLUMES, 'volume_preparations', 'volume_seeds')}})
+        return found
+    except Exception:
+        # A catalog that cannot be read leaves the recipe as it was saved.
+        return []
 
 
 def installed_recipe(record, primary=None):

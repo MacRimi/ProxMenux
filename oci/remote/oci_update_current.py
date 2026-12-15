@@ -432,7 +432,7 @@ def adopt_proxmox_changes(record, config, vmid):
 def backup_room(vmid, record, desired):
     """Room for the backup before the image is downloaded, with what the
     update carries from the rootfs next to it, as the update counts it."""
-    extra = work_backup.carry_room(vmid, record, desired['deployment'])
+    extra = work_backup.carry_room(vmid, record, desired['deployment'], desired.get('template'))
     return work_backup.locate(instances.location(instances.ROOT, vmid).parent / 'transactions' / 'check',
                               [vmid], record, vmid, extra)
 

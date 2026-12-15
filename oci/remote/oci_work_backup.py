@@ -239,11 +239,12 @@ def application(root, vmid):
     return primary['vmid'], members or [vmid]
 
 
-def carry_room(vmid, record, deployment):
+def carry_room(vmid, record, deployment, template=None):
     """The bytes an update of a single container writes next to its backup
-    from the rootfs, counted as the update counts them."""
+    from the rootfs, counted as the update counts them; with the recipe of
+    the operation (`template`), also what moves into a new volume."""
     import oci_instance_transaction as transaction
-    carried = transaction.carried_rootfs_paths(record, deployment)
+    carried = transaction.carried_rootfs_paths(record, deployment, template=template)
     return transaction.rootfs_carry_room(vmid, record, deployment, carried)
 
 
@@ -260,7 +261,8 @@ def status(root, vmid, only_needed=False, update=False):
     extra = 0
     if update and not record.get('stack') and not record.get('stack_member'):
         import oci_instance_transaction as transaction
-        extra = carry_room(primary_id, record, transaction.candidate_contract(record, 'update')['deployment'])
+        candidate = transaction.candidate_contract(record, 'update')
+        extra = carry_room(primary_id, record, candidate['deployment'], candidate.get('template'))
     needed, free = required(vmids, extra), available(default)
     saved = (record.get('deployment') or {}).get(KEY)
     fits = free >= needed
