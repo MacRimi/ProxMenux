@@ -472,7 +472,28 @@
     "stopped": "Hosťovský systém je zastavený.",
     "agent": "Agent QEMU neposkytol aktuálne údaje o disku.",
     "target": "Vybraný hosťovský systém nie je na tomto uzle.",
-    "unavailable": "Údaje o využití disku nie sú dostupné."
+    "unavailable": "Údaje o využití disku nie sú dostupné.",
+    "content": {
+      "backup": "Zálohy odstránených hostí",
+      "iso": "ISO obrázky",
+      "vztmpl": "Šablóny kontajnerov",
+      "import": "Importovať súbory",
+      "snippets": "Úryvky",
+      "other": "Iné"
+    },
+    "system": "Systém (/)",
+    "contentsLoading": "Výpis obsahu tohto úložiska…",
+    "contentsScope": "Len na čítanie. Proxmox uvádza, čo úložný priestor obsahuje; nič sa nezmení ani nevymaže.",
+    "byGuest": "Podľa hosťa",
+    "guestColumn": "Hosť",
+    "disks": "Disky",
+    "snapshots": "Snímky",
+    "backups": "Zálohy",
+    "otherContent": "Iný obsah",
+    "empty": "V tomto úložisku sa zatiaľ nič nenachádza.",
+    "thinNote": "Disky zobrazujú priestor, ktorý skutočne zaberajú z priestoru, ktorý im bol pridelený; tenká kaluž sa naplní, keď sa tento priestor zväčší. Proxmox neposkytuje žiadne čítanie pre disky zastavených hostí, ktoré zobrazujú pridelené miesto.",
+    "pbsNote": "Veľkosti záloh sú pred deduplikáciou: priestor, ktorý zaberajú na serveri záloh, je menší.",
+    "allocated": "pridelené"
   },
   "storage": {
     "loadingTitle": "Načítavam úložiská...",
@@ -1183,7 +1204,8 @@
       "slowIos": "Pomalé I/O",
       "via": "cez {name}",
       "totalSize": "Celková veľkosť",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} online"
     },
     "storageController": "Radič úložiska",
     "noController": "Radič sa nezistil",
@@ -1263,7 +1285,14 @@
       }
     },
     "observationVia": "cez {bridge}",
-    "observationPreviousConnection": "Zaznamenané cez iné pripojenie, napríklad predchádzajúci USB box: pre tento disk sa nepočíta."
+    "observationPreviousConnection": "Zaznamenané cez iné pripojenie, napríklad predchádzajúci USB box: pre tento disk sa nepočíta.",
+    "groups": {
+      "local": "Na tomto uzle",
+      "shared": "Shared and network",
+      "backup": "Záložné servery"
+    },
+    "activeCount": "{active}/{total} aktívny",
+    "totalCapacity": "total capacity"
   },
   "details": {
     "temperature": {
