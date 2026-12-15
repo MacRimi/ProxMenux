@@ -9428,7 +9428,8 @@
       "hostService": "Installe un service sur l'hôte",
       "lxcApp": "Crée un conteneur LXC pour son app",
       "networkAny": "Se connecte à n'importe quelle adresse réseau",
-      "monitorApi": "Lit l'API du Monitor avec son propre jeton en lecture seule, révoqué à la désinstallation"
+      "monitorApi": "Lit l'API du Monitor avec son propre jeton en lecture seule, révoqué à la désinstallation",
+      "root": "Exécute son service ou son collecteur en tant que root (le collecteur toujours dans un système en lecture seule)"
     },
     "unsupported": {
       "product": "Ce plugin n'est pas destiné à ce produit Proxmox.",
@@ -9483,7 +9484,16 @@
       "program": "Programme sur ce serveur",
       "programHint": "Son installateur ajoute à ce serveur le programme à partir duquel ses blocs lisent leurs données.",
       "forceRemove": "Supprimer sans le programme de désinstallation",
-      "forceRemoveTitle": "Supprimer {name} sans son programme de désinstallation ?"
+      "forceRemoveTitle": "Supprimer {name} sans son programme de désinstallation ?",
+      "empty": "Aucun plugin n'est disponible pour ce serveur.",
+      "standalone": "Autonome",
+      "standaloneHint": "Il conserve sa propre adresse ({address}) et sa propre connexion, sans onglet dans le moniteur.",
+      "confirmUpdate": "La nouvelle version demande de nouvelles autorisations ou packages, ou déplace son application vers un autre port. Tapez {id} pour confirmer.",
+      "uninstallRemoves": "Supprime le plugin et son onglet de ce serveur.",
+      "forceRemoveNote": "Supprime le plugin et son onglet du moniteur sans réexécuter le programme de désinstallation. Ce que son application installée sur le serveur y reste.",
+      "integrated": "À l’intérieur du moniteur (recommandé)",
+      "integratedHint": "Il s'ouvre dans un onglet de la page {page} avec votre session Monitor, sans connexion propre, et est accessible uniquement via le moniteur.",
+      "integratedInstalled": "Il s'ouvre dans un onglet de la page {page} du Moniteur."
     },
     "repositories": {
       "title": "Dépôts de plugins",
@@ -9521,6 +9531,10 @@
         "off": "Éteint"
       }
     },
-    "openWindow": "Ouvrir dans une nouvelle fenêtre"
+    "openWindow": "Ouvrir dans une nouvelle fenêtre",
+    "tab": {
+      "failed": "{name} n’a pas pu être ouvert.",
+      "retry": "Réessayer"
+    }
   }
 }

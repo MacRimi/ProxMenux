@@ -9427,7 +9427,8 @@
       "hostService": "Inštaluje službu na hostiteľa",
       "lxcApp": "Vytvára kontajner LXC pre svoju aplikáciu",
       "networkAny": "Pripája sa na ľubovoľnú sieťovú adresu",
-      "monitorApi": "Číta API Monitora vlastným tokenom len na čítanie, ktorý sa pri odinštalovaní zruší"
+      "monitorApi": "Číta API Monitora vlastným tokenom len na čítanie, ktorý sa pri odinštalovaní zruší",
+      "root": "Spustí svoju službu alebo svoj kolektor ako root (kolektor je stále v systéme iba na čítanie)"
     },
     "unsupported": {
       "product": "Tento plugin nie je pre tento produkt Proxmox.",
@@ -9482,7 +9483,16 @@
       "program": "Program na tomto serveri",
       "programHint": "Jeho inštalátor pridá na tento server program, z ktorého jeho bloky čítajú svoje dáta.",
       "forceRemove": "Odstráňte bez odinštalačného programu",
-      "forceRemoveTitle": "Odstrániť {name} bez jeho odinštalačného programu?"
+      "forceRemoveTitle": "Odstrániť {name} bez jeho odinštalačného programu?",
+      "empty": "Pre tento server nie sú dostupné žiadne doplnky.",
+      "standalone": "Samostatne",
+      "standaloneHint": "Zachováva si svoju vlastnú adresu ({address}) a svoje vlastné prihlásenie bez karty na monitore.",
+      "confirmUpdate": "Nová verzia požiada o nové povolenia alebo balíčky alebo presunie svoju aplikáciu na iný port. Potvrďte zadaním {id}.",
+      "uninstallRemoves": "Odstráni doplnok a jeho kartu z tohto servera.",
+      "forceRemoveNote": "Odstráni doplnok a jeho kartu z monitora bez opätovného spustenia odinštalačného programu. To, čo je jeho aplikácia nainštalovaná na serveri, tam zostane.",
+      "integrated": "Vnútri monitora (odporúčané)",
+      "integratedHint": "Otvorí sa na karte stránky {page} s vašou reláciou Monitor, bez vlastného prihlásenia, a je prístupný iba cez Monitor.",
+      "integratedInstalled": "Otvorí sa na karte na stránke {page} monitora."
     },
     "repositories": {
       "title": "Repozitáre pluginov",
@@ -9520,6 +9530,10 @@
         "off": "Vypnuté"
       }
     },
-    "openWindow": "Otvoriť v novom okne"
+    "openWindow": "Otvoriť v novom okne",
+    "tab": {
+      "failed": "{name} sa nepodarilo otvoriť.",
+      "retry": "Skúste to znova"
+    }
   }
 }

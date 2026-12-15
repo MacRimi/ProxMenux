@@ -9428,7 +9428,8 @@
       "hostService": "Installiert einen Dienst auf dem Host",
       "lxcApp": "Erstellt einen LXC-Container für seine App",
       "networkAny": "Verbindet sich mit beliebigen Netzwerkadressen",
-      "monitorApi": "Liest die Monitor-API mit einem eigenen Nur-Lese-Token, das beim Deinstallieren widerrufen wird"
+      "monitorApi": "Liest die Monitor-API mit einem eigenen Nur-Lese-Token, das beim Deinstallieren widerrufen wird",
+      "root": "Führt seinen Dienst oder seinen Collector als Root aus (der Collector befindet sich weiterhin in einem schreibgeschützten System)"
     },
     "unsupported": {
       "product": "Dieses Plugin ist nicht für dieses Proxmox-Produkt.",
@@ -9483,7 +9484,16 @@
       "program": "Programm auf diesem Server",
       "programHint": "Sein Installationsprogramm fügt diesem Server das Programm hinzu, aus dem seine Blöcke ihre Daten lesen.",
       "forceRemove": "Ohne Deinstallationsprogramm entfernen",
-      "forceRemoveTitle": "{name} ohne Deinstallationsprogramm entfernen?"
+      "forceRemoveTitle": "{name} ohne Deinstallationsprogramm entfernen?",
+      "empty": "Für diesen Server sind keine Plugins verfügbar.",
+      "standalone": "Eigenständig",
+      "standaloneHint": "Es behält seine eigene Adresse ({address}) und seine eigene Anmeldung, ohne eine Registerkarte im Monitor.",
+      "confirmUpdate": "Die neue Version fragt nach neuen Berechtigungen oder Paketen oder verschiebt ihre App auf einen anderen Port. Geben Sie zur Bestätigung {id} ein.",
+      "uninstallRemoves": "Entfernt das Plugin und seinen Tab von diesem Server.",
+      "forceRemoveNote": "Entfernt das Plugin und seine Registerkarte aus dem Monitor, ohne das Deinstallationsprogramm erneut auszuführen. Die auf dem Server installierte App bleibt dort.",
+      "integrated": "Inside the Monitor (empfohlen)",
+      "integratedHint": "Es wird in einer Registerkarte der {page}-Seite mit Ihrer Monitor-Sitzung geöffnet, ohne dass eine eigene Anmeldung erforderlich ist, und ist nur über den Monitor erreichbar.",
+      "integratedInstalled": "Es wird in einer Registerkarte der {page}-Seite des Monitors geöffnet."
     },
     "repositories": {
       "title": "Plugin-Repositories",
@@ -9521,6 +9531,10 @@
         "off": "Aus"
       }
     },
-    "openWindow": "In einem neuen Fenster öffnen"
+    "openWindow": "In einem neuen Fenster öffnen",
+    "tab": {
+      "failed": "{name} konnte nicht geöffnet werden.",
+      "retry": "Versuchen Sie es erneut"
+    }
   }
 }

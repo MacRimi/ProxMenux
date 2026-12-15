@@ -9428,7 +9428,8 @@
       "hostService": "Installa un servizio sull'host",
       "lxcApp": "Crea un container LXC per la sua app",
       "networkAny": "Si connette a qualsiasi indirizzo di rete",
-      "monitorApi": "Legge l'API del Monitor con un proprio token di sola lettura, revocato alla disinstallazione"
+      "monitorApi": "Legge l'API del Monitor con un proprio token di sola lettura, revocato alla disinstallazione",
+      "root": "Esegue il suo servizio o il suo raccoglitore come root (il raccoglitore è ancora in un sistema di sola lettura)"
     },
     "unsupported": {
       "product": "Questo plugin non è per questo prodotto Proxmox.",
@@ -9483,7 +9484,16 @@
       "program": "Programma su questo server",
       "programHint": "Il suo programma di installazione aggiunge a questo server il programma da cui i suoi blocchi leggono i loro dati.",
       "forceRemove": "Rimuovi senza il programma di disinstallazione",
-      "forceRemoveTitle": "Rimuovere {name} senza il suo programma di disinstallazione?"
+      "forceRemoveTitle": "Rimuovere {name} senza il suo programma di disinstallazione?",
+      "empty": "Nessun plugin disponibile per questo server.",
+      "standalone": "Autonomo",
+      "standaloneHint": "Mantiene il proprio indirizzo ({address}) e il proprio accesso, senza una scheda nel Monitor.",
+      "confirmUpdate": "La nuova versione richiede nuove autorizzazioni o pacchetti oppure sposta la sua app su un'altra porta. Digitare {id} per confermare.",
+      "uninstallRemoves": "Rimuove il plug-in e la relativa scheda da questo server.",
+      "forceRemoveNote": "Rimuove il plug-in e la relativa scheda dal Monitor senza eseguire nuovamente il programma di disinstallazione. Ciò che la sua app installata sul server rimane lì.",
+      "integrated": "All'interno del monitor (consigliato)",
+      "integratedHint": "Si apre in una scheda della pagina {page} con la sessione del Monitor, senza un proprio accesso, ed è raggiungibile solo tramite il Monitor.",
+      "integratedInstalled": "Si apre in una scheda della pagina {page} del Monitor."
     },
     "repositories": {
       "title": "Repository di plugin",
@@ -9521,6 +9531,10 @@
         "off": "Spento"
       }
     },
-    "openWindow": "Apri in una nuova finestra"
+    "openWindow": "Apri in una nuova finestra",
+    "tab": {
+      "failed": "impossibile aprire {name}.",
+      "retry": "Riprova"
+    }
   }
 }

@@ -9428,7 +9428,8 @@
       "hostService": "Installerar en tjänst på värden",
       "lxcApp": "Skapar en LXC-container för sin app",
       "networkAny": "Ansluter till valfri nätverksadress",
-      "monitorApi": "Läser Monitor-API:t med en egen skrivskyddad token, som återkallas vid avinstallation"
+      "monitorApi": "Läser Monitor-API:t med en egen skrivskyddad token, som återkallas vid avinstallation",
+      "root": "Kör sin tjänst eller dess samlare som root (samlaren fortfarande i ett skrivskyddat system)"
     },
     "unsupported": {
       "product": "Det här pluginet är inte för den här Proxmox-produkten.",
@@ -9483,7 +9484,16 @@
       "program": "Program på denna server",
       "programHint": "Dess installationsprogram lägger till programmet som dess block läser deras data från till denna server.",
       "forceRemove": "Ta bort utan avinstallationsprogrammet",
-      "forceRemoveTitle": "Remove {name} without its uninstaller?"
+      "forceRemoveTitle": "Remove {name} without its uninstaller?",
+      "empty": "Inga plugins finns tillgängliga för den här servern.",
+      "standalone": "Fristående",
+      "standaloneHint": "Den behåller sin egen adress ({address}) och sin egen inloggning, utan en flik i monitorn.",
+      "confirmUpdate": "Den nya versionen ber om nya behörigheter eller paket, eller flyttar sin app till en annan port. Skriv {id} för att bekräfta.",
+      "uninstallRemoves": "Tar bort plugin-programmet och dess flik från den här servern.",
+      "forceRemoveNote": "Tar bort plugin-programmet och dess flik från monitorn utan att köra avinstallationsprogrammet igen. Det som dess app installerat på servern stannar där.",
+      "integrated": "Inuti bildskärmen (rekommenderas)",
+      "integratedHint": "Den öppnas på en flik på {page}-sidan med din monitorsession, utan en egen inloggning, och nås endast via monitorn.",
+      "integratedInstalled": "Den öppnas på en flik på {page}-sidan på monitorn."
     },
     "repositories": {
       "title": "Pluginförråd",
@@ -9521,6 +9531,10 @@
         "off": "Av"
       }
     },
-    "openWindow": "Öppna i ett nytt fönster"
+    "openWindow": "Öppna i ett nytt fönster",
+    "tab": {
+      "failed": "{name} kunde inte öppnas.",
+      "retry": "Försök igen"
+    }
   }
 }

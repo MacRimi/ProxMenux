@@ -9428,7 +9428,8 @@
       "hostService": "Instala um serviço no host",
       "lxcApp": "Cria um contentor LXC para a sua app",
       "networkAny": "Liga-se a qualquer endereço de rede",
-      "monitorApi": "Lê a API do Monitor com um token próprio só de leitura, revogado ao desinstalar"
+      "monitorApi": "Lê a API do Monitor com um token próprio só de leitura, revogado ao desinstalar",
+      "root": "Executa seu serviço ou coletor como root (o coletor ainda está em um sistema somente leitura)"
     },
     "unsupported": {
       "product": "Este plugin não é para este produto Proxmox.",
@@ -9483,7 +9484,16 @@
       "program": "Programa neste servidor",
       "programHint": "Seu instalador adiciona a este servidor o programa do qual seus blocos leem seus dados.",
       "forceRemove": "Remover sem o desinstalador",
-      "forceRemoveTitle": "Remover {name} sem seu desinstalador?"
+      "forceRemoveTitle": "Remover {name} sem seu desinstalador?",
+      "empty": "Nenhum plugin está disponível para este servidor.",
+      "standalone": "Autônomo",
+      "standaloneHint": "Mantém endereço próprio ({address}) e login próprio, sem aba no Monitor.",
+      "confirmUpdate": "A nova versão pede novas permissões ou pacotes, ou move seu aplicativo para outra porta. Digite {id} para confirmar.",
+      "uninstallRemoves": "Remove o plugin e sua aba deste servidor.",
+      "forceRemoveNote": "Remove o plugin e sua aba do Monitor sem executar o desinstalador novamente. O que seu aplicativo instalado no servidor permanece lá.",
+      "integrated": "Dentro do Monitor (recomendado)",
+      "integratedHint": "Abre em uma aba da página {page} com sua sessão do Monitor, sem login próprio, e é acessado somente através do Monitor.",
+      "integratedInstalled": "Abre em uma aba da página {page} do Monitor."
     },
     "repositories": {
       "title": "Repositórios de plugins",
@@ -9521,6 +9531,10 @@
         "off": "Desligado"
       }
     },
-    "openWindow": "Abrir em uma nova janela"
+    "openWindow": "Abrir em uma nova janela",
+    "tab": {
+      "failed": "{name} não pôde ser aberto.",
+      "retry": "Tente novamente"
+    }
   }
 }
