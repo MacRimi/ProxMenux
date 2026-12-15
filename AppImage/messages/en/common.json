@@ -2970,7 +2970,7 @@
       "detectorRegistryUnreachable": "Could not reach the image registry. Try again later.",
       "detectorMissingRecord": "No matching OCI installation record was found for this container.",
       "detectorEngineUnavailable": "The OCI engine is unavailable.",
-      "detectorStackMember": "Check for updates in the main container of this stack.",
+      "detectorStackMember": "This container belongs to a multi-container application. Its updates are checked from the main container.",
       "detectorMissingDigest": "The registry did not return an image digest.",
       "deleteFailed": "Delete failed",
       "dismissFailed": "Could not dismiss detection",

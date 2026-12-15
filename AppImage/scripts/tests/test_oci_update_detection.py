@@ -73,6 +73,7 @@ class OciDetectorPreview(unittest.TestCase):
                        "template": {"container_contract": {"image": {"reference": REFERENCE}}}}
         self.read = self.enterContext(patch.object(lxc_apps, "_read_oci_record", return_value=self.record))
         self.busy = self.enterContext(patch.object(lxc_apps, "_oci_operation_running", return_value=False))
+        self.sidecar = self.enterContext(patch.object(lxc_apps, "_read_sidecar", return_value=None))
         self.enterContext(patch.object(lxc_apps, "_oci_catalog_icons", return_value={}))
         self.enterContext(patch.object(lxc_apps.time, "sleep"))
         for name in ("_write_sidecar", "_fire_update_notification", "_retry_oci_registry",
@@ -173,6 +174,36 @@ class OciDetectorPreview(unittest.TestCase):
         self.read.side_effect = [self.record, self.record, None]
         result = self.preview(Engine())
         self.assertIsNone(result["installed"]["version"])
+        self.assertIsNone(result["upstream"]["version"])
+        self.assertIsNone(result["update_available"])
+
+    class Light(Engine):
+        def resolve_candidate_metadata(self, reference, architecture, known):
+            self.asked.append(("metadata", reference))
+            if self.failure:
+                raise self.failure
+            return {"manifest_digest": known["manifest_digest"], "version": known["version"], "created": BUILT}
+
+    def saved_check(self):
+        state = versions(self.Light())
+        self.sidecar.return_value = {"apps": [{"id": "image", "installed_via": "oci_image", "state": state}]}
+        return json.loads(json.dumps(self.sidecar.return_value))
+
+    def test_the_saved_check_is_reused_and_left_as_it_was(self):
+        before = self.saved_check()
+        engine = self.Light()
+        result = self.preview(engine)
+        # The installed digest is not asked again; the tag is still asked now.
+        self.assertEqual(engine.asked, [("metadata", REFERENCE)])
+        self.assertEqual(result["installed"]["version"], "1.2.3")
+        self.assertIs(result["update_available"], False)
+        self.assertEqual(self.sidecar.return_value, before)
+
+    def test_a_registry_that_does_not_answer_now_hides_the_saved_answer(self):
+        self.saved_check()
+        result = self.preview(self.Light(failure=TimeoutError("private detail")))
+        self.assertEqual(result["installed"]["version"], "1.2.3")
+        self.assertEqual(result["upstream"]["error"], "registry unreachable")
         self.assertIsNone(result["upstream"]["version"])
         self.assertIsNone(result["update_available"])
 

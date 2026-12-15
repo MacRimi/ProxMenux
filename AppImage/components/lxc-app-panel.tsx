@@ -1610,7 +1610,8 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
         if (!LOCAL_LOGO_CACHE_PATH.test(result.logo_url) || !result.logo_url.startsWith(`/api/vms/${vmid}/`)) {
           throw new Error("invalid icon response")
         }
-        setEditing(previous => previous === snapshot
+        // A background result does not invalidate a detector test.
+        setEditingState(previous => previous === snapshot
           ? { ...previous, draft: { ...previous.draft, logo_url: result.logo_url } } : previous)
       } catch (error: unknown) {
         if (current()) {
@@ -1685,7 +1686,8 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
         fetchApi<{ category: string | null }>(`/api/apps/suggest_category?name=${encodeURIComponent(q)}`)
           .then((r) => {
             if (!r?.category) return
-            setEditing((current) => {
+            // A background result does not invalidate a detector test.
+            setEditingState((current) => {
               if (!current) return current
               let changed = false
               const ports = current.draft.ports.map((port) => {

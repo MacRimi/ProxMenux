@@ -3521,12 +3521,22 @@ def _test_oci_image(vmid):
         error = "no OCI installation record for this container"
         return None, error, None, error, None
     secondary = _oci_secondary_member(record)
-    result = _oci_image_versions(vmid, with_latest=not secondary)
+    # The saved check lets the registry confirm known images without reading
+    # them again, as the check does. It is only read here, never written.
+    with _cache_lock:
+        sidecar = _read_sidecar(vmid)
+    app = next((a for a in (sidecar or {}).get("apps") or []
+                if isinstance(a, dict) and a.get("installed_via") == "oci_image"), None)
+    known = dict((app or {}).get("state") or {})
+    result = _oci_image_versions(vmid, known=known, with_latest=not secondary)
     if result.get("busy") or _read_oci_record(vmid) != record:
         error = "an OCI operation on this container is running"
         return None, error, None, error, None
 
     error = result.get("error")
+    if result.get("registry_retry"):
+        # The registry did not answer now: a saved answer is not shown as a new one.
+        error = _OCI_REGISTRY_UNREACHABLE
     if error and error.startswith("OCI engine unavailable:"):
         error = "OCI engine unavailable"
     if not result.get("installed_digest"):

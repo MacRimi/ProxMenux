@@ -121,19 +121,23 @@ async function main() {
   }
   for (const t of [en, sk]) {
     const app = {id: 'image', name: 'Example', installed_via: 'oci_image', ports: [], state: {}}
-    for (const error of [null, 'registry unreachable', 'registry access refused', 'missing image digest']) {
+    const keys = {'registry unreachable': 'detectorRegistryUnreachable', 'registry access refused': 'upstreamErrorRegistryRefused',
+      'missing image digest': 'detectorMissingDigest', 'checked with the primary container': 'detectorStackMember',
+      'no OCI installation record for this container': 'detectorMissingRecord', 'OCI engine unavailable': 'detectorEngineUnavailable'}
+    // The backend reports these for both columns: no image was read at all.
+    const both = ['no OCI installation record for this container', 'OCI engine unavailable']
+    for (const error of [null, ...Object.keys(keys)]) {
       const detectorResult = {
-        installed: {method: 'oci_image', version: '1.2.3'},
+        installed: both.includes(error) ? {method: 'oci_image', version: null, error} : {method: 'oci_image', version: '1.2.3'},
         upstream: {configured: true, type: 'oci_image', version: error ? null : '2.0.0', error},
       }
       const f = fixture({apps: [app], translate: t, detectorResult})
       await editApp(f, t)
       await f.button('testDetectorButton').props.onClick(); f.render()
       const panel = text(f.tree())
-      assert.ok(panel.includes('1.2.3'))
-      const key = {'registry unreachable': 'detectorRegistryUnreachable', 'registry access refused': 'upstreamErrorRegistryRefused',
-        'missing image digest': 'detectorMissingDigest'}[error]
-      assert.ok(panel.includes(error ? t('vmLxc.appEditor.' + key) : '2.0.0'))
+      assert.equal(panel.includes('1.2.3'), !both.includes(error))
+      assert.ok(panel.includes(error ? t('vmLxc.appEditor.' + keys[error]) : '2.0.0'))
+      if (error) assert.ok(!panel.includes(error), 'Backend text is shown translated: ' + error)
       assert.ok(!panel.includes(t('vmLxc.appEditor.detectorTestNoUpstream')))
       assert.deepEqual(f.calls.filter(c => c.method === 'POST').map(c => c.url), ['/api/vms/101/apps/test'])
       assert.equal(f.cachedWrites.length, 0)
@@ -149,6 +153,17 @@ async function main() {
   await pending; delayed.render()
   assert.ok(!text(delayed.tree()).includes(sk('vmLxc.appEditor.detectorTestTitle')))
   assert.equal(delayed.button('testDetectorButton').props.disabled, false)
+  // A local icon found in the background keeps the result just shown; an edit does not.
+  const iconed = fixture({apps: [{id: 'image', name: 'Example', installed_via: 'oci_image', ports: [{port: 8080, scheme: 'http'}], state: {}}],
+    translate: en, detectorResult: {installed: {method: 'oci_image', version: '1.2.3'}, upstream: {configured: true, type: 'oci_image', version: '2.0.0', error: null}}})
+  await editApp(iconed, en)
+  await iconed.button('testDetectorButton').props.onClick(); iconed.render()
+  await iconed.button('discoverLocalLogo').props.onClick(); iconed.render(); iconed.render()
+  assert.match(flatten(iconed.tree()).find(n => n.props?.id === 'app-logo').props.value, /logo-cache/)
+  assert.ok(text(iconed.tree()).includes(en('vmLxc.appEditor.detectorTestTitle')))
+  assert.ok(text(iconed.tree()).includes('2.0.0'))
+  flatten(iconed.tree()).find(n => n.props?.id === 'app-name').props.onChange({target: {value: 'Edited'}}); iconed.render()
+  assert.ok(!text(iconed.tree()).includes(en('vmLxc.appEditor.detectorTestTitle')))
   let requests = 0
   const backend = 'file_path is required and must be an absolute path'
   const {fetchApi} = load('lib/api-config.ts', {fetch: async () => {
