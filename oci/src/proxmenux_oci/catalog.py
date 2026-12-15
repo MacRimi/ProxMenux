@@ -56,6 +56,17 @@ def is_multi_container(template: dict[str, Any]) -> bool:
     return template.get("id") in MULTI_CONTAINER_TEMPLATES or driver in ("generic-multi-lxc-stack", "arr-suite")
 
 
+def stack_errors(template: dict[str, Any]) -> list[str]:
+    """What a recipe of several containers declares that the installer reads
+    only for a single one: its files kept in a volume, which the members of
+    a stack would not keep."""
+    profile = (template.get("proxmox") or {}).get("installer_profile") or {}
+    services = (template.get("compose_stack") or {}).get("services")
+    several = isinstance(services, list) and len(services) > 1 or is_multi_container(template)
+    return ["proxmox/installer_profile/volume_files: not supported in a stack"] \
+        if several and profile.get("volume_files") else []
+
+
 def _pillow_available() -> bool:
     try:
         import PIL  # noqa: F401
@@ -847,6 +858,9 @@ class Catalog:
         return errors
 
     def validate(self, template: dict[str, Any], required: bool = True) -> None:
+        unsupported = stack_errors(template)
+        if unsupported:
+            raise ConversionError(f"La plantilla generada no cumple el esquema: {'; '.join(unsupported)}")
         # Templates ship already validated; on a node without python3-jsonschema
         # the installer skips the check instead of adding a package to the host.
         errors = self.schema_errors(template)

@@ -571,7 +571,8 @@ def template_from_oci_compose(text: str) -> dict[str, Any]:
         template = _catalog().finish(template, offered)
     except (KeyError, TypeError, AttributeError, IndexError, ValueError) as error:
         raise ConversionError(f'{faulty} {type(error).__name__} {error}') from error
-    errors = _errors(template)
+    from .catalog import stack_errors
+    errors = _errors(template) + stack_errors(template)
     if errors:
         refuse(errors)
     return template

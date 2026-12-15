@@ -555,6 +555,77 @@ def catalog_version_tracking(recipe, repository):
     return dict(found) if found else None
 
 
+@functools.lru_cache(maxsize=4)
+def _catalog_volume_files(directory, _stamp):
+    """The files each application of the catalog keeps in a data volume, read
+    from its recipe composed as an installation is made: with its overlay,
+    which is where the catalog declares them."""
+    from proxmenux_oci.catalog import Catalog
+    catalog = Catalog(Path(__file__).resolve().parent.parent, catalog_dir=Path(directory))
+    found = {}
+    for item in catalog.load_index().get('applications') or []:
+        if not isinstance(item, dict) or not isinstance(item.get('id'), str):
+            continue
+        sources = [catalog.catalog_dir / 'overlays' / f"{item['id']}.json",
+                   catalog.catalog_dir / 'apps' / f"{item['id']}.json"]
+        if isinstance(item.get('curated_path'), str):
+            sources.append(catalog._curated_path(item))
+        try:
+            if not any(path.is_file() and '"volume_files"' in path.read_text(encoding='utf-8')
+                       for path in sources):
+                continue
+            template = catalog._compose_item(item)
+        except Exception:
+            # An application of the catalog that cannot be read says nothing
+            # about the installations of another one.
+            continue
+        if not isinstance(template, dict) or not isinstance(template.get('id'), str):
+            continue
+        image = (template.get('container_contract') or {}).get('image') or {}
+        entries = ((template.get('proxmox') or {}).get('installer_profile') or {}).get('volume_files')
+        if isinstance(image.get('reference'), str) and isinstance(entries, list) and entries:
+            key = (template['id'], stacked(template), image_repository(moved_reference(image['reference'])))
+            found.setdefault(key, json.dumps(entries))
+    return found
+
+
+def follow_catalog_volume_files(template):
+    """Give a saved recipe the files the active catalog now keeps in a data
+    volume for the same application and image, when the recipe says nothing
+    of them: installations made before their recipe declared a file, such as
+    a settings file the application writes next to its code, keep it from
+    their next update on. A definition the user wrote is left as it is."""
+    proxmox = template.get('proxmox') if isinstance(template, dict) else None
+    profile = proxmox.get('installer_profile') if isinstance(proxmox, dict) else None
+    image = (template.get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    if (not isinstance(template.get('id') if isinstance(template, dict) else None, str)
+            or not isinstance(proxmox, dict) or proxmox.get('custom_definition')
+            or isinstance(profile, dict) and 'volume_files' in profile
+            or not isinstance(image, dict) or not isinstance(image.get('reference'), str)):
+        return
+    directory = active_catalog()
+    try:
+        stamp = max(item.stat().st_mtime_ns for item in (directory, directory / 'index.json', directory / 'apps',
+                                                         directory / 'curated', directory / 'overlays')
+                    if item.exists())
+        found = _catalog_volume_files(str(directory), stamp).get(
+            (template['id'], stacked(template), image_repository(moved_reference(image['reference']))))
+    except Exception:
+        # A catalog that cannot be read leaves the recipe as it was saved.
+        return
+    if not found:
+        return
+    # Only when they fit the volumes of the saved recipe.
+    import oci_volume_files
+    candidate = {'container_contract': template.get('container_contract'),
+                 'proxmox': {'installer_profile': {'volume_files': json.loads(found)}}}
+    try:
+        oci_volume_files.entries(candidate)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return
+    proxmox.setdefault('installer_profile', {})['volume_files'] = json.loads(found)
+
+
 def version_tracking(template, recipe=None):
     """How updates follow the versions of the image of a saved recipe: the
     declaration the recipe kept, or the one the catalog makes now for the

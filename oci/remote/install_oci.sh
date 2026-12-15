@@ -2615,6 +2615,11 @@ if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
   # Import with the standard idmap, unshift once while stopped, then switch the config.
   CREATE_UNPRIVILEGED_FLAG=1
 fi
+# Files kept in a volume are checked before anything is made.
+if jq -e '(.proxmox.installer_profile.volume_files // []) | length > 0' "$TEMPLATE_FILE" >/dev/null; then
+  oci_quiet python3 "$SCRIPT_DIR/oci_volume_files.py" check "$TEMPLATE_FILE" "$DEPLOYMENT_FILE" \
+    || die "$(translate "Could not keep the files of the application in its data volume")"
+fi
 if jq -e 'any(.mounts[]?; .idmap != null and .idmap != "")' "$DEPLOYMENT_FILE" >/dev/null; then
   oci_quiet python3 "$SCRIPT_DIR/oci_mount_idmap.py" validate --deployment "$DEPLOYMENT_FILE" --template "$TEMPLATE_FILE" --archive "$ARCHIVE_PATH" \
     || die "$(translate "Could not validate the mount ID mapping")"
@@ -3140,12 +3145,42 @@ restore_carried_rootfs() {
     || die "$(translate "The data of the rootfs could not be kept for the new container")"
 }
 
+# A file the recipe keeps in a data volume, such as a settings file the
+# application writes next to its code, is reached through a link. The volume
+# starts with the file of the image, or with the one the old container kept.
+# A volume the host cannot write to leaves the file in the rootfs.
+# It runs once the new volumes hold the data of the image, so the file is
+# never what makes a new volume look used.
+link_volume_files() {
+  local link_failed=0 notices kind path target
+  local -a filled=()
+  jq -e '(.proxmox.installer_profile.volume_files // []) | length > 0' "$TEMPLATE_FILE" >/dev/null || return 0
+  for target in "${VOLUME_SEEDED_NOW[@]}"; do
+    filled+=(--filled-from-image "$target")
+  done
+  mount_ct_rootfs
+  notices=$(python3 "${SCRIPT_DIR}/oci_volume_files.py" link "${filled[@]}" "/var/lib/lxc/${VMID}/rootfs" \
+    "$TEMPLATE_FILE" "$DEPLOYMENT_FILE" 2>>"${OCI_LOG:-/dev/null}") || link_failed=1
+  oci_quiet pct unmount "$VMID" || link_failed=1
+  (( link_failed == 0 )) \
+    || die "$(translate "Could not keep the files of the application in its data volume")"
+  while IFS=$'\t' read -r kind path; do
+    case $kind in
+      kept-previous)
+        msg_warn "$(translate "The data volume already held a different copy of a settings file. The application uses the file of its container, and the copy found in the volume is kept at:") $path" ;;
+      not-linked)
+        msg_warn "$(translate "The data volume cannot be written to from the host, so this file stays inside the container:") $path" ;;
+    esac
+  done <<<"$notices"
+}
+
 restore_carried_rootfs
 prepare_managed_format_directories "/var/lib/lxc/${VMID}/rootfs"
 prepare_unmanaged_network_files
 apply_extra_hosts
 apply_installer_profile
 apply_lxc_overrides
+link_volume_files
 # Render tmpfs entries after the image and installer profile have set the
 # effective LXC init uid/gid. The same renderer validates and records them.
 TMPFS_CONFIG=$(mktemp)

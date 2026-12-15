@@ -32,6 +32,7 @@ from urllib.parse import unquote
 import oci_instances as instances
 import oci_native_reads as native_reads
 from oci_installation_state import (container_curl, disk_size_gb, existing_disk_size, follow_moved_image,
+                                    follow_catalog_volume_files,
                                     image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
                                     stated_image_volumes, transient_image_volumes, unmounted_image_volumes,
                                     guest_identity_override, without_guest_identity, is_port_variable, told_port,
@@ -50,6 +51,7 @@ import oci_layer_paths as layer_paths
 import oci_console
 import oci_halt_relay as halt_relay
 import oci_rootfs_carry as rootfs_carry
+import oci_volume_files as volume_files
 import oci_uncaught_log as uncaught_log
 import oci_zfs_recovery as zfs_recovery
 import oci_runtime
@@ -745,6 +747,7 @@ def current_recipe(template):
     if template.get('id') == 'image-hermes' and profile.get('startup_healthcheck') == HERMES_PREVIOUS_HEALTHCHECK:
         profile['startup_healthcheck'] = dict(HERMES_PREVIOUS_HEALTHCHECK, timeout_seconds=HERMES_HEALTHCHECK_TIMEOUT)
     follow_moved_image(template)
+    follow_catalog_volume_files(template)
 
 
 def without_derived_healthcheck(template):
@@ -1883,6 +1886,25 @@ def skipped_paths_with_data(vmid, record):
             except (OSError, ValueError):
                 found.append(path)
         return found
+
+
+def carried_volume_files(vmid, candidate, config):
+    """The files the recipe keeps in a data volume that the old container
+    still holds in its rootfs, as installations made before the recipe
+    declared them do: the new container takes them, and the installer moves
+    each into its volume when the volume has none yet. A file a mount of the
+    live container holds, such as a line the user added in Proxmox, stays
+    with that mount. Asked before anything is stopped."""
+    lines = config.splitlines() if isinstance(config, str) else []
+    entries = volume_files.pending(candidate['template'], candidate['deployment'], lines)
+    if not entries:
+        return []
+    import oci_carried_record
+    with oci_carried_record.container_root(vmid) as rootfs:
+        if rootfs is None:
+            raise ValueError(translate('The data of the rootfs could not be kept for the new container'))
+        return [entry['container_path'] for entry in entries
+                if volume_files.regular_file(rootfs, entry['container_path'])]
 
 
 def keep_rootfs_content(vmid, paths, archive):
@@ -3127,6 +3149,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     # Where the backup goes is settled, and checked for room, before anything
     # is stopped.
     # The content carried from the rootfs is written next to the backup.
+    if not coordinated:
+        carried = carried + [path for path in carried_volume_files(vmid, candidate, before.decode())
+                             if path not in carried]
     carry_room = 0 if coordinated else rootfs_carry_room(vmid, record, candidate['deployment'], carried)
     work = directory if coordinated else work_backup.locate(directory, [vmid], record, vmid, carry_room)
     private_directory(directory)
