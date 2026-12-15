@@ -5200,7 +5200,8 @@
       "serial": "De serie",
       "storageController": "Controlador de almacenamiento",
       "attachedDisks": "Discos adjuntos",
-      "sharedMemory": "Memoria compartida"
+      "sharedMemory": "Memoria compartida",
+      "voltage": "Voltaje"
     },
     "values": {
       "cores": "{count} núcleos",

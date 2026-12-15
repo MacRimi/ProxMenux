@@ -287,7 +287,10 @@ export interface HardwareData {
     size?: string
     type?: string
     speed?: string
+    configured_speed?: string
+    max_speed?: string
     manufacturer?: string
+    voltage?: string
   }>
   temperatures?: Temperature[]
   power_meter?: PowerMeter

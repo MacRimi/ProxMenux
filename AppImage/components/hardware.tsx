@@ -721,6 +721,12 @@ export default function Hardware() {
                       </span>
                     </div>
                   )}
+                  {module.voltage && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">{t("hardware.labels.voltage")}</span>
+                      <span className="font-medium">{module.voltage}</span>
+                    </div>
+                  )}
                   {module.manufacturer && (
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t("hardware.labels.manufacturer")}</span>

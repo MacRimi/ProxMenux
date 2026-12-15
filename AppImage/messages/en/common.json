@@ -5509,7 +5509,8 @@
       "rotationRate": "Rotation Rate",
       "classCode": "Class Code",
       "serial": "Serial",
-      "sharedMemory": "Shared memory"
+      "sharedMemory": "Shared memory",
+      "voltage": "Voltage"
     },
     "values": {
       "cores": "{count} cores",

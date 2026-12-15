@@ -9762,6 +9762,11 @@ def _get_hardware_info_uncached():
                         current_module['serial'] = line.split(':', 1)[1].strip()
                     elif line.startswith('Locator:'):
                         current_module['slot'] = line.split(':', 1)[1].strip()
+                    elif line.startswith('Configured Voltage:'):
+                        # The voltage the firmware set, such as "1.2 V"; unknown values are left out.
+                        voltage = line.split(':', 1)[1].strip()
+                        if re.fullmatch(r'\d+(?:\.\d+)?\s*V', voltage):
+                            current_module['voltage'] = voltage
                 
                 # Append the last module if it's valid
                 if current_module and current_module.get('size') and current_module.get('size') != 'No Module Installed' and current_module.get('size') != 0:
