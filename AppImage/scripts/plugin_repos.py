@@ -475,7 +475,9 @@ def catalog():
             if same:
                 offered.add(plugin_id)
             item["installed"] = _installed_state(mine, same)
-            item["update"] = bool(same and not problems and newer(manifest["version"], current))
+            # Only a version this server can install is offered.
+            item["update"] = bool(same and not problems and newer(manifest["version"], current)
+                                  and not item["unsupported"])
             if item["update"]:
                 item["update_confirmation"] = update_needs_confirmation(mine["manifest"] or {}, manifest)
         elif item["unsupported"] in NOT_OFFERED:
@@ -612,7 +614,8 @@ def update(plugin_id, confirmation="", username=None):
     if app and plugin["state"].get("mode") not in app["modes"]:
         raise plugins.PluginError("the new version does not support the installed mode")
     if update_needs_confirmation(old, manifest) and confirmation != plugin_id:
-        raise plugins.PluginError("the new version asks for new permissions or a different port: type the plugin id to confirm")
+        raise plugins.PluginError("the new version asks for new permissions or packages, or moves its app: "
+                                  "type the plugin id to confirm")
     with plugins._lock:
         _copy(folder, plugin_id)
         run = "update" if app and app.get("update") else None

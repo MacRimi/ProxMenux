@@ -14,6 +14,7 @@ import { NetworkMetrics } from "./network-metrics"
 import { VirtualMachines } from "./virtual-machines"
 import { AppsDashboard } from "./apps-dashboard"
 import { CatalogTab } from "./catalog-tab"
+import { CatalogPlugins } from "./catalog-plugins"
 import Hardware from "./hardware"
 import { SystemLogs } from "./system-logs"
 import { AuditReport } from "./audit-report"
@@ -51,6 +52,7 @@ import {
   ShieldCheck,
   ClipboardCheck,
   Info,
+  Puzzle,
   DatabaseBackup,
   Database,
   ChevronDown,
@@ -166,6 +168,8 @@ function MonitorDashboard({ product }: { product: Product }) {
       case "pbs-tasks":  return areas.tasks
       case "terminal": return capabilities.terminal
       case "audit":    return capabilities.admin
+      // A Proxmox Backup Server has no Catalog: its plugins have their own entry.
+      case "plugins":  return isPbs && capabilities.admin
       default:         return true
     }
   }
@@ -513,6 +517,7 @@ function MonitorDashboard({ product }: { product: Product }) {
       case "logs":      return t("navigation.systemLogs")
       case "security":  return t("navigation.security")
       case "audit":     return t("navigation.audit")
+      case "plugins":   return t("catalog.plugins")
       case "settings":  return t("navigation.settings")
       case "about":     return t("navigation.about")
       case "profile":   return t("navigation.profile")
@@ -735,6 +740,7 @@ function MonitorDashboard({ product }: { product: Product }) {
                 { value: "logs",     label: t("navigation.systemLogs"), Icon: ScrollText,  default: false },
                 { value: "security", label: t("navigation.security"),   Icon: ShieldCheck, default: false },
                 { value: "audit",    label: t("navigation.audit"),      Icon: ClipboardCheck, default: false },
+                { value: "plugins",  label: t("catalog.plugins"),       Icon: Puzzle,      default: false },
                 { value: "settings", label: t("navigation.settings"),   Icon: SettingsIcon, default: false },
                 { value: "about",    label: t("navigation.about"),      Icon: Info,        default: false },
               ].filter(item => (!isPbs || item.value !== "audit") && tabVisible(item.value))
@@ -916,6 +922,7 @@ function MonitorDashboard({ product }: { product: Product }) {
                               {areas.logs && btn("logs",     ScrollText,  t("navigation.systemLogs"))}
                               {btn("security", ShieldCheck, t("navigation.security"))}
                               {!isPbs && capabilities.admin && btn("audit",    ClipboardCheck, t("navigation.audit"))}
+                              {tabVisible("plugins") && btn("plugins", Puzzle, t("catalog.plugins"))}
                               {btn("settings", SettingsIcon, t("navigation.settings"))}
                               {btn("about",    Info,         t("navigation.about"))}
                             </React.Fragment>
@@ -1052,6 +1059,12 @@ function MonitorDashboard({ product }: { product: Product }) {
             </PluginPageTabs>
           </TabsContent>
           </>}
+
+          {tabVisible("plugins") && (
+            <TabsContent value="plugins" className="space-y-4 md:space-y-6 mt-0">
+              <CatalogPlugins onCount={() => {}} />
+            </TabsContent>
+          )}
 
           {capabilities.terminal && (
             <TabsContent value="terminal" className="mt-0">

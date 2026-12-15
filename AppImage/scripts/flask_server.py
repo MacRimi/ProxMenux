@@ -277,7 +277,7 @@ def _apply_security_headers(response):
         # Plugin app tabs: only their gateways may be framed.
         try:
             import plugins
-            sources = plugins.frame_sources(request.scheme, request.host)
+            sources = plugins.frame_sources(request.host)
         except Exception:
             sources = []
         if sources:

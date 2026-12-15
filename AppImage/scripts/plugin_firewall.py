@@ -11,7 +11,21 @@ import re
 import security_manager
 
 _COMMENT = "ProxMenux plugin"
-_DPORT_RE = re.compile(r"(-dport\s+)8008\b")
+MONITOR_PORT = 8008
+_DPORT_RE = re.compile(r"(-dport\s+)(\S+)")
+
+
+def _opens_monitor(ports):
+    """Whether a -dport value (a port, a list or ranges, such as
+    8006,8008 or 8000:8010) includes the Monitor port."""
+    for part in ports.split(","):
+        low, _, high = part.partition(":")
+        try:
+            if int(low) <= MONITOR_PORT <= int(high or low):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def _host_fw():
@@ -34,10 +48,11 @@ def _write_lines(path, lines):
 def _monitor_rule():
     for path in (_host_fw(), security_manager.CLUSTER_FW):
         for line in _read_lines(path) or []:
-            stripped = line.strip()
-            if (stripped.upper().startswith("IN ACCEPT") and _DPORT_RE.search(stripped)
-                    and _COMMENT not in stripped):
-                return stripped.split("#", 1)[0].strip()
+            rule = line.strip().split("#", 1)[0].strip()
+            match = _DPORT_RE.search(rule)
+            if (rule.upper().startswith("IN ACCEPT") and match and _opens_monitor(match.group(2))
+                    and _COMMENT not in line):
+                return rule
     return None
 
 
@@ -51,7 +66,7 @@ def open_port(port, plugin_id):
     base = _monitor_rule()
     if base is None:
         return False
-    rule = f"{_DPORT_RE.sub(lambda m: m.group(1) + str(int(port)), base)} # {_COMMENT} {plugin_id}"
+    rule = f"{_DPORT_RE.sub(lambda m: m.group(1) + str(int(port)), base, count=1)} # {_COMMENT} {plugin_id}"
     host_fw = _host_fw()
     with security_manager._exclusive_file_lock(host_fw):
         lines = _read_lines(host_fw) or []

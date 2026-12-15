@@ -126,8 +126,11 @@ An app with a `port` on the host can also open in a tab of its page, beside a *B
 
 The browser never talks to the app directly. The Monitor opens a gateway on a port of its own, from 8100, with the Monitor certificate, and forwards every request to the app on `127.0.0.1`. The gateway:
 
-- replaces `X-Frame-Options` and sets `frame-ancestors` to the Monitor, so the app does not need any change to be shown in the tab, and no other page can show it;
+- replaces `X-Frame-Options` and sets `frame-ancestors` to the Monitor, on its port or behind a reverse proxy that publishes it under the same name on the HTTPS port, so the app does not need any change to be shown in the tab, and no other page can show it;
+- forwards WebSocket connections as well as plain requests;
 - opens its port in the Proxmox firewall the same way as the Monitor port, and closes it when the tab is turned off or the plugin is uninstalled.
+
+The browser reaches the gateway at the address it uses for the Monitor, on the gateway port. Behind a reverse proxy, the proxy has to publish that port too. The tab also offers to open the app in a new window.
 
 The app must work at the root of its origin (`/`). The first load carries `?proxmenux_theme=light|dark&proxmenux_lang=<code>`, and when the user changes them the Monitor sends the iframe `postMessage({type: "proxmenux:context", theme, lang})`. The app can use them or ignore them.
 
@@ -136,7 +139,7 @@ The app must work at the root of its origin (`/`). The first load carries `?prox
 A plugin whose app reads the Monitor (its guests, their apps, its metrics) declares `monitor:api:read`. When it is installed, the Monitor gives it:
 
 - `PROXMENUX_MONITOR_URL`: the address of the Monitor from the server itself, such as `http://127.0.0.1:8008` (`https://` when the Monitor uses its own certificate);
-- `PROXMENUX_MONITOR_TOKEN`: an API token of its own, with **read-only scope**, owned by the administrator who installed it and listed with the other API tokens as `Plugin <id>`. Use it as `Authorization: Bearer <token>`. It is empty when the Monitor has no accounts (open or read-only access), which then needs no token.
+- `PROXMENUX_MONITOR_TOKEN`: an API token of its own, with **read-only scope**, listed with the other API tokens as `Plugin <id>`. It belongs to the plugin, whichever account installed it (local, Proxmox VE or single sign-on), and does not expire: it lasts until the plugin is uninstalled. Use it as `Authorization: Bearer <token>`. It is empty when the Monitor has no accounts (open or read-only access), which then needs no token.
 
 Both reach the commands in their environment, never through the browser. The install command writes them where the app reads its settings. Uninstalling the plugin revokes the token. The plugin never gets a token that can change anything; an app that needs to write to the Monitor is not possible yet.
 
@@ -154,7 +157,7 @@ The Monitor runs the collector every `interval` seconds (30 to 86400), from the 
 
 - a read-only system (`ProtectSystem=strict`, `ProtectHome=yes`, a private `/tmp`), so it cannot change anything;
 - a dynamic unprivileged user, unless the plugin declares `root`;
-- no network, unless the plugin declares a `network:` permission;
+- no network, unless the plugin declares `network:any`;
 - at most 256 MB of memory, half a CPU and `timeout` seconds (1 to 60).
 
 It writes one JSON object to its standard output and exits with `0`:
@@ -229,10 +232,10 @@ Every key given must match; within a key, any of its values is enough.
 
 ## What the user sees
 
-1. **Catalog → ProxMenux plugins**: a card per plugin, with its sheet: what it does, its versions, what it asks for, what it installs and where it keeps its data.
+1. **Catalog → ProxMenux plugins** (on Proxmox Backup Server, **Admin → ProxMenux plugins**): a card per plugin, with its sheet: what it does, its versions, what it asks for, what it installs and where it keeps its data.
 2. **Install**: confirmation (typing the id when it asks for `host:service` or `root`), the install command in the terminal, then the plugin enabled and, if chosen, its tab.
-3. **Update**: when this folder brings a higher `version`, the card and the sheet say so; updating copies the new folder and runs the update command. If the new version asks for new permissions or packages, or moves its app to another port, the user confirms again.
-4. **Uninstall**: a summary of what is removed and what is kept, then the uninstall command. If it fails, the plugin stays as "uninstall incomplete", with the reason and a button to run it again.
+3. **Update**: when this folder brings a higher `version` that the server can install, the card and the sheet say so; updating copies the new folder and runs the update command. If the new version asks for new permissions or packages, or moves its app to another port, the user confirms again.
+4. **Uninstall**: a summary of what is removed and what is kept, then the uninstall command. If it fails, the plugin stays as "uninstall incomplete", with the reason, a button to run it again and another to remove the plugin without its uninstaller, which leaves on the server what the app installed.
 
 ## Checklist for a pull request
 
@@ -246,6 +249,6 @@ Every key given must match; within a key, any of its values is enough.
 ## Examples
 
 - [`easyzfs`](easyzfs/): a web app on the host, with its tab in Storage. It runs the developer's own installer.
-- [`aoostar-lcd`](aoostar-lcd/): a service without a web interface, offered only when the AOOSTAR front LCD is connected, with a block that shows the state of the service, the panel and its cards. Its installer follows the steps of the project's README.
+- [`aoostar-lcd`](aoostar-lcd/): a service without a web interface, for servers with the AOOSTAR front LCD, with a block that shows the state of the service, the panel and its cards. Its installer follows the steps of the project's README.
 - [`silux`](silux/): blocks only, in the Hardware page. Its collector runs as root in a read-only system and turns `silux --json` into four blocks.
 - [`proxdnx`](proxdnx/): a web app in a tab of the Apps page that reads the Monitor API with its own token. It installs the packages it needs only when they are missing, checks ports 80 and 443 first, and removes only what it installed.

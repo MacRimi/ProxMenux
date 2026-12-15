@@ -9410,6 +9410,7 @@
   },
   "plugins": {
     "back": "Volver",
+    "openWindow": "Abrir en una ventana nueva",
     "status": {
       "installing": "Instalando",
       "updating": "Actualizando",
@@ -9425,7 +9426,7 @@
       "uninstall_failedNote": "El desinstalador falló y la desinstalación quedó incompleta. Revisa su salida y ejecútalo otra vez."
     },
     "permissions": {
-      "root": "Se ejecuta como root, sin aislamiento",
+      "root": "Ejecuta su servicio o su recolector como root (el recolector, aun así, en un sistema de solo lectura)",
       "hostService": "Instala un servicio en el host",
       "lxcApp": "Crea un contenedor LXC para su app",
       "networkAny": "Se conecta a cualquier dirección de red",
@@ -9442,7 +9443,7 @@
       "updateAvailable": "Actualización disponible",
       "installed": "Instalado",
       "loadFailed": "No se pudo cargar la lista de plugins.",
-      "empty": "Los repositorios añadidos no tienen plugins válidos.",
+      "empty": "No hay plugins disponibles para este servidor.",
       "terminalInstall": "Instalar {name}",
       "terminalUpdate": "Actualizar {name}",
       "terminalDescription": "El instalador del plugin, ejecutado desde su carpeta.",
@@ -9466,7 +9467,7 @@
       "showTabHint": "En la página {page} del Monitor, con su propio inicio de sesión.",
       "updateNote": "Hay una versión nueva del plugin: {from} → {to}.",
       "confirmInstall": "Este plugin pide acceso total al host. Escribe {id} para confirmar.",
-      "confirmUpdate": "La versión nueva pide permisos nuevos o un puerto distinto. Escribe {id} para confirmar.",
+      "confirmUpdate": "La versión nueva pide permisos o paquetes nuevos, o mueve su app a otro puerto. Escribe {id} para confirmar.",
       "install": "Instalar",
       "update": "Actualizar el plugin a {version}",
       "retry": "Ejecutar otra vez",
@@ -9480,14 +9481,19 @@
       "address": "Dirección:",
       "uninstall": "Desinstalar",
       "uninstallTitle": "¿Desinstalar {name}?",
-      "uninstallRemoves": "Elimina el plugin, su pestaña y su entrada de este servidor.",
+      "uninstallRemoves": "Elimina el plugin, su pestaña y su pasarela de este servidor.",
       "uninstallRuns": "Ejecuta el desinstalador de su app en el terminal.",
       "uninstallKeeps": "Conserva los datos de la app en",
       "terminalUninstall": "Desinstalar {name}",
       "installsPackages": "Instala los paquetes",
       "hardware": "Hardware",
       "service": "Servicio",
-      "serviceHint": "Funciona como un servicio en este servidor, sin interfaz web propia."
+      "serviceHint": "Funciona como un servicio en este servidor, sin interfaz web propia.",
+      "program": "Programa en este servidor",
+      "programHint": "Su instalador añade a este servidor el programa del que sus bloques leen los datos.",
+      "forceRemove": "Eliminar sin el desinstalador",
+      "forceRemoveTitle": "¿Eliminar {name} sin su desinstalador?",
+      "forceRemoveNote": "Elimina el plugin, su pestaña y su pasarela del Monitor sin volver a ejecutar el desinstalador. Lo que su app instaló en el servidor se queda allí."
     },
     "repositories": {
       "title": "Repositorios de plugins",

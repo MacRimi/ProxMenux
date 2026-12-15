@@ -155,8 +155,9 @@ def update_plugin_version(plugin_id):
 @plugins_bp.route("/api/plugins/<plugin_id>/uninstall", methods=["POST"])
 @require_admin_scope
 def uninstall_plugin(plugin_id):
+    body = request.get_json(silent=True) or {}
     try:
-        run = plugins.uninstall(plugin_id)
+        run = plugins.uninstall(plugin_id, force=body.get("force") is True)
     except plugins.PluginError as exc:
         return _error(exc)
     plugin_gateway.reconcile()

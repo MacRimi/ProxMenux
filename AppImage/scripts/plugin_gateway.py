@@ -2,10 +2,13 @@
 
 Each app shown in a tab gets its own port, a different origin from the
 Monitor, so the app never shares the Monitor session. The gateway forwards
-every request to the app and decides who may embed it: only the Monitor.
+every request to the app, WebSocket connections included, and decides who may
+embed it: only the Monitor, on its port or behind a reverse proxy that
+publishes it under the same name on the HTTPS port.
 """
 import http.client
 import http.server
+import select
 import socket
 import socketserver
 import ssl
@@ -45,7 +48,30 @@ def _frame_ancestors(host_header, scheme):
         hostname = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
     if not hostname:
         return "'none'"
-    return f"{scheme}://{hostname}:{_monitor_port}"
+    return f"{scheme}://{hostname}:{_monitor_port} https://{hostname}"
+
+
+def scheme():
+    """The scheme of the gateways: that of the Monitor certificate."""
+    return "https" if _tls["cert"] else "http"
+
+
+def _pipe(client, upstream):
+    """Copy bytes both ways until either side closes or an hour passes idle."""
+    sockets = [client, upstream]
+    while True:
+        readable, _, _ = select.select(sockets, [], [], 3600)
+        if not readable:
+            return
+        for sock in readable:
+            other = upstream if sock is client else client
+            data = sock.recv(65536)
+            if not data:
+                return
+            other.sendall(data)
+            # TLS may hold decrypted bytes that select does not see.
+            while isinstance(sock, ssl.SSLSocket) and sock.pending():
+                other.sendall(sock.recv(sock.pending()))
 
 
 def _handler(upstream_port, scheme):
@@ -55,7 +81,29 @@ def _handler(upstream_port, scheme):
         def log_message(self, *args):
             pass
 
+        def _tunnel(self):
+            """A WebSocket: the handshake goes to the app as it came, then
+            the connection carries the frames both ways."""
+            try:
+                upstream = socket.create_connection(("127.0.0.1", upstream_port), timeout=10)
+            except OSError:
+                self.send_error(502, "The app is not responding")
+                return
+            self.close_connection = True
+            try:
+                head = [f"{self.command} {self.path} HTTP/1.1"] + [f"{k}: {v}" for k, v in self.headers.items()]
+                upstream.sendall(("\r\n".join(head) + "\r\n\r\n").encode("latin-1"))
+                upstream.settimeout(None)
+                _pipe(self.connection, upstream)
+            except OSError:
+                pass
+            finally:
+                upstream.close()
+
         def _proxy(self):
+            if (self.headers.get("Upgrade") or "").lower() == "websocket":
+                self._tunnel()
+                return
             length = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(length) if length else None
             headers = {k: v for k, v in self.headers.items() if k.lower() not in _HOP}
@@ -100,8 +148,7 @@ def _handler(upstream_port, scheme):
 
 
 def _start(entry):
-    scheme = "https" if _tls["cert"] else "http"
-    server = _Server(("::", entry["gateway_port"]), _handler(entry["app_port"], scheme))
+    server = _Server(("::", entry["gateway_port"]), _handler(entry["app_port"], scheme()))
     if _tls["cert"]:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(_tls["cert"], _tls["key"])

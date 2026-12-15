@@ -230,6 +230,25 @@ class AccessModes(unittest.TestCase):
         self.assertTrue(self.ws_check(ticket_ok=True))
         self.assertFalse(self.ws_check(ticket_ok=False))
 
+    def test_a_plugin_token_reads_while_the_plugin_is_installed(self):
+        import jwt
+        import plugin_access
+        self.account()
+        with mock.patch.object(plugin_access, "monitor_url", lambda: "http://127.0.0.1:8008"):
+            access = plugin_access.grant("proxdnx", "oidc:someone")
+        token = access["monitor_token"]
+        self.assertEqual(self.statuses(token), (200, 403, 403))
+        [listed] = auth_manager.list_api_tokens()
+        self.assertEqual((listed["plugin"], listed["owner"], listed["expires_at"]), ("proxdnx", None, None))
+        self.assertNotIn("exp", jwt.decode(token, options={"verify_signature": False}))
+        # One signed like it but never listed is refused.
+        forged = jwt.encode({"plugin": "other", "iss": auth_manager.JWT_ISSUER, "aud": auth_manager.JWT_AUDIENCE,
+                             "scope": "full_admin"}, auth_manager._get_jwt_secret(), algorithm="HS256")
+        self.assertEqual(self.statuses(forged), (401, 401, 401))
+        plugin_access.revoke(access["monitor_token_id"])
+        auth_manager._invalidate_revoked_cache()
+        self.assertEqual(self.statuses(token), (401, 401, 401))
+
     def test_status_names_the_account_only_to_its_session(self):
         token = self.account()
         anonymous = self.client.get("/api/auth/status").json

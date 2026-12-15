@@ -65,12 +65,45 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(body, b"hello session=1")
         self.assertIsNone(response.getheader("X-Frame-Options"))
         self.assertEqual(response.getheader("Content-Security-Policy"),
-                         "default-src 'self'; frame-ancestors http://192.168.0.50:8008")
+                         "default-src 'self'; frame-ancestors http://192.168.0.50:8008 https://192.168.0.50")
 
     def test_requests_with_a_body_reach_the_app(self):
         response, body = self.request("POST", body=b'{"a": 1}')
         self.assertEqual(response.status, 201)
         self.assertEqual(body, b'{"a": 1}')
+
+    def test_websocket_connections_reach_the_app(self):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        self.addCleanup(listener.close)
+
+        def app():
+            conn, _ = listener.accept()
+            with conn:
+                head = b""
+                while b"\r\n\r\n" not in head:
+                    head += conn.recv(1024)
+                upgrade = b"Upgrade: websocket" in head and b"Origin: https://192.168.0.50:" in head
+                conn.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"
+                             if upgrade else b"HTTP/1.1 400 Bad Request\r\n\r\n")
+                data = conn.recv(1024)
+                conn.sendall(b"echo " + data)
+
+        threading.Thread(target=app, daemon=True).start()
+        port = free_port()
+        gateway = plugin_gateway._start({"id": "ws", "gateway_port": port, "app_port": listener.getsockname()[1]})
+        self.addCleanup(gateway.server_close)
+        self.addCleanup(gateway.shutdown)
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+            client.sendall(f"GET /socket HTTP/1.1\r\nHost: 192.168.0.50:{port}\r\nUpgrade: websocket\r\n"
+                           f"Connection: Upgrade\r\nOrigin: https://192.168.0.50:{port}\r\n\r\n".encode())
+            answer = b""
+            while b"\r\n\r\n" not in answer:
+                answer += client.recv(1024)
+            self.assertTrue(answer.startswith(b"HTTP/1.1 101"), answer)
+            client.sendall(b"frame")
+            self.assertEqual(client.recv(1024), b"echo frame")
 
     def test_a_stopped_app_answers_bad_gateway(self):
         plugin_gateway.configure(monitor_port=8008)

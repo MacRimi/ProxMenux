@@ -99,6 +99,27 @@ class CollectorTests(unittest.TestCase):
         plugin_collector._results.clear()
         self.assertEqual(plugin_collector.result("silux")["values"], {"package_w": 9.5})
 
+    def test_the_last_reading_survives_repeated_failures_and_a_restart(self):
+        plugin = plugins.installed()[0]
+        good = (0, json.dumps({"schema": 1, "values": {"package_w": 9.5}}).encode(), b"")
+        with mock.patch.object(plugin_collector, "_run_command", return_value=good):
+            read_at = plugin_collector.collect(plugin)["at"]
+        failed = (1, b"", b"silux not found")
+        with mock.patch.object(plugin_collector, "_run_command", return_value=failed):
+            plugin_collector.collect(plugin)
+            second = plugin_collector.collect(plugin)
+            self.assertEqual((second["status"], second["values"], second["at"]), ("error", {"package_w": 9.5}, read_at))
+            # A restart of the Monitor: only what is on disk is left.
+            plugin_collector._results.clear()
+            third = plugin_collector.collect(plugin)
+        self.assertEqual((third["status"], third["values"]), ("error", {"package_w": 9.5}))
+        self.assertIn("silux not found", third["message"])
+
+    def test_a_first_failure_has_no_values(self):
+        with mock.patch.object(plugin_collector, "_run_command", return_value=(1, b"", b"boom")):
+            result = plugin_collector.collect(plugins.installed()[0])
+        self.assertEqual((result["status"], result["values"]), ("error", {}))
+
     def test_page_blocks_in_the_language_of_the_user(self):
         with mock.patch.object(plugin_collector, "_run_command",
                                return_value=(0, json.dumps({"schema": 1, "values": {"package_w": 9.5}}).encode(), b"")):

@@ -21,7 +21,9 @@ STATE_FILE = os.path.join(PLUGINS_DIR, "state.json")
 
 MONITOR_API = 1
 PAGES = ("overview", "apps", "storage", "network", "hardware", "vms", "backup", "logs", "datastores")
-RUNTIMES = ("host", "lxc")
+# Where an app runs. Only `host` installs today; the others are accepted so
+# a plugin made for them reads "needs a newer Monitor" instead of invalid.
+RUNTIMES = ("host", "oci", "lxc", "vm")
 MODES = ("integrated", "standalone")
 RESERVED_PORTS = frozenset({8006, 8007, 8008})
 GATEWAY_FIRST_PORT = 8100
@@ -31,8 +33,11 @@ ICON_MAX_BYTES = 65536
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,47}$")
 # Folders of PLUGINS_DIR that are not plugins.
 _RESERVED_IDS = frozenset({"repositories", "official"})
-_PERMISSION_RE = re.compile(r"^(read:/\S{1,200}|monitor:read:[a-z0-9_-]{1,40}|monitor:api:read|exec:\S{1,200}"
-                            r"|network:\S{1,200}|lxc:app|host:service|root)$")
+# What a plugin may ask for, as the README describes it.
+PERMISSIONS = ("host:service", "root", "network:any", "monitor:api:read")
+# The areas a plugin can fall under: those of a page. The Catalog area
+# (menux) holds no page.
+PLUGIN_AREAS = tuple(area for area in permissions.AREAS if area != "menux")
 BUSY = ("installing", "updating", "uninstalling")
 _USB_ID_RE = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}$")
 _PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]{0,62}$")
@@ -180,12 +185,11 @@ def validate(manifest, folder):
     if manifest.get("description") is not None and not _text(manifest.get("description"), 300):
         problems.append("invalid description")
     permissions_list = manifest.get("permissions", [])
-    if not isinstance(permissions_list, list) or any(
-            not isinstance(p, str) or not _PERMISSION_RE.match(p) for p in permissions_list):
+    if not isinstance(permissions_list, list) or any(p not in PERMISSIONS for p in permissions_list):
         problems.append("invalid permissions")
     if manifest.get("page") not in PAGES:
         problems.append("unknown page")
-    if manifest.get("area") not in permissions.AREAS:
+    if manifest.get("area") not in PLUGIN_AREAS:
         problems.append("unknown area")
     for field, allowed in (("products", ("pve", "pbs")), ("architectures", ("amd64", "arm64"))):
         values = manifest.get(field)
@@ -376,15 +380,24 @@ def _read_tab_entries():
     return entries
 
 
+def _gateway_scheme():
+    import plugin_gateway
+    return plugin_gateway.scheme()
+
+
 def page_tabs(page, may_read_area):
     """The app tabs of a page that the caller may see."""
+    scheme = _gateway_scheme()
     return [{"id": e["id"], "name": e["name"], "version": e["version"],
-             "port": e["gateway_port"], "icon": icon(e["id"])}
+             "port": e["gateway_port"], "scheme": scheme, "icon": icon(e["id"])}
             for e in tab_entries() if e["page"] == page and may_read_area(e["area"])]
 
 
-def frame_sources(scheme, host):
-    """CSP frame-src sources for the gateways, on the host the browser used."""
+def frame_sources(host):
+    """CSP frame-src sources for the gateways, on the host the browser used
+    and with the scheme of the gateways, whatever a reverse proxy in front
+    of the Monitor uses."""
+    scheme = _gateway_scheme()
     if host.startswith("["):
         hostname = host[:host.index("]") + 1]
     else:
@@ -535,16 +548,20 @@ def _remove(plugin_id, state):
     _write_state(state)
 
 
-def uninstall(plugin_id):
+def uninstall(plugin_id, force=False):
     """Start uninstalling a plugin. Returns the app command the terminal has
-    to run next ("uninstall"), or None when the plugin is already gone."""
+    to run next ("uninstall"), or None when the plugin is already gone.
+    `force` removes a plugin whose uninstaller failed without running it
+    again: what its app installed stays on the server."""
     with _lock:
         plugin = _find(plugin_id)
         if status(plugin) in ("installing", "updating"):
             raise PluginError("the plugin is busy")
+        if force and status(plugin) != "uninstall_failed":
+            raise PluginError("only a plugin whose uninstaller failed can be removed without it")
         app = (plugin["manifest"] or {}).get("app") or {}
         state = _read_state()
-        if not app.get("uninstall"):
+        if force or not app.get("uninstall"):
             _remove(plugin_id, state)
             return None
         entry = dict(state.get(plugin_id) or {})
@@ -556,7 +573,7 @@ def uninstall(plugin_id):
 
 
 def summary(plugin):
-    """What Administration → Plugins shows of an installed plugin."""
+    """What the Monitor shows of an installed plugin."""
     manifest, state = plugin["manifest"] or {}, plugin["state"]
     app = manifest.get("app") or {}
     return {

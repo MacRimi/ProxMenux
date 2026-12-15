@@ -9409,6 +9409,7 @@
   },
   "plugins": {
     "back": "Back",
+    "openWindow": "Open in a new window",
     "status": {
       "installing": "Installing",
       "updating": "Updating",
@@ -9424,7 +9425,7 @@
       "uninstall_failedNote": "The uninstaller failed, so the uninstall is incomplete. Check its output and run it again."
     },
     "permissions": {
-      "root": "Runs as root, without isolation",
+      "root": "Runs its service or its collector as root (the collector still in a read-only system)",
       "hostService": "Installs a service on the host",
       "lxcApp": "Creates an LXC container for its app",
       "networkAny": "Connects to any network address",
@@ -9441,7 +9442,7 @@
       "updateAvailable": "Update available",
       "installed": "Installed",
       "loadFailed": "Could not load the plugins.",
-      "empty": "The added repositories have no valid plugins.",
+      "empty": "No plugins are available for this server.",
       "terminalInstall": "Install {name}",
       "terminalUpdate": "Update {name}",
       "terminalDescription": "The installer of the plugin, run from its folder.",
@@ -9465,7 +9466,7 @@
       "showTabHint": "On the {page} page of the Monitor, with its own sign-in.",
       "updateNote": "A new version of the plugin is available: {from} → {to}.",
       "confirmInstall": "This plugin asks for full access to the host. Type {id} to confirm.",
-      "confirmUpdate": "The new version asks for new permissions or a different port. Type {id} to confirm.",
+      "confirmUpdate": "The new version asks for new permissions or packages, or moves its app to another port. Type {id} to confirm.",
       "install": "Install",
       "update": "Update the plugin to {version}",
       "retry": "Run it again",
@@ -9486,7 +9487,12 @@
       "installsPackages": "Installs the packages",
       "hardware": "Hardware",
       "service": "Service",
-      "serviceHint": "It runs as a service on this server, without a web interface of its own."
+      "serviceHint": "It runs as a service on this server, without a web interface of its own.",
+      "program": "Program on this server",
+      "programHint": "Its installer adds to this server the program its blocks read their data from.",
+      "forceRemove": "Remove without the uninstaller",
+      "forceRemoveTitle": "Remove {name} without its uninstaller?",
+      "forceRemoveNote": "Removes the plugin, its tab and its gateway from the Monitor without running the uninstaller again. What its app installed on the server stays there."
     },
     "repositories": {
       "title": "Plugin repositories",

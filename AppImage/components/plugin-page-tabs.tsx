@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowLeft, Puzzle } from "lucide-react"
+import { ArrowLeft, ExternalLink, Puzzle } from "lucide-react"
 import { useTheme } from "next-themes"
 import { fetchApi } from "../lib/api-config"
 import { useI18n } from "../lib/i18n/provider"
@@ -12,13 +12,16 @@ interface PluginTab {
   name: string
   version: string
   port: number
+  // That of the gateway, which a reverse proxy in front of the Monitor may not share.
+  scheme?: string
   icon: string
 }
 
 const ICON_PREFIX = "data:image/svg+xml;base64,"
 
-function gatewayOrigin(port: number) {
-  return `${window.location.protocol}//${window.location.hostname}:${port}`
+function gatewayOrigin(tab: PluginTab) {
+  const scheme = tab.scheme === "http" || tab.scheme === "https" ? `${tab.scheme}:` : window.location.protocol
+  return `${scheme}//${window.location.hostname}:${tab.port}`
 }
 
 // The app tabs of a page: "Back" shows the ProxMenux page as it is, and each
@@ -43,7 +46,7 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
   useEffect(() => {
     for (const tab of tabs) {
       const frame = frames.current[tab.id]
-      frame?.contentWindow?.postMessage({ type: "proxmenux:context", theme, lang: language }, gatewayOrigin(tab.port))
+      frame?.contentWindow?.postMessage({ type: "proxmenux:context", theme, lang: language }, gatewayOrigin(tab))
     }
   }, [theme, language, tabs])
 
@@ -55,6 +58,7 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
     setActive(id)
     if (id && !opened.includes(id)) setOpened([...opened, id])
   }
+  const activeTab = tabs.find((tab) => tab.id === active)
   const tabClass = (on: boolean) =>
     `inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
       on ? "bg-blue-500 text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -62,7 +66,15 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-2">
+        {activeTab && (
+          // The app at its own address, for a browser that cannot show it here.
+          <a href={`${gatewayOrigin(activeTab)}/`} target="_blank" rel="noopener noreferrer"
+            title={t("plugins.openWindow")} aria-label={t("plugins.openWindow")}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        )}
         <div className="inline-flex items-center gap-1 rounded-lg bg-muted/60 p-1">
           <button type="button" className={tabClass(active === "")} onClick={() => open("")}>
             <ArrowLeft className="h-4 w-4" />
@@ -84,7 +96,7 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
           key={tab.id}
           ref={(element) => { frames.current[tab.id] = element }}
           title={tab.name}
-          src={`${gatewayOrigin(tab.port)}/?proxmenux_theme=${theme}&proxmenux_lang=${encodeURIComponent(language)}`}
+          src={`${gatewayOrigin(tab)}/?proxmenux_theme=${theme}&proxmenux_lang=${encodeURIComponent(language)}`}
           className={`w-full rounded-lg border border-border bg-background ${active === tab.id ? "" : "hidden"}`}
           style={{ height: "calc(100vh - 220px)", minHeight: 560 }}
         />

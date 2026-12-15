@@ -255,6 +255,7 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [confirmUninstall, setConfirmUninstall] = useState(false)
+  const [confirmForce, setConfirmForce] = useState(false)
   const installed = plugin.installed
   const status = installed?.status || ""
   const asksConfirmation = installed ? Boolean(plugin.update && plugin.update_confirmation) : plugin.confirmation
@@ -303,6 +304,10 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
   const update = () => post(`/api/plugins/${encodeURIComponent(plugin.id)}/update`, { confirmation })
   const retry = () => post(`/api/plugins/${encodeURIComponent(plugin.id)}/retry`, {})
   const uninstall = () => { setConfirmUninstall(false); return post(`/api/plugins/${encodeURIComponent(plugin.id)}/uninstall`, {}) }
+  // After a failed uninstaller: remove the plugin without running it again.
+  const forceRemove = () => { setConfirmForce(false); return post(`/api/plugins/${encodeURIComponent(plugin.id)}/uninstall`, { force: true }) }
+  // An app without a web interface is a service only when it installs one.
+  const service = plugin.permissions.includes("host:service")
 
   const facts: [string, ReactNode][] = []
   if (app && shownVersion(plugin)) facts.push([t("plugins.catalog.version"), <span className="font-mono">{shownVersion(plugin)}</span>])
@@ -476,6 +481,27 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
                   {t("plugins.catalog.uninstall")}
                 </button>
               ))}
+              {status === "uninstall_failed" && (confirmForce ? (
+                <div className="grid gap-3 rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm">
+                  <span className="font-medium">{t("plugins.catalog.forceRemoveTitle", { name: plugin.name })}</span>
+                  <span className="text-muted-foreground">{t("plugins.catalog.forceRemoveNote")}</span>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setConfirmForce(false)}
+                      className="rounded-md border border-border bg-background px-3 py-1.5 text-sm hover:bg-muted">
+                      {t("actions.cancel")}
+                    </button>
+                    <button type="button" disabled={busy} onClick={forceRemove}
+                      className="rounded-md bg-red-600 hover:bg-red-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+                      {t("plugins.catalog.forceRemove")}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" disabled={busy} onClick={() => setConfirmForce(true)}
+                  className="justify-self-start rounded-md border border-red-500/40 px-3 py-1.5 text-sm font-medium text-red-500 hover:bg-red-500/10 disabled:opacity-50">
+                  {t("plugins.catalog.forceRemove")}
+                </button>
+              ))}
               {error && <p className="m-0 text-sm text-red-500">{error}</p>}
             </section>
           ) : plugin.unsupported ? (
@@ -487,9 +513,12 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
               {app && (
                 <>
                   <div className="grid gap-0.5 text-sm">
-                    <span className="font-medium">{address ? t("plugins.catalog.standalone") : t("plugins.catalog.service")}</span>
+                    <span className="font-medium">
+                      {address ? t("plugins.catalog.standalone") : service ? t("plugins.catalog.service") : t("plugins.catalog.program")}
+                    </span>
                     <span className="text-muted-foreground">
-                      {address ? t("plugins.catalog.standaloneHint", { address }) : t("plugins.catalog.serviceHint")}
+                      {address ? t("plugins.catalog.standaloneHint", { address })
+                        : service ? t("plugins.catalog.serviceHint") : t("plugins.catalog.programHint")}
                     </span>
                   </div>
                   {web && (

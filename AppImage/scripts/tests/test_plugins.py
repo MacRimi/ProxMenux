@@ -121,9 +121,37 @@ class PluginTests(unittest.TestCase):
         self.install(manifest())
         plugins.set_tab("easyzfs", True)
         plugins.set_enabled("easyzfs", True)
-        self.assertEqual(plugins.frame_sources("https", "192.168.0.50:8008"), ["https://192.168.0.50:8100"])
-        self.assertEqual(plugins.frame_sources("http", "[fd00::5]:8008"), ["http://[fd00::5]:8100"])
-        self.assertEqual(plugins.frame_sources("http", "pve.lan"), ["http://pve.lan:8100"])
+        with mock.patch.object(plugins, "_gateway_scheme", lambda: "https"):
+            self.assertEqual(plugins.frame_sources("192.168.0.50:8008"), ["https://192.168.0.50:8100"])
+            # Behind a reverse proxy: the name the browser used, the scheme of the gateway.
+            self.assertEqual(plugins.frame_sources("pve.example.com"), ["https://pve.example.com:8100"])
+            self.assertEqual(plugins.page_tabs("storage", lambda area: True)[0]["scheme"], "https")
+        with mock.patch.object(plugins, "_gateway_scheme", lambda: "http"):
+            self.assertEqual(plugins.frame_sources("[fd00::5]:8008"), ["http://[fd00::5]:8100"])
+            self.assertEqual(plugins.frame_sources("pve.lan"), ["http://pve.lan:8100"])
+
+    def test_the_manifest_follows_the_readme(self):
+        self.assertIn("invalid permissions", plugins.validate(manifest(permissions=["exec:/bin/sh"]), "easyzfs"))
+        self.assertIn("invalid permissions", plugins.validate(manifest(permissions=["network:10.0.0.0/8"]), "easyzfs"))
+        self.assertEqual(plugins.validate(manifest(permissions=["host:service", "root", "network:any",
+                                                                "monitor:api:read"]), "easyzfs"), [])
+        self.assertIn("unknown area", plugins.validate(manifest(area="menux"), "easyzfs"))
+        for runtime in ("oci", "lxc", "vm"):
+            self.assertEqual(plugins.validate(manifest(app={"runtime": runtime, "modes": ["standalone"]}), "easyzfs"), [])
+
+    def test_a_failed_uninstall_can_be_removed_without_the_uninstaller(self):
+        data = manifest()
+        data["app"]["uninstall"] = ["app/install.sh", "--uninstall"]
+        self.install(data)
+        with self.assertRaises(plugins.PluginError):
+            plugins.uninstall("easyzfs", force=True)
+        self.assertEqual(plugins.uninstall("easyzfs"), "uninstall")
+        plugins.finish_run("easyzfs", "uninstall", 1)
+        self.assertEqual(plugins.status(plugins._find("easyzfs")), "uninstall_failed")
+        with mock.patch("plugin_collector.forget"):
+            self.assertIsNone(plugins.uninstall("easyzfs", force=True))
+        self.assertFalse((self.root / "easyzfs").exists())
+        self.assertNotIn("easyzfs", json.loads((self.root / "state.json").read_text()))
 
     def test_a_container_app_has_no_tab_yet(self):
         self.install(manifest(app={"runtime": "lxc", "port": 8880, "modes": ["standalone"]}))
@@ -155,6 +183,15 @@ class FirewallTests(unittest.TestCase):
         self.assertTrue(plugin_firewall.close_port(8100))
         self.assertNotIn(rule, self.host_fw.read_text())
         self.assertIn("-dport 8008", self.host_fw.read_text())
+
+    def test_a_monitor_rule_with_several_ports(self):
+        for ports in ("8006,8008", "8000:8010", "22,8006:8008"):
+            self.host_fw.write_text(f"[RULES]\nIN ACCEPT -source 10.0.0.0/8 -p tcp -dport {ports} -log nolog\n")
+            self.assertTrue(plugin_firewall.open_port(8100, "easyzfs"), ports)
+            self.assertIn("IN ACCEPT -source 10.0.0.0/8 -p tcp -dport 8100 -log nolog # ProxMenux plugin easyzfs",
+                          self.host_fw.read_text().splitlines())
+        self.host_fw.write_text("[RULES]\nIN ACCEPT -p tcp -dport 8006,18008 -log nolog\n")
+        self.assertFalse(plugin_firewall.open_port(8100, "easyzfs"))
 
     def test_without_a_monitor_rule_nothing_is_added(self):
         self.host_fw.write_text("[OPTIONS]\nenable: 1\n")

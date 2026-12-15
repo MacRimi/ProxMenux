@@ -117,20 +117,23 @@ def collect(plugin):
         if code != 0:
             tail = (err or b"").decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
             raise ValueError(f"the collector exited with code {code}" + (f": {tail[0][:200]}" if tail[0] else ""))
-        result = parse((out or b"").decode("utf-8", "replace"))
+        reading = parse((out or b"").decode("utf-8", "replace"))
     except subprocess.TimeoutExpired:
-        result = {"status": "error", "message": "the collector took too long", "values": {}, "rows": {}}
+        reading = {"status": "error", "message": "the collector took too long", "values": {}, "rows": {}}
     except (OSError, ValueError) as exc:
-        result = {"status": "error", "message": str(exc)[:300], "values": {}, "rows": {}}
-    result["at"] = int(started)
+        reading = {"status": "error", "message": str(exc)[:300], "values": {}, "rows": {}}
+    reading["at"] = int(started)
+    # The last result, read back from disk after a restart of the Monitor.
+    previous = result(plugin["id"])
     with _lock:
-        previous = _results.get(plugin["id"])
-        # A failure keeps the last good values on screen, with its reason.
-        if result["status"] == "error" and previous and previous.get("status") != "error":
-            result = dict(previous, status="error", message=result["message"], failed_at=result["at"])
-        _results[plugin["id"]] = result
-    _save(plugin["id"], result)
-    return result
+        # A failure keeps the last good values on screen, with its reason,
+        # however many failures follow it. `at` stays that of the reading.
+        good = previous and (previous.get("status") != "error" or previous.get("failed_at"))
+        if reading["status"] == "error" and good:
+            reading = dict(previous, status="error", message=reading["message"], failed_at=reading["at"])
+        _results[plugin["id"]] = reading
+    _save(plugin["id"], reading)
+    return reading
 
 
 def _save(plugin_id, result):

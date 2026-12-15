@@ -304,10 +304,20 @@ class RepositoryTests(unittest.TestCase):
             plugins.finish_run("aoostar-lcd", "install", 0)
             with self.assertRaisesRegex(plugins.PluginError, "no web interface"):
                 plugins.set_tab("aoostar-lcd", True)
-        # Installed, it stays in the Catalog to be managed even if the panel is unplugged.
+        # Installed, it stays in the Catalog to be managed even if the panel is
+        # unplugged, without offering a version it could not install.
+        lcd["version"] = "2.9.32"
+        self.publish(lcd)
+        plugin_repos.refresh()
         with mock.patch.object(plugin_repos, "_dmi", lambda: aoostar), \
              mock.patch.object(plugin_repos, "_usb_ids", lambda: set()):
-            self.assertIn("aoostar-lcd", [i["id"] for i in plugin_repos.catalog()])
+            items = {i["id"]: i for i in plugin_repos.catalog()}
+            self.assertIn("aoostar-lcd", items)
+            self.assertFalse(items["aoostar-lcd"]["update"])
+            self.assertEqual(plugin_repos.available_updates(), {})
+        with mock.patch.object(plugin_repos, "_dmi", lambda: aoostar), \
+             mock.patch.object(plugin_repos, "_usb_ids", lambda: {"0416:90a1"}):
+            self.assertEqual(plugin_repos.available_updates(), {"aoostar-lcd": "2.9.32"})
 
     def test_hardware_is_read_from_the_firmware_and_the_usb_bus(self):
         root = self.root.parent
@@ -330,8 +340,8 @@ class RepositoryTests(unittest.TestCase):
             load_auth_config=lambda: {}, access_mode=lambda config: mode,
             find_user=lambda name, config=None: {"uid": "u1", "username": name} if name == "Pedro" else None,
             _get_jwt_secret=lambda: "secret")
-        auth.store_api_token_metadata = lambda token, name, scope, owner: (
-            auth.stored.append((name, scope, owner)) or {"id": "tok1"})
+        auth.store_api_token_metadata = lambda token, name, scope, plugin: (
+            auth.stored.append((name, scope, plugin)) or {"id": "tok1"})
         auth.revoke_api_token = lambda token_id: auth.revoked.append(token_id)
         return auth
 
@@ -349,7 +359,8 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(state["proxdnx"]["monitor_url"], "http://127.0.0.1:8008")
             self.assertEqual(state["proxdnx"]["monitor_token_id"], "tok1")
             self.assertTrue(state["proxdnx"]["monitor_token"].startswith("ey"))
-            self.assertEqual(auth.stored, [("Plugin proxdnx", "read_only", "Pedro")])
+            # The token belongs to the plugin, not to the account that installed it.
+            self.assertEqual(auth.stored, [("Plugin proxdnx", "read_only", "proxdnx")])
             self.assertNotIn("monitor_token", state["easyzfs"])
             # The token never reaches the browser.
             self.assertNotIn("monitor_token", json.dumps(plugin_repos.catalog()))
