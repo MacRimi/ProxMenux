@@ -225,7 +225,7 @@ class TransactionAsksBeforeStopping(unittest.TestCase):
     def test_a_stack_asks_for_every_member_before_it_is_stopped(self):
         source = (ROOT / "remote/oci_stack_native.py").read_text()
         preflight = source.split("    def preflight(self):", 1)[1].split("\n    def ", 1)[0]
-        self.assertLess(preflight.index("member_tx.preflight(record, record, config, coordinated=True)"),
+        self.assertLess(preflight.index("member_tx.preflight(record, record, config, coordinated=True, snapshots=None)"),
                         preflight.index("member_tx.check_host_network(record['template'], record['deployment'])"))
         execute = source.index("adapter.preflight()")
         self.assertLess(execute, source.index("stack_tx.execute(journal, adapter, plan)"))

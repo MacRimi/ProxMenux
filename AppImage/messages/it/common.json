@@ -1760,7 +1760,13 @@
       "noKeepBackup": "Il backup eseguito prima dell'aggiornamento non viene conservato",
       "keepBackupHelp": "Prima di sostituire l’immagine, l’aggiornamento crea un backup del container da usare per tentare il ripristino in caso di errore. Con questa opzione, il backup viene conservato nello storage scelto dopo un aggiornamento riuscito; su Proxmox Backup Server viene scritto un backup prima dell’aggiornamento.",
       "scheduleHelp": "Viene aggiornata solo l'immagine, e solo quando il suo registro ne pubblica una nuova.",
-      "releaseDelayHelp": "Una nuova immagine viene installata solo quando è trascorso almeno questo tempo da quando ProxMenux l'ha rilevata per la prima volta."
+      "releaseDelayHelp": "Una nuova immagine viene installata solo quando è trascorso almeno questo tempo da quando ProxMenux l'ha rilevata per la prima volta.",
+      "snapshotsNote": "Snapshot di questo container in Proxmox: {names}. Aggiorna e Modifica sostituiscono il container: elencano questi snapshot e li rimuovono solo con il tuo consenso, dopo il backup dell'operazione. Gli aggiornamenti pianificati saltano questa applicazione.",
+      "incompleteNote": "L'installazione di questa applicazione non è stata completata; il suo container è stato conservato. Può essere rimosso.",
+      "incompleteCheckNote": "L'installazione si è fermata perché l'applicazione non ha risposto in tempo; il suo container è stato conservato. Verifica di nuovo completa l'installazione appena l'applicazione risponde.",
+      "checkAgain": "Verifica di nuovo",
+      "remove": "Rimuovi",
+      "terminalTitleCheck": "Verifica di nuovo l'installazione OCI"
     },
     "options": {
       "title": "Opzioni",
@@ -1842,7 +1848,8 @@
       ],
       "runSkippedStatus": "esecuzione saltata",
       "reasonStoppedContainer": "Il container è arrestato; l'aggiornamento pianificato è stato saltato.",
-      "reasonStoppedContainerHistorical": "Il container era arrestato all'ora dell'aggiornamento pianificato."
+      "reasonStoppedContainerHistorical": "Il container era arrestato all'ora dell'aggiornamento pianificato.",
+      "reasonOciSnapshots": "Saltato: il container ha snapshot in Proxmox. Aggiornalo dal menu o dal Monitor, che chiedono prima di rimuoverli."
     },
     "cronChip": {
       "detected": "cron host rilevato",

@@ -161,6 +161,8 @@ _OCI_ACTION_NEEDS = {
     'recreate': 'update',
     'recover': 'update',
     'modify': 'guests',
+    # Finishing an installation kept when its start check ran out of time.
+    'check': 'execute',
 }
 _UNSAFE_ENV_NAMES = frozenset({'BASH_ENV', 'ENV', 'SHELLOPTS', 'BASHOPTS', 'PS4'})
 

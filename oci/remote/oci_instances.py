@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -43,6 +44,9 @@ _registry_lock = ContextVar('oci_registry_lock', default=None)
 # The user the installer last gave the application, kept when a change made
 # in Proxmox that gives it another one is saved before the next operation.
 ADOPTED_FROM_IDS = 'application_ids_before_adoption'
+# What an installation kept when its start check ran out of time saves to
+# be checked again: its inputs and what its start learned.
+RESUME = 'install-resume'
 
 
 def now():
@@ -250,6 +254,143 @@ def retire(root, vmid, record):
     """Keep the record in the same directory as history; it no longer owns the VMID."""
     path = location(root, vmid)
     path.replace(path.with_name(f"retired-{record['installation_id']}.json"))
+    discard_resume(root, vmid)
+
+
+def resume_directory(root, vmid):
+    return location(root, vmid).parent / RESUME
+
+
+def discard_resume(root, vmid):
+    directory = resume_directory(root, vmid)
+    if directory.is_symlink():
+        directory.unlink()
+    else:
+        shutil.rmtree(directory, ignore_errors=True)
+
+
+# Lines of a configuration that are no setting the installation created.
+NOT_CREATED_SETTINGS = ('description', 'digest', 'lock', 'meta', 'parent')
+
+
+def _created_settings(config):
+    """The lines of each setting of the current configuration, by name."""
+    text = config.decode(errors='replace') if isinstance(config, bytes) else config
+    result = {}
+    for line in text.split('\n[', 1)[0].splitlines():
+        key, separator, _ = line.partition(':')
+        if separator and not key.startswith('#') and key not in NOT_CREATED_SETTINGS:
+            result.setdefault(key, []).append(line)
+    return result
+
+
+def settings_changed(before, after):
+    """The names of the settings that differ between two configurations."""
+    first, second = _created_settings(before), _created_settings(after)
+    return sorted(key for key in first.keys() | second.keys() if first.get(key) != second.get(key))
+
+
+def with_settings_of(config, source, keys):
+    """The configuration with these settings as `source` has them."""
+    keys = set(keys or ())
+    if not keys:
+        return config
+    wanted = _created_settings(source)
+    main, separator, rest = config.partition('\n[')
+    lines, placed = [], set()
+    for line in main.splitlines():
+        key = line.partition(':')[0]
+        if key in keys:
+            if key not in placed:
+                lines.extend(wanted.get(key, []))
+                placed.add(key)
+            continue
+        lines.append(line)
+    for key in sorted(keys - placed):
+        lines.extend(wanted.get(key, []))
+    return '\n'.join(lines) + '\n' + (f'[{rest}' if separator else '')
+
+
+def _saved_resume(directory, installation_id):
+    try:
+        saved = json.loads((directory / 'state.json').read_text())
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) and saved.get('installation_id') == installation_id else {}
+
+
+def keep_resume(root, vmid, installation_id, state, template, deployment):
+    """Save what a check of a kept installation needs to finish it as its
+    installation would have: the image, read while its archive is still in
+    the cache, and the configuration the installation created. A check that
+    fails again keeps both as they were first saved."""
+    value = read(root, vmid)
+    if value.get('installation_id') != installation_id or value.get('status') != 'failed':
+        raise ValueError(translate('The record does not belong to this installation'))
+    if not isinstance(state, dict) or state.get('installation_id') != installation_id:
+        raise ValueError(translate('The saved state of this installation cannot be read'))
+    directory = resume_directory(root, vmid)
+    if directory.is_symlink():
+        raise ValueError(translate('Unsafe instance record'))
+    previous = _saved_resume(directory, installation_id)
+    state = dict(state)
+    state['image'] = previous.get('image')
+    if not state['image']:
+        try:
+            state['image'] = image_from_archive(state['archive']) if state.get('archive') else None
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
+            state['image'] = None
+    try:
+        live = command('pct', 'config', str(vmid)).decode(errors='replace')
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        live = None
+    if previous.get('config') and live is not None:
+        # What the check found changed in Proxmox is still no setting the
+        # installation created; what the check itself changed is.
+        state['config'] = with_settings_of(live, previous['config'], previous.get('changed_in_proxmox'))
+    else:
+        state['config'] = previous.get('config') or live
+    write(directory / 'template.json', json.loads(Path(template).read_text()))
+    write(directory / 'deployment.json', json.loads(Path(deployment).read_text()))
+    write(directory / 'state.json', state)
+
+
+def resume_state(root, vmid, installation_id=None):
+    """The directory of the saved state of a kept installation that can be
+    checked again, or None: its record still says it did not complete and
+    the state is the one of its installation."""
+    try:
+        value = read(root, vmid)
+        directory = resume_directory(root, vmid)
+        if value.get('status') != 'failed' or directory.is_symlink() or not directory.is_dir():
+            return None
+        state = json.loads((directory / 'state.json').read_text())
+        if not all((directory / name).is_file() and not (directory / name).is_symlink()
+                   for name in ('template.json', 'deployment.json', 'state.json')):
+            return None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if (not isinstance(state, dict) or state.get('installation_id') != value.get('installation_id')
+            or (installation_id and installation_id != value.get('installation_id'))):
+        return None
+    return directory
+
+
+def resume_changes(root, vmid, installation_id):
+    """The settings changed in Proxmox since the installation was kept, saved
+    for its completion: the record keeps the configuration the installation
+    created, and the next update or Modify takes them as any change made in
+    Proxmox."""
+    directory = resume_state(root, vmid, installation_id)
+    if directory is None:
+        raise ValueError(translate('This installation can no longer be checked again; its container was not modified.'))
+    saved = _saved_resume(directory, installation_id)
+    changed = []
+    if saved.get('config'):
+        changed = settings_changed(saved['config'], command('pct', 'config', str(vmid)))
+    saved['changed_in_proxmox'] = changed
+    write(directory / 'state.json', saved)
+    return changed
 
 
 def release_orphan(root, vmid, replaced=False):
@@ -506,6 +647,12 @@ def observe(vmid, installation_id, archive, digest, image=None):
 
 def finish(root, vmid, archive, digest, address=None):
     value = read(root, vmid)
+    # A kept installation checked again: the image it read when it was kept.
+    resumed = resume_state(root, vmid, value['installation_id'])
+    saved = _saved_resume(resumed, value['installation_id']) if resumed is not None else {}
+    image = None
+    if resumed is not None and not Path(archive).is_file():
+        image = saved.get('image') or None
     if address:
         # The address the installation gave the application is recorded as the
         # value it is, the way one typed by the user would be, with what it
@@ -515,12 +662,21 @@ def finish(root, vmid, archive, digest, address=None):
                 item.setdefault('address_template', item['value'])
                 item['address'] = address
                 item['value'] = item['value'].replace(ADDRESS_MARK, address)
-    observed = observe(vmid, value['installation_id'], archive, digest)
+    observed = observe(vmid, value['installation_id'], archive, digest, image)
+    if saved.get('changed_in_proxmox') and saved.get('config'):
+        # Settings changed in Proxmox while the installation was kept: the
+        # record says what the installation created, so the next operation
+        # sees them as changes made in Proxmox and keeps them.
+        created = with_settings_of(observed['config'], saved['config'], saved['changed_in_proxmox']).encode()
+        observed.update(config=created.decode(), config_sha256=sha(created))
+        observed.pop('api_config_sha256', None)
     value.update(status='assembling' if value['deployment'].get('stack_managed') else 'installed',
                  completed_at=now(), observed=observed)
     value.pop(ADOPTED_FROM_IDS, None)
     value.pop('installer', None)
+    value.pop('failed_at', None)
     write(location(root, vmid), value)
+    discard_resume(root, vmid)
 
 
 def publish_stack(root, primary_id, template, deployment, members):
@@ -687,7 +843,8 @@ def restore_mark(vmid, installation_id, config):
 
 def same_config_except_notes(record, config, ignore_tags=False):
     """Accept a presentation-only note edit, never a changed OCI identity or LXC setting.
-    With `ignore_tags`, Proxmox tags may differ too: the operation keeps them as they are."""
+    With `ignore_tags`, Proxmox tags may differ too: the operation keeps them as they are.
+    The name of the latest snapshot is no setting: taking one changes nothing."""
     previous = record['observed']['config'].encode()
     expected = record['installation_id']
     if identity(previous) != expected or identity(config) != expected:
@@ -698,7 +855,7 @@ def same_config_except_notes(record, config, ignore_tags=False):
         notes = [line for line in lines if line.startswith(b'description: ')]
         if len(notes) != 1:
             return None
-        dropped = (b'description: ', b'tags: ') if ignore_tags else (b'description: ',)
+        dropped = ((b'description: ', b'tags: ') if ignore_tags else (b'description: ',)) + (b'parent: ',)
         # A lock is never part of the configuration: one recorded while the
         # container was locked for a moment (`pct mount`) is not compared. A
         # lock on the live container still is: something is under way.
@@ -723,7 +880,7 @@ def changed_settings(record, config, ignore_tags=False):
             key, separator, rest = line.partition(':')
             if not separator or key.startswith('#'):
                 continue
-            if key in ('description', 'digest', 'meta') or (ignore_tags and key == 'tags'):
+            if key in ('description', 'digest', 'meta', 'parent') or (ignore_tags and key == 'tags'):
                 continue
             name = f'{section} {key}' if section else key
             result.setdefault(name, []).append(rest.strip())
@@ -826,6 +983,9 @@ def reconcile(root, resources, configs):
     for row in decisions:
         if row['action'] == 'delete':
             path = location(root, row['vmid'])
+            # What a kept installation saved to be checked again holds its
+            # credentials and environment values.
+            discard_resume(root, row['vmid'])
             path.unlink()
             # Never recursively delete history, backups, or unexpected files.
             try:
@@ -852,6 +1012,14 @@ def main():
         if action == 'failed':
             p.add_argument('--instance')
             p.add_argument('--not-created', action='store_true')
+    keep = sub.add_parser('keep-resume')
+    keep.add_argument('vmid', type=int)
+    keep.add_argument('--instance', required=True)
+    keep.add_argument('--template', required=True)
+    keep.add_argument('--deployment', required=True)
+    resumable = sub.add_parser('resumable')
+    resumable.add_argument('vmid', type=int)
+    resumable.add_argument('--instance', required=True)
     sub.add_parser('reconcile')
     sub.add_parser('next-free')
     sub.add_parser('in-use').add_argument('vmid', type=int)
@@ -884,6 +1052,13 @@ def main():
                 finish(args.root, args.vmid, args.archive, args.digest, args.address)
             elif args.action == 'failed':
                 abandon(args.root, args.vmid, args.instance, not args.not_created)
+            elif args.action == 'keep-resume':
+                keep_resume(args.root, args.vmid, args.instance, json.loads(sys.stdin.read()),
+                            args.template, args.deployment)
+            elif args.action == 'resumable':
+                changed = resume_changes(args.root, args.vmid, args.instance)
+                if changed:
+                    print(', '.join(changed))
             else:
                 resources = json.loads(command('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
                 configs = {}

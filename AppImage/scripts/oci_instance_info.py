@@ -5,8 +5,9 @@ container it created: whether the container is one, whether it belongs to a
 multi-container application, whether it uses host directories (which its
 backup does not revert), whether an operation is pending, whether it is
 restarted when it stops on its own, whether it was restored from a backup
-and is not registered on this host yet, and whether its second network device
-lacks the host-managed setting it needs. Nothing here
+and is not registered on this host yet, whether its second network device
+lacks the host-managed setting it needs, whether its installation did not
+complete and the snapshots replacing it would delete. Nothing here
 changes the record or runs inside the container; restore_mark only puts the
 ProxMenux mark back in the Notes of a container confirmed as the application.
 """
@@ -268,6 +269,30 @@ def _unrecoverable(vmid: int, installation: str) -> bool:
     return isinstance(value, dict) and value.get(str(int(vmid))) == installation
 
 
+def _snapshots(vmid: int) -> list:
+    """The snapshots of the user the container has in Proxmox, newest first,
+    as the engine reads them before an update replaces the container."""
+    text = _config(vmid)
+    if text is None:
+        return []
+    try:
+        _engine()
+        import oci_installation_state
+        return oci_installation_state.listed_snapshots(text)
+    except Exception:
+        return []
+
+
+def _check_again(vmid: int) -> bool:
+    """Whether the installation was kept when its start check ran out of
+    time, and can be checked again."""
+    try:
+        engine = _engine()
+        return engine.resume_state(Path(ROOT), int(vmid)) is not None
+    except Exception:
+        return False
+
+
 def _host_dirs(record: dict) -> bool:
     mounts = (record.get("deployment") or {}).get("mounts") or []
     return any(isinstance(m, dict) and m.get("type") == "host-bind" for m in mounts)
@@ -346,6 +371,10 @@ def info(vmid: int) -> dict:
         pending=bool(record.get("pending_transaction") or primary.get("pending_stack_transaction")),
         watchdog=len(records) == (len(members) or 1)
         and all((r.get("deployment") or {}).get("watchdog") is True for r in records),
+        # An installation that did not complete keeps its container.
+        incomplete=record.get("status") == "failed",
+        check_again=record.get("status") == "failed" and _check_again(vmid),
+        snapshots=_snapshots(vmid),
     )
     if not result["stack"] and unmanaged_network(record, _config(vmid)):
         result["unmanaged_network"] = True

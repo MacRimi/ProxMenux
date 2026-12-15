@@ -2047,7 +2047,13 @@
       "noKeepBackup": "Záloha vytvorená pred aktualizáciou sa neponecháva",
       "keepBackupHelp": "Každá aktualizácia zálohuje kontajner pred nahradením jeho obrazu, aby ho bolo možné obnoviť, ak aktualizácia zlyhá. S touto možnosťou sa táto záloha ponechá vo zvolenom úložisku; na Proxmox Backup Server sa pred aktualizáciou zapíše záloha.",
       "scheduleHelp": "Aktualizuje sa iba obraz, a to len keď jeho register zverejní nový.",
-      "releaseDelayHelp": "Nový obraz sa nainštaluje až vtedy, keď od jeho prvého zistenia v ProxMenux uplynie aspoň tento čas."
+      "releaseDelayHelp": "Nový obraz sa nainštaluje až vtedy, keď od jeho prvého zistenia v ProxMenux uplynie aspoň tento čas.",
+      "snapshotsNote": "Snapshoty tohto kontajnera v Proxmoxe: {names}. Aktualizácia a úprava nahrádzajú kontajner: zobrazia tieto snapshoty a odstránia ich len s vaším súhlasom, po zálohe operácie. Plánované aktualizácie túto aplikáciu preskočia.",
+      "incompleteNote": "Inštalácia tejto aplikácie sa nedokončila; jej kontajner sa zachoval. Môže sa odstrániť.",
+      "incompleteCheckNote": "Inštalácia sa zastavila, pretože aplikácia neodpovedala včas; jej kontajner sa zachoval. Skontrolovať znova dokončí inštaláciu, keď aplikácia odpovie.",
+      "checkAgain": "Skontrolovať znova",
+      "remove": "Odstrániť",
+      "terminalTitleCheck": "Znova skontrolovať inštaláciu OCI"
     },
     "options": {
       "title": "Možnosti",
@@ -2129,7 +2135,8 @@
         "štvrtok",
         "piatok",
         "sobota"
-      ]
+      ],
+      "reasonOciSnapshots": "Preskočené: kontajner má snapshoty v Proxmoxe. Aktualizujte ho z menu alebo z Monitora, ktoré sa pred ich odstránením opýtajú."
     },
     "cronChip": {
       "detected": "zistený cron na serveri",

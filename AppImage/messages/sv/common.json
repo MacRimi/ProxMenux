@@ -1760,7 +1760,13 @@
       "noKeepBackup": "Säkerhetskopian som tas före uppdateringen behålls inte",
       "keepBackupHelp": "Varje uppdatering säkerhetskopierar containern innan dess avbild ersätts, för att återställa den om uppdateringen misslyckas. Med det här alternativet behålls säkerhetskopian i den valda lagringen; på Proxmox Backup Server skrivs en säkerhetskopia före uppdateringen.",
       "scheduleHelp": "Endast avbilden uppdateras, och bara när dess register publicerar en ny.",
-      "releaseDelayHelp": "En ny avbild installeras först när minst så här lång tid har gått sedan ProxMenux först upptäckte den."
+      "releaseDelayHelp": "En ny avbild installeras först när minst så här lång tid har gått sedan ProxMenux först upptäckte den.",
+      "snapshotsNote": "Ögonblicksbilder av denna container i Proxmox: {names}. Uppdatera och Ändra ersätter containern: de visar dessa ögonblicksbilder och tar bort dem först när du godkänner det, efter operationens säkerhetskopia. Schemalagda uppdateringar hoppar över denna applikation.",
+      "incompleteNote": "Installationen av denna applikation slutfördes inte; dess container behölls. Den kan tas bort.",
+      "incompleteCheckNote": "Installationen stoppades eftersom applikationen inte svarade i tid; dess container behölls. Kontrollera igen slutför installationen så snart applikationen svarar.",
+      "checkAgain": "Kontrollera igen",
+      "remove": "Ta bort",
+      "terminalTitleCheck": "Kontrollera OCI-installationen igen"
     },
     "options": {
       "title": "Alternativ",
@@ -1842,7 +1848,8 @@
       ],
       "runSkippedStatus": "körningen hoppades över",
       "reasonStoppedContainer": "Containern är stoppad; den schemalagda uppdateringen hoppades över.",
-      "reasonStoppedContainerHistorical": "Containern var stoppad vid tiden för den schemalagda uppdateringen."
+      "reasonStoppedContainerHistorical": "Containern var stoppad vid tiden för den schemalagda uppdateringen.",
+      "reasonOciSnapshots": "Överhoppad: containern har ögonblicksbilder i Proxmox. Uppdatera den från menyn eller Monitor, som frågar innan de tas bort."
     },
     "cronChip": {
       "detected": "host cron upptäckt",

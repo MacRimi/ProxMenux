@@ -35,7 +35,7 @@ from oci_installation_state import (container_curl, disk_size_gb, existing_disk_
                                     image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
                                     stated_image_volumes, transient_image_volumes, unmounted_image_volumes,
                                     guest_identity_override, without_guest_identity, is_port_variable, told_port,
-                                    with_image_reference)
+                                    with_image_reference, listed_snapshots)
 from verify_oci_archive import verify_archive
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
@@ -76,6 +76,8 @@ DATA_COMMANDS = {('pct', 'config'), ('pvesh', 'get'), ('pct', 'df')}
 # Kept across a modification: the watchdog and where the backups are made.
 HOST_PREFERENCES = ('watchdog', 'work_storage', 'stack_public_routes')
 LOG_DIR = Path(os.environ.get('OCI_LOG_DIR', '/var/log/proxmenux/oci'))
+# The configuration files of the containers of this node, snapshots included.
+CONFIG_DIR = Path('/etc/pve/lxc')
 ANSI = re.compile(r'\x1b\[[0-9;?]*[A-Za-z]')
 SPINNER_FRAME = re.compile('^ ?[' + ''.join(oci_ui.FRAMES) + ']')
 # The private log of this run, the journal that a failure leaves pending and,
@@ -262,12 +264,13 @@ def report_result(outcome):
 
 
 def failure_result():
-    """The outcome of a failed update or Modify, once its recovery ran."""
+    """The outcome of a failed update or Modify, once its recovery ran; also
+    returned."""
     phase = journal_phase()
-    if phase is None:
-        report_result('not-modified')
-    elif phase == 'rolled-back':
-        report_result('restored')
+    outcome = 'not-modified' if phase is None else 'restored' if phase == 'rolled-back' else None
+    if outcome:
+        report_result(outcome)
+    return outcome
 
 
 def recovery_hint(after_recovery=False):
@@ -937,13 +940,134 @@ def without_snapshot_mark(config):
     return b''.join(line for line in current.splitlines(keepends=True) if not line.startswith(b'parent: '))
 
 
-def refuse_snapshots(config):
-    """A container is replaced with its disks, and Proxmox deletes its
-    snapshots with it. One with snapshots of the user is not replaced: they
-    are removed in Proxmox first, by the user."""
-    snapshot = parse_config(without_backup_snapshot(config).split(b'\n[', 1)[0]).get('parent')
-    if snapshot:
-        raise ValueError(f"{translate('The container has snapshots in Proxmox, which replacing it would delete. Remove them in Proxmox and try again. Latest snapshot:')} {snapshot}")
+def without_latest_snapshot(config):
+    """The configuration without the line that names its latest snapshot:
+    taking or removing a snapshot is no change of the container."""
+    return b''.join(line for line in config.splitlines(keepends=True) if not line.startswith(b'parent: '))
+
+
+class SnapshotsPresent(ValueError):
+    """Snapshots of the user that replacing the container deletes, and that
+    the user has not agreed to delete."""
+
+    def __init__(self, vmid, snapshots):
+        self.vmid, self.snapshots = vmid, snapshots
+        names = ', '.join(snapshot['name'] for snapshot in snapshots)
+        super().__init__(f"{translate('The container has snapshots in Proxmox, which replacing it deletes. Run the operation from the OCI menu or ProxMenux Monitor, which asks before removing them; nothing was changed. Snapshots:')} "
+                         f"{names}" + (f' (CT {vmid})' if vmid is not None else ''))
+
+
+def user_snapshots(vmid=None, config=b''):
+    """The snapshots of the user a container has in Proxmox, newest first.
+    They are read from its configuration file, which lists them all; where
+    it cannot be read, the configuration Proxmox shows names the latest."""
+    config = config.encode() if isinstance(config, str) else config or b''
+    if vmid is not None:
+        try:
+            return listed_snapshots((CONFIG_DIR / f'{int(vmid)}.conf').read_bytes())
+        except OSError:
+            pass
+    latest = parse_config(without_backup_snapshot(config).split(b'\n[', 1)[0]).get('parent')
+    return [{'name': latest, 'time': None}] if latest else []
+
+
+def acknowledged_snapshots(values):
+    """The snapshots the user agreed to lose, by container, from the values
+    of --acknowledge-snapshots: VMID:NAME, separated by commas."""
+    result = {}
+    for value in values or ():
+        for item in str(value).split(','):
+            if not item:
+                continue
+            match = re.fullmatch(r'([0-9]{1,9}):([A-Za-z][A-Za-z0-9_-]*)', item)
+            if not match:
+                raise ValueError(f"{translate('Invalid snapshot name:')} {item}")
+            result.setdefault(int(match.group(1)), set()).add(match.group(2))
+    return result
+
+
+def refuse_snapshots(config, acknowledged=(), vmid=None):
+    """A container is replaced with its disks, and Proxmox neither moves a
+    disk a snapshot uses to another container nor keeps the snapshots of the
+    root disk it deletes. A container with snapshots of the user is replaced
+    only when the user agreed to lose every one of them. Returns them."""
+    found = user_snapshots(vmid, config)
+    allowed = set(acknowledged or ())
+    if any(snapshot['name'] not in allowed for snapshot in found):
+        raise SnapshotsPresent(vmid, found)
+    return found
+
+
+def detach_replication(vmid, state, show=True):
+    """Remove the storage replication of the container until the new one is
+    ready, once: the operation creates it again at its end, and so does its
+    recovery."""
+    if not state.get('replication_jobs') or state.get('replication_removed'):
+        return
+    if show:
+        msg_info(translate('Removing the storage replication until the new container is ready...'))
+    remove_replication(vmid, state['replication_jobs'])
+    state['replication_removed'] = True
+    if show:
+        msg_ok(translate('Storage replication removed until the new container is ready'))
+
+
+def remove_snapshots(vmid, identity, journal, state, show=True):
+    """Remove the snapshots the user agreed to lose, once the backup of the
+    operation keeps the state before it, newest first. One taken since the
+    user agreed stops the operation before anything else changes. Proxmox
+    keeps a snapshot its storage replication has not sent yet: the
+    replication, removed before the container is replaced anyway, goes
+    first."""
+    found = refuse_snapshots(owned(vmid, identity), state.get('snapshots_acknowledged') or (), vmid)
+    if not found:
+        return []
+    # Each one is recorded once it is gone.
+    state['snapshots_removed'] = []
+    checkpoint(journal, state, 'removing-snapshots')
+    detach_replication(vmid, state, show)
+    instances.write(journal, state)
+    if show:
+        msg_info(translate('Removing the snapshots of the container in Proxmox...'))
+    try:
+        for snapshot in found:
+            owned(vmid, identity)
+            run('pct', 'delsnapshot', str(vmid), snapshot['name'])
+            state['snapshots_removed'].append(snapshot['name'])
+            instances.write(journal, state)
+            log(f"snapshot removed: CT {vmid} {snapshot['name']}")
+    except BaseException:
+        if state['snapshots_removed']:
+            msg_warn(f"{translate('Snapshots removed:')} {', '.join(state['snapshots_removed'])} (CT {vmid})")
+        raise
+    if show:
+        msg_ok(f"{translate('Snapshots removed:')} {', '.join(state['snapshots_removed'])}")
+    return state['snapshots_removed']
+
+
+def refuse_concurrent_change(vmid, current, expected):
+    """The old container is removed only as the operation left it: its data
+    volumes moved aside and every other setting as it found them. The
+    snapshots the user agreed to lose are gone by then: one listed now was
+    taken since, and removing the container would delete it."""
+    taken = user_snapshots(vmid, current)
+    if taken:
+        raise ValueError(f"{translate('A snapshot was taken during the operation; the container is not removed. Snapshots:')} "
+                         f"{', '.join(snapshot['name'] for snapshot in taken)}")
+    if (mounts(current) or unused_volumes(current)
+            or as_written(without_backup_snapshot(current)) != as_written(without_latest_snapshot(expected))):
+        raise ValueError(translate('A concurrent change was detected; the container is not removed'))
+
+
+def refuse_restore_over_snapshots(vmid, config, state):
+    """Restoring the backup over the container deletes its snapshots. One
+    taken during the operation, which nobody agreed to lose, is not deleted:
+    the person removes it, or keeps it and recovers later."""
+    agreed = set(state.get('snapshots_acknowledged') or ())
+    taken = [snapshot['name'] for snapshot in user_snapshots(vmid, config) if snapshot['name'] not in agreed]
+    if taken:
+        raise ValueError(f"{translate('A snapshot was taken during the operation, and restoring the previous installation over the container would delete it. Remove it in Proxmox when it is not needed and recover again. Snapshots:')} "
+                         f"{', '.join(taken)} (CT {vmid})")
 
 
 def without_start_at_boot(config):
@@ -976,8 +1100,9 @@ def with_recorded_start_at_boot(config, record):
 def as_found(state, config):
     """Whether the container is as the operation found it, but for the start
     at boot the operation turns off while the data of the container is moved
-    aside."""
-    before = state['before_config'].encode()
+    aside. Snapshots taken or removed meanwhile change no setting."""
+    before = without_latest_snapshot(state['before_config'].encode())
+    config = without_latest_snapshot(config)
     if config == before:
         return True
     return bool(state.get('start_at_boot_held')
@@ -1450,9 +1575,11 @@ def required_paths_kept(record, candidate):
         raise ValueError(f"{translate('Required persistent paths cannot be removed')}: {', '.join(missing)}")
 
 
-def preflight(record, candidate, config, coordinated=None, in_place=False, baseline=True, adopting=False):
+def preflight(record, candidate, config, coordinated=None, in_place=False, baseline=True, adopting=False,
+              snapshots=()):
     # `adopting`: the record takes the settings of the container, which is
-    # not replaced now.
+    # not replaced now. `snapshots`: those the user agreed to lose, or None
+    # when they are checked later, once the operation knows it replaces it.
     check_runtime(candidate.get('template'))
     deployment = record['deployment']
     desired = candidate['deployment']
@@ -1466,8 +1593,8 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('Stack members are updated together with their stack'))
     if instances.identity(config) != record['installation_id']:
         raise ValueError(translate('The container identity changed; the container is not replaced'))
-    if not in_place and not adopting:
-        refuse_snapshots(config)
+    if not in_place and not adopting and snapshots is not None:
+        refuse_snapshots(config, snapshots, record['vmid'])
     if not in_place and not coordinated:
         # A stack checks its members itself; an in-place edit keeps the container.
         refuse_high_availability(record['vmid'])
@@ -1485,8 +1612,7 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
     check_lxc_overrides(desired)
     # Lines the user added are carried over and are not part of what is
     # checked, nor is the name of the latest snapshot.
-    config = runtime_settings.without_custom_lxc(
-        b''.join(line for line in config.splitlines(keepends=True) if not line.startswith(b'parent: ')), deployment)
+    config = runtime_settings.without_custom_lxc(without_latest_snapshot(config), deployment)
     cfg = parse_config(config)
     for key in ('lxc.init.uid', 'lxc.init.gid'):
         if key in cfg and not re.fullmatch(r'[0-9]+', cfg[key]):
@@ -2328,6 +2454,7 @@ def owned(vmid, marker):
 # The Proxmox locks each step can leave on a guest when it is killed.
 STEP_LOCKS = {
     'backing-up': {'backup'},
+    'removing-snapshots': {'snapshot-delete'},
     'parking-data': {'disk'},
     'data-parked': {'mounted'},
     'installing-candidate': {'create', 'disk', 'mounted'},
@@ -2905,9 +3032,10 @@ def create_data_holder(vmid, storage, identity, directory, architecture='amd64')
 
 def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, interrupt_after=None,
           backup_compression='zstd', acknowledge_external_data=False, coordinated=None, progress=None,
-          keep_backup=None, force_archive=False, reference=None):
+          keep_backup=None, force_archive=False, reference=None, acknowledge_snapshots=()):
     # A coordinated member is shown by its stack; progress prefixes the installer steps.
     # `reference` is the next release of an image that follows its versions.
+    # `acknowledge_snapshots`: the snapshots of the container the user agreed to lose.
     show = not coordinated
     update = operation == 'update'
     if backup_compression not in ('zstd', 'gzip'):
@@ -2940,7 +3068,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     # are replaced: the checks compare the one of the record.
     held_by_stack = bool(coordinated and coordinated.get('start_at_boot_held'))
     cfg, actual, mac = preflight(record, candidate, with_recorded_start_at_boot(before, record) if held_by_stack
-                                 else before, coordinated)
+                                 else before, coordinated, snapshots=acknowledge_snapshots)
     description = original_description({'record': record, 'before_config': before.decode()})
     original_sources, desired_sources = freeze_host_sources(record, candidate, acknowledge_external_data,
                                                             runtime_settings.file_binds(before))
@@ -3030,6 +3158,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
              'backup_compression': backup_compression,
              'original_host_sources': original_sources, 'desired_host_sources': desired_sources,
              'external_data_acknowledged': acknowledge_external_data,
+             'snapshots_acknowledged': sorted(acknowledge_snapshots or ()),
              'original_gpu_devices': original_gpu, 'desired_gpu_devices': desired_gpu,
              'was_running': was_running}
     if probed is not None:
@@ -3100,6 +3229,8 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     checkpoint(journal, state, 'backup-ready')
     if show:
         msg_ok(translate('Backup created'))
+    remove_snapshots(vmid, record['installation_id'], journal, state, show)
+    if show:
         msg_info(translate('Moving the data volumes aside...'))
     stage = instances.next_free(root, run)
     state['stage'] = stage
@@ -3146,19 +3277,13 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
                         if not re.match(rb'(mp|unused)[0-9]+: ', line))
     if state.get('start_at_boot_held'):
         current, expected = without_start_at_boot(current), without_start_at_boot(expected)
-    if mounts(current) or unused_volumes(current) or as_written(current) != as_written(expected):
-        raise ValueError(translate('A concurrent change was detected; the container is not removed'))
+    refuse_concurrent_change(vmid, current, expected)
     host_mounts.verify_sources(original_sources)
     gpu_devices.verify(original_gpu)
     gpu_devices.verify(desired_gpu)
     firewall = Path(f'/etc/pve/firewall/{vmid}.fw')
     state['firewall_config'] = firewall.read_text() if firewall.exists() else None
-    if state.get('replication_jobs'):
-        if show:
-            msg_info(translate('Removing the storage replication until the new container is ready...'))
-        remove_replication(vmid, state['replication_jobs'])
-        if show:
-            msg_ok(translate('Storage replication removed until the new container is ready'))
+    detach_replication(vmid, state, show)
     checkpoint(journal, state, 'replacing-root')
     if state.get('protected'):
         run('pct', 'set', str(vmid), '--delete', 'protection')
@@ -3633,6 +3758,9 @@ def recover(root, journal):
         report_replication(state)
         if show:
             msg_ok(translate('Recovery completed. The container had not been modified yet.'))
+            if state.get('snapshots_removed'):
+                msg_warn(f"{translate('These snapshots were removed in Proxmox, as agreed, before the operation stopped:')} "
+                         f"{', '.join(state['snapshots_removed'])}")
         return
     if not Path(backup).is_file():
         raise ValueError(f"{translate('The backup of this operation cannot be read. If it is on another storage, make it available and recover the operation again:')} {backup}")
@@ -3652,6 +3780,8 @@ def recover(root, journal):
         raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
     if current_path.exists():
         current = owned(vmid, record['installation_id'])
+        if not state.get('coordinated'):
+            refuse_restore_over_snapshots(vmid, current, state)
         check_rollback_mounts(current, state, held)
         if show:
             # A stack member is never refused halfway through its stack.
@@ -3717,6 +3847,7 @@ def phase_label(phase):
         'prepared': translate('Prepared; the container was not modified yet'),
         'backing-up': translate('Creating the backup'),
         'backup-ready': translate('Backup created'),
+        'removing-snapshots': translate('Removing the snapshots the user agreed to lose'),
         'creating-stage': translate('Creating the temporary data container'),
         'parking-data': translate('Moving the data volumes aside'),
         'data-parked': translate('Data volumes protected'),
@@ -3760,6 +3891,7 @@ def main():
     parser.add_argument('--deployment', type=Path)
     parser.add_argument('--source')
     parser.add_argument('--acknowledge-external-data', action='store_true')
+    parser.add_argument('--acknowledge-snapshots', action='append', default=[], metavar='VMID:NAME,...')
     parser.add_argument('--interrupt-after', choices=['data-parked', 'candidate-installed'])
     parser.add_argument('--backup-compression', choices=['zstd', 'gzip'], default='zstd')
     parser.add_argument('--recovery-backend', choices=['backup', 'auto'])
@@ -3784,7 +3916,8 @@ def main():
                 proposal = json.loads(args.proposal.read_text()) if args.proposal else None
                 apply(args.root, args.vmid, args.archive, args.operation, proposal,
                       args.registry_digest, args.interrupt_after, args.backup_compression,
-                      args.acknowledge_external_data)
+                      args.acknowledge_external_data,
+                      acknowledge_snapshots=acknowledged_snapshots(args.acknowledge_snapshots).get(args.vmid, ()))
             else:
                 import oci_operation_notice
                 with (contextlib.nullcontext() if args.action == 'status'

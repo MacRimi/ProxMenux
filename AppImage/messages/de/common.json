@@ -1760,7 +1760,13 @@
       "noKeepBackup": "Das vor dem Update erstellte Backup wird nicht behalten",
       "keepBackupHelp": "Jedes Update sichert den Container, bevor sein Image ersetzt wird, um ihn wiederherzustellen, falls das Update fehlschlägt. Mit dieser Option wird dieses Backup im gewählten Speicher behalten. Auf Proxmox Backup Server wird vor dem Update ein Backup geschrieben.",
       "scheduleHelp": "Nur das Image wird aktualisiert, und nur wenn seine Registry ein neues veröffentlicht.",
-      "releaseDelayHelp": "Ein neues Image wird erst installiert, wenn seit seiner ersten Erkennung durch ProxMenux mindestens diese Zeit vergangen ist."
+      "releaseDelayHelp": "Ein neues Image wird erst installiert, wenn seit seiner ersten Erkennung durch ProxMenux mindestens diese Zeit vergangen ist.",
+      "snapshotsNote": "Snapshots dieses Containers in Proxmox: {names}. Aktualisieren und Ändern ersetzen den Container: Sie listen diese Snapshots auf und entfernen sie erst nach Ihrer Zustimmung, nach dem Backup des Vorgangs. Geplante Aktualisierungen überspringen diese Anwendung.",
+      "incompleteNote": "Die Installation dieser Anwendung wurde nicht abgeschlossen; ihr Container wurde behalten. Er kann entfernt werden.",
+      "incompleteCheckNote": "Die Installation wurde angehalten, weil die Anwendung nicht rechtzeitig antwortete; ihr Container wurde behalten. Erneut prüfen schließt die Installation ab, sobald die Anwendung antwortet.",
+      "checkAgain": "Erneut prüfen",
+      "remove": "Entfernen",
+      "terminalTitleCheck": "OCI-Installation erneut prüfen"
     },
     "options": {
       "title": "Optionen",
@@ -1842,7 +1848,8 @@
       ],
       "runSkippedStatus": "Ausführung übersprungen",
       "reasonStoppedContainer": "Der Container ist gestoppt; die geplante Aktualisierung wurde übersprungen.",
-      "reasonStoppedContainerHistorical": "Der Container war zum Zeitpunkt der geplanten Aktualisierung gestoppt."
+      "reasonStoppedContainerHistorical": "Der Container war zum Zeitpunkt der geplanten Aktualisierung gestoppt.",
+      "reasonOciSnapshots": "Übersprungen: Der Container hat Snapshots in Proxmox. Aktualisieren Sie ihn über das Menü oder den Monitor, die vor dem Entfernen fragen."
     },
     "cronChip": {
       "detected": "Host-Cron erkannt",

@@ -208,7 +208,7 @@ class NotReady(ValueError):
 
 
 class NativeAdapter:
-    def __init__(self, root, journal, plan, acknowledge_external_data=False):
+    def __init__(self, root, journal, plan, acknowledge_external_data=False, acknowledge_snapshots=None):
         self.root, self.journal, self.plan = root, Path(journal), plan
         self.records = {m['vmid']: copy.deepcopy(m) for m in plan['members']}
         self.original_records = {m['vmid']: copy.deepcopy(m)
@@ -216,6 +216,8 @@ class NativeAdapter:
         primary = self.records[plan['primary_vmid']]
         self.services = {s['vmid']: s for s in primary['stack']['deployment']['services']}
         self.acknowledge = acknowledge_external_data
+        # The snapshots of each member the user agreed to lose.
+        self.snapshots = acknowledge_snapshots or {}
         # Storage where the verified backups of this update are kept.
         self.keep_backup = None
         self.zfs_backups = None
@@ -382,7 +384,8 @@ class NativeAdapter:
                 raise ValueError(translate('The recipe requires configuration at startup; its coordinated replay is not available'))
             # Reuse this read-only preflight snapshot, never destructive checks.
             config = checked_configs.get(vmid) or instances.command('pct', 'config', str(vmid))
-            member_tx.preflight(record, record, config, coordinated=True)
+            # Its snapshots matter once the members that are replaced are known.
+            member_tx.preflight(record, record, config, coordinated=True, snapshots=None)
             member_tx.check_host_network(record['template'], record['deployment'])
             member_tx.freeze_host_sources(record, record, self.acknowledge)
             check = self.services[vmid].get('healthcheck', {})
@@ -566,6 +569,24 @@ class NativeAdapter:
             prepared['reference'] = reference
         return prepared
 
+    def check_snapshots(self, state):
+        """A member that is replaced loses its snapshots in Proxmox, and a
+        rollback restores every member from its backup, which deletes the
+        snapshots of those that kept their image too: every member has only
+        those the user agreed to lose, before any member is stopped."""
+        recreate = self.plan.get('operation') == 'recreate'
+        for vmid in self.plan['start_order']:
+            config = instances.command('pct', 'config', str(vmid))
+            found = member_tx.refuse_snapshots(config, self.snapshots.get(vmid, ()), vmid)
+            if not found:
+                continue
+            names = ', '.join(snapshot['name'] for snapshot in found)
+            if not recreate and state['prepared'][str(vmid)].get('unchanged') is True:
+                member_tx.log(f'snapshots lost only if the stack is rolled back: CT {vmid} {names}')
+                continue
+            msg_info2(f"{translate('Snapshots of the container that are removed after its backup:')} "
+                      f"{names} ({self.describe(vmid)})")
+
     def prepare_changed_stack(self, state):
         self.check_job_monitor()
         for vmid in self.records:
@@ -715,6 +736,7 @@ class NativeAdapter:
             proposal=prepared.get('proposal'), registry_digest=prepared['digest'],
             **({'reference': prepared['reference']} if prepared.get('reference') else {}),
             acknowledge_external_data=self.acknowledge, coordinated=context,
+            acknowledge_snapshots=self.snapshots.get(vmid, ()),
             progress=f"{translate('Recreating') if operation == 'recreate' else translate('Updating')} "
                      f"{self.describe(vmid)}:")
 
@@ -1415,7 +1437,7 @@ def follow_frontend_addresses(root, primary_id):
 
 
 def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False,
-        pinned=None):
+        pinned=None, acknowledge_snapshots=None):
     if operation not in ('update', 'recreate'):
         raise ValueError(translate('Invalid stack operation'))
     root = instances.ROOT
@@ -1501,7 +1523,7 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
         member_tx.open_log(directory)
         journal = directory / 'transaction.json'
         _current['journal'] = journal
-        adapter = NativeAdapter(root, journal, plan, acknowledge_external_data)
+        adapter = NativeAdapter(root, journal, plan, acknowledge_external_data, acknowledge_snapshots)
         adapter.keep_backup_requested = bool(keep_backup)
         adapter.forced = followed
         adapter.pinned = pinned if operation == 'update' else None
@@ -1532,12 +1554,14 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
 
 
 def failure_summary(recovering):
-    """What state the stack was left in after a failure, and what to do next."""
+    """What state the stack was left in after a failure, and what to do next.
+    Returns the outcome it reported."""
     journal = _current['journal']
     if journal is None or not journal.exists():
         if not recovering:
             member_tx.report_result('not-modified')
-        return
+            return 'not-modified'
+        return None
     try:
         state = json.loads(journal.read_text())
     except (OSError, ValueError):
@@ -1547,24 +1571,28 @@ def failure_summary(recovering):
         pending = instances.read(instances.ROOT, _current['primary']).get('pending_stack_transaction') == str(journal)
     except (OSError, ValueError, KeyError):
         pending = True
+    outcome = None
     if phase == 'rolled-back':
         if state.get('stop_intent'):
             msg_warn(translate('Every member of the stack is back to its previous installation.'))
-            member_tx.report_result('restored')
+            outcome = 'restored'
         else:
             msg_warn(translate('No container of the stack was modified.'))
-            member_tx.report_result('not-modified')
+            outcome = 'not-modified'
     elif phase == 'committed':
         msg_warn(translate('The stack update was saved.'))
     elif phase in ('prepared', 'preparing') and not state.get('stop_intent'):
         # Still preparing: no member was stopped or changed.
         msg_warn(translate('No container of the stack was modified.'))
-        member_tx.report_result('not-modified')
+        outcome = 'not-modified'
     else:
         msg_warn(translate('The stack operation stopped halfway. Select the stack again in the OCI management menu to recover it.'))
-        return
+        return None
+    if outcome:
+        member_tx.report_result(outcome)
     if pending:
         msg_warn(translate('Its final cleanup did not complete. Select the stack again in the OCI management menu to complete it.'))
+    return outcome
 
 
 def main():
@@ -1573,6 +1601,7 @@ def main():
     parser.add_argument('--recover', action='store_true')
     parser.add_argument('--operation', choices=['update', 'recreate'], default='update')
     parser.add_argument('--acknowledge-external-data', action='store_true')
+    parser.add_argument('--acknowledge-snapshots', action='append', default=[], metavar='VMID:NAME,...')
     parser.add_argument('--keep-backup', metavar='STORAGE')
     parser.add_argument('--recovery-backend', choices=['backup', 'auto'])
     parser.add_argument('--keep-current', action='store_true',
@@ -1592,7 +1621,8 @@ def main():
                 raise ValueError(translate('Invalid registry digest'))
             pinned[int(member)] = (digest, releases.get(int(member)))
         result = run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
-                     keep_current=args.keep_current, pinned=pinned or None)
+                     keep_current=args.keep_current, pinned=pinned or None,
+                     acknowledge_snapshots=member_tx.acknowledged_snapshots(args.acknowledge_snapshots))
         if not args.recover and isinstance(result, dict) and result.get('no_change'):
             member_tx.report_result('up-to-date')
         return 0
@@ -1605,7 +1635,9 @@ def main():
         # An error that started an automatic recovery was already shown before it.
         if not getattr(error, 'oci_reported', False):
             member_tx.report_error(error, f'stack-{args.vmid}')
-        failure_summary(args.recover)
+        # Skipped for its snapshots only when no member was stopped or changed.
+        if failure_summary(args.recover) == 'not-modified' and isinstance(error, member_tx.SnapshotsPresent):
+            member_tx.report_result('snapshots')
         return 1
 
 

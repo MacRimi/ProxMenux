@@ -196,6 +196,25 @@ def guest_identity_override(config):
     return ['--allow-identity-mismatch', '1']
 
 
+def listed_snapshots(config):
+    """The snapshots of the user a configuration file lists, newest first,
+    with the time each was taken. The one a backup leaves while it runs is
+    not the user's, nor are the pending changes of Proxmox."""
+    if isinstance(config, bytes):
+        config = config.decode(errors='replace')
+    found, current = [], None
+    for line in config.splitlines():
+        if line.startswith('['):
+            match = re.fullmatch(r'\[([A-Za-z][A-Za-z0-9_-]*)\]', line.strip())
+            current = None
+            if match and match.group(1) != 'vzdump':
+                current = {'name': match.group(1), 'time': None}
+                found.append(current)
+        elif current is not None and line.startswith('snaptime: ') and line[10:].strip().isdigit():
+            current['time'] = int(line[10:].strip())
+    return sorted(found, key=lambda snapshot: snapshot['time'] or 0, reverse=True)
+
+
 def parse_config(data):
     values = {}
     for line in data.decode().splitlines():

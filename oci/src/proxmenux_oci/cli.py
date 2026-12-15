@@ -525,6 +525,10 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
     watchdog = bool(deployment.pop("watchdog", False))
     console.show_logo()
     console.msg_title(f"{source_text(template['catalog_ui']['title']) or identifier} · {APP_TITLE}")
+    # A container kept when its start check runs out of time remembers the
+    # watchdog asked for, for when it is checked again.
+    import os
+    os.environ["PROXMENUX_OCI_WATCHDOG_REQUESTED"] = "1" if watchdog else "0"
     try:
         result = run_remote_install(PROJECT_ROOT, template, deployment, "auto")
     except InstallError as exc:
@@ -849,7 +853,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("recover", help=translate("Register again the OCI applications restored from a backup"))
     manage_parser = subparsers.add_parser("manage", help=translate("Update, modify, recreate or remove one installed OCI instance"))
     manage_parser.add_argument("vmid", type=int)
-    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove"), required=True)
+    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove", "check"), required=True)
     manage_parser.add_argument("--keep-backup", metavar="STORAGE",
                                help=translate("Keep the backup taken before the update in this Proxmox storage"))
     manage_parser.add_argument("--unattended", action="store_true",

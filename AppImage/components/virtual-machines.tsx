@@ -104,6 +104,12 @@ interface OciInstanceInfo {
   // Its second network device (net1) is not host-managed, so Proxmox does
   // not give it its address.
   unmanaged_network?: boolean
+  // Its installation did not complete and its container was kept; one kept
+  // when its start check ran out of time can be checked again.
+  incomplete?: boolean
+  check_again?: boolean
+  // Its snapshots in Proxmox, newest first: replacing it deletes them.
+  snapshots?: { name: string; time: number | null }[]
 }
 
 interface LxcUpdateCheck {
@@ -1062,7 +1068,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // The container whose OCI state was asked last: an earlier answer for
   // another one is dropped.
   const ociRequestRef = useRef<number | null>(null)
-  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove"; recoverPrevious?: boolean } | null>(null)
+  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check"; recoverPrevious?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
 
@@ -2502,7 +2508,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       ? selectedVM.status === "stopped"
         ? t("vmLxc.scheduled.reasonStoppedContainer")
         : t("vmLxc.scheduled.reasonStoppedContainerHistorical")
-      : scheduleLastRunReason
+      : scheduleLastRunReasonCode === "oci_snapshots"
+        ? t("vmLxc.scheduled.reasonOciSnapshots")
+        : scheduleLastRunReason
     return (
       <div className={`space-y-1.5 ${spacing}`}>
         <div className="text-xs text-muted-foreground">
@@ -5731,9 +5739,46 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                               {ociInstance.pending && (
                                 <div className="text-xs text-amber-400 mt-3 leading-relaxed">{t("vmLxc.ociUpdates.pendingNote")}</div>
                               )}
-                              {ociInstance.unmanaged_network && !ociInstance.pending && (
+                              {ociInstance.unmanaged_network && !ociInstance.pending && !ociInstance.incomplete && (
                                 <div className="text-xs text-amber-400 mt-3 leading-relaxed">{t("vmLxc.ociUpdates.unmanagedNetworkNote")}</div>
                               )}
+                              {!ociInstance.incomplete && !!ociInstance.snapshots?.length && (
+                                <div className="text-xs text-amber-400 mt-3 leading-relaxed">
+                                  {t("vmLxc.ociUpdates.snapshotsNote", {
+                                    count: ociInstance.snapshots.length,
+                                    names: ociInstance.snapshots.map((s) => s.name).join(", "),
+                                  })}
+                                </div>
+                              )}
+                              {ociInstance.incomplete ? (
+                              <>
+                                <div className="text-xs text-amber-400 mt-3 leading-relaxed">
+                                  {t(ociInstance.check_again ? "vmLxc.ociUpdates.incompleteCheckNote" : "vmLxc.ociUpdates.incompleteNote")}
+                                </div>
+                                <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
+                                  {capabilities.admin && (
+                                    <Button
+                                      size="sm"
+                                      className={neutralBtnCls}
+                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "remove" })}
+                                    >
+                                      <Trash2 className="h-4 w-4 mr-1.5" />
+                                      {t("vmLxc.ociUpdates.remove")}
+                                    </Button>
+                                  )}
+                                  {ociInstance.check_again && capabilities.execute && (
+                                    <Button
+                                      size="sm"
+                                      className={updateBtnCls}
+                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check" })}
+                                    >
+                                      <RefreshCw className="h-4 w-4 mr-1.5" />
+                                      {t("vmLxc.ociUpdates.checkAgain")}
+                                    </Button>
+                                  )}
+                                </div>
+                              </>
+                              ) : (
                               <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
                                 {!ociInstance.pending && capabilities.guests && (
                                   <Button
@@ -5759,6 +5804,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   {ociInstance.pending ? t("vmLxc.ociUpdates.recover") : t("vmLxc.ociUpdates.update")}
                                 </Button>)}
                               </div>
+                              )}
                               </>
                               )}
                             </CardContent>
@@ -8257,6 +8303,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
             ? "vmLxc.ociUpdates.terminalTitleRecoverPrevious" : "vmLxc.ociUpdates.terminalTitleUpdate")
             : ociAction.action === "recover" ? t("vmLxc.ociUpdates.terminalTitleRecover")
             : ociAction.action === "remove" ? t("vmLxc.ociUpdates.terminalTitleRemove")
+            : ociAction.action === "check" ? t("vmLxc.ociUpdates.terminalTitleCheck")
             : t("vmLxc.ociUpdates.terminalTitleModify")}
           description={t("vmLxc.ociUpdates.terminalDescription")}
           params={{

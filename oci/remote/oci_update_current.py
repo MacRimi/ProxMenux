@@ -437,9 +437,43 @@ def backup_room(vmid, record, desired):
                               [vmid], record, vmid, extra)
 
 
-def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None, pinned=None):
+def in_place_changes(record, desired, config, operation):
+    """How a Modify is applied without replacing the container: ('resources',
+    changes) for CPU and memory, ('native', None) for what Proxmox changes in
+    place, or (None, None) when the container is replaced."""
+    if operation != 'recreate' or transaction.external_changes(record, config):
+        return None, None
+    import oci_resource_modify
+    resource_changes = oci_resource_modify.changes(record, desired, config)
+    if resource_changes:
+        return 'resources', resource_changes
+    import oci_native_modify
+    if oci_native_modify.changes(record, desired, config):
+        return 'native', None
+    return None, None
+
+
+def replaces_container(vmid, proposal=None, config=None):
+    """Whether an update, or a Modify with this proposal, replaces the
+    container: what decides whether its snapshots in Proxmox are lost. When
+    it cannot be told, it is said to replace it."""
+    try:
+        record = instances.read(instances.ROOT, vmid)
+        if proposal is None:
+            return True
+        if config is None:
+            config = instances.command('pct', 'config', str(vmid))
+        desired = transaction.candidate_contract(record, 'recreate', proposal)
+        return in_place_changes(record, desired, config, 'recreate')[0] is None
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
+        return True
+
+
+def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None, pinned=None,
+           acknowledge_snapshots=()):
     """`pinned` is the image a scheduled update checked: its registry digest
-    and, for an image that follows its versions, the release it belongs to."""
+    and, for an image that follows its versions, the release it belongs to.
+    `acknowledge_snapshots`: the snapshots the user agreed to lose."""
     operation = 'recreate' if proposal is not None else 'update'
     pinned = pinned if operation == 'update' else None
     msg_info(translate('Checking the container before the update...') if operation == 'update'
@@ -456,37 +490,35 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
             record, config = adopt_proxmox_changes(record, config, vmid)
         desired = transaction.candidate_contract(record, operation, proposal)
         changes = transaction.external_changes(record, config)
-        resource_changes = None
-        if operation == 'recreate' and not changes:
-            import oci_resource_modify
-            resource_changes = oci_resource_modify.changes(record, desired, config)
+        route, resource_changes = in_place_changes(record, desired, config, operation)
         # CPU/RAM edits retain the installed image and all unrelated native
         # settings. They do not implicitly update the application or depend
         # on the registry and the narrower recreation profile.
-        if resource_changes:
+        if route == 'resources':
+            import oci_resource_modify
             msg_ok(translate('Container checked'))
             import oci_operation_notice
             with oci_operation_notice.operation([vmid], 'modify', application_name(record, vmid)):
                 backup_native_settings(vmid, keep_backup)
                 return oci_resource_modify.apply(instances.ROOT, record, desired, config, resource_changes)
-        if operation == 'recreate' and not changes:
+        if route == 'native':
             import oci_native_modify
-            if oci_native_modify.changes(record, desired, config):
-                import oci_operation_notice
-                with oci_operation_notice.operation([vmid], 'modify', application_name(record, vmid)):
-                    # Validate the native plan before an optional full backup.
-                    running = instances.command('pct', 'status', str(vmid)).strip() == b'status: running'
-                    oci_native_modify.refuse_high_availability(vmid, oci_native_modify.plan(record, desired, config),
-                                                               running)
-                    report_own_address(record, desired)
-                    backup_native_settings(vmid, keep_backup)
-                    return oci_native_modify.apply(instances.ROOT, record, desired, config,
-                                                   acknowledge_external_data=acknowledge_external_data)
+            import oci_operation_notice
+            with oci_operation_notice.operation([vmid], 'modify', application_name(record, vmid)):
+                # Validate the native plan before an optional full backup.
+                running = instances.command('pct', 'status', str(vmid)).strip() == b'status: running'
+                oci_native_modify.refuse_high_availability(vmid, oci_native_modify.plan(record, desired, config),
+                                                           running)
+                report_own_address(record, desired)
+                backup_native_settings(vmid, keep_backup)
+                return oci_native_modify.apply(instances.ROOT, record, desired, config,
+                                               acknowledge_external_data=acknowledge_external_data)
         # An unsupported native edit still uses the existing installer. Decide
         # the route before changing anything; actual validation/API failures
         # must not silently switch to a destructive fallback.
         # Also refuses a container that HA manages, before the image is downloaded.
-        transaction.preflight(record, desired, config)
+        # Its snapshots matter once a new image is found.
+        transaction.preflight(record, desired, config, snapshots=None)
         msg_ok(translate('Container checked'))
         if operation == 'update':
             transaction.warn_nearly_full([vmid])
@@ -526,6 +558,12 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
             msg_ok(translate('The image is already up to date; nothing was changed.'))
             transaction.report_result('up-to-date')
             return
+        # Replacing the container deletes its snapshots: only those the user
+        # agreed to lose, before anything is stopped.
+        found = transaction.refuse_snapshots(config, acknowledge_snapshots, vmid)
+        if found:
+            msg_info2(f"{translate('Snapshots of the container that are removed after its backup:')} "
+                      f"{', '.join(snapshot['name'] for snapshot in found)}")
         report_own_address(record, desired)
         file_storage = None
         if keep_backup:
@@ -546,7 +584,8 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         with oci_operation_notice.operation([vmid], kind, application_name(record, vmid)):
             transaction.apply(instances.ROOT, vmid, archive, operation, proposal=proposal,
                               registry_digest=digest, acknowledge_external_data=acknowledge_external_data,
-                              keep_backup=file_storage, **({'force_archive': True} if keep_backup else {}), **moved)
+                              keep_backup=file_storage, **({'force_archive': True} if keep_backup else {}), **moved,
+                              acknowledge_snapshots=acknowledge_snapshots)
     marker = os.environ.get('OCI_RECREATED_MARKER')
     if marker:
         try:
@@ -559,6 +598,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vmid', type=int)
     parser.add_argument('--acknowledge-external-data', action='store_true')
+    parser.add_argument('--acknowledge-snapshots', action='append', default=[], metavar='VMID:NAME,...')
     parser.add_argument('--proposal', type=Path)
     parser.add_argument('--keep-backup', metavar='STORAGE')
     parser.add_argument('--pinned-digest', metavar='DIGEST')
@@ -571,7 +611,8 @@ def main():
         if args.pinned_digest and not re.fullmatch(r'sha256:[a-f0-9]{64}', args.pinned_digest):
             raise ValueError(translate('Invalid registry digest'))
         pinned = (args.pinned_digest, args.pinned_release) if args.pinned_digest else None
-        update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup, pinned)
+        snapshots = transaction.acknowledged_snapshots(args.acknowledge_snapshots).get(args.vmid, ())
+        update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup, pinned, snapshots)
         return 0
     except BlockingIOError as error:
         msg_error(instances.busy_reason(
@@ -583,7 +624,9 @@ def main():
         journal = transaction.pending_journal()
         if journal and not transaction.recover_failed_update(instances.ROOT, journal):
             transaction.recovery_hint()
-        transaction.failure_result()
+        # Skipped for its snapshots only when nothing was stopped or changed.
+        if transaction.failure_result() == 'not-modified' and isinstance(error, transaction.SnapshotsPresent):
+            transaction.report_result('snapshots')
         return 1
 
 

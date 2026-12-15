@@ -24878,6 +24878,12 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
                 13: f'the image tag keeps moving to new images; none was first seen at least {delay} days ago',
             }[proc.returncode])
             return finish('deferred', 'oci_image', [])
+        if proc.returncode == 14:
+            # Replacing the container deletes its snapshots in Proxmox: only a
+            # person agrees to lose them, from the menu or the Monitor.
+            reason_code = 'oci_snapshots'
+            reasons.append('has Proxmox snapshots; update it from the menu or the Monitor')
+            return finish('skipped', 'oci_image', [])
         skipped = {
             2: 'the container is no longer a registered OCI application',
             3: 'another OCI operation was running',

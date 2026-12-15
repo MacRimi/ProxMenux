@@ -1112,6 +1112,7 @@ def remove(root, vmid, answers=None):
         directory = instances.location(root, member).parent
         if work_backup.forget(root, member) is False:
             # Never erase the only description of a retained recovery point.
+            instances.discard_resume(root, member)
             instances.location(root, member).unlink(missing_ok=True)
             incomplete = True
             continue

@@ -140,6 +140,8 @@ class UpdateWording(unittest.TestCase):
                  'carry_records': lambda project, vmids=None, **options: dict.fromkeys(vmids or (), 'current'),
                  '_work_backup_ready': lambda project, ui, vmid, update=False: True,
                  '_apply_recommended': lambda project, ui, vmid, record: True,
+                 '_replaces_container': lambda project, vmid, proposal=None, config=None: True,
+                 '_snapshots_consent': lambda project, ui, vmids, title, replaced=True: [],
                  '_run_lifecycle': lambda command, title: events.append(('run', command, title)) or True}
         row = {'vmid': 101, 'reason': 'matched', 'stack': False, 'pending': False, 'status': 'installed'}
         decision = False
@@ -164,7 +166,7 @@ class UpdateWording(unittest.TestCase):
                                     read=lambda root, vmid: record, command=lambda *args: b'arch: amd64',
                                     await_watchdog_start=lambda vmids, timeout=None: None)
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
-                                      external_changes=lambda *args: {}, preflight=lambda *args: None,
+                                      external_changes=lambda *args: {}, preflight=lambda *args, **kwargs: None,
                                       warn_nearly_full=lambda *args: [], report_result=events.append,
                                       require_backup_space=lambda *args: self.fail('backup space checked on no-op'),
                                       apply=lambda *args, **kwargs: self.fail('apply on no-op'))
@@ -173,6 +175,7 @@ class UpdateWording(unittest.TestCase):
                  'translate': lambda text: text,
                  'msg_info': lambda text: events.append(text), 'msg_ok': lambda text: events.append(text),
                  'adopt_proxmox_changes': lambda record, config, vmid: (record, config),
+                 'in_place_changes': lambda record, desired, config, operation: (None, None),
                  'next_version': lambda desired, **kwargs: None,
                  'resolve_archive': lambda desired, config, current, check, **kwargs: (None, current),
                  'kept_settings': lambda *args: self.fail('kept settings on no-op')}

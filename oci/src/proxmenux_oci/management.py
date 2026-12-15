@@ -584,6 +584,65 @@ def _apply_recommended(project, ui, vmid, record, runner=None):
         return (runner or _run_lifecycle)(command + ['--proposal', file.name], translate('Modify OCI'))
 
 
+def _replaces_container(project, vmid, proposal=None, config=None):
+    """Whether the update, or the Modify with this proposal, replaces the
+    container. When it cannot be told, it is said to replace it."""
+    if proposal is None:
+        return True
+    sys.path.insert(0, str(project / 'remote'))
+    try:
+        import oci_update_current
+        return oci_update_current.replaces_container(vmid, proposal, config)
+    except ImportError:
+        return True
+
+
+def _snapshot_date(snapshot):
+    import time
+    if not snapshot.get('time'):
+        return translate('date unknown')
+    return time.strftime('%Y-%m-%d %H:%M', time.localtime(snapshot['time']))
+
+
+def _snapshots_consent(project, ui, vmids, title, replaced=True):
+    """Replacing a container deletes its snapshots in Proxmox. Before anything
+    is stopped the user sees those that would be lost, with their dates, and
+    agrees to lose them or nothing is done. Without `replaced`, an update
+    replaces only the containers with a newer image, but its rollback
+    restores every container from its backup: they may be lost. Returns the
+    arguments that carry the consent, [] when there are none, or None when
+    the user declines. A scheduled run never agrees: its update stops before
+    changing anything and says why."""
+    if getattr(ui, 'unattended', False):
+        return []
+    sys.path.insert(0, str(project / 'remote'))
+    try:
+        import oci_instance_transaction as transaction
+    except ImportError:
+        # The engine refuses to replace a container with snapshots of the user.
+        return []
+    found = {}
+    for vmid in vmids:
+        snapshots = transaction.user_snapshots(vmid)
+        if snapshots:
+            found[int(vmid)] = snapshots
+    if not found:
+        return []
+    lines = [f"  CT {vmid} · {snapshot['name']} · {_snapshot_date(snapshot)}"
+             for vmid, snapshots in found.items() for snapshot in snapshots]
+    text = ((translate('Replacing the container deletes its snapshots in Proxmox. These snapshots will be lost:') if replaced
+             else translate('Replacing a container deletes its snapshots in Proxmox. An update replaces only the containers '
+                            'with a newer image, and if it fails, the containers of the application are restored from '
+                            'their backup, which also deletes their snapshots. These snapshots may be lost:'))
+            + '\n\n' + '\n'.join(lines) + '\n\n'
+            + translate('The backup the operation makes before changing anything keeps the state before it, '
+                        'and the previous installation is restored from it if the operation fails.'))
+    if not ui.review(text, title, question=translate('Remove these snapshots and continue?'), default=False):
+        return None
+    return ['--acknowledge-snapshots', ','.join(f"{vmid}:{snapshot['name']}"
+                                               for vmid, snapshots in found.items() for snapshot in snapshots)]
+
+
 def _toggle_watchdog(project, ui, vmid, enabled):
     """Ask and change the watchdog of an application from its menu."""
     question = (translate('This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?')
@@ -602,19 +661,88 @@ def _toggle_watchdog(project, ui, vmid, enabled):
 
 def _manage_incomplete(project, ui, row, action=None, runner=None):
     """An installation that did not complete keeps its container, which still
-    carries its mark: it can only be removed, with the checks of any removal.
-    A running installation holds the registry lock the check of the container
-    waited for."""
-    if runner is None and not getattr(ui, 'unattended', False) and action in (None, 'remove'):
+    carries its mark: it can be removed, with the checks of any removal, and
+    one kept when its start check ran out of time can be checked again. Only
+    a person does either. A running installation holds the registry lock the
+    check of the container waited for."""
+    if runner is None and not getattr(ui, 'unattended', False) and action in (None, 'remove', 'check'):
+        sys.path.insert(0, str(project / 'remote'))
+        import oci_instances as instances
+        resumable = instances.resume_state(instances.ROOT, row['vmid']) is not None
         if action is None:
+            options = [('check', translate('Check again: whether the application answers now, and finish the installation'))] \
+                if resumable else []
+            options.append(('remove', translate('Remove: delete the application and its containers')))
             action = ui.choose(translate('The installation of this application did not complete; its container was kept.'),
-                               [('remove', translate('Remove: delete the application and its containers'))], 'remove')
+                               options, options[0][0])
+        if action == 'check':
+            if not resumable:
+                ui.message(translate('This installation can no longer be checked again; its container was not modified.'),
+                           translate('OCI management'))
+                return False
+            return _check_again(project, ui, row['vmid'])
         if action == 'remove':
             return _remove(project, ui, row['vmid'])
         return False
     _unmatched(ui)
     ui.message(translate('The instance identity or status must be reviewed before updating.'), translate('OCI management'))
     return False
+
+
+def _check_again(project, ui, vmid):
+    """Ask a kept installation whether its application answers now and, when
+    it does, finish it as its installation would have: the same steps of the
+    installer from its start check on. When it still does not answer, the
+    container is kept and both choices stay."""
+    import oci_instances as instances
+    if not ui.review(translate('The installation stopped because the application did not answer in time, and its container was kept. '
+                               'ProxMenux checks again whether it answers and, when it does, finishes the installation: '
+                               'Notes, addresses, record and the copies of the record. The container is never removed by this check.'),
+                     translate('Check again'), question=translate('Check now?'), default=True):
+        return CANCELLED
+    from . import console
+    from .installer import InstallError, _stream_process
+    console.show_logo()
+    console.msg_title(translate('Check again'))
+    directory = instances.resume_state(instances.ROOT, vmid)
+    if directory is None:
+        console.msg_warn(translate('This installation can no longer be checked again; its container was not modified.'))
+        if sys.stdin.isatty():
+            console.wait_for_enter(translate('Press Enter to return to the menu...'))
+        return False
+    state = json.loads((directory / 'state.json').read_text())
+    previous = os.environ.get('PROXMENUX_OCI_RESUME')
+    os.environ['PROXMENUX_OCI_RESUME'] = str(directory / 'state.json')
+    try:
+        result = _stream_process(['bash', str(project / 'remote/install_oci.sh'),
+                                  str(directory / 'template.json'), str(directory / 'deployment.json'), '0'])
+    except InstallError:
+        result = None
+    finally:
+        if previous is None:
+            os.environ.pop('PROXMENUX_OCI_RESUME', None)
+        else:
+            os.environ['PROXMENUX_OCI_RESUME'] = previous
+    if not result:
+        console.msg_warn(translate('The installation could not be finished; its container was kept. Check it again later, or remove it.'))
+        if sys.stdin.isatty():
+            console.wait_for_enter(translate('Press Enter to return to the menu...'))
+        return False
+    # What a completed installation does next: the copies of its record,
+    # the images no container uses and the watchdog it was asked for.
+    carry_records(project, shown=True)
+    subprocess.run([sys.executable, str(project / 'remote/oci_image_cache.py')], capture_output=True, check=False)
+    _, removed = images.offer_removal(ui, [int(vmid)])
+    from .cli import _print_installation_summary
+    _print_installation_summary(result, removed)
+    if state.get('watchdog'):
+        if set_watchdog(project, [int(vmid)], True):
+            console.msg_ok(translate('Watchdog enabled: the application is restarted when it crashes.'))
+        else:
+            console.msg_warn(translate('The watchdog could not be enabled. Turn it on from Manage installed OCI applications.'))
+    if sys.stdin.isatty():
+        console.wait_for_enter(translate('Press Enter to return to the menu...'))
+    return True
 
 
 def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=None, runner=None):
@@ -658,6 +786,10 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         ui.message(translate('The final cleanup did not complete:') + '\n' + '\n'.join(retained), translate('OCI management'))
     if runner is not None and (row.get('pending') or row.get('stack_pending')):
         ui.message(translate('Finish or recover pending OCI operations before preparing a batch.'), translate('OCI management'))
+        return False
+    # Checking again is for an installation kept when its start check ran out of time.
+    if action == 'check' and (row['stack'] or row['pending'] or row['status'] not in ('failed', 'installing')):
+        ui.message(translate('Only an installation that did not complete can be checked again.'), translate('OCI management'))
         return False
     if row['stack']:
         if runner is not None:
@@ -735,17 +867,22 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         if proposal is None and not ui.review(translate('If a newer application image is available, the container is stopped and backed up, and the backup integrity is verified. The container is then updated using the new image.\n\nIf the update fails after the container was changed, ProxMenux attempts to restore the previous installation from the backup. If the operation remains incomplete, select the application in OCI management and choose "Recover the previous installation".\n\nHost directories mounted in the container are not restored by the container backup.'),
                            translate('Update OCI'), question=translate('Update now?'), default=True):
             return CANCELLED
+        title = translate('Modify OCI') if proposal else translate('Update OCI')
+        # A change Proxmox applies in place keeps the container and its snapshots.
+        consent = (_snapshots_consent(project, ui, [row['vmid']], title, replaced=proposal is not None)
+                   if _replaces_container(project, row['vmid'], proposal, current_config) else [])
+        if consent is None:
+            return CANCELLED
         # Opening/cancelling a confirmation needs no disk or storage probes.
         # Both accepted operations retain this check before the backend starts.
         if not _work_backup_ready(project, ui, row['vmid'], proposal is None):
             return False
         command = [sys.executable, str(project / 'remote/oci_update_current.py'), str(row['vmid']),
-                   *lifecycle_args]
+                   *lifecycle_args, *consent]
         # Host directories are configured by the user, who knows they are
         # outside the container and its backup.
         if '--acknowledge-external-data' not in command:
             command.append('--acknowledge-external-data')
-        title = translate('Modify OCI') if proposal else translate('Update OCI')
         # The downloaded image is only worth mentioning when a new container
         # was created from it, not after a change applied to the running one.
         with tempfile.TemporaryDirectory() as folder:
@@ -1045,6 +1182,15 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                 translate('Recover OCI stack'),
                 question=translate('Keep the current state and close the operation?'), default=False):
             return CANCELLED
+    consent = []
+    if not pending:
+        # The containers that are replaced lose their snapshots in Proxmox,
+        # and a rollback restores every member from its backup.
+        consent = _snapshots_consent(project, ui, [member['vmid'] for member in members],
+                                     translate('Recreate OCI stack') if action == 'recreate'
+                                     else translate('Update OCI stack'), replaced=action == 'recreate')
+        if consent is None:
+            return CANCELLED
     if not pending and not _work_backup_ready(project, ui, primary_id):
         return False
     command = [sys.executable, str(project / 'remote/oci_stack_native.py'), str(primary_id)]
@@ -1054,6 +1200,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             command.append('--keep-current')
     else:
         command.extend(lifecycle_args)
+        command.extend(consent)
         if action == 'recreate':
             command.extend(['--operation', 'recreate'])
     if '--acknowledge-external-data' not in command:
@@ -1107,6 +1254,7 @@ EXIT_NOT_MATCHED = 10  # The container does not match its record; nothing was ch
 EXIT_UP_TO_DATE = 11  # No newer image; nothing was changed.
 EXIT_RESTORED = 12  # The update failed and the previous installation was restored.
 EXIT_TAG_CHANGING = 13  # The tag moved again before any new image reached the minimum age.
+EXIT_SNAPSHOTS = 14  # The container has snapshots in Proxmox, which only a person agrees to lose; nothing was changed.
 RELEASE_DELAY_FILE = 'release-delay.json'
 
 
@@ -1289,6 +1437,8 @@ def _unattended_result(project, vmid, ui, completed, outcome):
             return EXIT_FAILED_PENDING
     except (OSError, ValueError, KeyError):
         pass
+    if outcome == 'snapshots':
+        return EXIT_SNAPSHOTS
     return EXIT_RESTORED if outcome == 'restored' else EXIT_FAILED
 
 

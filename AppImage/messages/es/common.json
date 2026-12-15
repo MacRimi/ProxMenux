@@ -1913,7 +1913,13 @@
       "noKeepBackup": "No se conserva el backup realizado antes de actualizar",
       "keepBackupHelp": "Cada actualización hace un backup del contenedor antes de sustituir su imagen, para restaurarlo si la actualización falla. Con esta opción ese backup se conserva en el almacenamiento elegido; en Proxmox Backup Server se escribe un backup antes de actualizar.",
       "scheduleHelp": "Solo se actualiza la imagen, y solo cuando su registro publica una nueva.",
-      "releaseDelayHelp": "Una imagen nueva solo se instala cuando ha pasado al menos este tiempo desde que ProxMenux la detectó por primera vez."
+      "releaseDelayHelp": "Una imagen nueva solo se instala cuando ha pasado al menos este tiempo desde que ProxMenux la detectó por primera vez.",
+      "snapshotsNote": "Snapshots de este contenedor en Proxmox: {names}. Actualizar y Modificar reemplazan el contenedor: muestran estos snapshots y solo los eliminan cuando lo aceptas, después del backup de la operación. Las actualizaciones programadas omiten esta aplicación.",
+      "incompleteNote": "La instalación de esta aplicación no se completó; su contenedor se ha conservado. Se puede eliminar.",
+      "incompleteCheckNote": "La instalación se detuvo porque la aplicación no respondió a tiempo; su contenedor se ha conservado. Comprobar de nuevo termina la instalación en cuanto la aplicación responde.",
+      "checkAgain": "Comprobar de nuevo",
+      "remove": "Eliminar",
+      "terminalTitleCheck": "Comprobar de nuevo la instalación OCI"
     },
     "options": {
       "title": "Opciones",
@@ -1995,7 +2001,8 @@
       ],
       "runSkippedStatus": "ejecución omitida",
       "reasonStoppedContainer": "El contenedor está detenido; se ha omitido la actualización programada.",
-      "reasonStoppedContainerHistorical": "El contenedor estaba detenido a la hora de la actualización programada."
+      "reasonStoppedContainerHistorical": "El contenedor estaba detenido a la hora de la actualización programada.",
+      "reasonOciSnapshots": "Omitida: el contenedor tiene snapshots en Proxmox. Actualízalo desde el menú o el Monitor, que preguntan antes de eliminarlos."
     },
     "cronChip": {
       "detected": "cron del host detectado",

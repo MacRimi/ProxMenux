@@ -92,7 +92,7 @@ class StorageReplication(unittest.TestCase):
         start = source.index("def apply(")
         apply = source[start:source.index("\ndef ", start + 1)]
         self.assertLess(apply.index("check_replication_targets("), apply.index("stop(vmid"))
-        self.assertLess(apply.index("remove_replication(vmid"), apply.index("run('pct', 'destroy'"))
+        self.assertLess(apply.index("detach_replication(vmid, state, show)\n    checkpoint(journal, state, 'replacing-root')"), apply.index("run('pct', 'destroy'"))
 
 
 if __name__ == "__main__":

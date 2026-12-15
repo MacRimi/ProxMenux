@@ -1760,7 +1760,13 @@
       "noKeepBackup": "La sauvegarde prise avant la mise à jour n'est pas conservée",
       "keepBackupHelp": "Chaque mise à jour sauvegarde le conteneur avant de remplacer son image, pour le restaurer si la mise à jour échoue. Avec cette option, cette sauvegarde est conservée dans le stockage choisi ; sur Proxmox Backup Server, une sauvegarde est écrite avant la mise à jour.",
       "scheduleHelp": "Seule l'image est mise à jour, et seulement lorsque son registre en publie une nouvelle.",
-      "releaseDelayHelp": "Une nouvelle image n'est installée qu'une fois ce délai écoulé depuis que ProxMenux l'a détectée pour la première fois."
+      "releaseDelayHelp": "Une nouvelle image n'est installée qu'une fois ce délai écoulé depuis que ProxMenux l'a détectée pour la première fois.",
+      "snapshotsNote": "Snapshots de ce conteneur dans Proxmox : {names}. Mettre à jour et Modifier remplacent le conteneur : ils listent ces snapshots et ne les suppriment qu'avec votre accord, après la sauvegarde de l'opération. Les mises à jour planifiées ignorent cette application.",
+      "incompleteNote": "L'installation de cette application ne s'est pas terminée ; son conteneur a été conservé. Il peut être supprimé.",
+      "incompleteCheckNote": "L'installation s'est arrêtée car l'application n'a pas répondu à temps ; son conteneur a été conservé. Vérifier à nouveau termine l'installation dès que l'application répond.",
+      "checkAgain": "Vérifier à nouveau",
+      "remove": "Supprimer",
+      "terminalTitleCheck": "Vérifier à nouveau l'installation OCI"
     },
     "options": {
       "title": "Options",
@@ -1842,7 +1848,8 @@
       ],
       "runSkippedStatus": "exécution ignorée",
       "reasonStoppedContainer": "Le conteneur est arrêté ; la mise à jour planifiée a été ignorée.",
-      "reasonStoppedContainerHistorical": "Le conteneur était arrêté à l'heure de la mise à jour planifiée."
+      "reasonStoppedContainerHistorical": "Le conteneur était arrêté à l'heure de la mise à jour planifiée.",
+      "reasonOciSnapshots": "Ignorée : le conteneur a des snapshots dans Proxmox. Mettez-le à jour depuis le menu ou le Monitor, qui demandent avant de les supprimer."
     },
     "cronChip": {
       "detected": "cron hôte détecté",

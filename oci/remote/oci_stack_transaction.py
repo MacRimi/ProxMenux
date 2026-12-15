@@ -164,6 +164,9 @@ def _apply(path, plan, adapter):
             adapter.prepare_changed_stack(state)
             save(path, state, 'preparing')
             adapter.validate(plan)
+        if hasattr(adapter, 'check_snapshots'):
+            # Once every member that is replaced is known.
+            adapter.check_snapshots(state)
         if hasattr(adapter, 'learn_healthchecks'):
             # Asked while the stack still runs: how each application answers
             # now is how it is checked after the operation and after a rollback.

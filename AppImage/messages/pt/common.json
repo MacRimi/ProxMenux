@@ -1760,7 +1760,13 @@
       "noKeepBackup": "O backup feito antes da atualização não é mantido",
       "keepBackupHelp": "Cada atualização faz um backup do contêiner antes de substituir sua imagem, para o restaurar se a atualização falhar. Com esta opção esse backup é mantido no armazenamento escolhido; no Proxmox Backup Server é escrito um backup antes da atualização.",
       "scheduleHelp": "Só a imagem é atualizada, e apenas quando seu registro publica uma nova.",
-      "releaseDelayHelp": "Uma imagem nova só é instalada depois de passar pelo menos este tempo desde que o ProxMenux a detectou pela primeira vez."
+      "releaseDelayHelp": "Uma imagem nova só é instalada depois de passar pelo menos este tempo desde que o ProxMenux a detectou pela primeira vez.",
+      "snapshotsNote": "Snapshots deste contentor no Proxmox: {names}. Atualizar e Modificar substituem o contentor: mostram estes snapshots e só os removem com o seu acordo, depois do backup da operação. As atualizações agendadas ignoram esta aplicação.",
+      "incompleteNote": "A instalação desta aplicação não foi concluída; o seu contentor foi mantido. Pode ser removido.",
+      "incompleteCheckNote": "A instalação parou porque a aplicação não respondeu a tempo; o seu contentor foi mantido. Verificar novamente conclui a instalação assim que a aplicação responder.",
+      "checkAgain": "Verificar novamente",
+      "remove": "Remover",
+      "terminalTitleCheck": "Verificar novamente a instalação OCI"
     },
     "options": {
       "title": "Opções",
@@ -1842,7 +1848,8 @@
       ],
       "runSkippedStatus": "execução ignorada",
       "reasonStoppedContainer": "O contêiner está parado; a atualização agendada foi ignorada.",
-      "reasonStoppedContainerHistorical": "O contêiner estava parado à hora da atualização agendada."
+      "reasonStoppedContainerHistorical": "O contêiner estava parado à hora da atualização agendada.",
+      "reasonOciSnapshots": "Ignorada: o contentor tem snapshots no Proxmox. Atualize-o a partir do menu ou do Monitor, que perguntam antes de os remover."
     },
     "cronChip": {
       "detected": "cron do host detectado",

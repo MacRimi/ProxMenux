@@ -11,6 +11,10 @@ DRY_RUN=${3:-0}
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/oci_ui.sh"
+# An installation kept when its start check ran out of time, checked again:
+# its container exists, and the installation goes on from that check.
+RESUME_STATE=${PROXMENUX_OCI_RESUME:-}
+RESUME_CHANGED=""
 # A transaction captures this output in a private file: no spinner there.
 [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || OCI_SPINNER=0
 
@@ -230,8 +234,8 @@ validate_host_monitor() {
   HOST_MONITOR_IP=$(ip -4 -o addr show dev "$BRIDGE" scope global | awk 'NR==1 {split($4,a,"/"); print a[1]}')
   [[ -n $HOST_MONITOR_IP ]] || die "$(translate "The host has no IPv4 address on the selected bridge")"
   # Checked before an update stops the container, the port is still the one
-  # of the running monitor.
-  [[ $DRY_RUN == check ]] && return 0
+  # of the running monitor, as it is when a kept monitor is checked again.
+  [[ $DRY_RUN == check || -n ${RESUME_STATE:-} ]] && return 0
   require_command ss
   [[ -z $(ss -H -ltn "sport = :${port}") ]] || die "$(translate "The host port is already in use:") ${port}"
 }
@@ -407,6 +411,9 @@ SECCOMP_PROFILE_FILE=""
 CT_CREATED=0
 INSTALL_COMPLETE=0
 PRESERVE_FAILED_CT=0
+# Set once the container is created and started: from here on, a kept
+# container can be checked again.
+READINESS_STAGE=0
 VOLUME_SEED_STAGE_ROOT=""
 VOLUME_SEED_TARGETS=()
 # The volumes that have just been filled with what the image has at their path.
@@ -624,6 +631,79 @@ discard_host_undo() {
   HOST_UNDO_DIR=""
 }
 
+# What a check of the kept container needs to finish the installation as
+# this run would have: the inputs, the image and what the start learned.
+save_resume_state() {
+  (( ${READINESS_STAGE:-0} == 1 )) && [[ -n ${INSTANCE_ID:-} && -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 1
+  [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE" 2>/dev/null) != true ]] || return 1
+  local state
+  state=$(jq -cn --arg installation_id "$INSTANCE_ID" --arg archive "${ARCHIVE_PATH:-}" \
+    --arg digest "${DIGEST:-}" --arg created "${CREATED:-}" --arg image_version "${IMAGE_VERSION:-}" \
+    --arg halt_relay "${HALT_RELAY_STATE:-}" --argjson credentials "${CREDENTIALS:-[]}" \
+    --arg password_state "${PASSWORD_STATE:-}" --arg own_address "${OWN_ADDRESS:-}" \
+    --arg console_log "${RUNTIME_CONSOLE_LOG:-}" \
+    --argjson watchdog "$([[ ${PROXMENUX_OCI_WATCHDOG_REQUESTED:-0} == 1 ]] && echo true || echo false)" \
+    '{installation_id:$installation_id, archive:$archive, digest:$digest, created:$created,
+      image_version:$image_version, halt_relay:$halt_relay, credentials:$credentials,
+      password_state:$password_state, own_address:$own_address, console_log:$console_log,
+      watchdog:$watchdog, character_devices:$ARGS.positional}' \
+    --args ${RESOLVED_CHARACTER_DEVICES[@]+"${RESOLVED_CHARACTER_DEVICES[@]}"}) || return 1
+  printf '%s' "$state" | python3 "${SCRIPT_DIR}/oci_instances.py" --root "${INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}" \
+    keep-resume "$VMID" --instance "$INSTANCE_ID" --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE" \
+    >>"${OCI_LOG:-/dev/null}" 2>&1
+}
+
+# The inputs and the state the kept installation saved, read back.
+resume_inputs() {
+  local saved inputs
+  INSTANCE_ID=$(jq -er '.installation_id' "$RESUME_STATE") || die "$(translate "The saved state of this installation cannot be read")"
+  # Settings changed in Proxmox since it was kept stay as they are.
+  RESUME_CHANGED=$(python3 "${SCRIPT_DIR}/oci_instances.py" --root "$INSTANCE_ROOT" resumable "$VMID" \
+    --instance "$INSTANCE_ID" 2>>"${OCI_LOG:-/dev/null}") \
+    || die "$(translate "This installation can no longer be checked again; its container was not modified.")"
+  inputs=$(mktemp -d "/var/tmp/proxmenux-oci-inputs-${VMID}.XXXXXX") \
+    || die "$(translate "Could not prepare canonical installation inputs")"
+  CANONICAL_INPUT_DIR=$inputs
+  cp -- "$TEMPLATE_FILE" "${CANONICAL_INPUT_DIR}/template.json"
+  cp -- "$DEPLOYMENT_FILE" "${CANONICAL_INPUT_DIR}/deployment.json"
+  TEMPLATE_FILE="${CANONICAL_INPUT_DIR}/template.json"
+  DEPLOYMENT_FILE="${CANONICAL_INPUT_DIR}/deployment.json"
+  ARCHIVE_PATH=$(jq -r '.archive' "$RESUME_STATE")
+  DIGEST=$(jq -er '.digest' "$RESUME_STATE") || die "$(translate "The saved state of this installation cannot be read")"
+  CREATED=$(jq -r '.created // empty' "$RESUME_STATE")
+  IMAGE_VERSION=$(jq -r '.image_version // empty' "$RESUME_STATE")
+  HALT_RELAY_STATE=$(jq -r '.halt_relay // empty' "$RESUME_STATE")
+  CREDENTIALS=$(jq -c '.credentials // []' "$RESUME_STATE")
+  PASSWORD_STATE=$(jq -r '.password_state // empty' "$RESUME_STATE")
+  OWN_ADDRESS=$(jq -r '.own_address // empty' "$RESUME_STATE")
+  RUNTIME_CONSOLE_LOG=$(jq -r '.console_log // empty' "$RESUME_STATE")
+  # Kept for a check that fails again.
+  PROXMENUX_OCI_WATCHDOG_REQUESTED=$([[ $(jq -r '.watchdog // false' "$RESUME_STATE") == true ]] && echo 1 || echo 0)
+  RESOLVED_CHARACTER_DEVICES=()
+  while IFS= read -r saved; do
+    [[ -z $saved ]] || RESOLVED_CHARACTER_DEVICES+=("$saved")
+  done < <(jq -r '.character_devices[]?' "$RESUME_STATE")
+}
+
+# The kept container, started again when it was stopped since, and its address.
+resume_start() {
+  pct config "$VMID" 2>/dev/null | grep -F "proxmenux-instance=${INSTANCE_ID}" >/dev/null \
+    || die "$(translate "The container at this VMID is no longer this installation; it was not modified.")"
+  [[ -z ${RESUME_CHANGED:-} ]] \
+    || msg_info2 "$(translate "Settings changed in Proxmox while the installation was kept; they stay as they are, and the next update or Modify keeps them:") $RESUME_CHANGED"
+  if ! container_is_running; then
+    msg_info "$(translate "Starting the kept container...")"
+    oci_quiet pct start "$VMID" || die "$(translate "The container could not be started:") CT $VMID"
+  fi
+  IP=""
+  if [[ $START_AFTER == 1 ]]; then
+    detect_container_ipv4 "$(translate "Container running")"
+  fi
+  if [[ -z $IP && -n $STATIC_IPV4 ]]; then
+    IP=$STATIC_IPV4
+  fi
+}
+
 cleanup_failed_install() {
   local status=$?
   # The rollback runs to its end: a second Ctrl-C, a closed terminal or a
@@ -633,7 +713,9 @@ cleanup_failed_install() {
   stop_spinner
   stop_image_download
   cleanup_volume_seed_staging || true
-  cleanup_canonical_inputs || true
+  # A kept container saves its inputs to be checked again first.
+  (( status != 0 && CT_CREATED == 1 && INSTALL_COMPLETE == 0 && PRESERVE_FAILED_CT == 1 )) \
+    || cleanup_canonical_inputs || true
   [[ -z ${USER_DATABASES_ARCHIVE:-} ]] || rm -f "$USER_DATABASES_ARCHIVE" "${USER_DATABASES_ARCHIVE}.partial"
   if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
     # The transaction owns recovery. Destroying this CT could destroy reused data.
@@ -656,6 +738,10 @@ cleanup_failed_install() {
     oci_log "Container kept for inspection; console log: $RUNTIME_CONSOLE_LOG"
     msg_warn "$(translate "Container kept with its data; the installation was not validated:") CT $VMID · $(translate "Full log:") ${OCI_LOG:-$RUNTIME_CONSOLE_LOG}"
     [[ -z $RUNTIME_CONSOLE_LOG ]] || msg_info2 "$(translate "Console log:") $RUNTIME_CONSOLE_LOG"
+    if save_resume_state; then
+      msg_info2 "$(translate "To check whether the application answers now and finish the installation, select it in Manage installed OCI applications and choose Check again.")"
+    fi
+    cleanup_canonical_inputs || true
     msg_info2 "$(translate "To remove it, select it in Manage installed OCI applications and choose Remove.")"
     discard_host_undo
     return "$status"
@@ -2172,7 +2258,7 @@ if [[ -z $VMID ]]; then
     || die "$(translate "Could not read the cluster VMIDs")"
 fi
 [[ $VMID =~ ^[0-9]+$ ]] || die "$(translate "Invalid VMID:") $VMID"
-vmid_taken "$VMID" && die "$(translate "This VMID is already in use in the cluster.") $VMID"
+[[ -n $RESUME_STATE ]] || ! vmid_taken "$VMID" || die "$(translate "This VMID is already in use in the cluster.") $VMID"
 
 HOSTNAME=$(json_value '.hostname' "$DEPLOYMENT_FILE")
 ROOTFS_STORAGE=$(json_value '.rootfs.storage' "$DEPLOYMENT_FILE")
@@ -2223,6 +2309,9 @@ if [[ $DRY_RUN == 1 ]]; then
 fi
 
 # Hold the registry lock through installation so reconciliation cannot race it.
+if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} && -n $RESUME_STATE ]]; then
+  die "$(translate "An installation is checked again outside any update")"
+fi
 if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
   INSTANCE_ID=$(python3 "${SCRIPT_DIR}/oci_instance_transaction.py" --root "$INSTANCE_ROOT" \
     authorize-candidate "$VMID" --journal "$PROXMENUX_OCI_TRANSACTION" \
@@ -2235,10 +2324,16 @@ chmod 600 "$INSTANCE_ROOT/.lock"
 flock -n 9 || die "$(translate "Another OCI operation is using the instance registry")"
 export PROXMENUX_INSTANCE_LOCK_FD=9
 export PROXMENUX_INSTANCE_LOCK_OWNER=$$
-SWEEP_LEFTOVERS=1
-python3 "${SCRIPT_DIR}/oci_image_cache.py" leftovers >>"${OCI_LOG:-/dev/null}" 2>&1 || true
 # pct start spawns long-lived monitors; they must not retain our registry lock.
 pct() { command pct "$@" 9>&-; }
+if [[ -n $RESUME_STATE ]]; then
+  # The kept container is never removed by a check that fails again.
+  CT_CREATED=1
+  PRESERVE_FAILED_CT=1
+  resume_inputs
+else
+SWEEP_LEFTOVERS=1
+python3 "${SCRIPT_DIR}/oci_image_cache.py" leftovers >>"${OCI_LOG:-/dev/null}" 2>&1 || true
 INSTANCE_ID=$(python3 "${SCRIPT_DIR}/oci_instances.py" prepare "$VMID" \
   --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE")
 INSTANCE_CONTRACT="$INSTANCE_ROOT/$VMID/oci-compose.json"
@@ -2250,6 +2345,7 @@ jq '.template' "$INSTANCE_CONTRACT" >"${CANONICAL_INPUT_DIR}/template.json"
 jq '.deployment' "$INSTANCE_CONTRACT" >"${CANONICAL_INPUT_DIR}/deployment.json"
 TEMPLATE_FILE="${CANONICAL_INPUT_DIR}/template.json"
 DEPLOYMENT_FILE="${CANONICAL_INPUT_DIR}/deployment.json"
+fi
 fi
 
 skopeo_transport_reference() {
@@ -2288,6 +2384,9 @@ resolve_image_manifest() {
   rm -f "$manifest_file" "$error_file"
 }
 
+if [[ -n $RESUME_STATE ]]; then
+  resume_start
+else
 if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
   ARCHIVE_PATH=$(jq -er '.archive' "$PROXMENUX_OCI_TRANSACTION")
   ARCHIVE_VOLUME=$ARCHIVE_PATH
@@ -3292,6 +3391,9 @@ if (( POST_START_CONFIGURATION_COUNT > 0 )); then
   fi
 fi
 
+fi
+
+READINESS_STAGE=1
 if [[ $START_AFTER == 1 && $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
   prepare_startup_healthcheck
   ready_step startup_healthcheck
@@ -3427,6 +3529,11 @@ apply_host_monitor_firewall
 INSTALL_COMPLETE=1
 if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] && ! oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" complete "$VMID" \
   --archive "$ARCHIVE_PATH" --digest "$DIGEST" ${OWN_ADDRESS:+--address "$OWN_ADDRESS"}; then
+  if [[ -n $RESUME_STATE ]]; then
+    # A check again finishes the installation with its record, or not at all.
+    INSTALL_COMPLETE=0
+    die "$(translate "The application record could not be completed; the container was kept.")"
+  fi
   msg_warn "$(translate "Container installed, but without a verifiable record for future updates.")"
 fi
 if [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") == true ]]; then
