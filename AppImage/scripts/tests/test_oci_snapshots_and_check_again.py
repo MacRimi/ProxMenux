@@ -19,7 +19,12 @@ import lxc_apps  # noqa: E402
 import oci_instance_info  # noqa: E402
 import permissions  # noqa: E402
 import test_oci_operation_guards as guards  # noqa: E402
-from test_script_socket_and_readers import terminal  # noqa: E402
+import importlib.util  # noqa: E402
+
+# The terminal routes need Flask, which some CI jobs that run these tests do not install.
+HAS_FLASK = importlib.util.find_spec("flask") is not None
+if HAS_FLASK:
+    from test_script_socket_and_readers import terminal  # noqa: E402
 
 APP = "83e373f2-5ccc-4548-9b89-22d0956d1c77"
 CONFIG = (f"#<!-- proxmenux-instance={APP} -->\narch: amd64\nparent: second\n"
@@ -103,6 +108,7 @@ class InstanceInfo(unittest.TestCase):
 
 
 class Controls(unittest.TestCase):
+    @unittest.skipUnless(HAS_FLASK, "Flask is required for the terminal routes")
     def test_check_again_needs_what_installing_needs(self):
         need = terminal()["_script_need"]
         self.assertEqual(need("oci/manage_instance.sh", {"ACTION": "check"}), "execute")
