@@ -1578,7 +1578,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                       {t(`storage.groups.${group}`)}
                     </p>
                   )}
-                  <div className="divide-y divide-border/60 rounded-lg border border-border">
+                  <div className="space-y-2">
                     {items.map((storage) => {
                       const isExcluded = storage.excluded === true
                       const hasError = storage.status === "error" && !isExcluded
@@ -1599,9 +1599,13 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                               }
                             },
                           } : {})}
-                          className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-3 py-2.5 text-sm md:gap-y-0 ${rowColumns} ${
-                            hasError ? "bg-red-500/5" : isExcluded ? "bg-purple-500/5 opacity-75" : ""
-                          } ${capabilities.admin && !isExcluded ? "cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : ""}`}
+                          // Each storage is a card; the one an administrator can open
+                          // gets the contrast of a clickable card, as the VM rows.
+                          className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 rounded-lg border border-black/10 px-3 py-2.5 text-sm dark:border-white/10 sm:border-border md:gap-y-0 ${rowColumns} ${
+                            hasError ? "bg-red-500/5" : isExcluded ? "bg-purple-500/5 opacity-75" : "sm:bg-card"
+                          } ${capabilities.admin && !isExcluded
+                            ? "cursor-pointer transition-colors max-sm:bg-black/5 max-sm:dark:bg-white/5 sm:hover:bg-black/5 sm:dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            : ""}`}
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={storage.name}>{storage.name}</span>
