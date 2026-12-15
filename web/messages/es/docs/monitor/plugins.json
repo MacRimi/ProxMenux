@@ -35,7 +35,7 @@
               [
                 "Bloques",
                 "Tarjetas de datos añadidas a una página del Monitor. Un programa del plugin toma las lecturas y el Monitor dibuja las tarjetas con sus propios componentes.",
-                "Silux, AOOSTAR LCD cards"
+                "AOOSTAR LCD cards"
               ]
             ]
           }
@@ -77,13 +77,6 @@
                 "Hardware",
                 "Instala un servicio en el host y funciona como root. Un AOOSTAR WTR MAX o GEM12+ PRO con su pantalla LCD frontal (USB <code>0416:90a1</code>). <code>amd64</code>.",
                 "<aoostarLink>phyrexia/aoostar-lcd-cards</aoostarLink>"
-              ],
-              [
-                "Silux",
-                "Detalles del hardware en cuatro bloques: detalles del procesador, módulos de memoria, firmware y plataforma, y sensores.",
-                "Hardware",
-                "Funciona como root, para leer SMBIOS. <code>amd64</code>.",
-                "<siluxLink>rcv11x/silux</siluxLink>"
               ]
             ]
           }
@@ -102,10 +95,6 @@
               {
                 "title": "AOOSTAR LCD cards",
                 "body": "De phyrexia, con licencia MIT. Instala el programa en <code>/opt/aoostar-lcd</code>, con una regla de udev y la unidad <code>aoostar-lcd.service</code>. La primera instalación crea <code>/etc/aoostar-lcd/config.yaml</code> a partir del ejemplo, y las actualizaciones lo conservan. Su bloque de estado, renovado cada 60 segundos, muestra el servicio, el dispositivo y las tarjetas activas, y pasa a aviso cuando el servicio no está activo o falta el panel."
-              },
-              {
-                "title": "Silux",
-                "body": "De rcv11x, con licencia GPL-3.0. Descarga el último AppImage de Silux, lo comprueba con el SHA256SUMS de su versión publicada y lo extrae en <code>/opt/silux</code>; una actualización hace lo mismo. Su recolector toma una lectura cada 120 segundos."
               }
             ]
           }
@@ -129,7 +118,7 @@
               ],
               [
                 "Ver la pestaña y los bloques de un plugin",
-                "Todo usuario cuyo perfil incluya el área del plugin: <strong>Nodo</strong> para EasyZFS, AOOSTAR LCD cards y Silux, <strong>Apps</strong> para ProxDnx. La pestaña de una app integrada se abre con la sesión del Monitor del usuario."
+                "Todo usuario cuyo perfil incluya el área del plugin: <strong>Nodo</strong> para EasyZFS y AOOSTAR LCD cards, <strong>Apps</strong> para ProxDnx. La pestaña de una app integrada se abre con la sesión del Monitor del usuario."
               ]
             ]
           }
@@ -207,7 +196,7 @@
             "items": [
               {
                 "title": "Cómo abre la app",
-                "body": "Para una app con puerto, la ficha enumera los modos que admite la app, para elegir uno: <strong>Dentro del Monitor (recomendado)</strong>, <em>Se abre en una pestaña de la página … con tu sesión del Monitor, sin inicio de sesión propio, y solo se accede a ella a través del Monitor.</em>, e <strong>Independiente</strong>, <em>Conserva su propia dirección (…) y su propio inicio de sesión, sin pestaña en el Monitor.</em> Cuando la app admite los dos, <strong>Dentro del Monitor (recomendado)</strong> está seleccionado. EasyZFS y ProxDnx ofrecen <strong>Independiente</strong>. Para una app sin puerto que instala un servicio, muestra <strong>Servicio</strong>: <em>Funciona como un servicio en este servidor, sin interfaz web propia.</em> Para una que solo instala un programa, como Silux, muestra <strong>Programa en este servidor</strong>: <em>Su instalador añade a este servidor el programa del que sus bloques leen los datos.</em>"
+                "body": "Para una app con puerto, la ficha enumera los modos que admite la app, para elegir uno: <strong>Dentro del Monitor (recomendado)</strong>, <em>Se abre en una pestaña de la página … con tu sesión del Monitor, sin inicio de sesión propio, y solo se accede a ella a través del Monitor.</em>, e <strong>Independiente</strong>, <em>Conserva su propia dirección (…) y su propio inicio de sesión, sin pestaña en el Monitor.</em> Cuando la app admite los dos, <strong>Dentro del Monitor (recomendado)</strong> está seleccionado. EasyZFS y ProxDnx ofrecen <strong>Independiente</strong>. Para una app sin puerto que instala un servicio, muestra <strong>Servicio</strong>: <em>Funciona como un servicio en este servidor, sin interfaz web propia.</em> Para una que solo instala un programa, muestra <strong>Programa en este servidor</strong>: <em>Su instalador añade a este servidor el programa del que sus bloques leen los datos.</em>"
               },
               {
                 "title": "Confirmación del identificador",
@@ -284,13 +273,6 @@
           "p": "Un bloque es una tarjeta de datos que un plugin añade a una página, después del contenido propio de la página, en su vista habitual. Un programa del plugin, el recolector, toma una lectura en el host con el intervalo que fija el plugin, y el Monitor dibuja el bloque con sus propios componentes: cifras, listas de valores, tablas, listas de estado, barras de progreso, distintivos y texto. Los valores aparecen como texto, nunca como HTML."
         },
         {
-          "figure": {
-            "src": "/monitor/plugins/hardware-blocks.png",
-            "alt": "Página Hardware con los bloques Processor details, Memory modules y Firmware and platform de Silux, cada uno con la etiqueta de Silux a la derecha de su título",
-            "caption": "Los bloques de Silux en la página Hardware."
-          }
-        },
-        {
           "list": {
             "items": [
               "Una etiqueta con el nombre del plugin, a la derecha del título del bloque, indica de dónde viene el bloque. Su descripción emergente dice <em>Del plugin</em> y el nombre.",
@@ -362,8 +344,7 @@
             "rows": [
               ["EasyZFS", "<code>/var/lib/easyzfs</code>, <code>/etc/easyzfs</code>"],
               ["ProxDnx", "<code>/root/.config/proxdnx</code>, <code>/var/log/proxdnx</code>"],
-              ["AOOSTAR LCD cards", "<code>/etc/aoostar-lcd</code>, <code>/var/lib/aoostar-lcd</code>"],
-              ["Silux", "Ninguno. Su desinstalador elimina <code>/opt/silux</code>."]
+              ["AOOSTAR LCD cards", "<code>/etc/aoostar-lcd</code>, <code>/var/lib/aoostar-lcd</code>"]
             ]
           }
         },
@@ -422,7 +403,7 @@
               { "href": "/docs/monitor/dashboard/catalog", "label": "Pestaña Menux", "tail": "donde está el recuadro Plugins de ProxMenux." },
               { "href": "/docs/monitor/access-auth#users-profiles", "label": "Usuarios y perfiles", "tail": "el perfil Administrador, las áreas y los modos de acceso." },
               { "href": "/docs/monitor/dashboard/storage", "label": "Pestaña Almacenamiento", "tail": "la página del plugin EasyZFS." },
-              { "href": "/docs/monitor/dashboard/hardware", "label": "Pestaña Hardware", "tail": "la página donde AOOSTAR LCD cards y Silux añaden sus bloques." },
+              { "href": "/docs/monitor/dashboard/hardware", "label": "Pestaña Hardware", "tail": "la página donde AOOSTAR LCD cards añade su bloque." },
               { "href": "/docs/monitor/api", "label": "Referencia API", "tail": "la API que lee ProxDnx." }
             ]
           }

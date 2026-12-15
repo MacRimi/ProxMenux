@@ -35,7 +35,7 @@
               [
                 "Blocks",
                 "Cards of data added to a page of the Monitor. A program of the plugin takes the readings and the Monitor draws the cards with its own components.",
-                "Silux, AOOSTAR LCD cards"
+                "AOOSTAR LCD cards"
               ]
             ]
           }
@@ -77,13 +77,6 @@
                 "Hardware",
                 "Installs a service on the host and runs as root. An AOOSTAR WTR MAX or GEM12+ PRO with its front LCD (USB <code>0416:90a1</code>). <code>amd64</code>.",
                 "<aoostarLink>phyrexia/aoostar-lcd-cards</aoostarLink>"
-              ],
-              [
-                "Silux",
-                "Hardware details in four blocks: processor details, memory modules, firmware and platform, and sensors.",
-                "Hardware",
-                "Runs as root, to read SMBIOS. <code>amd64</code>.",
-                "<siluxLink>rcv11x/silux</siluxLink>"
               ]
             ]
           }
@@ -102,10 +95,6 @@
               {
                 "title": "AOOSTAR LCD cards",
                 "body": "By phyrexia, under MIT. Installs the program in <code>/opt/aoostar-lcd</code>, with a udev rule and the <code>aoostar-lcd.service</code> unit. The first installation creates <code>/etc/aoostar-lcd/config.yaml</code> from the example; updates keep it. Its status block, refreshed every 60 seconds, shows the service, the device and the cards that are on, and turns to warning when the service is not active or the panel is missing."
-              },
-              {
-                "title": "Silux",
-                "body": "By rcv11x, under GPL-3.0. Downloads the latest Silux AppImage, checks it against the SHA256SUMS of its release and extracts it to <code>/opt/silux</code>; an update does the same. Its collector takes a reading every 120 seconds."
               }
             ]
           }
@@ -129,7 +118,7 @@
               ],
               [
                 "See the tab and the blocks of a plugin",
-                "Every user whose profile includes the area of the plugin: <strong>Node</strong> for EasyZFS, AOOSTAR LCD cards and Silux, <strong>Apps</strong> for ProxDnx. The tab of an integrated app opens with the Monitor session of the user."
+                "Every user whose profile includes the area of the plugin: <strong>Node</strong> for EasyZFS and AOOSTAR LCD cards, <strong>Apps</strong> for ProxDnx. The tab of an integrated app opens with the Monitor session of the user."
               ]
             ]
           }
@@ -207,7 +196,7 @@
             "items": [
               {
                 "title": "How the app opens",
-                "body": "For an app with a port, the sheet lists the modes the app supports, to choose one: <strong>Inside the Monitor (recommended)</strong>, <em>It opens in a tab of the … page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.</em>, and <strong>Standalone</strong>, <em>It keeps its own address (…) and its own sign-in, without a tab in the Monitor.</em> When the app supports both, <strong>Inside the Monitor (recommended)</strong> is selected. EasyZFS and ProxDnx offer <strong>Standalone</strong>. For an app without a port that installs a service, it shows <strong>Service</strong>: <em>It runs as a service on this server, without a web interface of its own.</em> For one that only installs a program, such as Silux, it shows <strong>Program on this server</strong>: <em>Its installer adds to this server the program its blocks read their data from.</em>"
+                "body": "For an app with a port, the sheet lists the modes the app supports, to choose one: <strong>Inside the Monitor (recommended)</strong>, <em>It opens in a tab of the … page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.</em>, and <strong>Standalone</strong>, <em>It keeps its own address (…) and its own sign-in, without a tab in the Monitor.</em> When the app supports both, <strong>Inside the Monitor (recommended)</strong> is selected. EasyZFS and ProxDnx offer <strong>Standalone</strong>. For an app without a port that installs a service, it shows <strong>Service</strong>: <em>It runs as a service on this server, without a web interface of its own.</em> For one that only installs a program, it shows <strong>Program on this server</strong>: <em>Its installer adds to this server the program its blocks read their data from.</em>"
               },
               {
                 "title": "Confirming the id",
@@ -284,13 +273,6 @@
           "p": "A block is a card of data that a plugin adds to a page, after the content of the page itself, in its regular view. A program of the plugin, the collector, takes a reading on the host at the interval the plugin sets, and the Monitor draws the block with its own components: figures, lists of values, tables, status lists, progress bars, badges and text. The values are shown as text, never as HTML."
         },
         {
-          "figure": {
-            "src": "/monitor/plugins/hardware-blocks.png",
-            "alt": "Hardware page with the Processor details, Memory modules and Firmware and platform blocks of Silux, each with the Silux chip on the right of its title",
-            "caption": "The blocks of Silux in the Hardware page."
-          }
-        },
-        {
           "list": {
             "items": [
               "A chip with the name of the plugin, on the right of the title of the block, marks where the block comes from. Its tooltip reads <em>From the plugin</em> and the name.",
@@ -362,8 +344,7 @@
             "rows": [
               ["EasyZFS", "<code>/var/lib/easyzfs</code>, <code>/etc/easyzfs</code>"],
               ["ProxDnx", "<code>/root/.config/proxdnx</code>, <code>/var/log/proxdnx</code>"],
-              ["AOOSTAR LCD cards", "<code>/etc/aoostar-lcd</code>, <code>/var/lib/aoostar-lcd</code>"],
-              ["Silux", "None. Its uninstaller deletes <code>/opt/silux</code>."]
+              ["AOOSTAR LCD cards", "<code>/etc/aoostar-lcd</code>, <code>/var/lib/aoostar-lcd</code>"]
             ]
           }
         },
@@ -422,7 +403,7 @@
               { "href": "/docs/monitor/dashboard/catalog", "label": "Menux tab", "tail": "where the ProxMenux plugins tile is." },
               { "href": "/docs/monitor/access-auth#users-profiles", "label": "Users and profiles", "tail": "the Administrator profile, the areas and the access modes." },
               { "href": "/docs/monitor/dashboard/storage", "label": "Storage tab", "tail": "the page of the EasyZFS plugin." },
-              { "href": "/docs/monitor/dashboard/hardware", "label": "Hardware tab", "tail": "the page where AOOSTAR LCD cards and Silux add their blocks." },
+              { "href": "/docs/monitor/dashboard/hardware", "label": "Hardware tab", "tail": "the page where AOOSTAR LCD cards adds its block." },
               { "href": "/docs/monitor/api", "label": "API Reference", "tail": "the API that ProxDnx reads." }
             ]
           }

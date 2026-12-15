@@ -12,7 +12,6 @@ const LINKS = {
   easyzfsLink: "https://easyzfs.cloudless.club",
   proxdnxLink: "https://github.com/macedot/ProxDnx",
   aoostarLink: "https://github.com/phyrexia/aoostar-lcd-cards",
-  siluxLink: "https://github.com/rcv11x/silux",
   readmeLink: "https://github.com/MacRimi/ProxMenux/blob/main/plugins/README.md",
 }
 
