@@ -3514,6 +3514,43 @@ def _empty_state() -> dict:
     }
 
 
+def _test_oci_image(vmid):
+    """Preview just this image, without saving a check or scheduling retries."""
+    record = _read_oci_record(vmid)
+    if not record:
+        error = "no OCI installation record for this container"
+        return None, error, None, error, None
+    secondary = _oci_secondary_member(record)
+    result = _oci_image_versions(vmid, with_latest=not secondary)
+    if result.get("busy") or _read_oci_record(vmid) != record:
+        error = "an OCI operation on this container is running"
+        return None, error, None, error, None
+
+    error = result.get("error")
+    if error and error.startswith("OCI engine unavailable:"):
+        error = "OCI engine unavailable"
+    if not result.get("installed_digest"):
+        return None, error, None, error, None
+
+    installed = result.get("installed_version")
+    latest = result.get("latest_version")
+    available = result.get("update_available")
+    # A rebuild may keep the same application version. In that case show
+    # both image identities, just as for images with no version label.
+    rebuilt = available and installed == latest
+    if not installed or rebuilt:
+        installed = _oci_image_label(installed, result.get("image_created"), result["installed_digest"])
+    if error:
+        return installed, None, None, error, None
+    if secondary:
+        return installed, None, None, "checked with the primary container", None
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", str(result.get("latest_digest"))):
+        return installed, None, None, "missing image digest", None
+    if not latest or rebuilt:
+        latest = _oci_image_label(latest, result.get("latest_image_created"), result["latest_digest"])
+    return installed, None, latest, None, available
+
+
 def test_config(vmid, payload: dict) -> tuple[bool, Any]:
     """Validate and execute an app-tracking draft without persisting it.
 
@@ -3527,14 +3564,20 @@ def test_config(vmid, payload: dict) -> tuple[bool, Any]:
         return False, config
 
     method = config.get("installed_via")
-    upstream_type = config.get("upstream_type")
-    if not upstream_type and config.get("repo"):
-        upstream_type = "github"
-
-    installed_version, installed_error = detect_installed_version(vmid, config)
-    latest_version, upstream_error, latest_published_at = fetch_latest_upstream_details(config)
     effective_regex = None
-    if method:
+    if method == "oci_image":
+        # Only the installation record selects the registry and image.
+        upstream_type = method
+        latest_published_at = None
+        installed_version, installed_error, latest_version, upstream_error, available = _test_oci_image(vmid)
+    else:
+        upstream_type = config.get("upstream_type")
+        if not upstream_type and config.get("repo"):
+            upstream_type = "github"
+        installed_version, installed_error = detect_installed_version(vmid, config)
+        latest_version, upstream_error, latest_published_at = fetch_latest_upstream_details(config)
+        available = compare(installed_version, latest_version)
+    if method and method != "oci_image":
         effective_regex = (
             config.get("file_regex") if method == "file"
             else config.get("installed_regex")
@@ -3560,7 +3603,7 @@ def test_config(vmid, payload: dict) -> tuple[bool, Any]:
             "published_at": latest_published_at,
             "error": upstream_error,
         },
-        "update_available": compare(installed_version, latest_version),
+        "update_available": available,
     }
 
 

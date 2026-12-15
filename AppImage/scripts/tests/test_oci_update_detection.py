@@ -67,6 +67,116 @@ def versions(engine, known=None, image=IMAGE, reference=REFERENCE, vmid=120):
         return lxc_apps._oci_image_versions(vmid, known=known)
 
 
+class OciDetectorPreview(unittest.TestCase):
+    def setUp(self):
+        self.record = {"vmid": 120, "status": "installed", "observed": {"image": IMAGE},
+                       "template": {"container_contract": {"image": {"reference": REFERENCE}}}}
+        self.read = self.enterContext(patch.object(lxc_apps, "_read_oci_record", return_value=self.record))
+        self.busy = self.enterContext(patch.object(lxc_apps, "_oci_operation_running", return_value=False))
+        self.enterContext(patch.object(lxc_apps, "_oci_catalog_icons", return_value={}))
+        self.enterContext(patch.object(lxc_apps.time, "sleep"))
+        for name in ("_write_sidecar", "_fire_update_notification", "_retry_oci_registry",
+                     "_recheck_after_oci_operation", "_pct_exec", "fetch_latest_upstream_details", "compare"):
+            forbidden = self.enterContext(patch.object(lxc_apps, name, side_effect=AssertionError(name)))
+            self.addCleanup(forbidden.assert_not_called)
+
+    def preview(self, engine, **fields):
+        with patch.object(lxc_apps, "_oci_state_module", return_value=engine):
+            ok, result = lxc_apps.test_config(120, {"name": "Example", "installed_via": "oci_image", **fields})
+        self.assertTrue(ok, result)
+        self.assertFalse(result["persisted"])
+        self.assertTrue(result["upstream"]["configured"])
+        self.assertEqual(result["upstream"]["type"], "oci_image")
+        self.assertIsNone(result["installed"]["effective_regex"])
+        return result
+
+    def test_only_the_record_selects_the_registry_and_image(self):
+        for registry in ("docker.io", "ghcr.io", "quay.io", "lscr.io", "registry.example:5000"):
+            with self.subTest(registry=registry):
+                repo = registry + "/owner/app"
+                self.record["template"]["container_contract"]["image"]["reference"] = repo + ":stable"
+                engine = Engine({"version": "2.0", "manifest_digest": PUBLISHED})
+                result = self.preview(engine, repo="other/source", image_reference="untrusted.example/test")
+                self.assertEqual(engine.asked, [repo + "@" + INSTALLED, repo + ":stable"])
+                self.assertEqual(result["installed"]["version"], "1.2.3")
+                self.assertEqual(result["upstream"]["version"], "2.0")
+                self.assertIs(result["update_available"], True)
+
+    def test_installed_registry_digest_and_platform_come_from_the_record(self):
+        digest = "sha256:" + "ef" * 32
+        self.record["observed"] = {"image": dict(IMAGE, architecture="arm64"), "resolved_registry_digest": digest}
+        engine = Engine()
+        with patch.object(engine, "resolve_candidate", wraps=engine.resolve_candidate) as resolve:
+            result = self.preview(engine, architecture="amd64", upstream_type="http_json",
+                                  upstream_url="https://untrusted.example/test", upstream_json_path="version")
+        self.assertEqual([call.args for call in resolve.call_args_list],
+                         [("ghcr.io/example/app@" + digest, "arm64"), (REFERENCE, "arm64")])
+        self.assertIs(result["update_available"], False)
+
+    def test_invalid_draft_stops_before_the_first_probe(self):
+        ok, _ = lxc_apps.test_config(120, {"installed_via": "oci_image", "name": ""})
+        self.assertFalse(ok)
+        self.read.assert_not_called()
+
+    def test_rebuild_and_equivalent_manifest_follow_the_native_comparison(self):
+        rebuilt = self.preview(Engine({"version": "1.2.3", "manifest_digest": PUBLISHED}))
+        self.assertTrue(rebuilt["update_available"])
+        self.assertIn("a1a1a1a1", rebuilt["installed"]["version"])
+        self.assertIn("b2b2b2b2", rebuilt["upstream"]["version"])
+        same = self.preview(Engine({"manifest_digest": PUBLISHED, "created": BUILT, "layers": LAYERS}))
+        self.assertIs(same["update_available"], False)
+        self.assertEqual(same["upstream"]["version"], "2026-11-01 · b2b2b2b2")
+
+    def test_failure_does_not_replace_the_installed_version_or_claim_no_update(self):
+        for failure, message in ((TimeoutError("private detail"), "registry unreachable"),
+                                 (ValueError("The registry refused access to the image."), "registry access refused")):
+            result = self.preview(Engine(failure=failure))
+            self.assertEqual(result["installed"]["version"], "1.2.3")
+            self.assertIsNone(result["installed"]["error"])
+            self.assertEqual(result["upstream"]["error"], message)
+            self.assertIsNone(result["upstream"]["version"])
+            self.assertIsNone(result["update_available"])
+            self.assertNotIn("private detail", json.dumps(result))
+
+    def test_missing_digest_is_not_a_successful_check(self):
+        result = self.preview(Engine({"version": "2.0"}))
+        self.assertEqual(result["upstream"]["error"], "missing image digest")
+        self.assertIsNone(result["upstream"]["version"])
+        self.assertIsNone(result["update_available"])
+
+    def test_busy_or_unmatched_installation_does_not_contact_a_registry(self):
+        engine = Engine()
+        self.busy.return_value = True
+        self.assertIn("operation", self.preview(engine)["upstream"]["error"])
+        self.busy.return_value = False
+        self.read.return_value = None
+        self.assertIn("no OCI installation record", self.preview(engine)["installed"]["error"])
+        self.assertEqual(engine.asked, [])
+
+    def test_secondary_member_reads_only_its_installed_digest(self):
+        self.record["stack_member"] = {"primary_vmid": 119}
+        engine = Engine()
+        result = self.preview(engine)
+        self.assertEqual(engine.asked, ["ghcr.io/example/app@" + INSTALLED])
+        self.assertIn("primary container", result["upstream"]["error"])
+        self.assertIsNone(result["update_available"])
+
+    def test_engine_failure_does_not_expose_exception_details(self):
+        with patch.object(lxc_apps, "_oci_state_module", side_effect=ImportError("private detail")):
+            ok, result = lxc_apps.test_config(120, {"name": "Example", "installed_via": "oci_image"})
+        self.assertTrue(ok)
+        self.assertEqual(result["upstream"]["error"], "OCI engine unavailable")
+        self.assertNotIn("private detail", json.dumps(result))
+        self.assertIsNone(result["update_available"])
+
+    def test_replaced_record_discards_both_results(self):
+        self.read.side_effect = [self.record, self.record, None]
+        result = self.preview(Engine())
+        self.assertIsNone(result["installed"]["version"])
+        self.assertIsNone(result["upstream"]["version"])
+        self.assertIsNone(result["update_available"])
+
+
 class InstalledImageNoLongerServed(unittest.TestCase):
     def test_the_record_describes_the_installed_image(self):
         result = versions(Engine(installed_gone=True))
