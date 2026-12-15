@@ -9,6 +9,7 @@ import { Button } from "./ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import { SystemOverview } from "./system-overview"
 import { StorageOverview } from "./storage-overview"
+import { StorageUsage } from "./storage-usage"
 import { PluginPageTabs } from "./plugin-page-tabs"
 import { NetworkMetrics } from "./network-metrics"
 import { VirtualMachines } from "./virtual-machines"
@@ -1009,7 +1010,7 @@ function MonitorDashboard({ product }: { product: Product }) {
           </TabsContent>
 
           <TabsContent value="storage" className="space-y-4 md:space-y-6 mt-0">
-            <PluginPageTabs page="storage">
+            <PluginPageTabs page="storage" actions={<StorageUsage />}>
               <StorageOverview key={`storage-${componentKey}`} />
             </PluginPageTabs>
           </TabsContent>

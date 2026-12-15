@@ -48,7 +48,9 @@ function keepRenewing() {
 // The app tabs of a page: "Back" shows the ProxMenux page as it is, and each
 // integrated app opens inside the page, served by the Monitor itself, with
 // the session of whoever opens it.
-export function PluginPageTabs({ page, children }: { page: string; children: ReactNode }) {
+// `actions` are the page's own buttons: they share the row of the tabs and
+// show only while the page itself is shown.
+export function PluginPageTabs({ page, children, actions }: { page: string; children: ReactNode; actions?: ReactNode }) {
   const { t, language } = useI18n()
   const { resolvedTheme } = useTheme()
   const [tabs, setTabs] = useState<PluginTab[]>([])
@@ -108,7 +110,9 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
 
   // The blocks of the plugins come after the blocks of the page.
   const pageContent = <>{children}<PluginBlocks page={page} /></>
-  if (tabs.length === 0) return pageContent
+  if (tabs.length === 0) {
+    return actions ? <><div className="flex justify-end">{actions}</div>{pageContent}</> : pageContent
+  }
 
   const open = (id: string) => {
     setActive(id)
@@ -128,7 +132,8 @@ export function PluginPageTabs({ page, children }: { page: string; children: Rea
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {active === "" && actions}
         {activeTab && state[activeTab.id] === "open" && (
           // The app in a window of its own, with the same session.
           <a href={activeTab.path} target="_blank" rel="noopener noreferrer"

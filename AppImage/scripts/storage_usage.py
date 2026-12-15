@@ -250,3 +250,200 @@ def analyze(kind, vmid, local_type, status, cached_disk, *, scan_vm=False):
         return result
     finally:
         _scan_lock.release()
+
+
+# What each Proxmox storage holds, by guest and by kind of content. Proxmox
+# lists the volumes itself; nothing is walked and nothing is changed.
+_contents_lock = threading.Lock()
+_STORAGE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,99}")
+_CONTENT_KINDS = ("iso", "vztmpl", "backup", "snippets", "import")
+
+
+def _storage_config(name, text):
+    """The type and options of one storage in storage.cfg."""
+    current = found = None
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line[0].isspace():
+            kind, _, ident = line.partition(":")
+            current = {"type": kind.strip(), "name": ident.strip()} if ident.strip() == name else None
+            if current:
+                found = current
+            continue
+        if current is not None:
+            key, _, value = line.strip().partition(" ")
+            current[key] = value.strip()
+    return found
+
+
+def _guest_names(root="/etc/pve/nodes"):
+    """VMID → (name, type) for every guest of the cluster: a shared storage
+    can hold disks and backups of guests on other nodes."""
+    guests = {}
+    try:
+        nodes = os.listdir(root)
+    except OSError:
+        return guests
+    for node in nodes:
+        for folder, kind, key in (("qemu-server", "qemu", "name"), ("lxc", "lxc", "hostname")):
+            path = os.path.join(root, node, folder)
+            try:
+                files = os.listdir(path)
+            except OSError:
+                continue
+            for file in files:
+                vmid = file[:-5]
+                if not file.endswith(".conf") or not vmid.isdigit():
+                    continue
+                name = ""
+                try:
+                    with open(os.path.join(path, file), encoding="utf-8", errors="replace") as handle:
+                        for line in handle:
+                            if line.startswith("["):
+                                break
+                            if line.startswith(key + ":"):
+                                name = line.split(":", 1)[1].strip()[:128]
+                except OSError:
+                    pass
+                guests[int(vmid)] = (name, kind)
+    return guests
+
+
+def _volumes(text):
+    """Rows of `pvesm list`: (volid, content, size, vmid)."""
+    rows = []
+    for line in text.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) < 4 or not fields[3].isdigit():
+            continue
+        vmid = int(fields[4]) if len(fields) > 4 and fields[4].isdigit() else None
+        rows.append((fields[0], fields[2], int(fields[3]), vmid))
+    return rows
+
+
+def _thin_usage(vgname, thinpool, text):
+    """Bytes in use of each thin volume of the pool, snapshots apart:
+    {lv: used} and {vmid: snapshot bytes}. A volume Proxmox has not
+    activated reports no usage and is left out."""
+    used, snapshots = {}, {}
+    try:
+        report = json.loads(text)["report"][0]["lv"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return used, snapshots
+    for lv in report:
+        if lv.get("vg_name") != vgname or lv.get("pool_lv") != thinpool:
+            continue
+        try:
+            size, percent = int(lv["lv_size"]), float(lv["data_percent"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        bytes_used = int(size * percent / 100)
+        name = lv.get("lv_name", "")
+        match = re.fullmatch(r"snap_(?:vm|base)-(\d+)-disk-\d+_.+", name)
+        if match:
+            snapshots[int(match.group(1))] = snapshots.get(int(match.group(1)), 0) + bytes_used
+        else:
+            used[name] = bytes_used
+    return used, snapshots
+
+
+def _zfs_usage(pool, text):
+    """{volume name: (used, used by snapshots)} under a ZFS pool."""
+    usage = {}
+    for line in text.splitlines():
+        fields = line.split("\t")
+        if len(fields) != 3 or not fields[0].startswith(pool + "/"):
+            continue
+        try:
+            usage[fields[0][len(pool) + 1:]] = (int(fields[1]), int(fields[2]))
+        except ValueError:
+            continue
+    return usage
+
+
+def contents(storage):
+    """Return a short error key or what the storage holds."""
+    if not isinstance(storage, str) or not _STORAGE_NAME.fullmatch(storage):
+        return {"error": "target"}
+    try:
+        with open("/etc/pve/storage.cfg", encoding="utf-8", errors="replace") as handle:
+            config = _storage_config(storage, handle.read())
+    except OSError:
+        config = None
+    if not config:
+        return {"error": "target"}
+    # One listing at a time; a second tab waits for the first instead of failing.
+    if not _contents_lock.acquire(timeout=60):
+        return {"error": "busy"}
+    try:
+        deadline = time.monotonic() + 45
+        try:
+            rows = _volumes(_run(0, ["pvesm", "list", storage], deadline, limit=16 * 1024 * 1024))
+        except Unavailable:
+            return {"error": "unavailable"}
+        kind = config["type"]
+        thin, thin_snapshots, zfs = {}, {}, {}
+        try:
+            if kind == "lvmthin" and config.get("vgname") and config.get("thinpool"):
+                thin, thin_snapshots = _thin_usage(config["vgname"], config["thinpool"], _run(
+                    0, ["lvs", "--reportformat", "json", "--units", "b", "--nosuffix",
+                        "-o", "lv_name,vg_name,lv_size,data_percent,pool_lv", config["vgname"]],
+                    min(deadline, time.monotonic() + 15), limit=8 * 1024 * 1024))
+            elif kind == "zfspool" and config.get("pool"):
+                zfs = _zfs_usage(config["pool"], _run(
+                    0, ["zfs", "list", "-Hp", "-t", "filesystem,volume", "-o", "name,used,usedbysnapshots",
+                        "-r", config["pool"]], min(deadline, time.monotonic() + 15), limit=8 * 1024 * 1024))
+        except Unavailable:
+            pass  # Allocated sizes are still shown.
+
+        names = _guest_names()
+        guests, other = {}, {}
+        for volid, content, size, vmid in rows:
+            volume = volid.split(":", 1)[-1]
+            if content in ("images", "rootdir") and vmid is not None:
+                guest = guests.setdefault(vmid, {"disks": 0, "allocated": 0, "used": 0, "used_known": True,
+                                                 "snapshots": None, "backups": 0, "backup_bytes": 0})
+                guest["disks"] += 1
+                guest["allocated"] += size
+                if kind == "lvmthin":
+                    if volume in thin:
+                        guest["used"] += thin[volume]
+                    else:
+                        guest["used_known"] = False
+                elif kind == "zfspool":
+                    if volume in zfs:
+                        guest["used"] += zfs[volume][0]
+                        guest["snapshots"] = (guest["snapshots"] or 0) + zfs[volume][1]
+                    else:
+                        guest["used_known"] = False
+                else:
+                    guest["used_known"] = False
+            elif content == "backup" and vmid is not None:
+                guest = guests.setdefault(vmid, {"disks": 0, "allocated": 0, "used": 0, "used_known": True,
+                                                 "snapshots": None, "backups": 0, "backup_bytes": 0})
+                guest["backups"] += 1
+                guest["backup_bytes"] += size
+            else:
+                key = content if content in _CONTENT_KINDS else "other"
+                entry = other.setdefault(key, {"count": 0, "bytes": 0})
+                entry["count"] += 1
+                entry["bytes"] += size
+        for vmid, snapshot_bytes in thin_snapshots.items():
+            guest = guests.setdefault(vmid, {"disks": 0, "allocated": 0, "used": 0, "used_known": True,
+                                             "snapshots": None, "backups": 0, "backup_bytes": 0})
+            guest["snapshots"] = (guest["snapshots"] or 0) + snapshot_bytes
+
+        result = []
+        for vmid, guest in guests.items():
+            name, guest_type = names.get(vmid, ("", ""))
+            used = guest["used"] if guest["disks"] and guest["used_known"] else None
+            result.append({"vmid": vmid, "name": name, "type": guest_type, "disks": guest["disks"],
+                           "allocated": guest["allocated"], "used": used, "snapshots": guest["snapshots"],
+                           "backups": guest["backups"], "backup_bytes": guest["backup_bytes"]})
+        result.sort(key=lambda g: -((g["used"] if g["used"] is not None else g["allocated"])
+                                    + (g["snapshots"] or 0) + g["backup_bytes"]))
+        return {"storage": storage, "type": kind, "guests": result, "content": other,
+                "thin": kind == "lvmthin", "zfs": kind == "zfspool"}
+    finally:
+        _contents_lock.release()

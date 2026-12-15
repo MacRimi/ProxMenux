@@ -225,6 +225,7 @@ _ACTION = {
     "/api/zfs-boot/v1/": "admin",
     # Scripts and tools.
     "/api/storage/analysis/": "admin",
+    "/api/storage/contents/": "admin",
     "/api/storage/smart/": "execute",
     "/api/managed-installs/refresh": "execute",
     "/api/oci/deploy": "execute",

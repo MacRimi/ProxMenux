@@ -474,7 +474,28 @@
     "stopped": "La máquina está parada.",
     "agent": "El agente QEMU no tiene datos recientes del disco.",
     "target": "La máquina seleccionada no está en este nodo.",
-    "unavailable": "No se pudo consultar el uso del disco."
+    "unavailable": "No se pudo consultar el uso del disco.",
+    "system": "Sistema (/)",
+    "contentsLoading": "Consultando el contenido del almacenamiento…",
+    "contentsScope": "Solo lectura. Proxmox lista lo que contiene el almacenamiento; no se cambia ni se elimina nada.",
+    "byGuest": "Por invitado",
+    "guestColumn": "Invitado",
+    "disks": "Discos",
+    "snapshots": "Snapshots",
+    "backups": "Backups",
+    "otherContent": "Otro contenido",
+    "content": {
+      "backup": "Backups de invitados eliminados",
+      "iso": "Imágenes ISO",
+      "vztmpl": "Plantillas de contenedor",
+      "import": "Ficheros de importación",
+      "snippets": "Snippets",
+      "other": "Otros"
+    },
+    "empty": "Este almacenamiento todavía no contiene nada.",
+    "thinNote": "Los discos muestran lo que ocupan de verdad frente a lo que tienen asignado; un pool thin se llena según crece lo ocupado. Proxmox no da esa lectura para los discos de los invitados parados, que muestran lo asignado.",
+    "pbsNote": "El tamaño de los backups es antes de deduplicar: en el servidor de backups ocupan menos.",
+    "allocated": "asignado"
   },
   "storage": {
     "loadingTitle": "Cargando datos de almacenamiento...",
@@ -1185,7 +1206,8 @@
       "writeShort": "W",
       "checksumShort": "CK",
       "slowIos": "E/S lentas",
-      "via": "a través de {name}"
+      "via": "a través de {name}",
+      "onlineCount": "{online}/{total} en línea"
     },
     "zfsBoot": {
       "title": "Discos de arranque",
@@ -1265,7 +1287,14 @@
     "diskCountOne": "disco {count}",
     "diskCountMany": "discos {count}",
     "observationVia": "a través de {bridge}",
-    "observationPreviousConnection": "Registrada a través de otra conexión, como una caja USB anterior: no cuenta para este disco."
+    "observationPreviousConnection": "Registrada a través de otra conexión, como una caja USB anterior: no cuenta para este disco.",
+    "activeCount": "{active}/{total} activos",
+    "groups": {
+      "local": "En este nodo",
+      "shared": "Compartidos y en red",
+      "backup": "Servidores de backup"
+    },
+    "totalCapacity": "capacidad total"
   },
   "details": {
     "temperature": {

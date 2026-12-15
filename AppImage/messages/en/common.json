@@ -783,7 +783,28 @@
     "stopped": "The guest is stopped.",
     "agent": "No recent disk data from the QEMU guest agent.",
     "target": "The selected guest is not on this node.",
-    "unavailable": "Disk usage is unavailable."
+    "unavailable": "Disk usage is unavailable.",
+    "system": "System (/)",
+    "contentsLoading": "Listing what this storage holds…",
+    "contentsScope": "Read-only. Proxmox lists what the storage holds; nothing is changed or deleted.",
+    "byGuest": "By guest",
+    "guestColumn": "Guest",
+    "disks": "Disks",
+    "snapshots": "Snapshots",
+    "backups": "Backups",
+    "otherContent": "Other content",
+    "content": {
+      "backup": "Backups of removed guests",
+      "iso": "ISO images",
+      "vztmpl": "Container templates",
+      "import": "Import files",
+      "snippets": "Snippets",
+      "other": "Other"
+    },
+    "empty": "This storage holds nothing yet.",
+    "thinNote": "Disks show the space they really take up out of the space assigned to them; a thin pool fills up as that space grows. Proxmox gives no reading for the disks of stopped guests, which show the space assigned.",
+    "pbsNote": "Backup sizes are before deduplication: the space they take up on the backup server is smaller.",
+    "allocated": "assigned"
   },
   "storage": {
     "loadingTitle": "Loading storage data...",
@@ -852,7 +873,8 @@
         "log": "Log",
         "cache": "Cache",
         "spare": "Spare"
-      }
+      },
+      "onlineCount": "{online}/{total} online"
     },
     "zfsBoot": {
       "title": "Boot disks",
@@ -1574,7 +1596,14 @@
     "diskExcluded": "Excluded",
     "diskExcludedTitle": "Excluded from periodic reads in Settings.",
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Recorded through another connection, such as an earlier USB enclosure: not counted for this disk."
+    "observationPreviousConnection": "Recorded through another connection, such as an earlier USB enclosure: not counted for this disk.",
+    "activeCount": "{active}/{total} active",
+    "groups": {
+      "local": "On this node",
+      "shared": "Shared and network",
+      "backup": "Backup servers"
+    },
+    "totalCapacity": "total capacity"
   },
   "details": {
     "temperature": {

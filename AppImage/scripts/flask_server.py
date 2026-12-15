@@ -6144,6 +6144,19 @@ def storage_usage_analysis(kind, vmid):
     return jsonify(result), code.get(result.get("error"), 200)
 
 
+@app.route('/api/storage/contents/<storage>', methods=['POST'])
+@require_admin_scope
+def storage_contents(storage):
+    """What a Proxmox storage holds, by guest and by content. Read-only, but
+    it lists every volume, so it runs only when asked."""
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_usage
+    result = storage_usage.contents(storage)
+    code = {"target": 404, "busy": 409, "unavailable": 503}
+    return jsonify(result), code.get(result.get("error"), 200)
+
+
 @app.route('/api/storage/summary', methods=['GET'])
 @require_auth
 def api_storage_summary():
