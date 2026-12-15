@@ -25,7 +25,7 @@
               [
                 "Web app",
                 "A web app installed on the host, on its own port. Integrated, it opens in a tab of a page of the Monitor with the Monitor session. Standalone, it keeps its own address and sign-in, without a tab.",
-                "EasyZFS, ProxDnx (standalone)"
+                "EasyZFS (integrated or standalone), ProxDnx (standalone)"
               ],
               [
                 "Service",
@@ -61,7 +61,7 @@
                 "EasyZFS",
                 "A web interface for ZFS pools, datasets, snapshots and shares.",
                 "Storage",
-                "Installs a service on the host. Standalone app on port 8880, with its own address and sign-in. <code>amd64</code> and <code>arm64</code>.",
+                "Installs a service on the host. Inside the Monitor by default, listening only on <code>127.0.0.1:8880</code>; standalone on port 8880 with its own address and sign-in if chosen at install. <code>amd64</code> and <code>arm64</code>.",
                 "<easyzfsLink>easyzfs.cloudless.club</easyzfsLink>"
               ],
               [
@@ -196,7 +196,7 @@
             "items": [
               {
                 "title": "How the app opens",
-                "body": "For an app with a port, the sheet lists the modes the app supports, to choose one: <strong>Inside the Monitor (recommended)</strong>, <em>It opens in a tab of the … page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.</em>, and <strong>Standalone</strong>, <em>It keeps its own address (…) and its own sign-in, without a tab in the Monitor.</em> When the app supports both, <strong>Inside the Monitor (recommended)</strong> is selected. EasyZFS and ProxDnx offer <strong>Standalone</strong>. For an app without a port that installs a service, it shows <strong>Service</strong>: <em>It runs as a service on this server, without a web interface of its own.</em> For one that only installs a program, it shows <strong>Program on this server</strong>: <em>Its installer adds to this server the program its blocks read their data from.</em>"
+                "body": "For an app with a port, the sheet lists the modes the app supports, to choose one: <strong>Inside the Monitor (recommended)</strong>, <em>It opens in a tab of the … page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.</em>, and <strong>Standalone</strong>, <em>It keeps its own address (…) and its own sign-in, without a tab in the Monitor.</em> When the app supports both, <strong>Inside the Monitor (recommended)</strong> is selected. EasyZFS offers both, and ProxDnx offers <strong>Standalone</strong>. For an app without a port that installs a service, it shows <strong>Service</strong>: <em>It runs as a service on this server, without a web interface of its own.</em> For one that only installs a program, it shows <strong>Program on this server</strong>: <em>Its installer adds to this server the program its blocks read their data from.</em>"
               },
               {
                 "title": "Confirming the id",

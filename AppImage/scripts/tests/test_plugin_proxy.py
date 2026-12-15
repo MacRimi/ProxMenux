@@ -20,7 +20,7 @@ from werkzeug.serving import make_server  # noqa: E402
 
 import plugin_proxy  # noqa: E402
 
-SECRET = "plugin-key"
+SECRET = "5f" * 32
 
 
 def free_port():
@@ -133,7 +133,7 @@ class Proxy(unittest.TestCase):
         headers = seen["headers"]
         self.assertEqual(seen["path"], "/plugins/demo/a%2Fb?x=1")
         self.assertEqual((headers["x-proxmenux-user"], headers["x-proxmenux-role"]), ("Pedro", "viewer"))
-        expected = hmac.new(SECRET.encode(), f"Pedro\nviewer\n{headers['x-proxmenux-timestamp']}".encode(),
+        expected = hmac.new(bytes.fromhex(SECRET), f"Pedro\nviewer\n{headers['x-proxmenux-timestamp']}".encode(),
                             hashlib.sha256).hexdigest()
         self.assertEqual(headers["x-proxmenux-signature"], expected)
         # The session of the tab and Proxmox tickets stay in the Monitor; the
@@ -182,7 +182,7 @@ class Proxy(unittest.TestCase):
         headers = plugin_proxy.identity(SECRET, "Łukasz@pve", "user", now=1700000000)
         self.assertEqual(headers["X-ProxMenux-User"], "%C5%81ukasz@pve")
         headers["X-ProxMenux-User"].encode("latin-1")
-        expected = hmac.new(SECRET.encode(), b"%C5%81ukasz@pve\nuser\n1700000000", hashlib.sha256).hexdigest()
+        expected = hmac.new(bytes.fromhex(SECRET), b"%C5%81ukasz@pve\nuser\n1700000000", hashlib.sha256).hexdigest()
         self.assertEqual(headers["X-ProxMenux-Signature"], expected)
 
     def test_requests_with_a_body(self):

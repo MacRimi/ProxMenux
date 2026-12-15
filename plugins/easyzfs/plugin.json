@@ -22,7 +22,7 @@
   "app": {
     "runtime": "host",
     "port": 8880,
-    "modes": ["standalone"],
+    "modes": ["integrated", "standalone"],
     "install": ["app/install.sh", "--port", "8880"],
     "update": ["app/install.sh", "--yes"],
     "uninstall": ["app/install.sh", "--uninstall", "--yes"],

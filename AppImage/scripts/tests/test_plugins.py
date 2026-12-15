@@ -187,8 +187,10 @@ class SessionTests(unittest.TestCase):
     def test_the_identity_is_signed_with_the_key_of_the_plugin(self):
         import hashlib
         import hmac
-        headers = plugin_proxy.identity("secret", "Pedro", "viewer", now=1700000000)
-        expected = hmac.new(b"secret", b"Pedro\nviewer\n1700000000", hashlib.sha256).hexdigest()
+        # The key is given as 64 hexadecimal characters and signs as its 32 bytes.
+        key = "a1" * 32
+        headers = plugin_proxy.identity(key, "Pedro", "viewer", now=1700000000)
+        expected = hmac.new(bytes.fromhex(key), b"Pedro\nviewer\n1700000000", hashlib.sha256).hexdigest()
         self.assertEqual(headers, {"X-ProxMenux-User": "Pedro", "X-ProxMenux-Role": "viewer",
                                    "X-ProxMenux-Timestamp": "1700000000", "X-ProxMenux-Signature": expected})
 
@@ -210,7 +212,7 @@ class SessionTests(unittest.TestCase):
 class AppVersionTests(unittest.TestCase):
     """The version shown is the one the app reports, not the package's."""
 
-    def serve(self, status, body):
+    def serve(self, status, body, only=None):
         import http.server
         import threading
 
@@ -219,6 +221,11 @@ class AppVersionTests(unittest.TestCase):
                 pass
 
             def do_GET(self):
+                if only and self.path != only:
+                    self.send_response(404)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -231,14 +238,21 @@ class AppVersionTests(unittest.TestCase):
         plugins._app_versions.clear()
         return server.server_address[1]
 
-    def plugin(self, port, state="installed"):
+    def plugin(self, port, state="installed", mode=None):
         data = manifest()
         data["app"] = dict(data["app"], port=port, version="/api/version")
-        return {"id": "easyzfs", "manifest": data, "problems": [], "state": {"status": state}}
+        return {"id": "easyzfs", "manifest": data, "problems": [],
+                "state": {"status": state, **({"mode": mode} if mode else {})}}
 
     def test_the_app_reports_its_version(self):
         port = self.serve(200, b'{"version": "2.9.33", "go": "1.24"}')
         self.assertEqual(plugins.app_version(self.plugin(port)), "2.9.33")
+
+    def test_an_integrated_app_reports_it_under_its_base_path(self):
+        port = self.serve(200, b'{"version": "2.9.34"}', only="/plugins/easyzfs/api/version")
+        self.assertEqual(plugins.app_version(self.plugin(port, mode="integrated")), "2.9.34")
+        plugins._app_versions.clear()
+        self.assertEqual(plugins.app_version(self.plugin(port)), "")
 
     def test_no_version_when_the_app_asks_for_a_sign_in_or_answers_nonsense(self):
         for status, body in ((401, b'{"error": "unauthorized"}'), (200, b"<html>"), (200, b'{"version": "<b>x</b>"}')):

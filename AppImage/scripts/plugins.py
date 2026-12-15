@@ -391,7 +391,10 @@ def app_version(plugin):
     app = manifest.get("app") or {}
     if not app.get("version") or not app.get("port") or app.get("runtime") != "host" or status(plugin) != "installed":
         return ""
-    key = (plugin["id"], app["port"], app["version"])
+    # An integrated app lives under its base path, version endpoint included.
+    path = (f"/plugins/{plugin['id']}/{app['version'].lstrip('/')}" if integrated(plugin)
+            else app["version"])
+    key = (plugin["id"], app["port"], path)
     now = time.monotonic()
     cached = _app_versions.get(key)
     if cached and now - cached[0] < APP_VERSION_SECONDS:
@@ -399,7 +402,7 @@ def app_version(plugin):
     version = ""
     connection = http.client.HTTPConnection("127.0.0.1", app["port"], timeout=2)
     try:
-        connection.request("GET", app["version"], headers={"Accept": "application/json"})
+        connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
         if response.status == 200:
             value = json.loads(response.read(4096) or b"{}").get("version")

@@ -130,7 +130,7 @@ The install, update and uninstall commands receive:
 | --- | --- |
 | `PROXMENUX_BASE_PATH` | `/plugins/<id>/`: the path the app is served under. Every page, asset, API call and WebSocket of the app has to live under it. |
 | `PROXMENUX_LISTEN` | `127.0.0.1:<port>`: where the app listens. Only the Monitor reaches it; it is not open to the network. |
-| `PROXMENUX_PLUGIN_SECRET` | The key, 64 hexadecimal characters, that signs who opens the app. It is the same on every run of the commands; keep it where the app reads its settings, readable only by the app. |
+| `PROXMENUX_PLUGIN_SECRET` | The key that signs who opens the app: 32 random bytes, written as 64 hexadecimal characters. It is the same on every run of the commands; keep it where the app reads its settings, readable only by the app. |
 
 The app receives every request at its full path, prefix included, with four headers that say who opens it:
 
@@ -139,7 +139,7 @@ The app receives every request at its full path, prefix included, with four head
 | `X-ProxMenux-User` | The Monitor account, percent-encoded as UTF-8 (an ASCII name arrives as it is); empty when the Monitor has no accounts. |
 | `X-ProxMenux-Role` | `admin` (administers the Monitor), `user` (may run actions in the area of the plugin) or `viewer` (may only look). |
 | `X-ProxMenux-Timestamp` | Seconds since 1970 when the Monitor sent the request. |
-| `X-ProxMenux-Signature` | HMAC-SHA256, in hexadecimal, of user (as it arrives), role and timestamp joined by line breaks (`user\nrole\ntimestamp`), with `PROXMENUX_PLUGIN_SECRET` as the key. |
+| `X-ProxMenux-Signature` | HMAC-SHA256, in hexadecimal, of user (as it arrives), role and timestamp joined by line breaks (`user\nrole\ntimestamp`), with the 32 bytes of `PROXMENUX_PLUGIN_SECRET` (decoded from hexadecimal) as the key. |
 
 The app trusts a request only when the signature matches and the timestamp is within five minutes, and then skips its own sign-in and applies the role: a `viewer` must not be able to change anything. Without valid headers it refuses the request. In Python:
 
@@ -150,7 +150,7 @@ from urllib.parse import unquote
 def proxmenux_user(headers, secret):
     user, role = headers.get("X-ProxMenux-User", ""), headers.get("X-ProxMenux-Role", "")
     stamp, signature = headers.get("X-ProxMenux-Timestamp", ""), headers.get("X-ProxMenux-Signature", "")
-    expected = hmac.new(secret.encode(), f"{user}\n{role}\n{stamp}".encode(), hashlib.sha256).hexdigest()
+    expected = hmac.new(bytes.fromhex(secret), f"{user}\n{role}\n{stamp}".encode(), hashlib.sha256).hexdigest()
     if not stamp.isdigit() or abs(time.time() - int(stamp)) > 300 or not hmac.compare_digest(signature, expected):
         return None
     return unquote(user), role
@@ -284,6 +284,6 @@ Every key given must match; within a key, any of its values is enough.
 
 ## Examples
 
-- [`easyzfs`](easyzfs/): a web app on the host, standalone, with its own address and sign-in. It runs the developer's own installer.
+- [`easyzfs`](easyzfs/): a web app on the host, integrated by default and standalone if chosen at install. It runs the developer's own installer, which reads the base path, the local address and the signing key of integrated mode.
 - [`aoostar-lcd`](aoostar-lcd/): a service without a web interface, for servers with the AOOSTAR front LCD, with a block that shows the state of the service, the panel and its cards. Its installer follows the steps of the project's README.
 - [`proxdnx`](proxdnx/): a standalone web app that reads the Monitor API with its own token. It installs the packages it needs only when they are missing, checks ports 80 and 443 first, and removes only what it installed.

@@ -25,7 +25,7 @@
               [
                 "App web",
                 "Una app web instalada en el host, en su propio puerto. Integrada, se abre en una pestaña de una página del Monitor con la sesión del Monitor. Independiente, conserva su propia dirección y su propio inicio de sesión, sin pestaña.",
-                "EasyZFS, ProxDnx (independientes)"
+                "EasyZFS (integrada o independiente), ProxDnx (independiente)"
               ],
               [
                 "Servicio",
@@ -61,7 +61,7 @@
                 "EasyZFS",
                 "Una interfaz web para pools, datasets, snapshots y recursos compartidos de ZFS.",
                 "Almacenamiento",
-                "Instala un servicio en el host. App independiente en el puerto 8880, con su propia dirección y su propio inicio de sesión. <code>amd64</code> y <code>arm64</code>.",
+                "Instala un servicio en el host. Dentro del Monitor por defecto, escuchando solo en <code>127.0.0.1:8880</code>; independiente en el puerto 8880, con su propia dirección y su propio inicio de sesión, si se elige al instalar. <code>amd64</code> y <code>arm64</code>.",
                 "<easyzfsLink>easyzfs.cloudless.club</easyzfsLink>"
               ],
               [
@@ -196,7 +196,7 @@
             "items": [
               {
                 "title": "Cómo abre la app",
-                "body": "Para una app con puerto, la ficha enumera los modos que admite la app, para elegir uno: <strong>Dentro del Monitor (recomendado)</strong>, <em>Se abre en una pestaña de la página … con tu sesión del Monitor, sin inicio de sesión propio, y solo se accede a ella a través del Monitor.</em>, e <strong>Independiente</strong>, <em>Conserva su propia dirección (…) y su propio inicio de sesión, sin pestaña en el Monitor.</em> Cuando la app admite los dos, <strong>Dentro del Monitor (recomendado)</strong> está seleccionado. EasyZFS y ProxDnx ofrecen <strong>Independiente</strong>. Para una app sin puerto que instala un servicio, muestra <strong>Servicio</strong>: <em>Funciona como un servicio en este servidor, sin interfaz web propia.</em> Para una que solo instala un programa, muestra <strong>Programa en este servidor</strong>: <em>Su instalador añade a este servidor el programa del que sus bloques leen los datos.</em>"
+                "body": "Para una app con puerto, la ficha enumera los modos que admite la app, para elegir uno: <strong>Dentro del Monitor (recomendado)</strong>, <em>Se abre en una pestaña de la página … con tu sesión del Monitor, sin inicio de sesión propio, y solo se accede a ella a través del Monitor.</em>, e <strong>Independiente</strong>, <em>Conserva su propia dirección (…) y su propio inicio de sesión, sin pestaña en el Monitor.</em> Cuando la app admite los dos, <strong>Dentro del Monitor (recomendado)</strong> está seleccionado. EasyZFS ofrece los dos, y ProxDnx ofrece <strong>Independiente</strong>. Para una app sin puerto que instala un servicio, muestra <strong>Servicio</strong>: <em>Funciona como un servicio en este servidor, sin interfaz web propia.</em> Para una que solo instala un programa, muestra <strong>Programa en este servidor</strong>: <em>Su instalador añade a este servidor el programa del que sus bloques leen los datos.</em>"
               },
               {
                 "title": "Confirmación del identificador",

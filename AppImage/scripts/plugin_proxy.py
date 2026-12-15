@@ -97,11 +97,12 @@ def read(plugin_id, value):
 def identity(secret, user, role, now=None):
     """The headers that tell the app who the user is. The user goes
     percent-encoded as UTF-8; the signature is the HMAC-SHA256, with the key
-    of the plugin, of user (as sent), role and timestamp joined by line
+    of the plugin (its 32 bytes, given to the app as 64 hexadecimal
+    characters), of user (as sent), role and timestamp joined by line
     breaks."""
     stamp = str(int(now if now is not None else time.time()))
     sent = quote(user, safe="@:._-+~!$&'()*,;=")
-    signature = hmac.new(secret.encode(), f"{sent}\n{role}\n{stamp}".encode(), hashlib.sha256).hexdigest()
+    signature = hmac.new(bytes.fromhex(secret), f"{sent}\n{role}\n{stamp}".encode(), hashlib.sha256).hexdigest()
     return {"X-ProxMenux-User": sent, "X-ProxMenux-Role": role,
             "X-ProxMenux-Timestamp": stamp, "X-ProxMenux-Signature": signature}
 
