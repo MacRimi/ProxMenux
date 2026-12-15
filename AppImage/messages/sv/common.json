@@ -5032,7 +5032,8 @@
       "serial": "Serie",
       "storageController": "Storage Controller",
       "attachedDisks": "Attached Disks",
-      "sharedMemory": "Delat minne"
+      "sharedMemory": "Delat minne",
+      "voltage": "Spänning"
     },
     "values": {
       "cores": "{count} kärnor",

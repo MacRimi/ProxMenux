@@ -5032,7 +5032,8 @@
       "serial": "Numéro de série",
       "storageController": "Contrôleur de stockage",
       "attachedDisks": "Disques connectés",
-      "sharedMemory": "Mémoire partagée"
+      "sharedMemory": "Mémoire partagée",
+      "voltage": "Tension"
     },
     "values": {
       "cores": "{count} cœurs",

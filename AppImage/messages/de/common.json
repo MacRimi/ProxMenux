@@ -5032,7 +5032,8 @@
       "serial": "Seriell",
       "storageController": "Speichercontroller",
       "attachedDisks": "Angehängte Datenträger",
-      "sharedMemory": "Gemeinsamer Speicher"
+      "sharedMemory": "Gemeinsamer Speicher",
+      "voltage": "Spannung"
     },
     "values": {
       "cores": "{count} Kerne",

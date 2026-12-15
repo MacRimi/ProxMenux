@@ -5032,7 +5032,8 @@
       "serial": "Serial",
       "storageController": "Controlador de armazenamento",
       "attachedDisks": "Discos anexados",
-      "sharedMemory": "Memória compartilhada"
+      "sharedMemory": "Memória compartilhada",
+      "voltage": "Tensão"
     },
     "values": {
       "cores": "{count} núcleos",

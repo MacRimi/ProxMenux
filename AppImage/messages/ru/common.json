@@ -5184,7 +5184,8 @@
       "rotationRate": "Скорость вращения",
       "classCode": "Код класса",
       "serial": "Серийный номер",
-      "sharedMemory": "Общая память"
+      "sharedMemory": "Общая память",
+      "voltage": "Напряжение"
     },
     "values": {
       "cores": "Ядер: {count}",

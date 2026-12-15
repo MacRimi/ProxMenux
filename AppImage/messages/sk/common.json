@@ -5183,7 +5183,8 @@
       "serial": "Sériové číslo",
       "storageController": "Radič úložiska",
       "attachedDisks": "Pripojené disky",
-      "sharedMemory": "Zdieľaná pamäť"
+      "sharedMemory": "Zdieľaná pamäť",
+      "voltage": "Napätie"
     },
     "values": {
       "cores": "{count} jadier",
