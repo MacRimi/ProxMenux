@@ -100,6 +100,7 @@ export const sidebarItems: MenuItem[] = [
       { title: "AI Assistant", i18nKey: "aiAssistant", href: "/docs/monitor/ai-assistant" },
       { title: "API Reference", i18nKey: "apiReference", href: "/docs/monitor/api" },
       { title: "Integrations", i18nKey: "integrations", href: "/docs/monitor/integrations" },
+      { title: "Plugins", i18nKey: "monitorPlugins", href: "/docs/monitor/plugins" },
     ],
   },
 

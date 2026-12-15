@@ -90,6 +90,7 @@
       "aiAssistant": "ИИ-ассистент",
       "apiReference": "Справочник API",
       "integrations": "Интеграции",
+      "monitorPlugins": "Плагины",
       "ociManager": "Приложения менеджера OCI",
       "ociOverview": "Обзор",
       "ociArchitecture": "Как преобразуется образ OCI",

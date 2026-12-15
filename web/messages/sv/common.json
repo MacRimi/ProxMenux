@@ -90,6 +90,7 @@
       "aiAssistant": "AI-assistent",
       "apiReference": "API-referens",
       "integrations": "Integrationer",
+      "monitorPlugins": "Tillägg",
       "ociManager": "OCI manager Apps",
       "ociOverview": "Översikt",
       "ociArchitecture": "Så anpassas en OCI-avbildning",

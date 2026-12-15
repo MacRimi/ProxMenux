@@ -79,7 +79,7 @@
               ],
               [
                 "Herramientas de ProxMenux",
-                "Un recuadro por cada sección del menú de consola. <strong>Plugins de ProxMenux</strong> aparece como <strong>Próximamente</strong>."
+                "Un recuadro por cada sección del menú de consola, y <strong>Plugins de ProxMenux</strong>, visible solo para el perfil <strong>Administrador</strong>."
               ],
               [
                 "Herramientas de Community Scripts",
@@ -303,6 +303,11 @@
                 "href": "/docs/monitor/dashboard/settings#navigation-order",
                 "label": "Pestaña Ajustes",
                 "tail": "el orden de las pestañas en la barra superior."
+              },
+              {
+                "href": "/docs/monitor/plugins",
+                "label": "Plugins",
+                "tail": "las apps de otros proyectos que instala el recuadro Plugins de ProxMenux."
               }
             ]
           }
