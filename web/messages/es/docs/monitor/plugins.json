@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "ProxMenux Monitor: plugins | Documentación de ProxMenux",
-    "description": "Plugins de ProxMenux Monitor: apps de otros proyectos que el Monitor instala en el host y muestra en sus páginas, en una pestaña o como bloques de datos. Los plugins oficiales, la instalación, la pestaña, los bloques, las actualizaciones, la desinstalación y los requisitos."
+    "description": "Plugins de ProxMenux Monitor: apps de otros proyectos que el Monitor instala en el host y muestra en sus páginas, en una pestaña o como bloques de datos. Los plugins oficiales, la instalación, las apps integradas e independientes, los bloques, las actualizaciones, la desinstalación y los requisitos."
   },
   "header": {
     "title": "Plugins",
-    "description": "Apps de otros proyectos que el Monitor instala en el host y muestra donde corresponde: en una pestaña de una de sus páginas, como bloques de datos o como un servicio que funciona por su cuenta.",
+    "description": "Apps de otros proyectos que el Monitor instala en el host y muestra donde corresponde: en una pestaña de una de sus páginas, en una dirección propia, como bloques de datos o como un servicio que funciona por su cuenta.",
     "section": "ProxMenux Monitor"
   },
   "sections": [
@@ -13,7 +13,7 @@
       "id": "overview",
       "blocks": [
         {
-          "p": "Un plugin incorpora a ProxMenux Monitor una app de otro proyecto. El Monitor instala la app en el host, la muestra en la página que le corresponde y la actualiza con el plugin. La app sigue siendo obra de su desarrollador, con su propia dirección, su propio inicio de sesión y sus propios datos, y nada de lo que trae el plugin funciona dentro del Monitor."
+          "p": "Un plugin incorpora a ProxMenux Monitor una app de otro proyecto. El Monitor instala la app en el host, la muestra en la página que le corresponde y la actualiza con el plugin. La app sigue siendo obra de su desarrollador, con sus propios datos, y nada de lo que trae el plugin funciona dentro del Monitor."
         },
         {
           "p": "Un plugin aporta una o varias de estas contribuciones:"
@@ -23,9 +23,9 @@
             "headers": ["Contribución", "Qué añade", "Ejemplo oficial"],
             "rows": [
               [
-                "App con pestaña",
-                "Una app web instalada en el host, en su propio puerto. Conserva su propia dirección y su propio inicio de sesión, y también puede aparecer en una pestaña de una página del Monitor.",
-                "EasyZFS, ProxDnx"
+                "App web",
+                "Una app web instalada en el host, en su propio puerto. Integrada, se abre en una pestaña de una página del Monitor con la sesión del Monitor. Independiente, conserva su propia dirección y su propio inicio de sesión, sin pestaña.",
+                "EasyZFS, ProxDnx (independientes)"
               ],
               [
                 "Servicio",
@@ -61,14 +61,14 @@
                 "EasyZFS",
                 "Una interfaz web para pools, datasets, snapshots y recursos compartidos de ZFS.",
                 "Almacenamiento",
-                "Instala un servicio en el host. App en el puerto 8880. <code>amd64</code> y <code>arm64</code>.",
+                "Instala un servicio en el host. App independiente en el puerto 8880, con su propia dirección y su propio inicio de sesión. <code>amd64</code> y <code>arm64</code>.",
                 "<easyzfsLink>easyzfs.cloudless.club</easyzfsLink>"
               ],
               [
                 "ProxDnx",
                 "Publica cada app de los contenedores LXC como <code>https://&lt;app&gt;.local</code> mediante Caddy y mDNS (Avahi), a partir de los datos del Monitor.",
                 "Apps",
-                "Instala un servicio en el host, funciona como root y lee la API del Monitor. App en el puerto 9973. <code>amd64</code> y <code>arm64</code>.",
+                "Instala un servicio en el host, funciona como root y lee la API del Monitor. App independiente en el puerto 9973, con su propia dirección y su propio inicio de sesión. <code>amd64</code> y <code>arm64</code>.",
                 "<proxdnxLink>macedot/ProxDnx</proxdnxLink>"
               ],
               [
@@ -124,12 +124,12 @@
             "headers": ["Acción", "Quién"],
             "rows": [
               [
-                "Abrir <strong>Plugins de ProxMenux</strong>, instalar, actualizar y desinstalar plugins, y cambiar sus interruptores",
+                "Abrir <strong>Plugins de ProxMenux</strong>, instalar, actualizar y desinstalar plugins, y activarlos o desactivarlos",
                 "Solo el perfil <strong>Administrador</strong>; un perfil personalizado no puede recibir este permiso. En el modo de acceso <strong>Abierto</strong> lo tiene cualquiera que llegue al Monitor, y en el modo <strong>Solo lectura</strong> no lo tiene nadie. Un token de API de solo lectura nunca lo tiene."
               ],
               [
                 "Ver la pestaña y los bloques de un plugin",
-                "Todo usuario cuyo perfil incluya el área del plugin: <strong>Nodo</strong> para EasyZFS, AOOSTAR LCD cards y Silux, <strong>Apps</strong> para ProxDnx."
+                "Todo usuario cuyo perfil incluya el área del plugin: <strong>Nodo</strong> para EasyZFS, AOOSTAR LCD cards y Silux, <strong>Apps</strong> para ProxDnx. La pestaña de una app integrada se abre con la sesión del Monitor del usuario."
               ]
             ]
           }
@@ -182,7 +182,7 @@
               ],
               [
                 "Ejecuta su app en este servidor, en el puerto …",
-                "El puerto de la app en el host."
+                "El puerto de la app en el host. Una app integrada escucha en él solo en <code>127.0.0.1</code>."
               ],
               [
                 "Instala los paquetes …",
@@ -198,7 +198,7 @@
         {
           "figure": {
             "src": "/monitor/plugins/plugin-sheet.png",
-            "alt": "Ficha de EasyZFS con sus datos, Qué pide, el enlace Web, App independiente, el interruptor Mostrarla también en una pestaña, el campo del identificador y el botón Instalar",
+            "alt": "Ficha de ProxDnx con sus datos, Qué pide, el enlace Web, el modo Independiente, el campo del identificador y el botón Instalar",
             "caption": "La ficha de un plugin antes de instalarlo."
           }
         },
@@ -207,7 +207,7 @@
             "items": [
               {
                 "title": "Cómo abre la app",
-                "body": "Para una app con puerto, la ficha muestra <strong>App independiente</strong> con su dirección y el interruptor <strong>Mostrarla también en una pestaña</strong>, activado por defecto: <em>En la página … del Monitor, con su propio inicio de sesión.</em> Para una app sin puerto que instala un servicio, muestra <strong>Servicio</strong>: <em>Funciona como un servicio en este servidor, sin interfaz web propia.</em> Para una que solo instala un programa, como Silux, muestra <strong>Programa en este servidor</strong>: <em>Su instalador añade a este servidor el programa del que sus bloques leen los datos.</em>"
+                "body": "Para una app con puerto, la ficha enumera los modos que admite la app, para elegir uno: <strong>Dentro del Monitor (recomendado)</strong>, <em>Se abre en una pestaña de la página … con tu sesión del Monitor, sin inicio de sesión propio, y solo se accede a ella a través del Monitor.</em>, e <strong>Independiente</strong>, <em>Conserva su propia dirección (…) y su propio inicio de sesión, sin pestaña en el Monitor.</em> Cuando la app admite los dos, <strong>Dentro del Monitor (recomendado)</strong> está seleccionado. EasyZFS y ProxDnx ofrecen <strong>Independiente</strong>. Para una app sin puerto que instala un servicio, muestra <strong>Servicio</strong>: <em>Funciona como un servicio en este servidor, sin interfaz web propia.</em> Para una que solo instala un programa, como Silux, muestra <strong>Programa en este servidor</strong>: <em>Su instalador añade a este servidor el programa del que sus bloques leen los datos.</em>"
               },
               {
                 "title": "Confirmación del identificador",
@@ -219,13 +219,13 @@
               },
               {
                 "title": "Fin de la instalación",
-                "body": "Cuando el instalador termina sin error, el plugin queda <strong>Instalado</strong> y activado, y su pestaña aparece si estaba elegida. Cuando falla, o cuando el terminal queda cerrado antes del final, el estado es <strong>Instalación fallida</strong>. Un plugin sin instalador queda activado al momento."
+                "body": "Cuando el instalador termina sin error, el plugin queda <strong>Instalado</strong> y activado, y una app integrada aparece como pestaña en su página. Cuando falla, o cuando el terminal queda cerrado antes del final, el estado es <strong>Instalación fallida</strong>. Un plugin sin instalador queda activado al momento."
               }
             ]
           }
         },
         {
-          "p": "Antes de copiar nada, el servidor comprueba, por este orden: que el plugin es para el producto de Proxmox, la arquitectura y el hardware del servidor; que el Monitor admite su tipo de app; que solo una app con puerto pide pestaña; el identificador escrito; que el plugin no está instalado todavía; y que el puerto de la app está libre. Un puerto ocupado detiene la instalación con el mensaje <em>port … is in use by</em> y el nombre del proceso."
+          "p": "Antes de copiar nada, el servidor comprueba, por este orden: que el plugin es para el producto de Proxmox, la arquitectura y el hardware del servidor; que el Monitor admite su tipo de app; que la app admite el modo elegido; el identificador escrito; que el plugin no está instalado todavía; y que el puerto de la app está libre. Un puerto ocupado detiene la instalación con el mensaje <em>port … is in use by</em> y el nombre del proceso."
         },
         {
           "p": "Mientras un comando no ha terminado, o después de un fallo, la tarjeta y la ficha muestran el estado del plugin, y la ficha ofrece <strong>Ejecutar otra vez</strong>, que repite el mismo comando en el terminal:"
@@ -247,17 +247,10 @@
     },
     {
       "id": "tab",
-      "title": "La pestaña en una página",
+      "title": "Apps integradas e independientes",
       "blocks": [
         {
-          "p": "Con <strong>Mostrarla también en una pestaña</strong> activado, la app también abre dentro de la página del Monitor que indica el plugin, como <strong>Almacenamiento</strong> para EasyZFS o <strong>Apps</strong> para ProxDnx. Arriba a la derecha de la página, un botón <strong>Volver</strong> con una flecha muestra la página habitual, seguido de un botón por app con su icono y su nombre. Cada app carga con su primer clic y permanece cargada mientras la página está abierta."
-        },
-        {
-          "figure": {
-            "src": "/monitor/plugins/storage-tab.png",
-            "alt": "Página Almacenamiento con el botón Volver y el botón de EasyZFS arriba a la derecha, y la interfaz de EasyZFS dentro de la página",
-            "caption": "EasyZFS en una pestaña de la página Almacenamiento."
-          }
+          "p": "Una app instalada con <strong>Dentro del Monitor (recomendado)</strong> se abre en una pestaña de la página del Monitor que indica el plugin. Arriba a la derecha de la página, un botón <strong>Volver</strong> con una flecha muestra la página habitual, seguido de un botón por app con su icono y su nombre. Cada app carga con su primer clic y permanece cargada mientras la página está abierta."
         },
         {
           "p": "Las páginas que muestran pestañas y bloques de plugins son <strong>General</strong>, <strong>Apps</strong>, <strong>Almacenamiento</strong>, <strong>Red</strong>, <strong>VM y LXC</strong>, <strong>Hardware</strong>, <strong>Registros del sistema</strong> y <strong>Backup</strong>, y en Proxmox Backup Server <strong>General</strong>, <strong>Datastores</strong>, <strong>Red</strong> y <strong>Hardware</strong>."
@@ -265,20 +258,21 @@
         {
           "list": {
             "items": [
-              "Cada pestaña llega a través de una pasarela del Monitor en su propio puerto, el primero libre entre <code>8100</code> y <code>8199</code>. La pasarela escucha en IPv4 e IPv6 y reenvía a la app en <code>127.0.0.1</code>.",
-              "El navegador abre la pestaña en el mismo nombre de host que el Monitor, en el puerto de la pasarela, así que ese puerto tiene que ser accesible desde el navegador. Detrás de un proxy inverso, el proxy tiene que publicar también ese puerto. El botón con una flecha que sale de un recuadro, a la izquierda de <strong>Volver</strong>, abre la app en una ventana nueva en esa dirección.",
-              "La pasarela usa el certificado del Monitor cuando el Monitor sirve <httpsLink>HTTPS</httpsLink>, y HTTP simple cuando no lo hace.",
-              "La pasarela retira las cabeceras <code>X-Frame-Options</code> y <code>Strict-Transport-Security</code> de la app y fija <code>frame-ancestors</code> en el Monitor, en su puerto 8008 o en el puerto HTTPS con el mismo nombre, como lo publica un proxy inverso, de modo que solo el Monitor puede mostrar la app dentro de una página. Reenvía las conexiones WebSocket igual que las peticiones normales.",
-              "Cuando la app no responde, la pestaña muestra <em>The app is not responding</em>.",
+              "El Monitor sirve la app en su propia dirección, en <code>/plugins/&lt;id&gt;/</code>, y la app escucha solo en <code>127.0.0.1</code>. La pestaña funciona igual cuando el Monitor se abre por su IP o a través de un proxy inverso, sin otro puerto, dominio ni regla del cortafuegos.",
+              "La pestaña se abre con la sesión del Monitor del usuario, sin inicio de sesión de la app. Solo la abren los usuarios cuyo perfil incluye el área del plugin. Con cada petición, la app recibe la cuenta y un rol firmados por el Monitor: <code>admin</code> para quien administra el Monitor, <code>user</code> para un perfil que puede ejecutar acciones, <code>viewer</code> para un perfil que solo puede consultar.",
+              "Abrir la pestaña da al navegador una sesión solo para <code>/plugins/&lt;id&gt;/</code>. Dura 10 minutos y se renueva cada 4 minutos mientras el Monitor sigue abierto, y al momento cuando el usuario vuelve a él tras una pausa. Cerrar la sesión del Monitor la termina.",
+              "Mientras se muestra una app, el botón <strong>Abrir en una ventana nueva</strong>, una flecha que sale de un recuadro a la izquierda de <strong>Volver</strong>, la abre en una ventana nueva con la misma sesión. Esa sesión solo se renueva mientras la página del Monitor sigue abierta; cuando caduca, la ventana muestra <em>Open this app from its tab in ProxMenux Monitor.</em>",
+              "Solo el Monitor puede mostrar la app dentro de una página.",
+              "Cuando la pestaña no se puede abrir, muestra <em>No se ha podido abrir …</em> con el nombre de la app y un botón <strong>Reintentar</strong>. Cuando la app no responde, la pestaña muestra <em>The app is not responding.</em>",
               "El Monitor pasa su tema y su idioma a la app en la dirección de la pestaña, como <code>proxmenux_theme</code> y <code>proxmenux_lang</code>, y los envía de nuevo cuando cambian."
             ]
           }
         },
         {
-          "p": "Cuando el cortafuegos de Proxmox tiene una regla que acepta el puerto del Monitor, <code>IN ACCEPT</code> con un <code>-dport</code> que incluye el 8008, solo, en una lista como <code>8006,8008</code> o en un rango, en <code>/etc/pve/local/host.fw</code> o <code>/etc/pve/firewall/cluster.fw</code>, al arrancar una pasarela el Monitor copia esa regla con solo el puerto de la pasarela en <code>host.fw</code>, bajo <code>[RULES]</code> y con el comentario <code>ProxMenux plugin &lt;id&gt;</code>, y aplica el cortafuegos. Sin esa regla no añade nada. La copia desaparece cuando la pasarela deja de funcionar: pestaña desactivada, plugin desactivado o plugin desinstalado."
+          "p": "Una app instalada con <strong>Independiente</strong> conserva su propia dirección y su propio inicio de sesión, y no tiene pestaña en el Monitor. Su ficha muestra <strong>Dirección:</strong> con el enlace a la app, mientras que la ficha de una app integrada muestra <em>Se abre en una pestaña de la página … del Monitor.</em>"
         },
         {
-          "p": "Un plugin instalado tiene dos interruptores en su ficha. <strong>Activado</strong> enciende o apaga el plugin entero: apagado, su pestaña y sus bloques quedan ocultos y su recolector deja de funcionar. <strong>Mostrarla también en una pestaña</strong> añade o elimina la pestaña de una app con puerto, con su pasarela y su regla del cortafuegos."
+          "p": "Un plugin instalado tiene en su ficha el interruptor <strong>Activado</strong>, que enciende o apaga el plugin entero: apagado, su pestaña y sus bloques quedan ocultos y su recolector deja de funcionar."
         }
       ]
     },
@@ -338,7 +332,7 @@
           "p": "La actualización pide de nuevo el identificador cuando la versión nueva añade permisos o paquetes, o cambia el puerto de la app o el lugar donde funciona. La ficha muestra entonces <em>La versión nueva pide permisos o paquetes nuevos, o mueve su app a otro puerto. Escribe … para confirmar.</em>"
         },
         {
-          "p": "La actualización copia la versión nueva del plugin sobre la instalada y ejecuta su comando de actualización en un terminal con el título <strong>Actualizar</strong> y el nombre del plugin. Cuando falla, el estado es <strong>Actualización fallida</strong>: el plugin sigue activado y con sus interruptores, su recolector sigue funcionando y <strong>Ejecutar otra vez</strong> repite la actualización."
+          "p": "La actualización copia la versión nueva del plugin sobre la instalada y ejecuta su comando de actualización en un terminal con el título <strong>Actualizar</strong> y el nombre del plugin. Cuando falla, el estado es <strong>Actualización fallida</strong>: el plugin sigue activado, su pestaña y su recolector siguen funcionando, y <strong>Ejecutar otra vez</strong> repite la actualización. Mientras se ejecuta una actualización, la pestaña de una app integrada queda oculta."
         }
       ]
     },
@@ -352,7 +346,7 @@
         {
           "list": {
             "items": [
-              "<em>Elimina el plugin, su pestaña y su entrada de este servidor.</em>",
+              "<em>Elimina el plugin y su pestaña de este servidor.</em>",
               "<em>Ejecuta el desinstalador de su app en el terminal.</em>, cuando el plugin tiene desinstalador.",
               "<em>Conserva los datos de la app en</em>, seguido de sus carpetas de datos.",
               "Los botones <strong>Cancelar</strong> y <strong>Desinstalar</strong>."
@@ -376,7 +370,7 @@
         {
           "calloutWarning": {
             "title": "Desinstalación incompleta",
-            "body": "Cuando el desinstalador falla, el estado es <strong>Desinstalación incompleta</strong> y la ficha muestra <em>El desinstalador falló y la desinstalación quedó incompleta. Revisa su salida y ejecútalo otra vez.</em> En este estado la ficha ofrece <strong>Ejecutar otra vez</strong>, que repite el desinstalador, en lugar de <strong>Desinstalar</strong>. A su lado, <strong>Eliminar sin el desinstalador</strong>, tras una confirmación, elimina el plugin, su pestaña y su pasarela del Monitor sin volver a ejecutar el desinstalador; lo que su app instaló en el servidor se queda allí."
+            "body": "Cuando el desinstalador falla, el estado es <strong>Desinstalación incompleta</strong> y la ficha muestra <em>El desinstalador falló y la desinstalación quedó incompleta. Revisa su salida y ejecútalo otra vez.</em> En este estado la ficha ofrece <strong>Ejecutar otra vez</strong>, que repite el desinstalador, en lugar de <strong>Desinstalar</strong>. A su lado, <strong>Eliminar sin el desinstalador</strong>, tras una confirmación, elimina el plugin y su pestaña del Monitor sin volver a ejecutar el desinstalador; lo que su app instaló en el servidor se queda allí."
           }
         }
       ]
@@ -395,7 +389,7 @@
               ],
               [
                 "Hardware",
-                "Un plugin para un dispositivo lo nombra y lo identifica por los nombres de fabricante y producto de DMI, por identificadores USB o por ambos. Cada tipo de identificador indicado tiene que coincidir, y basta con cualquier valor de un tipo. Su tarjeta y su ficha muestran una etiqueta que nombra el hardware. Sin el dispositivo, el plugin sigue en la lista, y su ficha muestra <em>Este plugin es solo para</em> y el hardware en lugar de <strong>Instalar</strong>. Un plugin instalado conserva su ficha y sus interruptores cuando falta el dispositivo, y sus actualizaciones esperan a que vuelva a estar conectado."
+                "Un plugin para un dispositivo lo nombra y lo identifica por los nombres de fabricante y producto de DMI, por identificadores USB o por ambos. Cada tipo de identificador indicado tiene que coincidir, y basta con cualquier valor de un tipo. Su tarjeta y su ficha muestran una etiqueta que nombra el hardware. Sin el dispositivo, el plugin sigue en la lista, y su ficha muestra <em>Este plugin es solo para</em> y el hardware en lugar de <strong>Instalar</strong>. Un plugin instalado conserva su ficha y su interruptor <strong>Activado</strong> cuando falta el dispositivo, y sus actualizaciones esperan a que vuelva a estar conectado."
               ],
               [
                 "Versión del Monitor",
@@ -411,7 +405,7 @@
       "title": "Escribir un plugin",
       "blocks": [
         {
-          "p": "Un plugin es una carpeta con un manifiesto <code>plugin.json</code> que describe su app, sus comandos, su recolector y sus bloques. El formato y las reglas de cada parte están en <readmeLink>plugins/README.md</readmeLink> del repositorio de ProxMenux."
+          "p": "Un plugin es una carpeta con un manifiesto <code>plugin.json</code> que describe su app, sus comandos, su recolector y sus bloques. El formato y las reglas de cada parte están en <readmeLink>plugins/README.md</readmeLink> del repositorio de ProxMenux, que también describe lo que una app tiene que admitir para instalarse dentro del Monitor: la ruta en la que se sirve, la dirección local en la que escucha y las cabeceras firmadas que identifican al usuario."
         },
         {
           "p": "Una carpeta de plugin copiada a mano en <code>/usr/local/share/proxmenux/plugins</code> aparece con el distintivo <strong>Sin origen</strong> y la nota <em>Su repositorio se eliminó o se copió a mano: sigue funcionando, sin actualizaciones.</em> El plugin empieza desactivado."
@@ -427,7 +421,7 @@
             "items": [
               { "href": "/docs/monitor/dashboard/catalog", "label": "Pestaña Menux", "tail": "donde está el recuadro Plugins de ProxMenux." },
               { "href": "/docs/monitor/access-auth#users-profiles", "label": "Usuarios y perfiles", "tail": "el perfil Administrador, las áreas y los modos de acceso." },
-              { "href": "/docs/monitor/dashboard/storage", "label": "Pestaña Almacenamiento", "tail": "la página donde abre EasyZFS." },
+              { "href": "/docs/monitor/dashboard/storage", "label": "Pestaña Almacenamiento", "tail": "la página del plugin EasyZFS." },
               { "href": "/docs/monitor/dashboard/hardware", "label": "Pestaña Hardware", "tail": "la página donde AOOSTAR LCD cards y Silux añaden sus bloques." },
               { "href": "/docs/monitor/api", "label": "Referencia API", "tail": "la API que lee ProxDnx." }
             ]

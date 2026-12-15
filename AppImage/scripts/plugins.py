@@ -1,8 +1,10 @@
 """Monitor plugins: installed manifests, their state and what the pages show.
 
 A plugin is a folder under PLUGINS_DIR with a plugin.json manifest. Nothing a
-plugin ships runs inside the Monitor: app tabs are served through a gateway on
-their own port (plugin_gateway.py) and the icon is only shown as an image.
+plugin ships runs inside the Monitor process. An app installed in integrated
+mode opens in a tab of its page, served by the Monitor under /plugins/<id>/
+(plugin_proxy.py); one installed in standalone mode keeps its own address.
+The icon is only shown as an image.
 """
 import base64
 import http.client
@@ -26,8 +28,6 @@ PAGES = ("overview", "apps", "storage", "network", "hardware", "vms", "backup", 
 RUNTIMES = ("host", "oci", "lxc", "vm")
 MODES = ("integrated", "standalone")
 RESERVED_PORTS = frozenset({8006, 8007, 8008})
-GATEWAY_FIRST_PORT = 8100
-GATEWAY_LAST_PORT = 8199
 ICON_MAX_BYTES = 65536
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,47}$")
@@ -119,8 +119,6 @@ APP_VERSION_SECONDS = 60
 _app_versions = {}
 _RANGE_RE = re.compile(r"^(>=|<=|>|<|=)?(\d+)$")
 _lock = threading.RLock()
-_tabs_cache = {"at": 0.0, "entries": None}
-TABS_CACHE_SECONDS = 5
 
 
 class PluginError(Exception):
@@ -211,10 +209,12 @@ def validate(manifest, folder):
             modes = app.get("modes")
             if not isinstance(modes, list) or not modes or any(m not in MODES for m in modes):
                 problems.append("invalid app.modes")
+            elif "integrated" in modes and port is None:
+                problems.append("integrated mode needs app.port")
             for field in ("health", "version"):
                 if app.get(field) is not None and not _path(app.get(field)):
                     problems.append(f"invalid app.{field}")
-            for field in ("install", "update", "uninstall", "standalone"):
+            for field in ("install", "update", "uninstall"):
                 command = app.get(field)
                 if command is not None and not _command(command):
                     problems.append(f"invalid app.{field}")
@@ -255,10 +255,12 @@ def _read_state():
 
 
 def _write_state(state):
-    _tabs_cache["entries"] = None
     os.makedirs(PLUGINS_DIR, exist_ok=True)
     temp = STATE_FILE + ".tmp"
-    with open(temp, "w") as handle:
+    # It holds the keys of the integrated apps: readable only by root from
+    # the moment it exists.
+    descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "w") as handle:
         json.dump(state, handle, indent=2, sort_keys=True)
     os.chmod(temp, 0o600)
     os.replace(temp, STATE_FILE)
@@ -344,65 +346,40 @@ def _port_free(port):
     return True
 
 
-def _pick_gateway_port(state, plugin_id):
-    taken = {entry.get("gateway_port") for key, entry in state.items() if key != plugin_id}
-    for port in range(GATEWAY_FIRST_PORT, GATEWAY_LAST_PORT + 1):
-        if port not in taken and _port_free(port):
-            return port
-    raise PluginError("no free gateway port")
+def integrated(plugin):
+    """Whether the app of an installed plugin is served by the Monitor, in a
+    tab of its page."""
+    manifest = plugin["manifest"] or {}
+    app = manifest.get("app") or {}
+    return plugin["state"].get("mode") == "integrated" and bool(app.get("port")) and app.get("runtime") == "host"
 
 
-def tab_entries():
-    """Plugins whose app shows in a tab: id, page, area, gateway port and app port.
-    Read on every Monitor response for its CSP, so kept for a few seconds."""
-    now = time.monotonic()
-    cached = _tabs_cache["entries"]
-    if cached is not None and now - _tabs_cache["at"] < TABS_CACHE_SECONDS:
-        return [dict(e) for e in cached]
-    entries = _read_tab_entries()
-    _tabs_cache.update(at=now, entries=entries)
-    return [dict(e) for e in entries]
-
-
-def _read_tab_entries():
-    entries = []
+def app_target(plugin_id):
+    """The port and key of an integrated app that may be opened now, or None."""
     for plugin in installed():
-        manifest, state = plugin["manifest"], plugin["state"]
-        if not manifest or not state.get("enabled") or not state.get("tab"):
+        if plugin["id"] != plugin_id:
             continue
-        app = manifest.get("app") or {}
-        port = state.get("gateway_port")
-        if not isinstance(port, int) or app.get("runtime") != "host":
-            continue
-        entries.append({"id": plugin["id"], "name": manifest["name"], "version": manifest["version"],
-                        "page": manifest["page"], "area": manifest["area"],
-                        "gateway_port": port, "app_port": app["port"]})
-    return entries
-
-
-def _gateway_scheme():
-    import plugin_gateway
-    return plugin_gateway.scheme()
+        state = plugin["state"]
+        if (not plugin["manifest"] or not integrated(plugin) or not state.get("enabled")
+                or status(plugin) not in ("installed", "update_failed") or not state.get("app_secret")):
+            return None
+        return {"port": plugin["manifest"]["app"]["port"], "secret": state["app_secret"],
+                "area": plugin["manifest"]["area"], "page": plugin["manifest"]["page"]}
+    return None
 
 
 def page_tabs(page, may_read_area):
-    """The app tabs of a page that the caller may see."""
-    scheme = _gateway_scheme()
-    return [{"id": e["id"], "name": e["name"], "version": e["version"],
-             "port": e["gateway_port"], "scheme": scheme, "icon": icon(e["id"])}
-            for e in tab_entries() if e["page"] == page and may_read_area(e["area"])]
-
-
-def frame_sources(host):
-    """CSP frame-src sources for the gateways, on the host the browser used
-    and with the scheme of the gateways, whatever a reverse proxy in front
-    of the Monitor uses."""
-    scheme = _gateway_scheme()
-    if host.startswith("["):
-        hostname = host[:host.index("]") + 1]
-    else:
-        hostname = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
-    return [f"{scheme}://{hostname}:{e['gateway_port']}" for e in tab_entries()]
+    """The integrated apps of a page that the caller may see."""
+    tabs = []
+    for plugin in installed():
+        manifest = plugin["manifest"]
+        if not manifest or manifest.get("page") != page or not may_read_area(manifest["area"]):
+            continue
+        if not app_target(plugin["id"]):
+            continue
+        tabs.append({"id": plugin["id"], "name": manifest["name"], "version": manifest["version"],
+                     "path": f"/plugins/{plugin['id']}/", "icon": icon(plugin["id"])})
+    return tabs
 
 
 def app_version(plugin):
@@ -451,28 +428,6 @@ def set_enabled(plugin_id, enabled):
         state = _read_state()
         entry = dict(state.get(plugin_id) or {})
         entry["enabled"] = bool(enabled)
-        if enabled and entry.get("tab") and not entry.get("gateway_port"):
-            entry["gateway_port"] = _pick_gateway_port(state, plugin_id)
-        state[plugin_id] = entry
-        _write_state(state)
-        return entry
-
-
-def set_tab(plugin_id, tab):
-    with _lock:
-        plugin = _find(plugin_id)
-        manifest = plugin["manifest"]
-        if not manifest or not manifest.get("app"):
-            raise PluginError("the plugin has no app")
-        if manifest["app"].get("runtime") != "host":
-            raise PluginError("tabs for apps in a container are not available yet")
-        if tab and not manifest["app"].get("port"):
-            raise PluginError("the app has no web interface")
-        state = _read_state()
-        entry = dict(state.get(plugin_id) or {})
-        entry["tab"] = bool(tab)
-        if tab and not entry.get("gateway_port"):
-            entry["gateway_port"] = _pick_gateway_port(state, plugin_id)
         state[plugin_id] = entry
         _write_state(state)
         return entry
@@ -496,11 +451,6 @@ def finish_run(plugin_id, action, exit_code):
             entry.pop("error", None)
             if action == "install":
                 entry["enabled"] = True
-                if entry.get("tab") and not entry.get("gateway_port"):
-                    try:
-                        entry["gateway_port"] = _pick_gateway_port(state, plugin_id)
-                    except PluginError:
-                        entry["tab"] = False
         else:
             entry["status"] = f"{action}_failed"
             # A negative code is a signal: the terminal was closed, or the
@@ -585,7 +535,7 @@ def summary(plugin):
         "page": manifest.get("page", ""),
         "problems": plugin["problems"],
         "enabled": bool(state.get("enabled")),
-        "tab": bool(state.get("tab")),
+        "integrated": integrated(plugin),
         "status": status(plugin),
         "error": state.get("error", ""),
         "mode": state.get("mode"),

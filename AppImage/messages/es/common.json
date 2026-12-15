@@ -9461,10 +9461,8 @@
       "homepage": "Web",
       "thirdPartyNote": "ProxMenux no revisa el repositorio {name}. Instalar desde él es responsabilidad tuya.",
       "otherSource": "Ya hay instalado un plugin con este identificador de otro origen.",
-      "standalone": "App independiente",
-      "standaloneHint": "Conserva su propia dirección ({address}) y su propio inicio de sesión.",
-      "showTab": "Mostrarla también en una pestaña",
-      "showTabHint": "En la página {page} del Monitor, con su propio inicio de sesión.",
+      "standalone": "Independiente",
+      "standaloneHint": "Conserva su propia dirección ({address}) y su propio inicio de sesión, sin pestaña en el Monitor.",
       "updateNote": "Hay una versión nueva del plugin: {from} → {to}.",
       "confirmInstall": "Este plugin pide acceso total al host. Escribe {id} para confirmar.",
       "confirmUpdate": "La versión nueva pide permisos o paquetes nuevos, o mueve su app a otro puerto. Escribe {id} para confirmar.",
@@ -9481,7 +9479,7 @@
       "address": "Dirección:",
       "uninstall": "Desinstalar",
       "uninstallTitle": "¿Desinstalar {name}?",
-      "uninstallRemoves": "Elimina el plugin, su pestaña y su pasarela de este servidor.",
+      "uninstallRemoves": "Elimina el plugin y su pestaña de este servidor.",
       "uninstallRuns": "Ejecuta el desinstalador de su app en el terminal.",
       "uninstallKeeps": "Conserva los datos de la app en",
       "terminalUninstall": "Desinstalar {name}",
@@ -9493,7 +9491,10 @@
       "programHint": "Su instalador añade a este servidor el programa del que sus bloques leen los datos.",
       "forceRemove": "Eliminar sin el desinstalador",
       "forceRemoveTitle": "¿Eliminar {name} sin su desinstalador?",
-      "forceRemoveNote": "Elimina el plugin, su pestaña y su pasarela del Monitor sin volver a ejecutar el desinstalador. Lo que su app instaló en el servidor se queda allí."
+      "forceRemoveNote": "Elimina el plugin y su pestaña del Monitor sin volver a ejecutar el desinstalador. Lo que su app instaló en el servidor se queda allí.",
+      "integrated": "Dentro del Monitor (recomendado)",
+      "integratedHint": "Se abre en una pestaña de la página {page} con tu sesión del Monitor, sin inicio de sesión propio, y solo se accede a ella a través del Monitor.",
+      "integratedInstalled": "Se abre en una pestaña de la página {page} del Monitor."
     },
     "repositories": {
       "title": "Repositorios de plugins",
@@ -9530,6 +9531,10 @@
         "error": "Error",
         "off": "Apagado"
       }
+    },
+    "tab": {
+      "failed": "No se ha podido abrir {name}.",
+      "retry": "Reintentar"
     }
   }
 }

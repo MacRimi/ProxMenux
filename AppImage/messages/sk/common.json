@@ -9424,7 +9424,6 @@
       "uninstall_failedNote": "Odinštalátor zlyhal a odinštalovanie zostalo nedokončené. Skontrolujte jeho výstup a spustite ho znova."
     },
     "permissions": {
-      "root": "Beží ako root, bez izolácie",
       "hostService": "Inštaluje službu na hostiteľa",
       "lxcApp": "Vytvára kontajner LXC pre svoju aplikáciu",
       "networkAny": "Pripája sa na ľubovoľnú sieťovú adresu",
@@ -9441,7 +9440,6 @@
       "updateAvailable": "K dispozícii je aktualizácia",
       "installed": "Nainštalované",
       "loadFailed": "Pluginy sa nepodarilo načítať.",
-      "empty": "Pridané repozitáre nemajú žiadne platné pluginy.",
       "terminalInstall": "Inštalovať {name}",
       "terminalUpdate": "Aktualizovať {name}",
       "terminalDescription": "Inštalátor pluginu, spustený z jeho priečinka.",
@@ -9459,13 +9457,8 @@
       "homepage": "Webová stránka",
       "thirdPartyNote": "ProxMenux nekontroluje repozitár {name}. Inštalácia z neho je vašou zodpovednosťou.",
       "otherSource": "Plugin s týmto identifikátorom je už nainštalovaný z iného zdroja.",
-      "standalone": "Samostatná aplikácia",
-      "standaloneHint": "Ponecháva si vlastnú adresu ({address}) a vlastné prihlásenie.",
-      "showTab": "Zobraziť ju aj na karte",
-      "showTabHint": "Na stránke {page} Monitora, s vlastným prihlásením.",
       "updateNote": "K dispozícii je nová verzia pluginu: {from} → {to}.",
       "confirmInstall": "Tento plugin žiada úplný prístup k hostiteľovi. Na potvrdenie napíšte {id}.",
-      "confirmUpdate": "Nová verzia žiada nové oprávnenia alebo iný port. Na potvrdenie napíšte {id}.",
       "install": "Inštalovať",
       "update": "Aktualizovať plugin na {version}",
       "retry": "Spustiť znova",
@@ -9479,7 +9472,6 @@
       "address": "Adresa:",
       "uninstall": "Odinštalovať",
       "uninstallTitle": "Odinštalovať {name}?",
-      "uninstallRemoves": "Odstráni plugin, jeho kartu a jeho bránu z tohto servera.",
       "uninstallRuns": "Spustí odinštalátor jeho aplikácie v termináli.",
       "uninstallKeeps": "Ponechá dáta aplikácie v",
       "terminalUninstall": "Odinštalovať {name}",
@@ -9490,8 +9482,7 @@
       "program": "Program na tomto serveri",
       "programHint": "Jeho inštalátor pridá na tento server program, z ktorého jeho bloky čítajú svoje dáta.",
       "forceRemove": "Odstráňte bez odinštalačného programu",
-      "forceRemoveTitle": "Odstrániť {name} bez jeho odinštalačného programu?",
-      "forceRemoveNote": "Odstráni doplnok, jeho kartu a bránu z monitora bez opätovného spustenia odinštalačného programu. To, čo je jeho aplikácia nainštalovaná na serveri, tam zostane."
+      "forceRemoveTitle": "Odstrániť {name} bez jeho odinštalačného programu?"
     },
     "repositories": {
       "title": "Repozitáre pluginov",

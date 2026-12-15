@@ -9425,7 +9425,6 @@
       "uninstall_failedNote": "Der Deinstaller ist fehlgeschlagen, die Deinstallation ist unvollständig. Prüfe seine Ausgabe und führe ihn erneut aus."
     },
     "permissions": {
-      "root": "Läuft als root, ohne Isolierung",
       "hostService": "Installiert einen Dienst auf dem Host",
       "lxcApp": "Erstellt einen LXC-Container für seine App",
       "networkAny": "Verbindet sich mit beliebigen Netzwerkadressen",
@@ -9442,7 +9441,6 @@
       "updateAvailable": "Update verfügbar",
       "installed": "Installiert",
       "loadFailed": "Die Plugins konnten nicht geladen werden.",
-      "empty": "Die hinzugefügten Repositories haben keine gültigen Plugins.",
       "terminalInstall": "{name} installieren",
       "terminalUpdate": "{name} aktualisieren",
       "terminalDescription": "Der Installer des Plugins, aus seinem Ordner ausgeführt.",
@@ -9460,13 +9458,8 @@
       "homepage": "Website",
       "thirdPartyNote": "ProxMenux prüft das Repository {name} nicht. Die Installation daraus liegt in deiner Verantwortung.",
       "otherSource": "Ein Plugin mit dieser ID ist bereits aus einer anderen Quelle installiert.",
-      "standalone": "Eigenständige App",
-      "standaloneHint": "Sie behält ihre eigene Adresse ({address}) und ihre eigene Anmeldung.",
-      "showTab": "Auch in einem Tab anzeigen",
-      "showTabHint": "Auf der Seite {page} des Monitors, mit eigener Anmeldung.",
       "updateNote": "Eine neue Version des Plugins ist verfügbar: {from} → {to}.",
       "confirmInstall": "Dieses Plugin verlangt vollen Zugriff auf den Host. Gib {id} ein, um zu bestätigen.",
-      "confirmUpdate": "Die neue Version verlangt neue Berechtigungen oder einen anderen Port. Gib {id} ein, um zu bestätigen.",
       "install": "Installieren",
       "update": "Plugin auf {version} aktualisieren",
       "retry": "Erneut ausführen",
@@ -9480,7 +9473,6 @@
       "address": "Adresse:",
       "uninstall": "Deinstallieren",
       "uninstallTitle": "{name} deinstallieren?",
-      "uninstallRemoves": "Entfernt das Plugin, seinen Tab und seinen Zugang von diesem Server.",
       "uninstallRuns": "Führt den Deinstaller seiner App im Terminal aus.",
       "uninstallKeeps": "Behält die Daten der App in",
       "terminalUninstall": "{name} deinstallieren",
@@ -9491,8 +9483,7 @@
       "program": "Programm auf diesem Server",
       "programHint": "Sein Installationsprogramm fügt diesem Server das Programm hinzu, aus dem seine Blöcke ihre Daten lesen.",
       "forceRemove": "Ohne Deinstallationsprogramm entfernen",
-      "forceRemoveTitle": "{name} ohne Deinstallationsprogramm entfernen?",
-      "forceRemoveNote": "Entfernt das Plugin, seine Registerkarte und sein Gateway aus dem Monitor, ohne das Deinstallationsprogramm erneut auszuführen. Die auf dem Server installierte App bleibt dort."
+      "forceRemoveTitle": "{name} ohne Deinstallationsprogramm entfernen?"
     },
     "repositories": {
       "title": "Plugin-Repositories",

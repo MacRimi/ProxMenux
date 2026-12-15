@@ -10,12 +10,19 @@ of the Monitor in their environment, never through the browser.
 import datetime
 
 PERMISSION = "monitor:api:read"
+MONITOR_PORT = 8008
+_monitor = {"https": False}
+
+
+def configure(https):
+    """Whether the Monitor serves HTTPS with its own certificate."""
+    _monitor["https"] = bool(https)
 
 
 def monitor_url():
     """The address of the Monitor from the server itself."""
-    import plugin_gateway
-    return f"{plugin_gateway.scheme()}://127.0.0.1:{plugin_gateway._monitor_port}"
+    scheme = "https" if _monitor["https"] else "http"
+    return f"{scheme}://127.0.0.1:{MONITOR_PORT}"
 
 
 def grant(plugin_id, username):

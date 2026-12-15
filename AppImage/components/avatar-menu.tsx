@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu"
-import { fetchApi, getApiUrl, getAuthToken } from "../lib/api-config"
+import { endPluginSessions, fetchApi, getApiUrl, getAuthToken } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
 
 interface AuthStatus {
@@ -165,13 +165,15 @@ export function AvatarMenu({ size = "lg", onOpenSecurity, onOpenProfile }: Avata
   const displayName = profile?.display_name || username
   const initial = displayName.trim().charAt(0).toUpperCase() || "U"
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     try {
       localStorage.removeItem("proxmenux-auth-token")
       localStorage.removeItem("proxmenux-auth-setup-complete")
     } catch {
       // localStorage may be unavailable (private mode); fall through.
     }
+    // The integrated plugin apps end their sessions with the Monitor's.
+    await endPluginSessions()
     window.location.reload()
   }
 

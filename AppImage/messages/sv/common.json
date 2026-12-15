@@ -9425,7 +9425,6 @@
       "uninstall_failedNote": "Avinstallationsprogrammet misslyckades och avinstallationen är ofullständig. Kontrollera utdata och kör det igen."
     },
     "permissions": {
-      "root": "Körs som root, utan isolering",
       "hostService": "Installerar en tjänst på värden",
       "lxcApp": "Skapar en LXC-container för sin app",
       "networkAny": "Ansluter till valfri nätverksadress",
@@ -9442,7 +9441,6 @@
       "updateAvailable": "Uppdatering tillgänglig",
       "installed": "Installerat",
       "loadFailed": "Det gick inte att läsa in pluginen.",
-      "empty": "De tillagda förråden har inga giltiga plugin.",
       "terminalInstall": "Installera {name}",
       "terminalUpdate": "Uppdatera {name}",
       "terminalDescription": "Pluginets installationsprogram, kört från dess mapp.",
@@ -9460,13 +9458,8 @@
       "homepage": "Webbplats",
       "thirdPartyNote": "ProxMenux granskar inte förrådet {name}. Att installera från det är ditt ansvar.",
       "otherSource": "Ett plugin med det här id:t är redan installerat från en annan källa.",
-      "standalone": "Fristående app",
-      "standaloneHint": "Den behåller sin egen adress ({address}) och sin egen inloggning.",
-      "showTab": "Visa den även i en flik",
-      "showTabHint": "På sidan {page} i Monitor, med sin egen inloggning.",
       "updateNote": "En ny version av pluginet finns: {from} → {to}.",
       "confirmInstall": "Det här pluginet begär full åtkomst till värden. Skriv {id} för att bekräfta.",
-      "confirmUpdate": "Den nya versionen begär nya behörigheter eller en annan port. Skriv {id} för att bekräfta.",
       "install": "Installera",
       "update": "Uppdatera pluginet till {version}",
       "retry": "Kör igen",
@@ -9480,7 +9473,6 @@
       "address": "Adress:",
       "uninstall": "Avinstallera",
       "uninstallTitle": "Avinstallera {name}?",
-      "uninstallRemoves": "Tar bort pluginet, dess flik och dess gateway från den här servern.",
       "uninstallRuns": "Kör appens avinstallationsprogram i terminalen.",
       "uninstallKeeps": "Behåller appens data i",
       "terminalUninstall": "Avinstallera {name}",
@@ -9491,8 +9483,7 @@
       "program": "Program på denna server",
       "programHint": "Dess installationsprogram lägger till programmet som dess block läser deras data från till denna server.",
       "forceRemove": "Ta bort utan avinstallationsprogrammet",
-      "forceRemoveTitle": "Remove {name} without its uninstaller?",
-      "forceRemoveNote": "Tar bort plugin-programmet, dess flik och dess gateway från monitorn utan att köra avinstallationsprogrammet igen. Det som dess app installerat på servern stannar där."
+      "forceRemoveTitle": "Remove {name} without its uninstaller?"
     },
     "repositories": {
       "title": "Pluginförråd",

@@ -274,14 +274,6 @@ def _apply_security_headers(response):
             "base-uri 'self'; "
             "form-action 'self'"
         )
-        # Plugin app tabs: only their gateways may be framed.
-        try:
-            import plugins
-            sources = plugins.frame_sources(request.host)
-        except Exception:
-            sources = []
-        if sources:
-            response.headers['Content-Security-Policy'] += "; frame-src 'self' " + " ".join(sources)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('X-Frame-Options', 'DENY')
@@ -25588,12 +25580,10 @@ if __name__ == '__main__':
             ssl_ctx = None
     
     try:
-        import plugin_gateway
-        if ssl_ctx and ssl_loaded:
-            plugin_gateway.configure(ssl_cert, ssl_key)
-        plugin_gateway.reconcile()
+        import plugin_access
+        plugin_access.configure(bool(ssl_ctx and ssl_loaded))
     except Exception as e:
-        print(f"[ProxMenux] Plugin gateways not started: {e}")
+        print(f"[ProxMenux] Plugin access not configured: {e}")
     try:
         import plugin_collector
         plugin_collector.start()

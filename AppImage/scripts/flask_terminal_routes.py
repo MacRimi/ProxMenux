@@ -1007,6 +1007,13 @@ def gevent_websocket_handler():
     from gevent.pywsgi import WSGIHandler
 
     class WebSocketWSGIHandler(WSGIHandler):
+        def get_environ(self):
+            # The request target as the client sent it, as Werkzeug gives
+            # it: the apps of the plugins receive their path unchanged.
+            environ = super().get_environ()
+            environ['RAW_URI'] = self.path
+            return environ
+
         def handle_one_response(self):
             super().handle_one_response()
             if self.status is None and self.environ.get('HTTP_UPGRADE', '').lower() == 'websocket':

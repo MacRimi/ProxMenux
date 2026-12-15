@@ -9460,10 +9460,8 @@
       "homepage": "Website",
       "thirdPartyNote": "ProxMenux does not review the repository {name}. Installing from it is your responsibility.",
       "otherSource": "A plugin with this id is already installed from another source.",
-      "standalone": "Standalone app",
-      "standaloneHint": "It keeps its own address ({address}) and its own sign-in.",
-      "showTab": "Also show it in a tab",
-      "showTabHint": "On the {page} page of the Monitor, with its own sign-in.",
+      "standalone": "Standalone",
+      "standaloneHint": "It keeps its own address ({address}) and its own sign-in, without a tab in the Monitor.",
       "updateNote": "A new version of the plugin is available: {from} → {to}.",
       "confirmInstall": "This plugin asks for full access to the host. Type {id} to confirm.",
       "confirmUpdate": "The new version asks for new permissions or packages, or moves its app to another port. Type {id} to confirm.",
@@ -9480,7 +9478,7 @@
       "address": "Address:",
       "uninstall": "Uninstall",
       "uninstallTitle": "Uninstall {name}?",
-      "uninstallRemoves": "Removes the plugin, its tab and its gateway from this server.",
+      "uninstallRemoves": "Removes the plugin and its tab from this server.",
       "uninstallRuns": "Runs the uninstaller of its app in the terminal.",
       "uninstallKeeps": "Keeps the data of the app in",
       "terminalUninstall": "Uninstall {name}",
@@ -9492,7 +9490,10 @@
       "programHint": "Its installer adds to this server the program its blocks read their data from.",
       "forceRemove": "Remove without the uninstaller",
       "forceRemoveTitle": "Remove {name} without its uninstaller?",
-      "forceRemoveNote": "Removes the plugin, its tab and its gateway from the Monitor without running the uninstaller again. What its app installed on the server stays there."
+      "forceRemoveNote": "Removes the plugin and its tab from the Monitor without running the uninstaller again. What its app installed on the server stays there.",
+      "integrated": "Inside the Monitor (recommended)",
+      "integratedHint": "It opens in a tab of the {page} page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.",
+      "integratedInstalled": "It opens in a tab of the {page} page of the Monitor."
     },
     "repositories": {
       "title": "Plugin repositories",
@@ -9529,6 +9530,10 @@
         "error": "Error",
         "off": "Off"
       }
+    },
+    "tab": {
+      "failed": "{name} could not be opened.",
+      "retry": "Try again"
     }
   }
 }

@@ -9425,7 +9425,6 @@
       "uninstall_failedNote": "O desinstalador falhou e a desinstalação ficou incompleta. Verifique a saída e execute-o novamente."
     },
     "permissions": {
-      "root": "Executa como root, sem isolamento",
       "hostService": "Instala um serviço no host",
       "lxcApp": "Cria um contentor LXC para a sua app",
       "networkAny": "Liga-se a qualquer endereço de rede",
@@ -9442,7 +9441,6 @@
       "updateAvailable": "Atualização disponível",
       "installed": "Instalado",
       "loadFailed": "Não foi possível carregar os plugins.",
-      "empty": "Os repositórios adicionados não têm plugins válidos.",
       "terminalInstall": "Instalar {name}",
       "terminalUpdate": "Atualizar {name}",
       "terminalDescription": "O instalador do plugin, executado a partir da sua pasta.",
@@ -9460,13 +9458,8 @@
       "homepage": "Website",
       "thirdPartyNote": "O ProxMenux não revê o repositório {name}. Instalar a partir dele é da sua responsabilidade.",
       "otherSource": "Já está instalado um plugin com este identificador de outra origem.",
-      "standalone": "App independente",
-      "standaloneHint": "Mantém o seu próprio endereço ({address}) e o seu próprio início de sessão.",
-      "showTab": "Mostrá-la também num separador",
-      "showTabHint": "Na página {page} do Monitor, com o seu próprio início de sessão.",
       "updateNote": "Há uma nova versão do plugin: {from} → {to}.",
       "confirmInstall": "Este plugin pede acesso total ao host. Escreva {id} para confirmar.",
-      "confirmUpdate": "A nova versão pede novas permissões ou uma porta diferente. Escreva {id} para confirmar.",
       "install": "Instalar",
       "update": "Atualizar o plugin para {version}",
       "retry": "Executar novamente",
@@ -9480,7 +9473,6 @@
       "address": "Endereço:",
       "uninstall": "Desinstalar",
       "uninstallTitle": "Desinstalar {name}?",
-      "uninstallRemoves": "Remove o plugin, o seu separador e a sua entrada deste servidor.",
       "uninstallRuns": "Executa o desinstalador da sua app no terminal.",
       "uninstallKeeps": "Mantém os dados da app em",
       "terminalUninstall": "Desinstalar {name}",
@@ -9491,8 +9483,7 @@
       "program": "Programa neste servidor",
       "programHint": "Seu instalador adiciona a este servidor o programa do qual seus blocos leem seus dados.",
       "forceRemove": "Remover sem o desinstalador",
-      "forceRemoveTitle": "Remover {name} sem seu desinstalador?",
-      "forceRemoveNote": "Remove o plugin, sua aba e seu gateway do Monitor sem executar o desinstalador novamente. O que seu aplicativo instalado no servidor permanece lá."
+      "forceRemoveTitle": "Remover {name} sem seu desinstalador?"
     },
     "repositories": {
       "title": "Repositórios de plugins",

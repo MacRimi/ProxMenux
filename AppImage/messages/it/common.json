@@ -9425,7 +9425,6 @@
       "uninstall_failedNote": "La disinstallazione non è riuscita ed è rimasta incompleta. Controlla il suo output ed eseguila di nuovo."
     },
     "permissions": {
-      "root": "Viene eseguito come root, senza isolamento",
       "hostService": "Installa un servizio sull'host",
       "lxcApp": "Crea un container LXC per la sua app",
       "networkAny": "Si connette a qualsiasi indirizzo di rete",
@@ -9442,7 +9441,6 @@
       "updateAvailable": "Aggiornamento disponibile",
       "installed": "Installato",
       "loadFailed": "Impossibile caricare i plugin.",
-      "empty": "I repository aggiunti non hanno plugin validi.",
       "terminalInstall": "Installa {name}",
       "terminalUpdate": "Aggiorna {name}",
       "terminalDescription": "L'installer del plugin, eseguito dalla sua cartella.",
@@ -9460,13 +9458,8 @@
       "homepage": "Sito web",
       "thirdPartyNote": "ProxMenux non verifica il repository {name}. Installare da esso è una tua responsabilità.",
       "otherSource": "Un plugin con questo identificativo è già installato da un'altra origine.",
-      "standalone": "App indipendente",
-      "standaloneHint": "Mantiene il proprio indirizzo ({address}) e il proprio accesso.",
-      "showTab": "Mostrala anche in una scheda",
-      "showTabHint": "Nella pagina {page} del Monitor, con il proprio accesso.",
       "updateNote": "È disponibile una nuova versione del plugin: {from} → {to}.",
       "confirmInstall": "Questo plugin chiede l'accesso completo all'host. Scrivi {id} per confermare.",
-      "confirmUpdate": "La nuova versione chiede nuovi permessi o una porta diversa. Scrivi {id} per confermare.",
       "install": "Installa",
       "update": "Aggiorna il plugin a {version}",
       "retry": "Esegui di nuovo",
@@ -9480,7 +9473,6 @@
       "address": "Indirizzo:",
       "uninstall": "Disinstalla",
       "uninstallTitle": "Disinstallare {name}?",
-      "uninstallRemoves": "Rimuove il plugin, la sua scheda e il suo gateway da questo server.",
       "uninstallRuns": "Esegue il programma di disinstallazione della sua app nel terminale.",
       "uninstallKeeps": "Conserva i dati dell'app in",
       "terminalUninstall": "Disinstalla {name}",
@@ -9491,8 +9483,7 @@
       "program": "Programma su questo server",
       "programHint": "Il suo programma di installazione aggiunge a questo server il programma da cui i suoi blocchi leggono i loro dati.",
       "forceRemove": "Rimuovi senza il programma di disinstallazione",
-      "forceRemoveTitle": "Rimuovere {name} senza il suo programma di disinstallazione?",
-      "forceRemoveNote": "Rimuove il plugin, la sua scheda e il suo gateway dal Monitor senza eseguire nuovamente il programma di disinstallazione. Ciò che la sua app installata sul server rimane lì."
+      "forceRemoveTitle": "Rimuovere {name} senza il suo programma di disinstallazione?"
     },
     "repositories": {
       "title": "Repository di plugin",

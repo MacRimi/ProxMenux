@@ -11,6 +11,7 @@ Nothing runs until the administrator installs a plugin.
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import subprocess
@@ -29,7 +30,9 @@ THIRD_PARTY = False
 VERSION_FILE = "/usr/local/share/proxmenux/version.txt"
 REFRESH_SECONDS = 6 * 3600
 GIT_TIMEOUT = 300
-SUPPORTED_MODES = ("standalone",)
+# Integrated first: the mode a plugin is installed in unless the
+# administrator chooses standalone.
+SUPPORTED_MODES = ("integrated", "standalone")
 CONFIRM_PERMISSIONS = ("host:service", "root")
 
 _URL_PATH_RE = re.compile(r"^/[A-Za-z0-9._~/-]{1,250}$")
@@ -451,7 +454,8 @@ def _screenshots(manifest):
 def _installed_state(plugin, here):
     state = plugin["state"]
     return {"version": (plugin["manifest"] or {}).get("version", ""), "status": plugins.status(plugin),
-            "from_here": here, "enabled": bool(state.get("enabled")), "tab": bool(state.get("tab")),
+            "from_here": here, "enabled": bool(state.get("enabled")), "mode": state.get("mode") or "",
+            "integrated": plugins.integrated(plugin),
             "error": state.get("error", ""), "app_version": plugins.app_version(plugin)}
 
 
@@ -558,7 +562,13 @@ def _access(plugin_id, manifest, entry, username):
         entry.update(plugin_access.grant(plugin_id, username))
 
 
-def install(repository, plugin_id, mode=None, tab=False, confirmation="", username=None):
+def default_mode(app):
+    """The mode an app is installed in unless the administrator chooses:
+    integrated when it supports it."""
+    return next((mode for mode in SUPPORTED_MODES if mode in app["modes"]), None)
+
+
+def install(repository, plugin_id, mode=None, confirmation="", username=None):
     """Copy a plugin from its repository. Returns the app command the
     terminal has to run next ("install"), or None when nothing is left."""
     repo, folder, manifest = _catalog_entry(repository, plugin_id)
@@ -566,10 +576,10 @@ def install(repository, plugin_id, mode=None, tab=False, confirmation="", userna
     if reason:
         raise plugins.PluginError(UNSUPPORTED[reason])
     app = manifest.get("app")
-    if app and (mode not in app["modes"] or mode not in SUPPORTED_MODES):
-        raise plugins.PluginError("this installation mode is not available")
-    if tab and not (app or {}).get("port"):
-        raise plugins.PluginError("the app has no web interface")
+    if app:
+        mode = mode or default_mode(app)
+        if mode not in app["modes"] or mode not in SUPPORTED_MODES:
+            raise plugins.PluginError("this installation mode is not available")
     if needs_confirmation(manifest) and confirmation != plugin_id:
         raise plugins.PluginError("type the plugin id to confirm")
     with plugins._lock:
@@ -583,10 +593,10 @@ def install(repository, plugin_id, mode=None, tab=False, confirmation="", userna
         state = plugins._read_state()
         entry = {"source": {"repository": repo["key"], "url": repo["url"], "commit": repo["commit"]},
                  "installed_at": int(time.time()), "mode": mode if app else None,
-                 "tab": bool(tab and app), "enabled": run is None,
-                 "status": "installing" if run else "installed"}
-        if entry["enabled"] and entry["tab"]:
-            entry["gateway_port"] = plugins._pick_gateway_port(state, plugin_id)
+                 "enabled": run is None, "status": "installing" if run else "installed"}
+        if app and mode == "integrated":
+            # The key that signs, for the app, who opens it from the Monitor.
+            entry["app_secret"] = secrets.token_hex(32)
         _access(plugin_id, manifest, entry, username)
         state[plugin_id] = entry
         plugins._write_state(state)
@@ -625,6 +635,8 @@ def update(plugin_id, confirmation="", username=None):
         entry["updated_at"] = int(time.time())
         entry["status"] = "updating" if run else "installed"
         entry.pop("error", None)
+        if entry.get("mode") == "integrated" and not entry.get("app_secret"):
+            entry["app_secret"] = secrets.token_hex(32)
         _access(plugin_id, manifest, entry, username)
         state[plugin_id] = entry
         plugins._write_state(state)

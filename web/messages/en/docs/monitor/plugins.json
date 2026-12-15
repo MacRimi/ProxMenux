@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "ProxMenux Monitor: Plugins | ProxMenux Documentation",
-    "description": "Plugins of ProxMenux Monitor: apps of other projects that the Monitor installs on the host and shows in its pages, as a tab or as blocks of data. The official plugins, installation, the tab, blocks, updates, uninstallation and requirements."
+    "description": "Plugins of ProxMenux Monitor: apps of other projects that the Monitor installs on the host and shows in its pages, as a tab or as blocks of data. The official plugins, installation, integrated and standalone apps, blocks, updates, uninstallation and requirements."
   },
   "header": {
     "title": "Plugins",
-    "description": "Apps of other projects that the Monitor installs on the host and shows where they belong: in a tab of one of its pages, as blocks of data, or as a service that runs on its own.",
+    "description": "Apps of other projects that the Monitor installs on the host and shows where they belong: in a tab of one of its pages, at an address of their own, as blocks of data, or as a service that runs on its own.",
     "section": "ProxMenux Monitor"
   },
   "sections": [
@@ -13,7 +13,7 @@
       "id": "overview",
       "blocks": [
         {
-          "p": "A plugin brings an app of another project into ProxMenux Monitor. The Monitor installs the app on the host, shows it in the page where it belongs and updates it with the plugin. The app remains the work of its developer, with its own address, sign-in and data, and nothing the plugin ships runs inside the Monitor."
+          "p": "A plugin brings an app of another project into ProxMenux Monitor. The Monitor installs the app on the host, shows it in the page where it belongs and updates it with the plugin. The app remains the work of its developer, with its own data, and nothing the plugin ships runs inside the Monitor."
         },
         {
           "p": "A plugin adds one or more of these contributions:"
@@ -23,9 +23,9 @@
             "headers": ["Contribution", "What it adds", "Official example"],
             "rows": [
               [
-                "App with a tab",
-                "A web app installed on the host, on its own port. It keeps its own address and sign-in, and can also open in a tab of a page of the Monitor.",
-                "EasyZFS, ProxDnx"
+                "Web app",
+                "A web app installed on the host, on its own port. Integrated, it opens in a tab of a page of the Monitor with the Monitor session. Standalone, it keeps its own address and sign-in, without a tab.",
+                "EasyZFS, ProxDnx (standalone)"
               ],
               [
                 "Service",
@@ -61,14 +61,14 @@
                 "EasyZFS",
                 "A web interface for ZFS pools, datasets, snapshots and shares.",
                 "Storage",
-                "Installs a service on the host. App on port 8880. <code>amd64</code> and <code>arm64</code>.",
+                "Installs a service on the host. Standalone app on port 8880, with its own address and sign-in. <code>amd64</code> and <code>arm64</code>.",
                 "<easyzfsLink>easyzfs.cloudless.club</easyzfsLink>"
               ],
               [
                 "ProxDnx",
                 "Publishes every app of the LXC containers as <code>https://&lt;app&gt;.local</code> through Caddy and mDNS (Avahi), from the data of the Monitor.",
                 "Apps",
-                "Installs a service on the host, runs as root and reads the Monitor API. App on port 9973. <code>amd64</code> and <code>arm64</code>.",
+                "Installs a service on the host, runs as root and reads the Monitor API. Standalone app on port 9973, with its own address and sign-in. <code>amd64</code> and <code>arm64</code>.",
                 "<proxdnxLink>macedot/ProxDnx</proxdnxLink>"
               ],
               [
@@ -124,12 +124,12 @@
             "headers": ["Action", "Who"],
             "rows": [
               [
-                "Open <strong>ProxMenux plugins</strong>, install, update and uninstall plugins, and change their switches",
+                "Open <strong>ProxMenux plugins</strong>, install, update and uninstall plugins, and turn them on or off",
                 "Only the <strong>Administrator</strong> profile; a custom profile cannot be given this permission. In the <strong>Open</strong> access mode anyone who reaches the Monitor has it, and in the <strong>Read-only</strong> mode nobody has it. An API token with read-only scope never has it."
               ],
               [
                 "See the tab and the blocks of a plugin",
-                "Every user whose profile includes the area of the plugin: <strong>Node</strong> for EasyZFS, AOOSTAR LCD cards and Silux, <strong>Apps</strong> for ProxDnx."
+                "Every user whose profile includes the area of the plugin: <strong>Node</strong> for EasyZFS, AOOSTAR LCD cards and Silux, <strong>Apps</strong> for ProxDnx. The tab of an integrated app opens with the Monitor session of the user."
               ]
             ]
           }
@@ -182,7 +182,7 @@
               ],
               [
                 "Runs its app on this server, on port …",
-                "The port of the app on the host."
+                "The port of the app on the host. An integrated app listens on it only on <code>127.0.0.1</code>."
               ],
               [
                 "Installs the packages …",
@@ -198,7 +198,7 @@
         {
           "figure": {
             "src": "/monitor/plugins/plugin-sheet.png",
-            "alt": "Sheet of EasyZFS with its facts, What it asks for, the Website link, Standalone app, the Also show it in a tab switch, the id field and the Install button",
+            "alt": "Sheet of ProxDnx with its facts, What it asks for, the Website link, the Standalone mode, the id field and the Install button",
             "caption": "The sheet of a plugin before installing it."
           }
         },
@@ -207,7 +207,7 @@
             "items": [
               {
                 "title": "How the app opens",
-                "body": "For an app with a port, the sheet shows <strong>Standalone app</strong> with its address and the switch <strong>Also show it in a tab</strong>, on by default: <em>On the … page of the Monitor, with its own sign-in.</em> For an app without a port that installs a service, it shows <strong>Service</strong>: <em>It runs as a service on this server, without a web interface of its own.</em> For one that only installs a program, such as Silux, it shows <strong>Program on this server</strong>: <em>Its installer adds to this server the program its blocks read their data from.</em>"
+                "body": "For an app with a port, the sheet lists the modes the app supports, to choose one: <strong>Inside the Monitor (recommended)</strong>, <em>It opens in a tab of the … page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.</em>, and <strong>Standalone</strong>, <em>It keeps its own address (…) and its own sign-in, without a tab in the Monitor.</em> When the app supports both, <strong>Inside the Monitor (recommended)</strong> is selected. EasyZFS and ProxDnx offer <strong>Standalone</strong>. For an app without a port that installs a service, it shows <strong>Service</strong>: <em>It runs as a service on this server, without a web interface of its own.</em> For one that only installs a program, such as Silux, it shows <strong>Program on this server</strong>: <em>Its installer adds to this server the program its blocks read their data from.</em>"
               },
               {
                 "title": "Confirming the id",
@@ -219,13 +219,13 @@
               },
               {
                 "title": "End of the installation",
-                "body": "When the installer ends without error, the plugin is <strong>Installed</strong> and enabled, and its tab appears if it was chosen. When it fails, or the terminal is closed before it ends, the state is <strong>Installation failed</strong>. A plugin without an installer is enabled at once."
+                "body": "When the installer ends without error, the plugin is <strong>Installed</strong> and enabled, and an integrated app appears as a tab in its page. When it fails, or the terminal is closed before it ends, the state is <strong>Installation failed</strong>. A plugin without an installer is enabled at once."
               }
             ]
           }
         },
         {
-          "p": "Before copying anything, the server checks, in this order: that the plugin is for the Proxmox product, the architecture and the hardware of the server; that the Monitor supports its kind of app; that a tab is asked for only by an app with a port; the typed id; that the plugin is not installed yet; and that the port of the app is free. A port in use stops the installation with the message <em>port … is in use by</em> and the name of the process."
+          "p": "Before copying anything, the server checks, in this order: that the plugin is for the Proxmox product, the architecture and the hardware of the server; that the Monitor supports its kind of app; that the app supports the chosen mode; the typed id; that the plugin is not installed yet; and that the port of the app is free. A port in use stops the installation with the message <em>port … is in use by</em> and the name of the process."
         },
         {
           "p": "While a command has not finished, or after it fails, the card and the sheet show the state of the plugin, and the sheet offers <strong>Run it again</strong>, which repeats the same command in the terminal:"
@@ -247,17 +247,10 @@
     },
     {
       "id": "tab",
-      "title": "The tab in a page",
+      "title": "Integrated and standalone apps",
       "blocks": [
         {
-          "p": "With <strong>Also show it in a tab</strong> on, the app also opens inside the page of the Monitor set by the plugin, such as <strong>Storage</strong> for EasyZFS or <strong>Apps</strong> for ProxDnx. At the top right of the page, a <strong>Back</strong> button with an arrow shows the regular page, followed by one button per app with its icon and name. Each app loads on its first click and stays loaded while the page is open."
-        },
-        {
-          "figure": {
-            "src": "/monitor/plugins/storage-tab.png",
-            "alt": "Storage page with the Back button and the EasyZFS button at the top right, and the EasyZFS interface inside the page",
-            "caption": "EasyZFS in a tab of the Storage page."
-          }
+          "p": "An app installed with <strong>Inside the Monitor (recommended)</strong> opens in a tab of the page of the Monitor set by the plugin. At the top right of the page, a <strong>Back</strong> button with an arrow shows the regular page, followed by one button per app with its icon and name. Each app loads on its first click and stays loaded while the page is open."
         },
         {
           "p": "The pages that show tabs and blocks of plugins are <strong>Overview</strong>, <strong>Apps</strong>, <strong>Storage</strong>, <strong>Network</strong>, <strong>VMs & LXCs</strong>, <strong>Hardware</strong>, <strong>System Logs</strong> and <strong>Backup</strong>, and on Proxmox Backup Server <strong>Overview</strong>, <strong>Datastores</strong>, <strong>Network</strong> and <strong>Hardware</strong>."
@@ -265,20 +258,21 @@
         {
           "list": {
             "items": [
-              "Each tab is served by a gateway of the Monitor on its own port, the first free one between <code>8100</code> and <code>8199</code>. The gateway listens on IPv4 and IPv6 and forwards to the app on <code>127.0.0.1</code>.",
-              "The browser opens the tab at the same host name as the Monitor, on the port of the gateway, so that port has to be reachable from the browser. Behind a reverse proxy, the proxy has to publish that port too. The button with an arrow out of a box, at the left of <strong>Back</strong>, opens the app in a new window at that address.",
-              "The gateway uses the certificate of the Monitor when the Monitor serves <httpsLink>HTTPS</httpsLink>, and plain HTTP when it does not.",
-              "The gateway removes the <code>X-Frame-Options</code> and <code>Strict-Transport-Security</code> headers of the app and sets <code>frame-ancestors</code> to the Monitor, on its port 8008 or on the HTTPS port under the same name, as a reverse proxy publishes it, so only the Monitor can show the app inside a page. It forwards WebSocket connections as well as plain requests.",
-              "When the app does not answer, the tab shows <em>The app is not responding</em>.",
+              "The Monitor serves the app under its own address, at <code>/plugins/&lt;id&gt;/</code>, and the app listens only on <code>127.0.0.1</code>. The tab works the same when the Monitor is opened by its IP or through a reverse proxy, without another port, domain or firewall rule.",
+              "The tab opens with the Monitor session of the user, without a sign-in of the app. Only users whose profile includes the area of the plugin can open it. With each request, the app receives the account and a role signed by the Monitor: <code>admin</code> for whoever administers the Monitor, <code>user</code> for a profile that can run actions, <code>viewer</code> for a profile that can only look.",
+              "Opening the tab gives the browser a session for <code>/plugins/&lt;id&gt;/</code> only. It lasts 10 minutes and is renewed every 4 minutes while the Monitor stays open, and at once when the user comes back to it after a pause. Signing out of the Monitor ends it.",
+              "While an app is shown, the <strong>Open in a new window</strong> button, an arrow out of a box at the left of <strong>Back</strong>, opens it in a new window with the same session. That session is renewed only while the Monitor page stays open; once it expires, the window shows <em>Open this app from its tab in ProxMenux Monitor.</em>",
+              "Only the Monitor can show the app inside a page.",
+              "When the tab cannot open, it shows <em>… could not be opened.</em> with the name of the app and a <strong>Try again</strong> button. When the app does not answer, the tab shows <em>The app is not responding.</em>",
               "The Monitor passes its theme and its language to the app in the address of the tab, as <code>proxmenux_theme</code> and <code>proxmenux_lang</code>, and sends them again when they change."
             ]
           }
         },
         {
-          "p": "When the Proxmox firewall has a rule that accepts the Monitor port, <code>IN ACCEPT</code> with a <code>-dport</code> that includes 8008, alone, in a list such as <code>8006,8008</code> or in a range, in <code>/etc/pve/local/host.fw</code> or <code>/etc/pve/firewall/cluster.fw</code>, starting a gateway copies that rule with the port of the gateway alone into <code>host.fw</code>, under <code>[RULES]</code> and with the comment <code>ProxMenux plugin &lt;id&gt;</code>, and applies the firewall. Without that rule nothing is added. The copy is removed when the gateway stops: tab turned off, plugin disabled or plugin uninstalled."
+          "p": "An app installed with <strong>Standalone</strong> keeps its own address and its own sign-in, and has no tab in the Monitor. Its sheet shows <strong>Address:</strong> with the link to the app, while the sheet of an integrated app shows <em>It opens in a tab of the … page of the Monitor.</em>"
         },
         {
-          "p": "An installed plugin has two switches in its sheet. <strong>Enabled</strong> turns the whole plugin on or off: off, its tab and its blocks are hidden and its collector stops. <strong>Also show it in a tab</strong> adds or removes the tab of an app with a port, with its gateway and its firewall rule."
+          "p": "An installed plugin has the switch <strong>Enabled</strong> in its sheet, which turns the whole plugin on or off: off, its tab and its blocks are hidden and its collector stops."
         }
       ]
     },
@@ -338,7 +332,7 @@
           "p": "The update asks for the id again when the new version adds permissions or packages, or changes the port of the app or where it runs. The sheet then shows <em>The new version asks for new permissions or packages, or moves its app to another port. Type … to confirm.</em>"
         },
         {
-          "p": "The update copies the new version of the plugin over the installed one and runs its update command in a terminal titled <strong>Update</strong> and the name of the plugin. When it fails, the state is <strong>Update failed</strong>: the plugin stays enabled with its switches, its collector keeps running, and <strong>Run it again</strong> repeats the update."
+          "p": "The update copies the new version of the plugin over the installed one and runs its update command in a terminal titled <strong>Update</strong> and the name of the plugin. When it fails, the state is <strong>Update failed</strong>: the plugin stays enabled, its tab and its collector keep working, and <strong>Run it again</strong> repeats the update. While an update is running, the tab of an integrated app is hidden."
         }
       ]
     },
@@ -352,7 +346,7 @@
         {
           "list": {
             "items": [
-              "<em>Removes the plugin, its tab and its gateway from this server.</em>",
+              "<em>Removes the plugin and its tab from this server.</em>",
               "<em>Runs the uninstaller of its app in the terminal.</em>, when the plugin has an uninstaller.",
               "<em>Keeps the data of the app in</em>, followed by its data folders.",
               "The <strong>Cancel</strong> and <strong>Uninstall</strong> buttons."
@@ -376,7 +370,7 @@
         {
           "calloutWarning": {
             "title": "Uninstall incomplete",
-            "body": "When the uninstaller fails, the state is <strong>Uninstall incomplete</strong> and the sheet shows <em>The uninstaller failed, so the uninstall is incomplete. Check its output and run it again.</em> In this state the sheet offers <strong>Run it again</strong>, which repeats the uninstaller, instead of <strong>Uninstall</strong>. Next to it, <strong>Remove without the uninstaller</strong>, after a confirmation, removes the plugin, its tab and its gateway from the Monitor without running the uninstaller again; what its app installed on the server stays there."
+            "body": "When the uninstaller fails, the state is <strong>Uninstall incomplete</strong> and the sheet shows <em>The uninstaller failed, so the uninstall is incomplete. Check its output and run it again.</em> In this state the sheet offers <strong>Run it again</strong>, which repeats the uninstaller, instead of <strong>Uninstall</strong>. Next to it, <strong>Remove without the uninstaller</strong>, after a confirmation, removes the plugin and its tab from the Monitor without running the uninstaller again; what its app installed on the server stays there."
           }
         }
       ]
@@ -395,7 +389,7 @@
               ],
               [
                 "Hardware",
-                "A plugin for a device names it and identifies it by DMI vendor and product names, by USB ids, or both. Every kind of id given has to match, and any value of a kind is enough. Its card and its sheet show a chip that names the hardware. Without the device the plugin is still listed, and its sheet shows <em>This plugin is only for</em> and the hardware instead of <strong>Install</strong>. An installed plugin keeps its sheet and its switches when the device is missing, and its updates wait until the device is connected again."
+                "A plugin for a device names it and identifies it by DMI vendor and product names, by USB ids, or both. Every kind of id given has to match, and any value of a kind is enough. Its card and its sheet show a chip that names the hardware. Without the device the plugin is still listed, and its sheet shows <em>This plugin is only for</em> and the hardware instead of <strong>Install</strong>. An installed plugin keeps its sheet and its <strong>Enabled</strong> switch when the device is missing, and its updates wait until the device is connected again."
               ],
               [
                 "Version of the Monitor",
@@ -411,7 +405,7 @@
       "title": "Writing a plugin",
       "blocks": [
         {
-          "p": "A plugin is a folder with a <code>plugin.json</code> manifest that describes its app, its commands, its collector and its blocks. The format and the rules of each part are in <readmeLink>plugins/README.md</readmeLink> of the ProxMenux repository."
+          "p": "A plugin is a folder with a <code>plugin.json</code> manifest that describes its app, its commands, its collector and its blocks. The format and the rules of each part are in <readmeLink>plugins/README.md</readmeLink> of the ProxMenux repository, which also describes what an app has to support to be installed inside the Monitor: the path it is served under, the local address it listens on and the signed headers that identify the user."
         },
         {
           "p": "A plugin folder copied by hand into <code>/usr/local/share/proxmenux/plugins</code> appears with the <strong>No origin</strong> badge and the note <em>Its repository was removed or it was copied by hand: it keeps working, without updates.</em> The plugin starts disabled."
@@ -427,7 +421,7 @@
             "items": [
               { "href": "/docs/monitor/dashboard/catalog", "label": "Menux tab", "tail": "where the ProxMenux plugins tile is." },
               { "href": "/docs/monitor/access-auth#users-profiles", "label": "Users and profiles", "tail": "the Administrator profile, the areas and the access modes." },
-              { "href": "/docs/monitor/dashboard/storage", "label": "Storage tab", "tail": "the page where EasyZFS opens." },
+              { "href": "/docs/monitor/dashboard/storage", "label": "Storage tab", "tail": "the page of the EasyZFS plugin." },
               { "href": "/docs/monitor/dashboard/hardware", "label": "Hardware tab", "tail": "the page where AOOSTAR LCD cards and Silux add their blocks." },
               { "href": "/docs/monitor/api", "label": "API Reference", "tail": "the API that ProxDnx reads." }
             ]

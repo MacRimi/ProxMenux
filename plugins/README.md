@@ -10,7 +10,7 @@ This folder holds the **official plugins**. Each one is a folder, `plugins/<id>/
 - [The manifest](#the-manifest-pluginjson)
 - [The app](#the-app)
 - [Commands](#install-update-and-uninstall-commands)
-- [A tab in a Monitor page](#a-tab-in-a-monitor-page)
+- [Integrated mode: the app in a tab of the Monitor](#integrated-mode-the-app-in-a-tab-of-the-monitor)
 - [Reading the Monitor API](#reading-the-monitor-api)
 - [Blocks in a Monitor page](#blocks-in-a-monitor-page)
 - [Hardware requirements](#hardware-requirements)
@@ -94,7 +94,7 @@ A server where the product or the architecture does not match does not list the 
 | --- | --- |
 | `runtime` | Where the app runs. Today: `host`. Apps in an LXC container built from an OCI image (`oci`), in a plain LXC container (`lxc`) and in a virtual machine (`vm`) are planned. |
 | `port` | The port of its web interface, chosen by the developer. 8006, 8007 and 8008 are reserved. Leave it out for a service without a web interface: then it has no address and no tab. |
-| `modes` | `standalone`: the app keeps its own address and its own sign-in. `integrated` (the app signs in with the Monitor session) is planned. |
+| `modes` | `integrated`: the Monitor serves the app in a tab of its page, with the session of whoever opens it (see [Integrated mode](#integrated-mode-the-app-in-a-tab-of-the-monitor)); it needs a `port`. `standalone`: the app keeps its own address and its own sign-in, without a tab. A plugin lists the modes its app supports; it is installed integrated unless the administrator chooses standalone. |
 | `install`, `update`, `uninstall` | The commands, see below. |
 | `version` | Path of an endpoint that answers **without a sign-in** with `{"version": "x.y.z"}` (other keys are ignored). The Monitor shows this version of the installed app, so it stays right when the app updates itself. Without it, no app version is shown. |
 | `health` | Path of a health endpoint, for a later version of the Monitor. |
@@ -111,7 +111,7 @@ Each command is a list: a program inside the plugin folder, as a relative path, 
 ```
 
 - They run as root in the Catalog terminal, from the plugin folder, so they can ask the user questions (a password, a choice) and the user sees their output. The user has already confirmed in the plugin sheet before `uninstall` runs, so `uninstall` should not ask again.
-- They receive `PROXMENUX_PLUGIN_ID` and `PROXMENUX_MODE` (`standalone` today), and `PROXMENUX_MONITOR_URL` and `PROXMENUX_MONITOR_TOKEN` when the plugin reads the Monitor API.
+- They receive `PROXMENUX_PLUGIN_ID` and `PROXMENUX_MODE` (`integrated` or `standalone`). In integrated mode they also receive `PROXMENUX_BASE_PATH`, `PROXMENUX_LISTEN` and `PROXMENUX_PLUGIN_SECRET` (see [Integrated mode](#integrated-mode-the-app-in-a-tab-of-the-monitor)). A plugin that reads the Monitor API receives `PROXMENUX_MONITOR_URL` and `PROXMENUX_MONITOR_TOKEN`.
 - Exit code `0` means it worked; anything else means it failed. After a failed install or update, or a terminal closed too early, the plugin sheet offers to run it again, so a command must be safe to run twice.
 - `update` runs only when a new version of the plugin package arrives. The app can keep its own update mechanism: the plugin does not need a new version for every app release.
 - `uninstall` removes what `install` added, except the paths of `app.data`. Without an `uninstall` command, uninstalling only removes the plugin folder.
@@ -120,19 +120,55 @@ Each command is a list: a program inside the plugin folder, as a relative path, 
 - Leave the host as it was. Install only the packages that are missing and write down which ones, so uninstalling removes only those. Before taking a port of the host (Caddy on 80 and 443, for example), check that it is free and say clearly which process uses it if not.
 - Print at the end what the user needs: the address, a first password or token, the file to edit.
 
-## A tab in a Monitor page
+## Integrated mode: the app in a tab of the Monitor
 
-An app with a `port` on the host can also open in a tab of its page, beside a *Back* tab to the regular page. The user chooses it when installing, and can change it later in the plugin sheet.
+An app installed in integrated mode opens in a tab of its page, beside a *Back* tab to the regular page; the tab can also open it in a new window with the same session. Only the Monitor can show it inside a page. The Monitor serves it under its own address, at `/plugins/<id>/`, so it works the same whether the Monitor is opened by its IP or through a reverse proxy, without any other port or domain. The user does not sign in to the app: they are already signed in to the Monitor.
 
-The browser never talks to the app directly. The Monitor opens a gateway on a port of its own, from 8100, with the Monitor certificate, and forwards every request to the app on `127.0.0.1`. The gateway:
+The install, update and uninstall commands receive:
 
-- replaces `X-Frame-Options` and sets `frame-ancestors` to the Monitor, on its port or behind a reverse proxy that publishes it under the same name on the HTTPS port, so the app does not need any change to be shown in the tab, and no other page can show it;
-- forwards WebSocket connections as well as plain requests;
-- opens its port in the Proxmox firewall the same way as the Monitor port, and closes it when the tab is turned off or the plugin is uninstalled.
+| Variable | Content |
+| --- | --- |
+| `PROXMENUX_BASE_PATH` | `/plugins/<id>/`: the path the app is served under. Every page, asset, API call and WebSocket of the app has to live under it. |
+| `PROXMENUX_LISTEN` | `127.0.0.1:<port>`: where the app listens. Only the Monitor reaches it; it is not open to the network. |
+| `PROXMENUX_PLUGIN_SECRET` | The key, 64 hexadecimal characters, that signs who opens the app. It is the same on every run of the commands; keep it where the app reads its settings, readable only by the app. |
 
-The browser reaches the gateway at the address it uses for the Monitor, on the gateway port. Behind a reverse proxy, the proxy has to publish that port too. The tab also offers to open the app in a new window.
+The app receives every request at its full path, prefix included, with four headers that say who opens it:
 
-The app must work at the root of its origin (`/`). The first load carries `?proxmenux_theme=light|dark&proxmenux_lang=<code>`, and when the user changes them the Monitor sends the iframe `postMessage({type: "proxmenux:context", theme, lang})`. The app can use them or ignore them.
+| Header | Content |
+| --- | --- |
+| `X-ProxMenux-User` | The Monitor account, percent-encoded as UTF-8 (an ASCII name arrives as it is); empty when the Monitor has no accounts. |
+| `X-ProxMenux-Role` | `admin` (administers the Monitor), `user` (may run actions in the area of the plugin) or `viewer` (may only look). |
+| `X-ProxMenux-Timestamp` | Seconds since 1970 when the Monitor sent the request. |
+| `X-ProxMenux-Signature` | HMAC-SHA256, in hexadecimal, of user (as it arrives), role and timestamp joined by line breaks (`user\nrole\ntimestamp`), with `PROXMENUX_PLUGIN_SECRET` as the key. |
+
+The app trusts a request only when the signature matches and the timestamp is within five minutes, and then skips its own sign-in and applies the role: a `viewer` must not be able to change anything. Without valid headers it refuses the request. In Python:
+
+```python
+import hashlib, hmac, time
+from urllib.parse import unquote
+
+def proxmenux_user(headers, secret):
+    user, role = headers.get("X-ProxMenux-User", ""), headers.get("X-ProxMenux-Role", "")
+    stamp, signature = headers.get("X-ProxMenux-Timestamp", ""), headers.get("X-ProxMenux-Signature", "")
+    expected = hmac.new(secret.encode(), f"{user}\n{role}\n{stamp}".encode(), hashlib.sha256).hexdigest()
+    if not stamp.isdigit() or abs(time.time() - int(stamp)) > 300 or not hmac.compare_digest(signature, expected):
+        return None
+    return unquote(user), role
+```
+
+What the Monitor does with the app:
+
+- Only someone whose profile sees the area of the plugin can open the tab. Opening it gives the browser a session for `/plugins/<id>/` only, which the Monitor renews while it stays open and removes when the user signs out of the Monitor. The Monitor removes that session cookie, the cookies of Proxmox sign-ins and any `X-ProxMenux-*` header the browser sends before the request reaches the app.
+- Requests that change something (any method but `GET`, `HEAD` and `OPTIONS`) and WebSocket connections reach the app only when they come from the Monitor's own pages; others are refused, so another site cannot act in the app as the user.
+- The app receives `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-For` and `X-Forwarded-Prefix` (`/plugins/<id>`) as the Monitor sees the request.
+- A request body can be up to 8 GB.
+- Cookies the app sets are kept to its base path. A redirect to `http://127.0.0.1:<port>/...` becomes the same path in the Monitor.
+- The app may be shown only inside the Monitor (`frame-ancestors 'self'`).
+- The app shares the address of the Monitor, so its pages must not run code they did not write: render user data as text, never as HTML.
+
+The first load carries `?proxmenux_theme=light|dark&proxmenux_lang=<code>`, and when the user changes them the Monitor sends the page `postMessage({type: "proxmenux:context", theme, lang})`. The app can use them or ignore them.
+
+An app that does not support this yet lists only `standalone` in `modes`. The mode is chosen when the plugin is installed and kept on updates; to move an installation to another mode, uninstall it and install it again (the paths of `app.data` are kept).
 
 ## Reading the Monitor API
 
@@ -233,7 +269,7 @@ Every key given must match; within a key, any of its values is enough.
 ## What the user sees
 
 1. **Catalog → ProxMenux plugins** (on Proxmox Backup Server, **Admin → ProxMenux plugins**): a card per plugin, with its sheet: what it does, its versions, what it asks for, what it installs and where it keeps its data.
-2. **Install**: confirmation (typing the id when it asks for `host:service` or `root`), the install command in the terminal, then the plugin enabled and, if chosen, its tab.
+2. **Install**: the mode, integrated unless the administrator chooses standalone, confirmation (typing the id when it asks for `host:service` or `root`), the install command in the terminal, then the plugin enabled and, in integrated mode, its tab.
 3. **Update**: when this folder brings a higher `version` that the server can install, the card and the sheet say so; updating copies the new folder and runs the update command. If the new version asks for new permissions or packages, or moves its app to another port, the user confirms again.
 4. **Uninstall**: a summary of what is removed and what is kept, then the uninstall command. If it fails, the plugin stays as "uninstall incomplete", with the reason, a button to run it again and another to remove the plugin without its uninstaller, which leaves on the server what the app installed.
 
@@ -248,7 +284,7 @@ Every key given must match; within a key, any of its values is enough.
 
 ## Examples
 
-- [`easyzfs`](easyzfs/): a web app on the host, with its tab in Storage. It runs the developer's own installer.
+- [`easyzfs`](easyzfs/): a web app on the host, standalone, with its own address and sign-in. It runs the developer's own installer.
 - [`aoostar-lcd`](aoostar-lcd/): a service without a web interface, for servers with the AOOSTAR front LCD, with a block that shows the state of the service, the panel and its cards. Its installer follows the steps of the project's README.
 - [`silux`](silux/): blocks only, in the Hardware page. Its collector runs as root in a read-only system and turns `silux --json` into four blocks.
-- [`proxdnx`](proxdnx/): a web app in a tab of the Apps page that reads the Monitor API with its own token. It installs the packages it needs only when they are missing, checks ports 80 and 443 first, and removes only what it installed.
+- [`proxdnx`](proxdnx/): a standalone web app that reads the Monitor API with its own token. It installs the packages it needs only when they are missing, checks ports 80 and 443 first, and removes only what it installed.

@@ -16,6 +16,7 @@ import { Gallery } from "./catalog-gallery"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { PLUGINS_CHANGED } from "./plugin-page-tabs"
 
 export const PAGE_LABELS: Record<string, string> = {
   overview: "navigation.overview",
@@ -64,7 +65,9 @@ export interface CatalogPlugin {
   unsupported: string
   confirmation: boolean
   orphan: boolean
-  installed?: { version: string; status: string; from_here: boolean; enabled: boolean; tab: boolean; error: string; app_version: string }
+  // An integrated app is served by the Monitor in a tab of its page; a
+  // standalone one keeps its own address and sign-in.
+  installed?: { version: string; status: string; from_here: boolean; enabled: boolean; mode: string; integrated: boolean; error: string; app_version: string }
   update?: boolean
   update_confirmation?: boolean
 }
@@ -167,6 +170,12 @@ export function CatalogPlugins({ onCount }: { onCount: (count: number) => void }
 
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // After a change, the pages refresh their app tabs too.
+  const changed = () => {
+    window.dispatchEvent(new Event(PLUGINS_CHANGED))
+    return load()
+  }
+
   const installedCount = (plugins || []).filter(p => p.installed?.from_here).length
   const shown = (plugins || []).filter(p => !onlyInstalled || p.installed?.from_here)
 
@@ -221,12 +230,12 @@ export function CatalogPlugins({ onCount }: { onCount: (count: number) => void }
         </div>
       )}
 
-      {open && <PluginSheet plugin={open} onClose={() => setOpen(null)} onRun={action => setRun({ plugin: open, action })} onChanged={load} />}
+      {open && <PluginSheet plugin={open} onClose={() => setOpen(null)} onRun={action => setRun({ plugin: open, action })} onChanged={changed} />}
 
       {run && (
         <ScriptTerminalModal
           open
-          onClose={() => { setRun(null); setTimeout(load, 800) }}
+          onClose={() => { setRun(null); setTimeout(changed, 800) }}
           scriptPath={RUN_SCRIPT}
           scriptName="catalog_run_item"
           title={t(run.action === "update" ? "plugins.catalog.terminalUpdate"
@@ -248,9 +257,12 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
 }) {
   const t = useT()
   const app = plugin.app
-  // The app can show in a tab when it has a web interface on the host.
+  // An app with a web interface on the host can be integrated in the Monitor,
+  // the mode it is installed in unless the administrator chooses standalone.
   const web = Boolean(app?.port && app.runtime === "host")
-  const [tab, setTab] = useState(web)
+  const canIntegrate = web && Boolean(app?.modes.includes("integrated"))
+  const canStandalone = Boolean(app?.modes.includes("standalone"))
+  const [mode, setMode] = useState(canIntegrate ? "integrated" : "standalone")
   const [confirmation, setConfirmation] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -282,10 +294,10 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
   }
 
   const install = () => post("/api/plugins/install", {
-    repository: plugin.repository, id: plugin.id, mode: "standalone", tab: Boolean(app && tab), confirmation,
+    repository: plugin.repository, id: plugin.id, mode: app ? mode : undefined, confirmation,
   })
   const invalid = plugin.problems.length > 0
-  const patch = async (body: { enabled?: boolean; tab?: boolean }) => {
+  const patch = async (body: { enabled?: boolean }) => {
     setBusy(true)
     setError("")
     try {
@@ -401,7 +413,10 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
             <p className="m-0 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">{t("plugins.catalog.otherSource")}</p>
           ) : installed ? (
             <section className="grid gap-3 rounded-lg border border-border bg-card p-4">
-              {status === "installed" && address && (
+              {status === "installed" && installed.integrated && installed.enabled && (
+                <p className="m-0 text-sm text-muted-foreground">{t("plugins.catalog.integratedInstalled", { page })}</p>
+              )}
+              {status === "installed" && !installed.integrated && address && (
                 <p className="m-0 text-sm text-muted-foreground">
                   {t("plugins.catalog.address")}{" "}
                   <a href={address} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground hover:underline">{address} ↗</a>
@@ -422,16 +437,6 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
                     <span className="font-medium">{t("plugins.catalog.enabled")}</span>
                     <Switch checked={installed.enabled} disabled={busy || invalid} onCheckedChange={v => patch({ enabled: v })} className={SWITCH_CLASS} />
                   </label>
-                  {web && (
-                    <label className="flex items-start justify-between gap-4 text-sm">
-                      <span className="grid gap-0.5">
-                        <span className="font-medium">{t("plugins.catalog.showTab")}</span>
-                        <span className="text-muted-foreground">{t("plugins.catalog.showTabHint", { page })}</span>
-                      </span>
-                      <Switch checked={installed.tab} disabled={busy || invalid}
-                        onCheckedChange={v => patch({ tab: v })} className={SWITCH_CLASS} />
-                    </label>
-                  )}
                 </div>
               ) : null}
 
@@ -510,27 +515,27 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
             </p>
           ) : (
             <section className="grid gap-3 rounded-lg border border-border bg-card p-4">
-              {app && (
-                <>
-                  <div className="grid gap-0.5 text-sm">
-                    <span className="font-medium">
-                      {address ? t("plugins.catalog.standalone") : service ? t("plugins.catalog.service") : t("plugins.catalog.program")}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {address ? t("plugins.catalog.standaloneHint", { address })
-                        : service ? t("plugins.catalog.serviceHint") : t("plugins.catalog.programHint")}
-                    </span>
-                  </div>
-                  {web && (
-                    <label className="flex items-start justify-between gap-4 text-sm">
-                      <span className="grid gap-0.5">
-                        <span className="font-medium">{t("plugins.catalog.showTab")}</span>
-                        <span className="text-muted-foreground">{t("plugins.catalog.showTabHint", { page })}</span>
-                      </span>
-                      <Switch checked={tab} onCheckedChange={setTab} className={SWITCH_CLASS} />
-                    </label>
-                  )}
-                </>
+              {app && web && (
+                // The ways the app can be installed: integrated first.
+                <div role="radiogroup" className="grid gap-2">
+                  {([
+                    ["integrated", canIntegrate, t("plugins.catalog.integrated"), t("plugins.catalog.integratedHint", { page })],
+                    ["standalone", canStandalone, t("plugins.catalog.standalone"), t("plugins.catalog.standaloneHint", { address })],
+                  ] as const).filter(([, available]) => available).map(([value, , title, hint]) => (
+                    <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)}
+                      className={`grid gap-0.5 rounded-md border px-3 py-2.5 text-left text-sm transition-colors ${
+                        mode === value ? "border-blue-500/60 bg-blue-500/10" : "border-border bg-background hover:bg-muted"}`}>
+                      <span className="font-medium">{title}</span>
+                      <span className="text-muted-foreground">{hint}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {app && !web && (
+                <div className="grid gap-0.5 text-sm">
+                  <span className="font-medium">{service ? t("plugins.catalog.service") : t("plugins.catalog.program")}</span>
+                  <span className="text-muted-foreground">{service ? t("plugins.catalog.serviceHint") : t("plugins.catalog.programHint")}</span>
+                </div>
               )}
               {asksConfirmation && (
                 <label className="grid gap-1.5 text-sm">
