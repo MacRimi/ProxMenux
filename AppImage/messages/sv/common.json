@@ -1136,7 +1136,8 @@
     "observationVia": "via {bridge}",
     "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken.",
     "activeCount": "{active}/{total} aktiv",
-    "totalCapacity": "total kapacitet"
+    "totalCapacity": "total kapacitet",
+    "mountsAccessibleCount": "{ok}/{total} tillgänglig"
   },
   "details": {
     "temperature": {

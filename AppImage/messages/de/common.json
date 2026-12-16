@@ -1136,7 +1136,8 @@
     "observationVia": "über {bridge}",
     "observationPreviousConnection": "Über eine andere Verbindung erfasst, z. B. ein früheres USB-Gehäuse: wird für dieses Laufwerk nicht gezählt.",
     "activeCount": "{active}/{total} aktiv",
-    "totalCapacity": "Gesamtkapazität"
+    "totalCapacity": "Gesamtkapazität",
+    "mountsAccessibleCount": "{ok}/{total} zugänglich"
   },
   "details": {
     "temperature": {

@@ -1136,7 +1136,8 @@
     "observationVia": "via {bridge}",
     "observationPreviousConnection": "Enregistrée via une autre connexion, comme un ancien boîtier USB : non comptée pour ce disque.",
     "activeCount": "{active}/{total} actif",
-    "totalCapacity": "capacité totale"
+    "totalCapacity": "capacité totale",
+    "mountsAccessibleCount": "{ok}/{total} accessible"
   },
   "details": {
     "temperature": {
