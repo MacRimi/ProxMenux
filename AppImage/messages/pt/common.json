@@ -1136,7 +1136,8 @@
     "observationVia": "via {bridge}",
     "observationPreviousConnection": "Registrada por outra conexão, como um gabinete USB anterior: não conta para este disco.",
     "activeCount": "{active}/{total} ativo",
-    "totalCapacity": "capacidade total"
+    "totalCapacity": "capacidade total",
+    "mountsAccessibleCount": "{ok}/{total} acessível"
   },
   "details": {
     "temperature": {

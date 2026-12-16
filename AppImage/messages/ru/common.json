@@ -1288,7 +1288,8 @@
     "observationVia": "через {bridge}",
     "observationPreviousConnection": "Записано через другое подключение, например через прежний USB-корпус: для этого диска не учитывается.",
     "activeCount": "{active}/{total} активен",
-    "totalCapacity": "общая мощность"
+    "totalCapacity": "общая мощность",
+    "mountsAccessibleCount": "{ok}/{total} доступно"
   },
   "details": {
     "temperature": {
