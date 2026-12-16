@@ -86,6 +86,13 @@ class AIProvider(ABC):
         """
         pass
     
+    def _generate_connection_test(self) -> Optional[str]:
+        return self.generate(
+            system_prompt="You are a test assistant. Respond with exactly: CONNECTION_OK",
+            user_message="Test connection",
+            max_tokens=50  # Some providers (Gemini) need more tokens to return any content
+        )
+
     def test_connection(self) -> Dict[str, Any]:
         """Test the connection to the AI provider.
         
@@ -99,11 +106,7 @@ class AIProvider(ABC):
                 - model: Model name being used
         """
         try:
-            response = self.generate(
-                system_prompt="You are a test assistant. Respond with exactly: CONNECTION_OK",
-                user_message="Test connection",
-                max_tokens=50  # Some providers (Gemini) need more tokens to return any content
-            )
+            response = self._generate_connection_test()
             if response:
                 # Require the sentinel to mark the connection as truly OK.
                 # Previous code accepted any non-empty response, so a typo in
