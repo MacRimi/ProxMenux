@@ -8189,7 +8189,7 @@
         "topCpuShort": "TOP CPU",
         "topMemory": "TOP MEMORIA",
         "nodes": "NODOS",
-        "guests": "INVITADOS",
+        "guests": "VM Y LXC",
         "history": "HISTORIAL"
       },
       "labels": {
@@ -8218,7 +8218,7 @@
         "stopped": "detenido",
         "sort": "orden",
         "moreNodes": "+{count} nodos",
-        "moreGuests": "+{count} invitados",
+        "moreGuests": "+{count} VM/LXC",
         "hostOther": "resto host",
         "prev": "prev",
         "peak": "pico",
@@ -8259,7 +8259,7 @@
         "cpu": "CPU",
         "mem": "MEM",
         "root": "RAIZ",
-        "guests": "INVITADOS",
+        "guests": "VM/LXC",
         "up": "UP",
         "cores": "NUCLEOS",
         "uptime": "UPTIME",
@@ -8271,7 +8271,7 @@
         "hostCores": "HOST",
         "memUsed": "MEM USADA",
         "load": "LOAD",
-        "guest": "INVITADO",
+        "guest": "VM/LXC",
         "usedTotal": "USADO/TOTAL",
         "usedAssignedLong": "USADO/ASIGNADO"
       },
