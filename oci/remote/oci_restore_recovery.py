@@ -240,7 +240,14 @@ def refusal(vmid, record, config):
     def volume(key, name, size, target):
         return f'{key} {name}' + (f' ({size})' if size else '') + (f' {target}' if target in paths else '')
 
-    if named:
+    # A volume that came loose from its mount point stays in the container
+    # as an unused disk: mounting it again is enough.
+    loose = [f'{key} {value.split(",", 1)[0]}' for key, value in parse_config(config.encode()).items()
+             if re.fullmatch(r'unused[0-9]+', key) and not value.startswith('/')]
+    if loose:
+        text += (f" {translate('The container still has unused disks:')} {listed(loose)}. "
+                 f"{translate('ProxMenux will not register the container as it is. Mount each disk again at the path it is missing from and run the recovery again.')}")
+    elif named:
         text += (f" {translate('A temporary container of an interrupted operation holds data volumes on this host:')} "
                  f"{'; '.join(f'CT {other}: {listed([volume(*item) for item in held[other]])}' for other in named[:LISTED])}. "
                  f"{translate('ProxMenux will not register the container as it is. Keep the temporary container. Move each volume back to the application container and mount it at the path it is missing from, or restore the application from a backup. Then run the recovery again.')}")

@@ -2157,7 +2157,7 @@
       "ociRestoredTitle": "Aplicación OCI restaurada",
       "ociRestoredBody": "Este contenedor se restauró desde un backup y este host no tiene el registro de su aplicación, así que todavía no se puede actualizar desde aquí. Recuperar lo registra de nuevo en este host, igual que OCI manager Apps → Gestionar aplicaciones OCI instaladas.",
       "ociRestoredRefusedTitle": "Aplicación OCI restaurada sin registrar",
-      "ociRestoredRefusedBody": "Este contenedor lleva la marca de una aplicación OCI, pero ProxMenux no lo ha registrado en este host porque sus volúmenes de datos no están en él:",
+      "ociRestoredRefusedBody": "Este contenedor lleva la marca de una aplicación OCI, pero ProxMenux no lo ha registrado en este host:",
       "ociMarkMissingTitle": "Aplicación OCI sin su marca",
       "ociMarkMissingConfirmedBody": "Las notas de este contenedor ya no llevan la marca de ProxMenux de su aplicación OCI. Sus discos, puntos de montaje, red e imagen siguen siendo los de la aplicación: Restaurar la marca la vuelve a añadir al final de las notas y conserva su texto.",
       "ociMarkMissingBody": "Las notas de este contenedor ya no llevan la marca de ProxMenux de su aplicación OCI, y su configuración no permite confirmarlo como la aplicación. OCI manager Apps → Gestionar aplicaciones OCI instaladas muestra la marca para volver a añadirla a sus notas si sigue siendo la aplicación y, si no lo es, olvida su registro OCI sin tocar el contenedor.",

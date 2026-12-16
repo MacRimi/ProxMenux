@@ -231,6 +231,14 @@ class RefusalTests(Host):
         self.assertEqual(result["refused"]["missing"], ["/etc/opencloud", "/var/lib/opencloud", "/mnt/opencloud-users"])
         self.assertIn("host directories must be mounted again too", result["refused"]["reason"])
 
+    def test_a_volume_left_unused_in_the_container_is_named_to_mount_again(self):
+        self.guests[178] = holder(178)
+        self.config = live(VOLUMES.splitlines()[0] + "\nunused0: local-lvm:vm-116-disk-2\n")
+        reason = self.examine()["refused"]["reason"]
+        self.assertIn("unused0 local-lvm:vm-116-disk-2", reason)
+        self.assertIn("Mount each disk again", reason)
+        self.assertNotIn("Keep the temporary container", reason)
+
     def test_a_volume_replaced_by_a_host_directory_at_the_same_path_is_kept(self):
         self.config = live(VOLUMES.splitlines()[0] + "\nmp1: /srv/data,mp=/var/lib/opencloud\n")
         self.assertIsNone(self.examine()["refused"])

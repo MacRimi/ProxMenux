@@ -6038,7 +6038,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   : t(ociRestored ? "vmLxc.updates.ociRestoredBody" : "vmLxc.updates.ociBody")}
                           </p>
                           {ociRestoredRefused && !ociUnmanaged && (
-                            <p className="text-sm text-foreground/90 leading-relaxed break-words">{ociRestoredRefused}</p>
+                            <p className="text-sm text-foreground/90 leading-relaxed break-words">
+                              {ociRestoredRefused.charAt(0).toUpperCase() + ociRestoredRefused.slice(1)}
+                            </p>
                           )}
                           {ociUnmanaged?.mark_missing && ociUnmanaged.mark_confirmed && capabilities.guests && (
                             <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">

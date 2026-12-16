@@ -2623,7 +2623,7 @@
       "ociRestoredTitle": "Restored OCI application",
       "ociRestoredBody": "This container was restored from a backup and this host has no record of its OCI application, so it cannot be updated here yet. Register again opens the registration of restored OCI applications on this node, as in OCI manager Apps → Manage installed OCI applications.",
       "ociRestoredRefusedTitle": "Restored OCI application not registered",
-      "ociRestoredRefusedBody": "This container carries the mark of an OCI application, but ProxMenux did not register it on this host because its data volumes are not in it:",
+      "ociRestoredRefusedBody": "This container carries the mark of an OCI application, but ProxMenux did not register it on this host:",
       "ociMarkMissingTitle": "OCI application without its mark",
       "ociMarkMissingConfirmedBody": "The Notes of this container no longer carry the ProxMenux mark of its OCI application. Its disks, mount points, network and image are still those of the application: Restore the mark adds it back at the end of the Notes and keeps their text.",
       "ociMarkMissingBody": "The Notes of this container no longer carry the ProxMenux mark of its OCI application, and its configuration cannot confirm it as the application. OCI manager Apps → Manage installed OCI applications shows the mark to add back to its Notes if it is still the application, and otherwise forgets its OCI record without touching the container.",
