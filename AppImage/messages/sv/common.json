@@ -2059,7 +2059,9 @@
       "backgroundFinished": "{name} (CT {vmid}): en uppdatering är klar. Visa resultatet.",
       "viewBackgroundJob": "Visa uppdatering",
       "backgroundDetached": "Visningen kopplades från. Uppdateringen fortsätter på servern; anslut igen efter inloggningen.",
-      "backgroundDescription": "Att stänga det här fönstret stoppar inte uppdateringen. Använd Ctrl+C för att avbryta den."
+      "backgroundDescription": "Att stänga det här fönstret stoppar inte uppdateringen. Använd Ctrl+C för att avbryta den.",
+      "ociRestoredRefusedTitle": "Återställd OCI-applikation är inte registrerad",
+      "ociRestoredRefusedBody": "Den här behållaren bär märket av en OCI-applikation, men ProxMenux registrerade den inte på denna värd eftersom dess datavolymer inte finns i den:"
     },
     "bulkUpdate": {
       "title": "Gruppuppdatering",

@@ -2059,7 +2059,9 @@
       "backgroundFinished": "{name} (CT {vmid}) : une mise à jour est terminée. Consultez son résultat.",
       "viewBackgroundJob": "Afficher la mise à jour",
       "backgroundDetached": "L’affichage s’est déconnecté. La mise à jour continue sur le serveur ; reconnectez-vous après vous être authentifié.",
-      "backgroundDescription": "Fermer cette fenêtre n’arrête pas la mise à jour. Utilisez Ctrl+C pour l’annuler."
+      "backgroundDescription": "Fermer cette fenêtre n’arrête pas la mise à jour. Utilisez Ctrl+C pour l’annuler.",
+      "ociRestoredRefusedTitle": "Application OCI restaurée non enregistrée",
+      "ociRestoredRefusedBody": "Ce conteneur porte la marque d'une application OCI, mais ProxMenux ne l'a pas enregistré sur cet hôte car ses volumes de données n'y sont pas :"
     },
     "bulkUpdate": {
       "title": "Mise à jour groupée",

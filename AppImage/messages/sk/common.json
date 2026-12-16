@@ -2346,7 +2346,9 @@
       "postApplyPartial": "{pending} balíkov, ktoré po spustení stále čakajú.",
       "postApplyPartialSubline": "Použilo sa {applied}. Niektoré aktualizácie sa nedokončili – skontrolujte výstup terminálu vyššie.",
       "imagePinned": "Viazané na konkrétny obraz",
-      "imagePinnedTitle": "Tento kontajner používa presne ten obraz, ktorý určuje jeho odtlačok. Novší štítok ho nezmení; zmení ho až úprava odkazu v jeho konfigurácii."
+      "imagePinnedTitle": "Tento kontajner používa presne ten obraz, ktorý určuje jeho odtlačok. Novší štítok ho nezmení; zmení ho až úprava odkazu v jeho konfigurácii.",
+      "ociRestoredRefusedTitle": "Obnovená aplikácia OCI nie je zaregistrovaná",
+      "ociRestoredRefusedBody": "Tento kontajner nesie označenie aplikácie OCI, ale ProxMenux ho nezaregistroval na tomto hostiteľovi, pretože v ňom nie sú jeho objemy údajov:"
     },
     "bulkUpdate": {
       "title": "Hromadná aktualizácia",
