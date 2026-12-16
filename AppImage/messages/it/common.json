@@ -5592,17 +5592,17 @@
       "summary": "Riepilogo",
       "waitingForRunner": "In attesa dell'avvio dell'esecutore...",
       "columns": {
-        "job": "Lavoro",
-        "schedule": "Programma",
+        "job": "Job",
+        "schedule": "Pianificazione",
         "retention": "Conservazione",
         "nextRun": "Prossima esecuzione",
-        "lastRun": "Ultima corsa",
+        "lastRun": "Ultima esecuzione",
         "state": "Stato"
       },
-      "activeCount": "{active}/{total} attivo",
-      "runningNow": "Correre",
+      "activeCount": "{active}/{total} attivi",
+      "runningNow": "In esecuzione",
       "stateActive": "Attivo",
-      "stateDisabled": "Disabile"
+      "stateDisabled": "Disattivato"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Per ripristinare i backup PBS crittografati servirà lo stesso file di chiavi.",
@@ -5995,10 +5995,10 @@
         "every6h": "Ogni 6 ore",
         "hourly": "Ogni ora"
       },
-      "columnJob": "Lavoro",
-      "activeCount": "{active}/{total} attivo",
+      "columnJob": "Job",
+      "activeCount": "{active}/{total} attivi",
       "stateActive": "Attivo",
-      "stateDisabled": "Disabile"
+      "stateDisabled": "Disattivato"
     },
     "weekdays": {
       "friday": "Venerdì",

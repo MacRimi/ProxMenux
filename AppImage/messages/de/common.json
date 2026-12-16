@@ -5595,12 +5595,12 @@
         "job": "Job",
         "schedule": "Zeitplan",
         "retention": "Aufbewahrung",
-        "nextRun": "Nächster Lauf",
-        "lastRun": "Letzter Lauf",
-        "state": "Staat"
+        "nextRun": "Nächste Ausführung",
+        "lastRun": "Letzte Ausführung",
+        "state": "Status"
       },
       "activeCount": "{active}/{total} aktiv",
-      "runningNow": "Laufen",
+      "runningNow": "Läuft",
       "stateActive": "Aktiv",
       "stateDisabled": "Deaktiviert"
     },

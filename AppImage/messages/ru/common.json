@@ -5882,16 +5882,16 @@
       "summary": "Сводка",
       "waitingForRunner": "Ожидание запуска исполнителя...",
       "columns": {
-        "job": "Иов",
+        "job": "Задание",
         "schedule": "Расписание",
-        "retention": "Удержание",
+        "retention": "Хранение",
         "nextRun": "Следующий запуск",
         "lastRun": "Последний запуск",
-        "state": "Государство"
+        "state": "Состояние"
       },
-      "activeCount": "{active}/{total} активен",
-      "runningNow": "Бег",
-      "stateActive": "Активный",
+      "activeCount": "{active}/{total} активных",
+      "runningNow": "Выполняется",
+      "stateActive": "Активно",
       "stateDisabled": "Отключено"
     },
     "keyfileActions": {
@@ -6285,9 +6285,9 @@
         "every6h": "Каждые 6 часов",
         "hourly": "Каждый час"
       },
-      "columnJob": "Иов",
-      "activeCount": "{active}/{total} активен",
-      "stateActive": "Активный",
+      "columnJob": "Задание",
+      "activeCount": "{active}/{total} активных",
+      "stateActive": "Активно",
       "stateDisabled": "Отключено"
     },
     "weekdays": {

@@ -5592,15 +5592,15 @@
       "summary": "Sammanfattning",
       "waitingForRunner": "Väntar på att körningen ska starta...",
       "columns": {
-        "job": "Job",
+        "job": "Jobb",
         "schedule": "Schema",
-        "retention": "Retention",
+        "retention": "Lagringstid",
         "nextRun": "Nästa körning",
-        "lastRun": "Sista körningen",
-        "state": "Stat"
+        "lastRun": "Senaste körning",
+        "state": "Status"
       },
-      "activeCount": "{active}/{total} aktiv",
-      "runningNow": "Löpning",
+      "activeCount": "{active}/{total} aktiva",
+      "runningNow": "Körs",
       "stateActive": "Aktiv",
       "stateDisabled": "Inaktiverad"
     },
@@ -5995,8 +5995,8 @@
         "every6h": "Var 6:e timme",
         "hourly": "Varje timme"
       },
-      "columnJob": "Job",
-      "activeCount": "{active}/{total} aktiv",
+      "columnJob": "Jobb",
+      "activeCount": "{active}/{total} aktiva",
       "stateActive": "Aktiv",
       "stateDisabled": "Inaktiverad"
     },

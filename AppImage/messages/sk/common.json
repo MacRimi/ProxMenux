@@ -5863,17 +5863,17 @@
       "summary": "Zhrnutie",
       "waitingForRunner": "Čakám na spustenie zálohovania...",
       "columns": {
-        "job": "Job",
-        "schedule": "Rozvrh",
-        "retention": "Zadržanie",
-        "nextRun": "Ďalší beh",
-        "lastRun": "Last run",
-        "state": "Štát"
+        "job": "Úloha",
+        "schedule": "Plán",
+        "retention": "Uchovávanie",
+        "nextRun": "Ďalšie spustenie",
+        "lastRun": "Posledné spustenie",
+        "state": "Stav"
       },
-      "activeCount": "{active}/{total} aktívny",
-      "runningNow": "Beh",
-      "stateActive": "Aktívne",
-      "stateDisabled": "Zakázané"
+      "activeCount": "{active}/{total} aktívnych",
+      "runningNow": "Prebieha",
+      "stateActive": "Aktívna",
+      "stateDisabled": "Vypnutá"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Šifrované PBS zálohy budú pred obnovou znova potrebovať rovnaký súbor s kľúčom.",
@@ -6266,10 +6266,10 @@
         "every6h": "Každých 6 hodín",
         "hourly": "Každú hodinu"
       },
-      "columnJob": "Job",
-      "activeCount": "{active}/{total} aktívny",
-      "stateActive": "Aktívne",
-      "stateDisabled": "Zakázané"
+      "columnJob": "Úloha",
+      "activeCount": "{active}/{total} aktívnych",
+      "stateActive": "Aktívna",
+      "stateDisabled": "Vypnutá"
     },
     "weekdays": {
       "friday": "piatok",
