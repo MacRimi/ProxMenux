@@ -2059,7 +2059,9 @@
       "backgroundFinished": "{name} (CT {vmid}): Ein Update ist abgeschlossen. Ergebnis ansehen.",
       "viewBackgroundJob": "Update anzeigen",
       "backgroundDetached": "Die Anzeige wurde getrennt. Das Update läuft auf dem Server weiter; verbinden Sie sich nach der Anmeldung erneut.",
-      "backgroundDescription": "Das Schließen dieses Fensters beendet das Update nicht. Mit Strg+C brechen Sie es ab."
+      "backgroundDescription": "Das Schließen dieses Fensters beendet das Update nicht. Mit Strg+C brechen Sie es ab.",
+      "ociRestoredRefusedTitle": "Wiederhergestellte OCI-Anwendung nicht registriert",
+      "ociRestoredRefusedBody": "Dieser Container trägt die Markierung einer OCI-Anwendung, aber ProxMenux hat ihn nicht auf diesem Host registriert, da sich seine Datenvolumes nicht darin befinden:"
     },
     "bulkUpdate": {
       "title": "Sammelaktualisierung",

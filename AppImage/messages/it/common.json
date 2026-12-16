@@ -2059,7 +2059,9 @@
       "backgroundFinished": "{name} (CT {vmid}): un aggiornamento è terminato. Visualizza il risultato.",
       "viewBackgroundJob": "Visualizza aggiornamento",
       "backgroundDetached": "La connessione al terminale si è interrotta. L'aggiornamento prosegue sul server; ricollegati dopo aver effettuato l'accesso.",
-      "backgroundDescription": "Chiudere questa finestra non interrompe l'aggiornamento. Usa Ctrl+C per annullarlo."
+      "backgroundDescription": "Chiudere questa finestra non interrompe l'aggiornamento. Usa Ctrl+C per annullarlo.",
+      "ociRestoredRefusedTitle": "Applicazione OCI ripristinata non registrata",
+      "ociRestoredRefusedBody": "Questo contenitore porta il contrassegno di un'applicazione OCI, ma ProxMenux non l'ha registrato su questo host perché i suoi volumi di dati non sono al suo interno:"
     },
     "bulkUpdate": {
       "title": "Aggiornamento in blocco",
