@@ -19,6 +19,7 @@ import { useT } from "@/lib/i18n/provider"
 import { useGroupDisksByController } from "../lib/storage-display"
 import { useAccess } from "../lib/access"
 import { ZfsBootDisks } from "./zfs-boot-disks"
+import { measureText } from "../lib/measure-text"
 import { STORAGE_ANALYSIS_EVENT } from "./storage-usage"
 import {
   useDiskTempThresholds,
@@ -335,18 +336,6 @@ function PercentRing({ value, color, label }: { value: number; color: string; la
 const zfsStatusIsInformational = (status?: string | null) => /features are not enabled/i.test(status ?? "")
 
 const zfsFragmentationColor = (pct: number) => (pct > 80 ? "#ef4444" : pct > 50 ? "#eab308" : "#06b6d4")
-
-// The width in pixels of the widest of `texts` in the page font, or 0 where
-// there is no browser to measure in.
-let measureCanvas: HTMLCanvasElement | null = null
-function measureText(texts: string[], weight: number, size: number) {
-  if (typeof document === "undefined" || texts.length === 0) return 0
-  measureCanvas ??= document.createElement("canvas")
-  const context = measureCanvas.getContext("2d")
-  if (!context) return 0
-  context.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`
-  return Math.max(0, ...texts.map((text) => context.measureText(text).width))
-}
 
 export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } = {}) {
   const t = useT()
