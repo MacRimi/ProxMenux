@@ -5880,7 +5880,19 @@
       "starting": "запуск...",
       "stepOf": "Шаг {step} из {total}",
       "summary": "Сводка",
-      "waitingForRunner": "Ожидание запуска исполнителя..."
+      "waitingForRunner": "Ожидание запуска исполнителя...",
+      "columns": {
+        "job": "Иов",
+        "schedule": "Расписание",
+        "retention": "Удержание",
+        "nextRun": "Следующий запуск",
+        "lastRun": "Последний запуск",
+        "state": "Государство"
+      },
+      "activeCount": "{active}/{total} активен",
+      "runningNow": "Бег",
+      "stateActive": "Активный",
+      "stateDisabled": "Отключено"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Для восстановления зашифрованных резервных копий PBS потребуется тот же файл ключа.",
@@ -6272,7 +6284,11 @@
         "sunday02": "Каждое воскресенье в 02:00",
         "every6h": "Каждые 6 часов",
         "hourly": "Каждый час"
-      }
+      },
+      "columnJob": "Иов",
+      "activeCount": "{active}/{total} активен",
+      "stateActive": "Активный",
+      "stateDisabled": "Отключено"
     },
     "weekdays": {
       "friday": "Пятница",

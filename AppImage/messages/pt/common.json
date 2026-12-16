@@ -5590,7 +5590,19 @@
       "starting": "Iniciando...",
       "stepOf": "Etapa {step} de {total}",
       "summary": "Resumo",
-      "waitingForRunner": "Aguardando o início do executor..."
+      "waitingForRunner": "Aguardando o início do executor...",
+      "columns": {
+        "job": "Trabalho",
+        "schedule": "Agenda",
+        "retention": "Retenção",
+        "nextRun": "Próxima execução",
+        "lastRun": "Última execução",
+        "state": "Estado"
+      },
+      "activeCount": "{active}/{total} ativo",
+      "runningNow": "Correndo",
+      "stateActive": "Ativo",
+      "stateDisabled": "Desativado"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Os backups criptografados do PBS precisarão do mesmo arquivo-chave antes de serem restaurados.",
@@ -5982,7 +5994,11 @@
         "sunday02": "Todos os domingos às 02:00",
         "every6h": "A cada 6 horas",
         "hourly": "A cada hora"
-      }
+      },
+      "columnJob": "Trabalho",
+      "activeCount": "{active}/{total} ativo",
+      "stateActive": "Ativo",
+      "stateDisabled": "Desativado"
     },
     "weekdays": {
       "friday": "Sexta-feira",

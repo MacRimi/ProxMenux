@@ -5590,7 +5590,19 @@
       "starting": "Startar...",
       "stepOf": "Steg {step} av {total}",
       "summary": "Sammanfattning",
-      "waitingForRunner": "Väntar på att körningen ska starta..."
+      "waitingForRunner": "Väntar på att körningen ska starta...",
+      "columns": {
+        "job": "Job",
+        "schedule": "Schema",
+        "retention": "Retention",
+        "nextRun": "Nästa körning",
+        "lastRun": "Sista körningen",
+        "state": "Stat"
+      },
+      "activeCount": "{active}/{total} aktiv",
+      "runningNow": "Löpning",
+      "stateActive": "Aktiv",
+      "stateDisabled": "Inaktiverad"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Krypterade PBS-säkerhetskopior behöver samma nyckelfil innan de kan återställas.",
@@ -5982,7 +5994,11 @@
         "sunday02": "Varje söndag kl. 02:00",
         "every6h": "Var 6:e timme",
         "hourly": "Varje timme"
-      }
+      },
+      "columnJob": "Job",
+      "activeCount": "{active}/{total} aktiv",
+      "stateActive": "Aktiv",
+      "stateDisabled": "Inaktiverad"
     },
     "weekdays": {
       "friday": "fredag",

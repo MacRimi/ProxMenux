@@ -5590,7 +5590,19 @@
       "starting": "démarrage…",
       "stepOf": "Étape {step} sur {total}",
       "summary": "Résumé",
-      "waitingForRunner": "En attente du démarrage du runner…"
+      "waitingForRunner": "En attente du démarrage du runner…",
+      "columns": {
+        "job": "Travail",
+        "schedule": "Calendrier",
+        "retention": "Rétention",
+        "nextRun": "Prochaine exécution",
+        "lastRun": "Dernière exécution",
+        "state": "État"
+      },
+      "activeCount": "{active}/{total} actif",
+      "runningNow": "Courir",
+      "stateActive": "Actif",
+      "stateDisabled": "Désactivé"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Les sauvegardes PBS chiffrées auront besoin du même fichier de clé pour pouvoir être restaurées.",
@@ -5982,7 +5994,11 @@
         "sunday02": "Tous les dimanches à 02:00",
         "every6h": "Toutes les 6 heures",
         "hourly": "Toutes les heures"
-      }
+      },
+      "columnJob": "Travail",
+      "activeCount": "{active}/{total} actif",
+      "stateActive": "Actif",
+      "stateDisabled": "Désactivé"
     },
     "weekdays": {
       "friday": "Vendredi",
