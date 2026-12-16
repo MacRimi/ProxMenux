@@ -323,26 +323,26 @@
     "target": "Le système invité choisi ne se trouve pas sur ce nœud.",
     "unavailable": "Les données d’utilisation du disque sont indisponibles.",
     "content": {
-      "backup": "Sauvegardes des invités supprimés",
+      "backup": "Sauvegardes de VM et LXC supprimés",
       "iso": "Images ISO",
       "vztmpl": "Modèles de conteneurs",
-      "import": "Importer des fichiers",
-      "snippets": "Extraits",
-      "other": "Autre"
+      "import": "Fichiers d'importation",
+      "snippets": "Snippets",
+      "other": "Autres"
     },
     "system": "Système (/)",
-    "contentsLoading": "Répertorier ce que contient ce stockage…",
-    "contentsScope": "Lecture seule. Proxmox répertorie ce que contient le stockage ; rien n'est modifié ou supprimé.",
-    "byGuest": "Par invité",
-    "guestColumn": "Invité",
+    "contentsLoading": "Consultation du contenu du stockage…",
+    "contentsScope": "Lecture seule. Proxmox répertorie ce que contient le stockage ; rien n'est modifié ni supprimé.",
+    "byGuest": "Par VM et LXC",
+    "guestColumn": "VM / LXC",
     "disks": "Disques",
     "snapshots": "Instantanés",
     "backups": "Sauvegardes",
     "otherContent": "Autre contenu",
     "empty": "Ce stockage ne contient encore rien.",
-    "thinNote": "Les disques affichent l'espace qu'ils occupent réellement par rapport à l'espace qui leur est attribué ; une mince piscine se remplit à mesure que cet espace s’agrandit. Proxmox ne donne aucune lecture pour les disques des invités arrêtés, qui affichent l'espace attribué.",
-    "pbsNote": "Les tailles des sauvegardes sont avant la déduplication : l'espace qu'elles occupent sur le serveur de sauvegarde est plus petit.",
-    "allocated": "attribué"
+    "thinNote": "Les disques affichent l'espace qu'ils occupent réellement par rapport à l'espace qui leur est alloué ; un thin pool se remplit à mesure que l'espace occupé augmente. Proxmox ne fournit pas cette mesure pour les disques des VM et LXC arrêtés, qui affichent l'espace alloué.",
+    "pbsNote": "La taille des sauvegardes est calculée avant déduplication : sur le serveur de sauvegarde, elles occupent moins d'espace.",
+    "allocated": "alloués"
   },
   "storage": {
     "loadingTitle": "Chargement des données de stockage…",

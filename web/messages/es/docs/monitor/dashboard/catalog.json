@@ -103,7 +103,7 @@
           }
         },
         {
-          "p": "Cada tarjeta muestra el icono, el nombre, un resumen y la categoría o sección. Las aplicaciones OCI añaden la marca <strong>OCI</strong> y quien las publica: <strong>Oficial</strong> cuando la imagen la publica el propio proyecto, LinuxServer.io o el nombre de otro editor. Los Community Scripts añaden su logotipo y lo que crean: <strong>LXC</strong>, <strong>VM</strong>, un cambio en el host o un add-on para un invitado existente. Las opciones del menú que ejecutan un script de otro proyecto se marcan como <strong>Terceros</strong>, con su nombre. Las aplicaciones muestran las arquitecturas que admiten, <code>amd64</code> y <code>arm64</code>; en un host ARM64 solo aparecen las aplicaciones y los scripts que lo admiten."
+          "p": "Cada tarjeta muestra el icono, el nombre, un resumen y la categoría o sección. Las aplicaciones OCI añaden la marca <strong>OCI</strong> y quien las publica: <strong>Oficial</strong> cuando la imagen la publica el propio proyecto, LinuxServer.io o el nombre de otro editor. Los Community Scripts añaden su logotipo y lo que crean: <strong>LXC</strong>, <strong>VM</strong>, un cambio en el host o un add-on para un LXC o una VM existente. Las opciones del menú que ejecutan un script de otro proyecto se marcan como <strong>Terceros</strong>, con su nombre. Las aplicaciones muestran las arquitecturas que admiten, <code>amd64</code> y <code>arm64</code>; en un host ARM64 solo aparecen las aplicaciones y los scripts que lo admiten."
         },
         {
           "figure": {

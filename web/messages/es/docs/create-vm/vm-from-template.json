@@ -84,7 +84,7 @@
           "table": {
             "headers": ["Paso", "Qué hace"],
             "rows": [
-              ["Drivers VirtIO y agente QEMU", "Ejecuta el instalador de las herramientas VirtIO del disco VirtIO: los drivers de almacenamiento, red y pantalla y el agente del invitado."],
+              ["Drivers VirtIO y agente QEMU", "Ejecuta el instalador de las herramientas VirtIO del disco VirtIO: los drivers de almacenamiento, red y pantalla y el agente QEMU."],
               ["Cloudbase-Init", "Comprueba que su instalador está firmado por Cloudbase Solutions, lo instala como servicio de la cuenta del sistema y escribe su configuración: el usuario y el grupo Administradores en el idioma de Windows, la contraseña desde Proxmox, la unidad Cloud-Init como única fuente y los pasos que ejecuta para cada clon."],
               ["Primer arranque de los clones", "Hace que el servicio arranque desde <code>SetupComplete.cmd</code>, que Windows ejecuta cuando termina su primer arranque tras Sysprep, de modo que el usuario y la contraseña se aplican después de los reinicios de ese arranque."],
               ["Windows que no son Server", "Activa el administrador integrado en el primer arranque de cada clon, que esas ediciones necesitan, y quita el paquete Microsoft.OneDriveSync, que detiene Sysprep en Windows 11."],
@@ -238,7 +238,7 @@
           "p": "Un clon Linux se usa como se describe en <cloudImageLink>VM desde imagen cloud</cloudImageLink>: cloud-init aplica el usuario, el acceso y la red en su primer arranque."
         },
         {
-          "p": "Un clon de Windows completa el primer arranque tras Sysprep; después Cloudbase-Init le da su nombre, red, contraseña y tamaño de disco, y Windows se reinicia una vez para aplicar el nombre. Unos minutos después del arranque se inicia sesión con el usuario de la plantilla y la contraseña indicada, en la consola de la VM o por Escritorio remoto cuando está activado en la plantilla. La dirección aparece en el <strong>Resumen</strong> de la VM en Proxmox en cuanto funciona el agente del invitado."
+          "p": "Un clon de Windows completa el primer arranque tras Sysprep; después Cloudbase-Init le da su nombre, red, contraseña y tamaño de disco, y Windows se reinicia una vez para aplicar el nombre. Unos minutos después del arranque se inicia sesión con el usuario de la plantilla y la contraseña indicada, en la consola de la VM o por Escritorio remoto cuando está activado en la plantilla. La dirección aparece en el <strong>Resumen</strong> de la VM en Proxmox en cuanto arranca el agente QEMU."
         },
         {
           "p": "Los valores quedan en la pestaña <strong>Cloud-Init</strong> de la VM en Proxmox. Una contraseña, dirección o clave SSH cambiada ahí se aplica en el siguiente arranque de la VM."

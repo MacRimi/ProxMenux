@@ -223,7 +223,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
         {data.thin && showDisks && <p className="text-muted-foreground">{t("thinNote")}</p>}
         {row?.type === "pbs" && showBackups && <p className="text-muted-foreground">{t("pbsNote")}</p>}
         {guests.length > 0 && <section>
-          <h3 className="font-semibold mb-2">{t("byGuest")}</h3>
+          <h3 className="font-semibold mb-2">{t(showDisks || showSnapshots ? "byGuest" : "backups")}</h3>
           <div className="hidden gap-3 pb-1 text-xs text-muted-foreground sm:grid sm:grid-cols-[var(--cols)]" style={grid}>
             <span>{t("guestColumn")}</span><span />
             {showDisks && <span className="text-right">{t("disks")}</span>}

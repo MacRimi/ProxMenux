@@ -42,7 +42,7 @@
       },
       {
         "button": "No, continuar sin protección → Usar solo lectura",
-        "what": "Cualquiera que llegue al Monitor lo ve, pero no puede abrir terminales, ejecutar scripts ni cambiar nada. Las lecturas que contienen secretos, como la línea de comandos de los procesos o la contraseña cloud-init de un invitado, quedan ocultas.",
+        "what": "Cualquiera que llegue al Monitor lo ve, pero no puede abrir terminales, ejecutar scripts ni cambiar nada. Las lecturas que contienen secretos, como la línea de comandos de los procesos o la contraseña cloud-init de una VM, quedan ocultas.",
         "api": "POST /api/auth/mode"
       },
       {
@@ -231,8 +231,8 @@
     "customIntro": "Un perfil personalizado combina al menos un área con cualquiera de las cinco acciones. Administrar no forma parte de un perfil personalizado.",
     "actionItems": [
       "<strong>Ejecutar scripts y herramientas</strong>: scripts de ProxMenux, Lynis, pruebas SMART, ejecuciones de la auditoría y despliegues de apps.",
-      "<strong>Controlar VMs y LXC</strong>: arrancar, detener y editar invitados y sus apps.",
-      "<strong>Gestionar backups</strong>: trabajos de backup del host y de los invitados, servidores PBS, restauraciones y descargas de archivos.",
+      "<strong>Controlar VMs y LXC</strong>: arrancarlos, detenerlos y editarlos, junto con sus apps.",
+      "<strong>Gestionar backups</strong>: trabajos de backup del host, de las VM y de los LXC, servidores PBS, restauraciones y descargas de archivos.",
       "<strong>Actualizar</strong>: actualizaciones del host, de ProxMenux, de los LXC y de las apps.",
       "<strong>Abrir terminales</strong>: terminales del host, de los LXC y de las VMs."
     ],

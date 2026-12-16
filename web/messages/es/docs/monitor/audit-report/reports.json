@@ -37,7 +37,7 @@
                   },
                   {
                     "label": "Contenido",
-                    "value": "Resumen ejecutivo; identidad y clúster; hardware; red y latencia; almacenamiento; invitados; passthrough; aplicaciones; hallazgos con evidencia; fuentes y alcance."
+                    "value": "Resumen ejecutivo; identidad y clúster; hardware; red y latencia; almacenamiento; VM y LXC; passthrough; aplicaciones; hallazgos con evidencia; fuentes y alcance."
                   }
                 ]
               },
@@ -93,7 +93,7 @@
                   },
                   {
                     "label": "Contenido",
-                    "value": "Cobertura por invitado; objetivo de recuperación declarado; antigüedad y resultado; destino; retención; verificación; trabajos fallidos; recuperación y fuentes incompletas."
+                    "value": "Cobertura por VM y LXC; objetivo de recuperación declarado; antigüedad y resultado; destino; retención; verificación; trabajos fallidos; recuperación y fuentes incompletas."
                   }
                 ]
               },
