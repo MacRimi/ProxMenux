@@ -50,6 +50,13 @@ const SYSTEM = "/"
 // The storage list gives its sizes in GiB.
 const GIB = 1024 ** 3
 
+// The usage bar in the colours of the storage list: blue, yellow above 75%
+// and red above 90%, on the same translucent track.
+function usageBar(percent: number) {
+  const fill = percent > 90 ? "[&>div]:bg-red-500" : percent > 75 ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"
+  return `h-2 bg-[color:color-mix(in_oklab,var(--muted-foreground)_15%,transparent)] ${fill}`
+}
+
 function errorOf(e: unknown) {
   const code = (e as { body?: { error?: string } }).body?.error || ""
   return errors.has(code) ? code : "unavailable"
@@ -158,7 +165,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
         <div className="mb-2 flex justify-between gap-2 font-medium">
           <span>{t("used")}</span><span>{formatBytes(fs.used)} / {formatBytes(fs.total)}</span>
         </div>
-        <Progress value={Math.min(100, 100 * fs.used / fs.total)} className="h-2" />
+        <Progress value={Math.min(100, 100 * fs.used / fs.total)} className={usageBar(100 * fs.used / fs.total)} />
       </div>}
       {report.cached_only && <p role="alert" className="text-amber-500">{t("vmUnavailable")}</p>}
       {(kind !== "qemu" || report.scanned) && !report.largest && <p className="text-amber-500">{t("partial")}</p>}
@@ -211,7 +218,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
           <div className="mb-2 flex justify-between gap-2 font-medium">
             <span>{t("used")}</span><span>{formatBytes(row.used * GIB)} / {formatBytes(row.total * GIB)}</span>
           </div>
-          <Progress value={Math.min(100, 100 * row.used / row.total)} className="h-2" />
+          <Progress value={Math.min(100, 100 * row.used / row.total)} className={usageBar(100 * row.used / row.total)} />
         </div>}
         {data.thin && showDisks && <p className="text-muted-foreground">{t("thinNote")}</p>}
         {row?.type === "pbs" && showBackups && <p className="text-muted-foreground">{t("pbsNote")}</p>}
