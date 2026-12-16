@@ -371,6 +371,15 @@ def offer_recovery(project, ui):
     found = restored_applications(project)
     if not found:
         return
+    refused = [row for row in found if row.get('refused')]
+    if refused:
+        # They cannot be registered as they are: explained, not offered.
+        lines = '\n\n'.join(f"  CT {row['vmid']} ({row['hostname']}): {row['refused']}" for row in refused)
+        ui.message(f"{translate('ProxMenux will not register these restored containers as they are:')}\n\n{lines}\n\n"
+                   f"{translate('Nothing was changed.')}", translate('Restored OCI applications'))
+        found = [row for row in found if not row.get('refused')]
+        if not found:
+            return
     lines = '\n'.join(f"  CT {row['vmid']}  {row['hostname']}" for row in found)
     text = (f"{translate('These containers were restored from a backup and this host has no record of their OCI application:')}"
             f"\n\n{lines}\n\n"
@@ -397,6 +406,9 @@ def direct_recovery(project):
     if os.geteuid() != 0 or not shutil.which('pct'):
         ui.message(translate('This interface runs on the Proxmox node as root. Open OCI manager Apps from the ProxMenux menu on the Proxmox host.'), translate('OCI management'))
         return EXIT_FAILED
+    # As on every visit to the menu: what can be registered without asking
+    # is, and what cannot be registered is known before anything is offered.
+    recover_automatically(project)
     if not restored_applications(project):
         ui.message(translate('No restored OCI application is waiting to be recovered.'), translate('Restored OCI applications'))
         return EXIT_DONE

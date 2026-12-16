@@ -413,6 +413,12 @@ for subdir in firewall sdn mapping virtual-guest priv ha; do
         if [[ -d "$f" ]]; then
             mkdir -p "$dst" 2>/dev/null || true
         elif [[ -f "$f" ]]; then
+            # The copy of an OCI app record on this host describes its
+            # container as it is now; only a missing one is brought back.
+            if [[ "$subdir/$rel" == priv/proxmenux/oci/* && -e "$dst" ]]; then
+                echo "  · $subdir/$rel already exists on this host — kept"
+                continue
+            fi
             mkdir -p "$(dirname "$dst")" 2>/dev/null || true
             cp -f "$f" "$dst" 2>/dev/null && ((copied_subdirs++))
         fi

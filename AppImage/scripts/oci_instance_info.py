@@ -269,6 +269,43 @@ def _unrecoverable(vmid: int, installation: str) -> bool:
     return isinstance(value, dict) and value.get(str(int(vmid))) == installation
 
 
+def _mounted(text: str | None) -> set:
+    """Container paths the current settings of a configuration mount."""
+    main = (text or "").split("\n[", 1)[0]
+    return set(re.findall(r"^mp[0-9]+: [^\n]*?[:,]?\bmp=([^,\n]+)", main, re.MULTILINE))
+
+
+def _refused(vmid: int, installation: str) -> str | None:
+    """Why the menu did not register a restored container, while it still
+    lacks the data volumes its record describes; the same check the engine
+    makes before listing it."""
+    try:
+        with open(os.path.join(ROOT, ".refused-registrations.json"), encoding="utf-8") as handle:
+            value = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(value, dict):
+        return None
+
+    def own(other: int, mark: str | None) -> str | None:
+        entry = value.get(str(int(other)))
+        if (isinstance(entry, dict) and mark and entry.get("installation_id") == mark
+                and isinstance(entry.get("missing"), list) and isinstance(entry.get("reason"), str)
+                and set(entry["missing"]) - _mounted(_config(other))):
+            return entry["reason"]
+        return None
+
+    reason = own(vmid, installation)
+    if reason:
+        return reason
+    entry = value.get(str(int(vmid)))
+    if (isinstance(entry, dict) and entry.get("installation_id") == installation
+            and isinstance(entry.get("with"), list) and isinstance(entry.get("reason"), str)
+            and any(own(other, _installation(other)) for other in entry["with"] if str(other).isdigit())):
+        return entry["reason"]
+    return None
+
+
 def _snapshots(vmid: int) -> list:
     """The snapshots of the user the container has in Proxmox, newest first,
     as the engine reads them before an update replaces the container."""
@@ -337,7 +374,11 @@ def info(vmid: int) -> dict:
             result["copy_of"] = original
         else:
             # Restored from a backup: the record stayed on the host it came from.
-            result["restored"] = not _unrecoverable(vmid, installation)
+            refused = _refused(vmid, installation)
+            if refused:
+                result["restored_refused"] = refused
+            else:
+                result["restored"] = not _unrecoverable(vmid, installation)
         return result
     if record is None or not installation:
         result["console_log"] = False

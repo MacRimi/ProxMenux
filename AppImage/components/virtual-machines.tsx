@@ -90,6 +90,9 @@ interface OciInstanceInfo {
   host_directories: boolean
   pending: boolean
   restored?: boolean
+  // Why the menu left a restored container unregistered: its data volumes
+  // are not in it.
+  restored_refused?: string
   watchdog?: boolean
   // A clone, or a backup restored beside the original, of the application
   // in that container.
@@ -1061,6 +1064,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // A container restored from a backup carries the mark of its installation
   // and has no record on this host until it is recovered from the menu.
   const [ociRestored, setOciRestored] = useState(false)
+  const [ociRestoredRefused, setOciRestoredRefused] = useState<string | null>(null)
   // A copy of another container's application, or one whose Notes lost
   // the ProxMenux mark: neither is managed here as an OCI application.
   const [ociUnmanaged, setOciUnmanaged] = useState<OciInstanceInfo | null>(null)
@@ -1402,6 +1406,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     setConsoleLogAvailable(false)
     setOciInstance(null)
     setOciRestored(false)
+    setOciRestoredRefused(null)
     setOciUnmanaged(null)
     ociRequestRef.current = null
 
@@ -1576,6 +1581,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         setConsoleLogAvailable(!!r?.console_log)
         setOciInstance(r?.oci_instance ? r : null)
         setOciRestored(!!r?.restored)
+        setOciRestoredRefused(r?.restored_refused || null)
         setOciUnmanaged(r && !r.oci_instance && (r.copy_of || r.mark_missing) ? r : null)
       })
       .catch(() => {
@@ -1583,6 +1589,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         setConsoleLogAvailable(false)
         setOciInstance(null)
         setOciRestored(false)
+        setOciRestoredRefused(null)
+    setOciRestoredRefused(null)
         setOciUnmanaged(null)
       })
   }
@@ -6004,7 +6012,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     {/* Branch 1 — OCI-image container not installed by
                         OCI manager Apps */}
                     {!selectedVM.update_check?.managed_oci_app && !ociInstance &&
-                      (ociRestored || !!ociUnmanaged || selectedVM.update_check?.is_oci_lxc) && (
+                      (ociRestored || !!ociRestoredRefused || !!ociUnmanaged || selectedVM.update_check?.is_oci_lxc) && (
                       <Card className="border border-border bg-card/50">
                         <CardContent className="p-4 space-y-2">
                           <div className="flex items-center gap-2 mb-1">
@@ -6015,6 +6023,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                               {t(ociUnmanaged?.mark_other_guest ? "vmLxc.updates.ociMarkOtherTitle"
                                 : ociUnmanaged?.mark_missing ? "vmLxc.updates.ociMarkMissingTitle"
                                 : ociUnmanaged?.copy_of ? "vmLxc.updates.ociCopyTitle"
+                                  : ociRestoredRefused ? "vmLxc.updates.ociRestoredRefusedTitle"
                                   : ociRestored ? "vmLxc.updates.ociRestoredTitle" : "vmLxc.updates.ociTitle")}
                             </h3>
                           </div>
@@ -6024,8 +6033,13 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                 : ociUnmanaged.mark_other_guest ? "vmLxc.updates.ociMarkOtherBody" : "vmLxc.updates.ociMarkMissingBody")
                               : ociUnmanaged?.copy_of
                                 ? t("vmLxc.updates.ociCopyBody", { vmid: ociUnmanaged.copy_of })
-                                : t(ociRestored ? "vmLxc.updates.ociRestoredBody" : "vmLxc.updates.ociBody")}
+                                : ociRestoredRefused
+                                  ? t("vmLxc.updates.ociRestoredRefusedBody")
+                                  : t(ociRestored ? "vmLxc.updates.ociRestoredBody" : "vmLxc.updates.ociBody")}
                           </p>
+                          {ociRestoredRefused && !ociUnmanaged && (
+                            <p className="text-sm text-foreground/90 leading-relaxed break-words">{ociRestoredRefused}</p>
+                          )}
                           {ociUnmanaged?.mark_missing && ociUnmanaged.mark_confirmed && capabilities.guests && (
                             <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
                               <Button

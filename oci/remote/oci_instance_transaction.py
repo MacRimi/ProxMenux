@@ -2645,6 +2645,9 @@ STEP_LOCKS = {
     'recovering': {'disk'},
     'restoring-backup': {'create', 'disk'},
     'checking-recovery': {'mounted'},
+    # Not a phase: `pct df`, which measures the data in use before a
+    # recovery, mounts a stopped container.
+    'measuring-recovery': {'mounted'},
 }
 # Steps that create the container itself, and those that create its
 # temporary data container: the journal holds the VMID before `pct create`.
@@ -3074,10 +3077,14 @@ def check_restore_rooms(configs):
             log(f'room to restore the backup of {vmid} not checked: {error}')
             continue
         restore_needs(cfg, used, free, needed)
+    refuse_without_room(needed, free)
+
+
+def refuse_without_room(needed, free, message=None):
     for storage, amount in sorted(needed.items()):
         if amount > free[storage][1]:
-            raise ValueError(f"{translate('There is no room on this storage to restore the backup if the operation fails; the application was not modified:')} "
-                             f"{storage}. {translate('Needed:')} {gib(amount)}. {translate('Free:')} {gib(free[storage][1])}.")
+            message = message or translate('There is no room on this storage to restore the backup if the operation fails; the application was not modified:')
+            raise ValueError(f"{message} {storage}. {translate('Needed:')} {gib(amount)}. {translate('Free:')} {gib(free[storage][1])}.")
 
 
 def restore_needs(cfg, used, free, needed):
@@ -3098,6 +3105,58 @@ def restore_needs(cfg, used, free, needed):
         else:
             amount = 0
         needed[storage] = needed.get(storage, 0) + amount
+
+
+def check_recovery_room(vmid, state, current, storage, restore_args):
+    """Before a recovery changes the container: each storage has room for the
+    disks the restore of the backup writes, counted as check_restore_room
+    counts them. The data in use is that of the container now, path by path.
+    A storage that cannot be read is not checked."""
+    before = (state.get('before_config') or '').split('\n[', 1)[0].encode()
+    cfg = parse_config(before)
+    if not restore_args:
+        # Without disks of its own, every disk goes to the storage of the restore.
+        cfg = {key: (f"{storage}:{value.split(':', 1)[1]}"
+                     if (key == 'rootfs' or re.fullmatch(r'mp[0-9]+', key))
+                     and ':' in value.split(',', 1)[0] and not value.startswith('/') else value)
+               for key, value in cfg.items()}
+    try:
+        free = storages_free()
+        in_use = volumes_in_use(vmid) if current is not None else {}
+        now = {target: in_use.get(mount['key']) for target, mount in mounts(current or b'').items()}
+        used = {mount['key']: now.get(target) for target, mount in mounts(before).items()}
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f'room to restore the backup not checked: {error}')
+        return
+    needed = {}
+    restore_needs(cfg, used, free, needed)
+    refuse_without_room(needed, free, translate('There is no room on this storage to restore the backup; nothing was changed:'))
+
+
+def restore_storages(storage, restore_args):
+    """The storages a `pct restore` with these arguments writes on."""
+    wanted = {storage}
+    for flag, value in zip(restore_args[::2], restore_args[1::2]):
+        volume = str(value).split(',', 1)[0]
+        if re.fullmatch(r'--(rootfs|mp[0-9]+)', str(flag)) and ':' in volume and not volume.startswith('/'):
+            wanted.add(volume.split(':', 1)[0])
+    return wanted
+
+
+def check_restore_storages(wanted):
+    """Before a recovery changes the container: no storage the restore writes
+    on is disabled or offline on this node. One that `pvesm status` does not
+    list is left to Proxmox."""
+    try:
+        listed = {fields[0]: fields[2] for fields in (line.split() for line in
+                  run('pvesm', 'status').decode().splitlines()[1:]) if len(fields) >= 3}
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f'storages of the restore not checked: {error}')
+        return
+    down = sorted(name for name in wanted if listed.get(name, 'active') != 'active')
+    if down:
+        raise ValueError(f"{translate('A storage the backup is restored to is not available on this node; nothing was changed:')} "
+                         f"{', '.join(down)}")
 
 
 # A volume this full is named before an update, and when a start fails.
@@ -3895,6 +3954,144 @@ def check_rollback_mounts(current, state, held):
         raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
 
 
+def recovery_restore(state, vmid, current):
+    """The archive and the arguments of the `pct restore` of a recovery,
+    worked out and, when there is a container to move its disks from, checked
+    before it is changed: a refusal that can be foreseen stops the recovery
+    with nothing moved."""
+    backup = state['backup']
+    storage = state['record']['deployment']['rootfs']['storage']
+    if current is not None and main_settings(current).get('protection') == '1':
+        raise ValueError(translate('The container is protected in Proxmox and the backup cannot be restored over it; '
+                                   'nothing was changed. Remove its protection and recover again.'))
+    if zfs_recovery.is_fast(backup):
+        # The clones of a fast ZFS recovery take no room of their own, and
+        # are made only once the storages they go to are checked.
+        if current is not None:
+            data = zfs_recovery.verify(backup)
+            listed = [arg for key, value in parse_config(data['config'].encode()).items()
+                      if re.fullmatch(r'mp[0-9]+', key) for arg in ('--' + key, value)]
+            listed += [arg for volume in data['volumes'] for arg in ('--' + volume['key'], volume['storage'] + ':')]
+            check_restore_storages(restore_storages(storage, listed))
+        return zfs_recovery.restore(backup, vmid)
+    # Each disk goes back to the storage it had.
+    args = restore_volumes(state.get('before_config'))
+    if current is not None:
+        check_restore_storages(restore_storages(storage, args))
+        check_recovery_room(vmid, state, current, storage, args)
+    return backup, args
+
+
+def restore_settings(config):
+    """What a `pct restore` always replaces when it writes the container:
+    its root disk and the disks attached to it. Other settings the user or
+    Proxmox change meanwhile do not count."""
+    settings = {key: value for key, value in main_settings(config).items()
+                if key == 'rootfs' or re.fullmatch(r'(mp|unused)[0-9]+', key)}
+    return sha(json.dumps(settings, sort_keys=True).encode())
+
+
+def note_recovery_move(journal, state, move):
+    """Saved before the step it describes, so that a restore that fails can
+    give the container back what the recovery moved away."""
+    state.setdefault('recovery_moves', {'moves': []})['moves'].append(move)
+    instances.write(journal, state)
+
+
+def forget_replaced_moves(journal, state, current_path):
+    """The moves of an earlier run of this recovery that it did not give
+    back. Once a restore replaced the container, or it is gone, they no
+    longer describe it: the disks stay in the temporary container."""
+    pending = state.get('recovery_moves')
+    if not pending:
+        return
+    if current_path.exists():
+        config = owned(state['vmid'], state['record']['installation_id'])
+        if (pending.get('giving_back') or pending.get('stripped') is None
+                or pending['stripped'] == restore_settings(config)):
+            return
+    log('the moves of an earlier recovery no longer describe the container; its disks stay in the temporary container')
+    state.pop('recovery_moves')
+    instances.write(journal, state)
+
+
+def mount_target(value):
+    return dict(option.split('=', 1) for option in value.split(',')[1:] if '=' in option).get('mp')
+
+
+def give_back_move(vmid, stage, guest, holder, move):
+    """Undo one step of a recovery. Where the disk is now decides what is
+    left to do, so a run that was interrupted is repeated safely."""
+    key = move['key']
+    lost = ValueError(f"{translate('A disk or mount point moved aside by the recovery is not where it was left; it is not moved:')} "
+                      f"{key}")
+    present = parse_config(owned(vmid, guest))
+    if move['kind'] == 'unused':
+        if key not in unused_volumes(owned(vmid, guest)):
+            if key not in unused_volumes(owned(stage, holder)):
+                raise lost
+            run('pct', 'move-volume', str(stage), key, '--target-vmid', str(vmid), '--target-volume', key)
+        return
+    if move['kind'] == 'bind':
+        if key not in present:
+            run('pct', 'set', str(vmid), '--' + key, move['value'])
+        elif present[key] != move['value']:
+            raise lost
+        return
+    if key not in present:
+        parked = parse_config(owned(stage, holder)).get(move['stage_key'])
+        if parked is None or mount_target(parked) != move['parked_at']:
+            raise lost
+        run('pct', 'move-volume', str(stage), move['stage_key'], '--target-vmid', str(vmid), '--target-volume', key)
+        present = parse_config(owned(vmid, guest))
+    if mount_target(present[key]) not in (move['parked_at'], mount_target(move['value'])):
+        raise lost
+    volume, _, options = present[key].partition(',')
+    original = move['value'].split(',', 1)[1]
+    if options != original:
+        run('pct', 'set', str(vmid), '--' + key, f'{volume},{original}')
+
+
+def container_stopped(vmid):
+    try:
+        return run('pct', 'status', str(vmid)).strip() == b'status: stopped'
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return False
+
+
+def give_back_recovery_moves(journal, state):
+    """After a restore that failed without writing the container: give it
+    back, in reverse order, the disks and host mounts the recovery moved away,
+    with their keys and options, so that it is again as the recovery found
+    it. The journal stays pending and the recovery can run again. Returns
+    whether it gave them back."""
+    pending = state.get('recovery_moves')
+    if not pending or not pending.get('moves'):
+        return False
+    vmid = state['vmid']
+    guest, holder = state['record']['installation_id'], 'proxmenux-transaction=' + state['id']
+    if not Path(f'/etc/pve/lxc/{vmid}.conf').exists():
+        return False
+    config = owned(vmid, guest)
+    if not (pending.get('giving_back') or pending.get('stripped') is None
+            or pending['stripped'] == restore_settings(config)):
+        log('the restore changed the container; its disks stay in the temporary container')
+        return False
+    # A refused restore can leave its lock on the container it did not write.
+    lock = main_settings(config).get('lock') and release_stale_lock(vmid, {'recovering', 'restoring-backup'}, guest)
+    if lock:
+        log(f'the container is locked ({lock}); its disks stay in the temporary container')
+        return False
+    pending['giving_back'] = True
+    instances.write(journal, state)
+    for move in reversed(pending['moves']):
+        give_back_move(vmid, state.get('stage'), guest, holder, move)
+    state.pop('recovery_moves')
+    instances.write(journal, state)
+    log('the disks and mounts moved aside by the recovery were given back to the container')
+    return True
+
+
 def recover(root, journal):
     state = json.loads(journal.read_text())
     if state.get('kind') == 'native-modify':
@@ -3929,7 +4126,9 @@ def recover(root, journal):
         discard_dead_creation(vmid, dead_locks(steps))
     if current_path.exists():
         owned(vmid, record['installation_id'])
-        release_stale_lock(vmid, steps, record['installation_id'])
+        # A room check killed while `pct df` held the container leaves its lock.
+        measured = {'measuring-recovery'} if state.get('measuring_recovery') else set()
+        release_stale_lock(vmid, steps | measured, record['installation_id'])
     stage = state.get('stage')
     if stage and Path(f'/etc/pve/lxc/{stage}.conf').exists():
         if not (steps & STAGE_CREATING_STEPS and discard_dead_creation(stage)):
@@ -3977,61 +4176,105 @@ def recover(root, journal):
     # Detached disks are not in the backup, even if the candidate is absent.
     if held is None and state.get('retained_unused'):
         raise ValueError(translate('There is no temporary container of this operation to keep the current disks'))
-    if current_path.exists():
-        current = owned(vmid, record['installation_id'])
-        if not state.get('coordinated'):
-            refuse_restore_over_snapshots(vmid, current, state)
-        check_rollback_mounts(current, state, held)
+    forget_replaced_moves(journal, state, current_path)
+    try:
+        current = None
+        if current_path.exists():
+            current = owned(vmid, record['installation_id'])
+            if not state.get('coordinated'):
+                refuse_restore_over_snapshots(vmid, current, state)
+            check_rollback_mounts(current, state, held)
+            if show:
+                # A stack member is never refused halfway through its stack.
+                refuse_high_availability(vmid)
+        if current is not None:
+            state['measuring_recovery'] = True
+            instances.write(journal, state)
+        # Only a run that ends, refused or not, clears it: a killed one keeps it.
+        try:
+            restore_archive, restore_args = recovery_restore(state, vmid, current)
+        except Exception:
+            if state.pop('measuring_recovery', None):
+                instances.write(journal, state)
+            raise
+        if state.pop('measuring_recovery', None):
+            instances.write(journal, state)
         if show:
-            # A stack member is never refused halfway through its stack.
-            refuse_high_availability(vmid)
-    if show:
-        msg_info(translate('Restoring the previous backup...'))
-    if held is not None:
-        stop(stage)
-    checkpoint(journal, state, 'recovering')
-    if current_path.exists():
-        deployment = state.get('candidate_contract', {}).get('deployment', state['record']['deployment'])
-        stop(vmid, deployment.get('shutdown_timeout_seconds', 60))
-        current = owned(vmid, record['installation_id'])
+            msg_info(translate('Restoring the previous backup...'))
         if held is not None:
-            held = owned(stage, 'proxmenux-transaction=' + state['id'])
-        check_rollback_mounts(current, state, held)
-        move_retained_unused(state, to_stage=True)
-        used = {m['key'] for m in mounts(held or b'').values()}
-        unbacked = unbacked_paths(state) - set(mounts(held or b''))
-        for target, mount in mounts(current).items():
-            if mount['volume'].startswith('/'):
-                run('pct', 'set', str(vmid), '--delete', mount['key'])
-                continue
-            index = next(i for i in range(256) if f'mp{i}' not in used)
-            key = f'mp{index}'
-            owned(stage, 'proxmenux-transaction=' + state['id'])
-            if target in unbacked:
-                # Left out of the backup: the temporary container keeps this
-                # volume at its path until the restored container takes it back.
+            stop(stage)
+        if state.get('recovery_moves'):
+            # Moves an earlier run left: they and the new ones describe the container from here on.
+            state['recovery_moves'].update(giving_back=False, stripped=None)
+        checkpoint(journal, state, 'recovering')
+        if current_path.exists():
+            deployment = state.get('candidate_contract', {}).get('deployment', state['record']['deployment'])
+            stop(vmid, deployment.get('shutdown_timeout_seconds', 60))
+            current = owned(vmid, record['installation_id'])
+            if held is not None:
+                held = owned(stage, 'proxmenux-transaction=' + state['id'])
+            check_rollback_mounts(current, state, held)
+            for key in sorted(set(state.get('retained_unused', {})) & unused_volumes(current).keys()):
+                note_recovery_move(journal, state, {'kind': 'unused', 'key': key})
+            move_retained_unused(state, to_stage=True)
+            used = {m['key'] for m in mounts(held or b'').values()}
+            unbacked = unbacked_paths(state) - set(mounts(held or b''))
+            for target, mount in mounts(current).items():
+                if mount['volume'].startswith('/'):
+                    note_recovery_move(journal, state, {'kind': 'bind', 'key': mount['key'], 'value': mount['value']})
+                    run('pct', 'set', str(vmid), '--delete', mount['key'])
+                    continue
+                index = next(i for i in range(256) if f'mp{i}' not in used)
+                key = f'mp{index}'
+                owned(stage, 'proxmenux-transaction=' + state['id'])
+                if target in unbacked:
+                    # Left out of the backup: the temporary container keeps this
+                    # volume at its path until the restored container takes it back.
+                    note_recovery_move(journal, state, {'kind': 'volume', 'key': mount['key'], 'value': mount['value'],
+                                                        'stage_key': key, 'parked_at': target})
+                    run('pct', 'move-volume', str(vmid), mount['key'], '--target-vmid', str(stage), '--target-volume', key)
+                    unbacked.discard(target)
+                    used.add(key)
+                    continue
+                # Unique inert targets make repeated recovery safe even when both the
+                # failed candidate and a restored backup contain the same app paths.
+                retained_target = '/transaction-retained/' + uuid.uuid4().hex
+                note_recovery_move(journal, state, {'kind': 'volume', 'key': mount['key'], 'value': mount['value'],
+                                                    'stage_key': key, 'parked_at': retained_target})
+                run('pct', 'set', str(vmid), '--' + mount['key'],
+                    f"{mount['volume']},mp={retained_target},backup=1")
                 run('pct', 'move-volume', str(vmid), mount['key'], '--target-vmid', str(stage), '--target-volume', key)
-                unbacked.discard(target)
                 used.add(key)
-                continue
-            # Unique inert targets make repeated recovery safe even when both the
-            # failed candidate and a restored backup contain the same app paths.
-            retained_target = '/transaction-retained/' + uuid.uuid4().hex
-            run('pct', 'set', str(vmid), '--' + mount['key'],
-                f"{mount['volume']},mp={retained_target},backup=1")
-            run('pct', 'move-volume', str(vmid), mount['key'], '--target-vmid', str(stage), '--target-volume', key)
-            used.add(key)
-    checkpoint(journal, state, 'restoring-backup')
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
-    # Each disk goes back to the storage it had; a fast ZFS recovery names its clones.
-    restore_archive, restore_args = (zfs_recovery.restore(backup, vmid) if zfs_recovery.is_fast(backup)
-                                     else (backup, restore_volumes(state.get('before_config'))))
-    if current_path.exists():
-        # The journal and the backup were verified above, and the container
-        # still belongs to the installation being recovered.
-        restore_args = [*restore_args, *guest_identity_override(owned(vmid, record['installation_id']))]
-    run('pct', 'restore', str(vmid), str(restore_archive), '--force', '1', '--storage',
-        state['record']['deployment']['rootfs']['storage'], *restore_args)
+        checkpoint(journal, state, 'restoring-backup')
+        host_mounts.verify_sources(state.get('original_host_sources', {}))
+        if current_path.exists():
+            # The journal and the backup were verified above, and the container
+            # still belongs to the installation being recovered.
+            stripped = owned(vmid, record['installation_id'])
+            restore_args = [*restore_args, *guest_identity_override(stripped)]
+            if state.get('recovery_moves'):
+                state['recovery_moves']['stripped'] = restore_settings(stripped)
+                instances.write(journal, state)
+        run('pct', 'restore', str(vmid), str(restore_archive), '--force', '1', '--storage',
+            state['record']['deployment']['rootfs']['storage'], *restore_args)
+    except Exception:
+        given_back, failure = False, None
+        try:
+            given_back = give_back_recovery_moves(journal, state)
+        except (OSError, ValueError, KeyError, RuntimeError, StopIteration, subprocess.SubprocessError) as error:
+            log(f'the moves of the recovery were not given back: {error}')
+            failure = f' ({error})'
+        if show and given_back:
+            msg_warn(translate('The backup could not be restored. The container got back its disks and mounts as '
+                               'they were before the recovery; the recovery can be run again.'))
+            if container_stopped(vmid):
+                msg_warn(translate('The container is stopped; start it from Proxmox or recover again.'))
+        elif show and (state.get('recovery_moves') or {}).get('moves'):
+            msg_warn(f"{translate('The disks could not be given back to the container and stay in the temporary container:')} "
+                     f"CT {stage}{failure or ''}")
+        raise
+    state.pop('recovery_moves', None)
+    instances.write(journal, state)
     move_retained_unused(state, to_stage=False)
     return_unbacked(state)
     state['restore_config_sha256'] = sha(owned(vmid, state['record']['installation_id']))

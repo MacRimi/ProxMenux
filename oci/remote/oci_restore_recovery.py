@@ -42,7 +42,7 @@ import oci_nvidia_runtime as nvidia
 import oci_runtime_settings as runtime_settings
 import oci_mount_idmap as mount_idmap
 import oci_stack_modify
-from oci_host_mounts import capture_sources, validate_source
+from oci_host_mounts import capture_sources, valid_path, validate_source
 from oci_accelerators import capture as capture_gpu_devices
 from oci_installation_state import catalog_directories, parse_config, sha
 from oci_ui import msg_error, msg_info, msg_info2, msg_ok, msg_warn, translate
@@ -60,6 +60,13 @@ HOST_MONITOR_CONTENT = 'lxc.namespace.share.pid = 1\nlxc.namespace.share.net = 1
 # Containers that carry no copy of their record: there is nothing to recover
 # them from, so they are not offered again.
 UNRECOVERABLE = '.unrecoverable.json'
+# Containers that are not registered while their data volumes are missing:
+# they are offered again once those volumes are back.
+REFUSED = '.refused-registrations.json'
+# The temporary container an update or modification parks data volumes in.
+HOLDER_MARK = re.compile(r'^#.*proxmenux-transaction=\S', re.MULTILINE)
+# How many paths, volumes or containers a refusal names.
+LISTED = 8
 # The fields of a record that name a container of the application.
 VMID_KEYS = ('vmid', 'primary_vmid', 'base_vmid', 'target_vmid')
 
@@ -126,13 +133,165 @@ def set_unrecoverable(root, entries):
     instances.write(root / UNRECOVERABLE, value)
 
 
+def mount_targets(text, volumes_only=False):
+    """Container paths a configuration mounts; with `volumes_only`, only those
+    of storage volumes, not of host directories."""
+    result = set()
+    for key, value in parse_config(text.encode()).items():
+        if re.fullmatch(r'mp[0-9]+', key) and not (volumes_only and value.startswith('/')):
+            target = oci_stack_modify.options(value).get('mp')
+            if target:
+                result.add(target)
+    return result
+
+
+def missing_volumes(record, config):
+    """The data volumes a record lists that the container does not mount. A
+    restore brings every volume of the configuration back, even an empty one
+    for a volume left out of the backup."""
+    deployment = record.get('deployment') if isinstance(record.get('deployment'), dict) else {}
+    wanted = {mount.get('container_path') for mount in deployment.get('mounts') or []
+              if isinstance(mount, dict) and mount.get('type') == 'managed-volume'}
+    wanted |= mount_targets(str((record.get('observed') or {}).get('config') or ''), volumes_only=True)
+    present = mount_targets(config)
+    return sorted(path for path in wanted if isinstance(path, str) and path and path not in present)
+
+
+def missing_host_directories(record, config):
+    """The host directories a record mounts that exist on this host and the
+    container does not mount: (path in the container, host directory). One
+    that does not exist here, as on another host, is not missing."""
+    deployment = record.get('deployment') if isinstance(record.get('deployment'), dict) else {}
+    wanted = {mount.get('container_path'): mount.get('source') for mount in deployment.get('mounts') or []
+              if isinstance(mount, dict) and mount.get('type') == 'host-bind'}
+    for key, value in parse_config(str((record.get('observed') or {}).get('config') or '').encode()).items():
+        if re.fullmatch(r'mp[0-9]+', key) and value.startswith('/'):
+            wanted.setdefault(oci_stack_modify.options(value).get('mp'), value.split(',', 1)[0])
+    present = mount_targets(config)
+    return sorted((path, source) for path, source in wanted.items()
+                  if isinstance(path, str) and path and path not in present
+                  and isinstance(source, str) and source.startswith('/') and os.path.isdir(source))
+
+
+def shown(path):
+    """Whether a path of a copy can be shown: the copy is not confirmed by
+    Proxmox, so only a plain absolute path is."""
+    try:
+        return valid_path(path) == path
+    except ValueError:
+        return False
+
+
+def size_of(value):
+    size = oci_stack_modify.options(value).get('size', '')
+    return size if re.fullmatch(r'[0-9]+(\.[0-9]+)?[KMGT]?', size) else None
+
+
+def listed(items, hidden=0):
+    """At most LISTED items, and how many more there are."""
+    more = max(len(items) - LISTED, 0) + hidden
+    return ', '.join(items[:LISTED] + ([translate('{count} more').format(count=more)] if more else []))
+
+
+def holders(guests):
+    """Temporary containers of an operation that hold data volumes, with
+    those volumes: key, volume, size and container path."""
+    result = {}
+    for vmid, text in guests.items():
+        if not HOLDER_MARK.search(text):
+            continue
+        volumes = []
+        for key, value in parse_config(text.encode()).items():
+            if re.fullmatch(r'unused[0-9]+', key):
+                volumes.append((key, value.split(',', 1)[0], None, None))
+            elif re.fullmatch(r'mp[0-9]+', key) and not value.startswith('/'):
+                volumes.append((key, value.split(',', 1)[0], size_of(value), oci_stack_modify.options(value).get('mp')))
+        if volumes:
+            result[vmid] = volumes
+    return result
+
+
+def refusal(vmid, record, config):
+    """Why a container is not registered as its record describes it: the data
+    volumes are not in it. An interrupted operation can leave them in its
+    temporary container; that container carries no mark of the installation,
+    so every one of this node that holds volumes is named with its volumes,
+    the ones that keep the same paths first. The sizes help to match them."""
+    missing = missing_volumes(record, config)
+    directories = missing_host_directories(record, config)
+    if not missing and not directories:
+        return None
+    if not missing:
+        listed_dirs = [f'{path} ({source})' for path, source in directories if shown(path) and shown(source)]
+        text = (f"{translate('its host directories are not mounted in the container:')} "
+                f"{listed(listed_dirs, len(directories) - len(listed_dirs))}. "
+                f"{translate('ProxMenux will not register the container as it is. Mount each host directory again at the path it is missing from and run the recovery again.')}")
+        return {'missing': [path for path, _ in directories if shown(path)][:LISTED], 'holders': [], 'reason': text}
+    paths = [path for path in missing if shown(path)]
+    sizes = {oci_stack_modify.options(value).get('mp'): size_of(value)
+             for key, value in parse_config(str((record.get('observed') or {}).get('config') or '').encode()).items()
+             if re.fullmatch(r'mp[0-9]+', key)}
+    text = (f"{translate('its data volumes are not in the container:')} "
+            f"{listed([f'{path} ({sizes[path]})' if sizes.get(path) else path for path in paths], len(missing) - len(paths))}.")
+    held = {other: volumes for other, volumes in holders(local_guests()).items() if other != vmid}
+    named = sorted(other for other, volumes in held.items()
+                   if {target for *_, target in volumes} & set(missing)) or sorted(held)
+
+    def volume(key, name, size, target):
+        return f'{key} {name}' + (f' ({size})' if size else '') + (f' {target}' if target in paths else '')
+
+    if named:
+        text += (f" {translate('A temporary container of an interrupted operation holds data volumes on this host:')} "
+                 f"{'; '.join(f'CT {other}: {listed([volume(*item) for item in held[other]])}' for other in named[:LISTED])}. "
+                 f"{translate('ProxMenux will not register the container as it is. Keep the temporary container. Move each volume back to the application container and mount it at the path it is missing from, or restore the application from a backup. Then run the recovery again.')}")
+    else:
+        text += f" {translate('ProxMenux will not register the container as it is. Restore the application from a backup that has them and run the recovery again.')}"
+    if directories:
+        listed_dirs = [f'{path} ({source})' for path, source in directories if shown(path) and shown(source)]
+        text += (f" {translate('Its host directories must be mounted again too:')} "
+                 f"{listed(listed_dirs, len(directories) - len(listed_dirs))}.")
+        paths += [path for path, _ in directories if shown(path)]
+    return {'missing': paths[:LISTED], 'holders': named, 'reason': text}
+
+
+def refusals(root):
+    try:
+        value = json.loads((root / REFUSED).read_text())
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def keep_refusals(root, plans):
+    """Leave on the host which restored containers are not registered and
+    why, for the menu and ProxMenux Monitor to show instead of offering them.
+    The other containers of the same application are not registered either."""
+    value = {}
+    for plan in plans:
+        refused = [entry['vmid'] for entry in plan['restored'] if entry.get('refused')]
+        for entry in plan['restored']:
+            if entry.get('refused'):
+                value[str(entry['vmid'])] = {'installation_id': entry['installation_id'], **entry['refused']}
+            elif refused:
+                value[str(entry['vmid'])] = {
+                    'installation_id': entry['installation_id'], 'with': refused,
+                    'reason': f"{translate('another container of the same application cannot be registered yet:')} "
+                              f"{', '.join(f'CT {other}' for other in refused)}."}
+    if value == refusals(root) or (not value and not (root / REFUSED).exists()):
+        return
+    with contextlib.suppress(OSError, ValueError):
+        instances.write(root / REFUSED, value)
+
+
 def pending(root):
     """Containers of this node that carry the mark of an installation and have
     no record of it on this host. A clone of a registered container shares its
-    mark and is not one of them."""
+    mark and is not one of them. One whose registration was refused carries
+    the reason while its data volumes are still missing."""
     guests = local_guests()
     known = registered_identities(root)
     skipped = unrecoverable(root)
+    refused = refusals(root)
     result = []
     for vmid, text in sorted(guests.items()):
         identity = marker(text)
@@ -142,15 +301,28 @@ def pending(root):
                for other, value in known.items() if value == identity):
             continue
         hostname = re.search(r'^hostname: (.+)$', text, re.MULTILINE)
-        result.append({'vmid': vmid, 'installation_id': identity,
-                       'hostname': hostname[1].strip() if hostname else f'CT {vmid}'})
+        item = {'vmid': vmid, 'installation_id': identity,
+                'hostname': hostname[1].strip() if hostname else f'CT {vmid}'}
+        saved = refused.get(str(vmid))
+        if (isinstance(saved, dict) and saved.get('installation_id') == identity
+                and isinstance(saved.get('missing'), list) and isinstance(saved.get('reason'), str)
+                and set(saved['missing']) - mount_targets(text)):
+            item['refused'] = saved['reason']
+        result.append(item)
+    own = {item['vmid'] for item in result if item.get('refused')}
+    for item in result:
+        saved = refused.get(str(item['vmid']))
+        if (not item.get('refused') and isinstance(saved, dict) and saved.get('installation_id') == item['installation_id']
+                and isinstance(saved.get('with'), list) and isinstance(saved.get('reason'), str)
+                and own & set(saved['with'])):
+            item['refused'] = saved['reason']
     return result
 
 
 def examine(entry):
     """Read the copy a container carries and check it against its configuration."""
     vmid = entry['vmid']
-    result = dict(entry, copy=None, config=None, problem=None, unrecoverable=False, trusted=False)
+    result = dict(entry, copy=None, config=None, problem=None, unrecoverable=False, trusted=False, refused=None)
     done = run('pct', 'config', str(vmid))
     if done.returncode != 0 or instances.identity(done.stdout.encode()) != entry['installation_id']:
         result['problem'] = translate('its configuration could not be read')
@@ -184,6 +356,12 @@ def examine(entry):
         result['problem'] = translate('the record it carries does not belong to this container')
         return result
     result['copy'] = value
+    # Not a restore of what the copy describes: registering it would leave
+    # the application without its data and replace the copies that still
+    # describe it.
+    result['refused'] = refusal(vmid, record, done.stdout)
+    if result['refused']:
+        result['problem'] = result['refused']['reason']
     return result
 
 
@@ -783,6 +961,7 @@ def prepare(root):
     """Every restored application of this node, with what prevents its
     recovery and what the user has to know."""
     plans = applications(root, [examine(entry) for entry in pending(root)])
+    keep_refusals(root, plans)
     for plan in plans:
         secure_copies(root, plan)
         check_records(root, plan)
@@ -1395,6 +1574,8 @@ def describe(plan):
             'automatic': automatic(plan),
             'firewall': [{key: entry['firewall'][key] for key in ('vmid', 'port', 'source')}
                          for entry in plan['restored'] if entry.get('firewall')],
+            'refused': [{'vmid': entry['vmid'], 'reason': entry['refused']['reason']}
+                        for entry in plan['restored'] if entry.get('refused')],
             'blockers': plan['blockers'], 'notes': plan['notes']}
 
 

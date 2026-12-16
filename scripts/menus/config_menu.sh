@@ -33,7 +33,8 @@
 #   - Uninstall ProxMenux
 #       Always shown. Interactive uninstall with optional
 #       dependency removal (jq, dialog, python3-*, ...) and
-#       restoration of /root/.bashrc + /etc/motd backups.
+#       restoration of /root/.bashrc + /etc/motd backups. The
+#       records of the OCI applications (oci/instances) stay.
 # ==========================================================
 
 # Configuration ============================================
@@ -953,6 +954,36 @@ uninstall_proxmenu() {
         dialog --msgbox "$(translate "Check pending plain LXC operations before uninstalling ProxMenux.")" 10 70
         return 1
     fi
+    # The records of the OCI applications stay for a later installation. One
+    # whose update or recovery stopped halfway is recovered first: its record
+    # and backup are what brings the application back.
+    local oci_registry="$BASE_DIR/oci/instances" oci_pending=""
+    local oci_pending_check='
+import sys
+from pathlib import Path
+registry = Path(sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+try:
+    import oci_instances as instances
+    names = sorted((path.name for path in registry.iterdir() if path.name.isdecimal()), key=int)
+except Exception:
+    sys.exit(0)
+pending = []
+for name in names:
+    try:
+        if instances.operation_pending(instances.read(registry, int(name))):
+            pending.append("CT " + name)
+    except Exception:
+        continue
+print(", ".join(pending))
+'
+    if [[ -d "$oci_registry" ]]; then
+        oci_pending=$(/usr/bin/python3 -I -B -c "$oci_pending_check" "$oci_registry" "$BASE_DIR/oci/engine/remote" 2>/dev/null)
+    fi
+    if [[ -n "$oci_pending" ]]; then
+        dialog --msgbox "$(translate "An update or recovery of these OCI applications stopped halfway. Before uninstalling ProxMenux, open each one in the OCI management menu and recover it:")\n\n$oci_pending" 14 70
+        return 1
+    fi
     pmx_journal_context "uninstall_proxmenu" "$FUNC_VERSION"
     if ! dialog --clear --backtitle "$BACKTITLE" \
                 --title "Uninstall ProxMenux" \
@@ -992,8 +1023,43 @@ uninstall_proxmenu() {
         return 1
     fi
 
+    # The OCI registry lock is held to the end, so no OCI operation starts
+    # between the check below and the removal.
+    local oci_lock_fd="" keep_oci_records=0 oci_kept_note=""
+    if [[ -d "$oci_registry" && ! -L "$BASE_DIR/oci" && ! -L "$oci_registry" && ! -L "$oci_registry/.lock" ]]; then
+        if ! exec {oci_lock_fd}>> "$oci_registry/.lock"; then
+            [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+            dialog --msgbox "$(translate "Uninstallation stopped. Review pending operations before trying again.")" 10 70
+            return 1
+        fi
+        chmod 600 "$oci_registry/.lock" 2>/dev/null
+        if ! flock -n "$oci_lock_fd"; then
+            dialog --infobox "$(translate "Waiting for the OCI operation in progress to finish...")" 5 70
+            if ! flock -w 30 "$oci_lock_fd"; then
+                exec {oci_lock_fd}>&-
+                [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+                dialog --msgbox "$(translate "An OCI application operation is in progress. Wait for it to finish and try again.")" 10 70
+                return 1
+            fi
+        fi
+        oci_pending=$(/usr/bin/python3 -I -B -c "$oci_pending_check" "$oci_registry" "$BASE_DIR/oci/engine/remote" 2>/dev/null)
+        if [[ -n "$oci_pending" ]]; then
+            exec {oci_lock_fd}>&-
+            [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+            dialog --msgbox "$(translate "An update or recovery of these OCI applications stopped halfway. Before uninstalling ProxMenux, open each one in the OCI management menu and recover it:")\n\n$oci_pending" 14 70
+            return 1
+        fi
+        if [[ -n "$(find "$oci_registry" -mindepth 1 -maxdepth 1 ! -name .lock -print -quit 2>/dev/null)" ]]; then
+            keep_oci_records=1
+            # Translated now: the translations go with ProxMenux.
+            oci_kept_note="$(translate "The records of the OCI applications were kept, so reinstalling ProxMenux finds them again:")"
+        fi
+    fi
+
     # Perform uninstallation with progress bar
     (
+        # The lock stays with this shell, never with a process started below.
+        [[ -n "$oci_lock_fd" ]] && exec {oci_lock_fd}>&-
         if [[ -f "$BASE_DIR/scripts/lxc/plain_lxc.py" ]] && ! /usr/bin/python3 -I -B \
             "$BASE_DIR/scripts/lxc/plain_lxc.py" --check-uninstall >/dev/null; then
             echo "100" ; echo "$(translate "Plain LXC state needs review; uninstallation stopped.")"
@@ -1015,8 +1081,15 @@ uninstall_proxmenu() {
         remove_oci_watchdog
         pmx_remove_file "$INSTALL_DIR/$MENU_SCRIPT"
         pmx_remove_file "/usr/local/bin/proxmenux-console"
-        pmx_record_execution "Remove ProxMenux application directory" "rm -rf $BASE_DIR"
-        rm -rf "$BASE_DIR"
+        if [[ "$keep_oci_records" == 1 ]]; then
+            pmx_record_execution "Remove ProxMenux application directory (OCI records kept)" \
+                "find $BASE_DIR -mindepth 1 -maxdepth 1 ! -name oci -exec rm -rf {} +; find $BASE_DIR/oci -mindepth 1 -maxdepth 1 ! -name instances -exec rm -rf {} +"
+            find "$BASE_DIR" -mindepth 1 -maxdepth 1 ! -name oci -exec rm -rf {} +
+            find "$BASE_DIR/oci" -mindepth 1 -maxdepth 1 ! -name instances -exec rm -rf {} +
+        else
+            pmx_record_execution "Remove ProxMenux application directory" "rm -rf $BASE_DIR"
+            rm -rf "$BASE_DIR"
+        fi
         remove_registry_logins
         
         # Remove selected dependencies
@@ -1051,7 +1124,12 @@ uninstall_proxmenu() {
         fi
 
         # The change journal above writes under BASE_DIR again.
-        rm -rf "$BASE_DIR"
+        if [[ "$keep_oci_records" == 1 ]]; then
+            find "$BASE_DIR" -mindepth 1 -maxdepth 1 ! -name oci -exec rm -rf {} +
+            find "$BASE_DIR/oci" -mindepth 1 -maxdepth 1 ! -name instances -exec rm -rf {} +
+        else
+            rm -rf "$BASE_DIR"
+        fi
         
         echo "100" ; echo "Uninstallation complete!"
         sleep 1
@@ -1062,6 +1140,7 @@ uninstall_proxmenu() {
 
     local uninstall_worker_status="${PIPESTATUS[0]}"
     if [[ "$uninstall_worker_status" != 0 ]]; then
+        [[ -n "$oci_lock_fd" ]] && exec {oci_lock_fd}>&-
         [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
         dialog --msgbox "$(translate "Uninstallation stopped. Review pending operations before trying again.")" 10 70
         return 1
@@ -1072,11 +1151,16 @@ uninstall_proxmenu() {
     if [ -n "$deps_to_remove" ]; then
         final_message+="The following dependencies were removed:\n$deps_to_remove\n\n"
     fi
+    local final_height=12 final_width=60
+    if [[ -n "$oci_kept_note" ]]; then
+        final_message+="$oci_kept_note\n$oci_registry\n\n"
+        final_height=16 final_width=72
+    fi
     final_message+="Thank you for using ProxMenux!"
     
     dialog --clear --backtitle "$BACKTITLE" \
            --title "Uninstallation Complete" \
-           --msgbox "$final_message" 12 60
+           --msgbox "$final_message" "$final_height" "$final_width"
     clear    
     exit 0
 }
