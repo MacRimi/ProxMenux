@@ -3224,6 +3224,7 @@ class AIEnhancer:
                 - ai_model: Optional model override
                 - ai_language: Target language code (en, es, fr, etc.)
                 - ai_ollama_url: URL for Ollama server (optional)
+                - ai_ollama_thinking_mode: auto, disabled or enabled (optional)
         """
         self.config = config
         self._provider = None
@@ -3253,11 +3254,16 @@ class AIEnhancer:
             else:
                 base_url = ''
             
+            provider_options = {}
+            if provider_name == 'ollama':
+                provider_options['thinking_mode'] = self.config.get('ai_ollama_thinking_mode', 'auto')
+
             self._provider = get_provider(
                 provider_name,
                 api_key=self.config.get('ai_api_key', ''),
                 model=self.config.get('ai_model', ''),
                 base_url=base_url,
+                **provider_options,
             )
         except Exception as e:
             print(f"[AIEnhancer] Failed to initialize provider: {e}")

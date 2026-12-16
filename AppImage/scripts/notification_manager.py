@@ -1123,6 +1123,7 @@ class NotificationManager:
             'ai_model': self._active_ai_model(ai_provider),
             'ai_language': self._config.get('ai_language', 'en'),
             'ai_ollama_url': self._config.get('ai_ollama_url', ''),
+            'ai_ollama_thinking_mode': self._config.get('ai_ollama_thinking_mode', 'auto'),
             # `ai_openai_base_url` was previously dropped from this dict and
             # the downstream `notification_templates.AIRewriter` read it from
             # the dict — meaning a user who configured LiteLLM / Azure as a
@@ -3402,6 +3403,7 @@ class NotificationManager:
             'notification_language': self._notification_language(),
             'ai_language': self._config.get('ai_language', 'en'),
             'ai_ollama_url': self._config.get('ai_ollama_url', 'http://localhost:11434'),
+            'ai_ollama_thinking_mode': self._config.get('ai_ollama_thinking_mode', 'auto'),
             'ai_openai_base_url': self._config.get('ai_openai_base_url', ''),
             'ai_prompt_mode': self._config.get('ai_prompt_mode', 'default'),
             'ai_custom_prompt': self._config.get('ai_custom_prompt', ''),
@@ -3465,6 +3467,9 @@ class NotificationManager:
                     ok, err = validate_external_url(str(value), allow_loopback=True)
                     if not ok:
                         raise ValueError(f"Invalid ai_ollama_url: {err}")
+                if short_key == 'ai_ollama_thinking_mode':
+                    from ai_providers.ollama_provider import validate_thinking_mode
+                    validate_thinking_mode(value)
                 if short_key == 'ai_openai_base_url' and str(value):
                     # Custom OpenAI-compatible servers can run on the LAN or
                     # localhost, just like Ollama. Match test-ai/provider-models;
