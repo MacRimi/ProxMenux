@@ -6190,7 +6190,19 @@
       "starting": "starting...",
       "stepOf": "Step {step} of {total}",
       "summary": "Summary",
-      "waitingForRunner": "Waiting for runner to start..."
+      "waitingForRunner": "Waiting for runner to start...",
+      "activeCount": "{active}/{total} active",
+      "runningNow": "Running",
+      "stateActive": "Active",
+      "stateDisabled": "Disabled",
+      "columns": {
+        "job": "Job",
+        "schedule": "Schedule",
+        "retention": "Retention",
+        "nextRun": "Next run",
+        "lastRun": "Last run",
+        "state": "State"
+      }
     },
     "keyfileActions": {
       "deleteDialogDescription": "Encrypted PBS backups will need the same keyfile before they can be restored.",
@@ -6582,7 +6594,11 @@
         "sunday02": "Every Sunday at 02:00",
         "every6h": "Every 6 hours",
         "hourly": "Every hour"
-      }
+      },
+      "columnJob": "Job",
+      "activeCount": "{active}/{total} active",
+      "stateActive": "Active",
+      "stateDisabled": "Disabled"
     },
     "weekdays": {
       "friday": "Friday",

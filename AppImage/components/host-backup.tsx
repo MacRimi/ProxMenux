@@ -13,37 +13,7 @@ import { Checkbox } from "./ui/checkbox"
 import { ScrollArea } from "./ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import {
-  DatabaseBackup,
-  Clock,
-  HardDrive,
-  Server,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Loader2,
-  PlayCircle,
-  Archive,
-  FileSearch,
-  Calendar,
-  Trash2,
-  Plus,
-  ChevronRight,
-  ChevronLeft,
-  Pencil,
-  Save,
-  Download,
-  FileText,
-  Power,
-  RefreshCw,
-  Lock,
-  Eye,
-  Network,
-  Cpu,
-  Package,
-  ShieldCheck,
-  Info,
-  ListTree,
-  History,
+  DatabaseBackup, Clock, HardDrive, Server, CheckCircle2, AlertTriangle, XCircle, Loader2, PlayCircle, Archive, FileSearch, Calendar, Trash2, Plus, ChevronRight, ChevronLeft, Pencil, Save, Download, FileText, Power, RefreshCw, Lock, Eye, Network, Cpu, Package, Info, ListTree, History,
 } from "lucide-react"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { RestoreProgressCard } from "./restore-progress-card"
@@ -52,6 +22,7 @@ import { hostBackupErrorText } from "../lib/host-backup-messages"
 import { fetchTerminalTicket } from "../lib/terminal-ws"
 import { formatStorage, formatBytes, cancelButtonClass } from "../lib/utils"
 import { measureText } from "../lib/measure-text"
+import { LIST_ROW_BG, LIST_ROW_HOVER, LIST_TRACK, LIST_ROW_STATIC } from "./list-rows"
 import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
 
@@ -1060,8 +1031,11 @@ export function HostBackup() {
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-blue-500" />
             <CardTitle className="text-base font-semibold">{t("backup.jobs.scheduledTitle")}</CardTitle>
-            <Badge variant="outline" className="ml-1">
-              {jobsResp?.jobs?.filter((j) => !j.manual).length ?? 0}
+            <Badge variant="outline" className="ml-1 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
+              {t("backup.jobs.activeCount", {
+                active: jobsResp?.jobs?.filter((j) => !j.manual && j.enabled).length ?? 0,
+                total: jobsResp?.jobs?.filter((j) => !j.manual).length ?? 0,
+              })}
             </Badge>
           </div>
           {capabilities.backup && (<Button
@@ -1082,159 +1056,93 @@ export function HostBackup() {
               {t("backup.common.loading")}
             </div>
           ) : jobsResp.jobs.filter((j) => !j.manual).length === 0 ? null : (
-            <div className="space-y-2">
+            <div className="space-y-1" style={jobColumns(jobsResp.jobs.filter((j) => !j.manual), t)}>
               {actionError && (
                 <div className="text-xs text-red-500 px-3 py-2 rounded-md border border-red-500/30 bg-red-500/10 whitespace-pre-wrap break-words">
                   {actionError}
                 </div>
               )}
+              {/* Column headings, from a tablet up. */}
+              <div className={`hidden gap-x-4 px-3 pb-1 text-xs text-muted-foreground md:grid ${JOB_COLUMNS}`}>
+                <span>{t("backup.jobs.columns.job")}</span>
+                <span>{t("backup.jobs.columns.schedule")}</span>
+                <span>{t("backup.jobs.columns.retention")}</span>
+                <span>{t("backup.jobs.columns.nextRun")}</span>
+                <span>{t("backup.jobs.columns.lastRun")}</span>
+                <span className="text-right">{t("backup.jobs.columns.state")}</span>
+              </div>
               {jobsResp.jobs.filter((j) => !j.manual).map((j) => {
                 const status = parseJobStatus(j.last_status)
                 const running = isJobRunning(j)
-                // While running we override the ok/failed pill with a
-                // running spinner — same way the modal does. Clicking
-                // the row re-opens JobDetailModal which auto-detects
-                // the in-progress state and resumes streaming.
-                const statusBadge = running
-                  ? { label: t("backup.status.running"), cls: "bg-blue-500/10 border-blue-500/40 text-blue-300" }
-                  : status?.result === "ok"
-                    ? { label: "ok", cls: "bg-emerald-500/10 border-emerald-500/40 text-emerald-400" }
-                    : status?.result
-                      ? { label: status.result, cls: "bg-red-500/10 border-red-500/40 text-red-400" }
-                      : null
+                // While running the last run shows a spinner, the same way the
+                // modal does; clicking the row reopens it and resumes streaming.
+                const tone = running ? "blue" : status?.result === "ok" ? "green" : status?.result ? "red" : null
                 const lastRunWhen = formatRunAt(status?.runAt ?? null)
+                const retention = (j.retention || "")
+                  .split(",")
+                  .map((s) => s.trim().match(/^([a-z]+)=(\d+)$/i))
+                  .filter((m): m is RegExpMatchArray => !!m && Number(m[2]) > 0)
+                  .map((m) => `${m[1]} ${m[2]}`)
+                  .join(" · ") || j.retention || "—"
+                const label = (text: string) => <span className="text-muted-foreground md:hidden">{text}</span>
                 return (
                   <button
                     key={j.id}
                     type="button"
                     onClick={() => setViewingJobId(j.id)}
-                    className="w-full text-left flex items-start gap-3 p-3 rounded-md border border-border bg-card hover:bg-white/5 transition-colors group"
+                    // A clickable row as the VM list: its background, lighter
+                    // under the pointer, without border or arrow.
+                    className={`grid w-full grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:gap-y-0 ${JOB_COLUMNS} ${DEST_ROW_BG} ${DEST_ROW_HOVER}`}
                     title={t("backup.jobs.openJobTitle")}
                   >
-                    <div className="min-w-0 flex-1 w-full">
-                      {/* Title row */}
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-base truncate" title={j.id}>{j.id}</span>
-                        <Badge variant="outline" className={`text-[10px] uppercase tracking-wide ${methodBadgeCls(j.method)}`}>
-                          {j.method}
+                    <div className="col-span-2 flex min-w-0 items-center gap-2 md:col-span-1">
+                      <span className="truncate font-semibold md:w-[var(--name-w)] md:shrink-0" title={j.id}>{j.id}</span>
+                      <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${methodBadgeCls(j.method)}`}>
+                        {localizedBackendLabel(j.method, t)}
+                      </Badge>
+                      {j.attached && (
+                        <Badge variant="outline" className="whitespace-nowrap text-blue-400 border-blue-400/40 bg-blue-500/5">
+                          {t("backup.status.attached")}
                         </Badge>
-                        {j.manual && (
-                          <Badge variant="outline" className="text-[10px] text-purple-400 border-purple-400/40 bg-purple-500/5">
-                            {t("backup.status.manual")}
-                          </Badge>
-                        )}
-                        {j.attached && (
-                          <Badge variant="outline" className="text-[10px] text-blue-400 border-blue-400/40 bg-blue-500/5">
-                            {t("backup.status.attached")}
-                          </Badge>
-                        )}
-                        {j.encrypted && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] uppercase tracking-wide border-emerald-500/40 text-emerald-400 bg-emerald-500/5"
-                            title={t("backup.jobs.encryptedTitle")}
-                          >
-                            <Lock className="h-3.5 w-3.5" />
-                          </Badge>
-                        )}
-                        {/* Surface the profile mode at row level so the
-                            operator can tell at a glance whether the
-                            job ships the default path set or a custom
-                            list — without having to open the detail
-                            modal. Same wording the modal uses. */}
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] uppercase tracking-wide ${
-                            j.profile_mode === "custom"
-                              ? "border-cyan-500/40 text-cyan-400 bg-cyan-500/5"
-                              : "border-border text-muted-foreground bg-card"
-                          }`}
-                          title={
-                            j.profile_mode === "custom"
-                              ? t("backup.jobs.customProfileTitle")
-                              : t("backup.jobs.defaultProfileTitle")
-                          }
-                        >
-                          {j.profile_mode === "custom" ? t("backup.profile.custom") : t("backup.profile.default")}
+                      )}
+                      {j.encrypted && (
+                        <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 bg-emerald-500/5" title={t("backup.jobs.encryptedTitle")}>
+                          <Lock className="h-3 w-3" />
                         </Badge>
-                        {!j.enabled && !j.manual && (
-                          <Badge variant="outline" className="text-[10px] text-amber-500 border-amber-500/40 bg-amber-500/5">
-                            {t("status.disabled")}
-                          </Badge>
-                        )}
-                      </div>
-
-                      {/* Destination */}
-                      <div className="mt-1 text-sm font-mono text-muted-foreground truncate" title={j.destination}>
-                        {j.destination || "—"}
-                      </div>
-
-                      {/* Stats row — icons in green, values in foreground
-                          white to match the rest of the dashboard. */}
-                      <div className="mt-2 text-xs text-foreground flex items-center gap-x-4 gap-y-1 flex-wrap">
-                        <span className="inline-flex items-center gap-1" title={j.on_calendar}>
-                          <Calendar className="h-3.5 w-3.5 text-green-500" />
-                          <span>{humanizeOnCalendar(j.on_calendar, t)}</span>
-                        </span>
-                        {j.retention && (
-                          <span className="inline-flex items-center gap-1.5 flex-wrap" title={t("backup.jobs.retentionTitle")}>
-                            <Archive className="h-3.5 w-3.5 text-green-500" />
-                            {(() => {
-                              // Backend returns retention as "last=7, daily=7, …".
-                              // Parse and render as labelled chips so the row
-                              // matches the visual style of the modal.
-                              const pairs = j.retention
-                                .split(",")
-                                .map((s) => s.trim())
-                                .map((s) => {
-                                  const m = s.match(/^([a-z]+)=(\d+)$/i)
-                                  return m && Number(m[2]) > 0 ? { label: m[1], value: m[2] } : null
-                                })
-                                .filter((x): x is { label: string; value: string } => x !== null)
-                              if (pairs.length === 0) {
-                                return <span>{j.retention}</span>
-                              }
-                              return pairs.map((p) => (
-                                <span
-                                  key={p.label}
-                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-border bg-background/60"
-                                >
-                                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{p.label}</span>
-                                  <span className="font-mono text-xs text-foreground">{p.value}</span>
-                                </span>
-                              ))
-                            })()}
-                          </span>
-                        )}
-                        {!j.attached && j.next_run && (
-                          <span className="inline-flex items-center gap-1" title={t("backup.jobs.nextRunTitle")}>
-                            <Clock className="h-3.5 w-3.5 text-green-500" />
-                            <span>{t("backup.jobs.nextRun")}: {formatNext(j.next_run)}</span>
-                          </span>
-                        )}
-                        {(statusBadge || lastRunWhen) && (
-                          <span className="inline-flex items-center gap-1" title={status?.logFile ?? ""}>
-                            <Clock className="h-3.5 w-3.5 text-green-500" />
-                            <span>{t("backup.jobs.lastRunLabel")}</span>
-                            {statusBadge && (
-                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wide border ${statusBadge.cls}`}>
-                                {running && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
-                                {statusBadge.label}
-                              </span>
-                            )}
-                            {lastRunWhen && <span>{lastRunWhen}</span>}
-                          </span>
-                        )}
-                        {!status && (
-                          <span className="inline-flex items-center gap-1 text-muted-foreground">
-                            <Clock className="h-3.5 w-3.5 text-green-500" />
-                            <span>{t("backup.jobs.neverRun")}</span>
-                          </span>
-                        )}
-                      </div>
+                      )}
+                      {/* On a phone the state goes up beside the name. */}
+                      <span className="ml-auto md:hidden">{jobState(j.enabled, t)}</span>
                     </div>
-
-                    <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-400 transition-colors shrink-0 mt-1" />
+                    {label(t("backup.jobs.columns.schedule"))}
+                    <span className="min-w-0 break-words md:truncate" title={j.on_calendar}>{humanizeOnCalendar(j.on_calendar, t)}</span>
+                    {label(t("backup.jobs.columns.retention"))}
+                    <span className="min-w-0 break-words tabular-nums md:truncate" title={t("backup.jobs.retentionTitle")}>{retention}</span>
+                    {label(t("backup.jobs.columns.nextRun"))}
+                    <span className="min-w-0 break-words tabular-nums md:truncate" title={t("backup.jobs.nextRunTitle")}>
+                      {(!j.attached && j.enabled && formatRunAt(j.next_run)) || "—"}
+                    </span>
+                    {label(t("backup.jobs.columns.lastRun"))}
+                    <span className="flex min-w-0 items-center gap-2 tabular-nums" title={status?.logFile ?? ""}>
+                      {running ? (
+                        <><Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-400" /><span className="text-blue-400">{t("backup.jobs.runningNow")}</span></>
+                      ) : status ? (
+                        <>
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${tone === "green" ? "bg-green-500" : "bg-red-500"}`} />
+                          <span className="min-w-0 break-words md:truncate">{lastRunWhen || status.result}</span>
+                          {tone === "red" && <span className="shrink-0 text-xs text-red-400">{status.result}</span>}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">{t("backup.jobs.neverRun")}</span>
+                      )}
+                    </span>
+                    <span className="hidden justify-end md:flex">{jobState(j.enabled, t)}</span>
+                    {/* Where it goes and which paths, below. */}
+                    <p className="col-span-full flex min-w-0 items-center gap-2 text-muted-foreground">
+                      <span className="min-w-0 break-all font-mono text-xs md:truncate" title={j.destination}>{j.destination || "—"}</span>
+                      <span className="shrink-0 text-xs" title={j.profile_mode === "custom" ? t("backup.jobs.customProfileTitle") : t("backup.jobs.defaultProfileTitle")}>
+                        · {j.profile_mode === "custom" ? t("backup.profile.custom") : t("backup.profile.default")}
+                      </span>
+                    </p>
                   </button>
                 )
               })}
@@ -5948,7 +5856,7 @@ function DestinationRow({
   return (
     // A row with the columns of the storage lists, on the background of the
     // card and with a border, as the scheduled jobs above it.
-    <div className="rounded-lg border border-border bg-card px-3 py-2.5 text-sm">
+    <div className={`rounded-lg px-3 py-2.5 text-sm ${LIST_ROW_STATIC}`}>
       <div className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 md:gap-y-0 ${DEST_ROW_COLUMNS}`}>
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={headline}>{headline}</span>
@@ -6073,10 +5981,34 @@ function DestinationRow({
 
 // Destination rows as the storage lists of the Storage page: the same row
 // background and bar track as the VM list, and columns every row shares.
-const DEST_ROW_BG = "bg-[color:color-mix(in_oklab,var(--card)_93%,var(--muted-foreground))]"
-const DEST_ROW_HOVER = "hover:bg-[color:color-mix(in_oklab,var(--card)_88%,var(--muted-foreground))]"
-const DEST_TRACK = "bg-[color:color-mix(in_oklab,var(--muted-foreground)_15%,transparent)]"
+const DEST_ROW_BG = LIST_ROW_BG
+const DEST_ROW_HOVER = LIST_ROW_HOVER
+const DEST_TRACK = LIST_TRACK
 const DEST_ROW_COLUMNS = "md:grid-cols-[var(--name-col)_minmax(8rem,1fr)_9.5rem_8.5rem_minmax(7rem,auto)]"
+
+// Scheduled jobs: one row each, on columns every row shares, as the storage lists.
+const JOB_COLUMNS = "md:grid-cols-[var(--name-col)_minmax(9rem,1.2fr)_minmax(7rem,0.8fr)_minmax(11.5rem,1fr)_minmax(11.5rem,1fr)_6.5rem]"
+
+function jobColumns(jobs: { id: string; method: string; attached?: boolean; encrypted?: boolean }[], t: (key: string) => string): CSSProperties {
+  const nameWidth = measureText(jobs.map((job) => job.id), 600, 14)
+  const typeWidth = measureText(jobs.map((job) => localizedBackendLabel(job.method, t)), 600, 12)
+  // Room for the attached and encrypted badges when a job has them.
+  const extra = jobs.some((job) => job.attached) ? 76 : 0
+  const lock = jobs.some((job) => job.encrypted) ? 34 : 0
+  return {
+    "--name-w": nameWidth ? `min(${Math.ceil(nameWidth) + 2}px, 16rem)` : "8rem",
+    "--type-w": typeWidth ? `${Math.ceil(typeWidth) + 22}px` : "4rem",
+    "--name-col": `calc(var(--name-w) + var(--type-w) + ${extra + lock}px + 0.75rem)`,
+  } as CSSProperties
+}
+
+function jobState(enabled: boolean, t: (key: string) => string) {
+  return enabled ? (
+    <Badge className="whitespace-nowrap bg-green-500/10 text-green-500 border-green-500/20">{t("backup.jobs.stateActive")}</Badge>
+  ) : (
+    <Badge className="whitespace-nowrap bg-amber-500/10 text-amber-500 border-amber-500/20">{t("backup.jobs.stateDisabled")}</Badge>
+  )
+}
 
 // The first column takes the longest name and the longest type of the list,
 // measured in the page font, so every row lines up and no name is cut.

@@ -20,6 +20,7 @@ import { useGroupDisksByController } from "../lib/storage-display"
 import { useAccess } from "../lib/access"
 import { ZfsBootDisks } from "./zfs-boot-disks"
 import { measureText } from "../lib/measure-text"
+import { LIST_ROW_BG, LIST_ROW_HOVER, LIST_TRACK } from "./list-rows"
 import { STORAGE_ANALYSIS_EVENT } from "./storage-usage"
 import {
   useDiskTempThresholds,
@@ -1300,9 +1301,9 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
   } as CSSProperties
   // Rows as the VM and LXC list: a background a little lighter than the card,
   // lighter still under the pointer, and a translucent track for the bars.
-  const listRowBg = "border-0 bg-[color:color-mix(in_oklab,var(--card)_93%,var(--muted-foreground))]"
-  const listRowHover = "hover:bg-[color:color-mix(in_oklab,var(--card)_88%,var(--muted-foreground))]"
-  const listTrack = "bg-[color:color-mix(in_oklab,var(--muted-foreground)_15%,transparent)]"
+  const listRowBg = `border-0 ${LIST_ROW_BG}`
+  const listRowHover = LIST_ROW_HOVER
+  const listTrack = LIST_TRACK
   const listRowColumns = "md:grid-cols-[var(--name-col)_minmax(8rem,1fr)_9.5rem_8.5rem_6.5rem]"
 
   return (

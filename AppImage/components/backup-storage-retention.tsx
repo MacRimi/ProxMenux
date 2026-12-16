@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type CSSProperties } from "react"
 import useSWR from "swr"
 import { HardDrive, Loader2, Pencil, RefreshCw } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
@@ -14,6 +14,8 @@ import { fetchApi } from "../lib/api-config"
 import { buildRetention, parseRetention, RETENTION } from "../lib/backup-retention"
 import { useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
+import { measureText } from "../lib/measure-text"
+import { LIST_ROW_STATIC } from "./list-rows"
 
 interface StorageRetention { id: string; type: string; prune_backups: string; digest: string }
 const fetcher = (url: string) => fetchApi<{ storages: StorageRetention[] }>(url)
@@ -58,7 +60,16 @@ export function BackupStorageRetention() {
     } finally { setBusy(false) }
   }
 
-  return <Card className="border-border bg-card/50">
+  // The retention as one line of text: "daily 7 · last 7 · weekly 4".
+  function retentionText(prune: string) {
+    if (!prune) return t("backup.storageRetention.default")
+    const policy = parseRetention(prune)
+    if (policy.keepAll) return t("backup.storageRetention.keepAll")
+    const parts = RETENTION.filter((key) => policy.fields[key]).map((key) => `${t(`backup.retention.${key}`).toLowerCase()} ${policy.fields[key]}`)
+    return parts.length ? parts.join(" · ") : prune
+  }
+
+  return <Card className="border-border bg-card">
     <CardHeader className="pb-3 flex-row items-center justify-between gap-2">
       <CardTitle className="text-base flex items-center gap-2"><HardDrive className="h-4 w-4" />{t("backup.storageRetention.title")}</CardTitle>
       <Button variant="ghost" size="sm" disabled={isValidating} onClick={() => { void mutate().catch(() => {}) }}>
@@ -71,13 +82,29 @@ export function BackupStorageRetention() {
       {error ? <p role="alert" className="text-xs text-destructive">{t("backup.storageRetention.loadFailed")}</p> : !data ?
         <Loader2 className="h-4 w-4 animate-spin" /> : !data.storages.length ?
         <p className="text-xs text-muted-foreground">{t("backup.storageRetention.empty")}</p> :
-        data.storages.map(storage => <div key={storage.id} className="flex flex-wrap gap-2 items-center border rounded-lg p-3">
-          <span className="font-medium text-sm">{storage.id}</span><Badge variant="outline">{storage.type}</Badge>
-          <span className="text-xs font-mono text-muted-foreground break-all">{storage.prune_backups || t("backup.storageRetention.default")}</span>
-          {capabilities.backup && (<Button variant="outline" size="sm" className="ml-auto gap-1" onClick={() => edit(storage)} disabled={!storage.digest || busy}>
-            <Pencil className="h-3 w-3" />{t("backup.storageRetention.edit")}
-          </Button>)}
-        </div>)}
+        // One row per storage on shared columns: name and type, its
+        // retention, and Edit. The rows open nothing, so they keep the card
+        // background with a border.
+        <div className="space-y-2" style={{
+          "--name-w": `min(${Math.ceil(measureText(data.storages.map((storage) => storage.id), 500, 14)) + 2 || 128}px, 16rem)`,
+          "--type-w": `${Math.ceil(measureText(data.storages.map((storage) => storage.type), 600, 12)) + 22 || 64}px`,
+        } as CSSProperties}>
+          {data.storages.map(storage => <div key={storage.id}
+            className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 rounded-lg px-3 py-2.5 text-sm md:grid-cols-[calc(var(--name-w)+var(--type-w)+0.75rem)_1fr_auto] md:gap-y-0 ${LIST_ROW_STATIC}`}>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={storage.id}>{storage.id}</span>
+              <Badge variant="outline" className="w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap">{storage.type}</Badge>
+            </div>
+            <div className="flex justify-end md:order-last">
+              {capabilities.backup && (<Button variant="outline" size="sm" className="gap-1" onClick={() => edit(storage)} disabled={!storage.digest || busy}>
+                <Pencil className="h-3 w-3" />{t("backup.storageRetention.edit")}
+              </Button>)}
+            </div>
+            <span className="col-span-2 min-w-0 break-words tabular-nums text-muted-foreground md:col-span-1">
+              {retentionText(storage.prune_backups)}
+            </span>
+          </div>)}
+        </div>}
     </CardContent>
     <Dialog open={!!editing} onOpenChange={open => { if (!open && !busy) setEditing(null) }}>
       <DialogContent className="bg-accent [&_input]:bg-background">
