@@ -1135,11 +1135,6 @@
     },
     "observationVia": "tramite {bridge}",
     "observationPreviousConnection": "Registrata tramite un'altra connessione, ad esempio un box USB precedente: non conteggiata per questo disco.",
-    "groups": {
-      "local": "Su questo nodo",
-      "shared": "Condiviso e in rete",
-      "backup": "Server di backup"
-    },
     "activeCount": "{active}/{total} attivo",
     "totalCapacity": "capacità totale"
   },

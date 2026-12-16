@@ -1135,11 +1135,6 @@
     },
     "observationVia": "über {bridge}",
     "observationPreviousConnection": "Über eine andere Verbindung erfasst, z. B. ein früheres USB-Gehäuse: wird für dieses Laufwerk nicht gezählt.",
-    "groups": {
-      "local": "Auf diesem Knoten",
-      "shared": "Geteilt und vernetzt",
-      "backup": "Backup-Server"
-    },
     "activeCount": "{active}/{total} aktiv",
     "totalCapacity": "Gesamtkapazität"
   },

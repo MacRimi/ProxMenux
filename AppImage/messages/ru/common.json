@@ -1287,11 +1287,6 @@
     },
     "observationVia": "через {bridge}",
     "observationPreviousConnection": "Записано через другое подключение, например через прежний USB-корпус: для этого диска не учитывается.",
-    "groups": {
-      "local": "На этом узле",
-      "shared": "Общий и сетевой",
-      "backup": "Серверы резервного копирования"
-    },
     "activeCount": "{active}/{total} активен",
     "totalCapacity": "общая мощность"
   },

@@ -1598,12 +1598,8 @@
     "observationVia": "via {bridge}",
     "observationPreviousConnection": "Recorded through another connection, such as an earlier USB enclosure: not counted for this disk.",
     "activeCount": "{active}/{total} active",
-    "groups": {
-      "local": "On this node",
-      "shared": "Shared and network",
-      "backup": "Backup servers"
-    },
-    "totalCapacity": "total capacity"
+    "totalCapacity": "total capacity",
+    "mountsAccessibleCount": "{ok}/{total} accessible"
   },
   "details": {
     "temperature": {

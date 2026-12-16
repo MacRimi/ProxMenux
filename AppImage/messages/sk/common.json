@@ -1286,11 +1286,6 @@
     },
     "observationVia": "cez {bridge}",
     "observationPreviousConnection": "Zaznamenané cez iné pripojenie, napríklad predchádzajúci USB box: pre tento disk sa nepočíta.",
-    "groups": {
-      "local": "Na tomto uzle",
-      "shared": "Shared and network",
-      "backup": "Záložné servery"
-    },
     "activeCount": "{active}/{total} aktívny",
     "totalCapacity": "total capacity"
   },

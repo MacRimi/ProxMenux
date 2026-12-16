@@ -1135,11 +1135,6 @@
     },
     "observationVia": "via {bridge}",
     "observationPreviousConnection": "Enregistrée via une autre connexion, comme un ancien boîtier USB : non comptée pour ce disque.",
-    "groups": {
-      "local": "Sur ce nœud",
-      "shared": "Partagé et réseau",
-      "backup": "Serveurs de sauvegarde"
-    },
     "activeCount": "{active}/{total} actif",
     "totalCapacity": "capacité totale"
   },

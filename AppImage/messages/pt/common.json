@@ -1135,11 +1135,6 @@
     },
     "observationVia": "via {bridge}",
     "observationPreviousConnection": "Registrada por outra conexão, como um gabinete USB anterior: não conta para este disco.",
-    "groups": {
-      "local": "Neste nó",
-      "shared": "Compartilhado e em rede",
-      "backup": "Servidores de backup"
-    },
     "activeCount": "{active}/{total} ativo",
     "totalCapacity": "capacidade total"
   },

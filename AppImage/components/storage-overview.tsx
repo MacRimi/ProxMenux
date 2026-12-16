@@ -336,6 +336,18 @@ const zfsStatusIsInformational = (status?: string | null) => /features are not e
 
 const zfsFragmentationColor = (pct: number) => (pct > 80 ? "#ef4444" : pct > 50 ? "#eab308" : "#06b6d4")
 
+// The width in pixels of the widest of `texts` in the page font, or 0 where
+// there is no browser to measure in.
+let measureCanvas: HTMLCanvasElement | null = null
+function measureText(texts: string[], weight: number, size: number) {
+  if (typeof document === "undefined" || texts.length === 0) return 0
+  measureCanvas ??= document.createElement("canvas")
+  const context = measureCanvas.getContext("2d")
+  if (!context) return 0
+  context.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`
+  return Math.max(0, ...texts.map((text) => context.measureText(text).width))
+}
+
 export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } = {}) {
   const t = useT()
   const { capabilities } = useAccess()
@@ -1275,18 +1287,33 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     )
   }
 
-  // Proxmox storage and ZFS pools share their columns: the bar, its figures and
-  // the state fall at the same place in both lists. The first column takes the
-  // longest name (storage or pool) and the longest storage type.
-  const longestOf = (values: string[]) => Math.min(Math.max(...values.map((value) => value.length), 1), 32)
+  // Proxmox storage, ZFS pools and remote mounts share their columns: the bar,
+  // its figures and the state fall at the same place in every list. The first
+  // column is measured in the browser: the longest name in the font of the
+  // rows and the longest type in the font of the badges, so no name is cut and
+  // no space is left over.
+  const listNames = [
+    ...(proxmoxStorage?.storage ?? []).map((storage) => storage?.name || ""),
+    ...(storageData.zfs_pools ?? []).map((pool) => pool.name),
+    ...remoteMounts.map((mount) => mount.target),
+  ]
+  const listTypes = [
+    ...(proxmoxStorage?.storage ?? []).map((storage) => storage?.type || ""),
+    ...remoteMounts.map((mount) => mount.fstype || ""),
+  ]
+  const nameWidth = measureText(listNames, 500, 14)
+  const typeWidth = measureText(listTypes, 600, 12)
   const listColumns = {
-    "--name-w": `calc(${longestOf([
-      ...(proxmoxStorage?.storage ?? []).map((storage) => storage?.name || ""),
-      ...(storageData.zfs_pools ?? []).map((pool) => pool.name),
-    ])}ch * 0.8 + 0.25rem)`,
-    "--type-w": `calc(${longestOf((proxmoxStorage?.storage ?? []).map((storage) => storage?.type || ""))}ch * 0.8 + 1.5rem)`,
+    // A name longer than 22rem is cut, with the whole name in its tooltip.
+    "--name-w": nameWidth ? `min(${Math.ceil(nameWidth) + 2}px, 22rem)` : "10rem",
+    "--type-w": typeWidth ? `${Math.ceil(typeWidth) + 22}px` : "5rem",
     "--name-col": "calc(var(--name-w) + var(--type-w) + 0.75rem)",
   } as CSSProperties
+  // Rows as the VM and LXC list: a background a little lighter than the card,
+  // lighter still under the pointer, and a translucent track for the bars.
+  const listRowBg = "border-0 bg-[color:color-mix(in_oklab,var(--card)_93%,var(--muted-foreground))]"
+  const listRowHover = "hover:bg-[color:color-mix(in_oklab,var(--card)_88%,var(--muted-foreground))]"
+  const listTrack = "bg-[color:color-mix(in_oklab,var(--muted-foreground)_15%,transparent)]"
   const listRowColumns = "md:grid-cols-[var(--name-col)_minmax(8rem,1fr)_9.5rem_8.5rem_6.5rem]"
 
   return (
@@ -1526,17 +1553,15 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
         const storages = proxmoxStorage.storage
           .filter((storage) => storage && storage.name && storage.used >= 0 && storage.available >= 0)
           .sort((a, b) => a.name.localeCompare(b.name))
-        // Grouped by what the storage is used for: disks of this node,
-        // storage shared over the network, and backup servers.
-        const groupOf = (type: string) => {
+        // One list, ordered by what each storage is used for: disks of this
+        // node first, then storage shared over the network, then backup servers.
+        const kindOrder = (type: string) => {
           const lower = (type || "").toLowerCase()
-          if (lower === "pbs") return "backup"
-          if (["dir", "lvm", "lvmthin", "zfspool", "btrfs"].includes(lower)) return "local"
-          return "shared"
+          if (lower === "pbs") return 2
+          if (["dir", "lvm", "lvmthin", "zfspool", "btrfs"].includes(lower)) return 0
+          return 1
         }
-        const groups = (["local", "shared", "backup"] as const)
-          .map((group) => ({ group, items: storages.filter((storage) => groupOf(storage.type) === group) }))
-          .filter(({ items }) => items.length > 0)
+        const items = [...storages].sort((a, b) => kindOrder(a.type) - kindOrder(b.type) || a.name.localeCompare(b.name))
         const active = storages.filter((storage) => storage.status === "active" || storage.status === "namespace_restricted").length
         const usageColor = (percent: number) => percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
         const nameColumn = listColumns
@@ -1571,14 +1596,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {groups.map(({ group, items }) => (
-                <div key={group} className="space-y-1.5">
-                  {groups.length > 1 && (
-                    <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {t(`storage.groups.${group}`)}
-                    </p>
-                  )}
-                  <div className="space-y-2">
+                  <div className="space-y-1">
                     {items.map((storage) => {
                       const isExcluded = storage.excluded === true
                       const hasError = storage.status === "error" && !isExcluded
@@ -1601,10 +1619,10 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                           } : {})}
                           // Each storage is a card; the one an administrator can open
                           // gets the contrast of a clickable card, as the VM rows.
-                          className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 rounded-lg border border-black/10 px-3 py-2.5 text-sm dark:border-white/10 sm:border-border md:gap-y-0 ${rowColumns} ${
-                            hasError ? "bg-red-500/5" : isExcluded ? "bg-purple-500/5 opacity-75" : "sm:bg-card"
+                          className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 rounded-lg px-3 py-2.5 text-sm md:gap-y-0 ${rowColumns} ${
+                            hasError ? "border border-red-500/50 bg-red-500/5" : isExcluded ? `${listRowBg} opacity-75` : listRowBg
                           } ${capabilities.admin && !isExcluded
-                            ? "cursor-pointer transition-colors max-sm:bg-black/5 max-sm:dark:bg-white/5 sm:hover:bg-black/5 sm:dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            ? `cursor-pointer transition-colors ${hasError ? "hover:bg-red-500/10" : listRowHover} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`
                             : ""}`}
                         >
                           <div className="flex min-w-0 items-center gap-2">
@@ -1617,7 +1635,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                             <div className="col-span-2 flex items-center gap-2 md:col-span-1">
                               <Progress
                                 value={storage.percent}
-                                className={`h-1.5 flex-1 ${
+                                className={`h-1.5 flex-1 ${listTrack} ${
                                   color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"
                                 }`}
                               />
@@ -1649,8 +1667,6 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                       )
                     })}
                   </div>
-                </div>
-              ))}
             </CardContent>
           </Card>
         )
@@ -1667,13 +1683,98 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
             <CardTitle className="flex items-center gap-2">
               <Database className="h-5 w-5" />
               {t("storage.remoteMounts")}
-              <Badge variant="outline" className="ml-2 text-[10px]">
-                {remoteMounts.length}
+              <Badge variant="outline" className="ml-1 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
+                {t("storage.mountsAccessibleCount", {
+                  ok: remoteMounts.filter((mount) => mount.status !== "stale").length,
+                  total: remoteMounts.length,
+                })}
               </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
+            {/* From a tablet up: one row per mount, on the columns of the
+                Proxmox storage list, with its source below. */}
+            <div className="hidden space-y-1 md:block">
+              {remoteMounts
+                .slice()
+                .sort((a, b) => a.target.localeCompare(b.target))
+                .map((mount) => {
+                  const isStale = mount.status === "stale"
+                  const isReadonly = mount.status === "readonly"
+                  const statusClass = isStale
+                    ? "bg-red-500/10 text-red-500 border-red-500/20"
+                    : isReadonly
+                      ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                      : "bg-green-500/10 text-green-500 border-green-500/20"
+                  const total = mount.total_bytes ?? 0
+                  const used = mount.used_bytes ?? 0
+                  const free = mount.available_bytes ?? Math.max(total - used, 0)
+                  const percent = total > 0 ? (used / total) * 100 : null
+                  const color = percent === null ? "blue" : percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
+                  const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
+                  const gib = (bytes: number) => formatStorage(bytes / 1024 ** 3)
+                  return (
+                    <button
+                      key={mount.target}
+                      type="button"
+                      style={listColumns}
+                      onClick={() => setMountDetail(mount)}
+                      className={`grid w-full items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${listRowColumns} ${
+                        isStale
+                          ? "border border-red-500/50 bg-red-500/5 hover:bg-red-500/10"
+                          : isReadonly
+                            ? "border border-amber-500/40 bg-amber-500/5 hover:bg-amber-500/10"
+                            : `${listRowBg} ${listRowHover}`
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={mount.target}>{mount.target}</span>
+                        <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${getStorageTypeBadge(mount.fstype)}`}>{mount.fstype}</Badge>
+                      </div>
+                      {percent !== null ? (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <Progress
+                              value={percent}
+                              className={`h-1.5 flex-1 ${listTrack} ${color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"}`}
+                            />
+                            <span className="w-14 text-right tabular-nums font-medium">{percent.toFixed(1)}%</span>
+                          </div>
+                          <div className="text-right tabular-nums text-muted-foreground">
+                            <span className={tone}>{gib(used)}</span>{" / "}{gib(total)}
+                          </div>
+                          <div className={`text-right tabular-nums ${color === "blue" ? "text-green-400" : tone}`} title={t("storage.available")}>
+                            {gib(free)}<span className="ml-1 text-muted-foreground">{t("storage.free").toLowerCase()}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <p className={`col-span-3 ${isStale ? "text-red-400" : "text-muted-foreground"}`}>
+                          {isStale && mount.error ? mount.error : t("storage.capacityNotReported")}
+                        </p>
+                      )}
+                      <div className="flex justify-end">
+                        <Badge className={`whitespace-nowrap ${statusClass}`}>{remoteMountStatusLabel(mount.status)}</Badge>
+                      </div>
+                      <p className="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground">
+                        <span className="font-medium text-foreground">{t("storage.source")}</span>
+                        <span className="truncate font-mono text-xs">{mount.source || "—"}</span>
+                        {mount.proxmox_managed && (
+                          <Badge className="bg-blue-500/10 text-blue-400 border-blue-500/20 whitespace-nowrap">
+                            {t("storage.managedByProxmox")}
+                          </Badge>
+                        )}
+                        {mount.readonly && (
+                          <Badge className={isReadonly ? "bg-amber-500/10 text-amber-500 border-amber-500/20" : "bg-gray-500/10 text-gray-400 border-gray-500/20"}>
+                            {t("storage.readOnlyShort")}
+                          </Badge>
+                        )}
+                      </p>
+                    </button>
+                  )
+                })}
+            </div>
+            {/* On a phone each mount keeps its own card. */}
+            <div className="space-y-3 md:hidden">
               {remoteMounts
                 .slice()
                 .sort((a, b) => a.target.localeCompare(b.target))
@@ -1739,6 +1840,33 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                           {remoteMountStatusLabel(mount.status)}
                         </Badge>
                       </div>
+                      {/* Its space, as the storage list shows it on a phone. */}
+                      {(mount.total_bytes ?? 0) > 0 && (() => {
+                        const total = mount.total_bytes ?? 0
+                        const used = mount.used_bytes ?? 0
+                        const free = mount.available_bytes ?? Math.max(total - used, 0)
+                        const percent = (used / total) * 100
+                        const color = percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
+                        const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
+                        const gib = (bytes: number) => formatStorage(bytes / 1024 ** 3)
+                        return (
+                          <div className="mt-3 space-y-1.5 text-sm tabular-nums">
+                            <div className="flex items-center gap-2">
+                              <Progress
+                                value={percent}
+                                className={`h-1.5 flex-1 ${listTrack} ${color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"}`}
+                              />
+                              <span className="w-14 text-right font-medium">{percent.toFixed(1)}%</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-muted-foreground"><span className={tone}>{gib(used)}</span>{" / "}{gib(total)}</span>
+                              <span className={color === "blue" ? "text-green-400" : tone}>
+                                {gib(free)}<span className="ml-1 text-muted-foreground">{t("storage.free").toLowerCase()}</span>
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })()}
                       <div className="text-xs text-muted-foreground mt-2 break-all sm:truncate">
                         <span className="font-medium text-foreground">{t("storage.source")}</span>{" "}
                         <span className="font-mono">{mount.source || "—"}</span>
@@ -2007,7 +2135,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
             </div>
             {/* From a tablet up: one clickable row per pool, on the columns of
                 the Proxmox storage list. */}
-            <div className="hidden space-y-2 md:block">
+            <div className="hidden space-y-1 md:block">
               {storageData.zfs_pools.map((pool) => {
                 const color = pool.capacity == null ? "blue" : pool.capacity > 90 ? "red" : pool.capacity > 75 ? "yellow" : "blue"
                 const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
@@ -2023,14 +2151,14 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                     type="button"
                     style={listColumns}
                     onClick={() => setSelectedPool(pool)}
-                    className={`grid w-full items-center gap-x-4 gap-y-1 rounded-lg border border-black/10 px-3 py-2.5 text-left text-sm transition-colors dark:border-white/10 sm:border-border sm:bg-card sm:hover:bg-black/5 sm:dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${listRowColumns}`}
+                    className={`grid w-full items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${listRowBg} ${listRowHover} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${listRowColumns}`}
                   >
                     <span className="truncate font-medium" title={pool.name}>{pool.name}</span>
                     {pool.capacity != null ? (
                       <div className="flex items-center gap-2">
                         <Progress
                           value={pool.capacity}
-                          className={`h-1.5 flex-1 ${color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"}`}
+                          className={`h-1.5 flex-1 ${listTrack} ${color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"}`}
                         />
                         <span className="w-14 text-right tabular-nums font-medium">{Number(pool.capacity).toFixed(1)}%</span>
                       </div>

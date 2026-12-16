@@ -1289,12 +1289,8 @@
     "observationVia": "a través de {bridge}",
     "observationPreviousConnection": "Registrada a través de otra conexión, como una caja USB anterior: no cuenta para este disco.",
     "activeCount": "{active}/{total} activos",
-    "groups": {
-      "local": "En este nodo",
-      "shared": "Compartidos y en red",
-      "backup": "Servidores de backup"
-    },
-    "totalCapacity": "capacidad total"
+    "totalCapacity": "capacidad total",
+    "mountsAccessibleCount": "{ok}/{total} accesibles"
   },
   "details": {
     "temperature": {

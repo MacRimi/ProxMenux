@@ -1135,11 +1135,6 @@
     },
     "observationVia": "via {bridge}",
     "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken.",
-    "groups": {
-      "local": "På denna nod",
-      "shared": "Delad och nätverk",
-      "backup": "Säkerhetskopieringsservrar"
-    },
     "activeCount": "{active}/{total} aktiv",
     "totalCapacity": "total kapacitet"
   },
