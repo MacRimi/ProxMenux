@@ -239,7 +239,7 @@
       "title": "Integrated and standalone apps",
       "blocks": [
         {
-          "p": "An app installed with <strong>Inside the Monitor (recommended)</strong> opens in a tab of the page of the Monitor set by the plugin. At the top right of the page, a <strong>Back</strong> button with an arrow shows the regular page, followed by one button per app with its icon and name. Each app loads on its first click and stays loaded while the page is open."
+          "p": "An app installed with <strong>Inside the Monitor (recommended)</strong> opens in a tab of the page of the Monitor set by the plugin. At the top right of the page there is one button per app, with its icon and name; while an app is shown, a <strong>Back</strong> button with an arrow before them returns to the regular page. Each app loads on its first click and stays loaded while the page is open."
         },
         {
           "p": "The pages that show tabs and blocks of plugins are <strong>Overview</strong>, <strong>Apps</strong>, <strong>Storage</strong>, <strong>Network</strong>, <strong>VMs & LXCs</strong>, <strong>Hardware</strong>, <strong>System Logs</strong> and <strong>Backup</strong>, and on Proxmox Backup Server <strong>Overview</strong>, <strong>Datastores</strong>, <strong>Network</strong> and <strong>Hardware</strong>."

@@ -45,9 +45,9 @@ function keepRenewing() {
   if (renewer === undefined) renewer = window.setInterval(renewAll, RENEW_MS)
 }
 
-// The app tabs of a page: "Back" shows the ProxMenux page as it is, and each
-// integrated app opens inside the page, served by the Monitor itself, with
-// the session of whoever opens it.
+// The app tabs of a page: each integrated app opens inside the page, served
+// by the Monitor itself with the session of whoever opens it, and "Back",
+// shown only while an app is open, returns to the ProxMenux page.
 // `actions` are the page's own buttons: they share the row of the tabs and
 // show only while the page itself is shown.
 export function PluginPageTabs({ page, children, actions }: { page: string; children: ReactNode; actions?: ReactNode }) {
@@ -143,10 +143,13 @@ export function PluginPageTabs({ page, children, actions }: { page: string; chil
           </a>
         )}
         <div className="inline-flex items-center gap-1 rounded-lg bg-muted/60 p-1">
-          <button type="button" className={tabClass(active === "")} onClick={() => open("")}>
-            <ArrowLeft className="h-4 w-4" />
-            {t("plugins.back")}
-          </button>
+          {/* "Back" only from inside an app: the page itself needs no way back. */}
+          {active !== "" && (
+            <button type="button" className={tabClass(false)} onClick={() => open("")}>
+              <ArrowLeft className="h-4 w-4" />
+              {t("plugins.back")}
+            </button>
+          )}
           {tabs.map((tab) => (
             <button key={tab.id} type="button" className={tabClass(active === tab.id)} onClick={() => open(tab.id)}>
               {tab.icon.startsWith(ICON_PREFIX)

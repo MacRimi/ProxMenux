@@ -122,7 +122,7 @@ Each command is a list: a program inside the plugin folder, as a relative path, 
 
 ## Integrated mode: the app in a tab of the Monitor
 
-An app installed in integrated mode opens in a tab of its page, beside a *Back* tab to the regular page; the tab can also open it in a new window with the same session. Only the Monitor can show it inside a page. The Monitor serves it under its own address, at `/plugins/<id>/`, so it works the same whether the Monitor is opened by its IP or through a reverse proxy, without any other port or domain. The user does not sign in to the app: they are already signed in to the Monitor.
+An app installed in integrated mode opens in a tab of its page; while it is shown, a *Back* tab returns to the regular page, and the app can also open in a new window with the same session. Only the Monitor can show it inside a page. The Monitor serves it under its own address, at `/plugins/<id>/`, so it works the same whether the Monitor is opened by its IP or through a reverse proxy, without any other port or domain. The user does not sign in to the app: they are already signed in to the Monitor.
 
 The install, update and uninstall commands receive:
 

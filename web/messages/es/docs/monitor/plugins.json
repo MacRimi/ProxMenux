@@ -239,7 +239,7 @@
       "title": "Apps integradas e independientes",
       "blocks": [
         {
-          "p": "Una app instalada con <strong>Dentro del Monitor (recomendado)</strong> se abre en una pestaña de la página del Monitor que indica el plugin. Arriba a la derecha de la página, un botón <strong>Volver</strong> con una flecha muestra la página habitual, seguido de un botón por app con su icono y su nombre. Cada app carga con su primer clic y permanece cargada mientras la página está abierta."
+          "p": "Una app instalada con <strong>Dentro del Monitor (recomendado)</strong> se abre en una pestaña de la página del Monitor que indica el plugin. Arriba a la derecha de la página hay un botón por app, con su icono y su nombre; mientras se muestra una app, delante aparece un botón <strong>Volver</strong> con una flecha que regresa a la página habitual. Cada app carga con su primer clic y permanece cargada mientras la página está abierta."
         },
         {
           "p": "Las páginas que muestran pestañas y bloques de plugins son <strong>General</strong>, <strong>Apps</strong>, <strong>Almacenamiento</strong>, <strong>Red</strong>, <strong>VM y LXC</strong>, <strong>Hardware</strong>, <strong>Registros del sistema</strong> y <strong>Backup</strong>, y en Proxmox Backup Server <strong>General</strong>, <strong>Datastores</strong>, <strong>Red</strong> y <strong>Hardware</strong>."
