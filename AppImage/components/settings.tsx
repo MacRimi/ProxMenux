@@ -9,6 +9,7 @@ import { NotificationSettings } from "./notification-settings"
 import { HealthThresholds } from "./health-thresholds"
 import { LxcUpdateDetection } from "./lxc-update-detection"
 import { DiskExclusions } from "./disk-exclusions"
+import { TemperatureSensorExclusions } from "./temperature-sensor-exclusions"
 import { optimizationDescription, optimizationToolName } from "../lib/optimization-descriptions"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
@@ -1904,6 +1905,7 @@ export function Settings() {
       </Card>
 
       <DiskExclusions />
+      <TemperatureSensorExclusions />
 
 
       {/* Health Monitor Thresholds — placed above Notifications because the
