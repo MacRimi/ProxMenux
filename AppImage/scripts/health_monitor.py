@@ -1549,6 +1549,14 @@ class HealthMonitor:
                 self.last_check_times[cache_key] = current_time
                 return temp_result
             
+            # No eligible CPU channel remains (for example, the administrator
+            # excluded every CPU sensor). Clear an old CPU warning only after
+            # the next check confirms that there is no CPU reading at all.
+            if vital_signs.cpu_temperature() <= 0:
+                health_persistence.resolve_error(
+                    'cpu_temperature', 'No eligible CPU temperature sensor'
+                )
+                return {'status': 'OK', 'value': 0, 'unit': '°C'}
             return None
             
         except Exception:
