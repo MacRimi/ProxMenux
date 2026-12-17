@@ -4151,12 +4151,13 @@ class PollingCollector:
             # checked a little less than a cycle ago does not wait for the
             # next one; a restart of the Monitor reuses fresher results. The
             # cycle is the automatic check interval chosen in Settings.
+            # "Check now" asks every app again, whatever the age of its result.
             try:
                 import lxc_update_schedule
                 sweep_max_age = lxc_update_schedule.interval_hours() * 3600 * 5 // 6
             except Exception:
                 sweep_max_age = lxc_apps.SWEEP_MAX_AGE_SEC
-            lxc_apps.refresh_all_apps(force=False, notify=False, max_age=sweep_max_age)
+            lxc_apps.refresh_all_apps(force=force_package_cache, notify=False, max_age=sweep_max_age)
             # Docker images have an independent lifecycle from both the OS
             # packages and the Docker engine.  Refresh their read-only
             # registry digest inventory on the same daily cadence; this never

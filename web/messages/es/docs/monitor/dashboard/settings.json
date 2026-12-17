@@ -220,7 +220,7 @@
     "scheduleItems": [
       "<strong>Intervalo de comprobación automática</strong>: cada 6, 12 o 24 horas (24 por defecto). La misma comprobación compara las aplicaciones registradas con su versión upstream, renueva el inventario de imágenes Docker y busca actualizaciones del controlador NVIDIA, de la Coral TPU del host y de apps OCI como Secure Gateway. Los metadatos de paquetes de cada CT se renuevan como máximo una vez por intervalo.",
       "<strong>Hora de inicio (opcional)</strong>: una hora del día en la hora local del host. Las comprobaciones se ejecutan a esa hora y a cada intervalo posterior: con un intervalo de 6 horas y un inicio a las 15:00, a las 15:00, 21:00, 03:00 y 09:00. Una comprobación iniciada menos de 5 minutos antes de alguna de esas horas, como una lanzada con Comprobar ahora, cuenta para ella. Si se deja vacío, cada comprobación se ejecuta un intervalo después de que empezara la anterior.",
-      "Se guarda el inicio de la última comprobación, así que reiniciar Monitor no desplaza la programación. Una comprobación perdida mientras Monitor estaba detenido se ejecuta una vez al arrancar de nuevo.",
+      "Se guarda el inicio de la última comprobación, así que reiniciar el Monitor no desplaza la programación. Una comprobación perdida mientras el Monitor estaba detenido se ejecuta una vez al arrancar de nuevo.",
       "Bajo los campos, la tarjeta muestra cuándo terminó la última comprobación y cuándo toca la próxima automática."
     ],
     "probeTitle": "Actualizaciones aplicadas fuera de ProxMenux",

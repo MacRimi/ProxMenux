@@ -124,6 +124,9 @@ def mark_started(now):
     global _running
     _running = True
     _write(_STARTED_KEY, now)
+    # The request is served by this check. Clearing it keeps a clock that
+    # steps back past the request from queueing it again on every cycle.
+    _write(_REQUESTED_KEY, "")
 
 
 def mark_finished(now):

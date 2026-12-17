@@ -1397,7 +1397,9 @@ _LXC_CACHE_REFRESH_TIMEOUT_SEC = 60
 def _lxc_cache_stale_threshold() -> int:
     try:
         import lxc_update_schedule
-        return lxc_update_schedule.interval_hours() * 3600
+        # Half an hour short of the interval: a check that starts on its slot
+        # finds the index the previous one refreshed just under an interval old.
+        return lxc_update_schedule.interval_hours() * 3600 - 30 * 60
     except Exception:
         return _LXC_CACHE_STALE_THRESHOLD_SEC
 
