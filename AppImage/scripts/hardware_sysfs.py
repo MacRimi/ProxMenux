@@ -304,6 +304,7 @@ def network_adapters(net_root: str = NET_ROOT) -> List[Dict[str, Any]]:
         else:
             bus = subsystem or "platform"
         compatible = _read_list(os.path.join(device, "of_node", "compatible"))
+        vendor, _, model = (compatible[0] if compatible else "").partition(",")
         adapters.append({
             "name": name,
             "mac": _read(os.path.join(iface, "address")),
@@ -315,10 +316,35 @@ def network_adapters(net_root: str = NET_ROOT) -> List[Dict[str, Any]]:
             "bus": bus,
             "pci_slot": pci_slot,
             "compatible": compatible[0] if compatible else "",
+            # Readable names for a port that lspci cannot describe
+            "model": device_model_name(model),
+            "vendor": _vendor_name(vendor) if model else "",
             "wireless": os.path.exists(os.path.join(iface, "wireless"))
                         or os.path.exists(os.path.join(iface, "phy80211")),
         })
     return adapters
+
+
+def device_model_name(model: str) -> str:
+    """rp1-gem -> RP1 GEM, rk3588-gmac -> RK3588 GMAC: part numbers and
+    short tokens of a device-tree model read as acronyms."""
+    words = []
+    for token in re.split(r"[_\-\s]+", model or ""):
+        if not token:
+            continue
+        if len(token) <= 5 or re.search(r"\d", token):
+            words.append(token.upper())
+        else:
+            words.append(token.capitalize())
+    return " ".join(words)
+
+
+def _vendor_name(prefix: str) -> str:
+    try:
+        from system_board_info import vendor_name
+    except ImportError:
+        return prefix
+    return vendor_name(prefix)
 
 
 def _consumers(device: str) -> List[str]:

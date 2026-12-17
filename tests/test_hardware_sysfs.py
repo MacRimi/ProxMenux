@@ -293,9 +293,20 @@ class NetworkAdapterTests(Fixture):
         self.assertEqual(adapters["eth0"]["driver"], "macb")
         self.assertEqual(adapters["eth0"]["compatible"], "raspberrypi,rp1-gem")
         self.assertEqual(adapters["eth0"]["pci"], "1f00100000.ethernet")
+        self.assertEqual(adapters["eth0"]["model"], "RP1 GEM")
+        self.assertEqual(adapters["eth0"]["vendor"], "Raspberry Pi")
+        self.assertEqual(adapters["eth1"]["model"], "")
+        self.assertEqual(adapters["eth1"]["vendor"], "")
         self.assertEqual(adapters["eth1"]["bus"], "pci")
         self.assertEqual(adapters["eth1"]["pci_slot"], "0001:08:00.0")
         self.assertIsNone(adapters["eth1"]["speed_mbps"])
+
+    def test_device_tree_models_read_as_names(self):
+        self.assertEqual(hardware_sysfs.device_model_name("rp1-gem"), "RP1 GEM")
+        self.assertEqual(hardware_sysfs.device_model_name("rk3588-gmac"), "RK3588 GMAC")
+        self.assertEqual(hardware_sysfs.device_model_name("bcm2711-genet-v5"), "BCM2711 GENET V5")
+        self.assertEqual(hardware_sysfs.device_model_name("ethernet"), "Ethernet")
+        self.assertEqual(hardware_sysfs.device_model_name(""), "")
 
     def test_an_io_controller_with_the_network_class_is_not_a_nic(self):
         self.pi()

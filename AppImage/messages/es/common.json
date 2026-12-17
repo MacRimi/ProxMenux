@@ -5071,7 +5071,8 @@
       "title": "Alimentación",
       "ok": "Correcta",
       "undervoltage": "Subtensión detectada",
-      "overvoltage": "Sobretensión detectada"
+      "overvoltage": "Sobretensión detectada",
+      "description": "El hardware avisa cuando la tensión de alimentación sale de su rango seguro."
     },
     "loading": {
       "title": "Cargando datos de hardware...",

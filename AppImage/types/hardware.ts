@@ -275,6 +275,8 @@ export interface NetworkAdapter {
   bus?: string // "pci", "usb", "platform", "sdio"...
   pci_slot?: string
   compatible?: string
+  model?: string // readable device-tree model, e.g. "RP1 GEM"
+  vendor?: string
   wireless?: boolean
 }
 

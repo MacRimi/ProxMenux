@@ -5193,7 +5193,7 @@
       "sharedMemory": "Zdieľaná pamäť",
       "voltage": "Napätie",
       "estimatedSocPower": "Odhadovaný výkon SoC",
-      "pmicEstimateNote": "Odhad z koľajníc PMIC.Neobsahuje USB zariadenia ani iné periférie."
+      "pmicEstimateNote": "Odhad z napájacích vetiev PMIC. Nezahŕňa USB zariadenia ani iné periférie."
     },
     "values": {
       "cores": "{count} jadier",
@@ -5245,7 +5245,7 @@
       "communications": "Komunikácia",
       "integrated": "Integrovaná",
       "discrete": "Samostatná",
-      "systemController": "Systémový ovládač"
+      "systemController": "Systémový radič"
     },
     "gpu": {
       "monitoringTitle": "Monitorovanie GPU v reálnom čase",
@@ -5336,10 +5336,10 @@
         "algorithm": "Algoritmus",
         "compressionRatio": "Pomer kompresie",
         "physicalMemory": "Použitá fyzická pamäť",
-        "stored": "Údaje uložené",
+        "stored": "Uložené údaje",
         "notSwap": "Nepoužíva sa ako swap",
         "writeback": "Writeback",
-        "written": "{size} napísané"
+        "written": "zapísané {size}"
       },
       "installed": "Nainštalované",
       "usable": "Použiteľné systémom",

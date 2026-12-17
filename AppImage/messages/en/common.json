@@ -5380,7 +5380,8 @@
       "title": "Power supply",
       "ok": "OK",
       "undervoltage": "Undervoltage detected",
-      "overvoltage": "Overvoltage detected"
+      "overvoltage": "Overvoltage detected",
+      "description": "The hardware reports when the supply voltage falls outside its safe range."
     },
     "loading": {
       "title": "Loading hardware data...",

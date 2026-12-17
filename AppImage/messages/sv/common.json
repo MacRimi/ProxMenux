@@ -5041,8 +5041,8 @@
       "attachedDisks": "Attached Disks",
       "sharedMemory": "Delat minne",
       "voltage": "Spänning",
-      "estimatedSocPower": "Beräknad SoC Power",
-      "pmicEstimateNote": "Uppskattning från PMIC-skenorna. Det inkluderar inte USB-enheter eller annan kringutrustning."
+      "estimatedSocPower": "Beräknad SoC-effekt",
+      "pmicEstimateNote": "Uppskattning från PMIC:ns matningsledningar. USB-enheter och annan kringutrustning ingår inte."
     },
     "values": {
       "cores": "{count} kärnor",
@@ -5185,13 +5185,13 @@
         "algorithm": "Algoritm",
         "compressionRatio": "Komprimeringsgrad",
         "physicalMemory": "Använt fysiskt minne",
-        "stored": "Data lagras",
+        "stored": "Lagrade data",
         "notSwap": "Används inte som byte",
         "writeback": "Återskrivning",
-        "written": "{size} written"
+        "written": "{size} skrivet"
       },
       "installed": "Installerad",
-      "usable": "Usable by the system",
+      "usable": "Användbart för systemet",
       "errorCorrection": "Felkorrigering",
       "noEcc": "Inga",
       "slots": "Slots",

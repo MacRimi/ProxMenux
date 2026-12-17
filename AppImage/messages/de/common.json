@@ -2494,7 +2494,7 @@
         "ip": "IP-Adresse",
         "uptime": "Betriebszeit",
         "cpu": "CPU",
-        "memory": "Erinnerung",
+        "memory": "Arbeitsspeicher",
         "disk": "Disk",
         "net": "Netzwerk-E/A",
         "io": "Festplatten-E/A",
@@ -4941,7 +4941,7 @@
       "storageSummary": "Speicherzusammenfassung",
       "interfaceInformation": "Schnittstelleninformationen",
       "usbDevices": "USB-Geräte",
-      "memory": "Erinnerung"
+      "memory": "Arbeitsspeicher"
     },
     "counts": {
       "installed": "{count} installiert",
@@ -5042,7 +5042,7 @@
       "sharedMemory": "Gemeinsamer Speicher",
       "voltage": "Spannung",
       "estimatedSocPower": "Geschätzte SoC-Leistung",
-      "pmicEstimateNote": "Schätzung anhand der PMIC-Schienen. USB-Geräte oder andere Peripheriegeräte sind nicht im Lieferumfang enthalten."
+      "pmicEstimateNote": "Schätzung anhand der Versorgungsleitungen des PMIC. USB-Geräte und andere Peripherie sind nicht berücksichtigt."
     },
     "values": {
       "cores": "{count} Kerne",
@@ -5185,9 +5185,9 @@
         "algorithm": "Algorithmus",
         "compressionRatio": "Kompressionsverhältnis",
         "physicalMemory": "Verwendeter Arbeitsspeicher",
-        "stored": "Daten gespeichert",
+        "stored": "Gespeicherte Daten",
         "notSwap": "Nicht als Swap verwendet",
-        "writeback": "Zurückschreiben",
+        "writeback": "Writeback",
         "written": "{size} geschrieben"
       },
       "installed": "Installiert",

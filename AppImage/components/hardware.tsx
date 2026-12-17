@@ -1044,8 +1044,13 @@ export default function Hardware() {
               {t(`hardware.supplyVoltage.${hardwareData.supply_voltage.state}`)}
             </Badge>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {Array.from(new Set(hardwareData.supply_voltage.sources.map((source) => `${source.chip} ${source.label || source.channel}`))).join(", ")}
+          <p
+            className="mt-2 text-xs text-muted-foreground"
+            title={Array.from(
+              new Set(hardwareData.supply_voltage.sources.map((source) => `${source.chip} ${source.label || source.channel}`)),
+            ).join(", ")}
+          >
+            {t("hardware.supplyVoltage.description")}
           </p>
         </Card>
       )}
@@ -2637,7 +2642,9 @@ return (
                   className="rounded-lg border border-white/10 sm:border-border bg-white/5 sm:bg-card p-3"
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-sm font-medium font-mono truncate flex-1">{adapter.name}</span>
+                    <span className={`text-sm font-medium truncate flex-1 ${adapter.model ? "" : "font-mono"}`}>
+                      {adapter.model || adapter.name}
+                    </span>
                     <Badge
                       className={
                         adapter.wireless
@@ -2649,13 +2656,22 @@ return (
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground truncate">
-                    {adapter.compatible || adapter.pci}
-                    {adapter.speed_mbps
-                      ? ` · ${adapter.speed_mbps >= 1000 ? `${adapter.speed_mbps / 1000} Gb/s` : `${adapter.speed_mbps} Mb/s`}`
-                      : ""}
+                    {[
+                      adapter.model ? adapter.vendor : adapter.compatible || adapter.pci,
+                      adapter.speed_mbps
+                        ? adapter.speed_mbps >= 1000
+                          ? `${adapter.speed_mbps / 1000} Gb/s`
+                          : `${adapter.speed_mbps} Mb/s`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                   {adapter.driver && (
                     <p className="mt-1 font-mono text-xs text-green-500 truncate">{t("hardware.labels.driver")}: {adapter.driver}</p>
+                  )}
+                  {adapter.model && (
+                    <p className="mt-1 font-mono text-xs text-muted-foreground truncate">{adapter.name}</p>
                   )}
                 </div>
               ))}

@@ -5042,7 +5042,7 @@
       "sharedMemory": "Mémoire partagée",
       "voltage": "Tension",
       "estimatedSocPower": "Puissance estimée du SoC",
-      "pmicEstimateNote": "Estimation à partir des rails PMIC.Il n'inclut pas les périphériques USB ou autres périphériques."
+      "pmicEstimateNote": "Estimation à partir des lignes d'alimentation du PMIC. N'inclut pas les périphériques USB ni les autres périphériques."
     },
     "values": {
       "cores": "{count} cœurs",
@@ -5187,7 +5187,7 @@
         "physicalMemory": "Mémoire physique utilisée",
         "stored": "Données stockées",
         "notSwap": "Non utilisé comme échange",
-        "writeback": "Réécriture",
+        "writeback": "Écriture différée",
         "written": "{size} écrit"
       },
       "installed": "Installé",

@@ -5042,7 +5042,7 @@
       "sharedMemory": "Memória compartilhada",
       "voltage": "Tensão",
       "estimatedSocPower": "Potência SoC estimada",
-      "pmicEstimateNote": "Estimativa dos trilhos PMIC.Não inclui dispositivos USB ou outros periféricos."
+      "pmicEstimateNote": "Estimativa a partir das linhas de alimentação do PMIC. Não inclui dispositivos USB nem outros periféricos."
     },
     "values": {
       "cores": "{count} núcleos",
@@ -5094,7 +5094,7 @@
       "communications": "Comunicações",
       "integrated": "Integrado",
       "discrete": "Discreto",
-      "systemController": "Controlador do Sistema"
+      "systemController": "Controlador do sistema"
     },
     "gpu": {
       "monitoringTitle": "Monitoramento em tempo real de GPU",

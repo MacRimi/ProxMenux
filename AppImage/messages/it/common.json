@@ -5042,7 +5042,7 @@
       "sharedMemory": "Memoria condivisa",
       "voltage": "Tensione",
       "estimatedSocPower": "Potenza SoC stimata",
-      "pmicEstimateNote": "Stima dai binari PMIC.Non include dispositivi USB o altre periferiche."
+      "pmicEstimateNote": "Stima dalle linee di alimentazione del PMIC. Non include dispositivi USB o altre periferiche."
     },
     "values": {
       "cores": "{count} core",
@@ -5187,7 +5187,7 @@
         "physicalMemory": "Memoria fisica utilizzata",
         "stored": "Dati archiviati",
         "notSwap": "Non utilizzato come scambio",
-        "writeback": "Riscrittura",
+        "writeback": "Scrittura differita",
         "written": "{size} scritto"
       },
       "installed": "Installato",
