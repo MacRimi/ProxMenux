@@ -127,7 +127,8 @@ class VitalSignsTests(unittest.TestCase):
                 self.assertEqual(vital_signs.cpu_temperature(), 48.0)
 
     def test_a_host_without_sensors(self):
-        self.assertEqual(vital_signs.cpu_temperature(), 0)
+        with mock.patch.object(vital_signs, '_read_cpu_sysfs_sensors', return_value=[]):
+            self.assertEqual(vital_signs.cpu_temperature(), 0)
 
     def test_a_sensor_of_another_device_is_not_the_cpu_temperature(self):
         # k10temp not loaded: the network card must not be shown instead.
