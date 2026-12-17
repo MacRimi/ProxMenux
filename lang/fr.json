@@ -3354,6 +3354,7 @@
   "Failed to restart — restart manually to activate mount": "Échec du redémarrage : redémarrez manuellement pour activer le montage",
   "Failed to restore subscription banner completely": "Échec de la restauration complète de la bannière d'abonnement",
   "Failed to retrieve Fastfetch download URL.": "Échec de la récupération de l'URL de téléchargement Fastfetch.",
+  "Fastfetch has no package for this architecture.": "Fastfetch ne propose pas de paquet pour cette architecture.",
   "Failed to retrieve loader release metadata.": "Échec de la récupération des métadonnées de la version du chargeur.",
   "Failed to run log2ram installer. Check /tmp/log2ram_install.log": "Échec de l'exécution du programme d'installation de log2ram. Vérifiez /tmp/log2ram_install.log",
   "Failed to save loader image.": "Échec de l'enregistrement de l'image du chargeur.",

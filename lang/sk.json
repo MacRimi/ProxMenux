@@ -3353,6 +3353,7 @@
   "Failed to restart — restart manually to activate mount": "Reštart zlyhal - mount aktivujte ručným reštartom",
   "Failed to restore subscription banner completely": "Hlásenie o predplatnom sa nepodarilo úplne obnoviť",
   "Failed to retrieve Fastfetch download URL.": "Adresu na stiahnutie Fastfetch sa nepodarilo získať.",
+  "Fastfetch has no package for this architecture.": "Pre túto architektúru neexistuje balík Fastfetch.",
   "Failed to retrieve loader release metadata.": "Nepodarilo sa načítať metadáta vydania zavádzača.",
   "Failed to run log2ram installer. Check /tmp/log2ram_install.log": "Inštalátor log2ram sa nepodarilo spustiť. Skontrolujte /tmp/log2ram_install.log",
   "Failed to save loader image.": "Nepodarilo sa uložiť obraz zavádzača.",
