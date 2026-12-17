@@ -215,7 +215,7 @@ def _cpu_sensor_rows(readings=None):
         if rank is None:
             continue
         for index, entry in enumerate(entries):
-            label = str(getattr(entry, 'label', '') or '').strip() or f'Sensor {index + 1}'
+            label = str(getattr(entry, 'label', '') or '').strip() or 'Unlabelled sensor'
             current = getattr(entry, 'current', None)
             if not isinstance(current, (int, float)) or not math.isfinite(float(current)) or not 0 < current < 150:
                 continue
