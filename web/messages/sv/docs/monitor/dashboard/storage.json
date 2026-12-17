@@ -244,6 +244,11 @@
         "section": "Analysera virtuell Linux-maskin",
         "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
         "source": "Den skrivskyddade analysen i en virtuell Linux-maskin startar bara på uttrycklig begäran av en administratör. Den kräver QEMU:s gästagent med <code>guest-exec</code> aktiverat och GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> och <code>du</code>) i <code>/usr/bin</code>."
+      },
+      {
+        "section": "Frigör utrymme",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "Efter en analys av värden, en lokal LXC-container eller en virtuell Linux-maskin kan administratörer välja kategorier, granska uppskattningarna och bekräfta borttagningen för den maskinen. Alternativen omfattar APT-cachen, arkiverade journaler äldre än 30 dagar, oanvända Docker-avbilder utan tagg och byggcache utan referenser. Volymer och taggade avbilder bevaras. Resultatet visar ledigt utrymme på <code>/</code> före och efter rensningen. Den fysiska besparingen kan variera. Ett streck betyder att det saknas en tillförlitlig uppskattning. Analysen kan inkludera Docker-avbilder som bevaras vid rensningen."
       }
     ],
     "outro": "Verifiera samlingskedjan på värden:",

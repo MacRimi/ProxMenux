@@ -32,6 +32,9 @@ on:
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
       - 'AppImage/scripts/flask_server.py'
+      - 'AppImage/scripts/storage_usage.py'
+      - 'AppImage/scripts/storage_cleanup.py'
+      - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
       - 'AppImage/scripts/ovs_topology.py'
       - 'AppImage/scripts/tests/test_ovs_topology.py'
@@ -103,6 +106,9 @@ on:
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
       - 'AppImage/scripts/flask_server.py'
+      - 'AppImage/scripts/storage_usage.py'
+      - 'AppImage/scripts/storage_cleanup.py'
+      - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
       - 'AppImage/scripts/ovs_topology.py'
       - 'AppImage/scripts/tests/test_ovs_topology.py'
@@ -342,6 +348,8 @@ jobs:
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_host_backup_node.py -v
       - name: Test on-demand storage analysis with synthetic mount tables
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_usage.py -v
+      - name: Test selective cleanup with synthetic filesystems and guests
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_cleanup.py -v
       - name: Test local node lookup without Proxmox API commands
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_proxmox_node_name.py -v
       - name: Test notification configuration writes against a cluster filesystem fixture

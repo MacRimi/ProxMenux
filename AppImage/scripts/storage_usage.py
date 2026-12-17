@@ -155,6 +155,14 @@ def _vm_read(vmid, argv, deadline, limit):
     seconds = int(deadline - time.monotonic()) - 1
     if seconds < 1 or argv[0] not in ("df", "cat", "docker", "du"):
         raise Unavailable
+    return _vm_exec(vmid, argv, deadline, limit)
+
+
+def _vm_exec(vmid, argv, deadline, limit, *, allow_empty=False):
+    """Transport for fixed commands selected by the analyzer or cleanup."""
+    seconds = int(deadline - time.monotonic()) - 1
+    if seconds < 1:
+        raise Unavailable
     cmd = ["qm", "guest", "exec", str(vmid), "--timeout", str(seconds + 1), "--",
            "/usr/bin/timeout", "-k", "1", str(seconds), "/usr/bin/" + argv[0], *argv[1:]]
     try:
@@ -165,7 +173,7 @@ def _vm_read(vmid, argv, deadline, limit):
     if (not isinstance(reply, dict) or reply.get("exited") != 1
             or reply.get("exitcode") != 0 or reply.get("out-truncated")):
         raise Unavailable
-    data = reply.get("out-data")
+    data = reply.get("out-data", "" if allow_empty else None)
     if not isinstance(data, str) or len(data.encode("utf-8", "replace")) > limit:
         raise Unavailable
     return data

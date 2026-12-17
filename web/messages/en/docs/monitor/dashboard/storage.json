@@ -244,6 +244,11 @@
         "section": "Inspect Linux VM",
         "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
         "source": "The read-only scan inside a Linux VM runs only when an administrator explicitly requests it. It requires the QEMU guest agent with <code>guest-exec</code> enabled and GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> and <code>du</code>) in <code>/usr/bin</code>."
+      },
+      {
+        "section": "Free up space",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "After scanning the host, a local LXC or a Linux VM, administrators can select categories, review the estimates and confirm deletion for that machine. Options include the APT cache, archived journals older than 30 days, unused untagged Docker images and dangling build cache. Cleanup excludes volumes and tagged images. The result compares free space on <code>/</code> before and after cleanup. Physical storage savings may differ. A dash means no reliable estimate is available. The analysis can include Docker images that cleanup preserves."
       }
     ],
     "outro": "Verifying the collection chain on the host:",

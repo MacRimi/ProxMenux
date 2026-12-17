@@ -244,6 +244,11 @@
         "section": "Analizza la VM Linux",
         "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
         "source": "L’analisi in sola lettura nella VM Linux si avvia solo su richiesta esplicita di un amministratore. Richiede l’agente guest QEMU con <code>guest-exec</code> abilitato e le utilità GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> e <code>du</code>) in <code>/usr/bin</code>."
+      },
+      {
+        "section": "Libera spazio",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "Dopo aver analizzato l’host, un LXC locale o una VM Linux, gli amministratori possono scegliere le categorie, controllare le stime e confermare l’eliminazione su quella macchina. Le opzioni includono la cache APT, i registri archiviati da oltre 30 giorni, le immagini Docker inutilizzate senza tag e la cache di build senza riferimenti. I volumi e le immagini con tag vengono conservati. Il risultato confronta lo spazio libero su <code>/</code> prima e dopo la pulizia. Il risparmio fisico può variare. Un trattino indica che manca una stima affidabile. L’analisi può includere immagini Docker che la pulizia conserva."
       }
     ],
     "outro": "Verificare la catena di raccolta sull'host:",

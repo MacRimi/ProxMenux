@@ -244,6 +244,11 @@
         "section": "Analyzovať VM s Linuxom",
         "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
         "source": "Analýza iba na čítanie vo virtuálnom počítači s Linuxom sa spustí len na výslovnú žiadosť správcu. Potrebujete hosťovského agenta QEMU s povoleným príkazom <code>guest-exec</code> a nástroje GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> a <code>du</code>) v adresári <code>/usr/bin</code>."
+      },
+      {
+        "section": "Uvoľniť miesto",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "Po analýze hostiteľa, lokálneho kontajnera LXC alebo virtuálneho počítača s Linuxom môžu správcovia vybrať kategórie, skontrolovať odhady a potvrdiť odstránenie na danom stroji. Môžu vyčistiť vyrovnávaciu pamäť APT, archivované denníky staršie ako 30 dní, nepoužívané obrazy Docker bez značky a vyrovnávaciu pamäť zostavení bez odkazov. Zväzky a obrazy so značkou sa zachovajú. Výsledok porovnáva voľné miesto na <code>/</code> pred čistením a po ňom. Úspora na fyzickom úložisku sa môže líšiť. Pomlčka znamená, že spoľahlivý odhad nie je k dispozícii. Analýza môže zahŕňať aj obrazy Docker, ktoré sa pri čistení zachovajú."
       }
     ],
     "outro": "Overovanie reťazca zberu na hostiteľovi:",
