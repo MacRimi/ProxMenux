@@ -16817,9 +16817,7 @@
     "notes": [
       "For Matter-over-Thread (Thread Border Router), IPv6 must be enabled in the LXC container."
     ],
-    "warnings": [
-      "This is a Beta version. Not yet officially CSA-certified."
-    ],
+    "warnings": [],
     "port": 5580,
     "website": "https://github.com/matter-js/matterjs-server",
     "documentation": "https://github.com/matter-js/matterjs-server",
