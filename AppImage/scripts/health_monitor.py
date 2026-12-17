@@ -640,7 +640,9 @@ class HealthMonitor:
         history show, so a warning speaks of the temperature on screen. Disks
         and NVMe drives have checks of their own, with their own limits."""
         try:
-            max_temp = vital_signs.cpu_temperature(vital_signs.temperatures(max_age=0))
+            # cpu_temperature() applies persisted exclusions in the shared
+            # vital_signs.cpu_sensor() selector used by the widget and exporters.
+            max_temp = vital_signs.cpu_temperature()
             if not max_temp:
                 return
             current_time = time.time()
