@@ -21,6 +21,7 @@ class Cleanup(unittest.TestCase):
         self.link = None
         self.guest = "lxc"
         self.enterContext(patch.dict(clean._pending, clear=True))
+        self.original_identity = clean._identity
         self.identity = self.enterContext(patch.object(clean, "_identity", return_value="guest1"))
         self.runner = self.enterContext(patch.object(clean.usage, "_run", side_effect=self.run_command))
 
@@ -107,6 +108,24 @@ class Cleanup(unittest.TestCase):
             else:
                 setattr(self, key, "new" + getattr(self, key))
             self.assertEqual(self.call(body), {"error": "changed"})
+        self.assertFalse(self.writes)
+
+    def test_restarted_or_locked_guest_invalidates_the_preview(self):
+        with patch.object(clean, "_identity", self.original_identity), \
+                patch.object(Path, "read_bytes", return_value=b"cores: 2") as config, \
+                patch.object(Path, "read_text", return_value="321") as pid, \
+                patch.object(clean.usage.guest_exec, "status", return_value=(True, "321")) as lxc:
+            for kind in ("lxc", "qemu"):
+                self.guest = kind
+                body = {"actions": ["apt"]}
+                body["confirm"] = self.call(body, kind=kind, vmid=101)["token"]
+                if kind == "lxc":
+                    lxc.return_value = (True, "322")
+                else:
+                    pid.return_value = "322"
+                self.assertEqual(self.call(body, kind=kind, vmid=101), {"error": "changed"})
+            config.return_value = b"lock: backup\n"
+            self.assertEqual(self.call({"actions": ["apt"]}, kind="qemu", vmid=101), {"error": "unavailable"})
         self.assertFalse(self.writes)
 
     def test_guest_must_be_running_local_and_correct_type(self):
