@@ -232,7 +232,8 @@ def cpu_sensor_inventory(readings=None):
     """Return CPU temperature channels only, including their exclusion state."""
     rows = _cpu_sensor_rows(readings)
     excluded = _get_excluded_cpu_sensor_ids()
-    for row in rows:
+    for index, row in enumerate(rows):
+        row['sensor_index'] = index
         row['excluded'] = row['sensor_id'] in excluded
         row['present'] = True
     return rows
