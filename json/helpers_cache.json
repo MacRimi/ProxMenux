@@ -19828,6 +19828,43 @@
     "logo_dark": ""
   },
   {
+    "name": "Olares",
+    "slug": "olares-vm",
+    "desc": "Olares is an open-source personal cloud OS built on Kubernetes. It runs self-hosted apps and local AI models from its own app market, with files, a password vault, a reader and remote access through its LarePass apps.",
+    "script": "vm/olares-vm.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/vm/olares-vm.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/vm/olares-vm.sh",
+    "type": "vm",
+    "type_id": "lte524abgx960bd",
+    "categories": [],
+    "category_names": [],
+    "notes": [
+      "The VM boots the Olares installer ISO (about 9 GB). Complete the install in the console, then activate it with the LarePass app and an Olares ID from a phone in the same network."
+    ],
+    "warnings": [
+      "Upstream marks Olares on Proxmox as not for production use. It needs an SSD; the install fails on a mechanical disk.",
+      "olares / olares is the console login of the underlying Ubuntu. Change it with passwd after the first login."
+    ],
+    "port": 0,
+    "website": "https://www.olares.com/",
+    "documentation": "https://www.olares.com/docs/manual/get-started/install-pve-iso",
+    "logo": "https://cdn.jsdelivr.net/gh/beclab/Olares@main/docs/public/icon.png",
+    "updateable": false,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "vm"
+    ],
+    "config_path": "",
+    "default_credentials": {
+      "username": "olares",
+      "password": "olares"
+    },
+    "os": "",
+    "logo_dark": ""
+  },
+  {
     "name": "OliveTin",
     "slug": "olivetin",
     "desc": "OliveTin provides a secure and straightforward way to execute pre-determined shell commands through a web-based interface.",
