@@ -5193,7 +5193,10 @@
       "sharedMemory": "Zdieľaná pamäť",
       "voltage": "Napätie",
       "estimatedSocPower": "Odhadovaný výkon SoC",
-      "pmicEstimateNote": "Odhad z napájacích vetiev PMIC. Nezahŕňa USB zariadenia ani iné periférie."
+      "pmicEstimateNote": "Odhad z napájacích vetiev PMIC. Nezahŕňa USB zariadenia ani iné periférie.",
+      "gpuUtilization": "Využitie GPU",
+      "maxGraphicsClock": "Max Graphics Clock",
+      "socTemperature": "Teplota SoC"
     },
     "values": {
       "cores": "{count} jadier",
@@ -5265,7 +5268,9 @@
       "switchModeVmTitle": "GPU v režime VM",
       "switchModeVmDescription": "Táto GPU je priradená virtuálnemu stroju cez VFIO passthrough. Server ju neovláda, preto tu nie je dostupné monitorovanie v reálnom čase.",
       "extendedMonitoringUnavailable": "Rozšírené monitorovanie nie je dostupné",
-      "sharedMemoryGtt": "GTT: systémová pamäť, ktorú GPU môže používať okrem svojej vlastnej. Pri integrovanom Radeone je tu väčšina toho, čo GPU využíva."
+      "sharedMemoryGtt": "GTT: systémová pamäť, ktorú GPU môže používať okrem svojej vlastnej. Pri integrovanom Radeone je tu väčšina toho, čo GPU využíva.",
+      "sharedMemorySoc": "Tento GPU nemá vlastnú pamäť a používa systémovú pamäť. To je to, čo teraz používa.",
+      "platformNoLiveData": "Ovládač tohto GPU nehlási svoju záťaž ani hodiny."
     },
     "gpuSwitch": {
       "gpu": "GPU",

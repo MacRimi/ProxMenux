@@ -5042,7 +5042,10 @@
       "sharedMemory": "Delat minne",
       "voltage": "Spänning",
       "estimatedSocPower": "Beräknad SoC-effekt",
-      "pmicEstimateNote": "Uppskattning från PMIC:ns matningsledningar. USB-enheter och annan kringutrustning ingår inte."
+      "pmicEstimateNote": "Uppskattning från PMIC:ns matningsledningar. USB-enheter och annan kringutrustning ingår inte.",
+      "gpuUtilization": "GPU Utnyttjande",
+      "maxGraphicsClock": "Max Graphics Clock",
+      "socTemperature": "SoC Temperature"
     },
     "values": {
       "cores": "{count} kärnor",
@@ -5114,7 +5117,9 @@
       "switchModeVmTitle": "GPU i Switch Mode VM",
       "switchModeVmDescription": "Denna GPU tilldelas en virtuell maskin via VFIO-passthrough. Realtidsövervakning är inte tillgänglig från värden eftersom grafikprocessorn styrs av den virtuella datorn.",
       "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig",
-      "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här."
+      "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här.",
+      "sharedMemorySoc": "Denna GPU har inget eget minne och använder systemminne. Detta är vad den använder nu.",
+      "platformNoLiveData": "Drivrutinen för denna GPU rapporterar inte dess belastning eller dess klocka."
     },
     "gpuSwitch": {
       "gpu": "GPU",
