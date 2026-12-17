@@ -1051,7 +1051,7 @@ def init_temperature_db():
 def _record_temperature():
     """Insert a single temperature reading into the DB."""
     try:
-        temp = vital_signs.cpu_temperature(vital_signs.temperatures(max_age=vital_signs.TEMPERATURE_INTERVAL))
+        temp = vital_signs.cpu_temperature()
         if temp and temp > 0:
             conn = _get_temp_db()
             conn.execute(
