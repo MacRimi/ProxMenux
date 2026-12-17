@@ -240,7 +240,7 @@ def cpu_sensor_inventory(readings=None):
 
 
 def _get_excluded_cpu_sensor_ids():
-    """Load persisted exclusions here so every CPU-temperature consumer agrees."""
+    """Load persisted exclusions from the active module without import side effects."""
     try:
         import sys
         persistence_module = sys.modules.get('health_persistence')
