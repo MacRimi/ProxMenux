@@ -1024,6 +1024,7 @@
   "Boot": "Avvio",
   "Boot Disk": "Disco di avvio",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Artefatti di avvio rigenerati: riavvia l'host per attivare la configurazione unita.",
+  "Boot command line points to a root device not present on this host:": "La riga di comando di avvio punta a un dispositivo root non presente su questo host:",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Avvia i computer via rete per installare sistemi operativi o eseguire strumenti di ripristino da un unico menu.",
   "Boot disk:": "Disco di avvio:",
   "Boot order set to": "Ordine di avvio impostato su",

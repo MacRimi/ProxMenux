@@ -357,12 +357,6 @@
     "loadAxis": "Záťaž",
     "memory": "Pamäť",
     "memoryUsage": "Využitie pamäte",
-    "zram": "ZRAM",
-    "zramCapacity": "Kapacita",
-    "zramSwapUsed": "Použitý swap",
-    "zramAlgorithm": "Algoritmus",
-    "zramCompressionRatio": "Pomer kompresie",
-    "zramPhysicalMemory": "Použitá fyzická pamäť",
     "user": "Používateľ",
     "system": "Systém",
     "cores": "Jadrá",
@@ -5320,6 +5314,16 @@
       "switchModeDescription": "Prepínam GPU {slot} do režimu {mode}...",
       "switchModeVm": "VM (priechod VFIO)",
       "switchModeLxc": "LXC (natívny ovládač)"
+    },
+    "memory": {
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Kapacita",
+        "swapUsed": "Použitý swap",
+        "algorithm": "Algoritmus",
+        "compressionRatio": "Pomer kompresie",
+        "physicalMemory": "Použitá fyzická pamäť"
+      }
     },
     "systemInfo": {
       "socket": "{count} socket",

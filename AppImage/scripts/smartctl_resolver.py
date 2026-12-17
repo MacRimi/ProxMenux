@@ -5,6 +5,8 @@ import os
 import subprocess
 from typing import Any, Iterable, Optional
 
+import disk_identity
+
 
 USB_NVME_DRIVERS = ("sntasmedia", "sntjmicron", "sntrealtek")
 USB_SATA_DRIVERS = ("sat", "sat,12", "sat,16")
@@ -40,6 +42,10 @@ def is_usb_disk(device: str) -> bool:
 
 def smartctl_probe_types(device: str) -> tuple[str, ...]:
     name = disk_name(device)
+    # smartctl has no MMC support: the ATA and SCSI fallbacks only fail,
+    # and a failed power-mode query reads as a disk asleep.
+    if disk_identity.media_kind(name):
+        return ()
     if is_usb_disk(name):
         if name.startswith("nvme"):
             return USB_NVME_DRIVERS + ("auto", "nvme")
@@ -76,7 +82,22 @@ def smartctl_result_is_standby(returncode: int, stdout: str = "", stderr: str = 
     """Distinguish a real low-power response from another exit-code-2 error."""
     if returncode != 2:
         return False
-    message = f"{stdout}\n{stderr}".lower()
+    text = stdout or ""
+    try:
+        data = json.loads(text) if text.lstrip().startswith("{") else None
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        # JSON output echoes the command line, "-n standby" included: only
+        # what smartctl said about the device counts.
+        messages = (data.get("smartctl") or {}).get("messages") or []
+        text = "\n".join(
+            str(m.get("string", "")) for m in messages if isinstance(m, dict)
+        )
+        power_mode = data.get("power_mode")
+        if isinstance(power_mode, dict):
+            text += f"\n{power_mode.get('name', '')} mode"
+    message = f"{text}\n{stderr or ''}".lower()
     return any(
         marker in message
         for marker in ("standby", "sleep mode", "low-power mode", "low power mode")

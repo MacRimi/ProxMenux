@@ -219,10 +219,13 @@ class QuietDiskIdentityTests(unittest.TestCase):
                      "_smart_result_cache": self.cache, "_SMART_RESULT_TTL": 30, "_hdd_in_standby": self.standby,
                      "_get_smart_data_uncached": self.read, "_smart_data_useful": lambda data: data.get("model") != "Unknown",
                      "_smart_fail_backoff": self.backoff, "_smart_fail_counts": {}, "_smart_probe_cache": {},
-                     "_SMART_FAIL_THRESHOLD": 3, "_SMART_FAIL_BACKOFF_SEC": 3600}
+                     "_SMART_FAIL_THRESHOLD": 3, "_SMART_FAIL_BACKOFF_SEC": 3600,
+                     "smartctl_probe_types": lambda name: () if disk_identity.media_kind(name) else ("auto",)}
+        self.root = root
         tree = ast.parse((SCRIPTS / "flask_server.py").read_text())
         nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef)
-                 and n.name in ("_smart_default_payload", "_smart_identity_payload", "get_smart_data")]
+                 and n.name in ("_smart_default_payload", "_smart_identity_payload", "get_smart_data",
+                                "_smart_counters_unread")]
         exec(compile(ast.Module(body=nodes, type_ignores=[]), "flask_server.py", "exec"), namespace)
         self.get = namespace["get_smart_data"]
 
@@ -252,6 +255,24 @@ class QuietDiskIdentityTests(unittest.TestCase):
         self.read.assert_not_called()
         self.assertEqual((data["model"], data["serial"], data["rotation_rate"]),
                          ("WDC WD40EFRX-68N32N0", "WD-WCC7K4FV37J0", -1))
+
+    def test_an_emmc_receives_no_smart_command_and_reports_no_counters(self):
+        device = self.root / "sys/block/mmcblk0/device"
+        device.mkdir(parents=True)
+        for field, value in (("type", "MMC"), ("name", "CJTD4R"), ("serial", "0x1a2b3c4d")):
+            (device / field).write_text(value + "\n")
+        data = self.get("mmcblk0")
+        self.standby.assert_not_called()
+        self.read.assert_not_called()
+        self.assertEqual((data["model"], data["serial"]), ("CJTD4R", "0x1a2b3c4d"))
+        self.assertEqual((data["crc_errors"], data["reallocated_sectors"], data["pending_sectors"]),
+                         (None, None, None))
+
+    def test_counters_smartctl_never_read_are_unknown_not_zero(self):
+        self.backoff["sdb"] = __import__("time").time() + 3600
+        data = self.get("sdb")
+        self.assertIsNone(data["crc_errors"])
+        self.assertIsNone(data["reallocated_sectors"])
 
 
 if __name__ == "__main__":

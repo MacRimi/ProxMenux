@@ -206,12 +206,6 @@
     "loadAxis": "Belastning",
     "memory": "Minne",
     "memoryUsage": "Minnesanvändning",
-    "zram": "ZRAM",
-    "zramCapacity": "Kapacitet",
-    "zramSwapUsed": "Använt swaputrymme",
-    "zramAlgorithm": "Algoritm",
-    "zramCompressionRatio": "Komprimeringsgrad",
-    "zramPhysicalMemory": "Använt fysiskt minne",
     "user": "Användare",
     "system": "System",
     "cores": "Kärnor",
@@ -5169,6 +5163,16 @@
       "switchModeDescription": "Byter GPU {slot} till {mode} läge...",
       "switchModeVm": "VM (VFIO passthrough)",
       "switchModeLxc": "LXC (native drivrutin)"
+    },
+    "memory": {
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Kapacitet",
+        "swapUsed": "Använt swaputrymme",
+        "algorithm": "Algoritm",
+        "compressionRatio": "Komprimeringsgrad",
+        "physicalMemory": "Använt fysiskt minne"
+      }
     },
     "systemInfo": {
       "socket": "{count} uttag",

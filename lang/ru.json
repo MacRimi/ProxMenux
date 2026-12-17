@@ -1022,6 +1022,7 @@
   "Boot": "Загрузка",
   "Boot Disk": "Загрузочный диск",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Загрузочные артефакты сформированы заново — перезагрузите хост, чтобы применить объединённую конфигурацию.",
+  "Boot command line points to a root device not present on this host:": "Командная строка загрузки указывает на корневое устройство, которого нет на этом узле:",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Загружайте компьютеры по сети, чтобы устанавливать операционные системы или запускать средства восстановления из общего меню.",
   "Boot disk:": "Загрузочный диск:",
   "Boot order set to": "Установлен порядок загрузки:",

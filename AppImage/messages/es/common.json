@@ -359,12 +359,6 @@
     "loadAxis": "Carga",
     "memory": "Memoria",
     "memoryUsage": "Uso de la memoria",
-    "zram": "ZRAM",
-    "zramCapacity": "Capacidad",
-    "zramSwapUsed": "Swap usado",
-    "zramAlgorithm": "Algoritmo",
-    "zramCompressionRatio": "Relación de compresión",
-    "zramPhysicalMemory": "Memoria física usada",
     "user": "Usuario",
     "system": "Sistema",
     "cores": "Núcleos",
@@ -554,6 +548,12 @@
     "powerCycles": "Ciclos de energía",
     "powerOn": "Encendido",
     "crcErrors": "Errores de CRC",
+    "emmcReserve": "Bloques de reserva",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Aviso",
+      "urgent": "Urgente"
+    },
     "reallocatedShort": "Reasignar. Sectores",
     "serialShort": "S/N:",
     "viewDetails": "Ver detalles",
@@ -3949,6 +3949,9 @@
       "hostTitle": "Cortafuegos del host",
       "hostActive": "El cortafuegos del host está activo para este nodo.",
       "clusterRequiredHint": "Activa primero el cortafuegos del clúster y después el del host.",
+      "backendUnusableTitle": "El cortafuegos no puede aplicar reglas con este kernel",
+      "backendUnusableDescription": "El cortafuegos aplica sus reglas con la variante legacy de {tools}, que el kernel en uso no admite. Las reglas se guardan, pero no se aplican. Instala proxmox-firewall y activa nftables en las opciones del cortafuegos del host, o cambia las alternativas de iptables, ip6tables y ebtables a sus variantes -nft.",
+      "enabledNotApplied": "Activado, pero con este kernel no se aplica ninguna regla.",
       "quickAccessRules": "Reglas de acceso rápido",
       "port8008": "Puerto 8008 del Monitor",
       "port8006AlwaysAllowed": "El puerto 8006 de Proxmox siempre está permitido.",
@@ -5064,12 +5067,19 @@
     }
   },
   "hardware": {
+    "supplyVoltage": {
+      "title": "Alimentación",
+      "ok": "Correcta",
+      "undervoltage": "Subtensión detectada",
+      "overvoltage": "Sobretensión detectada"
+    },
     "loading": {
       "title": "Cargando datos de hardware...",
       "description": "Detección de dispositivos CPU, GPU, almacenamiento y PCI",
       "realtimeData": "Cargando datos en tiempo real..."
     },
     "sections": {
+      "memory": "Memoria",
       "systemInformation": "Información del sistema",
       "motherboard": "Placa base",
       "memoryModules": "Módulos de memoria",
@@ -5092,7 +5102,29 @@
       "interfaceInformation": "Información de la interfaz",
       "usbDevices": "Dispositivos USB"
     },
+    "memory": {
+      "installed": "Instalada",
+      "usable": "Utilizable por el sistema",
+      "errorCorrection": "Corrección de errores",
+      "noEcc": "Ninguna",
+      "slots": "Ranuras",
+      "slotsInUse": "{used} de {total} ocupadas",
+      "noModules": "Este equipo no publica sus módulos de memoria.",
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Capacidad",
+        "swapUsed": "Swap usado",
+        "algorithm": "Algoritmo",
+        "compressionRatio": "Relación de compresión",
+        "physicalMemory": "Memoria física usada",
+        "stored": "Datos almacenados",
+        "notSwap": "No se usa como swap",
+        "writeback": "Escritura diferida",
+        "written": "{size} escritos"
+      }
+    },
     "systemInfo": {
+      "memoryOnboard": "Memoria {size}",
       "socket": "{count} socket",
       "sockets": "{count} sockets",
       "socketsLabel": "Sockets",
@@ -5105,7 +5137,13 @@
       "biosVendor": "Fabricante de la BIOS",
       "noBoardData": "Sin datos del fabricante",
       "memoryModules": "{count} módulos de memoria",
-      "schematic": "Esquema de la placa base"
+      "schematic": "Esquema de la placa base",
+      "soc": "SoC"
+    },
+    "sensors": {
+      "motherboardChipset": "Placa base/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "Dispositivo PCI"
     },
     "counts": {
       "installed": "{count} instalados",
@@ -5165,6 +5203,8 @@
       "thresholds": "Umbrales",
       "hardwareWarnings": "Advertencias de hardware",
       "currentDraw": "Consumo actual",
+      "estimatedSocPower": "Consumo estimado del SoC",
+      "pmicEstimateNote": "Estimación a partir de las líneas de alimentación del PMIC. No incluye los dispositivos USB ni otros periféricos.",
       "currentOutput": "Salida actual",
       "remote": "Remoto",
       "batteryCharge": "Carga de la batería",
@@ -5255,7 +5295,8 @@
       "vendorSpecific": "Específico del proveedor",
       "communications": "Comunicaciones",
       "integrated": "Integrado",
-      "discrete": "Discreto"
+      "discrete": "Discreto",
+      "systemController": "Controlador del sistema"
     },
     "gpu": {
       "monitoringTitle": "Monitorización en tiempo real de GPU",
@@ -6346,6 +6387,7 @@
     "checks": {
       "cpu_usage": "Uso de CPU",
       "cpu_temperature": "Temperatura",
+      "power_supply": "Alimentación",
       "ram_usage": "Uso de RAM",
       "swap_usage": "Uso de swap",
       "root_filesystem": "Sistema de archivos raíz",
@@ -6364,6 +6406,7 @@
       "log_error_spike": "Pico de errores",
       "log_persistent_errors": "Errores persistentes",
       "log_critical_errors": "Errores críticos",
+      "log_known_errors": "Errores conocidos",
       "pve_version": "Versión Proxmox VE",
       "security_updates": "Actualizaciones de seguridad",
       "system_age": "Edad del sistema",
@@ -6424,6 +6467,10 @@
       "noTemperatureSensor": "No se detectó ningún sensor de temperatura: instala lm-sensors si el hardware lo admite",
       "cpuHighSustained": "Uso elevado y sostenido de CPU",
       "temperatureElevated": "Temperatura elevada",
+      "supplyVoltageNormal": "Tensión de alimentación normal",
+      "supplyUndervoltage": "Subtensión detectada en la alimentación ({sources})",
+      "supplyOvervoltage": "Sobretensión detectada en la alimentación ({sources})",
+      "supplyUndervoltageLog": "Subtensión detectada en el registro del kernel ({time})",
       "cpuSustained": "CPU >{threshold}% sostenida durante {seconds} s",
       "cpuCheckFailed": "Error en la comprobación de CPU: {error}",
       "sensorHighSamplesSpan": "Temperatura del sensor {temperature}°C >80°C; las muestras altas abarcan {duration}",
@@ -7464,6 +7511,7 @@
           "rationale": "La opción `enable` en el firewall del centro de datos y en el del propio nodo, y cuántas reglas hay escritas. Proxmox aplica las reglas del nodo solo mientras el interruptor del centro de datos está activado. Estas opciones no indican qué filtra cada regla.",
           "summary": {
             "bothEnabled": "La activación del firewall está configurada en el centro de datos y en el nodo",
+            "backendCannotApply": "La activación del firewall está configurada, pero el kernel en uso no tiene los módulos que necesitan sus herramientas legacy, así que no se aplica ninguna regla",
             "datacenterOff": "El firewall está deshabilitado en el centro de datos, así que las reglas del nodo no se aplican",
             "nodeOff": "El firewall está habilitado en el centro de datos pero no en este nodo",
             "evaluationFailed": "No se pudo evaluar la comprobación"

@@ -206,12 +206,6 @@
     "loadAxis": "Charge",
     "memory": "Mémoire",
     "memoryUsage": "Utilisation de la mémoire",
-    "zram": "ZRAM",
-    "zramCapacity": "Capacité",
-    "zramSwapUsed": "Swap utilisé",
-    "zramAlgorithm": "Algorithme",
-    "zramCompressionRatio": "Taux de compression",
-    "zramPhysicalMemory": "Mémoire physique utilisée",
     "user": "Utilisateur",
     "system": "Système",
     "cores": "Cœurs",
@@ -5169,6 +5163,16 @@
       "switchModeDescription": "Passage du GPU {slot} au mode {mode}…",
       "switchModeVm": "VM (passthrough VFIO)",
       "switchModeLxc": "LXC (pilote natif)"
+    },
+    "memory": {
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Capacité",
+        "swapUsed": "Swap utilisé",
+        "algorithm": "Algorithme",
+        "compressionRatio": "Taux de compression",
+        "physicalMemory": "Mémoire physique utilisée"
+      }
     },
     "systemInfo": {
       "socket": "{count} socket",

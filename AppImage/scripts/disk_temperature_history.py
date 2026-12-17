@@ -36,6 +36,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
 
+import disk_identity
 from smartctl_resolver import smartctl_probe_types, smartctl_result_is_standby
 
 # Use the same DB the CPU temperature pipeline writes to so we share
@@ -179,11 +180,12 @@ def init_disk_temperature_db() -> bool:
 # ---------------------------------------------------------------------------
 
 def _enumerate_target_disks() -> list[str]:
-    """Enumerate physical disks for temperature sampling."""
+    """Enumerate physical disks for temperature sampling: the disks the
+    Storage page lists that smartctl can read."""
     out: list[str] = []
     try:
         proc = subprocess.run(
-            ["lsblk", "-d", "-n", "-o", "NAME,TYPE"],
+            ["lsblk", "-b", "-d", "-n", "-o", "NAME,TYPE,SIZE"],
             capture_output=True, text=True, timeout=_LSBLK_TIMEOUT,
         )
         if proc.returncode != 0:
@@ -195,8 +197,10 @@ def _enumerate_target_disks() -> list[str]:
             name, dtype = parts[0], parts[1]
             if dtype != "disk":
                 continue
-            # Skip virtual/loop devices that lsblk still reports as type=disk.
-            if name.startswith("loop") or name.startswith("zd"):
+            size = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else None
+            if not disk_identity.is_physical_disk(name, size):
+                continue
+            if not smartctl_probe_types(name):
                 continue
             out.append(name)
     except (subprocess.TimeoutExpired, OSError):

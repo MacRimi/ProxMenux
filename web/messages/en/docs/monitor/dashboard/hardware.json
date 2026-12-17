@@ -30,8 +30,8 @@
       "<strong>CPU</strong> — model name, microarchitecture, sockets / cores / threads, base / boost frequency, virtualisation flags (VT-x / AMD-V), cache topology.",
       "<strong>Motherboard</strong> — vendor, model, BIOS version, BIOS date, SMBIOS UUID. Useful for matching to vendor download pages when looking for firmware updates."
     ],
-    "memoryTitle": "Memory Modules",
-    "memoryBody": "One row per populated slot from <code>dmidecode</code>: slot label, module size, type (DDR4 / DDR5 / ECC variants), speed (configured and rated), manufacturer, part number and serial. Empty slots are listed greyed-out so you can see the upgrade headroom at a glance.",
+    "memorySectionTitle": "Memory",
+    "memorySectionBody": "Installed memory from the most detailed source the host publishes: the SMBIOS modules from <code>dmidecode</code>, the EDAC memory controllers or, on boards without SMBIOS, the device tree. A summary shows the installed and the usable size and, when the source gives them, type, speed, error correction and how many slots are in use. Each ZRAM device has its own card with capacity, swap use, algorithm, data stored, compression ratio and the physical memory it takes; when writeback is set up, the card also names the backing device and the data written to it. Below, one card per installed module: slot, size, type, speed (configured and maximum), voltage and manufacturer. Systems that do not publish their modules show the summary only.",
     "thermalTitle": "Thermal Monitoring",
     "thermalIntro": "Seven sub-blocks, fed by <code>lm-sensors</code>, <code>sysfs</code> and tool-specific scrapers. Storage hwmon sensors are correlated with the physical block device, so each detected drive includes its model and <code>/dev/...</code> path. A block hides itself when no sensors are reported in that category.",
     "thermalItems": [

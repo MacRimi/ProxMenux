@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Cpu, CircuitBoard } from "lucide-react"
 import { useI18n } from "../lib/i18n/provider"
+import { formatMemory } from "@/lib/utils"
 import type { HardwareData } from "../types/hardware"
 
 type TFunction = (key: string, params?: Record<string, string | number>) => string
@@ -75,9 +76,12 @@ function CpuChip({ cores, threads, t }: { cores: number; threads: number; t: TFu
 }
 
 // A landscape mainboard drawn in lines. The sockets and the memory slots it
-// draws follow this machine; the rest is the same on every board.
-function BoardSchematic({ sockets, modules, label }: { sockets: number; modules: number; label: string }) {
-  const slots = Math.min(8, Math.max(2, modules))
+// draws follow this machine; memory without modules is drawn as one block
+// on the board, and nothing is drawn when the size is unknown.
+function BoardSchematic({ sockets, modules, slotsTotal, onboard, label }: {
+  sockets: number; modules: number; slotsTotal: number; onboard: boolean; label: string
+}) {
+  const slots = modules > 0 ? Math.min(8, Math.max(2, modules, slotsTotal)) : 0
   const step = slots > 4 ? 10 : 12
   const line = "fill-none stroke-zinc-500/70"
   const used = "fill-blue-500/20 stroke-blue-500"
@@ -104,6 +108,9 @@ function BoardSchematic({ sockets, modules, label }: { sockets: number; modules:
         <rect key={index} x={172 + index * step} y="18" width={slots > 4 ? 6 : 7} height="92" rx="1.5"
           className={index < modules ? used : line} strokeWidth="2" />
       ))}
+      {slots === 0 && onboard && (
+        <rect x="172" y="36" width="44" height="56" rx="4" className={used} strokeWidth="2" />
+      )}
       <rect x="200" y="132" width="30" height="30" rx="4" className={line} strokeWidth="2" />
       <path d="M207 147h16M215 139v16" className="stroke-zinc-500/70" strokeWidth="2" />
       <rect x="30" y="128" width="140" height="9" rx="2" className={line} strokeWidth="2" />
@@ -141,7 +148,11 @@ export function SystemInformation({ data }: { data: HardwareData }) {
   const minMHz = cpu?.min_mhz || 0
   const maxMHz = cpu?.max_mhz || 0
   const frequency = minMHz && maxMHz ? `${ghz(minMHz)} – ${ghz(maxMHz)} GHz` : maxMHz ? `${ghz(maxMHz)} GHz` : ""
-  const socketText = t(sockets > 1 ? "hardware.systemInfo.sockets" : "hardware.systemInfo.socket", { count: sockets })
+  const soc = real(board?.soc)
+  // An SoC has no socket: lscpu reports none and the device tree names the chip
+  const socketText = soc && !cpu?.sockets
+    ? t("hardware.systemInfo.soc")
+    : t(sockets > 1 ? "hardware.systemInfo.sockets" : "hardware.systemInfo.socket", { count: sockets })
   const title = cpu?.model ? `${sockets > 1 ? `${sockets} × ` : ""}${cpu.model}` : "CPU"
 
   const boardName = [real(board?.manufacturer), real(board?.model)].filter(Boolean).join(" ")
@@ -150,6 +161,7 @@ export function SystemInformation({ data }: { data: HardwareData }) {
   const biosDate = board?.bios?.date?.trim()
   const age = biosAge(biosDate, language)
   const modules = data.memory_modules?.length || 0
+  const memoryBytes = data.memory?.installed_bytes || data.memory?.usable_bytes || 0
 
   const frequencyAndVirtualization = (
     <>
@@ -238,11 +250,14 @@ export function SystemInformation({ data }: { data: HardwareData }) {
             </div>
             <div className="grid items-center gap-4 sm:grid-cols-[minmax(9rem,14rem)_1fr]">
               <div className="hidden sm:block">
-                <BoardSchematic sockets={sockets} modules={modules} label={t("hardware.systemInfo.schematic")} />
+                <BoardSchematic sockets={sockets} modules={modules} slotsTotal={data.memory?.slots_total || 0}
+                  onboard={memoryBytes > 0} label={t("hardware.systemInfo.schematic")} />
                 <div className="mt-1.5 flex flex-wrap justify-center gap-3 text-[11px] text-muted-foreground">
                   <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm border border-blue-500 bg-blue-500/40" />{socketText}</span>
-                  {modules > 0 && (
+                  {modules > 0 ? (
                     <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm border border-blue-500 bg-blue-500/40" />{t("hardware.systemInfo.memoryModules", { count: modules })}</span>
+                  ) : memoryBytes > 0 && (
+                    <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm border border-blue-500 bg-blue-500/40" />{t("hardware.systemInfo.memoryOnboard", { size: formatMemory(memoryBytes / 1024) })}</span>
                   )}
                 </div>
               </div>
@@ -250,6 +265,7 @@ export function SystemInformation({ data }: { data: HardwareData }) {
                 <Row label={t("hardware.systemInfo.board")}>
                   {boardName || <span className="font-normal text-muted-foreground">{t("hardware.systemInfo.noBoardData")}</span>}
                 </Row>
+                {soc && <Row label={t("hardware.systemInfo.soc")}>{soc}</Row>}
                 {biosVersion && <Row label="BIOS">{biosVersion}</Row>}
                 {biosDate && (
                   <Row label={t("hardware.systemInfo.biosDate")}>

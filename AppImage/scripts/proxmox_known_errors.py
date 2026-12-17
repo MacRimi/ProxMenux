@@ -314,6 +314,18 @@ PROXMOX_KNOWN_ERRORS: List[Dict[str, Any]] = [
         "category": "memory"
     },
     
+    # ==================== FIREWALL ====================
+    {
+        "pattern": r"pve-firewall.*(module (ip6?_tables|ebtables) not found|(ip6?tables|ebtables)-restore.*(unable to|can't) initiali[sz]e|kernel doesn't support the ebtables)",
+        "cause": "pve-firewall cannot apply its rules: the running kernel has no legacy iptables, ip6tables or ebtables support",
+        "cause_detailed": "pve-firewall applies its rules through the iptables, ip6tables and ebtables alternatives. When an alternative points to its legacy variant and the running kernel does not ship the matching module (ip_tables, ip6_tables, ebtables), every update cycle fails and no firewall rule is applied.",
+        "severity": "warning",
+        "solution": "Switch the iptables, ip6tables and ebtables alternatives to their -nft variants with update-alternatives, or use the nftables firewall (proxmox-firewall with nftables: 1 in the host firewall options)",
+        "solution_detailed": "1. Check the backends: update-alternatives --display iptables (and ip6tables, ebtables)\n2. Either install proxmox-firewall and set 'nftables: 1' in the host firewall options\n3. Or switch every alternative to its nftables variant: update-alternatives --set iptables /usr/sbin/iptables-nft, update-alternatives --set ip6tables /usr/sbin/ip6tables-nft and update-alternatives --set ebtables /usr/sbin/ebtables-nft\n4. Restart the firewall service and check: journalctl -u pve-firewall -n 20",
+        "url": "https://pve.proxmox.com/wiki/Firewall#pve_firewall_nft",
+        "category": "logs"
+    },
+
     # ==================== NETWORK ====================
     {
         "pattern": r"bond.*slave.*link.*down|bond.*no.*active.*slave",

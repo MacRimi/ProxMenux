@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 import audit_store
+import disk_identity
 
 # Report areas. These group the categories `health_monitor` already emits
 # so the two surfaces share one vocabulary instead of maintaining a
@@ -150,6 +151,14 @@ class AuditContext:
     @property
     def node(self):
         return socket.gethostname().split(".")[0]
+
+    @property
+    def firewall_backend(self):
+        """The firewall backend as the Security page reports it."""
+        def load():
+            import security_manager
+            return security_manager.get_firewall_backend()
+        return self._once("firewall_backend", load) or {}
 
     @property
     def policy(self):
@@ -463,14 +472,9 @@ class AuditContext:
 
     def _block_devices(self) -> list[str]:
         """Real disks, as the kernel lists them."""
-        # zd* are ZFS volumes and dm-* device-mapper targets: guest
-        # storage rather than hardware, with no SMART to read.
-        skip = ("loop", "ram", "zram", "dm-", "md", "sr", "nbd", "fd", "zd")
-        try:
-            return sorted(d.name for d in Path("/sys/block").iterdir()
-                          if not d.name.startswith(skip))
-        except OSError:
-            return []
+        # Software RAID and floppies besides what every disk list leaves out.
+        return [name for name in disk_identity.physical_disk_names()
+                if not name.startswith(("md", "fd"))]
 
     @property
     def monitor_snapshot(self):

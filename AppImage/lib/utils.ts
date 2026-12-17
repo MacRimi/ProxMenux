@@ -37,6 +37,29 @@ export function formatBytes(n: number): string {
   return `${(n / (1024 * 1024 * 1024 * 1024)).toFixed(2)} TB`
 }
 
+// Memory and disk sizes given in KiB, shown in GiB with one decimal.
+export function formatMemory(memoryKB: number | string, t?: (key: string) => string): string {
+  const kb = typeof memoryKB === "string" ? Number.parseFloat(memoryKB) : memoryKB
+
+  if (isNaN(kb)) return t ? t("common.notAvailable") : "N/A"
+
+  const mb = kb / 1024
+
+  if (mb >= 1024 * 1024) {
+    return `${(mb / (1024 * 1024)).toFixed(1)} TB`
+  }
+
+  if (mb >= 1024) {
+    const gb = mb / 1024
+    if (gb > 999) {
+      return `${(gb / 1024).toFixed(2)} TB`
+    }
+    return `${gb.toFixed(1)} GB`
+  }
+
+  return `${mb.toFixed(0)} MB`
+}
+
 // Cancel and Close in a dialog: an outlined button that reads as a button
 // on every dialog background.
 export const cancelButtonClass = "bg-zinc-800/50 border-zinc-700 text-zinc-300 hover:bg-zinc-700/50"

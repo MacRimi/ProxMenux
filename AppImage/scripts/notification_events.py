@@ -26,6 +26,7 @@ from typing import Optional, Dict, Any, Tuple, Callable
 from pathlib import Path
 
 from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis
+from hardware_monitor import SUPPLY_VOLTAGE_ERROR_KEY
 
 
 # ─── Shared State for Cross-Watcher Coordination ──────────────────
@@ -3171,6 +3172,9 @@ class PollingCollector:
     def _alert_event_type(self, category: str, error_key: str) -> str:
         """The event an active health error is reported as. Storage errors
         use the specific template their key prefix names."""
+        if error_key == SUPPLY_VOLTAGE_ERROR_KEY:
+            # A sensor alarm kept with temperature; its event is not a temperature.
+            return 'system_problem'
         if category == 'storage':
             for prefix, event_type in self._STORAGE_EVENT_PREFIXES:
                 if error_key.startswith(prefix):
@@ -3555,6 +3559,9 @@ class PollingCollector:
             # this layer fills the remaining edge cases when only one
             # of the two is missing.
             category_label = category or 'health'
+            if key == SUPPLY_VOLTAGE_ERROR_KEY:
+                # Kept with temperature; named after the Health block that shows it.
+                category_label = 'cpu'
             duration_label = duration or 'unknown'
             data = {
                 'hostname': self._hostname,

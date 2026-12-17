@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
@@ -75,6 +76,9 @@ class ZramMetricsTests(unittest.TestCase):
                         "algorithm": "zstd",
                         "compression_ratio": 2.0,
                         "saved_bytes": 917504,
+                        "backing_device": None,
+                        "backing_file": None,
+                        "written_back_bytes": None,
                     }
                 ],
             },
@@ -90,6 +94,49 @@ class ZramMetricsTests(unittest.TestCase):
         self.assertFalse(result["devices"][0]["active"])
         self.assertEqual(result["devices"][0]["swap_used_bytes"], 0)
         self.assertIsNone(result["devices"][0]["compression_ratio"])
+
+    def test_nearly_empty_device_has_no_ratio_or_savings(self):
+        # One page of zeros compresses to 64 bytes, but the allocator holds 20 KiB.
+        self.add_device(mm_stat="4096 64 20480 0 20480 0 0 0 0")
+
+        device = self.read_metrics()["devices"][0]
+
+        self.assertEqual(device["original_bytes"], 4096)
+        self.assertIsNone(device["compression_ratio"])
+        self.assertIsNone(device["saved_bytes"])
+
+    def test_savings_never_go_negative(self):
+        self.add_device(mm_stat="2097152 2000000 2200000 0")
+
+        self.assertEqual(self.read_metrics()["devices"][0]["saved_bytes"], 0)
+
+    def test_writeback_through_a_loop_device_names_its_file(self):
+        device = self.add_device()
+        (device / "backing_dev").write_text("/dev/loop0\n", encoding="utf-8")
+        (device / "bd_stat").write_text("       3        0        0\n", encoding="utf-8")
+        loop = self.block_root / "loop0" / "loop"
+        loop.mkdir(parents=True)
+        (loop / "backing_file").write_text("/var/swap\n", encoding="utf-8")
+
+        # bd_stat counts 4 KiB units even on kernels built with larger pages.
+        with mock.patch("os.sysconf", return_value=16384):
+            result = self.read_metrics()["devices"][0]
+
+        self.assertEqual(result["backing_device"], "/dev/loop0")
+        self.assertEqual(result["backing_file"], "/var/swap")
+        self.assertEqual(result["written_back_bytes"], 3 * 4096)
+
+    def test_writeback_to_a_partition_and_disabled_writeback(self):
+        device = self.add_device()
+        (device / "backing_dev").write_text("/dev/sdb2\n", encoding="utf-8")
+
+        result = self.read_metrics()["devices"][0]
+        self.assertEqual(result["backing_device"], "/dev/sdb2")
+        self.assertIsNone(result["backing_file"])
+        self.assertIsNone(result["written_back_bytes"])
+
+        (device / "backing_dev").write_text("none\n", encoding="utf-8")
+        self.assertIsNone(self.read_metrics()["devices"][0]["backing_device"])
 
     def test_malformed_or_short_mm_stat_omits_device(self):
         for mm_stat in ("not-a-number 1048576 1179648", "2097152 1048576"):

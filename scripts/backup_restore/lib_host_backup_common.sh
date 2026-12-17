@@ -141,7 +141,24 @@ hb_default_profile_paths() {
     if [[ -d /etc/zfs ]] || command -v zpool >/dev/null 2>&1; then
         paths+=("/etc/zfs")
     fi
+    local boot_file
+    while IFS= read -r boot_file; do
+        paths+=("$boot_file")
+    done < <(hb_boot_config_files)
     printf '%s\n' "${paths[@]}"
+}
+
+# Firmware and U-Boot boot settings of ARM boards (kernel selection,
+# cgroup and AppArmor command line), only those the host has. Single
+# files: the kernels and device trees next to them belong to the
+# installed release.
+hb_boot_config_files() {
+    local root="${1:-}" boot_file
+    for boot_file in /boot/firmware/config.txt /boot/firmware/cmdline.txt \
+                     /boot/config.txt /boot/cmdline.txt /boot/extlinux/extlinux.conf; do
+        [[ -f "$root$boot_file" ]] && echo "$boot_file"
+    done
+    return 0
 }
 
 # rsync excludes for /var/lib/proxmenux, relative to that directory.
@@ -251,6 +268,49 @@ _hb_live_uuids() {
     blkid -s UUID -o value 2>/dev/null
 }
 
+# The root= devices named by a kernel command line or extlinux.conf.
+_hb_cmdline_roots() {
+    local file="$1"
+    [[ -f "$file" ]] || return 0
+    grep -v '^[[:space:]]*#' "$file" \
+        | grep -oE '(^|[[:space:]])root=[^[:space:]]+' \
+        | sed -E 's/^[[:space:]]*root=//' \
+        | sort -u
+}
+
+# Live filesystem UUIDs and partition UUIDs, one per line.
+_hb_live_boot_ids() {
+    command -v blkid >/dev/null 2>&1 || return 0
+    blkid -s UUID -o value 2>/dev/null
+    blkid -s PARTUUID -o value 2>/dev/null
+}
+
+# cmdline.txt and extlinux.conf name the root partition. A freshly
+# flashed card gets new partition IDs, so the backup's copy would leave
+# the board unable to mount its root filesystem. Prints one
+# "<path>\tskip\t<reason>" line per boot file of <rootfs> to leave out.
+hb_boot_cmdline_drift() {
+    local rootfs="$1"
+    local boot_file live_boot_ids="" root_dev missing_root
+    for boot_file in boot/firmware/cmdline.txt boot/cmdline.txt boot/extlinux/extlinux.conf; do
+        [[ -f "$rootfs/$boot_file" ]] || continue
+        [[ -n "$live_boot_ids" ]] || live_boot_ids=$(_hb_live_boot_ids)
+        missing_root=""
+        while IFS= read -r root_dev; do
+            case "$root_dev" in
+                UUID=*|PARTUUID=*)
+                    grep -Fxiq "${root_dev#*=}" <<<"$live_boot_ids" || missing_root+="$root_dev " ;;
+                /dev/*)
+                    [[ -b "$root_dev" ]] || missing_root+="$root_dev " ;;
+            esac
+        done < <(_hb_cmdline_roots "$rootfs/$boot_file")
+        if [[ -n "$missing_root" ]]; then
+            printf '%s\t%s\t%s\n' "/$boot_file" "skip" \
+                "$(hb_translate "Boot command line points to a root device not present on this host:") ${missing_root% }"
+        fi
+    done
+}
+
 # Build a name→guid map of the live ZFS pools.
 _hb_live_zpool_guids() {
     command -v zpool >/dev/null 2>&1 || return 0
@@ -336,6 +396,9 @@ hb_assess_hardware_drift() {
                 "$(hb_translate "fstab references UUIDs/devices not present on this host:") ${missing_fstab% }"
         fi
     fi
+
+    # ── Boot command line root drift ─────────────────────
+    hb_boot_cmdline_drift "$rootfs"
 
     # ── Component reinstall drift (GPU / TPU presence) ───
     # components_status.json declares what proxmenux installed on
@@ -3036,10 +3099,14 @@ hb_list_usb_partitions() {
     # We include partitions WITH a filesystem AND raw USB disks with no
     # partition table at all (fstype null on root) — the latter become
     # "empty" rows the operator can format from the menu.
+    # A disk of 0 bytes is a reader or bay with no medium: nothing to use.
+    local no_medium
+    no_medium=" $(lsblk -d -n -b -o NAME,SIZE 2>/dev/null | awk '$2 == "0" {printf "%s ", $1}')"
     lsblk -J -o NAME,SIZE,MOUNTPOINT,TRAN,LABEL,FSTYPE,UUID,TYPE 2>/dev/null \
-        | jq -r '
+        | jq -r --arg no_medium "$no_medium" '
             .blockdevices[]?
             | select(.tran == "usb" and .type == "disk")
+            | select(.name as $name | $no_medium | contains(" " + $name + " ") | not)
             | . as $root
             | ((.children // []) | map(select(.fstype != null and .fstype != "")) ) as $parts
             | if ($parts | length) > 0 then
@@ -3798,6 +3865,11 @@ hb_unsafe_paths_cross_version() {
 /etc/systemd/logind.conf	logind options may not parse on new systemd major
 /etc/systemd/system.conf	system.conf keys evolve across systemd major
 /etc/systemd/user.conf	user.conf keys evolve across systemd major
+/boot/firmware/config.txt	firmware settings may not suit this board or kernel
+/boot/firmware/cmdline.txt	kernel command line may reference another root device
+/boot/config.txt	firmware settings may not suit this board or kernel
+/boot/cmdline.txt	kernel command line may reference another root device
+/boot/extlinux/extlinux.conf	boot entries name kernels of the previous install
 EOF
 }
 

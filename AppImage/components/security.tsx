@@ -177,6 +177,8 @@ export function Security({ hostType = "pve", focusFirewall = false }: { hostType
     rules_count: number
     rules: FirewallRule[]
     monitor_port_open: boolean
+    backend_usable: boolean
+    backend_missing_tools: string[]
   } | null>(null)
   const [firewallAction, setFirewallAction] = useState(false)
   const [showAddRule, setShowAddRule] = useState(false)
@@ -334,6 +336,7 @@ export function Security({ hostType = "pve", focusFirewall = false }: { hostType
     try {
       setFirewallLoading(true)
       const data = await fetchApi("/api/security/firewall/status")
+      const backend = data as { backend_usable?: boolean; backend_missing_tools?: unknown }
       if (data.success) {
         setFirewallData({
           pve_firewall_installed: data.pve_firewall_installed,
@@ -343,6 +346,8 @@ export function Security({ hostType = "pve", focusFirewall = false }: { hostType
           rules_count: data.rules_count,
           rules: data.rules || [],
           monitor_port_open: data.monitor_port_open,
+          backend_usable: backend.backend_usable !== false,
+          backend_missing_tools: Array.isArray(backend.backend_missing_tools) ? backend.backend_missing_tools : [],
         })
       }
     } catch (err) {
@@ -3022,18 +3027,32 @@ ${(report.sections && report.sections.length > 0) ? `
             </div>
           ) : (
             <>
+              {!firewallData.backend_usable && (
+                <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-yellow-500">{st("firewall.backendUnusableTitle")}</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {st("firewall.backendUnusableDescription", { tools: firewallData.backend_missing_tools.join(", ") })}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Firewall Status Overview */}
               <div className="grid gap-3 sm:grid-cols-2">
                 {/* Cluster Firewall */}
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border border-border">
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${firewallData.cluster_fw_enabled ? "bg-green-500/10" : "bg-gray-500/10"}`}>
-                      <Globe className={`h-5 w-5 ${firewallData.cluster_fw_enabled ? "text-green-500" : "text-gray-500"}`} />
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${firewallData.cluster_fw_enabled ? (firewallData.backend_usable ? "bg-green-500/10" : "bg-yellow-500/10") : "bg-gray-500/10"}`}>
+                      <Globe className={`h-5 w-5 ${firewallData.cluster_fw_enabled ? (firewallData.backend_usable ? "text-green-500" : "text-yellow-500") : "text-gray-500"}`} />
                     </div>
                     <div>
                       <p className="font-medium text-sm">{st("firewall.clusterTitle")}</p>
                       <p className="text-xs text-muted-foreground">
-                        {firewallData.cluster_fw_enabled ? st("firewall.clusterActive") : st("firewall.clusterDisabled")}
+                        {firewallData.cluster_fw_enabled
+                          ? (firewallData.backend_usable ? st("firewall.clusterActive") : st("firewall.enabledNotApplied"))
+                          : st("firewall.clusterDisabled")}
                       </p>
                     </div>
                   </div>
@@ -3058,13 +3077,15 @@ ${(report.sections && report.sections.length > 0) ? `
                 {/* Host Firewall */}
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border border-border">
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${firewallData.host_fw_enabled ? "bg-green-500/10" : "bg-gray-500/10"}`}>
-                      <Shield className={`h-5 w-5 ${firewallData.host_fw_enabled ? "text-green-500" : "text-gray-500"}`} />
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${firewallData.host_fw_enabled ? (firewallData.backend_usable ? "bg-green-500/10" : "bg-yellow-500/10") : "bg-gray-500/10"}`}>
+                      <Shield className={`h-5 w-5 ${firewallData.host_fw_enabled ? (firewallData.backend_usable ? "text-green-500" : "text-yellow-500") : "text-gray-500"}`} />
                     </div>
                     <div>
                       <p className="font-medium text-sm">{st("firewall.hostTitle")}</p>
                       <p className="text-xs text-muted-foreground">
-                        {firewallData.host_fw_enabled ? st("firewall.hostActive") : st("values.disabled")}
+                        {firewallData.host_fw_enabled
+                          ? (firewallData.backend_usable ? st("firewall.hostActive") : st("firewall.enabledNotApplied"))
+                          : st("values.disabled")}
                       </p>
                     </div>
                   </div>

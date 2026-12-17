@@ -358,12 +358,6 @@
     "loadAxis": "Нагрузка",
     "memory": "Память",
     "memoryUsage": "Использование памяти",
-    "zram": "ZRAM",
-    "zramCapacity": "Ёмкость",
-    "zramSwapUsed": "Использовано подкачки",
-    "zramAlgorithm": "Алгоритм",
-    "zramCompressionRatio": "Коэффициент сжатия",
-    "zramPhysicalMemory": "Использовано физической памяти",
     "user": "Пользователь",
     "system": "Система",
     "cores": "Ядра",
@@ -5321,6 +5315,16 @@
       "switchModeDescription": "Переключение GPU {slot} в режим {mode}...",
       "switchModeVm": "ВМ (проброс через VFIO)",
       "switchModeLxc": "LXC (нативный драйвер)"
+    },
+    "memory": {
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Ёмкость",
+        "swapUsed": "Использовано подкачки",
+        "algorithm": "Алгоритм",
+        "compressionRatio": "Коэффициент сжатия",
+        "physicalMemory": "Использовано физической памяти"
+      }
     },
     "systemInfo": {
       "socket": "Сокетов: {count}",

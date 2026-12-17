@@ -1024,6 +1024,7 @@
   "Boot": "Démarrage",
   "Boot Disk": "Disque de démarrage",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Artefacts de démarrage régénérés – redémarrez l'hôte pour activer la configuration fusionnée.",
+  "Boot command line points to a root device not present on this host:": "La ligne de commande de démarrage désigne un périphérique racine absent de cet hôte :",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Démarrez des ordinateurs sur le réseau pour installer des systèmes d’exploitation ou lancer des outils de dépannage depuis un menu unique.",
   "Boot disk:": "Disque de démarrage :",
   "Boot order set to": "Ordre de démarrage défini sur",

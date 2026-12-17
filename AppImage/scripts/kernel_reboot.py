@@ -7,6 +7,81 @@ import subprocess
 
 _RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)-(\d+)-pve$")
 _PACKAGE = re.compile(r"^(?:proxmox|pve)-kernel-(\d+\.\d+\.\d+-\d+-pve)(?:-signed)?(?::[a-z0-9]+)?$")
+PROC_VERSION = Path('/proc/version')
+# Build version a Debian-packaged kernel reports after its '#<n>' build tag.
+_DEBIAN_BUILD = re.compile(r"#\S+.*\bDebian (\d[^\s()]*)")
+# Debian release names: upstream version, optional ABI number, flavour suffix
+# (6.12.48+deb13-amd64, 6.1.0-25-amd64, 6.18.65+rpt-rpi-v8).
+_DEBIAN_RELEASE = re.compile(r"^\d+(?:\.\d+)*(?:-\d+)?([+-].*)$")
+_TRANSITIONAL = ('unpacked', 'half-configured', 'half-installed', 'triggers-awaited', 'triggers-pending')
+
+
+def _without_epoch(version):
+    return version.split(':', 1)[1] if ':' in version else version
+
+
+def _dpkg_newer(candidate, current):
+    proc = subprocess.run(['dpkg', '--compare-versions', candidate, 'gt', current],
+                          capture_output=True, text=True, timeout=5)
+    if proc.returncode not in (0, 1):
+        raise ValueError('dpkg could not compare versions')
+    return proc.returncode == 0
+
+
+def _debian_reboot_status(running, result):
+    """Kernels packaged as linux-image-<release> (Debian, Raspberry Pi OS...).
+
+    A reboot is needed when the package of the running release was upgraded
+    in place, or when a newer package of the same flavour is installed.
+    """
+    try:
+        build = _DEBIAN_BUILD.search(PROC_VERSION.read_text())
+    except OSError:
+        return result
+    if not build:
+        return dict(result, state="not_applicable")
+    running_version = build.group(1)
+    proc = subprocess.run(
+        ['dpkg-query', '-W', '-f=${db:Status-Status}\t${binary:Package}\t${Version}\n', 'linux-image-*'],
+        capture_output=True, text=True, timeout=5)
+    if proc.returncode not in (0, 1):
+        return result
+    packages = {}
+    for line in proc.stdout.splitlines():
+        fields = line.split('\t')
+        if len(fields) != 3:
+            return result
+        state, package, version = fields
+        package = package.split(':', 1)[0]
+        if state in _TRANSITIONAL:
+            return result
+        if state == 'installed' and package.startswith('linux-image-'):
+            packages[package[len('linux-image-'):]] = version
+    installed_version = packages.get(running)
+    if installed_version is not None and \
+            _without_epoch(installed_version) != _without_epoch(running_version):
+        # Same release name, new package revision: the versions tell them apart.
+        return dict(result, state="required", reason="kernel",
+                    running_kernel=f"{running} ({_without_epoch(running_version)})",
+                    installed_kernel=f"{running} ({_without_epoch(installed_version)})")
+    flavour = _DEBIAN_RELEASE.fullmatch(running)
+    newest = None
+    same_flavour = False
+    if flavour:
+        for release, version in packages.items():
+            other = _DEBIAN_RELEASE.fullmatch(release)
+            if release == running or not other or other.group(1) != flavour.group(1):
+                continue
+            same_flavour = True
+            # Without the running package (removed after an upgrade) the
+            # build version of the running kernel is the reference.
+            if _dpkg_newer(version, newest[1] if newest else installed_version or running_version):
+                newest = (release, version)
+    if newest:
+        return dict(result, state="required", reason="kernel", installed_kernel=newest[0])
+    if installed_version is None and not same_flavour:
+        return dict(result, state="not_applicable")
+    return dict(result, state="current")
 
 
 def _release_tuple(version):
@@ -79,7 +154,10 @@ def reboot_status():
     if not match:
         if running.endswith('-pve'):
             return result
-        return dict(result, state="not_applicable")
+        try:
+            return _debian_reboot_status(running, result)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return result
     try:
         proc = subprocess.run(
             ['dpkg-query', '-W', '-f=${db:Status-Status}\t${binary:Package}\n'],

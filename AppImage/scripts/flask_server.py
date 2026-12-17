@@ -55,7 +55,11 @@ import uuid
 import disk_identity
 import ovs_topology
 import system_board_info
+import memory_info
 import hardware_monitor
+import hardware_sysfs
+import cpu_sensors
+import net_if_status
 from health_persistence import health_persistence
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -4634,16 +4638,9 @@ def get_storage_info():
                     parts = line.split()
                     if len(parts) >= 3 and parts[2] == 'disk':
                         disk_name = parts[0]
-                        
-                        # Skip virtual/RAM-based block devices
-                        if disk_name.startswith('zd'):
-                            # ZFS zvol devices
-                            continue
-                        if disk_name.startswith('zram'):
-                            # zram compressed RAM devices (used by log2ram, etc.)
-                            continue
-                        
                         disk_size_bytes = int(parts[1])
+                        if not disk_identity.is_physical_disk(disk_name, disk_size_bytes):
+                            continue
                         disk_size_gb = disk_size_bytes / (1024**3)
                         disk_size_tb = disk_size_bytes / (1024**4)
                         
@@ -4685,6 +4682,13 @@ def get_storage_info():
                             in_excluded = disk_name in _dth.excluded_disk_names()
                         except Exception:
                             pass
+                        # eMMC and SD cards report no SMART; an eMMC tells
+                        # the kernel its own wear instead.
+                        media_kind = disk_identity.media_kind(disk_name)
+                        emmc = disk_identity.emmc_health(disk_name) if media_kind else {}
+                        disk_health = smart_data.get('health', 'unknown')
+                        if emmc.get('health') and disk_health in ('unknown', '', None):
+                            disk_health = emmc['health']
                         physical_disks[disk_name] = {
                             'name': disk_name,
                             'size': disk_size_kb,  # In KB for formatMemory() in Storage Summary
@@ -4693,15 +4697,17 @@ def get_storage_info():
                             'temperature': smart_data.get('temperature', 0),
                             'standby': in_standby,
                             'excluded': in_excluded,
-                            'health': smart_data.get('health', 'unknown'),
+                            'health': disk_health,
                             'power_on_hours': smart_data.get('power_on_hours', 0),
                             'smart_status': smart_data.get('smart_status', 'unknown'),
                             'model': smart_data.get('model', 'Unknown'),
                             'serial': smart_data.get('serial', 'Unknown'),
-                            'reallocated_sectors': smart_data.get('reallocated_sectors', 0),
-                            'pending_sectors': smart_data.get('pending_sectors', 0),
-                            'crc_errors': smart_data.get('crc_errors', 0),
+                            'reallocated_sectors': smart_data.get('reallocated_sectors'),
+                            'pending_sectors': smart_data.get('pending_sectors'),
+                            'crc_errors': smart_data.get('crc_errors'),
                             'rotation_rate': smart_data.get('rotation_rate', 0),
+                            'media_kind': media_kind or None,
+                            'emmc_health': emmc or None,
                             'power_cycles': smart_data.get('power_cycles', 0),
                             'percentage_used': smart_data.get('percentage_used'),
                             'media_wearout_indicator': smart_data.get('media_wearout_indicator'),
@@ -4838,6 +4844,7 @@ def get_storage_info():
                 storage_data['critical_disks'] += 1
         
         storage_data['total'] = round(total_disk_size_bytes / (1024**4), 1)
+        storage_data['total_bytes'] = total_disk_size_bytes
         
         # Get disk usage for mounted partitions
         try:
@@ -5366,6 +5373,13 @@ def _lvm_device_args():
     return lvm_device_args(_hdd_in_standby)
 
 
+def _smart_counters_unread(data: dict) -> None:
+    """Counters smartctl never reported are unknown, not zero."""
+    if not data.get('_details_found'):
+        for key in ('reallocated_sectors', 'pending_sectors', 'crc_errors'):
+            data[key] = None
+
+
 def _smart_identity_payload(disk_name):
     """The empty payload with what the host knows of the disk without sending
     it any command: its model, its serial and whether it spins."""
@@ -5386,7 +5400,12 @@ def _smart_identity_payload(disk_name):
                 base['serial'] = value.strip()
     except OSError:
         pass
+    card = disk_identity.mmc_card(disk_name)
+    for key in ('model', 'serial'):
+        if card.get(key) and base.get(key) in (None, '', 'Unknown'):
+            base[key] = card[key]
     base['rotation_rate'] = disk_identity.rotation_rate(disk_name)
+    _smart_counters_unread(base)
     return base
 
 
@@ -5432,6 +5451,10 @@ def get_smart_data(disk_name):
         base['temperature'] = 0
         base['excluded'] = True
         return base
+
+    # A device smartctl cannot address, such as an eMMC or SD card.
+    if not smartctl_probe_types(disk_name):
+        return _smart_identity_payload(disk_name)
 
     if _hdd_in_standby(disk_name):
         # Keep serving the last known values (temperature blanked, since
@@ -5970,6 +5993,7 @@ def _get_smart_data_uncached(disk_name):
 
     # These fields only guide transport selection internally.  Keep them out
     # of the public API even when smartctl is missing or a probe raises.
+    _smart_counters_unread(smart_data)
     smart_data.pop('_rotation_known', None)
     smart_data.pop('_details_found', None)
     return smart_data
@@ -6179,18 +6203,14 @@ def api_storage_summary():
                 parts = line.split()
                 if len(parts) >= 3 and parts[2] == 'disk':
                     disk_name = parts[0]
-                    
-                    # Skip virtual/RAM-based block devices
-                    if disk_name.startswith('zd'):
-                        continue
-                    if disk_name.startswith('zram'):
-                        continue
-                    
                     disk_size_bytes = int(parts[1])
+                    if not disk_identity.is_physical_disk(disk_name, disk_size_bytes):
+                        continue
                     total_disk_size_bytes += disk_size_bytes
                     storage_data['disk_count'] += 1
         
         storage_data['total'] = round(total_disk_size_bytes / (1024**4), 1)
+        storage_data['total_bytes'] = total_disk_size_bytes
         
         # Get disk usage for mounted partitions (without ZFS)
         disk_partitions = psutil.disk_partitions()
@@ -6702,7 +6722,7 @@ def get_bridge_info(bridge_name):
                     # Get duplex from bond's active slave
                     if bond_info['active_slave']:
                         try:
-                            net_if_stats = psutil.net_if_stats()
+                            net_if_stats = net_if_status.net_if_stats()
                             if bond_info['active_slave'] in net_if_stats:
                                 stats = net_if_stats[bond_info['active_slave']]
                                 bridge_info['physical_duplex'] = 'full' if stats.duplex == 2 else 'half' if stats.duplex == 1 else 'unknown'
@@ -6722,7 +6742,7 @@ def get_bridge_info(bridge_name):
 
                     # Get duplex from physical interface
                     try:
-                        net_if_stats = psutil.net_if_stats()
+                        net_if_stats = net_if_status.net_if_stats()
                         if base in net_if_stats:
                             stats = net_if_stats[base]
                             bridge_info['physical_duplex'] = 'full' if stats.duplex == 2 else 'half' if stats.duplex == 1 else 'unknown'
@@ -6794,7 +6814,7 @@ def get_network_info():
         
         # Get network interfaces
         net_if_addrs = psutil.net_if_addrs()
-        net_if_stats = psutil.net_if_stats()
+        net_if_stats = net_if_status.net_if_stats()
         
         try:
             net_io_per_nic = psutil.net_io_counters(pernic=True)
@@ -7728,7 +7748,35 @@ def get_ups_info():
 # END OF CHANGES FOR get_ups_info
 
 
-def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
+# Fixed sensor names the Hardware page translates.
+_SENSOR_NAME_KEYS = {
+    "Motherboard/Chipset": "hardware.sensors.motherboardChipset",
+    "Chipset": "hardware.sensors.chipset",
+    "PCI Device": "hardware.sensors.pciDevice",
+}
+
+_SENSOR_CHIP_TTL = 60
+_sensor_chip_cache = {}
+
+
+def _sensor_chip_facts(chip):
+    """hardware_sysfs.chip_facts, kept for a minute: devices do not move
+    between two polls of the Hardware page."""
+    if not chip:
+        return {}
+    now = time.time()
+    cached = _sensor_chip_cache.get(chip)
+    if cached and now - cached[0] < _SENSOR_CHIP_TTL:
+        return cached[1]
+    try:
+        facts = hardware_sysfs.chip_facts(chip)
+    except Exception:
+        facts = {}
+    _sensor_chip_cache[chip] = (now, facts)
+    return facts
+
+
+def identify_temperature_sensor(sensor_name, adapter, chip_name=None, device_tree=False):
     """Identify what a temperature sensor corresponds to"""
     sensor_lower = sensor_name.lower()
     adapter_lower = adapter.lower() if adapter else ""
@@ -7752,8 +7800,9 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
             return f"DDR5 DIMM {dimm_num}"
         return "DDR5 Memory"   
     
-    # Motherboard/Chipset
-    if "temp1" in sensor_lower and ("isa" in adapter_lower or "acpi" in adapter_lower):
+    # Motherboard/Chipset: Super I/O and ACPI chips of x86 boards. lm-sensors
+    # also calls every device-tree platform device "ISA adapter".
+    if "temp1" in sensor_lower and ("isa" in adapter_lower or "acpi" in adapter_lower) and not device_tree:
         return "Motherboard/Chipset"
     if "pch" in sensor_lower or "chipset" in sensor_lower:
         return "Chipset"
@@ -7804,6 +7853,19 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
         return "PCI Device"
     
     return sensor_name
+
+
+def _name_temperature(sensor_name, adapter, chip_name, facts, pci_names=None):
+    """(name, type) of a temperature reading: the label and adapter rules
+    first, then what sysfs tells about the readings they leave unnamed."""
+    identified_name = identify_temperature_sensor(
+        sensor_name, adapter, chip_name, device_tree=bool(facts.get('of_node')),
+    )
+    if identified_name == sensor_name:
+        named = hardware_sysfs.platform_sensor(sensor_name, facts, cpu_sensors.measures_cpu, pci_names)
+        if named:
+            return named
+    return identified_name, classify_temperature_sensor(sensor_name, adapter, chip_name, identified_name)
 
 
 def classify_temperature_sensor(sensor_name, adapter, chip_name=None, identified_name=None):
@@ -7891,35 +7953,32 @@ def _parse_sensor_fans(sensors_output):
     fans = []
     if not sensors_output:
         return fans
-    current_adapter = None
-    current_chip = None
-    for line in sensors_output.split('\n'):
-        line = line.strip()
-        if not line:
-            continue
-        if not ':' in line and not line.startswith(' ') and not line.startswith('Adapter'):
-            current_chip = line
-            continue
-        if line.startswith('Adapter:'):
-            current_adapter = line.replace('Adapter:', '').strip()
-            continue
-        if ':' in line and not line.startswith(' '):
-            parts = line.split(':', 1)
-            sensor_name = parts[0].strip()
-            value_part = parts[1].strip()
-            if 'RPM' in value_part:
-                rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-                if rpm_match:
-                    fan_speed = int(float(rpm_match.group(1)))
-                    identified_name = identify_fan(sensor_name, current_adapter, current_chip)
-                    fans.append({
-                        'name': identified_name,
-                        'original_name': sensor_name,
-                        'speed': fan_speed,
-                        'unit': 'RPM',
-                        'adapter': current_adapter
-                    })
+    for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
+        if 'RPM' in value_part:
+            rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
+            if rpm_match:
+                fan_speed = int(float(rpm_match.group(1)))
+                identified_name = identify_fan(sensor_name, current_adapter, current_chip)
+                fans.append({
+                    'name': identified_name,
+                    'original_name': sensor_name,
+                    'speed': fan_speed,
+                    'unit': 'RPM',
+                    'adapter': current_adapter
+                })
     return fans
+
+
+def resolve_power_meter(sensor_meter, ipmi_power):
+    """Pick the power meter: sensors, hwmon or RAPL first, then IPMI, then the PMIC estimate."""
+    if sensor_meter:
+        return sensor_meter
+    if ipmi_power and ipmi_power.get('power_meter'):
+        return ipmi_power['power_meter']
+    try:
+        return hardware_monitor.get_pmic_power_estimate()
+    except Exception:
+        return None
 
 
 def get_hardware_live_info():
@@ -7933,15 +7992,22 @@ def get_hardware_live_info():
         'fans': [],
         'power_meter': None,
         'power_supplies': [],
+        'supply_voltage': None,
         'ups': None,
         'coral_tpus': [],
         'usb_devices': [],
+        'zram': {'available': False, 'devices': []},
     }
 
     try:
         temp_info = get_temperature_info()
         result['temperatures'] = temp_info.get('temperatures', [])
         result['power_meter'] = temp_info.get('power_meter')
+    except Exception:
+        pass
+
+    try:
+        result['supply_voltage'] = hardware_monitor.get_supply_voltage_status()
     except Exception:
         pass
 
@@ -7957,15 +8023,14 @@ def get_hardware_live_info():
 
     result['fans'] = sensor_fans + ipmi_fans
 
+    ipmi_power = None
     try:
         ipmi_power = get_ipmi_power()
         if ipmi_power:
             result['power_supplies'] = ipmi_power.get('power_supplies', [])
-            # Fallback: if sensors didn't provide a power_meter, use IPMI's
-            if result['power_meter'] is None and ipmi_power.get('power_meter'):
-                result['power_meter'] = ipmi_power['power_meter']
     except Exception:
         pass
+    result['power_meter'] = resolve_power_meter(result['power_meter'], ipmi_power)
 
     try:
         ups_info = get_ups_info()
@@ -7987,6 +8052,11 @@ def get_hardware_live_info():
     except Exception:
         pass
 
+    try:
+        result['zram'] = read_zram_metrics()
+    except Exception:
+        pass
+
     return result
 
 
@@ -7994,6 +8064,7 @@ def get_temperature_info():
     """Get detailed temperature information from sensors command"""
     temperatures = []
     power_meter = None
+    sensors_output = ''
     covered_storage_kinds = set()
 
     try:
@@ -8005,94 +8076,75 @@ def get_temperature_info():
     try:
         sensors_output = get_cached_sensors_output()
         if sensors_output:
-            current_adapter = None
-            current_chip = None
-            current_sensor = None
-            
-            for line in sensors_output.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                
-                # Detect chip name (e.g., "nouveau-pci-0200")
-                if not ':' in line and not line.startswith(' ') and not line.startswith('Adapter'):
-                    current_chip = line
-                    continue
+            pci_names = None
 
-                # Detect adapter line
-                if line.startswith('Adapter:'):
-                    current_adapter = line.replace('Adapter:', '').strip()
-                    continue
+            for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
+                if 'power' in sensor_name.lower() and 'W' in value_part:
+                    try:
+                        # Extract power value (e.g., "182.00 W" -> 182.00)
+                        power_match = re.search(r'([\d.]+)\s*W', value_part)
+                        if power_match:
+                            power_value = float(power_match.group(1))
+                            power_meter = {
+                                'name': sensor_name,
+                                'watts': power_value,
+                                'adapter': current_adapter
+                            }
+                    except ValueError:
+                        pass
 
-                # Detect sensor name (lines without ':' at the start are sensor names)
-                if ':' in line and not line.startswith(' '):
-                    parts = line.split(':', 1)
-                    sensor_name = parts[0].strip()
-                    value_part = parts[1].strip()
-                    
-                    if 'power' in sensor_name.lower() and 'W' in value_part:
-                        try:
-                            # Extract power value (e.g., "182.00 W" -> 182.00)
-                            power_match = re.search(r'([\d.]+)\s*W', value_part)
-                            if power_match:
-                                power_value = float(power_match.group(1))
-                                power_meter = {
-                                    'name': sensor_name,
-                                    'watts': power_value,
-                                    'adapter': current_adapter
-                                }
-                                # print(f"[v0] Power meter sensor: {sensor_name} = {power_value}W")
-                                pass
-                        except ValueError:
-                            pass
-                    
-                    # Parse temperature sensors
-                    elif '°C' in value_part or 'C' in value_part:
-                        try:
-                            chip_lower = current_chip.lower() if current_chip else ""
-                            if (
-                                ("nvme" in chip_lower and "nvme" in covered_storage_kinds)
-                                or ("drivetemp" in chip_lower and "drivetemp" in covered_storage_kinds)
-                            ):
-                                continue
+                # Parse temperature sensors
+                elif '°C' in value_part or 'C' in value_part:
+                    try:
+                        chip_lower = current_chip.lower() if current_chip else ""
+                        if (
+                            ("nvme" in chip_lower and "nvme" in covered_storage_kinds)
+                            or ("drivetemp" in chip_lower and "drivetemp" in covered_storage_kinds)
+                        ):
+                            continue
 
-                            # Extract temperature value
-                            temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                            if temp_match:
-                                temp_value = float(temp_match.group(1))
-                                
-                                # Extract high and critical values if present
-                                high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
-                                crit_match = re.search(r'crit\s*=\s*([+-]?[\d.]+)', value_part)
-                                
-                                high_value = float(high_match.group(1)) if high_match else 0
-                                crit_value = float(crit_match.group(1)) if crit_match else 0
-                                # Skip internal NVMe sensors (only keep Composite)
-                                if current_chip and 'nvme' in current_chip.lower():
-                                    sensor_lower_check = sensor_name.lower()
-                                    # Skip "Sensor 1", "Sensor 2", "Sensor 8", etc. (keep only "Composite")
-                                    if sensor_lower_check.startswith('sensor') and sensor_lower_check.replace('sensor', '').strip().split()[0].isdigit():
-                                        continue                                
-                                
-                                identified_name = identify_temperature_sensor(sensor_name, current_adapter, current_chip)
-                                sensor_type = classify_temperature_sensor(
-                                    sensor_name,
-                                    current_adapter,
-                                    current_chip,
-                                    identified_name,
-                                )
-                                
-                                temperatures.append({
-                                    'name': identified_name,
-                                    'original_name': sensor_name,
-                                    'current': temp_value,
-                                    'high': high_value,
-                                    'critical': crit_value,
-                                    'adapter': current_adapter,
-                                    'type': sensor_type
-                                })
-                        except ValueError:
-                            pass
+                        # Extract temperature value
+                        temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
+                        if temp_match:
+                            temp_value = float(temp_match.group(1))
+
+                            # Extract high and critical values if present
+                            high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
+                            crit_match = re.search(r'crit\s*=\s*([+-]?[\d.]+)', value_part)
+
+                            high_value = float(high_match.group(1)) if high_match else 0
+                            crit_value = float(crit_match.group(1)) if crit_match else 0
+                            # Skip internal NVMe sensors (only keep Composite)
+                            if current_chip and 'nvme' in current_chip.lower():
+                                sensor_lower_check = sensor_name.lower()
+                                # Skip "Sensor 1", "Sensor 2", "Sensor 8", etc. (keep only "Composite")
+                                if sensor_lower_check.startswith('sensor') and sensor_lower_check.replace('sensor', '').strip().split()[0].isdigit():
+                                    continue
+
+                            facts = _sensor_chip_facts(current_chip)
+                            if facts.get('interface') and pci_names is None:
+                                pci_names = hardware_sysfs.pci_device_names(get_cached_lspci_vmm())
+                            identified_name, sensor_type = _name_temperature(
+                                sensor_name, current_adapter, current_chip, facts, pci_names,
+                            )
+
+                            entry = {
+                                'name': identified_name,
+                                'original_name': sensor_name,
+                                'current': temp_value,
+                                'high': high_value,
+                                'critical': crit_value,
+                                'adapter': current_adapter,
+                                'type': sensor_type
+                            }
+                            if identified_name in _SENSOR_NAME_KEYS:
+                                entry['name_key'] = _SENSOR_NAME_KEYS[identified_name]
+                            if facts.get('isa_on_device_tree'):
+                                # The adapter text says nothing about this sensor
+                                entry['adapter_generic'] = True
+                            temperatures.append(entry)
+                    except ValueError:
+                        pass
         
         # print(f"[v0] Found {len(temperatures)} temperature sensors")
         pass
@@ -8106,6 +8158,13 @@ def get_temperature_info():
     except Exception as e:
         # print(f"[v0] Error getting temperature info: {e}")
         pass
+
+    # lm-sensors already prints hwmon power inputs; read sysfs only without it.
+    if power_meter is None and not sensors_output:
+        try:
+            power_meter = hardware_monitor.get_hwmon_power_info()
+        except Exception:
+            power_meter = None
 
     if power_meter is None:
         try:
@@ -9629,6 +9688,7 @@ def _get_hardware_info_uncached():
             'cpu': {},
             'motherboard': {},
             'memory_modules': [],
+            'memory': {},
             'storage_devices': [],
             'network_cards': [],
             'graphics_cards': [],
@@ -9650,7 +9710,7 @@ def _get_hardware_info_uncached():
             result = subprocess.run(['lscpu'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
                 # Tolerant parsing: lscpu prints "-" for Socket(s) on ARM.
-                hardware_data['cpu'] = system_board_info.parse_lscpu(result.stdout)
+                hardware_data['cpu'] = system_board_info.read_cpu(result.stdout)
         except Exception as e:
             # print(f"[v0] Error getting CPU info: {e}")
             pass
@@ -9679,8 +9739,7 @@ def _get_hardware_info_uncached():
             pass
         
         # Boards without DMI (Raspberry Pi, SBCs) describe themselves in the device tree
-        if not hardware_data['motherboard']:
-            hardware_data['motherboard'] = system_board_info.read_device_tree_board()
+        hardware_data['motherboard'] = system_board_info.board_identity(hardware_data['motherboard'])
         
         # BIOS Information
         try:
@@ -9703,81 +9762,21 @@ def _get_hardware_info_uncached():
             # print(f"[v0] Error getting BIOS info: {e}")
             pass
         
-        # Memory Modules
+        # Memory: SMBIOS modules first, then EDAC, the device tree and /proc/meminfo
+        dmidecode_memory = ''
         try:
             result = subprocess.run(['dmidecode', '-t', 'memory'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
-                current_module = {}
-                for line in result.stdout.split('\n'):
-                    line = line.strip()
-                    
-                    if line.startswith('Memory Device'):
-                        # Ensure only modules with size and not 'No Module Installed' are appended
-                        if current_module and current_module.get('size') and current_module.get('size') != 'No Module Installed' and current_module.get('size') != 0:
-                            hardware_data['memory_modules'].append(current_module)
-                        current_module = {}
-                    elif line.startswith('Size:'):
-                        size_str = line.split(':', 1)[1].strip()
-                        if size_str and size_str != 'No Module Installed' and size_str != 'Not Specified':
-                            try:
-                                # Parse size like "32768 MB" or "32 GB"
-                                parts = size_str.split()
-                                if len(parts) >= 2:
-                                    value = float(parts[0])
-                                    unit = parts[1].upper()
-                                    
-                                    # Convert to KB
-                                    if unit == 'GB':
-                                        size_kb = value * 1024 * 1024
-                                    elif unit == 'MB':
-                                        size_kb = value * 1024
-                                    elif unit == 'KB':
-                                        size_kb = value
-                                    else:
-                                        size_kb = value  # Assume KB if no unit
-                                    
-                                    current_module['size'] = size_kb
-                                    # print(f"[v0] Parsed memory size: {size_str} -> {size_kb} KB")
-                                    pass
-                                else:
-                                    # Handle cases where unit might be missing but value is present
-                                    current_module['size'] = float(size_str) if size_str else 0
-                                    # print(f"[v0] Parsed memory size (no unit): {size_str} -> {current_module['size']} KB")
-                                    pass
-                            except (ValueError, IndexError) as e:
-                                # print(f"[v0] Error parsing memory size '{size_str}': {e}")
-                                pass
-                                current_module['size'] = 0 # Default to 0 if parsing fails
-                        else:
-                            current_module['size'] = 0 # Default to 0 if no size or explicitly 'No Module Installed'
-                    elif line.startswith('Type:'):
-                        current_module['type'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Configured Memory Speed:'):
-                        current_module['configured_speed'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Speed:'):
-                        current_module['max_speed'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Manufacturer:'):
-                        current_module['manufacturer'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Serial Number:'):
-                        current_module['serial'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Locator:'):
-                        current_module['slot'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Configured Voltage:'):
-                        # The voltage the firmware set, such as "1.2 V"; unknown values are left out.
-                        voltage = line.split(':', 1)[1].strip()
-                        if re.fullmatch(r'\d+(?:\.\d+)?\s*V', voltage):
-                            current_module['voltage'] = voltage
-                
-                # Append the last module if it's valid
-                if current_module and current_module.get('size') and current_module.get('size') != 'No Module Installed' and current_module.get('size') != 0:
-                    hardware_data['memory_modules'].append(current_module)
-                
-                # print(f"[v0] Memory modules: {len(hardware_data['memory_modules'])} installed")
-                pass
-        except Exception as e:
-            # print(f"[v0] Error getting memory info: {e}")
+                dmidecode_memory = result.stdout
+        except Exception:
             pass
-        
+        try:
+            memory = memory_info.read_memory(dmidecode_memory)
+            hardware_data['memory_modules'] = memory.pop('modules')
+            hardware_data['memory'] = memory
+        except Exception:
+            pass
+
         # Storage Devices - simplified version without hardware info
         try:
             result = subprocess.run(['lsblk', '-J', '-o', 'NAME,SIZE,TYPE,MOUNTPOINT,MODEL'], 
@@ -9787,7 +9786,7 @@ def _get_hardware_info_uncached():
                 lsblk_data = json.loads(result.stdout)
                 storage_devices = []
                 for device in lsblk_data.get('blockdevices', []):
-                    if device.get('type') == 'disk':
+                    if device.get('type') == 'disk' and disk_identity.is_physical_disk(device.get('name', '')):
                         storage_devices.append({
                             'name': device.get('name', ''),
                             'size': device.get('size', ''),
@@ -9810,7 +9809,7 @@ def _get_hardware_info_uncached():
                 lsblk_data = json.loads(result.stdout)
                 storage_devices = []
                 for device in lsblk_data.get('blockdevices', []):
-                    if device.get('type') == 'disk':
+                    if device.get('type') == 'disk' and disk_identity.is_physical_disk(device.get('name', '')):
                         disk_name = device.get('name', '')
                         
                         # Get SMART data for this disk
@@ -9894,6 +9893,9 @@ def _get_hardware_info_uncached():
                                 storage_device[key] = card[key]
                         if card.get('interface'):
                             storage_device['interface'] = card['interface']
+                        media_kind = disk_identity.media_kind(disk_name)
+                        if media_kind:
+                            storage_device['media_kind'] = media_kind
                         
                         storage_devices.append(storage_device)
                 
@@ -10114,6 +10116,23 @@ def _get_hardware_info_uncached():
                                     if current_module:
                                         device['kernel_module'] = current_module
                                     break
+
+            # Network adapters as the kernel sees them, PCI or not. A
+            # network-class PCI function that backs none of them (an SoC I/O
+            # controller) is listed as a controller, not as a network card.
+            adapters = hardware_sysfs.network_adapters()
+            hardware_data['network_adapters'] = adapters
+            for device in hardware_data['pci_devices']:
+                if device.get('type') != 'Network Controller':
+                    continue
+                if not hardware_sysfs.pci_function_is_nic(device['slot'], device.get('driver', ''), adapters):
+                    device['type'] = 'System Controller'
+                    device.pop('network_subtype', None)
+                    continue
+                address = hardware_sysfs.full_pci_address(device['slot'])
+                interfaces = [a['name'] for a in adapters if a.get('pci_slot') == address]
+                if interfaces:
+                    device['interfaces'] = interfaces
             
             # print(f"[v0] Total PCI devices found: {len(hardware_data['pci_devices'])}")
             pass
@@ -10173,12 +10192,18 @@ def _get_hardware_info_uncached():
         ipmi_power = get_ipmi_power()
         if ipmi_power['power_supplies'] or ipmi_power['power_meter']:
             hardware_data['ipmi_power'] = ipmi_power
+        hardware_data['power_meter'] = resolve_power_meter(hardware_data['power_meter'], ipmi_power)
         
         ups_info = get_ups_info()
         if ups_info:
             hardware_data['ups'] = ups_info
         
         hardware_data['gpus'] = get_gpu_info()
+        # SoC GPUs are not PCI devices: they come from their DRM nodes
+        try:
+            hardware_data['gpus'].extend(hardware_sysfs.platform_gpus(vendor_names=system_board_info.vendor_name))
+        except Exception:
+            pass
 
         # Enrich PCI devices with GPU info where applicable
         for pci_device in hardware_data['pci_devices']:
@@ -10266,11 +10291,6 @@ def api_system():
         # Get temperature sparkline (last 1h) for overview mini chart
         temp_sparkline = get_temperature_sparkline(60)
 
-        try:
-            zram = read_zram_metrics()
-        except Exception:
-            zram = {'available': False, 'devices': []}
-
         return jsonify({
             'cpu_usage': round(cpu_usage, 1),
             'cpu_user': cpu_user_pct,
@@ -10279,7 +10299,6 @@ def api_system():
             'memory_total': round(memory_total_gb, 1),
             'memory_used': round(memory_used_gb, 1),
             'memory_cached': memory_cached_gb,
-            'zram': zram,
             'temperature': temp,
             'temperature_sensor': temp_sensor,
             'temperature_driver_hint': temp_driver_hint,
@@ -12380,7 +12399,7 @@ def api_network_summary():
     """Optimized network summary endpoint - returns basic network info without detailed analysis"""
     try:
         net_io = psutil.net_io_counters()
-        net_if_stats = psutil.net_if_stats()
+        net_if_stats = net_if_status.net_if_stats()
         net_if_addrs = psutil.net_if_addrs()
         
         # Count active interfaces by type
@@ -15929,12 +15948,15 @@ def api_hardware():
             'motherboard': hardware_info.get('motherboard', {}), # Corrected: use hardware_info
             'bios': hardware_info.get('motherboard', {}).get('bios', {}), # Extract BIOS info
             'memory_modules': hardware_info.get('memory_modules', []),
+            'memory': hardware_info.get('memory', {}),
             'storage_devices': hardware_info.get('storage_devices', []), # Fixed: use hardware_info
             'pci_devices': hardware_info.get('pci_devices', []),  # Fixed: use hardware_info
+            'network_adapters': hardware_info.get('network_adapters', []),
             'temperatures': hardware_info.get('sensors', {}).get('temperatures', []),
             'fans': all_fans, # Return combined fans (sensors + IPMI)
             'power_supplies': hardware_info.get('ipmi_power', {}).get('power_supplies', []),
             'power_meter': hardware_info.get('power_meter'),
+            'supply_voltage': hardware_monitor.get_supply_voltage_status(),
             'ups': hardware_info.get('ups') if hardware_info.get('ups') else None,
             'gpus': hardware_info.get('gpus', []),
             'coral_tpus': hardware_info.get('coral_tpus', []),

@@ -1024,6 +1024,7 @@
   "Boot": "Boot",
   "Boot Disk": "Bootdiskette",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Boot-Artefakte neu generiert – Starten Sie den Host neu, um die zusammengeführte Konfiguration zu aktivieren.",
+  "Boot command line points to a root device not present on this host:": "Die Boot-Befehlszeile verweist auf ein Root-Gerät, das auf diesem Host nicht vorhanden ist:",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Starten Sie Computer über das Netzwerk, um Betriebssysteme zu installieren oder Rettungswerkzeuge aus einem gemeinsamen Menü aufzurufen.",
   "Boot disk:": "Bootdiskette:",
   "Boot order set to": "Boot-Reihenfolge eingestellt auf",

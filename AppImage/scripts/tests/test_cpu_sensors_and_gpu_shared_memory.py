@@ -26,6 +26,12 @@ class CpuSensors(unittest.TestCase):
         for other in ('mlx5', 'r8169_0_100:00', 'nvme', 'amdgpu', 'iwlwifi_1', ''):
             self.assertIsNone(cpu_sensors.rank(other), other)
 
+    def test_the_acpi_zone_does_not_measure_the_cpu(self):
+        for chip in ('coretemp', 'k10temp', 'cpu_thermal', 'soc_thermal'):
+            self.assertTrue(cpu_sensors.measures_cpu(chip), chip)
+        for chip in ('acpitz', 'nvme', 'rp1_adc', ''):
+            self.assertFalse(cpu_sensors.measures_cpu(chip), chip)
+
     def test_the_missing_driver_is_named(self):
         self.assertEqual(cpu_sensors.driver_to_load(AMD, ['mlx5', 'nvme']), 'k10temp')
         self.assertIsNone(cpu_sensors.driver_to_load(AMD, ['k10temp']))

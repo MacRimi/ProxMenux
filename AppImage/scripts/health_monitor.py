@@ -19,7 +19,8 @@ from collections import defaultdict
 import re
 
 from health_persistence import health_persistence, disk_base_name
-from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis, oom_evidence
+import disk_identity
+from proxmox_known_errors import analyze_oom_event, find_matching_error, format_oom_diagnosis, oom_evidence
 
 from smartctl_resolver import (
     is_usb_disk as resolver_is_usb_disk,
@@ -53,6 +54,8 @@ DEBUG_PERF = False
 # Import centralized startup grace management for consistent behavior
 import startup_grace
 import vital_signs
+import net_if_status
+import hardware_monitor
 from pbs_manager import get_platform, PBS_SERVICES
 
 def _is_startup_health_grace() -> bool:
@@ -386,6 +389,12 @@ class HealthMonitor:
         'connection lost', 'totem.*failed',
         'entered disabled state', 'entered blocking state',
     ]
+
+    # A kernel without the legacy netfilter modules only stops the
+    # iptables-legacy users; any other missing module keeps the FATAL rule.
+    _MISSING_NETFILTER_MODULE_RE = re.compile(
+        r'modprobe: fatal: module (ip6?_tables|arp_tables|ebtables|x_tables'
+        r'|ip6?table_\w+|arptable_\w+|ebtable_\w+) not found')
     
     # PVE Critical Services
     PVE_SERVICES = ['pveproxy', 'pvedaemon', 'pvestatd', 'pve-cluster']
@@ -1446,6 +1455,13 @@ class HealthMonitor:
                     'status': 'INFO',
                     'detail': 'No temperature sensor detected - install lm-sensors if hardware supports it',
                 }
+
+            supply_check = self._check_supply_voltage()
+            if supply_check:
+                checks['power_supply'] = supply_check
+                if supply_check['status'] == 'WARNING' and result['status'] == 'OK':
+                    result['status'] = 'WARNING'
+                    result['reason'] = supply_check['detail']
             
             result['checks'] = checks
             return result
@@ -1453,6 +1469,62 @@ class HealthMonitor:
         except Exception as e:
             return {'status': 'UNKNOWN', 'reason': f'CPU check failed: {str(e)}', 'dismissable': True}
     
+    SUPPLY_VOLTAGE_ERROR_KEY = hardware_monitor.SUPPLY_VOLTAGE_ERROR_KEY
+    # A supply alarm stays reported this long after its last sighting, so a
+    # brown-out under load is not cleared by the next quiet sample.
+    SUPPLY_VOLTAGE_HOLD_SECONDS = 15 * 60
+    _SYSLOG_STAMP_RE = re.compile(r'^([A-Z][a-z]{2} +\d+ \d\d:\d\d:\d\d)')
+
+    def _record_supply_voltage(self, reason: str, state: str, sources: str = '') -> None:
+        details = {'dismissable': True, 'state': state}
+        if sources:
+            details['sources'] = sources
+        # Hardware sensor alarm: same category, block and suppression as temperature.
+        health_persistence.record_error(
+            error_key=self.SUPPLY_VOLTAGE_ERROR_KEY,
+            category='temperature',
+            severity='WARNING',
+            reason=reason,
+            details=details,
+        )
+
+    def _record_supply_log_event(self, line: str) -> None:
+        """A kernel undervoltage line: the alarm itself may be clear again."""
+        match = self._SYSLOG_STAMP_RE.match(line.strip())
+        stamp = match.group(1) if match else datetime.now().strftime('%b %d %H:%M:%S')
+        self._record_supply_voltage(f'Undervoltage detected in the kernel log ({stamp})', 'undervoltage')
+
+    def _check_supply_voltage(self) -> Optional[Dict[str, Any]]:
+        """Supply voltage alarm, only on hardware that reports one.
+
+        The alarm reflects the current state and the kernel log the drops
+        between two checks; either keeps the warning for the hold time.
+        """
+        try:
+            supply = hardware_monitor.get_supply_voltage_status()
+        except Exception:
+            supply = None
+        error_key = self.SUPPLY_VOLTAGE_ERROR_KEY
+        if supply and supply['state'] != 'ok':
+            sources = ', '.join(dict.fromkeys(
+                f"{s['chip']} {s['label'] or s['channel']}" for s in supply['sources'] if s['active']))
+            reason = f"Power supply {supply['state']} detected ({sources})"
+            self._record_supply_voltage(reason, supply['state'], sources)
+            return {'status': 'WARNING', 'detail': reason, 'error_key': error_key, 'dismissable': True}
+        active = health_persistence.get_error_by_key(error_key)
+        if active:
+            try:
+                quiet = (datetime.now() - datetime.fromisoformat(active['last_seen'])).total_seconds()
+            except (KeyError, TypeError, ValueError):
+                quiet = self.SUPPLY_VOLTAGE_HOLD_SECONDS
+            if quiet < self.SUPPLY_VOLTAGE_HOLD_SECONDS:
+                return {'status': 'WARNING', 'detail': active.get('reason') or 'Power supply alarm',
+                        'error_key': error_key, 'dismissable': True}
+            health_persistence.resolve_error(error_key, 'Supply voltage back to normal')
+        if not supply:
+            return None
+        return {'status': 'OK', 'detail': 'Supply voltage normal'}
+
     def _check_cpu_temperature(self) -> Optional[Dict[str, Any]]:
         """
         Check the CPU sensor temperature with temporal logic:
@@ -2000,8 +2072,8 @@ class HealthMonitor:
                     parts = line.split()
                     if len(parts) >= 3 and parts[2] == 'disk':
                         disk_name = parts[0]
-                        # Skip virtual devices
-                        if disk_name.startswith(('zd', 'zram', 'loop', 'ram', 'dm-')):
+                        size = int(parts[1]) if parts[1].isdigit() else None
+                        if not disk_identity.is_physical_disk(disk_name, size):
                             continue
                         tran = parts[3].upper() if len(parts) > 3 else ''
                         is_usb = tran == 'USB'
@@ -2616,7 +2688,8 @@ class HealthMonitor:
             disks = []
             for line in result.stdout.strip().split('\n'):
                 parts = line.split()
-                if len(parts) >= 2 and parts[1] == 'disk':
+                if (len(parts) >= 2 and parts[1] == 'disk'
+                        and disk_identity.is_physical_disk(os.path.basename(parts[0]))):
                     disks.append(parts[0])  # e.g. /dev/sda
             
             if not disks:
@@ -3110,7 +3183,7 @@ class HealthMonitor:
             issues = []
             interface_details = {}
             
-            net_if_stats = psutil.net_if_stats()
+            net_if_stats = net_if_status.net_if_stats()
             
             try:
                 net_io_per_nic = psutil.net_io_counters(pernic=True)
@@ -4116,6 +4189,17 @@ class HealthMonitor:
         clean = re.sub(r'\[\d+\]:\s*', '', clean)
         return clean[:150]
     
+    @staticmethod
+    def _known_log_error(line: str) -> Optional[Dict[str, Any]]:
+        """The known-errors entry that explains this log line, if any."""
+        return find_matching_error(line, category='logs')
+
+    @staticmethod
+    def _describe_known_log_error(line: str, known: Dict[str, Any]) -> str:
+        clean = re.sub(r'^\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\S+\s+', '', line.strip())
+        clean = re.sub(r'\[\d+\]:\s*', ' ', clean)
+        return f"{known['cause']}. {known['solution']}.\nLog: {clean[:150]}"
+
     def _classify_log_severity(self, line: str) -> Optional[str]:
         """
         Classify log line severity intelligently.
@@ -4148,6 +4232,9 @@ class HealthMonitor:
                             return 'CRITICAL'
                 return 'WARNING'
         
+        if self._MISSING_NETFILTER_MODULE_RE.search(line_lower):
+            return 'WARNING'
+
         # Generic classification -- very conservative to avoid false positives.
         # Only escalate if the line explicitly uses severity-level keywords
         # from the kernel or systemd (not just any line containing "error").
@@ -4218,17 +4305,28 @@ class HealthMonitor:
                 # Patterns present in this check; each counts one check once.
                 seen_this_check = set()
                 critical_errors_found = {} # To store unique critical error lines for persistence
+                known_errors_found = {}  # pattern -> (line, known error, severity)
                 
+                supply_log_line = None
                 for line in recent_lines:
                     if not line.strip():
+                        continue
+
+                    if hardware_monitor.SUPPLY_UNDERVOLTAGE_LOG_RE.search(line):
+                        supply_log_line = line
                         continue
                     
                     # Skip benign errors
                     if self._is_benign_error(line):
                         continue
                     
-                    # Classify severity
-                    severity = self._classify_log_severity(line)
+                    # A known error is reported on its own, with its severity
+                    # and its fix; otherwise classify the line.
+                    known = self._known_log_error(line)
+                    if known:
+                        severity = 'CRITICAL' if known.get('severity') == 'critical' else 'WARNING'
+                    else:
+                        severity = self._classify_log_severity(line)
                     
                     if severity is None: # Skip informational or classified benign lines
                         continue
@@ -4251,7 +4349,9 @@ class HealthMonitor:
                     else:
                         pattern = self._normalize_log_pattern(line)
                     
-                    if severity == 'CRITICAL':
+                    if known:
+                        known_errors_found.setdefault(pattern, (line, known, severity))
+                    elif severity == 'CRITICAL':
                         pattern_hash = hashlib.md5(pattern.encode()).hexdigest()[:8]
                         error_key = f'log_critical_{pattern_hash}'
                         
@@ -4396,6 +4496,12 @@ class HealthMonitor:
                         seen_this_check.add(pattern)
                         self.persistent_log_patterns[pattern]['checks'] = \
                             self.persistent_log_patterns[pattern].get('checks', 0) + 1
+
+                if supply_log_line:
+                    try:
+                        self._record_supply_log_event(supply_log_line)
+                    except Exception:
+                        pass
                 
                 for line in previous_lines:
                     if not line.strip():
@@ -4415,13 +4521,20 @@ class HealthMonitor:
                     pattern = self._normalize_log_pattern(line)
                     previous_patterns[pattern] += 1
                 
+                # A pattern already reported as a critical or known error keeps
+                # that single alert; the repetition detectors skip it.
+                reported_patterns = set(critical_errors_found) | set(known_errors_found)
+
                 cascading_errors = {
                     pattern: count for pattern, count in recent_patterns.items()
-                    if count >= 15 and self._classify_log_severity(pattern) in ['WARNING', 'CRITICAL']
+                    if count >= 15 and pattern not in reported_patterns
+                    and self._classify_log_severity(pattern) in ['WARNING', 'CRITICAL']
                 }
                 
                 spike_errors = {}
                 for pattern, recent_count in recent_patterns.items():
+                    if pattern in reported_patterns:
+                        continue
                     prev_count = previous_patterns.get(pattern, 0)
                     if recent_count >= 5 and recent_count >= prev_count * 4:
                         spike_errors[pattern] = recent_count
@@ -4453,7 +4566,8 @@ class HealthMonitor:
                 persistent_errors = {}
                 for pattern, data in self.persistent_log_patterns.items():
                     span = data['last_seen'] - data['first_seen']
-                    if (pattern in seen_this_check and data.get('checks', 1) >= 3
+                    if (pattern in seen_this_check and pattern not in reported_patterns
+                            and data.get('checks', 1) >= 3
                             and data['count'] >= 3 and span >= 900):
                         persistent_errors[pattern] = data['count']
                         
@@ -4505,6 +4619,17 @@ class HealthMonitor:
                 cascade_count = len(cascading_errors)
                 spike_count = len(spike_errors)
                 persistent_count = len(persistent_errors)
+                known_count = len(known_errors_found)
+                known_severity = 'CRITICAL' if any(
+                    found[2] == 'CRITICAL' for found in known_errors_found.values()) else 'WARNING'
+                known_texts = [self._describe_known_log_error(line, known)
+                               for line, known, _ in known_errors_found.values()]
+                if known_count == 1:
+                    known_reason = known_texts[0]
+                elif known_count:
+                    known_reason = f'{known_count} known errors:\n' + '\n'.join(known_texts)
+                else:
+                    known_reason = ''
                 
                 if unique_critical_count > 0:
                     status = 'CRITICAL'
@@ -4551,6 +4676,8 @@ class HealthMonitor:
                             else f'{unique_critical_count} critical errors:\n' + self._enrich_critical_log_reason(next(iter(critical_errors_found.values())))
                         ) if unique_critical_count > 0 else '',
                         'dismissable': True},
+                    'log_known_errors': {'active': known_count > 0, 'severity': known_severity,
+                        'reason': known_reason},
                 }
                 
                 # Track which sub-checks were dismissed
@@ -4624,6 +4751,14 @@ class HealthMonitor:
                         'error_key': 'log_critical_errors'
                     }
                 }
+                if known_count:
+                    log_checks['log_known_errors'] = {
+                        'status': _log_check_status('log_known_errors', True, known_severity),
+                        'detail': known_reason,
+                        'dismissable': True,
+                        'dismissed': 'log_known_errors' in dismissed_keys,
+                        'error_key': 'log_known_errors'
+                    }
                 
                 # Recalculate overall status considering dismissed items
                 active_issues = {k: v for k, v in log_checks.items() if v['status'] in ('WARNING', 'CRITICAL')}

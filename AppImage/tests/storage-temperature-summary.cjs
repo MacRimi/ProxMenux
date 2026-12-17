@@ -32,6 +32,11 @@ for (const [name, rotation_rate, values] of [['sda',7200,[59.9,60,64.9,65]],['sd
     check(`${name} exact custom ${temperature - 20}`, [{name,rotation_rate,temperature:temperature-20}], expected, {HDD:{warn:40,hot:45},SSD:{warn:50,hot:55},NVMe:{warn:60,hot:65}});
   }
 }
+// eMMC and SD cards have no temperature sensor: no missing reading to report.
+const card = {name:'mmcblk0', media_kind:'eMMC', temperature:0};
+check('card without sensor', [card], {normal:0,warning:0,critical:0,unavailable:0});
+check('card next to a disk', [card, {name:'sda',rotation_rate:7200,temperature:30}], {normal:1,warning:0,critical:0,unavailable:0});
+check('card that reports a reading', [{...card, temperature:40}], {normal:1,warning:0,critical:0,unavailable:0});
 console.log('PASS availability, mixed counts, default/custom boundaries');
 
 // Render the actual Physical Disks JSX with the real Card/Badge and provider lookup.
@@ -68,6 +73,11 @@ const empty = render([]);
 assert.ok(empty.includes('No disks'), 'empty array must show neutral No disks');
 assert.ok(!empty.includes('text-green-500'), 'empty is not green');
 console.log('PASS empty JSX is neutral');
+const cardOnly = render([card]);
+assert.ok(cardOnly.includes('Temperatures unavailable') && !cardOnly.includes('Unavailable:') && !cardOnly.includes('text-green-500'), 'a card alone has no reading to count');
+const cardAndDisk = render([card, {name:'sda',rotation_rate:7200,temperature:30}]);
+assert.ok(cardAndDisk.includes('Temperatures normal') && !cardAndDisk.includes('Unavailable:'), 'a card does not make the data incomplete');
+console.log('PASS cards without a sensor are not missing readings');
 const disk = temperature => ({name:'sda',rotation_rate:7200,temperature});
 const fixtures = [
   [[], ['No disks'], 'neutral'],

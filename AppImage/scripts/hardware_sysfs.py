@@ -1,0 +1,423 @@
+"""What sysfs says about sensors, network adapters and GPUs.
+
+The Hardware page and the audit inventory read the same devices through
+these helpers, on x86 and on ARM boards alike. Everything is decided from
+what the kernel exposes (hwmon, thermal zones, the device tree, the bus a
+device hangs from), never from board names.
+"""
+
+import os
+import re
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+
+HWMON_ROOT = "/sys/class/hwmon"
+NET_ROOT = "/sys/class/net"
+DRM_ROOT = "/sys/class/drm"
+PCI_ROOT = "/sys/bus/pci/devices"
+DEVICE_TREE = "/proc/device-tree"
+
+_PCI_ADDRESS = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$")
+_BARE_TEMP = re.compile(r"^temp\d+$")
+
+# Drivers that hold a PCI function without making it a network interface:
+# passthrough to a VM, or a userspace (DPDK) data plane.
+_DETACHED_DRIVERS = {"vfio-pci", "pci-stub", "uio_pci_generic", "igb_uio"}
+
+# Framebuffers and virtual or USB display drivers, which are not GPUs.
+_NOT_GPU_DRIVERS = {"simpledrm", "efifb", "efidrm", "vesadrm", "ofdrm",
+                    "vkms", "vgem", "evdi", "udl"}
+
+
+# --- sensors output ---------------------------------------------------------
+
+def _is_chip_header(line: str, lines: List[str], index: int) -> bool:
+    # A chip name never contains blanks; reading lines always do. The name
+    # may contain ':' (an MDIO PHY such as "r8169_1_800:00-mdio-0"), so the
+    # "Adapter:" line under it is what marks it.
+    if any(char.isspace() for char in line):
+        return False
+    if ":" not in line:
+        return True
+    for following in lines[index + 1:]:
+        following = following.strip()
+        if following:
+            return following.startswith("Adapter:")
+    return False
+
+
+def iter_sensor_readings(output: str) -> Iterator[Tuple[Optional[str], Optional[str], str, str]]:
+    """(chip, adapter, label, value) for every reading of `sensors`."""
+    lines = (output or "").split("\n")
+    chip = adapter = None
+    for index, raw in enumerate(lines):
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("Adapter:"):
+            adapter = line.replace("Adapter:", "").strip()
+            continue
+        if _is_chip_header(line, lines, index):
+            chip = line
+            continue
+        if ":" in line:
+            label, value = line.split(":", 1)
+            yield chip, adapter, label.strip(), value.strip()
+
+
+# --- hwmon chips ------------------------------------------------------------
+
+def _read(path: str) -> str:
+    try:
+        with open(path, "rb") as handle:
+            return handle.read().split(b"\x00", 1)[0].decode("utf-8", "ignore").strip()
+    except OSError:
+        return ""
+
+
+def _read_list(path: str) -> List[str]:
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read()
+    except OSError:
+        return []
+    return [part.decode("utf-8", "ignore").strip() for part in raw.split(b"\x00") if part.strip()]
+
+
+def _realpath(path: str) -> str:
+    try:
+        return os.path.realpath(path) if os.path.exists(path) else ""
+    except OSError:
+        return ""
+
+
+def _subsystem(device: str) -> str:
+    target = _realpath(os.path.join(device, "subsystem"))
+    return os.path.basename(target) if target else ""
+
+
+def _driver(device: str) -> str:
+    target = _realpath(os.path.join(device, "driver"))
+    return os.path.basename(target) if target else ""
+
+
+def _nearest_pci(device: str) -> str:
+    for part in reversed(device.split(os.sep)):
+        if _PCI_ADDRESS.match(part):
+            return part
+    return ""
+
+
+def _chip_matches(device: str, bus: str, address: str) -> bool:
+    """Whether a hwmon device is the one lm-sensors names bus-address."""
+    if not address:
+        return False
+    try:
+        number = int(address, 16)
+    except ValueError:
+        return False
+    if bus == "pci":
+        # lm-sensors writes bus << 8 | devfn
+        slot = _nearest_pci(device)
+        if not slot:
+            return False
+        bus_no, devfn = number >> 8, number & 0xFF
+        return slot.endswith(f"{bus_no:02x}:{devfn >> 3:02x}.{devfn & 7}")
+    base = os.path.basename(device)
+    if bus == "virtual":
+        return base == f"thermal_zone{number}"
+    significant = address.lstrip("0").lower()
+    return base.endswith(f".{number}") or bool(significant and significant in base.lower())
+
+
+def find_hwmon(chip: str, hwmon_root: str = HWMON_ROOT) -> str:
+    """The hwmon directory behind a `sensors` chip name, or "" when it
+    cannot be told apart from another chip with the same name."""
+    if not chip:
+        return ""
+    # hwmon names never contain '-', so the first field is the name
+    parts = chip.split("-")
+    name = parts[0]
+    bus = parts[1] if len(parts) > 1 else ""
+    address = parts[-1] if len(parts) > 2 else ""
+    try:
+        entries = sorted(os.listdir(hwmon_root))
+    except OSError:
+        return ""
+    candidates = [os.path.join(hwmon_root, entry) for entry in entries
+                  if _read(os.path.join(hwmon_root, entry, "name")) == name]
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else ""
+    matching = [path for path in candidates
+                if _chip_matches(_realpath(os.path.join(path, "device")), bus, address)]
+    return matching[0] if len(matching) == 1 else ""
+
+
+def _network_interface(device: str, levels: int = 4) -> str:
+    """The interface of the network device a sensor sits on or under."""
+    # Thermal zones live under the virtual tree, next to bridges and taps
+    if "virtual" in device.split(os.sep):
+        return ""
+    current = device
+    for _ in range(levels):
+        if not current or os.path.basename(current) in ("", "devices", "platform"):
+            break
+        try:
+            names = sorted(os.listdir(os.path.join(current, "net")))
+        except OSError:
+            names = []
+        if names:
+            return names[0]
+        current = os.path.dirname(current)
+    return ""
+
+
+def chip_facts(chip: str, hwmon_root: str = HWMON_ROOT,
+               dt_root: str = DEVICE_TREE) -> Dict[str, Any]:
+    """What sysfs tells about the device behind a `sensors` chip."""
+    parts = (chip or "").split("-")
+    facts: Dict[str, Any] = {"hwmon": parts[0], "bus": parts[1] if len(parts) > 1 else ""}
+    # lm-sensors calls every platform device an "ISA adapter"; a
+    # device-tree board has no ISA bus behind it.
+    if facts["bus"] == "isa" and os.path.isdir(dt_root):
+        facts["isa_on_device_tree"] = True
+    hwmon = find_hwmon(chip, hwmon_root)
+    if not hwmon:
+        return facts
+    device = _realpath(os.path.join(hwmon, "device"))
+    if not device:
+        return facts
+    facts["of_node"] = os.path.exists(os.path.join(device, "of_node"))
+    if _subsystem(device) == "thermal":
+        # Only zones the device tree describes are named after their type;
+        # ACPI and driver zones (acpitz, pch_*, iwlwifi_*) keep the label
+        # and adapter rules.
+        zone_type = _read(os.path.join(device, "type"))
+        if zone_type and os.path.isdir(os.path.join(dt_root, "thermal-zones", zone_type)):
+            facts["zone_type"] = zone_type
+    interface = _network_interface(device)
+    if interface:
+        facts["interface"] = interface
+        facts["pci_slot"] = _nearest_pci(device)
+    return facts
+
+
+def humanize(name: str) -> str:
+    """rp1_adc -> RP1 ADC: short tokens read as acronyms."""
+    words = []
+    for token in re.split(r"[_\-\s]+", name or ""):
+        if not token:
+            continue
+        if token.lower() == "soc":
+            words.append("SoC")
+        elif len(token) <= 4:
+            words.append(token.upper())
+        else:
+            words.append(token)
+    return " ".join(words)
+
+
+def _zone_sensor(zone_type: str) -> Tuple[str, str]:
+    base = re.sub(r"[-_]?thermal$", "", zone_type.strip(), flags=re.I) or zone_type
+    tokens = re.split(r"[_\-\s]+", base.lower())
+    if any("gpu" in token for token in tokens):
+        kind = "gpu"
+    elif any("cpu" in token or "core" in token or token == "soc" for token in tokens):
+        kind = "cpu"
+    else:
+        kind = "other"
+    return humanize(base), kind
+
+
+def platform_sensor(label: str, facts: Dict[str, Any], is_cpu_chip: Callable[[str], bool],
+                    pci_names: Optional[Dict[str, str]] = None) -> Optional[Tuple[str, str]]:
+    """(name, type) for a temperature that only sysfs can name, or None.
+
+    Meant for readings the label and adapter rules leave unnamed: the bare
+    tempN of CPU thermal zones, network PHYs, device-tree thermal zones and
+    device-tree chips.
+    """
+    bare = bool(_BARE_TEMP.match((label or "").lower()))
+    hwmon = facts.get("hwmon", "")
+    if bare and is_cpu_chip(hwmon):
+        return "CPU", "cpu"
+    interface = facts.get("interface")
+    if interface and (bare or facts.get("bus") == "mdio"):
+        name = f"{interface} PHY" if facts.get("bus") == "mdio" else interface
+        slot = facts.get("pci_slot", "")
+        model = (pci_names or {}).get(slot, "") if slot else ""
+        if model:
+            name = f"{name} ({model})"
+        return name, "pci" if slot else "other"
+    if not bare:
+        return None
+    if facts.get("zone_type"):
+        return _zone_sensor(facts["zone_type"])
+    if facts.get("of_node"):
+        return humanize(hwmon), "other"
+    return None
+
+
+def pci_device_names(lspci_vmm: str) -> Dict[str, str]:
+    """Full PCI address -> device name, from `lspci -vmm`."""
+    names: Dict[str, str] = {}
+    slot = device = ""
+    for line in (lspci_vmm or "").split("\n") + [""]:
+        line = line.strip()
+        if not line:
+            if slot and device:
+                names[full_pci_address(slot)] = device
+            slot = device = ""
+        elif line.startswith("Slot:"):
+            slot = line.split(":", 1)[1].strip()
+        elif line.startswith("Device:"):
+            device = line.split(":", 1)[1].strip()
+    return names
+
+
+def full_pci_address(slot: str) -> str:
+    """lspci leaves out domain 0000: 01:00.0 -> 0000:01:00.0."""
+    slot = (slot or "").strip().lower()
+    return slot if slot.count(":") >= 2 else f"0000:{slot}"
+
+
+# --- network adapters -------------------------------------------------------
+
+def network_adapters(net_root: str = NET_ROOT) -> List[Dict[str, Any]]:
+    """Physical adapters only: an interface backed by a real device."""
+    adapters: List[Dict[str, Any]] = []
+    try:
+        entries = sorted(os.listdir(net_root))
+    except OSError:
+        return adapters
+    for name in entries:
+        iface = os.path.join(net_root, name)
+        device = _realpath(os.path.join(iface, "device"))
+        if not device:
+            continue
+        speed = _read(os.path.join(iface, "speed"))
+        subsystem = _subsystem(device)
+        pci_slot = _nearest_pci(device)
+        if subsystem == "usb" or "/usb" in device:
+            bus = "usb"
+        elif pci_slot:
+            bus = "pci"
+        else:
+            bus = subsystem or "platform"
+        compatible = _read_list(os.path.join(device, "of_node", "compatible"))
+        adapters.append({
+            "name": name,
+            "mac": _read(os.path.join(iface, "address")),
+            "state": _read(os.path.join(iface, "operstate")),
+            # An interface that is down reports -1, which is not a speed.
+            "speed_mbps": int(speed) if speed.lstrip("-").isdigit() and int(speed) > 0 else None,
+            "driver": _driver(device),
+            "pci": os.path.basename(device),
+            "bus": bus,
+            "pci_slot": pci_slot,
+            "compatible": compatible[0] if compatible else "",
+            "wireless": os.path.exists(os.path.join(iface, "wireless"))
+                        or os.path.exists(os.path.join(iface, "phy80211")),
+        })
+    return adapters
+
+
+def _consumers(device: str) -> List[str]:
+    """Devices that depend on this one through a device link."""
+    found = []
+    try:
+        entries = sorted(os.listdir(device))
+    except OSError:
+        return found
+    for entry in entries:
+        if entry.startswith("consumer:"):
+            consumer = _realpath(os.path.join(device, entry, "consumer"))
+            if consumer:
+                found.append(consumer)
+    return found
+
+
+def pci_function_is_nic(slot: str, driver: str, adapters: List[Dict[str, Any]],
+                        pci_root: str = PCI_ROOT) -> bool:
+    """Whether a network-class PCI function is a network adapter.
+
+    Some SoC I/O controllers report the network class while their network
+    port is a separate platform device that depends on them. Such a
+    function is not a network adapter: its driver is bound, no interface is
+    its own, and one of its device-link consumers is a network interface.
+    Every other function stays a network adapter.
+    """
+    if not driver or driver in _DETACHED_DRIVERS:
+        return True
+    address = full_pci_address(slot)
+    if any(adapter.get("pci_slot") == address for adapter in adapters):
+        return True
+    device = os.path.join(pci_root, address)
+    if not os.path.isdir(device):
+        return True
+    if os.path.isdir(os.path.join(device, "net")) or os.path.isdir(os.path.join(device, "ieee80211")):
+        return True
+    names = {adapter.get("name") for adapter in adapters}
+    for consumer in _consumers(device):
+        try:
+            interfaces = os.listdir(os.path.join(consumer, "net"))
+        except OSError:
+            continue
+        if names.intersection(interfaces):
+            return False
+    return True
+
+
+# --- GPUs that are not PCI devices ------------------------------------------
+
+def platform_gpus(drm_root: str = DRM_ROOT, vendor_names: Optional[Callable[[str], str]] = None) -> List[Dict[str, Any]]:
+    """DRM devices of SoCs (V3D, Mali, Adreno...), one entry per device with
+    its /dev/dri nodes. PCI GPUs are left to lspci."""
+    devices: Dict[str, Dict[str, Any]] = {}
+    try:
+        entries = sorted(os.listdir(drm_root))
+    except OSError:
+        return []
+    for entry in entries:
+        if not re.fullmatch(r"(card|renderD)\d+", entry):
+            continue
+        device = _realpath(os.path.join(drm_root, entry, "device"))
+        if not device or _nearest_pci(device) or "/usb" in device:
+            continue
+        driver = _driver(device)
+        if not driver or driver in _NOT_GPU_DRIVERS:
+            continue
+        info = devices.setdefault(device, {"driver": driver, "nodes": [], "device": device})
+        info["nodes"].append(f"/dev/dri/{entry}")
+
+    gpus = []
+    for device, info in devices.items():
+        # A DRM device without a render node is a display controller
+        # (KMS only): no 3D engine and nothing to hand to a guest.
+        if not any("renderD" in node for node in info["nodes"]):
+            continue
+        compatible = _read_list(os.path.join(device, "of_node", "compatible"))
+        vendor, _, model = (compatible[0] if compatible else "").partition(",")
+        vendor_name = (vendor_names(vendor) if vendor_names else "") or vendor or info["driver"]
+        gpus.append({
+            # A stable id in place of a PCI slot
+            "slot": f"platform:{os.path.basename(device)}",
+            "name": gpu_model_name(model) or info["driver"],
+            "vendor": vendor_name,
+            "type": "Integrated",
+            "bus": "platform",
+            "pci_driver": info["driver"],
+            "compatible": compatible[0] if compatible else "",
+            "drm_nodes": sorted(info["nodes"], key=lambda node: ("renderD" in node, node)),
+            "render": True,
+        })
+    return sorted(gpus, key=lambda gpu: gpu["slot"])
+
+
+def gpu_model_name(model: str) -> str:
+    """2712-v3d -> V3D, rk3588-mali -> Mali: the SoC part number in front
+    of a device-tree model is left out."""
+    tokens = [token for token in re.split(r"[_\-\s]+", model or "") if token]
+    while len(tokens) > 1 and re.fullmatch(r"[a-z]*\d+[a-z0-9]*", tokens[0].lower()):
+        tokens.pop(0)
+    return " ".join(token.upper() if len(token) <= 3 or any(c.isdigit() for c in token)
+                    else token[0].upper() + token[1:] for token in tokens)

@@ -1024,6 +1024,7 @@
   "Boot": "Zavádzanie",
   "Boot Disk": "Bootovací disk",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Boot súbory boli znovu vytvorené - reštartujte host, aby sa zlúčené nastavenie aktivovalo.",
+  "Boot command line points to a root device not present on this host:": "Zavádzací príkazový riadok odkazuje na koreňové zariadenie, ktoré na tomto hostovi nie je:",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Spúšťajte počítače cez sieť a z jednej ponuky inštalujte operačné systémy alebo spúšťajte nástroje na obnovu.",
   "Boot disk:": "Zavádzací disk:",
   "Boot order set to": "Poradie bootovania nastavené na",

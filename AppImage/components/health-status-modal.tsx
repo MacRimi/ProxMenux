@@ -377,6 +377,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
       "No temperature sensor detected - install lm-sensors if hardware supports it": t("healthStatus.details.noTemperatureSensor"),
       "Sustained high CPU usage": t("healthStatus.details.cpuHighSustained"),
       "Temperature elevated": t("healthStatus.details.temperatureElevated"),
+      "Supply voltage normal": t("healthStatus.details.supplyVoltageNormal"),
       "No swap configured": t("healthStatus.details.noSwapConfigured"),
       "High RAM usage sustained": t("healthStatus.details.ramHighSustained"),
       "Swap nearly full with RAM tight": t("healthStatus.details.swapRamPressure"),
@@ -473,6 +474,10 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     if (match) return t("healthStatus.details.cpuCheckFailed", { error: match[1] })
     match = value.match(/^Sensor temperature (\d+(?:\.\d+)?)°C >80°C; high samples span ((?:\d+m )?\d+s)$/)
     if (match) return t("healthStatus.details.sensorHighSamplesSpan", { temperature: match[1], duration: match[2] })
+    match = value.match(/^Power supply (undervoltage|overvoltage) detected \((.+)\)$/)
+    if (match) return t(match[1] === "undervoltage" ? "healthStatus.details.supplyUndervoltage" : "healthStatus.details.supplyOvervoltage", { sources: match[2] })
+    match = value.match(/^Undervoltage detected in the kernel log \((.+)\)$/)
+    if (match) return t("healthStatus.details.supplyUndervoltageLog", { time: match[1] })
     match = value.match(/^RAM >(\d+(?:\.\d+)?)% sustained for (\d+)s$/)
     if (match) return t("healthStatus.details.ramSustained", { threshold: match[1], seconds: match[2] })
     match = value.match(/^Memory pressure: swap (\d+)% used and only (\d+)% RAM available$/)
@@ -708,10 +713,10 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
 
   const formatCheckLabel = (key: string): string => {
     const knownKeys = new Set([
-      "cpu_usage", "cpu_temperature", "ram_usage", "swap_usage", "root_filesystem",
+      "cpu_usage", "cpu_temperature", "power_supply", "ram_usage", "swap_usage", "root_filesystem",
       "smart_health", "io_errors", "zfs_pools", "lvm_volumes", "lvm_check", "connectivity",
       "qmp_communication", "container_startup", "vm_startup", "oom_killer", "cluster_mode",
-      "log_error_cascade", "log_error_spike", "log_persistent_errors", "log_critical_errors",
+      "log_error_cascade", "log_error_spike", "log_persistent_errors", "log_critical_errors", "log_known_errors",
       "pve_version", "security_updates", "system_age", "pending_updates", "kernel_pve", "uptime", "reboot_required",
       "certificates", "login_attempts", "fail2ban", "proxmox_storages",
     ])

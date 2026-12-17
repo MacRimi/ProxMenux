@@ -13,7 +13,7 @@ import { formatStorage as sharedFormatStorage } from "../lib/utils"
 import { DiskTemperatureDetailModal } from "./disk-temperature-detail-modal"
 import { DiskTemperatureCard } from "./disk-temperature-card"
 import { DiskTempSparkline } from "./disk-temp-sparkline"
-import { getDiskType as resolveDiskType } from "../lib/disk-type"
+import { getDiskType as resolveDiskType, diskTemperatureClass, diskHasSmart, diskTypeBadge, type DiskType } from "../lib/disk-type"
 import { APP_VERSION } from "../lib/version"
 import { useT } from "@/lib/i18n/provider"
 import { useGroupDisksByController } from "../lib/storage-display"
@@ -90,10 +90,20 @@ interface DiskInfo {
   used?: number
   available?: number
   usage_percent?: number
-  reallocated_sectors?: number
-  pending_sectors?: number
-  crc_errors?: number
+  // null when smartctl never read them (no SMART, or the read failed).
+  reallocated_sectors?: number | null
+  pending_sectors?: number | null
+  crc_errors?: number | null
   rotation_rate?: number
+  // "eMMC" | "SD" for a card bound by the kernel's MMC core.
+  media_kind?: string | null
+  // Wear an eMMC reports itself: rated life used and spare blocks state.
+  emmc_health?: {
+    life_used?: string
+    life_used_pct?: number
+    reserve?: "normal" | "warning" | "urgent"
+    health?: string
+  } | null
   power_cycles?: number
   percentage_used?: number // NVMe: Percentage Used (0-100)
   media_wearout_indicator?: number // SSD: Media Wearout Indicator
@@ -199,6 +209,7 @@ interface StorageController {
 
 interface StorageData {
   total: number
+  total_bytes?: number
   used: number
   available: number
   disks: DiskInfo[]
@@ -591,6 +602,11 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     if (n < 10) return "warn"
     return "fail"
   }
+  // Spare blocks of an eMMC, as its pre-EOL indicator reports them.
+  const reserveTone = (reserve: string): "ok" | "warn" | "fail" =>
+    reserve === "urgent" ? "fail" : reserve === "warning" ? "warn" : "ok"
+  const reserveToneClass = (reserve: string) =>
+    ({ ok: "text-green-500", warn: "text-yellow-500", fail: "text-red-500" })[reserveTone(reserve)]
   const smartStatusTone = (s: string | undefined): "ok" | "warn" | "fail" => {
     const v = (s || "").toLowerCase()
     if (v === "passed" || v === "ok") return "ok"
@@ -656,7 +672,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
   // footer with serial + "Ver detalles →". Replaces the previous
   // duplicated mobile/desktop full-width rows.
   const renderDiskCardV2 = (disk: DiskInfo) => {
-    const type = getDiskTypeBadge(disk.name, disk.rotation_rate)
+    const type = getDiskTypeBadge(disk.name, disk.rotation_rate, disk.media_kind)
     // Pick the most relevant wear metric for the device class.
     // Wear values are percentages used, while SSD life is percentage remaining.
     const wearPct = getWearIndicator(disk)?.value ?? null
@@ -794,7 +810,26 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
               <span className="font-medium">{formatHours(disk.power_on_hours)}</span>
             </div>
           )}
-          {disk.crc_errors !== undefined && (
+          {disk.emmc_health?.life_used && (
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                {t("storage.wear.lifeUsed")}
+              </span>
+              <span className="font-medium">{disk.emmc_health.life_used}</span>
+            </div>
+          )}
+          {disk.emmc_health?.reserve && (
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                {t("storage.emmcReserve")}
+              </span>
+              <span className={`font-medium flex items-center gap-1.5 ${reserveToneClass(disk.emmc_health.reserve)}`}>
+                <StatusDot tone={reserveTone(disk.emmc_health.reserve)} />
+                {t(`storage.emmcReserveStates.${disk.emmc_health.reserve}`)}
+              </span>
+            </div>
+          )}
+          {disk.crc_errors != null && (
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {t("storage.crcErrors")}
@@ -814,7 +849,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
             </div>
           )}
           {/* Reallocated only meaningful on rotating disks. */}
-          {disk.reallocated_sectors !== undefined && resolveDiskType(disk.name, disk.rotation_rate) === "HDD" && (
+          {disk.reallocated_sectors != null && resolveDiskType(disk.name, disk.rotation_rate, disk.media_kind) === "HDD" && (
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {t("storage.reallocatedShort")}
@@ -864,13 +899,13 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     )
   }
 
-  const getTempColor = (temp: number, diskName?: string, rotationRate?: number) => {
+  const getTempColor = (temp: number, diskName?: string, rotationRate?: number, mediaKind?: string | null) => {
     if (temp === 0) return "text-gray-500"
 
     // Resolve disk class → threshold pair from the user-configurable
     // backend (single source of truth). The semantics: temp BELOW warn
     // is green, between warn and hot is amber, hot or above is red.
-    const cls: keyof DiskTempMap = resolveDiskType(diskName ?? "", rotationRate)
+    const cls: keyof DiskTempMap = diskTemperatureClass(resolveDiskType(diskName ?? "", rotationRate, mediaKind))
     const t = dtThresholds[cls]
     if (temp >= t.hot) return "text-red-500"
     if (temp >= t.warn) return "text-yellow-500"
@@ -901,8 +936,10 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     return t("storage.duration.daysShort", { days: totalDays })
   }
 
-  const formatRotationRate = (diskName: string, rpm: number | undefined) => {
-    if (getDiskType(diskName, rpm) !== "HDD") return "SSD"
+  const formatRotationRate = (diskName: string, rpm: number | undefined, mediaKind?: string | null) => {
+    const diskType = getDiskType(diskName, rpm, mediaKind)
+    if (diskType === "eMMC" || diskType === "SD") return diskType
+    if (diskType !== "HDD") return "SSD"
     return rpm && rpm > 0 ? `${rpm.toLocaleString()} RPM` : t("common.notAvailable")
   }
 
@@ -910,27 +947,11 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
   // doesn't need to be touched. The actual rules live in
   // lib/disk-type.ts (single source of truth across Storage page,
   // Hardware page, and any future consumer).
-  const getDiskType = (diskName: string, rotationRate: number | undefined): string =>
-    resolveDiskType(diskName, rotationRate)
+  const getDiskType = (diskName: string, rotationRate: number | undefined, mediaKind?: string | null): DiskType =>
+    resolveDiskType(diskName, rotationRate, mediaKind)
 
-  const getDiskTypeBadge = (diskName: string, rotationRate: number | undefined) => {
-    const diskType = getDiskType(diskName, rotationRate)
-    const badgeStyles: Record<string, { className: string; label: string }> = {
-      NVMe: {
-        className: "bg-purple-500/10 text-purple-500 border-purple-500/20",
-        label: "NVMe",
-      },
-      SSD: {
-        className: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
-        label: "SSD",
-      },
-      HDD: {
-        className: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-        label: "HDD",
-      },
-    }
-    return badgeStyles[diskType]
-  }
+  const getDiskTypeBadge = (diskName: string, rotationRate: number | undefined, mediaKind?: string | null) =>
+    diskTypeBadge(resolveDiskType(diskName, rotationRate, mediaKind))
 
   const handleDiskClick = async (disk: DiskInfo) => {
     setSelectedDisk(disk)
@@ -1048,7 +1069,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
   }
 
   const getWearIndicator = (disk: DiskInfo): { value: number; label: string } | null => {
-    const diskType = getDiskType(disk.name, disk.rotation_rate)
+    const diskType = getDiskType(disk.name, disk.rotation_rate, disk.media_kind)
 
     // An NVMe drive behind a USB bridge is named sdX but still reports its NVMe wear.
     if (typeof disk.percentage_used === "number") {
@@ -1120,18 +1141,19 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     let unavailable = 0
 
     storageData.disks.forEach((disk) => {
+      const diskType = getDiskType(disk.name, disk.rotation_rate, disk.media_kind)
+      const hasReading = typeof disk.temperature === "number" && Number.isFinite(disk.temperature) && disk.temperature > 0
+      // eMMC and SD cards have no temperature sensor: not a missing reading.
+      if (!hasReading && !diskHasSmart(diskType)) return
       // Match disk rows: policy-suppressed cached readings are not live temperatures.
-      if (disk.standby || disk.excluded || typeof disk.temperature !== "number" ||
-          !Number.isFinite(disk.temperature) || disk.temperature <= 0) {
+      if (disk.standby || disk.excluded || !hasReading) {
         unavailable++
         return
       }
 
       // Only usable readings enter the existing configurable threshold lookup.
       // Keep the resolver and defaults shared with the per-disk temperature badge.
-      const diskType = getDiskType(disk.name, disk.rotation_rate)
-      const cls: keyof DiskTempMap =
-        diskType === "NVMe" ? "NVMe" : diskType === "SSD" ? "SSD" : "HDD"
+      const cls: keyof DiskTempMap = diskTemperatureClass(diskType)
       const t = dtThresholds[cls]
       if (disk.temperature >= t.hot) critical++
       else if (disk.temperature >= t.warn) warning++
@@ -1143,12 +1165,14 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
 
   const getDiskTypesBreakdown = () => {
     if (!storageData || !Array.isArray(storageData.disks)) {
-      return { nvme: 0, ssd: 0, hdd: 0, usb: 0 }
+      return { nvme: 0, ssd: 0, hdd: 0, emmc: 0, sd: 0, usb: 0 }
     }
 
     let nvme = 0
     let ssd = 0
     let hdd = 0
+    let emmc = 0
+    let sd = 0
     let usb = 0
 
     storageData.disks.forEach((disk) => {
@@ -1156,13 +1180,15 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
         usb++
         return
       }
-      const diskType = getDiskType(disk.name, disk.rotation_rate)
+      const diskType = getDiskType(disk.name, disk.rotation_rate, disk.media_kind)
       if (diskType === "NVMe") nvme++
       else if (diskType === "SSD") ssd++
       else if (diskType === "HDD") hdd++
+      else if (diskType === "eMMC") emmc++
+      else if (diskType === "SD") sd++
     })
 
-    return { nvme, ssd, hdd, usb }
+    return { nvme, ssd, hdd, emmc, sd, usb }
   }
 
   const getWearProgressColor = (wearPercent: number): string => {
@@ -1474,7 +1500,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
         {(() => {
           const total = Math.max(1, storageData.disk_count || 0)
           const seg = 100 / total
-          const allTemperaturesNormal = storageData.disks.length > 0 && diskHealthBreakdown.unavailable === 0 && diskHealthBreakdown.warning === 0 && diskHealthBreakdown.critical === 0
+          const allTemperaturesNormal = diskHealthBreakdown.normal > 0 && diskHealthBreakdown.unavailable === 0 && diskHealthBreakdown.warning === 0 && diskHealthBreakdown.critical === 0
           const healthBadge = storageData.disks.length === 0
             ? <Badge variant="outline" className="bg-muted text-muted-foreground border-border">{t("storage.temperatureNoDisks")}</Badge>
             : allTemperaturesNormal
@@ -1488,10 +1514,14 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           const seg_cyan = '#06b6d4'
           const seg_blue = '#3b82f6'
           const seg_orange = '#f97316'
+          const seg_teal = '#14b8a6'
+          const seg_pink = '#ec4899'
           const segments: Array<{ color: string }> = []
           for (let i = 0; i < diskTypesBreakdown.nvme; i++) segments.push({ color: seg_purple })
           for (let i = 0; i < diskTypesBreakdown.ssd; i++) segments.push({ color: seg_cyan })
           for (let i = 0; i < diskTypesBreakdown.hdd; i++) segments.push({ color: seg_blue })
+          for (let i = 0; i < diskTypesBreakdown.emmc; i++) segments.push({ color: seg_teal })
+          for (let i = 0; i < diskTypesBreakdown.sd; i++) segments.push({ color: seg_pink })
           for (let i = 0; i < diskTypesBreakdown.usb; i++) segments.push({ color: seg_orange })
           return (
             <Card>
@@ -1506,9 +1536,13 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                     <span className="text-base font-medium ml-1 text-muted-foreground">{diskCountLabel(storageData.disk_count)}</span>
                   </div>
                   {/* The raw capacity of every physical disk together. */}
-                  {storageData.total > 0 && (
+                  {(storageData.total_bytes ?? storageData.total) > 0 && (
                     <div className="text-right leading-tight">
-                      <p className="text-xl font-semibold">{formatStorage(storageData.total * 1024)}</p>
+                      <p className="text-xl font-semibold">
+                        {formatStorage(
+                          storageData.total_bytes != null ? storageData.total_bytes / 1024 ** 3 : storageData.total * 1024,
+                        )}
+                      </p>
                       <p className="text-xs text-muted-foreground">{t("storage.totalCapacity")}</p>
                     </div>
                   )}
@@ -1531,6 +1565,8 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                   {diskTypesBreakdown.nvme > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_purple }}></span>{diskTypesBreakdown.nvme} NVMe</span>}
                   {diskTypesBreakdown.ssd > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_cyan }}></span>{diskTypesBreakdown.ssd} SSD</span>}
                   {diskTypesBreakdown.hdd > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_blue }}></span>{diskTypesBreakdown.hdd} HDD</span>}
+                  {diskTypesBreakdown.emmc > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_teal }}></span>{diskTypesBreakdown.emmc} eMMC</span>}
+                  {diskTypesBreakdown.sd > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_pink }}></span>{diskTypesBreakdown.sd} SD</span>}
                   {diskTypesBreakdown.usb > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_orange }}></span>{diskTypesBreakdown.usb} USB</span>}
                 </div>
               </CardContent>
@@ -2520,45 +2556,49 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                 {t("storage.overview")}
               </span>
             </button>
-            <button
-              onClick={() => setActiveModalTab("smart")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
-                activeModalTab === "smart"
-                  ? "border-green-500 text-green-500"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Activity className="h-4 w-4" />
-              <span className={activeModalTab === "smart" ? "" : "hidden sm:inline"}>
-                {t("storage.smart")}
-              </span>
-            </button>
-            <button
-              onClick={() => setActiveModalTab("history")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
-                activeModalTab === "history"
-                  ? "border-orange-500 text-orange-500"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Archive className="h-4 w-4" />
-              <span className={activeModalTab === "history" ? "" : "hidden sm:inline"}>
-                {t("storage.history")}
-              </span>
-            </button>
-            <button
-              onClick={() => setActiveModalTab("schedule")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
-                activeModalTab === "schedule"
-                  ? "border-purple-500 text-purple-500"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Clock className="h-4 w-4" />
-              <span className={activeModalTab === "schedule" ? "" : "hidden sm:inline"}>
-                {t("storage.schedule")}
-              </span>
-            </button>
+            {(!selectedDisk || diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind))) && (
+              <>
+              <button
+                onClick={() => setActiveModalTab("smart")}
+                className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                  activeModalTab === "smart"
+                    ? "border-green-500 text-green-500"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Activity className="h-4 w-4" />
+                <span className={activeModalTab === "smart" ? "" : "hidden sm:inline"}>
+                  {t("storage.smart")}
+                </span>
+              </button>
+              <button
+                onClick={() => setActiveModalTab("history")}
+                className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                  activeModalTab === "history"
+                    ? "border-orange-500 text-orange-500"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Archive className="h-4 w-4" />
+                <span className={activeModalTab === "history" ? "" : "hidden sm:inline"}>
+                  {t("storage.history")}
+                </span>
+              </button>
+              <button
+                onClick={() => setActiveModalTab("schedule")}
+                className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                  activeModalTab === "schedule"
+                    ? "border-purple-500 text-purple-500"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Clock className="h-4 w-4" />
+                <span className={activeModalTab === "schedule" ? "" : "hidden sm:inline"}>
+                  {t("storage.schedule")}
+                </span>
+              </button>
+              </>
+            )}
           </div>
           
           {/* Tab Content — the wrapper is a flex-col so each tab
@@ -2809,12 +2849,13 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                   with an inline 1-hour mini chart. The remaining attributes
                   flow below in the same 2-col grid as before.
                 */}
-                {selectedDisk.connection_type !== 'usb' && (
+                {selectedDisk.connection_type !== 'usb' &&
+                  diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
                   <div className="mb-4">
                     <DiskTemperatureCard
                       diskName={selectedDisk.name}
                       liveTemperature={selectedDisk.temperature}
-                      diskType={getDiskTypeBadge(selectedDisk.name, selectedDisk.rotation_rate).label}
+                      diskType={getDiskTypeBadge(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind).label}
                       onOpenDetail={selectedDisk.temperature > 0 ? () => setTempHistoryDisk(selectedDisk) : undefined}
                     />
                   </div>
@@ -2830,7 +2871,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t("storage.rotationRate")}</p>
-                    <p className="font-medium">{formatRotationRate(selectedDisk.name, selectedDisk.rotation_rate)}</p>
+                    <p className="font-medium">{formatRotationRate(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t("storage.powerCycles")}</p>
@@ -2853,45 +2894,66 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                       {healthLabel(selectedDisk.smart_status)}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("storage.reallocatedSectors")}</p>
-                    <p className={`font-medium flex items-center gap-1.5 ${
-                      counterTone(selectedDisk.reallocated_sectors) === "ok"
-                        ? "text-green-500"
-                        : counterTone(selectedDisk.reallocated_sectors) === "warn"
-                          ? "text-yellow-500"
-                          : "text-red-500"
-                    }`}>
-                      <StatusDot tone={counterTone(selectedDisk.reallocated_sectors)} />
-                      {selectedDisk.reallocated_sectors ?? 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("storage.pendingSectors")}</p>
-                    <p className={`font-medium flex items-center gap-1.5 ${
-                      counterTone(selectedDisk.pending_sectors) === "ok"
-                        ? "text-green-500"
-                        : counterTone(selectedDisk.pending_sectors) === "warn"
-                          ? "text-yellow-500"
-                          : "text-red-500"
-                    }`}>
-                      <StatusDot tone={counterTone(selectedDisk.pending_sectors)} />
-                      {selectedDisk.pending_sectors ?? 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("storage.crcErrors")}</p>
-                    <p className={`font-medium flex items-center gap-1.5 ${
-                      counterTone(selectedDisk.crc_errors) === "ok"
-                        ? "text-green-500"
-                        : counterTone(selectedDisk.crc_errors) === "warn"
-                          ? "text-yellow-500"
-                          : "text-red-500"
-                    }`}>
-                      <StatusDot tone={counterTone(selectedDisk.crc_errors)} />
-                      {selectedDisk.crc_errors ?? 0}
-                    </p>
-                  </div>
+                  {selectedDisk.reallocated_sectors != null && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.reallocatedSectors")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${
+                        counterTone(selectedDisk.reallocated_sectors) === "ok"
+                          ? "text-green-500"
+                          : counterTone(selectedDisk.reallocated_sectors) === "warn"
+                            ? "text-yellow-500"
+                            : "text-red-500"
+                      }`}>
+                        <StatusDot tone={counterTone(selectedDisk.reallocated_sectors)} />
+                        {selectedDisk.reallocated_sectors}
+                      </p>
+                    </div>
+                  )}
+                  {selectedDisk.pending_sectors != null && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.pendingSectors")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${
+                        counterTone(selectedDisk.pending_sectors) === "ok"
+                          ? "text-green-500"
+                          : counterTone(selectedDisk.pending_sectors) === "warn"
+                            ? "text-yellow-500"
+                            : "text-red-500"
+                      }`}>
+                        <StatusDot tone={counterTone(selectedDisk.pending_sectors)} />
+                        {selectedDisk.pending_sectors}
+                      </p>
+                    </div>
+                  )}
+                  {selectedDisk.crc_errors != null && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.crcErrors")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${
+                        counterTone(selectedDisk.crc_errors) === "ok"
+                          ? "text-green-500"
+                          : counterTone(selectedDisk.crc_errors) === "warn"
+                            ? "text-yellow-500"
+                            : "text-red-500"
+                      }`}>
+                        <StatusDot tone={counterTone(selectedDisk.crc_errors)} />
+                        {selectedDisk.crc_errors}
+                      </p>
+                    </div>
+                  )}
+                  {selectedDisk.emmc_health?.life_used && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.wear.lifeUsed")}</p>
+                      <p className="font-medium">{selectedDisk.emmc_health.life_used}</p>
+                    </div>
+                  )}
+                  {selectedDisk.emmc_health?.reserve && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.emmcReserve")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${reserveToneClass(selectedDisk.emmc_health.reserve)}`}>
+                        <StatusDot tone={reserveTone(selectedDisk.emmc_health.reserve)} />
+                        {t(`storage.emmcReserveStates.${selectedDisk.emmc_health.reserve}`)}
+                      </p>
+                    </div>
+                  )}
                   {/* USB drives lose the chart card; show plain temperature here. */}
                   {selectedDisk.connection_type === 'usb' && (
                     <div>
@@ -2992,17 +3054,17 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           )}
           
           {/* SMART Test Tab */}
-          {selectedDisk && activeModalTab === "smart" && (
+          {selectedDisk && activeModalTab === "smart" && diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
             <SmartTestTab disk={selectedDisk} observations={diskObservations} lastTestDate={smartJsonData?.timestamp || undefined} />
           )}
           
           {/* History Tab */}
-          {selectedDisk && activeModalTab === "history" && (
+          {selectedDisk && activeModalTab === "history" && diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
             <HistoryTab disk={selectedDisk} />
           )}
 
           {/* Schedule Tab */}
-          {selectedDisk && activeModalTab === "schedule" && (
+          {selectedDisk && activeModalTab === "schedule" && diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
             <ScheduleTab disk={selectedDisk} />
           )}
           </div>
@@ -3016,7 +3078,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           diskName={tempHistoryDisk.name}
           diskModel={tempHistoryDisk.model}
           liveTemperature={tempHistoryDisk.temperature}
-          diskType={getDiskTypeBadge(tempHistoryDisk.name, tempHistoryDisk.rotation_rate).label}
+          diskType={getDiskTypeBadge(tempHistoryDisk.name, tempHistoryDisk.rotation_rate, tempHistoryDisk.media_kind).label}
         />
       )}
     </div>
@@ -3472,11 +3534,11 @@ function openSmartReport(disk: DiskInfo, testStatus: SmartTestStatus, smartAttri
   }
   
   if ((disk.reallocated_sectors ?? 0) > 0) {
-    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.reallocatedTitle", { count: disk.reallocated_sectors })}</strong><p>${t("storage.smartReport.recommendations.reallocatedText")}</p></div></div>`)
+    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.reallocatedTitle", { count: disk.reallocated_sectors ?? 0 })}</strong><p>${t("storage.smartReport.recommendations.reallocatedText")}</p></div></div>`)
   }
   
   if ((disk.pending_sectors ?? 0) > 0) {
-    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.pendingTitle", { count: disk.pending_sectors })}</strong><p>${t("storage.smartReport.recommendations.pendingText")}</p></div></div>`)
+    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.pendingTitle", { count: disk.pending_sectors ?? 0 })}</strong><p>${t("storage.smartReport.recommendations.pendingText")}</p></div></div>`)
   }
   
   if (disk.temperature > 55 && diskType === 'HDD') {
@@ -4087,15 +4149,15 @@ function pmxPrint(){
   ${!isNvmeDisk ? `
   <div class="grid-3" style="margin-top:8px;">
     <div class="card card-c">
-      <div class="card-value" style="color:${(disk.pending_sectors ?? 0) > 0 ? '#dc2626' : '#16a34a'}">${disk.pending_sectors ?? 0}</div>
+      <div class="card-value" style="color:${disk.pending_sectors == null ? '#94a3b8' : disk.pending_sectors > 0 ? '#dc2626' : '#16a34a'}">${disk.pending_sectors ?? na}</div>
       <div class="card-label">${isSasDisk ? tSmart("labels.uncorrectedErrors") : tSmart("labels.pendingSectors")}</div>
     </div>
     <div class="card card-c">
-      <div class="card-value" style="color:${isSasDisk ? '#94a3b8' : (disk.crc_errors ?? 0) > 0 ? '#ca8a04' : '#16a34a'}">${isSasDisk ? na : (disk.crc_errors ?? 0)}</div>
+      <div class="card-value" style="color:${isSasDisk || disk.crc_errors == null ? '#94a3b8' : disk.crc_errors > 0 ? '#ca8a04' : '#16a34a'}">${isSasDisk ? na : (disk.crc_errors ?? na)}</div>
       <div class="card-label">${tSmart("labels.crcErrors")}</div>
     </div>
     <div class="card card-c">
-      <div class="card-value" style="color:${(disk.reallocated_sectors ?? 0) > 0 ? '#dc2626' : '#16a34a'}">${disk.reallocated_sectors ?? 0}</div>
+      <div class="card-value" style="color:${disk.reallocated_sectors == null ? '#94a3b8' : disk.reallocated_sectors > 0 ? '#dc2626' : '#16a34a'}">${disk.reallocated_sectors ?? na}</div>
       <div class="card-label">${isSasDisk ? tSmart("labels.grownDefects") : tSmart("labels.reallocatedSectors")}</div>
     </div>
   </div>

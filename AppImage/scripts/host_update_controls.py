@@ -113,8 +113,9 @@ def reboot_context():
         finally:
             os.close(fd)
     reboot = reboot_status()
-    return dict(result, allowed=reboot['state']=='required',
-                reason='required' if reboot['state']=='required' else 'current' if reboot['state']=='current' else 'unknown')
+    # A kernel the host cannot assess is not a failed check.
+    reason = reboot['state'] if reboot['state'] in ('required', 'current', 'not_applicable') else 'unknown'
+    return dict(result, allowed=reboot['state']=='required', reason=reason)
 
 
 if __name__ == '__main__':

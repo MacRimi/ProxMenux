@@ -1022,6 +1022,7 @@
   "Boot": "Arranque",
   "Boot Disk": "Disco de arranque",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Artefactos de arranque regenerados: reinicia el host para activar la configuración fusionada.",
+  "Boot command line points to a root device not present on this host:": "La línea de comandos de arranque apunta a un dispositivo raíz que no existe en este host:",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Arranca equipos por red para instalar sistemas operativos o ejecutar herramientas de rescate desde un solo menú.",
   "Boot disk:": "Disco de arranque:",
   "Boot order set to": "Orden de arranque establecido en",

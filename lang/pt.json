@@ -1024,6 +1024,7 @@
   "Boot": "Inicialização",
   "Boot Disk": "Disco de inicialização",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Artefatos de inicialização regenerados – reinicie o host para ativar a configuração mesclada.",
+  "Boot command line points to a root device not present on this host:": "A linha de comando de arranque aponta para um dispositivo raiz que não existe neste host:",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Inicialize computadores pela rede para instalar sistemas operacionais ou executar ferramentas de recuperação a partir de um único menu.",
   "Boot disk:": "Disco de inicialização:",
   "Boot order set to": "Ordem de inicialização definida como",

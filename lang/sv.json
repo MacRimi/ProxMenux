@@ -1024,6 +1024,7 @@
   "Boot": "Start",
   "Boot Disk": "Startskiva",
   "Boot artifacts regenerated — reboot the host to activate the merged config.": "Startartefakter återskapade — starta om värden för att aktivera den sammanslagna konfigurationen.",
+  "Boot command line points to a root device not present on this host:": "Startkommandoraden pekar på en rotenhet som inte finns på denna värd:",
   "Boot computers over the network to install operating systems or run rescue tools from one menu.": "Starta datorer via nätverket för att installera operativsystem eller köra återställningsverktyg från en gemensam meny.",
   "Boot disk:": "Startskiva:",
   "Boot order set to": "Startordning inställd på",

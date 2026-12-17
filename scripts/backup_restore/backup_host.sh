@@ -1895,6 +1895,9 @@ _rs_apply() {
         # in $RS_SKIP_PATHS is one absolute path per line. Matching is
         # exact-or-descendant so "/etc/zfs/zpool.cache" listed in the
         # skip set covers itself when rel == "etc/zfs/zpool.cache".
+        # A skipped path inside a restored directory is excluded from
+        # the copy, and the host keeps its own file.
+        local -a skip_excludes=()
         if [[ -n "${RS_SKIP_PATHS:-}" ]]; then
             local _abs="/$rel" _skip=""
             while IFS= read -r _skip; do
@@ -1903,6 +1906,7 @@ _rs_apply() {
                     ((skipped++))
                     continue 2
                 fi
+                [[ "$_skip" == "$_abs"/* ]] && skip_excludes+=(--exclude="/${_skip#"$_abs"/}")
             done <<<"$RS_SKIP_PATHS"
         fi
 
@@ -1939,8 +1943,8 @@ _rs_apply() {
             [[ "${HB_RESTORE_INCLUDE_ZFS:-0}" != "1" ]] && { ((skipped++)); continue; }
         fi
 
-        local -a state_excludes=()
-        [[ "$rel" == "var/lib/proxmenux" ]] && mapfile -t state_excludes < <(hb_state_dir_excludes)
+        local -a state_excludes=("${skip_excludes[@]}")
+        [[ "$rel" == "var/lib/proxmenux" ]] && mapfile -t -O "${#state_excludes[@]}" state_excludes < <(hb_state_dir_excludes)
 
         _rs_has_oci_records "$src" "$rel" && records_in_backup=1
         local kept_list kept_exclude
@@ -3021,6 +3025,9 @@ _rs_run_complete_guided() {
             ["/etc/zfs/zpool.cache"]=1
             ["/etc/kernel/proxmox-boot-uuids"]=1
             ["/etc/fstab"]=1
+            ["/boot/firmware/cmdline.txt"]=1
+            ["/boot/cmdline.txt"]=1
+            ["/boot/extlinux/extlinux.conf"]=1
         )
         local dialog_signal=0
         local line key action reason
@@ -3304,7 +3311,7 @@ _rs_component_paths() {
         host_identity) printf '%s\n' etc/hostname etc/hosts ;;
         cron_jobs)     printf '%s\n' etc/cron.d etc/cron.daily etc/cron.hourly etc/cron.weekly etc/cron.monthly etc/cron.allow etc/cron.deny var/spool/cron/crontabs ;;
         apt_repos)     printf '%s\n' etc/apt ;;
-        kernel_boot)   printf '%s\n' etc/modules etc/modules-load.d etc/modprobe.d etc/default/grub etc/kernel etc/udev/rules.d etc/fstab etc/iscsi etc/multipath ;;
+        kernel_boot)   printf '%s\n' etc/modules etc/modules-load.d etc/modprobe.d etc/default/grub etc/kernel etc/udev/rules.d etc/fstab etc/iscsi etc/multipath boot/firmware/config.txt boot/firmware/cmdline.txt boot/config.txt boot/cmdline.txt boot/extlinux/extlinux.conf ;;
         systemd_custom) printf '%s\n' etc/systemd/system ;;
         scripts)       printf '%s\n' usr/local/bin usr/local/share/proxmenux root/bin root/scripts ;;
         root_config)   printf '%s\n' root/.bashrc root/.profile root/.bash_aliases root/.config ;;
@@ -3570,6 +3577,25 @@ _rs_run_custom_restore() {
     local -a selected_paths=()
 
     _rs_select_component_paths "$staging_root" selected_paths || return 1
+
+    # A boot command line naming a root device this host lacks would
+    # leave it unbootable: same skip as the complete restore.
+    export RS_SKIP_PATHS=""
+    local boot_skips="" boot_line boot_key boot_action boot_reason boot_sel
+    while IFS= read -r boot_line; do
+        [[ -z "$boot_line" ]] && continue
+        IFS=$'\t' read -r boot_key boot_action boot_reason <<<"$boot_line"
+        for boot_sel in "${selected_paths[@]}"; do
+            if [[ "$boot_key" == "/$boot_sel" || "$boot_key" == "/$boot_sel"/* ]]; then
+                RS_SKIP_PATHS+="${boot_key}"$'\n'
+                boot_skips+="  \Z1•\Zn \Zb${boot_key}\ZB"$'\n'"    ${boot_reason}"$'\n'
+                break
+            fi
+        done
+    done < <(hb_boot_cmdline_drift "$staging_root/rootfs" 2>/dev/null)
+    RS_SKIP_PATHS="${RS_SKIP_PATHS%$'\n'}"
+    export RS_SKIP_PATHS
+
     _rs_collect_stats_for_paths "${selected_paths[@]}"
 
     # ── Smart auto-strategy (no 6-option menu any more) ──
@@ -3623,6 +3649,9 @@ _rs_run_custom_restore() {
     fi
     if [[ -n "${RS_HYDRATION_SUMMARY:-}" ]]; then
         body+=$'\n'"${RS_HYDRATION_SUMMARY}"
+    fi
+    if [[ -n "$boot_skips" ]]; then
+        body+=$'\n'"$(translate "The backup metadata was compared against this host. The following items will be SKIPPED to keep the boot safe:")"$'\n'"${boot_skips}"
     fi
     if (( pending_count > 0 )); then
         body+=$'\n'"\Zb\Z4$(translate "A reboot will be required to complete the restore.")\Zn"$'\n'

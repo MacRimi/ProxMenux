@@ -170,6 +170,30 @@ _run_test() {
     return 0
 }
 
+SYS_BLOCK="/sys/block"
+
+# Whether a whole disk can answer SMART. Leaves out virtual devices, the
+# hardware areas of another disk (eMMC boot partitions), a removable slot
+# with no medium and eMMC/SD cards, which smartctl cannot address. Same
+# rules as the Monitor's disk_identity.is_physical_disk.
+is_smart_disk() {
+    local name="$1" size="$2" parent
+    case "$name" in
+        loop*|zd*|zram*|nbd*|ram*|sr*|dm-*) return 1 ;;
+    esac
+    parent=$(basename "$(dirname "$(readlink -f "$SYS_BLOCK/$name")")")
+    if [[ "$parent" != "block" && "$parent" != "$name" && -d "$SYS_BLOCK/$parent" ]]; then
+        return 1
+    fi
+    if [[ "$size" == "0" && "$(cat "$SYS_BLOCK/$name/removable" 2>/dev/null)" == "1" ]]; then
+        return 1
+    fi
+    case "$(cat "$SYS_BLOCK/$name/device/type" 2>/dev/null)" in
+        MMC|SD|SDcombo) return 1 ;;
+    esac
+    return 0
+}
+
 # Get list of disks to test
 get_disk_list() {
     if [[ -n "$DISKS" && "$DISKS" != "all" ]]; then
@@ -177,7 +201,12 @@ get_disk_list() {
         echo "$DISKS" | tr ',' '\n'
     else
         # Get all physical disks
-        lsblk -dpno NAME,TYPE 2>/dev/null | awk '$2=="disk"{print $1}'
+        local path type size
+        lsblk -dbnpo NAME,TYPE,SIZE 2>/dev/null | while read -r path type size; do
+            if [[ "$type" == "disk" ]] && is_smart_disk "${path##*/}" "$size"; then
+                echo "$path"
+            fi
+        done
     fi
 }
 

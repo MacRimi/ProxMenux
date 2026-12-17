@@ -668,12 +668,6 @@
     "loadAxis": "Load",
     "memory": "Memory",
     "memoryUsage": "Memory Usage",
-    "zram": "ZRAM",
-    "zramCapacity": "Capacity",
-    "zramSwapUsed": "Swap used",
-    "zramAlgorithm": "Algorithm",
-    "zramCompressionRatio": "Compression ratio",
-    "zramPhysicalMemory": "Physical memory used",
     "user": "User",
     "system": "System",
     "cores": "Cores",
@@ -1000,6 +994,12 @@
     "powerCycles": "Power Cycles",
     "powerOn": "Power On",
     "crcErrors": "CRC Errors",
+    "emmcReserve": "Spare Blocks",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Warning",
+      "urgent": "Urgent"
+    },
     "reallocatedShort": "Realloc. Sectors",
     "serialShort": "S/N:",
     "viewDetails": "View details",
@@ -4258,6 +4258,9 @@
       "hostTitle": "Host firewall",
       "hostActive": "Host firewall is active for this node.",
       "clusterRequiredHint": "Enable the cluster firewall first, then enable the host firewall.",
+      "backendUnusableTitle": "The firewall cannot apply rules with this kernel",
+      "backendUnusableDescription": "The firewall applies its rules with the legacy variant of {tools}, which the running kernel does not support. Rules are saved but not applied. Install proxmox-firewall and enable nftables in the host firewall options, or switch the iptables, ip6tables and ebtables alternatives to their -nft variants.",
+      "enabledNotApplied": "Enabled, but no rules are applied with this kernel.",
       "quickAccessRules": "Quick access rules",
       "port8008": "Monitor port 8008",
       "port8006AlwaysAllowed": "Proxmox port 8006 is always allowed.",
@@ -5373,12 +5376,19 @@
     }
   },
   "hardware": {
+    "supplyVoltage": {
+      "title": "Power supply",
+      "ok": "OK",
+      "undervoltage": "Undervoltage detected",
+      "overvoltage": "Overvoltage detected"
+    },
     "loading": {
       "title": "Loading hardware data...",
       "description": "Detecting CPU, GPU, storage and PCI devices",
       "realtimeData": "Loading real-time data..."
     },
     "sections": {
+      "memory": "Memory",
       "systemInformation": "System Information",
       "motherboard": "Motherboard",
       "memoryModules": "Memory Modules",
@@ -5401,7 +5411,29 @@
       "interfaceInformation": "Interface Information",
       "usbDevices": "USB Devices"
     },
+    "memory": {
+      "installed": "Installed",
+      "usable": "Usable by the system",
+      "errorCorrection": "Error correction",
+      "noEcc": "None",
+      "slots": "Slots",
+      "slotsInUse": "{used} of {total} in use",
+      "noModules": "This system does not publish its memory modules.",
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Capacity",
+        "swapUsed": "Swap used",
+        "algorithm": "Algorithm",
+        "compressionRatio": "Compression ratio",
+        "physicalMemory": "Physical memory used",
+        "stored": "Data stored",
+        "notSwap": "Not used as swap",
+        "writeback": "Writeback",
+        "written": "{size} written"
+      }
+    },
     "systemInfo": {
+      "memoryOnboard": "Memory {size}",
       "socket": "{count} socket",
       "sockets": "{count} sockets",
       "socketsLabel": "Sockets",
@@ -5414,7 +5446,13 @@
       "biosVendor": "BIOS vendor",
       "noBoardData": "No data from the manufacturer",
       "memoryModules": "{count} memory modules",
-      "schematic": "Mainboard schematic"
+      "schematic": "Mainboard schematic",
+      "soc": "SoC"
+    },
+    "sensors": {
+      "motherboardChipset": "Motherboard/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "PCI Device"
     },
     "counts": {
       "installed": "{count} installed",
@@ -5476,6 +5514,8 @@
       "thresholds": "Thresholds",
       "hardwareWarnings": "Hardware Warnings",
       "currentDraw": "Current Draw",
+      "estimatedSocPower": "Estimated SoC Power",
+      "pmicEstimateNote": "Estimate from the PMIC rails. It does not include USB devices or other peripherals.",
       "currentOutput": "Current Output",
       "remote": "Remote",
       "batteryCharge": "Battery Charge",
@@ -5564,7 +5604,8 @@
       "vendorSpecific": "Vendor Specific",
       "communications": "Communications",
       "integrated": "Integrated",
-      "discrete": "Discrete"
+      "discrete": "Discrete",
+      "systemController": "System Controller"
     },
     "gpu": {
       "monitoringTitle": "GPU Real-Time Monitoring",
@@ -6698,6 +6739,7 @@
     "checks": {
       "cpu_usage": "CPU usage",
       "cpu_temperature": "Temperature",
+      "power_supply": "Power supply",
       "ram_usage": "RAM usage",
       "swap_usage": "Swap usage",
       "root_filesystem": "Root filesystem",
@@ -6716,6 +6758,7 @@
       "log_error_spike": "Error spike",
       "log_persistent_errors": "Persistent errors",
       "log_critical_errors": "Critical errors",
+      "log_known_errors": "Known errors",
       "pve_version": "Proxmox VE version",
       "security_updates": "Security updates",
       "system_age": "System age",
@@ -6732,6 +6775,10 @@
       "noTemperatureSensor": "No temperature sensor detected - install lm-sensors if hardware supports it",
       "cpuHighSustained": "Sustained high CPU usage",
       "temperatureElevated": "Temperature elevated",
+      "supplyVoltageNormal": "Supply voltage normal",
+      "supplyUndervoltage": "Power supply undervoltage detected ({sources})",
+      "supplyOvervoltage": "Power supply overvoltage detected ({sources})",
+      "supplyUndervoltageLog": "Undervoltage detected in the kernel log ({time})",
       "cpuSustained": "CPU >{threshold}% sustained for {seconds}s",
       "cpuCheckFailed": "CPU check failed: {error}",
       "sensorHighSamplesSpan": "Sensor temperature {temperature}°C >80°C; high samples span {duration}",
@@ -7774,6 +7821,7 @@
           "rationale": "The `enable` option in the datacenter firewall and in the node's own, and how many rules are written. Proxmox applies the node's rules only while the datacenter switch is on. These options do not say what any rule filters.",
           "summary": {
             "bothEnabled": "Datacenter and node firewall activation is configured",
+            "backendCannotApply": "Firewall activation is configured, but the running kernel lacks the modules its legacy tools need, so no rule is applied",
             "datacenterOff": "The firewall is disabled at datacenter level, so node rules are not applied",
             "nodeOff": "The firewall is enabled at datacenter level but not on this node",
             "evaluationFailed": "The check could not be evaluated"
