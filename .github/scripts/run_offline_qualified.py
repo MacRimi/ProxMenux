@@ -60,6 +60,8 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_health_persistence_recurrence.py",
     "AppImage/scripts/tests/test_monitor_plain_lxc.py",
     "AppImage/scripts/tests/test_lxc_remove.py",
+    "AppImage/scripts/tests/test_lxc_update_schedule.py",
+    "AppImage/scripts/tests/test_lxc_change_probe.py",
 )
 NODE_FILES = (
     "tests/test_host_update_ui.cjs",

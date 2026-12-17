@@ -2120,6 +2120,13 @@
       "unverifiedTargetsHelp": "A disponibilidade de atualização de alguns itens selecionados não foi verificada. Ao iniciar, os métodos de atualização escolhidos serão executados mesmo sem uma nova versão confirmada.",
       "dockerImageMethod": "Imagem Docker"
     },
+    "checkNow": {
+      "button": "Verificar agora",
+      "checking": "Verificando…",
+      "busy": "Já há uma verificação em andamento.",
+      "cooldown": "Uma verificação foi executada há menos de 5 minutos. Tente novamente mais tarde.",
+      "failed": "Não foi possível iniciar a verificação."
+    },
     "appEditor": {
       "methodOciImage": "Imagem OCI (instalada pelo ProxMenux)",
       "ociImageHelp": "A versão e suas atualizações são lidas da imagem a partir da qual este contêiner foi criado. O ProxMenux instalou-o, pelo que não há nada a configurar: a imagem instalada é comparada com a que seu registro publica hoje.",
@@ -2740,7 +2747,17 @@
       "enableLabel": "Habilitar detecção de atualização LXC",
       "loadFailed": "Não foi possível carregar a configuração de detecção de atualização LXC.",
       "saveFailed": "Não foi possível salvar a configuração de detecção de atualização LXC.",
-      "purgedMessage": "{count} Entradas LXC removidas do registro. Reativar a detecção irá preenchê-los novamente no próximo ciclo de verificação."
+      "purgedMessage": "{count} Entradas LXC removidas do registro. Reativar a detecção irá preenchê-los novamente no próximo ciclo de verificação.",
+      "intervalLabel": "Intervalo da verificação automática",
+      "everyHours": "A cada {hours} h",
+      "anchorLabel": "Horário de início (opcional)",
+      "anchorHelp": "Horário local do host. Deixe vazio para contar cada verificação a partir da anterior.",
+      "lastCheck": "Última verificação: {time}",
+      "nextCheck": "Próxima verificação automática: {time}",
+      "never": "nunca",
+      "soon": "em breve",
+      "probeInfo": "Atualizações aplicadas fora do ProxMenux, como apt upgrade dentro de um contêiner, são detectadas em até 15 minutos.",
+      "scheduleSaveFailed": "Não foi possível salvar o agendamento da verificação."
     },
     "githubApi": {
       "title": "API do GitHub",

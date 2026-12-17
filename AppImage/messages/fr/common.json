@@ -2120,6 +2120,13 @@
       "unverifiedTargetsHelp": "La disponibilité des mises à jour n'est pas vérifiée pour certains éléments sélectionnés. Le lancement exécutera les méthodes de mise à jour choisies même sans nouvelle version confirmée.",
       "dockerImageMethod": "Image Docker"
     },
+    "checkNow": {
+      "button": "Vérifier maintenant",
+      "checking": "Vérification…",
+      "busy": "Une vérification est déjà en cours.",
+      "cooldown": "Une vérification a eu lieu il y a moins de 5 minutes. Réessayez plus tard.",
+      "failed": "Impossible de lancer la vérification."
+    },
     "appEditor": {
       "methodOciImage": "Image OCI (installée par ProxMenux)",
       "ociImageHelp": "La version et ses mises à jour sont lues depuis l'image à partir de laquelle ce conteneur a été créé. ProxMenux l'a installée, il n'y a donc rien à configurer : l'image installée est comparée à celle que son registre publie aujourd'hui.",
@@ -2740,7 +2747,17 @@
       "enableLabel": "Activer la détection des mises à jour LXC",
       "loadFailed": "Impossible de charger le paramètre de détection de mise à jour LXC.",
       "saveFailed": "Impossible d'enregistrer le paramètre de détection de mise à jour LXC.",
-      "purgedMessage": "{count} entrées LXC supprimées du registre. La réactivation de la détection les rétablira lors du prochain cycle d'analyse."
+      "purgedMessage": "{count} entrées LXC supprimées du registre. La réactivation de la détection les rétablira lors du prochain cycle d'analyse.",
+      "intervalLabel": "Intervalle de vérification automatique",
+      "everyHours": "Toutes les {hours} h",
+      "anchorLabel": "Heure de début (facultatif)",
+      "anchorHelp": "Heure locale de l'hôte. Laissez vide pour compter chaque vérification à partir de la précédente.",
+      "lastCheck": "Dernière vérification : {time}",
+      "nextCheck": "Prochaine vérification automatique : {time}",
+      "never": "jamais",
+      "soon": "bientôt",
+      "probeInfo": "Les mises à jour appliquées hors de ProxMenux, comme apt upgrade dans un conteneur, sont détectées en moins de 15 minutes.",
+      "scheduleSaveFailed": "Impossible d'enregistrer le calendrier de vérification."
     },
     "githubApi": {
       "title": "API GitHub",

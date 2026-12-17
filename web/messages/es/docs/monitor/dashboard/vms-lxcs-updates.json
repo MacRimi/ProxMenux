@@ -159,6 +159,17 @@
       "Las notificaciones activadas se emiten desde la ejecución finalizada e incluyen fallos parciales y resultados agrupados de imágenes Docker."
     ]
   },
+  "freshness": {
+    "heading": "Cómo se mantiene al día la información de actualizaciones",
+    "lead": "Tres mecanismos mantienen al día los recuentos y las insignias de la lista:",
+    "items": [
+      "<strong>La comprobación automática</strong> se ejecuta cada 24 horas por defecto. Lista los paquetes pendientes de cada LXC en ejecución, renovando antes el índice de paquetes si supera el intervalo de comprobación, compara cada aplicación registrada con su versión upstream y renueva el inventario de imágenes Docker. El intervalo y una hora de inicio opcional se configuran en <strong>Ajustes → Detección de actualización de LXC</strong>.",
+      "<strong>Los cambios hechos fuera de ProxMenux</strong> se detectan cada 15 minutos. En cada LXC en ejecución, ProxMenux comprueba si la base de datos de paquetes, o el archivo de una aplicación registrada con <strong>Archivo + expresión regular</strong> o <strong>Binario</strong>, cambió después de la última comprobación. Si es así, vuelve a listar los paquetes pendientes con el índice que el contenedor ya tiene y lee de nuevo las versiones instaladas de esas aplicaciones. Las aplicaciones registradas como <strong>Paquete dpkg</strong> o <strong>Paquete apk</strong> siguen la base de datos de paquetes. Por tanto, un <code>apt upgrade</code> dentro del contenedor, o una actualización lanzada por un script desde el host, elimina sus insignias en menos de 15 minutos. Este paso nunca ejecuta <code>apt-get update</code>, consulta un upstream ni envía notificaciones.",
+      "Las aplicaciones registradas con cualquier otro método, como Distribución de Python, docker, Comando, Manual o Imagen OCI, no entran en ese paso. Conservan su último resultado hasta la siguiente comprobación automática o hasta <strong>Comprobar ahora</strong>.",
+      "<strong>Comprobar ahora</strong>, junto al título de la lista, inicia la comprobación automática en menos de un minuto y renueva todos los índices de paquetes sea cual sea su antigüedad. Envía las mismas notificaciones que la comprobación automática, que no repite las actualizaciones ya notificadas. Tras una comprobación, el botón vuelve a estar disponible 5 minutos después.",
+      "La línea junto al botón muestra cuándo terminó la última comprobación y cuándo toca la próxima automática."
+    ]
+  },
   "troubleshooting": {
     "heading": "Situaciones habituales",
     "colProblem": "Situación",

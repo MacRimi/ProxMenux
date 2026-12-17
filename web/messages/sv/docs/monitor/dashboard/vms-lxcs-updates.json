@@ -159,6 +159,17 @@
       "Aktiverade aviseringar skickas från den slutförda körningen, inklusive partiella fel och grupperade resultat för Docker-avbildningar."
     ]
   },
+  "freshness": {
+    "heading": "Så hålls uppdateringsinformationen aktuell",
+    "lead": "Tre mekanismer håller antal och märken i listan aktuella:",
+    "items": [
+      "<strong>Den automatiska kontrollen</strong> körs som standard var 24:e timme. Den listar väntande paket för varje körande LXC, förnyar först ett paketindex som är äldre än kontrollintervallet, jämför varje registrerad app med sin uppströmsrelease och uppdaterar inventeringen av Docker-avbildningar. Intervallet och en valfri starttid anges under <strong>Inställningar → LXC-uppdateringsdetektering</strong>.",
+      "<strong>Ändringar utanför ProxMenux</strong> upptäcks var 15:e minut. I varje körande LXC kontrollerar ProxMenux om paketdatabasen, eller filen för en app som registrerats med <strong>fil + regex</strong> eller <strong>Binär</strong>, ändrats efter den senaste kontrollen. Om så är fallet listas väntande paket på nytt mot det index som containern redan har, och de installerade versionerna av dessa appar läses in igen. Appar som registrerats som <strong>dpkg-paket</strong> eller <strong>apk-paket</strong> följer paketdatabasen. Ett <code>apt upgrade</code> i containern, eller en uppdatering som körs av ett skript från värden, rensar därför sina märken inom 15 minuter. Detta steg kör aldrig <code>apt-get update</code>, frågar ingen uppströmskälla och skickar inga aviseringar.",
+      "Appar som registrerats med någon annan metod, som pythondistribution, docker, kommando, manual eller OCI-avbild, omfattas inte av det steget. De behåller sitt senaste resultat till nästa automatiska kontroll eller <strong>Kontrollera nu</strong>.",
+      "<strong>Kontrollera nu</strong>, bredvid listrubriken, startar den automatiska kontrollen inom en minut och förnyar varje paketindex oavsett ålder. Den skickar samma aviseringar som den automatiska kontrollen, som inte upprepar redan rapporterade uppdateringar. Efter en kontroll är knappen tillgänglig igen efter 5 minuter.",
+      "Raden bredvid knappen visar när den senaste kontrollen avslutades och när nästa automatiska kontroll är planerad."
+    ]
+  },
   "troubleshooting": {
     "heading": "Vanliga situationer",
     "colProblem": "Situation",

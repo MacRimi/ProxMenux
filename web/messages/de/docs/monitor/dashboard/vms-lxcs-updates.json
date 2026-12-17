@@ -159,6 +159,17 @@
       "Aktivierte Benachrichtigungen werden vom finalisierten Durchlauf ausgegeben, einschließlich Teilfehlern und gruppierten Docker-Bildergebnissen."
     ]
   },
+  "freshness": {
+    "heading": "Wie Update-Informationen aktuell bleiben",
+    "lead": "Drei Mechanismen halten die Zähler und Badges in der Liste aktuell:",
+    "items": [
+      "<strong>Die automatische Prüfung</strong> läuft standardmäßig alle 24 Stunden. Sie listet die ausstehenden Pakete jedes laufenden LXC auf und erneuert dabei zuerst einen Paketindex, der älter als das Prüfintervall ist. Außerdem vergleicht sie jede registrierte Anwendung mit ihrem Upstream-Release und erneuert das Docker-Image-Inventar. Intervall und optionale Startzeit werden unter <strong>Einstellungen → LXC-Update-Erkennung</strong> festgelegt.",
+      "<strong>Änderungen außerhalb von ProxMenux</strong> werden alle 15 Minuten erkannt. In jedem laufenden LXC prüft ProxMenux, ob sich die Paketdatenbank oder die Datei einer mit <strong>Datei + Regex</strong> oder <strong>Binär</strong> registrierten Anwendung seit der letzten Prüfung geändert hat. Falls ja, werden die ausstehenden Pakete anhand des im Container vorhandenen Index neu aufgelistet und die installierten Versionen dieser Anwendungen neu gelesen. Als <strong>dpkg-Paket</strong> oder <strong>APK-Paket</strong> registrierte Anwendungen folgen der Paketdatenbank. Ein <code>apt upgrade</code> im Container oder ein Update durch ein Skript vom Host entfernt seine Badges daher innerhalb von 15 Minuten. Dieser Schritt führt nie <code>apt-get update</code> aus, fragt keinen Upstream ab und sendet keine Benachrichtigungen.",
+      "Anwendungen, die mit einer anderen Methode registriert sind, etwa Python-Verteilung, Docker, Befehl, Manuell oder OCI-Image, deckt dieser Schritt nicht ab. Sie behalten ihr letztes Ergebnis bis zur nächsten automatischen Prüfung oder bis <strong>Jetzt prüfen</strong>.",
+      "<strong>Jetzt prüfen</strong> neben dem Listentitel startet die automatische Prüfung innerhalb einer Minute und erneuert jeden Paketindex unabhängig von dessen Alter. Es sendet dieselben Benachrichtigungen wie die automatische Prüfung, die bereits gemeldete Updates nicht wiederholt. Nach einer Prüfung ist die Schaltfläche 5 Minuten später wieder verfügbar.",
+      "Die Zeile neben der Schaltfläche zeigt, wann die letzte Prüfung endete und wann die nächste automatische Prüfung fällig ist."
+    ]
+  },
   "troubleshooting": {
     "heading": "Häufige Situationen",
     "colProblem": "Situation",

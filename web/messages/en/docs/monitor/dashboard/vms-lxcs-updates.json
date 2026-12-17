@@ -159,6 +159,17 @@
       "Enabled notifications are emitted from the finalized run, including partial failures and grouped Docker image results."
     ]
   },
+  "freshness": {
+    "heading": "How update information stays current",
+    "lead": "Three mechanisms keep the counts and badges in the list current:",
+    "items": [
+      "<strong>The automatic check</strong> runs every 24 hours by default. It lists the pending packages of every running LXC, refreshing a package index older than the check interval first, compares every registered application with its upstream release and refreshes the Docker image inventory. The interval and an optional start time are set in <strong>Settings → LXC Update Detection</strong>.",
+      "<strong>Changes made outside ProxMenux</strong> are detected every 15 minutes. In each running LXC, ProxMenux checks whether the package database, or the file of an application registered with <strong>file + regex</strong> or <strong>Binary</strong>, changed after the last check. If so, it lists the pending packages again against the index the container already has, and reads the installed versions of those applications again. Applications registered as <strong>dpkg package</strong> or <strong>apk package</strong> follow the package database. An <code>apt upgrade</code> inside the container, or an update run by a script from the host, therefore clears its badges within 15 minutes. This step never runs <code>apt-get update</code>, queries an upstream or sends notifications.",
+      "Applications registered with any other method, such as python distribution, docker, command, manual or OCI image, are not covered by that step. They keep their last result until the next automatic check or <strong>Check now</strong>.",
+      "<strong>Check now</strong>, next to the list title, starts the automatic check within a minute and refreshes every package index whatever its age. It sends the same notifications as the automatic check, which does not repeat updates already reported. After a check, the button is available again 5 minutes later.",
+      "The line beside the button shows when the last check finished and when the next automatic check is due."
+    ]
+  },
   "troubleshooting": {
     "heading": "Common situations",
     "colProblem": "Situation",
