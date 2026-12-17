@@ -93,6 +93,39 @@ class VitalSignsTests(unittest.TestCase):
         vital_signs.cpu_temperature()
         self.assertEqual(self.psutil.sensor_reads, 1)
 
+    def test_sysfs_cpu_channels_use_kernel_numbers_and_device_paths(self):
+        import glob
+        import os
+
+        with tempfile.TemporaryDirectory(prefix='cpu-hwmon-') as directory:
+            hwmon = Path(directory) / 'hwmon0'
+            device = Path(directory) / 'devices' / 'platform' / 'coretemp.0'
+            hwmon.mkdir(parents=True)
+            device.mkdir(parents=True)
+            (hwmon / 'device').symlink_to(device, target_is_directory=True)
+            (hwmon / 'name').write_text('coretemp')
+            for number, label, value in (
+                (1, 'Package id 0', 84000),
+                (2, 'Core 0', 48000),
+                (10, 'Core 8', 51000),
+            ):
+                (hwmon / f'temp{number}_input').write_text(str(value))
+                (hwmon / f'temp{number}_label').write_text(label)
+            def fake_glob(pattern):
+                if pattern == '/sys/class/hwmon/hwmon*':
+                    return [str(hwmon)]
+                if pattern == str(hwmon / 'temp*_input'):
+                    return [str(hwmon / f'temp{n}_input') for n in (1, 2, 10)]
+                return []
+            with mock.patch.object(glob, 'glob', side_effect=fake_glob):
+                rows = vital_signs._read_cpu_sysfs_sensors()
+            self.assertEqual([row['channel'] for row in rows], [1, 2, 10])
+            self.assertIn('/devices/platform/coretemp.0::temp10::Core 8', rows[2]['sensor_id'])
+            self.assertEqual(vital_signs.cpu_temperature(
+                {'coretemp': [Sensor('Package id 0', 84.0, 0, 0)]},
+                excluded_sensors={rows[0]['sensor_id']}
+            ), 84.0)  # Explicit psutil fixtures use their own fallback identity.
+
     def test_a_host_without_sensors(self):
         self.assertEqual(vital_signs.cpu_temperature(), 0)
 
