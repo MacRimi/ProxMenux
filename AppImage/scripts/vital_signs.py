@@ -141,21 +141,132 @@ def temperatures(max_age=LIVE_MAX_AGE):
     return reading
 
 
-def cpu_sensor(readings=None):
-    """(name, temperature) of the CPU's sensor, or (None, 0) when the host
-    has none. Sensors of other devices are never taken for it."""
+def _read_cpu_sysfs_sensors():
+    """Read CPU temperature channels directly from hwmon sysfs.
+
+    Device paths and kernel tempN channel numbers form stable identities. This
+    deliberately avoids psutil's sorted/filtered list positions, which can
+    change when a channel is unreadable or a chip has ten or more channels.
+    """
+    import glob
+    import os
+
+    rows = []
+    for hwmon in sorted(glob.glob('/sys/class/hwmon/hwmon*')):
+        try:
+            with open(os.path.join(hwmon, 'name'), encoding='utf-8') as stream:
+                chip = stream.read().strip()
+            rank = cpu_sensors.rank(chip)
+            if rank is None:
+                continue
+            real_hwmon = os.path.realpath(hwmon)
+            device_link = os.path.join(hwmon, 'device')
+            if os.path.exists(device_link):
+                device_path = os.path.realpath(device_link)
+            else:
+                device_path = real_hwmon.split('/hwmon/', 1)[0]
+            for input_path in sorted(glob.glob(os.path.join(hwmon, 'temp*_input'))):
+                channel = os.path.basename(input_path)[4:-6]
+                if not channel.isdigit():
+                    continue
+                number = int(channel)
+                try:
+                    with open(input_path, encoding='utf-8') as stream:
+                        current = float(stream.read().strip()) / 1000.0
+                except (OSError, ValueError):
+                    continue
+                if not math.isfinite(current) or not 0 < current < 150:
+                    continue
+
+                def optional_temp(suffix):
+                    try:
+                        with open(os.path.join(hwmon, f'temp{number}_{suffix}'), encoding='utf-8') as stream:
+                            value = float(stream.read().strip()) / 1000.0
+                        return value if math.isfinite(value) else None
+                    except (OSError, ValueError):
+                        return None
+
+                try:
+                    with open(os.path.join(hwmon, f'temp{number}_label'), encoding='utf-8') as stream:
+                        label = stream.read().strip()
+                except OSError:
+                    label = f'Temperature {number}'
+                sensor_id = f'{chip}::{device_path}::temp{number}::{label}'
+                rows.append({
+                    'sensor_id': sensor_id, 'chip_name': chip,
+                    'sensor_label': label, 'channel': number, 'rank': rank,
+                    'current': current, 'high': optional_temp('max'),
+                    'critical': optional_temp('crit'),
+                })
+        except OSError:
+            continue
+    return sorted(rows, key=lambda row: (row['rank'], row['chip_name'], row['channel'], row['sensor_id']))
+
+
+def _cpu_sensor_rows(readings=None):
+    """CPU-only inventory. Sysfs is authoritative; psutil is a fallback."""
+    rows = _read_cpu_sysfs_sensors() if readings is None else []
+    if rows:
+        return rows
+
     readings = temperatures() if readings is None else readings
-    found = [(cpu_sensors.rank(name), name) for name, entries in readings.items() if entries]
-    found = [entry for entry in found if entry[0] is not None]
-    if not found:
-        return None, 0
-    name = min(found)[1]
-    return name, readings[name][0].current
+    for chip, entries in readings.items():
+        rank = cpu_sensors.rank(chip)
+        if rank is None:
+            continue
+        for index, entry in enumerate(entries):
+            label = str(getattr(entry, 'label', '') or '').strip() or f'Sensor {index + 1}'
+            current = getattr(entry, 'current', None)
+            if not isinstance(current, (int, float)) or not math.isfinite(float(current)) or not 0 < current < 150:
+                continue
+            rows.append({
+                'sensor_id': f'{chip}::{label}', 'chip_name': chip,
+                'sensor_label': label, 'channel': index + 1, 'rank': rank,
+                'current': float(current), 'high': getattr(entry, 'high', None),
+                'critical': getattr(entry, 'critical', None),
+            })
+    return sorted(rows, key=lambda row: (row['rank'], row['chip_name'], row['channel']))
 
 
-def cpu_temperature(readings=None):
-    """The temperature of the CPU's sensor; 0 when the host has none."""
-    return cpu_sensor(readings)[1]
+def cpu_sensor_inventory(readings=None):
+    """Return CPU temperature channels only, including their exclusion state."""
+    rows = _cpu_sensor_rows(readings)
+    excluded = _get_excluded_cpu_sensor_ids()
+    for row in rows:
+        row['excluded'] = row['sensor_id'] in excluded
+        row['present'] = True
+    return rows
+
+
+def _get_excluded_cpu_sensor_ids():
+    """Load persisted exclusions here so every CPU-temperature consumer agrees."""
+    try:
+        from health_persistence import health_persistence
+        return {
+            item['sensor_id']
+            for item in health_persistence.get_excluded_temperature_sensors()
+        }
+    except Exception:
+        return set()
+
+
+def cpu_sensor(readings=None, excluded_sensors=None):
+    """(chip name, temperature) of the first eligible CPU channel, or (None, 0).
+
+    All CPU-temperature consumers share this selector and its persisted
+    exclusions. Non-CPU hardware is never substituted for a CPU reading.
+    """
+    rows = _cpu_sensor_rows(readings)
+    excluded = _get_excluded_cpu_sensor_ids() if excluded_sensors is None else set(excluded_sensors)
+    for row in rows:
+        if row['sensor_id'] not in excluded:
+            return row['chip_name'], row['current']
+    return None, 0
+
+
+def cpu_temperature(readings=None, excluded_sensors=None):
+    """The first eligible CPU channel's temperature; 0 when none is available."""
+    return cpu_sensor(readings, excluded_sensors=excluded_sensors)[1]
 
 
 _cpuinfo = None
