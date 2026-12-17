@@ -346,6 +346,28 @@ class NetworkAdapterTests(Fixture):
 
 
 class PlatformGpuTests(Fixture):
+    def dri_labels(self, config):
+        return hardware_sysfs.dri_gpu_labels(config, str(self.sys.root / "class/drm"), system_board_info.vendor_name)
+
+    def test_the_gpu_an_lxc_receives_is_named_by_what_it_is(self):
+        self.pi()
+        # An OCI install passes the render node only
+        self.assertEqual(self.dri_labels("dev0: path=/dev/dri/renderD128,mode=0660,gid=992\n"), ["Broadcom V3D"])
+        # Both nodes of the same GPU give one name
+        self.assertEqual(self.dri_labels("dev0: /dev/dri/card0\ndev1: /dev/dri/renderD128\n"), ["Broadcom V3D"])
+        # A bind of the whole folder gets the GPUs of the host
+        self.assertEqual(self.dri_labels("lxc.mount.entry: /dev/dri dev/dri none bind,optional,create=dir\n"),
+                         ["Broadcom V3D"])
+        # A node this host does not have names nothing
+        self.assertEqual(self.dri_labels("dev0: /dev/dri/renderD129\n"), [])
+
+    def test_pci_gpus_given_to_an_lxc_keep_their_vendor(self):
+        self.x86()
+        (self.sys.devices / "pci0000:00/0000:00:02.0/vendor").write_text("0x8086\n")
+        self.assertEqual(self.dri_labels("dev0: /dev/dri/renderD128,gid=104\n"), ["Intel GPU"])
+        # The firmware framebuffer is no GPU
+        self.assertEqual(self.dri_labels("dev0: /dev/dri/card1\n"), [])
+
     def test_soc_drm_devices_are_gpus_with_their_nodes(self):
         self.pi()
         gpus = hardware_sysfs.platform_gpus(str(self.sys.root / "class/drm"), system_board_info.vendor_name)

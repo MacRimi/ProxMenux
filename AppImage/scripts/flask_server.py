@@ -669,8 +669,9 @@ def parse_lxc_hardware_config(vmid, node):
         gpu_types = []
         
         if '/dev/dri' in config_content or 'renderD128' in config_content:
-            if 'Intel/AMD GPU' not in gpu_types:
-                gpu_types.append('Intel/AMD GPU')
+            # Each GPU by what it is: Intel, AMD or the GPU of a SoC
+            gpu_types = hardware_sysfs.dri_gpu_labels(config_content, vendor_names=system_board_info.vendor_name) \
+                or ['Intel/AMD GPU']
         
         # NVIDIA GPU detection
         if 'nvidia' in config_content.lower():

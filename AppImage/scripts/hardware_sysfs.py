@@ -442,6 +442,39 @@ def platform_gpus(drm_root: str = DRM_ROOT, vendor_names: Optional[Callable[[str
     return sorted(gpus, key=lambda gpu: gpu["slot"])
 
 
+# PCI vendors of the GPUs an LXC receives through /dev/dri
+_DRI_PCI_VENDORS = {"0x8086": "Intel GPU", "0x1002": "AMD GPU", "0x10de": "NVIDIA GPU"}
+_DRI_NODE = re.compile(r"/dev/dri/((?:card|renderD)\d+)")
+
+
+def dri_gpu_labels(config: str, drm_root: str = DRM_ROOT,
+                   vendor_names: Optional[Callable[[str], str]] = None) -> List[str]:
+    """The GPUs behind the /dev/dri nodes an LXC configuration passes: an
+    Intel, AMD or NVIDIA card by its PCI vendor, a SoC GPU by its name. A
+    configuration that names no node, as a bind of the whole /dev/dri, gets
+    every GPU of the host."""
+    nodes = list(dict.fromkeys(_DRI_NODE.findall(config or "")))
+    if not nodes and "/dev/dri" in (config or ""):
+        try:
+            nodes = sorted(entry for entry in os.listdir(drm_root) if re.fullmatch(r"renderD\d+", entry))
+        except OSError:
+            nodes = []
+    soc = {os.path.basename(node): gpu for gpu in platform_gpus(drm_root, vendor_names)
+           for node in gpu["drm_nodes"]}
+    labels: List[str] = []
+    for node in nodes:
+        gpu = soc.get(node)
+        if gpu:
+            vendor = gpu.get("vendor") or ""
+            label = f"{vendor} {gpu['name']}" if vendor and vendor.lower() not in gpu["name"].lower() else gpu["name"]
+        else:
+            vendor = _read(os.path.join(drm_root, node, "device", "vendor")).lower()
+            label = _DRI_PCI_VENDORS.get(vendor, "")
+        if label and label not in labels:
+            labels.append(label)
+    return labels
+
+
 def _renders_through_mesa(device: str, driver: str) -> bool:
     """Whether a DRM device off PCI is a GPU: not a framebuffer, a virtual or
     USB display, NVIDIA or an NPU that also registers a render node."""
