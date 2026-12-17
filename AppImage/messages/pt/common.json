@@ -5231,6 +5231,35 @@
       "motherboardChipset": "Placa-mãe/Chipset",
       "chipset": "Chipset",
       "pciDevice": "Dispositivo PCI"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Máquina inteira",
+          "covers": "Tudo o que esta máquina desenha."
+        },
+        "ups": {
+          "title": "Saída UPS",
+          "covers": "Tudo conectado a este UPS, que pode incluir outros dispositivos."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Apenas pacote de processador. RAM, discos, cartões e fonte de alimentação não estão incluídos."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "Texto técnico da UI para um painel de gerenciamento do Proxmox. Traduza: CPU, RAM e trilhos internos da placa. Discos, placas PCIe, dispositivos USB e fonte de alimentação não estão incluídos."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Somente este GPU."
+        },
+        "sensor": {
+          "title": "Sensor de potência",
+          "covers": "Somente o circuito ao qual este sensor está conectado."
+        }
+      },
+      "noWholeMachine": "Nenhum sensor mede esta máquina como um todo. Cada valor abaixo diz o que cobre."
     }
   },
   "backup": {
