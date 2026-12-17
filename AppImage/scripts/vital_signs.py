@@ -241,10 +241,14 @@ def cpu_sensor_inventory(readings=None):
 def _get_excluded_cpu_sensor_ids():
     """Load persisted exclusions here so every CPU-temperature consumer agrees."""
     try:
-        from health_persistence import health_persistence
+        import sys
+        persistence_module = sys.modules.get('health_persistence')
+        persistence = getattr(persistence_module, 'health_persistence', None)
+        if persistence is None:
+            return set()
         return {
             item['sensor_id']
-            for item in health_persistence.get_excluded_temperature_sensors()
+            for item in persistence.get_excluded_temperature_sensors()
         }
     except Exception:
         return set()
