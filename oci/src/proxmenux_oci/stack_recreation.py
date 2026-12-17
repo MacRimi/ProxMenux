@@ -237,11 +237,11 @@ def immich_learning(primary):
     return None
 
 
-def recognition_choices(storage):
+def recognition_choices(storage, found=None):
     """What can run the recognition of Immich on this host, each with the
     devices it needs."""
     from . import host
-    found = host.gpus()
+    found = host.gpus() if found is None else found
     choices = [('cpu', translate('CPU'), {})]
     if found['intel']:
         choices.append(('openvino', 'Intel GPU', {'render': found['intel'][0]}))
@@ -260,10 +260,14 @@ def change_recognition(project, ui, primary, member, run_lifecycle):
     from .installer import confirm_experimental_rocm
     current = (member.get('deployment', {}).get('machine_learning') or {}).get('acceleration', 'cpu')
     storage = _config(member['vmid']).get('rootfs', 'local-lvm:').split(':', 1)[0]
-    choices = recognition_choices(storage)
+    from . import host
+    found = host.gpus()
+    choices = recognition_choices(storage, found)
     if [tag for tag, _, _ in choices] == ['cpu'] and current == 'cpu':
-        ui.message(translate('No usable GPU was found on this host. Recognition stays on the CPU.'),
-                   translate('Modify OCI stack'))
+        text = (translate('The GPU of this host, {gpus}, cannot run the recognition of Immich. Recognition '
+                          'stays on the CPU.').format(gpus=host.soc_gpu_names(found)) if found.get('soc')
+                else translate('No usable GPU was found on this host. Recognition stays on the CPU.'))
+        ui.message(text, translate('Modify OCI stack'))
         return False
     selected = ui.choose(translate('What runs the recognition of Immich'),
                          [(tag, label) for tag, label, _ in choices], current)

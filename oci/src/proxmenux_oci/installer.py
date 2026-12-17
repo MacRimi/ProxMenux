@@ -1345,7 +1345,12 @@ def _ask_immich_acceleration(ui, rootfs_storage: str | None = None) -> tuple[str
     names = {"intel": "Intel", "amd": "AMD", "nvidia": "NVIDIA"}
     vendors = [vendor for vendor in names if found[vendor]]
     if not vendors:
-        real.message(translate("No usable GPU was found on this host. Immich will be installed on the CPU."))
+        if found.get("soc"):
+            real.message(translate("The GPU of this host, {gpus}, is not supported by Immich for video transcoding "
+                                   "or recognition. Immich will be installed on the CPU.").format(
+                gpus=host.soc_gpu_names(found)))
+        else:
+            real.message(translate("No usable GPU was found on this host. Immich will be installed on the CPU."))
         return software
     # Recognition on an AMD GPU depends on ROCm: it is offered when the host
     # can run it, marked as experimental on a GPU ROCm does not support
@@ -2318,8 +2323,13 @@ def configure_detector(installer_profile, devices, ui, root=Path("/")):
 
 def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
     """Whether the host has what an acceleration profile needs: the NVIDIA
-    runtime, a GPU of the vendor it is written for, or ROCm's compute device."""
+    runtime, a GPU of the vendor it is written for, a SoC GPU with the
+    capability it asks for, or ROCm's compute device."""
     vendors = {"0x8086": "intel", "0x1002": "amd"}
+    # An image published for some architectures only.
+    architectures = profile.get("architectures")
+    if architectures and found.get("arch") and found["arch"] not in architectures:
+        return False
     # An image built for ROCm carries the kernels of some GPU generations
     # only; on an older one its compute process aborts.
     targets = profile.get("amd_gfx_targets")
@@ -2338,10 +2348,30 @@ def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
             if not Path(path).is_char_device():
                 return False
         elif path.startswith("/dev/dri/"):
+            if request.get("gpu_capability"):
+                if not _soc_nodes(request, found):
+                    return False
+                continue
             wanted = [vendors[item] for item in request.get("drm_vendor_ids", []) if item in vendors] or list(vendors.values())
             if not any(found[vendor] for vendor in wanted):
                 return False
     return True
+
+
+def _profiles_for_other_architectures(profiles: list[dict[str, Any]], usable: list[dict[str, Any]],
+                                      found: dict[str, Any]) -> list[str]:
+    """The architectures of the profiles the GPU of the host could use but whose
+    images are not published for the architecture of the host."""
+    offered = {item["id"] for item in usable}
+    left_out = [item for item in profiles if item["id"] not in offered and item.get("architectures")
+                and _profile_usable({**item, "architectures": None}, found)]
+    return sorted({architecture for item in left_out for architecture in item["architectures"]})
+
+
+def _soc_nodes(request: dict[str, Any], found: dict[str, Any]) -> list[str]:
+    """The render nodes of the SoC GPUs with the capability a request asks for."""
+    capability = request.get("gpu_capability")
+    return [gpu["render"] for gpu in found.get("soc") or [] if capability in gpu.get("capabilities", [])]
 
 
 def nvidia_too_old_note(profiles: list[dict[str, Any]], usable: list[dict[str, Any]],
@@ -2382,6 +2412,7 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
     selected_profile: dict[str, Any] | None = None
     profile_device_requests: list[dict[str, Any]] = []
     post_start_configurations: list[dict[str, Any]] = []
+    found: dict[str, Any] | None = None
     hardware = installer_profile.get("hardware_acceleration")
     if hardware:
         profiles = hardware.get("profiles", [])
@@ -2416,6 +2447,17 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
             elif too_old:
                 # The note already names the GPU the host has; "no usable GPU" would contradict it.
                 text = ""
+            elif other_architecture := _profiles_for_other_architectures(profiles, usable, found):
+                text = translate("The GPU of this host, {gpus}, needs images of this application that are "
+                                 "published for {architectures} only, not for {architecture}. The application "
+                                 "will be installed without hardware acceleration.").format(
+                    gpus=", ".join(name for vendor, name in (("intel", "Intel"), ("amd", "AMD"),
+                                                             ("nvidia", "NVIDIA")) if found.get(vendor)),
+                    architectures=", ".join(other_architecture), architecture=found["arch"])
+            elif found.get("soc"):
+                text = translate("The GPU of this host, {gpus}, renders graphics, but none of the GPU options of "
+                                 "this application supports it. The application will be installed without "
+                                 "hardware acceleration.").format(gpus=host.soc_gpu_names(found))
             else:
                 text = translate("No usable GPU was found on this host. The application will be installed "
                                  "without hardware acceleration.")
@@ -2477,6 +2519,14 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         *profile_device_requests,
     ]
     for item in device_requests:
+        if (not item.get("selected_by_hardware_profile") and not item.get("required_for_runtime")
+                and not item.get("drm_vendor_ids") and not item.get("gpu_capability")
+                and str(item.get("host_path_default", "")).startswith("/dev/dri/renderD")):
+            # A render node with no GPU named is for VA-API, which the GPU of a
+            # SoC does not have: it is not offered when that is the only GPU.
+            found = host.gpus() if found is None else found
+            if found.get("soc") and not found["intel"] and not found["amd"]:
+                continue
         enabled = item.get("selected_by_hardware_profile", False) or (
             ui.confirm(translate(item["enable_prompt"]), item.get("enabled_default", False)) if advanced
             else item.get("enabled_default", False) or item.get("required_for_runtime", False))
@@ -2503,8 +2553,12 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         else:
             # The render node proposed is one of the GPU the profile is for;
             # renderD128 is not always it on a host with two GPUs.
+            if found is None and (item.get("drm_vendor_ids") or item.get("gpu_capability")):
+                found = host.gpus()
             nodes = [node for vendor_id, vendor in (("0x8086", "intel"), ("0x1002", "amd"))
-                     if vendor_id in item.get("drm_vendor_ids", []) for node in host.gpus()[vendor]]
+                     if vendor_id in item.get("drm_vendor_ids", []) for node in found[vendor]]
+            if item.get("gpu_capability"):
+                nodes = _soc_nodes(item, found)
             if nodes and item["host_path_default"] not in nodes:
                 item = {**item, "host_path_default": nodes[0]}
             from .extra_devices import by_identity, choose_usb_device, device_node
@@ -2541,6 +2595,12 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
                     ]
                 if item.get("drm_vendor_ids"):
                     device["drm_vendor_ids"] = item["drm_vendor_ids"]
+                if item.get("gpu_capability"):
+                    # The GPU of a SoC is identified by the kernel driver of the node chosen.
+                    gpus = [gpu for gpu in found.get("soc") or []
+                            if item["gpu_capability"] in gpu.get("capabilities", [])]
+                    device["drm_drivers"] = sorted({gpu["driver"] for gpu in gpus if gpu["render"] == host_path}
+                                                   or {gpu["driver"] for gpu in gpus})
                 if item.get("uid_from_environment"):
                     name = item["uid_from_environment"]
                     uid = next((entry["value"] for entry in environment if entry["name"] == name), "")

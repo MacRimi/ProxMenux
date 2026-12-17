@@ -22,6 +22,17 @@ fi
 load_language
 initialize_cache
 
+# Only the options that run on this host are offered, as the menu search does.
+mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)
+HOST_OPTIONS=()
+pmx_option_supported "Install/Update NVIDIA Drivers (Host + LXC)" \
+    && HOST_OPTIONS+=("1" "$(translate "Install/Update NVIDIA Drivers (Host + LXC)")")
+HOST_OPTIONS+=("2" "$(translate "Install/Update Coral TPU on Host")")
+VM_OPTIONS=()
+pmx_option_supported "Add GPU to VM    (Intel | AMD | NVIDIA)" \
+    && VM_OPTIONS+=(""  "\Zb\Z4                          VM\Zn" \
+        "5" "$(translate "Add GPU to VM    (Intel | AMD | NVIDIA)")  \Zb\Z4$(translate "Switch Mode")\Zn")
+
 # ==========================================================
 
 while true; do
@@ -29,13 +40,11 @@ while true; do
         --title "$(translate "GPUs and Coral-TPU Menu")" \
         --menu "\n$(translate "Select an option:")" 26 80 16 \
             ""  "\Zb\Z4                         HOST\Zn" \
-            "1"         "$(translate "Install/Update NVIDIA Drivers (Host + LXC)")" \
-            "2"         "$(translate "Install/Update Coral TPU on Host")" \
+            "${HOST_OPTIONS[@]}" \
             ""  "\Zb\Z4                          LXC\Zn" \
             "3"         "$(translate "Add GPU to LXC   (Intel | AMD | NVIDIA)")  \Zb\Z4$(translate "Switch Mode")\Zn" \
             "4"         "$(translate "Add Coral TPU to LXC")" \
-            ""  "\Zb\Z4                          VM\Zn" \
-            "5"         "$(translate "Add GPU to VM    (Intel | AMD | NVIDIA)")  \Zb\Z4$(translate "Switch Mode")\Zn" \
+            "${VM_OPTIONS[@]}" \
             ""          "" \
             ""  "\Z4──────────────────── $(translate "Switch Mode") ───────────────────────\Zn" \
             ""          "" \

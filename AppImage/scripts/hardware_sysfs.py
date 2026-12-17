@@ -24,8 +24,11 @@ _BARE_TEMP = re.compile(r"^temp\d+$")
 _DETACHED_DRIVERS = {"vfio-pci", "pci-stub", "uio_pci_generic", "igb_uio"}
 
 # Framebuffers and virtual or USB display drivers, which are not GPUs.
-_NOT_GPU_DRIVERS = {"simpledrm", "efifb", "efidrm", "vesadrm", "ofdrm",
-                    "vkms", "vgem", "evdi", "udl"}
+# Bus driver and module names, compared in lower case; the same list the
+# OCI engine uses for the GPUs of a SoC.
+_NOT_GPU_DRIVERS = {"simpledrm", "simple-framebuffer", "efifb", "efidrm", "efi-framebuffer", "vesadrm",
+                    "vesa-framebuffer", "ofdrm", "of-display", "vkms", "vgem", "faux_driver", "evdi", "udl",
+                    "rknpu", "nvidia", "nvidia-drm"}
 
 
 # --- sensors output ---------------------------------------------------------
@@ -410,7 +413,7 @@ def platform_gpus(drm_root: str = DRM_ROOT, vendor_names: Optional[Callable[[str
         if not device or _nearest_pci(device) or "/usb" in device:
             continue
         driver = _driver(device)
-        if not driver or driver in _NOT_GPU_DRIVERS:
+        if not driver or not _renders_through_mesa(device, driver):
             continue
         info = devices.setdefault(device, {"driver": driver, "nodes": [], "device": device})
         info["nodes"].append(f"/dev/dri/{entry}")
@@ -437,6 +440,18 @@ def platform_gpus(drm_root: str = DRM_ROOT, vendor_names: Optional[Callable[[str
             "render": True,
         })
     return sorted(gpus, key=lambda gpu: gpu["slot"])
+
+
+def _renders_through_mesa(device: str, driver: str) -> bool:
+    """Whether a DRM device off PCI is a GPU: not a framebuffer, a virtual or
+    USB display, NVIDIA or an NPU that also registers a render node."""
+    module = _realpath(os.path.join(device, "driver", "module"))
+    names = {name.lower() for name in (driver, os.path.basename(module) if module else "") if name}
+    # Virtual devices such as vgem and vkms sit on the faux bus
+    if names & _NOT_GPU_DRIVERS or "/devices/faux/" in device:
+        return False
+    return not any("npu" in item.partition(",")[2].lower()
+                   for item in _read_list(os.path.join(device, "of_node", "compatible")))
 
 
 def gpu_model_name(model: str) -> str:

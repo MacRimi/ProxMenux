@@ -324,6 +324,16 @@ def gpus(root: Path = Path("/")) -> dict[str, Any]:
     return found
 
 
+def soc_gpus(root: Path = Path("/")) -> list[dict[str, Any]]:
+    return _hardware.soc_gpus(root)
+
+
+def soc_gpu_names(found: dict[str, Any]) -> str:
+    """The SoC GPUs of the host as the messages name them: "V3D (v3d)"."""
+    return ", ".join(gpu["name"] if gpu["name"] == gpu["driver"] else f"{gpu['name']} ({gpu['driver']})"
+                     for gpu in found.get("soc") or [])
+
+
 def compute_capability(value: Any) -> tuple[int, int] | None:
     """A CUDA compute capability as (major, minor): "6.1" is (6, 1)."""
     match = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", str(value or ""))

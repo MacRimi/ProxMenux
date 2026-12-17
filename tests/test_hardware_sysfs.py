@@ -393,6 +393,24 @@ class PlatformGpuTests(Fixture):
             self.sys.drm(f"card{number}", fb)
         self.assertEqual(hardware_sysfs.platform_gpus(str(self.sys.root / "class/drm")), [])
 
+    def test_faux_devices_npus_and_bus_driver_names_are_not_gpus(self):
+        # vgem on recent kernels: a faux device bound to faux_driver
+        vgem = self.sys.device("faux/vgem", subsystem="faux", driver="faux_driver")
+        self.sys.drm("card0", vgem)
+        self.sys.drm("renderD128", vgem)
+        # The Rockchip NPU registers a render node; its bus driver is upper case
+        npu = self.sys.device("platform/fdab0000.npu", subsystem="platform", driver="RKNPU",
+                              of_compatible=["rockchip,rk3588-rknpu"])
+        self.sys.drm("card1", npu)
+        self.sys.drm("renderD129", npu)
+        other = self.sys.device("platform/f0000000.npu", subsystem="platform", driver="vendor-accel",
+                                of_compatible=["vendor,soc-npu"])
+        self.sys.drm("renderD130", other)
+        # A firmware framebuffer whose bus driver is not its DRM driver name
+        fb = self.sys.device("platform/simple-framebuffer.0", subsystem="platform", driver="simple-framebuffer")
+        self.sys.drm("card2", fb)
+        self.assertEqual(hardware_sysfs.platform_gpus(str(self.sys.root / "class/drm")), [])
+
 
 ARM_LSCPU = """\
 CPU(s):                                  4

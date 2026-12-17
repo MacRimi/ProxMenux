@@ -5185,6 +5185,9 @@
       "currentDriver": "Controlador actual",
       "consumer": "Consumidor",
       "graphicsClock": "Frecuencia GPU",
+      "gpuUtilization": "Uso de la GPU",
+      "maxGraphicsClock": "Frecuencia GPU máxima",
+      "socTemperature": "Temperatura del SoC",
       "memoryClock": "Frecuencia de memoria",
       "powerDraw": "Consumo de energía",
       "temperature": "Temperatura",
@@ -5317,7 +5320,9 @@
       "switchModeVmTitle": "GPU en modo de conmutación VM",
       "switchModeVmDescription": "Esta GPU se asigna a una máquina virtual mediante transferencia VFIO. La supervisión en tiempo real no está disponible desde el host porque la GPU está controlada por la VM.",
       "extendedMonitoringUnavailable": "Monitorización extendida no disponible",
-      "sharedMemoryGtt": "GTT: memoria del sistema que la GPU puede usar además de la suya. En una Radeon integrada, la mayor parte de lo que usa la GPU está aquí."
+      "sharedMemoryGtt": "GTT: memoria del sistema que la GPU puede usar además de la suya. En una Radeon integrada, la mayor parte de lo que usa la GPU está aquí.",
+      "sharedMemorySoc": "Esta GPU no tiene memoria propia y usa la memoria del sistema. Esto es lo que usa ahora.",
+      "platformNoLiveData": "El controlador de esta GPU no informa de su uso ni de su frecuencia."
     },
     "gpuSwitch": {
       "gpu": "GPU",

@@ -30,7 +30,8 @@
             "tag": "alpine-i3",
             "hardware_profiles": [
               "none",
-              "vaapi"
+              "vaapi",
+              "render"
             ],
             "name": "i3 · Alpine"
           },
@@ -38,7 +39,8 @@
             "tag": "alpine-kde",
             "hardware_profiles": [
               "none",
-              "vaapi"
+              "vaapi",
+              "render"
             ],
             "name": "KDE Plasma · Alpine"
           },
@@ -46,7 +48,8 @@
             "tag": "alpine-mate",
             "hardware_profiles": [
               "none",
-              "vaapi"
+              "vaapi",
+              "render"
             ],
             "without_environment": [
               "PIXELFLUX_WAYLAND"
@@ -57,7 +60,8 @@
             "tag": "alpine-xfce",
             "hardware_profiles": [
               "none",
-              "vaapi"
+              "vaapi",
+              "render"
             ],
             "name": "XFCE · Alpine"
           },

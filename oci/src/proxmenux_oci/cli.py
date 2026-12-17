@@ -230,6 +230,12 @@ def _app_detail_text(catalog: Catalog, item: dict[str, Any], template: dict[str,
                 lines.append(translate("The installation asks which one to use for these paths."))
 
     hardware = profile.get("hardware_acceleration", {}).get("profiles", [])
+    soc_profile = lambda item: any(request.get("gpu_capability") for request in item.get("device_requests", []))
+    if any(soc_profile(item) for item in hardware):
+        # The options for the GPU of a SoC are listed on a host that has one.
+        from . import host
+        if not host.soc_gpus():
+            hardware = [item for item in hardware if not soc_profile(item)]
     if hardware:
         lines += ["", translate("Hardware acceleration options:")]
         lines += [f"  {' '.join(translate(p.get('label', p['id'])).split())}" for p in hardware]

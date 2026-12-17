@@ -58,6 +58,7 @@ import system_board_info
 import memory_info
 import hardware_monitor
 import hardware_sysfs
+import soc_gpu_stats
 import cpu_sensors
 import net_if_status
 from health_persistence import health_persistence
@@ -16011,6 +16012,15 @@ def api_gpu_realtime(slot):
             hit = _gpu_realtime_cache.get(slot)
         if hit and (now - hit[0]) < _GPU_REALTIME_TTL:
             return jsonify(hit[1])
+
+        if slot.startswith('platform:'):
+            gpu = next((g for g in hardware_sysfs.platform_gpus() if g.get('slot') == slot), None)
+            if not gpu:
+                return jsonify({'error': 'GPU not found'}), 404
+            platform_data = soc_gpu_stats.realtime(gpu)
+            with _gpu_realtime_cache_lock:
+                _gpu_realtime_cache[slot] = (time.time(), platform_data)
+            return jsonify(platform_data)
 
         gpus = get_gpu_info()
 

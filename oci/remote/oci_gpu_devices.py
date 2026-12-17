@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import stat
 
-from lxc_hardware import parse_config, device_snapshot
+from lxc_hardware import parse_config, device_snapshot, drm_platform_device, soc_gpu_driver
 from oci_ui import translate
 import oci_usb_passthrough as usb_passthrough
 
@@ -66,6 +66,9 @@ def planned(deployment):
         vendors = device.get('drm_vendor_ids')
         if vendors and value.get('vendor') not in vendors:
             raise ValueError(translate('The GPU vendor differs from the requested profile'))
+        drivers = device.get('drm_drivers')
+        if drivers and value.get('driver') not in drivers:
+            raise ValueError(translate('The GPU driver differs from the requested profile'))
         mode = device.get('mode', '0660')
         if mode != 'preserve-host' and (not isinstance(mode, str) or not re.fullmatch(r'0?[0-7]{3}', mode)):
             raise ValueError(translate('Invalid device mode'))
@@ -205,8 +208,12 @@ def capture(config):
         if not known_path(path):
             continue
         if gpu_path(path) and path != '/dev/kfd':
-            vendor = (Path('/sys/class/drm') / Path(path).name / 'device/vendor').read_text().strip()
-            if vendor not in ('0x1002', '0x8086'):
+            device = drm_platform_device(Path('/sys/class/drm') / Path(path).name)
+            if device is not None:
+                # The GPU of a SoC, which has no PCI vendor to read.
+                if not soc_gpu_driver(device):
+                    continue
+            elif (Path('/sys/class/drm') / Path(path).name / 'device/vendor').read_text().strip() not in ('0x1002', '0x8086'):
                 continue
         result[path] = snapshot(path)
     return result

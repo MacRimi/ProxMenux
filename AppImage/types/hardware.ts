@@ -194,6 +194,8 @@ export interface GPU {
   memory_used?: string
   memory_free?: string
   temperature?: number
+  // SoC GPUs: whether the reading is a zone of the GPU or of the whole SoC
+  temperature_source?: "gpu" | "soc"
   power_draw?: string
   power_limit?: string
   utilization_gpu?: number
@@ -205,11 +207,14 @@ export interface GPU {
   shared_memory_free?: string
   utilization_shared_memory?: number
   clock_graphics?: string
+  clock_graphics_max?: string
   clock_memory?: string
   engine_render?: number
   engine_blitter?: number
   engine_video?: number
   engine_video_enhance?: number
+  // SoC GPUs: the busy share of each queue or engine the driver reports
+  engines?: Array<{ name: string; utilization: number }>
   pcie_gen?: string
   pcie_width?: string
   fan_speed?: number

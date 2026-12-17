@@ -112,7 +112,10 @@ def _device(key, value):
     if uid:
         device['uid'] = uid
     if gpu_devices.gpu_path(path) and path != '/dev/kfd':
-        device['drm_vendor_ids'] = [snapshot['vendor']]
+        if 'driver' in snapshot:
+            device['drm_drivers'] = [snapshot['driver']]
+        else:
+            device['drm_vendor_ids'] = [snapshot['vendor']]
     return device
 
 

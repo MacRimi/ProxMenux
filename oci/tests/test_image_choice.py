@@ -53,19 +53,19 @@ class WebtopDesktops(unittest.TestCase):
         names = [item['name'] for item in template['container_contract']['environment']]
         self.assertIn('SELKIES_ENABLE_BINARY_CLIPBOARD', names)
         profile = template['proxmox']['installer_profile']
-        self.assertEqual(profile_ids(profile), ['none', 'vaapi', 'nvidia'])
+        self.assertEqual(profile_ids(profile), ['none', 'vaapi', 'render', 'nvidia'])
         self.assertEqual(profile['selkies']['gpu_prompt'], 'every-mode')
 
     def test_alpine_desktops_offer_no_nvidia_and_x11_ones_no_wayland(self):
         template = webtop()
         image_choice.apply(template, 'alpine-mate')
         profile = image_choice.restrict(template['proxmox']['installer_profile'], template)
-        self.assertEqual(profile_ids(profile), ['none', 'vaapi'])
-        vaapi = profile['hardware_acceleration']['profiles'][1]
-        self.assertNotIn('PIXELFLUX_WAYLAND', [item['name'] for item in vaapi['environment']])
+        self.assertEqual(profile_ids(profile), ['none', 'vaapi', 'render'])
+        for gpu in profile['hardware_acceleration']['profiles'][1:]:
+            self.assertNotIn('PIXELFLUX_WAYLAND', [item['name'] for item in gpu['environment']])
         image_choice.apply(template, 'ubuntu-kde')
         profile = image_choice.restrict(template['proxmox']['installer_profile'], template)
-        self.assertEqual(profile_ids(profile), ['none', 'vaapi', 'nvidia'])
+        self.assertEqual(profile_ids(profile), ['none', 'vaapi', 'render', 'nvidia'])
         vaapi = profile['hardware_acceleration']['profiles'][1]
         self.assertIn('PIXELFLUX_WAYLAND', [item['name'] for item in vaapi['environment']])
 

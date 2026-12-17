@@ -86,6 +86,17 @@ function select_linux_iso() {
     return 1
   fi
 
+  # What of this menu does not run on this host, as the menu search says: the
+  # ProxMenux ISO wizard and the Community Scripts installers do not run on
+  # every architecture.
+  local -a unsupported=()
+  local -A hidden=()
+  local item
+  declare -F pmx_unsupported >/dev/null && mapfile -t unsupported < <(pmx_unsupported archlinux-vm debian-vm ubuntu-vm)
+  for item in "${unsupported[@]}"; do
+    hidden["$item"]=1
+  done
+
   while [[ "$EXIT_FLAG" != "yes" ]]; do
 
     # Both columns are as wide as their longest text in this language, and the
@@ -105,17 +116,20 @@ function select_linux_iso() {
       rows+=("$(_pad_cell "${what[$i]}" $((c1 + 1)))│ $(_pad_cell "${from[$i]}" "$c2")")
     done
     header="$(_pad_cell "$(printf '%*s' "$LINUX_MENU_INDENT" '')$(translate "Description")" $((LINUX_MENU_INDENT + c1)))│ $(translate "Source")"
-    local options=(
-      1 "${rows[0]}"
-      2 "${rows[1]}"
-      3 "${rows[2]}"
-      6 "${rows[4]}"
-      "" ""
-      "" "\Z4───────────────── $(translate "External Scripts") ─────────────────\Zn"
-      "" ""
-      4 "${rows[3]}"
-      5 "$(translate "Return to main menu")"
-    )
+    local options=()
+    [[ -n "${hidden["menu:Create VM System Linux"]:-}" ]] || options+=(1 "${rows[0]}")
+    options+=(2 "${rows[1]}")
+    [[ -n "${hidden["Linux (ISO)"]:-}" ]] || options+=(3 "${rows[2]}")
+    options+=(6 "${rows[4]}")
+    if [[ -z "${hidden["cs:archlinux-vm"]:-}" || -z "${hidden["cs:debian-vm"]:-}" || -z "${hidden["cs:ubuntu-vm"]:-}" ]]; then
+      options+=(
+        "" ""
+        "" "\Z4───────────────── $(translate "External Scripts") ─────────────────\Zn"
+        "" ""
+        4 "${rows[3]}"
+      )
+    fi
+    options+=(5 "$(translate "Return to main menu")")
     CHOICE=$(dialog --clear --colors \
       --backtitle "ProxMenux" \
       --title "$(translate "Linux Installation Options")" \

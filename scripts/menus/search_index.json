@@ -211,6 +211,9 @@
     "title": "Install/Update NVIDIA Drivers (Host + LXC)",
     "menu": "Hardware: GPUs and Coral-TPU",
     "script": "gpu_tpu/nvidia_installer.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "gpu nvidia driver",
     "docs": "hardware/nvidia-host",
     "uses": ["nvidia-patch"]
@@ -240,6 +243,9 @@
     "title": "Add GPU to VM    (Intel | AMD | NVIDIA)",
     "menu": "Hardware: GPUs and Coral-TPU",
     "script": "gpu_tpu/add_gpu_vm.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "gpu passthrough vm",
     "docs": "hardware/gpu-vm-passthrough"
   },
@@ -261,6 +267,9 @@
     "title": "Create VM System NAS",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual nas omv fygonas fnos",
     "argument": "1",
     "docs": "create-vm/system-nas/index",
@@ -271,6 +280,9 @@
     "title": "TrueNAS SCALE",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "truenas-scale"
@@ -306,6 +318,9 @@
     ],
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "truenas-core"
@@ -341,6 +356,9 @@
     ],
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "openmediavault"
@@ -368,6 +386,9 @@
     "title": "XigmaNAS",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "xigmanas"
@@ -395,6 +416,9 @@
     "title": "Rockstor",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "rockstor"
@@ -422,6 +446,9 @@
     "title": "FygoOS",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "fygoos"
@@ -465,6 +492,9 @@
     "title": "Create VM System Windows",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual windows windows win10 win11 10 11 server",
     "argument": "2",
     "docs": "create-vm/system-windows",
@@ -475,6 +505,9 @@
     "title": "Windows (UUP Dump)",
     "menu": "Create VM System Windows",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "2",
       "uupdump"
@@ -506,6 +539,9 @@
     "title": "Windows (ISO)",
     "menu": "Create VM System Windows",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "2",
       "iso"
@@ -587,6 +623,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "ubuntu"
@@ -622,6 +661,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "debian"
@@ -657,6 +699,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "fedora"
@@ -698,6 +743,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "arch"
@@ -745,6 +793,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "rocky"
@@ -775,6 +826,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "mint"
@@ -822,6 +876,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "opensuse"
@@ -857,6 +914,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "alpine"
@@ -892,6 +952,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "kali"
@@ -939,6 +1002,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "manjaro"
@@ -966,6 +1032,9 @@
     "title": "AlmaLinux",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "alma"
@@ -996,6 +1065,9 @@
     "title": "CentOS Stream",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "centos"
@@ -1031,6 +1103,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "oracle"
@@ -1066,6 +1141,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "popos"
@@ -1113,6 +1191,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "zorin"
@@ -1140,6 +1221,9 @@
     "title": "CachyOS",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "cachyos"
@@ -1167,6 +1251,9 @@
     "title": "NixOS",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "nixos"
@@ -1194,6 +1281,9 @@
     "title": "Linux (ISO)",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "iso"
@@ -1276,6 +1366,9 @@
     "title": "Create VM System macOS (OSX-PROXMOX)",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual macos osx",
     "argument": "4",
     "docs": "create-vm/index",
@@ -1300,6 +1393,9 @@
     "title": "Create VM System Others (based Linux)",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual",
     "argument": "5",
     "docs": "create-vm/index"
@@ -1311,6 +1407,9 @@
     ],
     "menu": "Create VM and LXC from template or script",
     "script": "vm/zimaos.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "zima nas vm",
     "docs": "create-vm/system-nas/system-nas-others",
     "group": "app",
@@ -1334,6 +1433,9 @@
     "title": "Synology DSM",
     "menu": "Create VM and LXC from template or script",
     "script": "vm/synology.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "synology dsm nas loader vm",
     "docs": "create-vm/system-nas/synology",
     "group": "app",
@@ -1374,6 +1476,9 @@
     "title": "Add Controller or NVMe PCIe to VM",
     "menu": "Disk Manager",
     "script": "storage/add_controller_nvme_vm.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "nvme pcie controller passthrough",
     "docs": "disk-manager/add-controller-nvme-vm"
   },

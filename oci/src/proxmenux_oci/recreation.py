@@ -37,10 +37,31 @@ def edit_network(deployment, ui):
         network['vlan_tag'] = vlan_tag
 
 
+def add_soc_gpu_profile(template):
+    """A Selkies application recorded before its recipe had the profile for
+    the GPU of a SoC gets it on a host with one, also in the images that allow
+    VA-API, the other profile that renders through Mesa."""
+    installer = template.get('proxmox', {}).get('installer_profile', {})
+    hardware = installer.get('hardware_acceleration')
+    if (not installer.get('selkies') or not hardware
+            or any(item.get('id') == 'render' for item in hardware.get('profiles', []))):
+        return
+    from . import host
+    if not host.soc_gpus():
+        return
+    from .gpu import add_selkies_soc_profile
+    add_selkies_soc_profile(hardware)
+    for choice in (installer.get('image_choices') or {}).get('choices', []):
+        allowed = choice.get('hardware_profiles')
+        if isinstance(allowed, list) and 'vaapi' in allowed and 'render' not in allowed:
+            allowed.append('render')
+
+
 def edit_acceleration(candidate, ui, confirm=True):
     from .installer import configure_acceleration
     deployment = candidate['deployment']
     template = candidate.get('template', {})
+    add_soc_gpu_profile(template)
     from .image_choice import restrict
     installer = restrict(template.get('proxmox', {}).get('installer_profile', {}), template)
     hardware = installer.get('hardware_acceleration')

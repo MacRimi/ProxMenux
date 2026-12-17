@@ -792,7 +792,8 @@ def _option_item(option: dict, language: str = "en") -> dict:
         "summary": option.get("description") or _option_text(option, language),
         "icon": icon if icon.startswith("https://") else "",
         "category": (option.get("category") if app else "") or option.get("kind") or "",
-        "architectures": [],
+        # Only an option that cannot run everywhere declares its architectures.
+        "architectures": [a for a in option.get("architectures") or [] if a in ("amd64", "arm64")],
         "type": option.get("type") or "",
         "group": "app" if app else "tool",
         # The section of the main menu it belongs to; opening the section
@@ -985,6 +986,7 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     shown = {section["name"] for section in sections}
     options = [_option_item(o, language) for o in _options(language)
                if o.get("via") != "community-scripts" and (o.get("group") == "app" or o.get("section") in shown)]
+    options = [i for i in options if _for_this_architecture(i["architectures"] or [architecture], architecture)]
     pmx = [{"key": section["name"], "kind": "pmx", "title": section.get("title") or section["name"],
             "external": [key for key in section.get("external") or []
                          if isinstance(key, str) and key.startswith(("cs:", "pmx:"))]}

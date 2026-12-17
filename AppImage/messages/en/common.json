@@ -5496,6 +5496,9 @@
       "currentDriver": "Current Driver",
       "consumer": "Consumer",
       "graphicsClock": "Graphics Clock",
+      "gpuUtilization": "GPU Utilization",
+      "maxGraphicsClock": "Max Graphics Clock",
+      "socTemperature": "SoC Temperature",
       "memoryClock": "Memory Clock",
       "powerDraw": "Power Draw",
       "temperature": "Temperature",
@@ -5626,7 +5629,9 @@
       "switchModeVmTitle": "GPU in Switch Mode VM",
       "switchModeVmDescription": "This GPU is assigned to a virtual machine via VFIO passthrough. Real-time monitoring is not available from the host because the GPU is controlled by the VM.",
       "extendedMonitoringUnavailable": "Extended Monitoring Not Available",
-      "sharedMemoryGtt": "GTT: system memory the GPU can use besides its own. On an integrated Radeon most of what the GPU uses is here."
+      "sharedMemoryGtt": "GTT: system memory the GPU can use besides its own. On an integrated Radeon most of what the GPU uses is here.",
+      "sharedMemorySoc": "This GPU has no memory of its own and uses system memory. This is what it is using now.",
+      "platformNoLiveData": "The driver of this GPU does not report its load or its clock."
     },
     "gpuSwitch": {
       "gpu": "GPU",

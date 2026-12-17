@@ -1070,7 +1070,7 @@ export default function Hardware() {
             {hardwareData.gpus.map((gpu, index) => {
               const pciDevice = findPCIDeviceForGPU(gpu)
               const fullSlot = pciDevice?.slot || gpu.slot
-              // SoC GPUs have no PCI slot and no live monitoring: the card is all there is
+              // SoC GPUs have no PCI slot
               const platformGpu = gpu.bus === "platform"
 
 return (
@@ -1078,12 +1078,12 @@ return (
   key={index}
   onClick={() => {
     // Don't open modal if we're editing this GPU's switch mode
-    if (!platformGpu && editingSwitchModeGpu !== fullSlot) {
+    if (editingSwitchModeGpu !== fullSlot) {
       handleGPUClick(gpu)
     }
   }}
   className={`rounded-lg border border-white/10 sm:border-border bg-white/5 sm:bg-card p-4 transition-colors ${
-    platformGpu || editingSwitchModeGpu === fullSlot
+    editingSwitchModeGpu === fullSlot
       ? "cursor-default" 
       : "cursor-pointer sm:hover:bg-white/5"
   }`}
@@ -1256,12 +1256,23 @@ return (
                       <span className="text-sm text-muted-foreground">{t("hardware.labels.type")}</span>
                       <span className="text-sm font-medium">{translateDeviceType(selectedGPU.type, t)}</span>
                     </div>
-                    <div className="flex justify-between border-b border-border/50 pb-2">
-                      <span className="text-sm text-muted-foreground">{t("hardware.labels.pciSlot")}</span>
-                      <span className="font-mono text-sm">
-                        {findPCIDeviceForGPU(selectedGPU)?.slot || selectedGPU.slot}
-                      </span>
-                    </div>
+                    {selectedGPU.bus === "platform" ? (
+                      selectedGPU.drm_nodes && selectedGPU.drm_nodes.length > 0 && (
+                        <div className="flex justify-between gap-4 border-b border-border/50 pb-2">
+                          <span className="shrink-0 text-sm text-muted-foreground">{t("hardware.labels.deviceNodes")}</span>
+                          <span className="min-w-0 text-right font-mono text-sm [overflow-wrap:anywhere]">
+                            {selectedGPU.drm_nodes.join(" · ")}
+                          </span>
+                        </div>
+                      )
+                    ) : (
+                      <div className="flex justify-between border-b border-border/50 pb-2">
+                        <span className="text-sm text-muted-foreground">{t("hardware.labels.pciSlot")}</span>
+                        <span className="font-mono text-sm">
+                          {findPCIDeviceForGPU(selectedGPU)?.slot || selectedGPU.slot}
+                        </span>
+                      </div>
+                    )}
                     {(findPCIDeviceForGPU(selectedGPU)?.driver || selectedGPU.pci_driver) && (
                       <div className="flex justify-between border-b border-border/50 pb-2">
                         <span className="text-sm text-muted-foreground">{t("hardware.labels.driver")}</span>
@@ -1392,6 +1403,11 @@ return (
                       <span>{t("hardware.gpu.updatingEverySeconds", { seconds: 3 })}</span>
                     </div>
 
+                    {(realtimeGPUData.clock_graphics ||
+                      realtimeGPUData.clock_graphics_max ||
+                      realtimeGPUData.clock_memory ||
+                      (realtimeGPUData.power_draw && realtimeGPUData.power_draw !== "0.00 W") ||
+                      (realtimeGPUData.temperature !== undefined && realtimeGPUData.temperature !== null)) && (
                     <div>
                       <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
                         {t("hardware.gpu.realTimeMetrics")}
@@ -1401,6 +1417,12 @@ return (
                           <div className="flex justify-between border-b border-border/50 pb-2">
                             <span className="text-sm text-muted-foreground">{t("hardware.labels.graphicsClock")}</span>
                             <span className="text-sm font-medium">{formatClock(realtimeGPUData.clock_graphics)}</span>
+                          </div>
+                        )}
+                        {realtimeGPUData.clock_graphics_max && (
+                          <div className="flex justify-between border-b border-border/50 pb-2">
+                            <span className="text-sm text-muted-foreground">{t("hardware.labels.maxGraphicsClock")}</span>
+                            <span className="text-sm font-medium">{formatClock(realtimeGPUData.clock_graphics_max)}</span>
                           </div>
                         )}
                         {realtimeGPUData.clock_memory && (
@@ -1417,7 +1439,11 @@ return (
                         )}
                         {realtimeGPUData.temperature !== undefined && realtimeGPUData.temperature !== null && (
                           <div className="flex justify-between border-b border-border/50 pb-2">
-                            <span className="text-sm text-muted-foreground">{t("hardware.labels.temperature")}</span>
+                            <span className="text-sm text-muted-foreground">
+                              {realtimeGPUData.temperature_source === "soc"
+                                ? t("hardware.labels.socTemperature")
+                                : t("hardware.labels.temperature")}
+                            </span>
                             <span className="text-sm font-semibold text-green-500">
                               {realtimeGPUData.temperature}°C
                             </span>
@@ -1425,6 +1451,37 @@ return (
                         )}
                       </div>
                     </div>
+                    )}
+
+                    {/* Load of SoC GPUs: the whole GPU, then each queue or engine */}
+                    {Array.isArray(realtimeGPUData.engines) &&
+                      (realtimeGPUData.utilization_gpu != null || realtimeGPUData.engines.length > 0) && (
+                      <div>
+                        <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
+                          {t("hardware.gpu.engineUtilizationTotal")}
+                        </h3>
+                        <div className="grid gap-3">
+                          {realtimeGPUData.utilization_gpu != null && (
+                            <div className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-sm text-muted-foreground">{t("hardware.labels.gpuUtilization")}</span>
+                                <span className="text-sm font-medium">{Number(realtimeGPUData.utilization_gpu).toFixed(1)}%</span>
+                              </div>
+                              <Progress value={Number(realtimeGPUData.utilization_gpu) || 0} className="h-2 [&>div]:bg-blue-500" />
+                            </div>
+                          )}
+                          {realtimeGPUData.engines.map((engine: { name: string; utilization: number }) => (
+                            <div key={engine.name} className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-sm text-muted-foreground">{engine.name}</span>
+                                <span className="text-sm font-medium">{Number(engine.utilization).toFixed(1)}%</span>
+                              </div>
+                              <Progress value={Number(engine.utilization) || 0} className="h-2 [&>div]:bg-blue-500" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Engine Utilization (Intel/AMD) */}
                     {(realtimeGPUData.engine_render !== undefined ||
@@ -1548,18 +1605,21 @@ return (
                                 )}
                               </div>
 
-                              {proc.engines && Object.keys(proc.engines).length > 0 && (
-                                <div className="space-y-2">
-                                  <p className="text-xs text-muted-foreground mb-1">{t("hardware.gpu.engineUtilization")}:</p>
-                                  {Object.entries(proc.engines).map(([engineName, engineData]: [string, any]) => {
+                              {(() => {
+                                // Only the engines the process is using; the heading goes with them
+                                const busyEngines = Object.entries(proc.engines || {})
+                                  .map(([engineName, engineData]: [string, any]) => {
                                     const utilization =
                                       typeof engineData === "object" ? engineData.busy || 0 : engineData
                                     const utilizationNum =
                                       typeof utilization === "string" ? Number.parseFloat(utilization) : utilization
-
-                                    if (utilizationNum === 0 || isNaN(utilizationNum)) return null
-
-                                    return (
+                                    return [engineName, utilizationNum] as [string, number]
+                                  })
+                                  .filter(([, utilizationNum]) => utilizationNum !== 0 && !isNaN(utilizationNum))
+                                return busyEngines.length > 0 && (
+                                  <div className="space-y-2">
+                                    <p className="text-xs text-muted-foreground mb-1">{t("hardware.gpu.engineUtilization")}:</p>
+                                    {busyEngines.map(([engineName, utilizationNum]) => (
                                       <div key={engineName} className="space-y-1">
                                         <div className="flex justify-between">
                                           <span className="text-xs text-muted-foreground">{engineName}</span>
@@ -1567,10 +1627,10 @@ return (
                                         </div>
                                         <Progress value={utilizationNum} className="h-2 [&>div]:bg-blue-500" />
                                       </div>
-                                    )
-                                  })}
-                                </div>
-                              )}
+                                    ))}
+                                  </div>
+                                )
+                              })()}
                             </div>
                           ))}
                         </div>
@@ -1657,6 +1717,9 @@ return (
                           {realtimeGPUData.shared_memory_total && (
                             <p className="text-xs text-muted-foreground">{t("hardware.gpu.sharedMemoryGtt")}</p>
                           )}
+                          {selectedGPU.bus === "platform" && (
+                            <p className="text-xs text-muted-foreground">{t("hardware.gpu.sharedMemorySoc")}</p>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1722,6 +1785,10 @@ return (
                         </div>
                       )}
                   </>
+                ) : selectedGPU.bus === "platform" ? (
+                  <div className="rounded-lg bg-muted/50 p-4 text-center">
+                    <p className="text-sm text-muted-foreground">{t("hardware.gpu.platformNoLiveData")}</p>
+                  </div>
                 ) : (findPCIDeviceForGPU(selectedGPU)?.driver === 'vfio-pci' || selectedGPU.pci_driver === 'vfio-pci') ? (
                   <div className="rounded-lg bg-purple-500/10 p-4 border border-purple-500/20">
                     <div className="flex gap-3">

@@ -112,18 +112,38 @@ validate_gpu_vendors() {
       || die "$(translate "The GPU vendor does not match the selected GPU profile:") $path ($vendor)"
     msg_ok "$(translate "GPU verified:") $path ($(gpu_vendor_name "$vendor"), GID $(stat -c '%g' "$path"))"
   done < <(jq -c '.devices[]? | select(.drm_vendor_ids != null)' "$DEPLOYMENT_FILE")
+  # The GPU of a SoC has no PCI vendor: its kernel driver identifies it.
+  local driver
+  while IFS= read -r device; do
+    path=$(jq -er '.host_path' <<<"$device")
+    [[ $path =~ ^/dev/dri/renderD[0-9]+$ && -c $path ]] \
+      || die "$(translate "The selected render device does not exist:") $path"
+    node=${path##*/}
+    driver=$(readlink -e "/sys/class/drm/${node}/device/driver" 2>/dev/null) \
+      || die "$(translate "Cannot identify the driver of the device:") $path"
+    driver=${driver##*/}
+    jq -e --arg driver "$driver" '.drm_drivers | index($driver) != null' <<<"$device" >/dev/null \
+      || die "$(translate "The GPU driver does not match the selected GPU profile:") $path ($driver)"
+    msg_ok "$(translate "GPU verified:") $path ($driver, GID $(stat -c '%g' "$path"))"
+  done < <(jq -c '.devices[]? | select(.drm_drivers != null)' "$DEPLOYMENT_FILE")
 }
 
 show_gpu_inventory() {
   jq -e '.devices[]? | select(.kind == "nvidia-runtime" or
     ((.host_path // "") | startswith("/dev/dri")) or .host_path == "/dev/kfd")' \
     "$DEPLOYMENT_FILE" >/dev/null || return 0
-  local node vendor kind
+  local node vendor kind driver identity
   oci_log "Host DRM inventory (additional GPUs are not passed through automatically):"
   for node in /dev/dri/renderD*; do
     [[ -c $node ]] || continue
     vendor=$(cat "/sys/class/drm/${node##*/}/device/vendor" 2>/dev/null || true)
-    oci_log "  $node vendor=${vendor:-unknown} uid=$(stat -c '%u' "$node") gid=$(stat -c '%g' "$node") mode=$(stat -c '%a' "$node")"
+    identity="vendor=${vendor:-unknown}"
+    if [[ -z $vendor ]]; then
+      # The GPU of a SoC is named by its kernel driver.
+      driver=$(readlink -e "/sys/class/drm/${node##*/}/device/driver" 2>/dev/null || true)
+      [[ -n $driver ]] && identity="driver=${driver##*/}"
+    fi
+    oci_log "  $node $identity uid=$(stat -c '%u' "$node") gid=$(stat -c '%g' "$node") mode=$(stat -c '%a' "$node")"
   done
   while IFS=$'\t' read -r node kind; do
     if [[ $kind == character-device-tree ]]; then
