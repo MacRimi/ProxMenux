@@ -5219,7 +5219,8 @@
       "title": "Strömförsörjning",
       "ok": "OK",
       "undervoltage": "Undervoltage detected",
-      "overvoltage": "Överspänning upptäckt"
+      "overvoltage": "Överspänning upptäckt",
+      "description": "Hårdvaran rapporterar när matningsspänningen faller utanför sitt säkra intervall."
     },
     "sensors": {
       "motherboardChipset": "Moderkort/Chipset",

@@ -5219,7 +5219,8 @@
       "title": "Stromversorgung",
       "ok": "OK",
       "undervoltage": "Unterspannung erkannt",
-      "overvoltage": "Überspannung erkannt"
+      "overvoltage": "Überspannung erkannt",
+      "description": "Die Hardware meldet, wenn die Versorgungsspannung außerhalb ihres sicheren Bereichs fällt."
     },
     "sensors": {
       "motherboardChipset": "Motherboard/Chipsatz",

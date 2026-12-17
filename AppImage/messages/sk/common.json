@@ -5370,7 +5370,8 @@
       "title": "Power supply",
       "ok": "OK",
       "undervoltage": "Zistené podpätie",
-      "overvoltage": "Bolo zistené prepätie"
+      "overvoltage": "Bolo zistené prepätie",
+      "description": "Hardvér hlási, keď napájacie napätie klesne mimo bezpečný rozsah."
     },
     "sensors": {
       "motherboardChipset": "Základná doska/čipová súprava",
