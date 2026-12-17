@@ -5,6 +5,7 @@ Flask routes for health monitoring with persistence support
 from flask import Blueprint, jsonify, request, current_app
 from health_monitor import health_monitor
 from health_persistence import health_persistence
+import vital_signs
 from jwt_middleware import permission_error, require_auth, require_admin_scope
 
 # Sprint 13: remote-mount monitor (NFS/CIFS/SMB) — separate module so a
@@ -504,6 +505,84 @@ def save_health_settings():
             'count': len(updated),
             'synced_dismissed': synced_count
         })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+def _reset_cpu_temperature_history():
+    """Clear stale samples so the next CPU check evaluates the selected sensor."""
+    history = health_monitor.state_history.get('cpu_temp_history')
+    if history is not None:
+        history.clear()
+    health_monitor.last_check_times.pop('cpu_temp', None)
+    health_monitor.cached_results.pop('cpu_temp', None)
+    health_monitor.last_check_times.pop('_bg_detailed', None)
+    health_monitor.cached_results.pop('_bg_detailed', None)
+    health_monitor.last_check_times.pop('_bg_overall', None)
+    health_monitor.cached_results.pop('_bg_overall', None)
+
+
+@health_bp.route('/api/health/temperature-sensors', methods=['GET'])
+@require_auth
+def get_temperature_sensors():
+    """List CPU temperature channels only, with their exclusion state."""
+    try:
+        inventory = vital_signs.cpu_sensor_inventory()
+        present_ids = {item['sensor_id'] for item in inventory}
+        for item in health_persistence.get_excluded_temperature_sensors():
+            if item['sensor_id'] not in present_ids:
+                inventory.append({
+                    'sensor_id': item['sensor_id'],
+                    'sensor_index': len(inventory),
+                    'chip_name': item['chip_name'],
+                    'sensor_label': item['sensor_label'],
+                    'current': None,
+                    'high': None,
+                    'critical': None,
+                    'excluded': True,
+                    'present': False,
+                })
+        return jsonify({'sensors': inventory})
+    except Exception as e:
+        return jsonify({'error': str(e), 'sensors': []}), 500
+
+
+@health_bp.route('/api/health/temperature-exclusions', methods=['POST'])
+@require_admin_scope
+def save_temperature_sensor_exclusion():
+    """Exclude one CPU temperature channel from CPU temperature checks."""
+    try:
+        data = request.get_json(silent=True) or {}
+        sensor_id = str(data.get('sensor_id') or '').strip()
+        chip_name = str(data.get('chip_name') or '').strip()
+        sensor_label = str(data.get('sensor_label') or '').strip()
+        if (not sensor_id or len(sensor_id) > 512 or not chip_name or len(chip_name) > 128
+                or not sensor_label or len(sensor_label) > 128):
+            return jsonify({'error': 'A valid CPU temperature sensor identity is required'}), 400
+        known = {item['sensor_id']: item for item in vital_signs.cpu_sensor_inventory()}
+        sensor = known.get(sensor_id)
+        if sensor is None:
+            return jsonify({'error': 'The requested CPU temperature sensor was not found'}), 404
+        if not health_persistence.exclude_temperature_sensor(
+            sensor_id, sensor['chip_name'], sensor['sensor_label']
+        ):
+            return jsonify({'error': 'Failed to save CPU temperature sensor exclusion'}), 500
+        _reset_cpu_temperature_history()
+        return jsonify({'success': True, 'sensor_id': sensor_id})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@health_bp.route('/api/health/temperature-exclusions/<path:sensor_id>', methods=['DELETE'])
+@require_admin_scope
+def delete_temperature_sensor_exclusion(sensor_id):
+    """Restore a CPU temperature channel to CPU temperature checks."""
+    try:
+        removed = health_persistence.remove_temperature_sensor_exclusion(sensor_id)
+        if not removed:
+            return jsonify({'error': 'CPU temperature sensor exclusion not found'}), 404
+        _reset_cpu_temperature_history()
+        return jsonify({'success': True, 'sensor_id': sensor_id})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
