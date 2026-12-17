@@ -5041,8 +5041,6 @@
       "attachedDisks": "Disques connectés",
       "sharedMemory": "Mémoire partagée",
       "voltage": "Tension",
-      "estimatedSocPower": "Puissance estimée du SoC",
-      "pmicEstimateNote": "Estimation à partir des lignes d'alimentation du PMIC. N'inclut pas les périphériques USB ni les autres périphériques.",
       "gpuUtilization": "Utilisation du GPU",
       "maxGraphicsClock": "Fréquence GPU maximale",
       "socTemperature": "Température du SoC"
@@ -5236,19 +5234,19 @@
       "scopes": {
         "system": {
           "title": "Machine entière",
-          "covers": "Tout ce que cette machine dessine."
+          "covers": "Tout ce que consomme cette machine."
         },
         "ups": {
-          "title": "Sortie UPS",
-          "covers": "Tout ce qui est branché sur cet UPS, qui peut inclure d'autres appareils."
+          "title": "Sortie de l'onduleur",
+          "covers": "Tout ce qui est branché sur cet onduleur, ce qui peut inclure d'autres appareils."
         },
         "cpu": {
           "title": "CPU",
-          "covers": "Package processeur uniquement. La RAM, les disques, les cartes et l'alimentation ne sont pas inclus."
+          "covers": "Processeur uniquement. La RAM, les disques, les cartes et l'alimentation ne sont pas inclus."
         },
         "soc": {
           "title": "SoC",
-          "covers": "CPU, RAM et rails internes de la carte. Les disques, les cartes PCIe, les périphériques USB et l'alimentation ne sont pas inclus."
+          "covers": "CPU, RAM et lignes d'alimentation internes de la carte. Les disques, les cartes PCIe, les périphériques USB et l'alimentation ne sont pas inclus."
         },
         "gpu": {
           "title": "GPU",

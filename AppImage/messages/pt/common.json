@@ -5000,7 +5000,7 @@
       "edgeTpuRuntime": "Tempo de execução do Edge TPU",
       "thresholds": "Limites",
       "hardwareWarnings": "Avisos de hardware",
-      "currentDraw": "Sorteio Atual",
+      "currentDraw": "Consumo atual",
       "currentOutput": "Saída atual",
       "remote": "Remoto",
       "batteryCharge": "Carga da bateria",
@@ -5041,8 +5041,6 @@
       "attachedDisks": "Discos anexados",
       "sharedMemory": "Memória compartilhada",
       "voltage": "Tensão",
-      "estimatedSocPower": "Potência SoC estimada",
-      "pmicEstimateNote": "Estimativa a partir das linhas de alimentação do PMIC. Não inclui dispositivos USB nem outros periféricos.",
       "gpuUtilization": "Utilização da GPU",
       "maxGraphicsClock": "Frequência gráfica máxima",
       "socTemperature": "Temperatura do SoC"
@@ -5236,23 +5234,23 @@
       "scopes": {
         "system": {
           "title": "Máquina inteira",
-          "covers": "Tudo o que esta máquina desenha."
+          "covers": "Tudo o que esta máquina consome."
         },
         "ups": {
-          "title": "Saída UPS",
-          "covers": "Tudo conectado a este UPS, que pode incluir outros dispositivos."
+          "title": "Saída do no-break",
+          "covers": "Tudo o que está ligado a este no-break, o que pode incluir outros dispositivos."
         },
         "cpu": {
           "title": "CPU",
-          "covers": "Apenas pacote de processador. RAM, discos, cartões e fonte de alimentação não estão incluídos."
+          "covers": "Apenas o processador. RAM, discos, placas e fonte de alimentação não estão incluídos."
         },
         "soc": {
           "title": "SoC",
-          "covers": "Texto técnico da UI para um painel de gerenciamento do Proxmox. Traduza: CPU, RAM e trilhos internos da placa. Discos, placas PCIe, dispositivos USB e fonte de alimentação não estão incluídos."
+          "covers": "CPU, RAM e linhas de alimentação internas da placa. Discos, placas PCIe, dispositivos USB e fonte de alimentação não estão incluídos."
         },
         "gpu": {
           "title": "GPU",
-          "covers": "Somente este GPU."
+          "covers": "Somente esta GPU."
         },
         "sensor": {
           "title": "Sensor de potência",

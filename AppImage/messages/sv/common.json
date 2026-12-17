@@ -5000,7 +5000,7 @@
       "edgeTpuRuntime": "Edge TPU Runtime",
       "thresholds": "Trösklar",
       "hardwareWarnings": "Varningar för maskinvara",
-      "currentDraw": "Aktuell dragning",
+      "currentDraw": "Aktuell förbrukning",
       "currentOutput": "Strömutgång",
       "remote": "Fjärr",
       "batteryCharge": "Batteriladdning",
@@ -5041,8 +5041,6 @@
       "attachedDisks": "Attached Disks",
       "sharedMemory": "Delat minne",
       "voltage": "Spänning",
-      "estimatedSocPower": "Beräknad SoC-effekt",
-      "pmicEstimateNote": "Uppskattning från PMIC:ns matningsledningar. USB-enheter och annan kringutrustning ingår inte.",
       "gpuUtilization": "GPU-användning",
       "maxGraphicsClock": "Maximal grafikfrekvens",
       "socTemperature": "SoC-temperatur"
@@ -5236,7 +5234,7 @@
       "scopes": {
         "system": {
           "title": "Hela maskinen",
-          "covers": "Allt den här maskinen ritar."
+          "covers": "Allt som den här maskinen förbrukar."
         },
         "ups": {
           "title": "UPS-utgång",
@@ -5244,11 +5242,11 @@
         },
         "cpu": {
           "title": "CPU",
-          "covers": "Endast processorpaket. RAM, diskar, kort och strömförsörjning ingår inte."
+          "covers": "Endast processorn. RAM, diskar, kort och nätaggregat ingår inte."
         },
         "soc": {
           "title": "SoC",
-          "covers": "CPU, RAM och kortets interna skenor. Diskar, PCIe-kort, USB-enheter och strömförsörjning ingår inte."
+          "covers": "CPU, RAM och kortets interna matningsledningar. Diskar, PCIe-kort, USB-enheter och nätaggregat ingår inte."
         },
         "gpu": {
           "title": "GPU",

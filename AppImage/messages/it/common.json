@@ -5041,8 +5041,6 @@
       "attachedDisks": "Dischi collegati",
       "sharedMemory": "Memoria condivisa",
       "voltage": "Tensione",
-      "estimatedSocPower": "Potenza SoC stimata",
-      "pmicEstimateNote": "Stima dalle linee di alimentazione del PMIC. Non include dispositivi USB o altre periferiche.",
       "gpuUtilization": "Utilizzo della GPU",
       "maxGraphicsClock": "Frequenza grafica massima",
       "socTemperature": "Temperatura del SoC"
@@ -5236,7 +5234,7 @@
       "scopes": {
         "system": {
           "title": "Intera macchina",
-          "covers": "Tutto ciò che disegna questa macchina."
+          "covers": "Tutto ciò che consuma questa macchina."
         },
         "ups": {
           "title": "Uscita UPS",
@@ -5244,15 +5242,15 @@
         },
         "cpu": {
           "title": "CPU",
-          "covers": "Solo pacchetto processore. RAM, dischi, schede e alimentatore non sono inclusi."
+          "covers": "Solo il processore. RAM, dischi, schede e alimentatore non sono inclusi."
         },
         "soc": {
           "title": "SoC",
-          "covers": "CPU, RAM e guide interne della scheda. Dischi, schede PCIe, dispositivi USB e alimentatore non sono inclusi."
+          "covers": "CPU, RAM e linee di alimentazione interne della scheda. Dischi, schede PCIe, dispositivi USB e alimentatore non sono inclusi."
         },
         "gpu": {
           "title": "GPU",
-          "covers": "Solo questo GPU."
+          "covers": "Solo questa GPU."
         },
         "sensor": {
           "title": "Sensore di potenza",

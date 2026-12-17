@@ -5192,8 +5192,6 @@
       "attachedDisks": "Pripojené disky",
       "sharedMemory": "Zdieľaná pamäť",
       "voltage": "Napätie",
-      "estimatedSocPower": "Odhadovaný výkon SoC",
-      "pmicEstimateNote": "Odhad z napájacích vetiev PMIC. Nezahŕňa USB zariadenia ani iné periférie.",
       "gpuUtilization": "Využitie GPU",
       "maxGraphicsClock": "Maximálny takt grafiky",
       "socTemperature": "Teplota SoC"
@@ -5386,31 +5384,31 @@
     "power": {
       "scopes": {
         "system": {
-          "title": "Celý stroj",
-          "covers": "Všetko, čo tento stroj kreslí."
+          "title": "Celý počítač",
+          "covers": "Všetko, čo tento počítač spotrebuje."
         },
         "ups": {
           "title": "Výstup UPS",
-          "covers": "Všetko zapojené do tohto UPS, čo môže zahŕňať ďalšie zariadenia."
+          "covers": "Všetko, čo je pripojené k tejto UPS; môžu to byť aj iné zariadenia."
         },
         "cpu": {
           "title": "CPU",
-          "covers": "Iba balík procesora. RAM, disky, karty a napájací zdroj nie sú súčasťou balenia."
+          "covers": "Iba procesor. RAM, disky, karty a napájací zdroj nie sú zahrnuté."
         },
         "soc": {
           "title": "SoC",
-          "covers": "CPU, RAM a vnútorné lišty dosky. Disky, PCIe karty, USB zariadenia a napájací zdroj nie sú súčasťou balenia."
+          "covers": "CPU, RAM a vnútorné napájacie vetvy dosky. Disky, karty PCIe, zariadenia USB a napájací zdroj nie sú zahrnuté."
         },
         "gpu": {
           "title": "GPU",
-          "covers": "Len tento GPU."
+          "covers": "Iba táto GPU."
         },
         "sensor": {
           "title": "Snímač výkonu",
           "covers": "Iba obvod, ku ktorému je pripojený tento snímač."
         }
       },
-      "noWholeMachine": "Žiadny senzor nemeria tento stroj ako celok. Každá hodnota nižšie hovorí, čo zahŕňa."
+      "noWholeMachine": "Žiadny senzor nemeria tento počítač ako celok. Pri každej hodnote nižšie je uvedené, čo zahŕňa."
     }
   },
   "backup": {
