@@ -439,6 +439,17 @@ class HealthPersistence:
         ''')
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_excluded_interface ON excluded_interfaces(interface_name)')
 
+        # CPU temperature channels explicitly excluded by an administrator.
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS excluded_temperature_sensors (
+                sensor_id TEXT PRIMARY KEY,
+                chip_name TEXT NOT NULL,
+                sensor_label TEXT NOT NULL,
+                excluded_at TEXT NOT NULL,
+                reason TEXT
+            )
+        ''')
+
         # Disks the user wants left alone: no periodic SMART or temperature
         # reads, so a drive can reach its own spin-down and stop cycling its
         # heads. Keyed by a stable identity rather than the kernel name, which
@@ -463,7 +474,8 @@ class HealthPersistence:
         required_tables = {'errors', 'events', 'system_capabilities', 'user_settings', 
                           'notification_history', 'notification_last_sent', 'notification_delivery_claims',
                           'disk_registry', 'disk_observations', 
-                          'excluded_storages', 'excluded_interfaces', 'excluded_disks'}
+                          'excluded_storages', 'excluded_interfaces', 'excluded_disks',
+                          'excluded_temperature_sensors'}
         missing = required_tables - tables
         if missing:
             print(f"[HealthPersistence] WARNING: Missing tables after init: {missing}")
@@ -3294,6 +3306,58 @@ class HealthPersistence:
             print(f"[HealthPersistence] Error removing interface exclusion: {e}")
             return False
     
+    # ------------------------------------------------------------------
+    # CPU temperature sensor exclusions
+    # ------------------------------------------------------------------
+
+    def get_excluded_temperature_sensors(self) -> List[Dict[str, Any]]:
+        """Return CPU temperature channels excluded from Health Monitor checks."""
+        try:
+            with self._db_connection(row_factory=True) as conn:
+                rows = conn.execute('''
+                    SELECT sensor_id, chip_name, sensor_label, excluded_at, reason
+                    FROM excluded_temperature_sensors
+                    ORDER BY chip_name, sensor_label
+                ''').fetchall()
+                return [dict(row) for row in rows]
+        except Exception as e:
+            print(f"[HealthPersistence] Error getting excluded CPU temperature sensors: {e}")
+            return []
+
+    def exclude_temperature_sensor(self, sensor_id: str, chip_name: str,
+                                   sensor_label: str, reason: str = None) -> bool:
+        """Persist an exclusion by stable sysfs sensor identity."""
+        try:
+            with self._db_connection() as conn:
+                conn.execute('''
+                    INSERT INTO excluded_temperature_sensors
+                    (sensor_id, chip_name, sensor_label, excluded_at, reason)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(sensor_id) DO UPDATE SET
+                        chip_name = excluded.chip_name,
+                        sensor_label = excluded.sensor_label,
+                        reason = excluded.reason
+                ''', (sensor_id, chip_name, sensor_label, datetime.now().isoformat(), reason))
+                conn.commit()
+                return True
+        except Exception as e:
+            print(f"[HealthPersistence] Error excluding CPU temperature sensor: {e}")
+            return False
+
+    def remove_temperature_sensor_exclusion(self, sensor_id: str) -> bool:
+        """Restore a CPU temperature channel to Health Monitor checks."""
+        try:
+            with self._db_connection() as conn:
+                cursor = conn.execute(
+                    'DELETE FROM excluded_temperature_sensors WHERE sensor_id = ?',
+                    (sensor_id,),
+                )
+                conn.commit()
+                return cursor.rowcount > 0
+        except Exception as e:
+            print(f"[HealthPersistence] Error removing CPU temperature exclusion: {e}")
+            return False
+
     # ------------------------------------------------------------------
     # Disk exclusions
     # ------------------------------------------------------------------
