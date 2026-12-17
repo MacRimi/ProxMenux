@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import sys
+import tempfile
 import time
 import unittest
 from unittest.mock import patch
@@ -16,6 +17,7 @@ class Cleanup(unittest.TestCase):
         self.writes = []
         self.table = "1 2 0:1 / / rw - ext4 root rw\n"
         self.boot = "original"
+        self.machine = "0123456789abcdef0123456789abcdef"
         self.engine = "engine1 /var/lib/docker"
         self.state = "running"
         self.fail_command = None
@@ -63,6 +65,8 @@ class Cleanup(unittest.TestCase):
         if cmd[0] == "df":
             return f"/dev/root 500 250 {230 if self.writes else 200} 50% /\n"
         if cmd[0] == "cat":
+            if cmd[1] == "/etc/machine-id":
+                return self.machine + "\n"
             return self.table if cmd[1].endswith("mountinfo") else self.boot
         if cmd[0] == "realpath":
             def resolve(path):
@@ -73,7 +77,7 @@ class Cleanup(unittest.TestCase):
         if cmd[0] == "readlink":
             return "/var/hdd.journal" if self.log2ram else "/untrusted"
         if cmd[0] == "sh":
-            self.assertEqual(cmd[-1], "/run/log/journal")
+            self.assertEqual(cmd[-1], clean._VOLATILE)
             return self.journal_probe if self.journal_probe is not None else "\n".join(cmd[-2:])
         if cmd[0] == "test" and cmd[-1] == "/usr/bin/docker" and self.no_docker:
             raise clean.Unavailable
@@ -127,6 +131,55 @@ class Cleanup(unittest.TestCase):
         self.assertIn("token", self.call({"actions": ["journal"]}))
         self.journal_probe = ""
         self.assertNotIn("token", self.call({"actions": ["journal"]}))
+
+    def test_journal_confirms_only_the_machine_previewed(self):
+        body = {"actions": ["journal"]}
+        for kind, vmid in (("host", 0), ("lxc", 101), ("qemu", 101)):
+            self.guest = kind
+            token = self.call(body, kind=kind, vmid=vmid)["token"]
+            self.machine = self.machine[::-1]
+            self.assertEqual(self.call(dict(body, confirm=token), kind=kind, vmid=vmid), {"error": "changed"})
+        self.assertFalse(self.writes)
+
+    def test_bad_machine_id_cannot_expand_the_journal_scope_or_block_apt(self):
+        for self.machine in ("", "uninitialized", "0" * 32, "../remote", "*" * 32, "f" * 33):
+            preview = self.call({"actions": ["journal", "apt"]})
+            self.assertEqual(preview["unavailable"], {"journal": "unsupported"})
+            self.assertEqual(list(preview["estimates"]), ["apt"])
+        self.journal_probe = "/run/log/journal\n"
+        self.assertIn("token", self.call({"actions": ["journal"]}))
+
+    @unittest.skipUnless(sys.platform == "linux", "GNU find and stat")
+    def test_real_journal_preview_matches_default_vacuum_directories(self):
+        # Exercise the actual metadata query. Never run journalctl on the test host.
+        with tempfile.TemporaryDirectory() as tmp:
+            persistent, runtime = Path(tmp) / "persistent", Path(tmp) / "runtime"
+            self.enterContext(patch.object(clean, "_VOLATILE", str(runtime)))
+            self.enterContext(patch.object(clean, "_JOURNAL", str(persistent)))
+            old = (int(time.time()) - 40 * 86400) * 1000000
+            name = f"system@{'c'*32}-{'1'*16}-{old:016x}.journal"
+            local = (self.machine, "01234567-89AB-CDEF-0123-456789ABCDEF")
+            foreign = ("b" * 32, "FEDCBA98-7654-3210-FEDC-BA9876543210")
+            eligible = []
+            for root in (persistent, runtime):
+                for sub in ("", *local, *foreign, "remote", self.machine + ".ns", "g" * 32, self.machine + "/nested"):
+                    archive = root / sub / name
+                    archive.parent.mkdir(parents=True, exist_ok=True)
+                    archive.write_bytes(b"x" * 8192)
+                    if not sub or sub in local or (root == runtime and sub in foreign):
+                        eligible.append(archive)
+
+            def preview():
+                return self.call({"actions": ["journal"]})["estimates"]["journal"]
+
+            self.runner.side_effect = lambda vmid, args, end, limit: (
+                self.original_run(vmid, args, end, limit) if args[5] in ("/usr/bin/find", "/usr/bin/sh")
+                else self.run_command(vmid, args, end, limit))
+            self.assertEqual(preview(), sum(path.stat().st_blocks * 512 for path in eligible))
+            for path in eligible:
+                path.unlink()
+            self.assertEqual(preview(), 0)
+            self.assertFalse(self.writes)
 
     def test_docker_config_does_not_block_buildx(self):
         body = {"actions": ["builder"]}
