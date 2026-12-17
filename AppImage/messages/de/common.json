@@ -5042,7 +5042,10 @@
       "sharedMemory": "Gemeinsamer Speicher",
       "voltage": "Spannung",
       "estimatedSocPower": "Geschätzte SoC-Leistung",
-      "pmicEstimateNote": "Schätzung anhand der Versorgungsleitungen des PMIC. USB-Geräte und andere Peripherie sind nicht berücksichtigt."
+      "pmicEstimateNote": "Schätzung anhand der Versorgungsleitungen des PMIC. USB-Geräte und andere Peripherie sind nicht berücksichtigt.",
+      "gpuUtilization": "GPU-Auslastung",
+      "maxGraphicsClock": "Max Graphics Clock",
+      "socTemperature": "SoC-Temperatur"
     },
     "values": {
       "cores": "{count} Kerne",
@@ -5114,7 +5117,9 @@
       "switchModeVmTitle": "GPU im Switch-Modus-VM",
       "switchModeVmDescription": "Diese GPU wird per VFIO-Passthrough einer virtuellen Maschine zugewiesen. Eine Echtzeitüberwachung ist vom Host aus nicht verfügbar, da die GPU von der VM gesteuert wird.",
       "extendedMonitoringUnavailable": "Erweiterte Überwachung nicht verfügbar",
-      "sharedMemoryGtt": "GTT: Systemspeicher, den die GPU zusätzlich zu ihrem eigenen nutzen kann. Bei einer integrierten Radeon liegt hier das meiste von dem, was die GPU nutzt."
+      "sharedMemoryGtt": "GTT: Systemspeicher, den die GPU zusätzlich zu ihrem eigenen nutzen kann. Bei einer integrierten Radeon liegt hier das meiste von dem, was die GPU nutzt.",
+      "sharedMemorySoc": "Dieser GPU verfügt über keinen eigenen Speicher und nutzt Systemspeicher. Das ist es, was es jetzt verwendet.",
+      "platformNoLiveData": "Der Treiber dieses GPU meldet weder seine Auslastung noch seinen Takt."
     },
     "gpuSwitch": {
       "gpu": "GPU",
