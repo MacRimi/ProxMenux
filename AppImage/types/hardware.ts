@@ -21,7 +21,22 @@ export interface PowerMeter {
   watts: number
   adapter?: string
   source?: string
-  estimate?: boolean
+  scope?: PowerScope
+  input_voltage?: number | null
+}
+
+// What a measured power value covers, most complete first.
+export type PowerScope = "system" | "ups" | "cpu" | "soc" | "gpu" | "sensor"
+
+export interface PowerSource {
+  id: string
+  kind: "ipmi" | "sensor" | "ups" | "rapl" | "pmic"
+  scope: PowerScope
+  watts: number
+  label: string
+  chip?: string
+  name?: string
+  model?: string | null
   input_voltage?: number | null
 }
 
@@ -370,6 +385,7 @@ export interface HardwareData {
   zram?: ZramMetrics
   temperatures?: Temperature[]
   power_meter?: PowerMeter
+  power_sources?: PowerSource[]
   supply_voltage?: SupplyVoltage | null
   network_cards?: NetworkInterface[]
   storage_devices?: StorageDevice[]

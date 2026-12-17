@@ -5383,6 +5383,35 @@
       "overvoltage": "Overvoltage detected",
       "description": "The hardware reports when the supply voltage falls outside its safe range."
     },
+    "power": {
+      "noWholeMachine": "No sensor measures this machine as a whole. Each value below says what it covers.",
+      "scopes": {
+        "system": {
+          "title": "Whole machine",
+          "covers": "Everything this machine draws."
+        },
+        "ups": {
+          "title": "UPS output",
+          "covers": "Everything plugged into this UPS, which can include other devices."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Processor package only. RAM, disks, cards and the power supply are not included."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM and the board's internal rails. Disks, PCIe cards, USB devices and the power supply are not included."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "This GPU only."
+        },
+        "sensor": {
+          "title": "Power sensor",
+          "covers": "Only the circuit this sensor is wired to."
+        }
+      }
+    },
     "loading": {
       "title": "Loading hardware data...",
       "description": "Detecting CPU, GPU, storage and PCI devices",
@@ -5518,8 +5547,6 @@
       "thresholds": "Thresholds",
       "hardwareWarnings": "Hardware Warnings",
       "currentDraw": "Current Draw",
-      "estimatedSocPower": "Estimated SoC Power",
-      "pmicEstimateNote": "Estimate from the PMIC rails. It does not include USB devices or other peripherals.",
       "currentOutput": "Current Output",
       "remote": "Remote",
       "batteryCharge": "Battery Charge",

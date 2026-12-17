@@ -5074,6 +5074,35 @@
       "overvoltage": "Sobretensión detectada",
       "description": "El hardware avisa cuando la tensión de alimentación sale de su rango seguro."
     },
+    "power": {
+      "noWholeMachine": "Ningún sensor mide este equipo completo. Cada valor indica qué cubre.",
+      "scopes": {
+        "system": {
+          "title": "Equipo completo",
+          "covers": "Todo el consumo de este equipo."
+        },
+        "ups": {
+          "title": "Salida del SAI",
+          "covers": "Todo lo conectado a este SAI, que puede incluir otros dispositivos."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Solo el procesador. No incluye la RAM, los discos, las tarjetas ni la fuente de alimentación."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM y líneas internas de la placa. No incluye los discos, las tarjetas PCIe, los dispositivos USB ni la fuente de alimentación."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Solo esta GPU."
+        },
+        "sensor": {
+          "title": "Sensor de consumo",
+          "covers": "Solo el circuito al que está conectado este sensor."
+        }
+      }
+    },
     "loading": {
       "title": "Cargando datos de hardware...",
       "description": "Detección de dispositivos CPU, GPU, almacenamiento y PCI",
@@ -5207,8 +5236,6 @@
       "thresholds": "Umbrales",
       "hardwareWarnings": "Advertencias de hardware",
       "currentDraw": "Consumo actual",
-      "estimatedSocPower": "Consumo estimado del SoC",
-      "pmicEstimateNote": "Estimación a partir de las líneas de alimentación del PMIC. No incluye los dispositivos USB ni otros periféricos.",
       "currentOutput": "Salida actual",
       "remote": "Remoto",
       "batteryCharge": "Carga de la batería",

@@ -7539,6 +7539,11 @@ def get_ipmi_fans():
     
     return fans
 
+# BMC sensors that report the draw of the whole machine.
+_IPMI_SYSTEM_POWER_RE = re.compile(
+    r'power meter|pwr consumption|power consumption|total power|sys(tem)? power', re.I)
+
+
 def get_ipmi_power():
     """Get power supply information from IPMI (uses cached sensor output)."""
     power_supplies = []
@@ -7548,36 +7553,35 @@ def get_ipmi_power():
         output = get_cached_ipmi_sensors()
         if output:
             for line in output.split('\n'):
-                if ('power supply' in line.lower() or 'power meter' in line.lower()) and '|' in line:
-                    parts = [p.strip() for p in line.split('|')]
-                    if len(parts) >= 3:
-                        name = parts[0]
-                        value_str = parts[1]
-                        unit = parts[2] if len(parts) > 2 else ''
-                        
-                        try:
-                            value = float(value_str)
-                            
-                            if 'power meter' in name.lower():
-                                power_meter = {
-                                    'name': name,
-                                    'watts': value,
-                                    'unit': unit
-                                }
-                                # print(f"[v0] IPMI Power Meter: {value} {unit}")
-                                pass
-                            else:
-                                power_supplies.append({
-                                    'name': name,
-                                    'watts': value,
-                                    'unit': unit,
-                                    'status': 'ok' if value > 0 else 'off'
-                                })
-                                # print(f"[v0] IPMI PSU: {name} = {value} {unit}")
-                                pass
-                        except ValueError:
-                            continue
-        
+                if '|' not in line:
+                    continue
+                parts = [p.strip() for p in line.split('|')]
+                if len(parts) < 3:
+                    continue
+                name = parts[0]
+                unit = parts[2]
+                system_meter = 'power meter' in name.lower() or (
+                    bool(_IPMI_SYSTEM_POWER_RE.search(name)) and unit.lower().startswith('watt'))
+                if not system_meter and 'power supply' not in line.lower():
+                    continue
+                try:
+                    value = float(parts[1])
+                except ValueError:
+                    continue
+                if system_meter:
+                    power_meter = {
+                        'name': name,
+                        'watts': value,
+                        'unit': unit
+                    }
+                else:
+                    power_supplies.append({
+                        'name': name,
+                        'watts': value,
+                        'unit': unit,
+                        'status': 'ok' if value > 0 else 'off'
+                    })
+
         # print(f"[v0] Found {len(power_supplies)} IPMI power supplies")
         pass
     except FileNotFoundError:
@@ -7971,16 +7975,40 @@ def _parse_sensor_fans(sensors_output):
     return fans
 
 
-def resolve_power_meter(sensor_meter, ipmi_power):
-    """Pick the power meter: sensors, hwmon or RAPL first, then IPMI, then the PMIC estimate."""
-    if sensor_meter:
-        return sensor_meter
-    if ipmi_power and ipmi_power.get('power_meter'):
-        return ipmi_power['power_meter']
+def _power_gpu_name(chip):
+    """GPU name behind an lm-sensors PCI chip such as amdgpu-pci-0400."""
+    parts = (chip or '').split('-')
+    if len(parts) < 3 or parts[1] != 'pci':
+        return None
     try:
-        return hardware_monitor.get_pmic_power_estimate()
+        number = int(parts[-1], 16)
+    except ValueError:
+        return None
+    slot = f"{number >> 16:04x}:{(number >> 8) & 0xFF:02x}:{(number >> 3) & 0x1F:02x}.{number & 7}"
+    try:
+        return hardware_sysfs.pci_device_names(get_cached_lspci_vmm()).get(slot)
     except Exception:
         return None
+
+
+def get_power_sources(power_readings, ipmi_power, ups_list):
+    """Measured power values of this host: sensors, IPMI, UPS, RAPL and PMIC."""
+    try:
+        rapl = hardware_monitor.get_power_info()
+    except Exception:
+        rapl = None
+    try:
+        pmic = hardware_monitor.get_pmic_power()
+    except Exception:
+        pmic = None
+    return hardware_monitor.build_power_sources(
+        readings=power_readings,
+        ipmi_meter=(ipmi_power or {}).get('power_meter'),
+        ups_list=ups_list,
+        rapl=rapl,
+        pmic=pmic,
+        gpu_name=_power_gpu_name,
+    )
 
 
 def get_hardware_live_info():
@@ -7993,6 +8021,7 @@ def get_hardware_live_info():
         'temperatures': [],
         'fans': [],
         'power_meter': None,
+        'power_sources': [],
         'power_supplies': [],
         'supply_voltage': None,
         'ups': None,
@@ -8001,10 +8030,11 @@ def get_hardware_live_info():
         'zram': {'available': False, 'devices': []},
     }
 
+    power_readings = []
     try:
         temp_info = get_temperature_info()
         result['temperatures'] = temp_info.get('temperatures', [])
-        result['power_meter'] = temp_info.get('power_meter')
+        power_readings = temp_info.get('power_readings', [])
     except Exception:
         pass
 
@@ -8032,12 +8062,17 @@ def get_hardware_live_info():
             result['power_supplies'] = ipmi_power.get('power_supplies', [])
     except Exception:
         pass
-    result['power_meter'] = resolve_power_meter(result['power_meter'], ipmi_power)
 
     try:
         ups_info = get_ups_info()
         if ups_info:
             result['ups'] = ups_info
+    except Exception:
+        pass
+
+    try:
+        result['power_sources'] = get_power_sources(power_readings, ipmi_power, result['ups'])
+        result['power_meter'] = hardware_monitor.primary_power_meter(result['power_sources'])
     except Exception:
         pass
 
@@ -8065,7 +8100,7 @@ def get_hardware_live_info():
 def get_temperature_info():
     """Get detailed temperature information from sensors command"""
     temperatures = []
-    power_meter = None
+    power_readings = []
     sensors_output = ''
     covered_storage_kinds = set()
 
@@ -8083,15 +8118,17 @@ def get_temperature_info():
             for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
                 if 'power' in sensor_name.lower() and 'W' in value_part:
                     try:
-                        # Extract power value (e.g., "182.00 W" -> 182.00)
-                        power_match = re.search(r'([\d.]+)\s*W', value_part)
+                        power_match = re.match(r'([\d.]+)\s*(m?)W\b', value_part)
                         if power_match:
                             power_value = float(power_match.group(1))
-                            power_meter = {
-                                'name': sensor_name,
-                                'watts': power_value,
-                                'adapter': current_adapter
-                            }
+                            if power_match.group(2):
+                                power_value /= 1000
+                            power_readings.append({
+                                'chip': current_chip,
+                                'label': sensor_name,
+                                'watts': round(power_value, 2),
+                                'adapter': current_adapter,
+                            })
                     except ValueError:
                         pass
 
@@ -8150,10 +8187,7 @@ def get_temperature_info():
         
         # print(f"[v0] Found {len(temperatures)} temperature sensors")
         pass
-        if power_meter:
-            # print(f"[v0] Found power meter: {power_meter['watts']}W")
-            pass
-            
+
     except FileNotFoundError:
         # print("[v0] sensors command not found")
         pass
@@ -8162,24 +8196,12 @@ def get_temperature_info():
         pass
 
     # lm-sensors already prints hwmon power inputs; read sysfs only without it.
-    if power_meter is None and not sensors_output:
+    if not sensors_output:
         try:
-            power_meter = hardware_monitor.get_hwmon_power_info()
+            power_readings = hardware_monitor.get_hwmon_power_readings()
         except Exception:
-            power_meter = None
+            power_readings = []
 
-    if power_meter is None:
-        try:
-            rapl_power = hardware_monitor.get_power_info()
-            if rapl_power:
-                power_meter = rapl_power
-                # print(f"[v0] Power meter from RAPL: {power_meter.get('watts', 0)}W")
-                pass
-        except Exception as e:
-            # print(f"[v0] Error getting RAPL power info: {e}")
-            pass   
-    
-    
     try:
         hba_temps = hardware_monitor.get_hba_temperatures()
         for hba_temp in hba_temps:
@@ -8193,7 +8215,7 @@ def get_temperature_info():
 
     return {
         'temperatures': temperatures,
-        'power_meter': power_meter
+        'power_readings': power_readings,
     }
 
 
@@ -10185,7 +10207,6 @@ def _get_hardware_info_uncached():
         
         temp_info = get_temperature_info()
         hardware_data['sensors']['temperatures'] = temp_info['temperatures']
-        hardware_data['power_meter'] = temp_info['power_meter']
         
         ipmi_fans = get_ipmi_fans()
         if ipmi_fans:
@@ -10194,11 +10215,16 @@ def _get_hardware_info_uncached():
         ipmi_power = get_ipmi_power()
         if ipmi_power['power_supplies'] or ipmi_power['power_meter']:
             hardware_data['ipmi_power'] = ipmi_power
-        hardware_data['power_meter'] = resolve_power_meter(hardware_data['power_meter'], ipmi_power)
         
         ups_info = get_ups_info()
         if ups_info:
             hardware_data['ups'] = ups_info
+
+        try:
+            hardware_data['power_sources'] = get_power_sources(temp_info['power_readings'], ipmi_power, ups_info)
+            hardware_data['power_meter'] = hardware_monitor.primary_power_meter(hardware_data['power_sources'])
+        except Exception:
+            hardware_data['power_sources'] = []
         
         hardware_data['gpus'] = get_gpu_info()
         # SoC GPUs are not PCI devices: they come from their DRM nodes
@@ -15958,6 +15984,7 @@ def api_hardware():
             'fans': all_fans, # Return combined fans (sensors + IPMI)
             'power_supplies': hardware_info.get('ipmi_power', {}).get('power_supplies', []),
             'power_meter': hardware_info.get('power_meter'),
+            'power_sources': hardware_info.get('power_sources', []),
             'supply_voltage': hardware_monitor.get_supply_voltage_status(),
             'ups': hardware_info.get('ups') if hardware_info.get('ups') else None,
             'gpus': hardware_info.get('gpus', []),

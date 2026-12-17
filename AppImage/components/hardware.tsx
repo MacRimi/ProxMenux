@@ -9,7 +9,7 @@ import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getDiskType, diskTypeBadge } from "../lib/disk-type"
 import useSWR from "swr"
-import { useState, useEffect } from "react"
+import { Fragment, useState, useEffect } from "react"
 import {
   type HardwareData,
   type GPU,
@@ -523,7 +523,7 @@ export default function Hardware() {
         ...staticHardwareData,
         temperatures: dynamicHardwareData?.temperatures ?? staticHardwareData.temperatures,
         fans: dynamicHardwareData?.fans ?? staticHardwareData.fans,
-        power_meter: dynamicHardwareData?.power_meter ?? staticHardwareData.power_meter,
+        power_sources: dynamicHardwareData?.power_sources ?? staticHardwareData.power_sources,
         power_supplies: dynamicHardwareData?.power_supplies ?? staticHardwareData.power_supplies,
         supply_voltage: dynamicHardwareData?.supply_voltage ?? staticHardwareData.supply_voltage,
         ups: dynamicHardwareData?.ups ?? staticHardwareData.ups,
@@ -2143,43 +2143,46 @@ return (
       </Dialog>
 
       {/* Power Consumption */}
-      {hardwareData?.power_meter && (
+      {hardwareData?.power_sources && hardwareData.power_sources.length > 0 && (
         <Card className="border-border/50 bg-card/50 p-6">
           <div className="mb-4 flex items-center gap-2">
             <Zap className="h-5 w-5 shrink-0 text-blue-500" />
             <h2 className="text-lg font-semibold">{t("hardware.sections.powerConsumption")}</h2>
           </div>
 
+          {!hardwareData.power_sources.some((source) => source.scope === "system") && (
+            <p className="mb-4 text-sm text-muted-foreground">{t("hardware.power.noWholeMachine")}</p>
+          )}
+
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-lg border border-border/30 bg-background/60 p-4">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  {hardwareData.power_meter.estimate
-                    ? t("hardware.labels.estimatedSocPower")
-                    : hardwareData.power_meter.name}
-                </p>
-                {hardwareData.power_meter.estimate ? (
-                  <p className="text-xs text-muted-foreground">{t("hardware.labels.pmicEstimateNote")}</p>
-                ) : (
-                  hardwareData.power_meter.adapter && (
-                    <p className="text-xs text-muted-foreground">{hardwareData.power_meter.adapter}</p>
-                  )
-                )}
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-blue-500">
-                  {hardwareData.power_meter.estimate ? "~" : ""}
-                  {hardwareData.power_meter.watts.toFixed(1)} W
-                </p>
-                <p className="text-xs text-muted-foreground">{t("hardware.labels.currentDraw")}</p>
-              </div>
-            </div>
-            {typeof hardwareData.power_meter.input_voltage === "number" && (
-              <div className="flex items-center justify-between rounded-lg border border-border/30 bg-background/60 p-4">
-                <p className="text-sm font-medium">{t("hardware.labels.inputVoltage")}</p>
-                <p className="text-sm font-semibold">{hardwareData.power_meter.input_voltage.toFixed(2)} V</p>
-              </div>
-            )}
+            {hardwareData.power_sources.map((source) => {
+              const primary = source.scope === "system"
+              return (
+                <Fragment key={source.id}>
+                  <div className="flex items-center justify-between gap-4 rounded-lg border border-border/30 bg-background/60 p-4">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-medium break-words">
+                        {t(`hardware.power.scopes.${source.scope}.title`)}
+                        {source.label && <span className="text-muted-foreground"> · {source.label}</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{t(`hardware.power.scopes.${source.scope}.covers`)}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={primary ? "text-2xl font-bold text-blue-500" : "text-lg font-semibold"}>
+                        {source.watts.toFixed(1)} W
+                      </p>
+                      <p className="text-xs text-muted-foreground">{t("hardware.labels.currentDraw")}</p>
+                    </div>
+                  </div>
+                  {typeof source.input_voltage === "number" && (
+                    <div className="flex items-center justify-between rounded-lg border border-border/30 bg-background/60 p-4">
+                      <p className="text-sm font-medium">{t("hardware.labels.inputVoltage")}</p>
+                      <p className="text-sm font-semibold">{source.input_voltage.toFixed(2)} V</p>
+                    </div>
+                  )}
+                </Fragment>
+              )
+            })}
           </div>
         </Card>
       )}
