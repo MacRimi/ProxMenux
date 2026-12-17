@@ -175,6 +175,20 @@ export default async function StorageTabPage({
         {t.rich("pveStorage.calloutBody", { em, code })}
       </Callout>
 
+      <h2 id="cleanup" className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("cleanup.heading")}</h2>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("cleanup.steps", { strong })}</p>
+      <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
+        <li>{t.rich("cleanup.apt", { code })}</li>
+        <li>{t.rich("cleanup.images", { code })}</li>
+        <li>{t.rich("cleanup.builder", { code })}</li>
+        <li>{t.rich("cleanup.journal", { code })}</li>
+      </ul>
+      <Callout variant="warning" title={t("cleanup.journalTitle")}>
+        {t("cleanup.journalWarning")}
+      </Callout>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("cleanup.kept")}</p>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("cleanup.paths", { code })}</p>
+
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("zfs.heading")}</h2>
       <p className="mb-4 text-gray-800 leading-relaxed">{t("zfs.intro")}</p>
       <ul className="list-disc pl-6 mb-6 text-gray-800 leading-relaxed space-y-1">

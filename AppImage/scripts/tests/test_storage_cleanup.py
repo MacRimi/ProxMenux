@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -17,11 +18,16 @@ class Cleanup(unittest.TestCase):
         self.boot = "original"
         self.engine = "engine1 /var/lib/docker"
         self.state = "running"
-        self.fail = None
+        self.fail_command = None
         self.link = None
+        self.journal = ""
+        self.journal_probe = None
+        self.log2ram = False
+        self.no_docker = False
         self.guest = "lxc"
         self.enterContext(patch.dict(clean._pending, clear=True))
         self.original_identity = clean._identity
+        self.original_run = clean.usage._run
         self.identity = self.enterContext(patch.object(clean, "_identity", return_value="guest1"))
         self.runner = self.enterContext(patch.object(clean.usage, "_run", side_effect=self.run_command))
 
@@ -32,6 +38,16 @@ class Cleanup(unittest.TestCase):
             self.assertIn("/usr/bin/timeout", args)
             args = args[args.index("/usr/bin/env"):]
         self.assertEqual(args[:2], ["/usr/bin/env", "-i"])
+        if args[5] == "/bin/sh":
+            self.assertEqual(args[6], "-c")
+            self.assertEqual(args[8], "sh")
+            if "builder" in args[9:]:
+                self.assertIn("BUILDX_CONFIG=", args[7])
+                self.assertIn("mktemp -d /run/", args[7])
+            else:
+                self.assertTrue(vm)
+                self.assertEqual(args[7], 'exec "$@" >/dev/null 2>&1')
+            args = args[:5] + args[9:]
         command = [args[5].split("/")[-1], *args[6:]]
         answer = self.fake(command)
         if vm:
@@ -41,7 +57,7 @@ class Cleanup(unittest.TestCase):
     def fake(self, cmd):
         if cmd in clean._COMMANDS.values():
             self.writes.append(cmd)
-            if cmd == self.fail:
+            if cmd == self.fail_command:
                 raise clean.Unavailable
             return ""
         if cmd[0] == "df":
@@ -49,13 +65,122 @@ class Cleanup(unittest.TestCase):
         if cmd[0] == "cat":
             return self.table if cmd[1].endswith("mountinfo") else self.boot
         if cmd[0] == "realpath":
-            return "/elsewhere" if self.link == cmd[-1] else cmd[-1].replace("/var/run/", "/run/")
+            def resolve(path):
+                if self.log2ram and path == "/var/log/journal":
+                    return "/var/hdd.journal"
+                return "/elsewhere" if self.link == path else path.replace("/var/run/", "/run/")
+            return "\n".join(map(resolve, cmd[2:]))
+        if cmd[0] == "readlink":
+            return "/var/hdd.journal" if self.log2ram else "/untrusted"
+        if cmd[0] == "sh":
+            self.assertEqual(cmd[-1], "/run/log/journal")
+            return self.journal_probe if self.journal_probe is not None else "\n".join(cmd[-2:])
+        if cmd[0] == "test" and cmd[-1] == "/usr/bin/docker" and self.no_docker:
+            raise clean.Unavailable
+        if cmd[0] == "find":
+            return self.journal if cmd[1] != "/run/log/journal" else ""
+        if cmd[0] == "date":
+            return str(int(time.time() * 1_000_000))
         if cmd[0] == "docker" and "info" in cmd:
             return self.engine
-        return {"test": "", "du": "12 /var/cache/apt/archives", "find": "8\n4\n"}[cmd[0]]
+        return {"test": "", "du": "12 /var/cache/apt/archives"}[cmd[0]]
 
     def call(self, body, actor="admin", kind="host", vmid=0):
         return clean.cleanup(kind, vmid, body, actor, lambda _: self.guest, lambda *_: self.state)
+
+    def test_missing_docker_does_not_block_apt_or_expand_consent(self):
+        self.no_docker = True
+        body = {"actions": ["images", "apt", "builder"]}
+        preview = self.call(body)
+        self.assertEqual(preview["unavailable"], {"images": "unsupported", "builder": "unsupported"})
+        self.assertEqual(preview["estimates"], {"apt": 12288})
+        self.assertEqual(self.call(dict(body, confirm=preview["token"])), {"error": "changed"})
+        preview = self.call(body)
+        self.no_docker = False
+        self.assertEqual(self.call({"actions": ["apt"], "confirm": preview["token"]})["results"], {"apt": "ok"})
+        self.assertEqual(self.writes, [clean._COMMANDS["apt"]])
+
+    def test_host_log2ram_only_allows_the_exact_local_layout(self):
+        self.log2ram = True
+        self.table += "2 1 0:4 / /var/log rw - tmpfs log2ram rw\n"
+        body = {"actions": ["journal"]}
+        preview = self.call(body)
+        self.assertIn("token", preview)
+        self.assertTrue(any("/var/hdd.journal" in call.args[1] and "/usr/bin/find" in call.args[1]
+                            for call in self.runner.call_args_list))
+        self.assertNotIn("token", self.call(body, kind="lxc", vmid=101))
+        self.table += "3 1 0:5 / /var/hdd.journal rw - nfs remote rw\n"
+        self.assertNotIn("token", self.call(body))
+        self.assertEqual(self.call(dict(body, confirm=preview["token"])), {"error": "changed"})
+        self.assertFalse(self.writes)
+
+    def test_journal_links_never_redirect_the_vacuum_or_block_apt(self):
+        body = {"actions": ["journal", "apt"]}
+        token = self.call(body)["token"]
+        self.journal_probe = "/var/log/journal\nlink\n/run/log/journal\n"
+        preview = self.call(body)
+        self.assertEqual(preview["unavailable"], {"journal": "shared"})
+        self.assertEqual(list(preview["estimates"]), ["apt"])
+        self.assertEqual(self.call(dict(body, confirm=token)), {"error": "changed"})
+        self.assertFalse(self.writes)
+        self.journal_probe = "/run/log/journal\n"
+        self.assertIn("token", self.call({"actions": ["journal"]}))
+        self.journal_probe = ""
+        self.assertNotIn("token", self.call({"actions": ["journal"]}))
+
+    def test_docker_config_does_not_block_buildx(self):
+        body = {"actions": ["builder"]}
+        body["confirm"] = self.call(body)["token"]
+        self.assertEqual(self.call(body)["results"], {"builder": "ok"})
+        docker = next(c.args[1] for c in self.runner.call_args_list if "/usr/bin/docker" in c.args[1] and "info" in c.args[1])
+        self.assertIn("DOCKER_CONFIG=/nonexistent", docker)
+        builder = next(c.args[1] for c in self.runner.call_args_list if "builder" in c.args[1])
+        self.assertIn("/bin/sh", builder)
+        self.link = "/nonexistent"
+        self.assertNotIn("token", self.call({"actions": ["builder"]}))
+
+    def test_estimate_uses_archive_head_and_oldest_timestamp_not_just_mtime(self):
+        now = int(time.time())
+        recent = now - 2 * 86400
+        old = now - 40 * 86400
+
+        def archive(head, ctime=recent, atime=recent, mtime=recent, birth=0):
+            return (f"system@{'a'*32}-{'1'*16}-{head*1000000:016x}.journal\0"
+                    f"8 {ctime} {atime} {mtime} {birth}\0")
+
+        self.journal = (archive(old) + archive(recent) + archive(recent, ctime=old) +
+                        archive(recent, atime=old) + archive(recent, mtime=old) + archive(recent, birth=old) +
+                        f"system.journal\x008 {old} {old} {old} 0\0")
+        self.assertEqual(self.call({"actions": ["journal"]})["estimates"]["journal"], 5 * 8 * 512)
+        self.journal = f"system@{old*1000000:016x}-{'f'*16}.journal~\x008 {recent} {recent} {recent} 0\0"
+        self.assertEqual(self.call({"actions": ["journal"]})["estimates"]["journal"], 8 * 512)
+        self.journal = "incomplete metadata"
+        self.assertIsNone(self.call({"actions": ["journal"]})["estimates"]["journal"])
+
+    def test_large_prune_uses_exit_status_and_does_not_skip_the_next_action(self):
+        body = {"actions": ["images", "apt"]}
+        body["confirm"] = self.call(body)["token"]
+        self.assertEqual(self.call(body)["results"], {"images": "ok", "apt": "ok"})
+        for call in self.runner.call_args_list:
+            if "prune" in call.args[1]:
+                self.assertIsNone(call.args[3])
+
+    def test_discard_still_checks_exit_status_and_leaves_reads_bounded(self):
+        data = [sys.executable, "-c", 'import sys; sys.stdout.write("x"*400000); sys.exit(int(sys.argv[1]))']
+        self.assertEqual(self.original_run(0, data + ["0"], time.monotonic() + 5, None), "")
+        with self.assertRaises(clean.Unavailable):
+            self.original_run(0, data + ["1"], time.monotonic() + 5, None)
+        with self.assertRaises(clean.Unavailable):
+            self.original_run(0, data + ["0"], time.monotonic() + 5)
+
+    def test_mid_cleanup_lock_keeps_results_and_explains_remaining_steps(self):
+        body = {"actions": ["apt", "journal", "builder"]}
+        body["confirm"] = self.call(body, kind="lxc", vmid=101)["token"]
+        self.identity.side_effect = ["guest1", "guest1", clean.Locked(), clean.Locked()]
+        result = self.call(body, kind="lxc", vmid=101)
+        self.assertEqual(result["results"], {"apt": "ok", "journal": "skipped", "builder": "skipped"})
+        self.assertEqual(result["reasons"], {"journal": "locked", "builder": "previous"})
+        self.assertEqual(self.writes, [clean._COMMANDS["apt"]])
 
     def test_permission_and_strict_input(self):
         rule = "/api/storage/cleanup/<kind>/<int:vmid>"
@@ -72,7 +197,7 @@ class Cleanup(unittest.TestCase):
             self.writes.clear()
             body = {"actions": ["apt", "journal", "images", "builder"]}
             preview = self.call(body, kind=kind, vmid=vmid)
-            self.assertEqual(preview["estimates"], {"apt": 12288, "journal": 6144, "images": None, "builder": None})
+            self.assertEqual(preview["estimates"], {"apt": 12288, "journal": 0, "images": None, "builder": None})
             self.assertFalse(self.writes)
             body["confirm"] = preview["token"]
             result = self.call(body, kind=kind, vmid=vmid)
@@ -124,8 +249,14 @@ class Cleanup(unittest.TestCase):
                 else:
                     pid.return_value = "322"
                 self.assertEqual(self.call(body, kind=kind, vmid=101), {"error": "changed"})
+            config.return_value = b"cores: 2\n[old]\nlock: snapshot\n"
+            body = {"actions": ["apt"]}
+            token = self.call(body, kind="qemu", vmid=101)["token"]
             config.return_value = b"lock: backup\n"
-            self.assertEqual(self.call({"actions": ["apt"]}, kind="qemu", vmid=101), {"error": "unavailable"})
+            self.assertEqual(self.call(body, kind="qemu", vmid=101), {"error": "locked"})
+            body["confirm"] = token
+            self.assertEqual(self.call(body, kind="qemu", vmid=101), {"error": "locked"})
+            self.assertEqual(self.call(body, kind="qemu", vmid=101), {"error": "changed"})
         self.assertFalse(self.writes)
 
     def test_guest_must_be_running_local_and_correct_type(self):
@@ -139,6 +270,7 @@ class Cleanup(unittest.TestCase):
     def test_bind_mounts_and_symlinks_refused_even_after_preview(self):
         root = self.table
         for path, action in (("/var/cache", "apt"), ("/var/cache/apt/archives/foo", "apt"),
+                             ("/var/lib/apt/lists/partial", "apt"),
                              ("/var/log/journal/saved", "journal"), ("/run/docker.sock", "images"),
                              ("/var/lib", "builder"), ("/run", "builder")):
             self.table = root
@@ -148,26 +280,41 @@ class Cleanup(unittest.TestCase):
             self.assertEqual(self.call(body), {"error": "changed"})
         self.table = root
         self.link = "/var/cache/apt/archives"
-        self.assertEqual(self.call({"actions": ["apt"]}), {"error": "unsupported"})
+        self.assert_shared("apt")
         self.assertFalse(self.writes)
+
+    def assert_shared(self, action, **kwargs):
+        preview = self.call({"actions": [action]}, **kwargs)
+        self.assertEqual(preview["unavailable"], {action: "shared"})
+        self.assertNotIn("token", preview)
 
     def test_lxc_must_not_share_host_run_even_as_a_whole_tmpfs(self):
         self.table += "2 1 0:44 / /run rw - tmpfs tmpfs rw\n"
         with patch.object(clean.os, "stat") as stat:
             stat.return_value.st_dev = clean.os.makedev(0, 44)
             for action in ("journal", "images", "builder"):
-                self.assertEqual(self.call({"actions": [action]}, kind="lxc", vmid=101), {"error": "unsupported"})
+                self.assert_shared(action, kind="lxc", vmid=101)
+        self.assertFalse(self.writes)
+
+    def test_incomplete_mount_metadata_cannot_authorize_cleanup(self):
+        body = {"actions": ["journal"]}
+        token = self.call(body)["token"]
+        self.table += "2 1 0:44 / /var/log rw opt opt opt -\n"
+        self.assertEqual(self.call(body), {"error": "unavailable"})
+        self.assertEqual(self.call(dict(body, confirm=token)), {"error": "unavailable"})
         self.assertFalse(self.writes)
 
     def test_docker_store_symlinks_are_refused(self):
         for self.link in ("/var/lib/docker", "/var/lib/containerd"):
-            self.assertEqual(self.call({"actions": ["images"]}), {"error": "unsupported"})
+            self.assert_shared("images")
 
     def test_no_retry_after_indeterminate_result(self):
         body = {"actions": ["apt", "journal", "images"]}
         body["confirm"] = self.call(body)["token"]
-        self.fail = clean._COMMANDS["journal"]
-        self.assertEqual(self.call(body)["results"], {"apt": "ok", "journal": "unknown", "images": "skipped"})
+        self.fail_command = clean._COMMANDS["journal"]
+        result = self.call(body)
+        self.assertEqual(result["results"], {"apt": "ok", "journal": "unknown", "images": "skipped"})
+        self.assertEqual(result["reasons"], {"images": "previous"})
         self.assertEqual(self.call(body), {"error": "changed"})
         self.assertEqual(len(self.writes), 2)
 

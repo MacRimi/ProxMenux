@@ -54,6 +54,18 @@
     "calloutTitle": "Utesluta lagring från övervakning",
     "calloutBody": "Varje lagringsmeny kan markera lagringen som <em>utesluten från övervakning</em>. Inställningen sparas i <code>excluded_storages</code> och följs av översikten och Health Monitor: inga aviseringar och ingen påverkan på övergripande status."
   },
+  "cleanup": {
+    "heading": "Frigör utrymme på en maskin",
+    "steps": "Öppna <strong>Analysera utrymme</strong> som administratör för värden, en lokal LXC eller en virtuell Linux-maskin. Välj <strong>Frigör utrymme</strong>. Gäster måste vara igång och upplåsta. För en virtuell maskin ska du först köra analysen via QEMU:s gästagent. Välj kategorier och granska förhandsvisningen. Kryssa i rutan vid varningen och bekräfta inom två minuter. Bara tillgängliga kategorier rensas.",
+    "apt": "<code>apt-get clean</code> tar bort hämtade paketfiler.",
+    "images": "<code>docker image prune --force</code> tar bort otaggade avbilder som ingen container använder.",
+    "builder": "<code>docker builder prune --force</code> tar bort poster i byggcachen som saknar referenser.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> tar bort arkiverade journalfiler som påbörjades för mer än 30 dagar sedan.",
+    "journalTitle": "Även nyare poster kan försvinna",
+    "journalWarning": "Systemet utgår från filens starttid eller en tidigare tidsstämpel i filens metadata. Hela arkivet tas bort även om det innehåller poster från i går.",
+    "kept": "Installerade paket, containrar, taggade avbilder, avbilder som används av stoppade containrar, volymer och programdata bevaras.",
+    "paths": "Delade sökvägar undantas. På en värd med ProxMenux Log2RAM stöds den lokala länken från <code>/var/log/journal</code> till <code>/var/hdd.journal</code>. På Alpine och system där <code>/bin</code> och <code>/usr/bin</code> är separata kataloger kan analysen fungera även om verktyg eller sökvägar som krävs för rensning saknas."
+  },
   "zfs": {
     "heading": "ZFS Pools kort",
     "intro": "Visas bara om ZFS är installerat och minst en pool finns. Varje rad visar en pool med status, storlek, använt och ledigt utrymme samt statusikon:",
@@ -248,7 +260,7 @@
       {
         "section": "Frigör utrymme",
         "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
-        "source": "Efter en analys av värden, en lokal LXC-container eller en virtuell Linux-maskin kan administratörer välja kategorier, granska uppskattningarna och bekräfta borttagningen för den maskinen. Alternativen omfattar APT-cachen, arkiverade journaler äldre än 30 dagar, oanvända Docker-avbilder utan tagg och byggcache utan referenser. Volymer och taggade avbilder bevaras. Resultatet visar ledigt utrymme på <code>/</code> före och efter rensningen. Den fysiska besparingen kan variera. Ett streck betyder att det saknas en tillförlitlig uppskattning. Analysen kan inkludera Docker-avbilder som bevaras vid rensningen."
+        "source": "Förhandsgranskningen ändrar inga data. Ett streck betyder att en tillförlitlig uppskattning saknas. Docker kan räkna med avbilder som kommer att bevaras. Förändringen av ledigt utrymme på <code>/</code> kan skilja sig från det fysiska utrymme som frigörs på värden."
       }
     ],
     "outro": "Verifiera samlingskedjan på värden:",

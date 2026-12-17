@@ -340,13 +340,13 @@
     "cleanup": {
       "title": "Libera spazio",
       "apt": "Cache dei pacchetti APT",
-      "journal": "Registri archiviati da oltre 30 giorni",
+      "journal": "File di journal archiviati e iniziati da più di 30 giorni",
       "images": "Immagini Docker senza tag che nessun container utilizza",
       "builder": "Cache di build Docker senza riferimenti",
       "preview": "Controlla la pulizia",
       "cancel": "Annulla",
       "confirm": "Elimina definitivamente gli elementi selezionati",
-      "warning": "L’operazione è irreversibile. Le immagini con tag, i volumi e i dati delle applicazioni vengono conservati.",
+      "warning": "La pulizia riguarda solo le categorie disponibili. L’operazione è irreversibile. Le immagini con tag, i volumi e i dati delle applicazioni vengono conservati.",
       "estimates": "Le stime possono sovrapporsi. Il risparmio effettivo può variare.",
       "free": "Spazio libero su /",
       "delta": "Variazione dello spazio libero su /",
@@ -356,9 +356,15 @@
       "failed": "Operazione non riuscita",
       "unknown": "Esito sconosciuto. Ripeti l’analisi prima di riprovare.",
       "changed": "L’anteprima è scaduta o la destinazione è cambiata. Ripeti l’analisi.",
-      "unsupported": "Pulizia non disponibile per questa selezione.",
+      "unsupported": "Strumenti mancanti o non supportati.",
       "rescan": "Ripeti l’analisi",
-      "working": "Pulizia in corso…"
+      "working": "Pulizia in corso…",
+      "journalWarning": "I file vengono eliminati per intero, comprese le eventuali voci recenti.",
+      "edit": "Modifica selezione",
+      "locked": "La destinazione è bloccata. Riprova più tardi.",
+      "previous": "Un passaggio precedente non è stato completato.",
+      "unavailable": "Non disponibile su questo sistema.",
+      "shared": "Percorso condiviso o esterno."
     }
   },
   "storage": {

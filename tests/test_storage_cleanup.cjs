@@ -9,7 +9,7 @@ const js = ts.transpileModule(source, { compilerOptions: {
   jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS,
 } }).outputText
 
-async function exercise(failure) {
+async function exercise(scenario) {
   const calls = [], running = [], slots = []
   let index, buttons, inputs, cancelled = false
   function state(initial) {
@@ -34,9 +34,21 @@ async function exercise(failure) {
       assert.equal(options.method, 'POST')
       const data = JSON.parse(options.body)
       calls.push(data)
-      if (!data.confirm) return { before: 12, estimates: { apt: 3, images: null }, token: 'preview' }
-      if (failure) throw failure
-      return { before: 12, after: 15, results: { apt: 'ok', images: 'skipped' } }
+      if (!data.confirm) {
+        if (scenario === 'journal') return { token: 'journal', before: 12, estimates: { journal: 5 } }
+        if (scenario === 'incomplete') return { token: 'incomplete', before: 12, estimates: { apt: 3 } }
+        if (scenario === 'locked-preview') throw { body: { error: 'locked' } }
+        if (scenario === 'none') return { before: 12, estimates: {}, unavailable: { apt: 'shared', images: 'unsupported' } }
+        if (scenario === 'partial' || (scenario === 'edit' && calls.length === 1)) {
+          return { before: 12, token: 'apt-only', estimates: { apt: 3 }, unavailable: { images: 'unsupported' } }
+        }
+        return { before: 12, estimates: { apt: 3, images: null }, token: 'preview' }
+      }
+      if (scenario === 'partial') return { before: 12, after: 15, results: { apt: 'ok' } }
+      if (scenario === 'locked-confirm') throw { body: { error: 'locked' } }
+      if (scenario === 'stale') throw { body: { error: 'changed' } }
+      if (scenario === 'lost') throw new Error()
+      return { before: 12, after: 15, results: { apt: 'ok', images: 'skipped' }, reasons: { images: 'previous' } }
     } },
   }
   const component = {}
@@ -51,15 +63,41 @@ async function exercise(failure) {
   const check = i => inputs[i].onChange({ target: { checked: true } })
   render()
   assert.equal(buttons.preview.disabled, true)
+  if (scenario === 'journal') {
+    check(1)
+    render()
+    buttons.preview.onClick()
+    await Promise.resolve()
+    assert.match(render(), /cleanup.journalWarning/)
+    assert.equal(buttons.confirm.disabled, true)
+    return
+  }
   check(0)
   check(2)
   render()
   buttons.preview.onClick()
   await Promise.resolve()
-  assert.match(render(), /3 B.*—/)
-  assert.equal(buttons.confirm.disabled, true)
+  const screen = render()
   assert.deepEqual(calls, [{ actions: ['apt', 'images'] }])
-  if (failure === 'cancel') {
+  if (scenario === 'locked-preview' || scenario === 'incomplete') {
+    assert.match(screen, scenario === 'locked-preview' ? /cleanup.locked/ : /storageAnalysis.unavailable/)
+    assert.equal(buttons.confirm, undefined)
+    return
+  }
+  if (scenario === 'none') {
+    assert.match(screen, /cleanup.shared.*cleanup.unsupported/)
+    assert.equal(buttons.confirm, undefined)
+    assert.equal(inputs.length, 0)
+    buttons.edit.onClick()
+    render()
+    assert.equal(buttons.preview.disabled, true)
+    assert.ok(inputs.every(i => !i.checked))
+    return
+  }
+  const partial = scenario === 'partial' || scenario === 'edit'
+  assert.match(screen, partial ? /3 B.*cleanup.unsupported/ : /3 B.*—/)
+  assert.equal(buttons.confirm.disabled, true)
+  if (scenario === 'cancel') {
     buttons.cancel.onClick()
     assert.ok(cancelled)
     assert.equal(calls.length, 1)
@@ -68,16 +106,36 @@ async function exercise(failure) {
   check(0)
   render()
   assert.equal(buttons.confirm.disabled, false)
+  if (scenario === 'edit') {
+    buttons.edit.onClick()
+    render()
+    assert.ok(inputs[0].checked)
+    assert.equal(inputs[2].checked, false)
+    buttons.preview.onClick()
+    await Promise.resolve()
+    render()
+    assert.equal(buttons.confirm.disabled, true)
+    assert.deepEqual(calls[1], { actions: ['apt'] })
+    return
+  }
   buttons.confirm.onClick()
   buttons.confirm.onClick()
   await Promise.resolve()
   const result = render()
-  assert.deepEqual(calls.slice(1), [{ actions: ['apt', 'images'], confirm: 'preview' }])
+  assert.deepEqual(calls.slice(1), [partial
+    ? { actions: ['apt'], confirm: 'apt-only' }
+    : { actions: ['apt', 'images'], confirm: 'preview' }])
   assert.deepEqual(running, [true, false])
   assert.deepEqual(Object.keys(buttons), ['rescan'])
-  assert.match(result, !failure ? /cleanup.ok.*cleanup.skipped.*\+3 B/ :
-    failure.body ? /cleanup.changed/ : /cleanup.unknown/)
+  const expected = {
+    'locked-confirm': /cleanup.locked/,
+    stale: /cleanup.changed/,
+    lost: /cleanup.unknown/,
+    partial: /cleanup.ok.*cleanup.unsupported.*\+3 B/,
+    success: /cleanup.ok.*cleanup.skipped.*cleanup.previous.*\+3 B/,
+  }
+  assert.match(result, expected[scenario])
 }
 
-Promise.all([exercise('cancel'), exercise(), exercise({ body: { error: 'changed' } }), exercise(new Error())])
-  .then(() => console.log('PASS storage cleanup preview, confirmation, cancellation and uncertain outcomes'))
+Promise.all(['success', 'partial', 'none', 'edit', 'cancel', 'journal', 'incomplete', 'locked-preview', 'locked-confirm', 'stale', 'lost'].map(exercise))
+  .then(() => console.log('PASS storage cleanup availability, single-use confirmation, locks, skipped actions and lost replies'))

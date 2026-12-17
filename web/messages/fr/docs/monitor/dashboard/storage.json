@@ -54,6 +54,18 @@
     "calloutTitle": "Exclure un stockage de la surveillance",
     "calloutBody": "Le menu de chaque stockage permet de le marquer <em>exclu de la surveillance</em>. Le réglage est conservé dans <code>excluded_storages</code> et appliqué par le tableau de bord et Health Monitor : aucune notification ni influence sur l’état global."
   },
+  "cleanup": {
+    "heading": "Libérer de l’espace sur une machine",
+    "steps": "En tant qu’administrateur, ouvrez <strong>Analyser l’espace</strong> pour l’hôte, un LXC local ou une VM Linux, puis choisissez <strong>Libérer de l’espace</strong>. Les invités doivent être en cours d’exécution et déverrouillés. Pour une VM, lancez d’abord l’analyse avec l’agent invité QEMU. Sélectionnez les catégories et vérifiez l’aperçu. Cochez la case de l’avertissement et confirmez dans les deux minutes. Seules les catégories disponibles seront nettoyées.",
+    "apt": "<code>apt-get clean</code> supprime les fichiers des paquets téléchargés.",
+    "images": "<code>docker image prune --force</code> supprime les images sans étiquette qu’aucun conteneur n’utilise.",
+    "builder": "<code>docker builder prune --force</code> supprime les éléments du cache de construction sans référence.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> supprime les fichiers journaux archivés dont la première entrée date de plus de 30 jours.",
+    "journalTitle": "Des entrées récentes peuvent disparaître",
+    "journalWarning": "Le système retient la date de début du fichier ou un horodatage antérieur du même fichier. Il supprime l’archive entière, même si elle contient des entrées d’hier.",
+    "kept": "Le nettoyage préserve les paquets installés, les conteneurs, les images étiquetées, celles que les conteneurs arrêtés utilisent, les volumes et les données des applications.",
+    "paths": "Les chemins partagés sont exclus. Sur un hôte équipé de Log2RAM de ProxMenux, le lien local de <code>/var/log/journal</code> vers <code>/var/hdd.journal</code> est pris en charge. Sous Alpine et sur les systèmes où <code>/bin</code> et <code>/usr/bin</code> sont distincts, l’analyse peut fonctionner même si des outils ou des chemins nécessaires au nettoyage manquent."
+  },
   "zfs": {
     "heading": "Carte Pools ZFS",
     "intro": "Visible uniquement si ZFS est installé et qu’un pool existe. Chaque ligne montre un pool avec état, taille, espace alloué et libre et icône d’état :",
@@ -248,7 +260,7 @@
       {
         "section": "Libérer de l’espace",
         "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
-        "source": "Après avoir analysé l’hôte, un LXC local ou une VM Linux, les administrateurs peuvent choisir les catégories, vérifier les estimations et confirmer la suppression sur cette machine. Le nettoyage peut porter sur le cache APT, les journaux archivés de plus de 30 jours, les images Docker sans étiquette qu’aucun conteneur n’utilise et le cache de construction sans référence. Les volumes et les images étiquetées sont préservés. Le résultat compare l’espace libre sur <code>/</code> avant et après le nettoyage. Le gain physique peut varier. Un tiret indique qu’aucune estimation fiable n’est disponible. L’analyse peut compter des images Docker que le nettoyage préserve."
+        "source": "L’aperçu est en lecture seule. Un tiret indique qu’aucune estimation fiable n’est disponible. Docker peut inclure dans son estimation des images qui seront conservées. La variation de l’espace libre sur <code>/</code> peut différer du gain physique sur l’hôte."
       }
     ],
     "outro": "Vérifier la chaîne de collecte sur l'hôte:",

@@ -32,9 +32,16 @@ def _run(vmid, argv, deadline, limit=256 * 1024):
     if time.monotonic() >= deadline:
         raise Unavailable
     try:
-        with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        # A prune can print thousands of deleted layers. Status-only callers
+        # must not kill a successful operation because its output is large.
+        output = subprocess.DEVNULL if limit is None else subprocess.PIPE
+        with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=output,
                               stderr=subprocess.DEVNULL, env=env, start_new_session=True) as proc:
             try:
+                if proc.stdout is None:
+                    if proc.wait(timeout=max(0, deadline - time.monotonic())):
+                        raise Unavailable
+                    return ""
                 with selectors.DefaultSelector() as selector:
                     selector.register(proc.stdout, selectors.EVENT_READ)
                     while True:

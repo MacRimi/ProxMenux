@@ -340,13 +340,13 @@
     "cleanup": {
       "title": "Speicherplatz freigeben",
       "apt": "APT-Paketcache",
-      "journal": "Archivierte Journale, die älter als 30 Tage sind",
+      "journal": "Archivierte Journaldateien mit Beginn vor mehr als 30 Tagen",
       "images": "Docker-Images ohne Tag, die kein Container verwendet",
       "builder": "Nicht referenzierter Docker-Build-Cache",
       "preview": "Bereinigung prüfen",
       "cancel": "Abbrechen",
       "confirm": "Auswahl endgültig löschen",
-      "warning": "Dieser Vorgang lässt sich nicht rückgängig machen. Images mit Tag, Volumes und Anwendungsdaten bleiben erhalten.",
+      "warning": "Nur verfügbare Kategorien werden bereinigt. Dies lässt sich nicht rückgängig machen. Images mit Tag, Volumes und Anwendungsdaten bleiben erhalten.",
       "estimates": "Die Schätzungen können sich überschneiden. Der tatsächliche Speichergewinn kann abweichen.",
       "free": "Freier Speicherplatz auf /",
       "delta": "Änderung des freien Speicherplatzes auf /",
@@ -356,9 +356,15 @@
       "failed": "Fehlgeschlagen",
       "unknown": "Ergebnis unbekannt. Vor dem nächsten Versuch erneut analysieren.",
       "changed": "Die Vorschau ist abgelaufen oder das Ziel hat sich geändert. Erneut analysieren.",
-      "unsupported": "Für diese Auswahl ist keine Bereinigung verfügbar.",
+      "unsupported": "Werkzeuge fehlen oder werden nicht unterstützt.",
       "rescan": "Erneut analysieren",
-      "working": "Speicherplatz wird freigegeben…"
+      "working": "Speicherplatz wird freigegeben…",
+      "journalWarning": "Die Dateien werden vollständig gelöscht, auch wenn sie neuere Einträge enthalten.",
+      "edit": "Auswahl ändern",
+      "locked": "Das Ziel ist gesperrt. Versuchen Sie es später erneut.",
+      "previous": "Ein vorheriger Schritt wurde nicht abgeschlossen.",
+      "unavailable": "Auf diesem System nicht verfügbar.",
+      "shared": "Freigegebener oder externer Pfad."
     }
   },
   "storage": {

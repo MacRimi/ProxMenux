@@ -491,13 +491,13 @@
     "cleanup": {
       "title": "Uvoľniť miesto",
       "apt": "Vyrovnávacia pamäť balíkov APT",
-      "journal": "Archivované denníky staršie ako 30 dní",
+      "journal": "Archivované súbory denníka so začiatkom pred viac ako 30 dňami",
       "images": "Obrazy Docker bez značky, ktoré nepoužíva žiadny kontajner",
       "builder": "Vyrovnávacia pamäť zostavení Docker bez odkazov",
       "preview": "Skontrolovať čistenie",
       "cancel": "Zrušiť",
       "confirm": "Natrvalo odstrániť vybrané položky",
-      "warning": "Túto akciu nemožno vrátiť späť. Obrazy so značkou, zväzky a údaje aplikácií sa zachovajú.",
+      "warning": "Vyčistia sa len dostupné kategórie. Túto akciu nemožno vrátiť späť. Obrazy so značkou, zväzky a údaje aplikácií sa zachovajú.",
       "estimates": "Odhady sa môžu prekrývať. Skutočná úspora sa môže líšiť.",
       "free": "Voľné miesto na /",
       "delta": "Zmena voľného miesta na /",
@@ -507,9 +507,15 @@
       "failed": "Zlyhanie",
       "unknown": "Výsledok nie je známy. Pred ďalším pokusom zopakujte analýzu.",
       "changed": "Platnosť náhľadu vypršala alebo sa zmenil cieľ. Zopakujte analýzu.",
-      "unsupported": "Čistenie nie je pre tento výber dostupné.",
+      "unsupported": "Nástroje chýbajú alebo nie sú podporované.",
       "rescan": "Zopakovať analýzu",
-      "working": "Prebieha čistenie…"
+      "working": "Prebieha čistenie…",
+      "journalWarning": "Odstránia sa celé súbory vrátane všetkých novších záznamov, ktoré obsahujú.",
+      "edit": "Zmeniť výber",
+      "locked": "Cieľ je uzamknutý. Skúste to znova neskôr.",
+      "previous": "Predchádzajúci krok sa nedokončil.",
+      "unavailable": "V tomto systéme nie je dostupné.",
+      "shared": "Zdieľaná alebo externá cesta."
     }
   },
   "storage": {

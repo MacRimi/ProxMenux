@@ -802,13 +802,13 @@
     "cleanup": {
       "title": "Free up space",
       "apt": "APT package cache",
-      "journal": "Archived journals older than 30 days",
+      "journal": "Archived journal files started more than 30 days ago",
       "images": "Untagged Docker images unused by any container",
       "builder": "Dangling Docker build cache",
       "preview": "Preview cleanup",
       "cancel": "Cancel",
       "confirm": "Permanently delete selected items",
-      "warning": "This action cannot be undone. Tagged images, volumes and application data are excluded.",
+      "warning": "Only available categories will be cleaned. This cannot be undone. Tagged images, volumes and application data are preserved.",
       "estimates": "Estimates may overlap. Actual savings can vary.",
       "free": "Free space on /",
       "delta": "Change in free space on /",
@@ -818,9 +818,15 @@
       "failed": "Failed",
       "unknown": "Outcome unknown. Scan again before retrying.",
       "changed": "The preview expired or the target changed. Scan again.",
-      "unsupported": "Cleanup is unavailable for this selection.",
+      "unsupported": "Missing or unsupported tools.",
       "rescan": "Scan again",
-      "working": "Cleaning up…"
+      "working": "Cleaning up…",
+      "journalWarning": "Entire files are deleted, including any recent entries they contain.",
+      "edit": "Change selection",
+      "locked": "The target is locked. Try again later.",
+      "previous": "An earlier step did not finish.",
+      "unavailable": "Unavailable on this target.",
+      "shared": "Shared or external path."
     }
   },
   "storage": {

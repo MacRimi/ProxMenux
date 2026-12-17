@@ -340,13 +340,13 @@
     "cleanup": {
       "title": "Frigör utrymme",
       "apt": "Paketcache för APT",
-      "journal": "Arkiverade journaler äldre än 30 dagar",
+      "journal": "Arkiverade journalfiler som påbörjades för mer än 30 dagar sedan",
       "images": "Docker-avbilder utan tagg som ingen container använder",
       "builder": "Docker-byggcache utan referenser",
       "preview": "Granska rensningen",
       "cancel": "Avbryt",
       "confirm": "Ta bort valda objekt permanent",
-      "warning": "Åtgärden går inte att ångra. Taggade avbilder, volymer och programdata bevaras.",
+      "warning": "Endast tillgängliga kategorier rensas. Åtgärden går inte att ångra. Taggade avbilder, volymer och programdata bevaras.",
       "estimates": "Uppskattningarna kan överlappa varandra. Den faktiska besparingen kan variera.",
       "free": "Ledigt utrymme på /",
       "delta": "Förändring av ledigt utrymme på /",
@@ -356,9 +356,15 @@
       "failed": "Misslyckades",
       "unknown": "Okänt resultat. Kör analysen igen innan du försöker på nytt.",
       "changed": "Förhandsgranskningen har löpt ut eller så har målet ändrats. Kör analysen igen.",
-      "unsupported": "Rensning är inte tillgänglig för det här urvalet.",
+      "unsupported": "Verktyg saknas eller stöds inte.",
       "rescan": "Analysera igen",
-      "working": "Rensar…"
+      "working": "Rensar…",
+      "journalWarning": "Hela filer tas bort, även nyare poster som finns i dem.",
+      "edit": "Ändra urval",
+      "locked": "Målet är låst. Försök igen senare.",
+      "previous": "Ett tidigare steg slutfördes inte.",
+      "unavailable": "Inte tillgängligt på det här systemet.",
+      "shared": "Delad eller extern sökväg."
     }
   },
   "storage": {

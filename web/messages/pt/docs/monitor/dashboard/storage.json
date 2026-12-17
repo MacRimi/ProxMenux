@@ -54,6 +54,18 @@
     "calloutTitle": "Excluir um armazenamento do monitoramento",
     "calloutBody": "O menu de cada armazenamento permite marcá-lo como <em>excluído do monitoramento</em>. A definição fica em <code>excluded_storages</code> e é aplicada pelo painel e Health Monitor: sem notificações nem efeito no estado geral."
   },
+  "cleanup": {
+    "heading": "Liberar espaço em uma máquina",
+    "steps": "Como administrador, abra <strong>Analisar espaço</strong> no host, em um LXC local ou em uma VM Linux e escolha <strong>Liberar espaço</strong>. Os convidados precisam estar em execução e sem bloqueios. Para uma VM, faça primeiro a análise com o agente convidado do QEMU. Selecione as categorias e confira a prévia. Marque a caixa do aviso e confirme em até dois minutos. A limpeza inclui apenas as categorias disponíveis.",
+    "apt": "<code>apt-get clean</code> exclui os arquivos dos pacotes baixados.",
+    "images": "<code>docker image prune --force</code> exclui as imagens sem tag que nenhum contêiner usa.",
+    "builder": "<code>docker builder prune --force</code> exclui os itens sem referências do cache de compilação.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> exclui os logs arquivados cuja primeira entrada foi registrada há mais de 30 dias.",
+    "journalTitle": "Você pode perder entradas recentes",
+    "journalWarning": "O sistema usa a data de início do arquivo ou uma data anterior dos metadados do arquivo. O arquivo é excluído por inteiro, mesmo que contenha entradas de ontem.",
+    "kept": "A limpeza preserva os pacotes instalados, os contêineres, as imagens com tag, as imagens usadas por contêineres parados, os volumes e os dados dos aplicativos.",
+    "paths": "A limpeza ignora caminhos compartilhados. Em um host com o Log2RAM do ProxMenux, o link local de <code>/var/log/journal</code> para <code>/var/hdd.journal</code> é aceito. No Alpine e em sistemas com <code>/bin</code> e <code>/usr/bin</code> separados, a análise pode funcionar mesmo quando faltam ferramentas ou caminhos necessários à limpeza."
+  },
   "zfs": {
     "heading": "Cartão ZFS Pools",
     "intro": "Aparece apenas com ZFS instalado e pelo menos um pool. Cada linha mostra um pool com estado, tamanho, espaço alocado e livre e ícone de estado:",
@@ -248,7 +260,7 @@
       {
         "section": "Liberar espaço",
         "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
-        "source": "Após analisar o host, um LXC local ou uma VM Linux, os administradores podem selecionar categorias, revisar as estimativas e confirmar a exclusão nessa máquina. As opções incluem o cache do APT, os registros arquivados há mais de 30 dias, as imagens do Docker sem tag que nenhum contêiner usa e o cache de compilação sem referências. Os volumes e as imagens com tag são preservados. O resultado compara o espaço livre em <code>/</code> antes e depois da limpeza. A economia de espaço físico pode variar. Um traço indica que não há uma estimativa confiável. A análise pode incluir imagens do Docker que a limpeza preserva."
+        "source": "A prévia é somente leitura. Um traço indica que não há uma estimativa confiável. O Docker pode incluir na estimativa imagens que serão preservadas. A variação do espaço livre em <code>/</code> pode diferir do espaço físico recuperado no host."
       }
     ],
     "outro": "Verificando a cadeia de coleta na máquina:",

@@ -340,13 +340,13 @@
     "cleanup": {
       "title": "Libérer de l’espace",
       "apt": "Cache des paquets APT",
-      "journal": "Journaux archivés de plus de 30 jours",
+      "journal": "Fichiers journaux archivés dont la première entrée date de plus de 30 jours",
       "images": "Images Docker sans étiquette qu’aucun conteneur n’utilise",
       "builder": "Cache de construction Docker sans référence",
       "preview": "Vérifier le nettoyage",
       "cancel": "Annuler",
       "confirm": "Supprimer définitivement la sélection",
-      "warning": "Cette action est irréversible. Les images étiquetées, les volumes et les données des applications sont préservés.",
+      "warning": "Seules les catégories disponibles seront nettoyées. Cette action est irréversible. Les images étiquetées, les volumes et les données des applications sont préservés.",
       "estimates": "Les estimations peuvent se recouper. Le gain réel peut varier.",
       "free": "Espace libre sur /",
       "delta": "Variation de l’espace libre sur /",
@@ -356,9 +356,15 @@
       "failed": "Échec",
       "unknown": "Résultat inconnu. Relancez l’analyse avant de réessayer.",
       "changed": "L’aperçu a expiré ou la cible a changé. Relancez l’analyse.",
-      "unsupported": "Le nettoyage est indisponible pour cette sélection.",
+      "unsupported": "Outils manquants ou incompatibles.",
       "rescan": "Relancer l’analyse",
-      "working": "Nettoyage en cours…"
+      "working": "Nettoyage en cours…",
+      "journalWarning": "Les fichiers sont supprimés en entier, y compris les entrées récentes qu’ils contiennent.",
+      "edit": "Modifier la sélection",
+      "locked": "La cible est verrouillée. Réessayez plus tard.",
+      "previous": "Une étape précédente n’a pas abouti.",
+      "unavailable": "Indisponible sur cette machine.",
+      "shared": "Chemin partagé ou externe."
     }
   },
   "storage": {
