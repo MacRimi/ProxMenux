@@ -56,7 +56,7 @@
   },
   "cleanup": {
     "heading": "Liberar espacio en un equipo",
-    "steps": "Como administrador, abre <strong>Analizar espacio</strong> en el host, un LXC local o una VM Linux y elige <strong>Liberar espacio</strong>. El invitado debe estar en ejecución y sin bloqueos. En una VM, ejecuta primero el análisis con el agente de QEMU. Selecciona las categorías y revisa la vista previa. Marca la casilla de advertencia y confirma antes de que pasen dos minutos. Solo se limpiarán las categorías disponibles.",
+    "steps": "Como administrador, abre <strong>Analizar espacio</strong> en el host, un LXC local o una VM Linux y elige <strong>Liberar espacio</strong>. La VM o el LXC debe estar en ejecución y sin bloqueos. En una VM, ejecuta primero el análisis con el agente de QEMU. Selecciona las categorías y revisa la vista previa. Marca la casilla de advertencia y confirma antes de que pasen dos minutos. Solo se limpiarán las categorías disponibles.",
     "apt": "<code>apt-get clean</code> elimina los archivos de los paquetes descargados.",
     "images": "<code>docker image prune --force</code> elimina las imágenes sin etiqueta que ningún contenedor utiliza.",
     "builder": "<code>docker builder prune --force</code> elimina la caché de compilación sin referencias.",

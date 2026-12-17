@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import secrets
 import time
+from uuid import UUID
 
 import storage_usage as usage
 from storage_usage import Unavailable
@@ -131,7 +132,14 @@ def _journal_paths(run, kind, rows, mounts):
         raise Unavailable
     if roots not in ([path], [_VOLATILE], [path, _VOLATILE]):
         raise SharedPath
-    return tuple(roots)
+    # Read the target's ID, not the node's. Bind it to the preview so a
+    # different persistent journal cannot replace the one just estimated.
+    machine = None
+    if path in roots:
+        machine = run(["cat", "/etc/machine-id"], limit=64).removesuffix("\n")
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", machine) or not int(machine, 16):
+            raise Unavailable
+    return tuple(roots), machine
 
 
 def _docker_engine(run, mounts):
@@ -210,11 +218,19 @@ _ARCHIVE = re.compile(r"@(?:[0-9a-f]{32}-[0-9a-f]{16}-([0-9a-f]{16})\.journal|"
                       r"([0-9a-f]{16})-[0-9a-f]{16}\.journal~)\Z", re.I)
 
 
-def _journal_estimate(run, roots):
+def _journal_estimate(run, proof):
+    roots, machine = proof
     cutoff = int(run(["date", "+%s%6N"])) - 30 * 86400 * 1_000_000
     total = 0
-    # NUL-delimited metadata only, no journal contents or shell expansion.
-    files = run(["find", *roots, "-xdev", "-maxdepth", "2", "-type", "f",
+    # Match sd-journal's local, default-namespace search. Both roots are
+    # vacuumed directly. Under /run every valid machine ID is local.
+    runtime_id = r"([0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})"
+    allowed = ["-iregex", _VOLATILE + "/" + runtime_id]
+    if machine:
+        allowed.extend(["-o", "-iname", machine, "-o", "-iname", str(UUID(machine))])
+    # Prune unrelated directories before stat, including remote/ and ID.ns.
+    files = run(["find", *roots, "-xdev", "-mindepth", "1", "-maxdepth", "2",
+                 "-regextype", "posix-extended", "-type", "d", "!", "(", *allowed, ")", "-prune", "-o", "-type", "f",
                  "-name", "*@*.journal*", "-exec", "/usr/bin/stat",
                  r"--printf=%n\0%b %.6Z %.6X %.6Y %.6W\0", "{}", "+"], allow_empty=True)
     fields = files.split("\0")
