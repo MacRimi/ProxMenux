@@ -5,7 +5,6 @@ Flask routes for health monitoring with persistence support
 from flask import Blueprint, jsonify, request, current_app
 from health_monitor import health_monitor
 from health_persistence import health_persistence
-import vital_signs
 from jwt_middleware import permission_error, require_auth, require_admin_scope
 
 # Sprint 13: remote-mount monitor (NFS/CIFS/SMB) — separate module so a
@@ -527,6 +526,7 @@ def _reset_cpu_temperature_history():
 def get_temperature_sensors():
     """List CPU temperature channels only, with their exclusion state."""
     try:
+        import vital_signs
         inventory = vital_signs.cpu_sensor_inventory()
         present_ids = {item['sensor_id'] for item in inventory}
         for item in health_persistence.get_excluded_temperature_sensors():
@@ -559,6 +559,7 @@ def save_temperature_sensor_exclusion():
         if (not sensor_id or len(sensor_id) > 512 or not chip_name or len(chip_name) > 128
                 or not sensor_label or len(sensor_label) > 128):
             return jsonify({'error': 'A valid CPU temperature sensor identity is required'}), 400
+        import vital_signs
         known = {item['sensor_id']: item for item in vital_signs.cpu_sensor_inventory()}
         sensor = known.get(sensor_id)
         if sensor is None:
