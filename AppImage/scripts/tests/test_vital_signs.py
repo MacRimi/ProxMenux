@@ -121,10 +121,10 @@ class VitalSignsTests(unittest.TestCase):
                 rows = vital_signs._read_cpu_sysfs_sensors()
             self.assertEqual([row['channel'] for row in rows], [1, 2, 10])
             self.assertIn('/devices/platform/coretemp.0::temp10::Core 8', rows[2]['sensor_id'])
-            self.assertEqual(vital_signs.cpu_temperature(
-                {'coretemp': [Sensor('Package id 0', 84.0, 0, 0)]},
-                excluded_sensors={rows[0]['sensor_id']}
-            ), 84.0)  # Explicit psutil fixtures use their own fallback identity.
+            with mock.patch.object(vital_signs, '_read_cpu_sysfs_sensors', return_value=rows), \
+                    mock.patch.object(vital_signs, '_get_excluded_cpu_sensor_ids',
+                                      return_value={rows[0]['sensor_id']}):
+                self.assertEqual(vital_signs.cpu_temperature(), 48.0)
 
     def test_a_host_without_sensors(self):
         self.assertEqual(vital_signs.cpu_temperature(), 0)
