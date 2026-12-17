@@ -5382,6 +5382,35 @@
       "motherboardChipset": "Základná doska/čipová súprava",
       "chipset": "Chipset",
       "pciDevice": "PCI zariadenie"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Celý stroj",
+          "covers": "Všetko, čo tento stroj kreslí."
+        },
+        "ups": {
+          "title": "Výstup UPS",
+          "covers": "Všetko zapojené do tohto UPS, čo môže zahŕňať ďalšie zariadenia."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Iba balík procesora. RAM, disky, karty a napájací zdroj nie sú súčasťou balenia."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM a vnútorné lišty dosky. Disky, PCIe karty, USB zariadenia a napájací zdroj nie sú súčasťou balenia."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Len tento GPU."
+        },
+        "sensor": {
+          "title": "Snímač výkonu",
+          "covers": "Iba obvod, ku ktorému je pripojený tento snímač."
+        }
+      },
+      "noWholeMachine": "Žiadny senzor nemeria tento stroj ako celok. Každá hodnota nižšie hovorí, čo zahŕňa."
     }
   },
   "backup": {

@@ -5231,6 +5231,35 @@
       "motherboardChipset": "Motherboard/Chipsatz",
       "chipset": "Chipsatz",
       "pciDevice": "PCI-Gerät"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Ganze Maschine",
+          "covers": "Alles, was diese Maschine zeichnet."
+        },
+        "ups": {
+          "title": "USV-Ausgang",
+          "covers": "Alles, was an diese USV angeschlossen ist, einschließlich anderer Geräte."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Nur Prozessorpaket. RAM, Festplatten, Karten und das Netzteil sind nicht im Lieferumfang enthalten."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM und die internen Schienen der Platine. Festplatten, PCIe-Karten, USB-Geräte und das Netzteil sind nicht im Lieferumfang enthalten."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Nur dieses GPU."
+        },
+        "sensor": {
+          "title": "Leistungssensor",
+          "covers": "Nur der Stromkreis, mit dem dieser Sensor verbunden ist."
+        }
+      },
+      "noWholeMachine": "Kein Sensor misst diese Maschine als Ganzes. Jeder Wert unten gibt an, was er abdeckt."
     }
   },
   "backup": {

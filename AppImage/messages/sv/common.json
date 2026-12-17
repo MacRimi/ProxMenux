@@ -5231,6 +5231,35 @@
       "motherboardChipset": "Moderkort/Chipset",
       "chipset": "Chipset",
       "pciDevice": "PCI-enhet"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Hela maskinen",
+          "covers": "Allt den här maskinen ritar."
+        },
+        "ups": {
+          "title": "UPS-utgång",
+          "covers": "Allt anslutet till denna UPS, vilket kan inkludera andra enheter."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Endast processorpaket. RAM, diskar, kort och strömförsörjning ingår inte."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM och kortets interna skenor. Diskar, PCIe-kort, USB-enheter och strömförsörjning ingår inte."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Endast denna GPU."
+        },
+        "sensor": {
+          "title": "Effektsensor",
+          "covers": "Endast den krets som denna sensor är kopplad till."
+        }
+      },
+      "noWholeMachine": "Ingen sensor mäter denna maskin som helhet. Varje värde nedan säger vad det omfattar."
     }
   },
   "backup": {

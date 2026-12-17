@@ -5231,6 +5231,35 @@
       "motherboardChipset": "Carte mère/chipset",
       "chipset": "Jeu de puces",
       "pciDevice": "Périphérique PCI"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Machine entière",
+          "covers": "Tout ce que cette machine dessine."
+        },
+        "ups": {
+          "title": "Sortie UPS",
+          "covers": "Tout ce qui est branché sur cet UPS, qui peut inclure d'autres appareils."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Package processeur uniquement. La RAM, les disques, les cartes et l'alimentation ne sont pas inclus."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM et rails internes de la carte. Les disques, les cartes PCIe, les périphériques USB et l'alimentation ne sont pas inclus."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Ce GPU uniquement."
+        },
+        "sensor": {
+          "title": "Capteur de puissance",
+          "covers": "Uniquement le circuit auquel ce capteur est connecté."
+        }
+      },
+      "noWholeMachine": "Aucun capteur ne mesure cette machine dans son ensemble. Chaque valeur ci-dessous indique ce qu'elle couvre."
     }
   },
   "backup": {
