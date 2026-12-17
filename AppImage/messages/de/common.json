@@ -5220,7 +5220,7 @@
       "ok": "OK",
       "undervoltage": "Unterspannung erkannt",
       "overvoltage": "Überspannung erkannt",
-      "description": "Die Hardware meldet, wenn die Versorgungsspannung außerhalb ihres sicheren Bereichs fällt."
+      "description": "Die Hardware meldet, wenn die Versorgungsspannung ihren sicheren Bereich verlässt."
     },
     "sensors": {
       "motherboardChipset": "Motherboard/Chipsatz",

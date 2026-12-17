@@ -5220,7 +5220,7 @@
       "ok": "OK",
       "undervoltage": "Sous-tension détectée",
       "overvoltage": "Surtension détectée",
-      "description": "Le matériel signale lorsque la tension d'alimentation tombe en dehors de sa plage de sécurité."
+      "description": "Le matériel signale quand la tension d'alimentation sort de sa plage de sécurité."
     },
     "sensors": {
       "motherboardChipset": "Carte mère/chipset",

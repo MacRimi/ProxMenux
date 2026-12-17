@@ -5371,7 +5371,7 @@
       "ok": "OK",
       "undervoltage": "Zistené podpätie",
       "overvoltage": "Bolo zistené prepätie",
-      "description": "Hardvér hlási, keď napájacie napätie klesne mimo bezpečný rozsah."
+      "description": "Hardvér hlási, keď napájacie napätie vybočí z bezpečného rozsahu."
     },
     "sensors": {
       "motherboardChipset": "Základná doska/čipová súprava",

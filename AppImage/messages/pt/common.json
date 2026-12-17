@@ -5220,7 +5220,7 @@
       "ok": "OK",
       "undervoltage": "Subtensão detectada",
       "overvoltage": "Sobretensão detectada",
-      "description": "O hardware informa quando a tensão de alimentação cai fora da faixa segura."
+      "description": "O hardware informa quando a tensão de alimentação sai da sua faixa segura."
     },
     "sensors": {
       "motherboardChipset": "Placa-mãe/Chipset",
