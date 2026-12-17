@@ -237,6 +237,15 @@ class ChecksFollowTheSamplerTests(unittest.TestCase):
     def test_no_sensor_reading_means_no_temperature_check(self):
         self.assertIsNone(self.temperature(15, -1))
 
+    def test_no_eligible_cpu_sensor_clears_a_stale_temperature_warning(self):
+        self.monitor.state_history = {'cpu_temp_history': []}
+        with mock.patch.object(self.hm.vital_signs, 'cpu_temperature', return_value=0):
+            result = self.monitor._check_cpu_temperature()
+        self.assertEqual(result, {'status': 'OK', 'value': 0, 'unit': '°C'})
+        self.hm.health_persistence.resolve_error.assert_called_with(
+            'cpu_temperature', 'No eligible CPU temperature sensor'
+        )
+
     def cpu(self, interval, span, value=97.0):
         self.monitor.state_history = {'cpu_usage': self.history('cpu_usage', value, interval, span)}
         with mock.patch.object(self.hm.vital_signs, 'CPU_INTERVAL', interval), \
