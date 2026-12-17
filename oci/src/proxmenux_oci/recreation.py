@@ -401,14 +401,12 @@ def edit_setting(candidate, ui, setting):
 
 def edit_section(candidate, ui, setting):
     """A cancelled or invalid section cannot leave a half-edited draft."""
-    from .host_paths import editing
     wizard = BacktrackUI(ui)
     try:
         while True:
             edited = copy.deepcopy(candidate)
             try:
-                with editing(candidate.get('vmid')):
-                    edit_setting(edited, wizard, setting)
+                edit_setting(edited, wizard, setting)
                 return edited
             except RestartWizard:
                 wizard.restart()
@@ -616,8 +614,7 @@ def refresh_template(candidate, ui):
                          size_gb=positive_integer(ui, translate('Volume size in GB'), volume.get('managed_volume', {}).get('default_size_gb', 4)), backup=True)
         else:
             from .host_paths import ask_host_path
-            source = ask_host_path(ui, translate('Host directory'), '/mnt/oci-shared/' + name + '/' + volume.get('id', 'data'),
-                                   writable=not mount['read_only'])
+            source = ask_host_path(ui, translate('Host directory'), '/mnt/oci-shared/' + name + '/' + volume.get('id', 'data'))
             mount.update(source=absolute_path(source), backup=False, size_gb=None, create_if_missing=True)
             added.append(mount)
         deployment.setdefault('mounts', []).append(mount)

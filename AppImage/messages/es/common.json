@@ -6964,7 +6964,7 @@
     ]
   },
   "scriptTerminal": {
-    "processing": "Tratamiento...",
+    "processing": "Procesando...",
     "controlSequences": "Secuencias de control",
     "cancelInterrupt": "Cancelar/Interrumpir",
     "endOfInput": "Fin de la entrada",
@@ -6972,7 +6972,7 @@
     "searchHistory": "Historial de búsqueda",
     "clipboard": "Portapapeles",
     "copySelection": "Copiar selección",
-    "paste": "Pasta",
+    "paste": "Pegar",
     "connected": "Conectado",
     "connecting": "Conectando",
     "disconnected": "Desconectado",
@@ -6981,12 +6981,12 @@
     "offline": "Desconectado",
     "websocketError": "Ocurrió un error en WebSocket",
     "connectionClosed": "Conexión cerrada",
-    "completedSuccessfully": "Guión completado con éxito",
+    "completedSuccessfully": "Script completado correctamente",
     "cancelled": "Operación cancelada.",
     "completedWithError": "Script terminado con el código de error {code}",
     "yes": "Sí",
     "yourInput": "Tu entrada:",
-    "submit": "Entregar",
+    "submit": "Enviar",
     "ok": "OK"
   },
   "apps": {

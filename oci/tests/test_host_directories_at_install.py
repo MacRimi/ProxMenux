@@ -160,11 +160,11 @@ class HostFactsTests(unittest.TestCase):
 @patch("proxmenux_oci.i18n.language", return_value="en")
 @patch("proxmenux_oci.host.filesystem_at", return_value=("ext4", "/"))
 class PathReviewTests(unittest.TestCase):
-    def review(self, source, answers=None, writable=True, unmounted=None, users=()):
+    def review(self, source, answers=None, unmounted=None, users=()):
         ui = ScriptedUI(answers)
         with patch("proxmenux_oci.host.unmounted_mountpoint", return_value=unmounted), \
                 patch("proxmenux_oci.host.host_bind_users", return_value=list(users)):
-            return ui, host_paths.accept_host_path(ui, source, writable)
+            return ui, host_paths.accept_host_path(ui, source)
 
     def test_a_missing_directory_outside_the_shared_root_is_created_only_when_confirmed(self, *_):
         ui, accepted = self.review("/mnt/meida/library", {"does not exist": [False]})
@@ -193,38 +193,23 @@ class PathReviewTests(unittest.TestCase):
                                         unmounted=("/mnt/tank", "/etc/fstab"))
             self.assertTrue(accepted)
 
-    def test_the_container_being_modified_does_not_count_as_another(self, *_):
-        with tempfile.TemporaryDirectory() as directory:
-            ui = ScriptedUI()
-            with patch("proxmenux_oci.host.unmounted_mountpoint", return_value=None), \
-                    patch("proxmenux_oci.host.host_bind_users", return_value=[]) as users:
-                with host_paths.editing(105):
-                    self.assertTrue(host_paths.accept_host_path(ui, directory))
-                self.assertTrue(host_paths.accept_host_path(ui, directory))
-            self.assertEqual(users.call_args_list[0].kwargs, {"exclude": ("105",), "writers_only": True})
-            self.assertEqual(users.call_args_list[1].kwargs, {"exclude": (), "writers_only": True})
-
-    def test_a_directory_another_container_writes_to_is_shared_only_when_confirmed(self, *_):
+    def test_a_directory_other_containers_mount_is_shared_without_asking(self, *_):
+        # Several applications sharing a directory (the one that downloads and
+        # the one that plays) is what host directories are for.
         with tempfile.TemporaryDirectory() as directory:
             ui, accepted = self.review(directory, users=["105", "210"])
-            self.assertFalse(accepted)
-            self.assertIn("already mounted in: CT 105, CT 210", ui.asked[0])
-            _ui, accepted = self.review(directory, {"Share this directory?": [True]}, users=["105"])
-            self.assertTrue(accepted)
-            # Reading the same directory damages nothing.
-            ui, accepted = self.review(directory, writable=False, users=["105"])
-            self.assertEqual((ui.asked, accepted), ([], True))
+            self.assertEqual((ui.asked, ui.messages, accepted), ([], [], True))
 
     def test_a_refused_path_is_asked_again_with_the_alternative(self, *_):
-        ui = ScriptedUI({"Host path": ["/mnt/used", "/mnt/oci-shared/app-2/data"]})
-        with patch("proxmenux_oci.host.unmounted_mountpoint", return_value=None), \
-                patch("proxmenux_oci.host.host_bind_users",
-                      side_effect=lambda path, **_: ["105"] if path == "/mnt/used" else []), \
-                patch("os.path.exists", return_value=True):
+        ui = ScriptedUI({"Host path": ["/mnt/tank/data", "/mnt/oci-shared/app-2/data"]})
+        unmounted = lambda path: ("/mnt/tank", "/etc/fstab") if host.inside(path, "/mnt/tank") else None
+        with patch("proxmenux_oci.host.unmounted_mountpoint", side_effect=unmounted), \
+                patch("os.path.exists", side_effect=lambda path: not host.inside(path, "/mnt/tank")), \
+                patch("os.path.lexists", side_effect=lambda path: not host.inside(path, "/mnt/tank")):
             source = host_paths.ask_host_path(ui, "Host path", "/mnt/oci-shared/app/data",
                                               alternative="/mnt/oci-shared/app-2/data")
         self.assertEqual(source, "/mnt/oci-shared/app-2/data")
-        self.assertEqual(sum("Share this directory?" in text for text in ui.asked), 1)
+        self.assertEqual(sum("not mounted now" in text for text in ui.messages), 1)
 
 
 @patch("proxmenux_oci.i18n.language", return_value="en")
@@ -255,28 +240,27 @@ class InstallationTests(unittest.TestCase):
         _ui, plan = self.build({})
         self.assertEqual(self.source(plan)["source"], "/mnt/oci-shared/duplicati/source")
         used = lambda path, **_: ["105"] if host.paths_overlap(path, "/mnt/oci-shared/duplicati") else []
-        ui, plan = self.build({}, used)
+        _ui, plan = self.build({}, used)
         self.assertEqual(self.source(plan)["source"], "/mnt/oci-shared/duplicati-2/source")
-        self.assertFalse(any("Share this directory?" in text for text in ui.asked))
 
     def test_a_share_of_the_shared_root_does_not_move_the_directories_of_an_application(self, *_):
         holder = lambda path, within=False, **_: [] if within else ["400"]
-        ui, plan = self.build({"Share this directory?": [True] * 5}, holder)
+        ui, plan = self.build({}, holder)
         self.assertEqual(self.source(plan)["source"], "/mnt/oci-shared/duplicati/source")
         self.assertFalse(any("duplicati-" in text for text in ui.asked))
 
-    def test_directories_still_in_use_are_asked_before_they_are_shared(self, *_):
+    def test_directories_other_containers_mount_are_shared_without_asking(self, *_):
         template = self.catalog.compose("duplicati")
         volume = next(v for v in template["container_contract"]["volumes"] if v["container_path"] == "/source")
         volume["installation_choice"] = ["host-bind"]
-        everywhere = lambda path, **_: ["105"] if host.inside(path, "/mnt/oci-shared") else []
-        ui = ScriptedUI({"Share this directory?": [True]})
-        with patch("proxmenux_oci.host.host_bind_users", side_effect=everywhere), \
+        # Another container mounts this very directory; the root of the
+        # application is free, so the installation keeps its directories.
+        mounted = lambda path, **_: ["105"] if path == "/mnt/oci-shared/duplicati/source" else []
+        ui = ScriptedUI()
+        with patch("proxmenux_oci.host.host_bind_users", side_effect=mounted), \
                 patch("proxmenux_oci.host.unmounted_mountpoint", return_value=None):
             plan = build_deployment(template, ui, DEFAULT_MODE)
-        self.assertTrue(any(self.HOST_PATH in text for text in ui.asked))
-        self.assertEqual(sum("Share this directory?" in text for text in ui.asked
-                             if "/mnt/oci-shared/duplicati/source" in text), 1)
+        self.assertFalse(any(self.HOST_PATH in text for text in ui.asked))
         self.assertEqual(self.source(plan)["source"], "/mnt/oci-shared/duplicati/source")
 
     def test_a_directory_not_offered_is_asked_when_its_mount_point_is_not_mounted(self, *_):
@@ -294,13 +278,10 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(self.source(plan)["source"],
                              "/srv/backup-source" if asked else "/mnt/oci-shared/duplicati/source")
 
-    def test_sharing_a_directory_another_container_uses_needs_an_explicit_yes(self, *_):
+    def test_a_directory_another_container_uses_is_taken_as_typed(self, *_):
         with tempfile.TemporaryDirectory() as directory:
             used = lambda path, **_: ["105"] if host.paths_overlap(path, directory) else []
             ui, plan = self.build({self.HOST_PATH: [directory]}, used)
-            self.assertEqual(sum("Share this directory?" in text for text in ui.asked), 1)
-            self.assertEqual(self.source(plan)["source"], "/mnt/oci-shared/duplicati/source")
-            ui, plan = self.build({self.HOST_PATH: [directory], "Share this directory?": [True]}, used)
             self.assertEqual(self.source(plan)["source"], directory)
 
     def test_an_existing_directory_of_the_application_offers_access(self, *_):
@@ -399,14 +380,14 @@ class ModifyTests(unittest.TestCase):
             {"id": "new", "container_path": "/new-data", "required": True, "default": "host-bind"})
         index = {"applications": [{"id": "duplicati", "template_id": template["id"]}]}
         with tempfile.TemporaryDirectory() as directory:
-            for users, answers, granted in (([], {}, True), (["105"], {"Share this directory?": [True]}, True)):
+            for users in ([], ["105"]):
                 candidate = {"template": copy.deepcopy(template), "deployment": {
                     "rootfs": {"storage": "local-lvm"}, "security": {}, "resources": {"memory_mb": 1024},
                     "mounts": [{"container_path": v["container_path"], "type": "managed-volume"}
                                for v in template["container_contract"]["volumes"]],
                     "environment": [{"name": e["name"], "value": e.get("example") or "1000", "sensitive": e["sensitive"]}
                                     for e in template["container_contract"]["environment"] if e.get("required")]}}
-                ui = ScriptedUI({"Host directory": [directory], **answers})
+                ui = ScriptedUI({"Host directory": [directory]})
                 with patch.object(Catalog, "load_index", return_value=index), \
                         patch.object(Catalog, "compose", return_value=latest), \
                         patch("proxmenux_oci.host.unmounted_mountpoint", return_value=None), \
@@ -415,8 +396,7 @@ class ModifyTests(unittest.TestCase):
                     recreation.refresh_template(candidate, ui)
                 added = candidate["deployment"]["mounts"][-1]
                 self.assertEqual(added["source"], directory)
-                self.assertIs(added.get("grant_access"), granted)
-                self.assertEqual(any("Share this directory?" in text for text in ui.asked), bool(users))
+                self.assertIs(added.get("grant_access"), True)
 
 
 class WriteAccessAtInstallTests(unittest.TestCase):

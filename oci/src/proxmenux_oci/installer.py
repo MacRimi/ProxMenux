@@ -824,7 +824,6 @@ def build_deployment(
             source = volume_storage
             backup = item["managed_volume"]["backup"]
         else:
-            writable = not item["read_only"]
             if shared_root is None and not _is_system_bind(item):
                 # A second installation of the application gets directories
                 # of its own instead of those the first one writes to.
@@ -832,15 +831,12 @@ def build_deployment(
                                else _free_shared_app_root(template, hostname))
             source = _shared_host_path_default(template, item, shared_root)
             # A directory that is not offered is still asked when it would land
-            # below a mount point that is not mounted now, or when another
-            # container already mounts it.
+            # below a mount point that is not mounted now.
             prompted = (chosen or item["container_path"] in required_host_path_prompts
-                        or (not _answers_from_recipe(ui)
-                            and (host.unmounted_mountpoint(source) is not None
-                                 or (writable and bool(host.host_bind_users(source, within=True, writers_only=True))))))
+                        or (not _answers_from_recipe(ui) and host.unmounted_mountpoint(source) is not None))
             if prompted and not _is_system_bind(item):
                 source = ask_host_path(ui, f"{translate('Host path for')} {item['container_path']}", source,
-                                       writable=writable, alternative=source)
+                                       alternative=source)
             size = None
             backup = False
         policy = host_bind_policies.get(item["container_path"], {})

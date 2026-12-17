@@ -13,7 +13,6 @@ import tempfile
 
 from .custom_mounts import edit_paths
 from .extra_devices import ask_extra_devices, by_identity, device_label, usb_passthrough
-from .host_paths import editing
 from .i18n import translate
 from .recreation import edit_environment, positive_integer
 from .ui import UserCancelled
@@ -127,8 +126,7 @@ def plan_changes(ui, member):
     """Ask what to remove and what to add. None when nothing changes."""
     mounts, devices, storage, immich = current_state(member)
     changes = {'remove_mounts': [], 'add_mounts': [], 'change_mounts': {}, 'remove_devices': [], 'add_devices': []}
-    with editing(member['vmid']):
-        paths = edit_paths(ui, mounts, storage)
+    paths = edit_paths(ui, mounts, storage)
     changes.update(remove_mounts=paths['remove'], add_mounts=paths['add'], change_mounts=paths['change'])
     removable = [device for device in devices if device['removable']]
     if removable:

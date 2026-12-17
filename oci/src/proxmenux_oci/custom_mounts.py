@@ -59,7 +59,7 @@ def ask_custom_mount(ui, existing, storage):
     else:
         from .host_paths import ask_host_path
         mount['source'] = ask_host_path(ui, translate('Host directory (created if it does not exist)'),
-                                        '/mnt/oci-shared/custom', writable=not mount['read_only'])
+                                        '/mnt/oci-shared/custom')
     mount['container_path'] = validate_mount(mount, existing)
     return mount
 
@@ -143,7 +143,7 @@ def edit_paths(ui, paths, storage):
         if action == 'source':
             from .host_paths import accept_host_path
             value = valid_path(ui.ask(translate('Host directory (created if it does not exist)'), path['source']))
-            if value == path['source'] or not accept_host_path(ui, value, not path['read_only']):
+            if value == path['source'] or not accept_host_path(ui, value):
                 continue
             path['source'] = value
         else:
@@ -179,7 +179,7 @@ def ask_stack_custom_mounts(ui, services, storage):
         read_only = ui.confirm(translate('Mount read-only'), False)
         if mode == 'host-bind':
             from .host_paths import accept_host_path
-            if not accept_host_path(ui, source, not read_only):
+            if not accept_host_path(ui, source):
                 continue
         default_target = '/media-extra'
         additions = []

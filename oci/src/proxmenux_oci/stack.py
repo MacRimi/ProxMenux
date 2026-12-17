@@ -683,8 +683,7 @@ def build_stack(template, ui, mode='advanced'):
                     slug = re.sub(r'[^A-Za-z0-9_.-]+', '-', source).strip('.-') or 'data'
                     identity = hashlib.sha256(source.encode()).hexdigest()[:8]
                     default_path = source if source.startswith('/') else '/mnt/oci-shared/'+name+'/shared/'+slug+'-'+identity
-                    shared_paths[source] = ask_host_path(ui, f"{translate('Host path for')} {source}", default_path,
-                                                         writable=not source_mount.get('read_only'))
+                    shared_paths[source] = ask_host_path(ui, f"{translate('Host path for')} {source}", default_path)
                     chosen = shared_paths[source]
                     if not chosen.startswith('/') or any(c in chosen for c in ',\n\r') or '..' in chosen.split('/'):
                         raise StackError(translate('Invalid volume target'))

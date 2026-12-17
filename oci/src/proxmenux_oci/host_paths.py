@@ -2,7 +2,6 @@
 containers already use it and whether the application can write to it."""
 from __future__ import annotations
 
-from contextlib import contextmanager
 import os
 from typing import Any
 
@@ -17,33 +16,17 @@ def _from_recipe(ui) -> bool:
     return isinstance(ui, DefaultsUI)
 
 
-# The containers a Modify is editing: the directories they mount themselves
-# are not another container's.
-_EDITED: tuple[str, ...] = ()
-
-
-@contextmanager
-def editing(vmid):
-    global _EDITED
-    previous = _EDITED
-    if vmid is not None:
-        _EDITED = (*_EDITED, str(vmid))
-    try:
-        yield
-    finally:
-        _EDITED = previous
-
-
 def system_path(path: str) -> bool:
     return any(host.inside(path, root) for root in SYSTEM_PATHS)
 
 
-def accept_host_path(ui, source: str, writable: bool = True) -> bool:
+def accept_host_path(ui, source: str) -> bool:
     """Whether the user keeps a host directory once told what is unusual
-    about it: a mount point declared on the host that is not mounted, a new
-    directory outside the shared root, or a directory another container
-    already writes to. A missing directory below a mount point that is not
-    mounted is refused: it would be hidden once the mount point is mounted.
+    about it: a mount point declared on the host that is not mounted, or a
+    new directory outside the shared root. A missing directory below a mount
+    point that is not mounted is refused: it would be hidden once the mount
+    point is mounted. A directory other containers already mount is shared
+    without asking: several applications sharing one is what it is for.
     Paths that are not absolute are left to the validation."""
     if not isinstance(source, str) or not source.startswith("/"):
         return True
@@ -74,18 +57,10 @@ def accept_host_path(ui, source: str, writable: bool = True) -> bool:
                              "\n\nCreate this directory?").format(path=source, parent=parent)
         if not ui.confirm(text, True):
             return False
-    if writable:
-        users = host.host_bind_users(source, exclude=_EDITED, writers_only=True)
-        if users:
-            text = translate("{path} overlaps a host directory already mounted in: {containers}. Two applications "
-                             "writing to the same directory can damage each other's data.\n\nShare this "
-                             "directory?").format(path=source, containers=", ".join(f"CT {vmid}" for vmid in users))
-            if not ui.confirm(text, False):
-                return False
     return True
 
 
-def ask_host_path(ui, text: str, default: str, writable: bool = True, alternative: str | None = None) -> str:
+def ask_host_path(ui, text: str, default: str, alternative: str | None = None) -> str:
     """A host directory asked to the user, asked again while the user does
     not keep it. `alternative` is proposed after a refusal."""
     rejected, repeated = None, 0
@@ -103,7 +78,7 @@ def ask_host_path(ui, text: str, default: str, writable: bool = True, alternativ
         except ValueError as error:
             ui.message(str(error))
         else:
-            if accept_host_path(ui, str(source).strip(), writable):
+            if accept_host_path(ui, str(source).strip()):
                 return source
         rejected = source
         default = alternative if alternative and alternative != source else source
