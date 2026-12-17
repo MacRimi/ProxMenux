@@ -5219,7 +5219,8 @@
       "title": "Alimentazione",
       "ok": "OK",
       "undervoltage": "Rilevata sottotensione",
-      "overvoltage": "Rilevata sovratensione"
+      "overvoltage": "Rilevata sovratensione",
+      "description": "L'hardware segnala quando la tensione di alimentazione non rientra nell'intervallo di sicurezza."
     },
     "sensors": {
       "motherboardChipset": "Scheda madre/chipset",
