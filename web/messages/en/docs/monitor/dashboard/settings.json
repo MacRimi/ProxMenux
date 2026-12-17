@@ -244,6 +244,16 @@
     ],
     "outro": "State is persisted in the <code>excluded_interfaces</code> SQLite table. Same purple <em>excluded</em> badge on the <link>Network tab</link> so excluded interfaces stay visible."
   },
+  "cpuTemperatureExclusions": {
+    "heading": "CPU Temperature Sensor Exclusions",
+    "intro": "Exclude a faulty CPU temperature channel from the CPU temperature used throughout ProxMenux Monitor. The list contains CPU channels only; motherboard, GPU, NVMe and network-device sensors are not substituted for CPU temperature.",
+    "items": [
+      "<strong>Consistent reading.</strong> The dashboard widget, temperature history, Prometheus metrics and Health Monitor warning all use the same CPU sensor selector and persisted exclusions.",
+      "<strong>Stable identity.</strong> Where sysfs exposes the channel, exclusions are keyed by the hwmon device path, kernel tempN channel and label, rather than psutil's list position.",
+      "<strong>All CPU channels excluded.</strong> No CPU temperature warning is generated when no eligible CPU channel remains. Other hardware-specific monitoring, including SMART disk temperature checks, remains separate."
+    ],
+    "outro": "Exclusions are stored in the Health Monitor SQLite database and can be restored from Settings → CPU Temperature Sensor Exclusions."
+  },
   "notifications": {
     "heading": "Notifications & AI",
     "body1": "This section of the Settings tab is where ProxMenux Monitor notifications and the AI rewriter are turned on. Pressing <em>Enable Notifications</em> starts the dispatch background thread, registers a Proxmox VE webhook target on the host so PVE-emitted events flow into the same pipeline, and unfolds the channel form so you can connect Telegram, Discord, Email, Gotify and the rest. The AI rewriter sits inside the same panel as a collapsible advanced section.",
