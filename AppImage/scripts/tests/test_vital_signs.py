@@ -163,11 +163,42 @@ class ChecksFollowTheSamplerTests(unittest.TestCase):
         self.hm.health_persistence.record_error.assert_not_called()
 
     def test_the_sampler_records_the_cpu_sensor_the_widget_shows(self):
-        hot_nic = {'bnxt_en': [mock.Mock(current=84.0)], 'coretemp': [mock.Mock(current=48.0)]}
         self.monitor.state_history = {'cpu_temp_history': []}
-        with mock.patch.object(self.hm.vital_signs, 'temperatures', return_value=hot_nic):
+        with mock.patch.object(self.hm.vital_signs, 'cpu_temperature', return_value=48.0) as reading:
             self.monitor._sample_cpu_temperature()
+        reading.assert_called_once_with()
         self.assertEqual([e['value'] for e in self.monitor.state_history['cpu_temp_history']], [48.0])
+
+    def test_saved_cpu_exclusion_is_shared_by_widget_and_warning_sampler(self):
+        from collections import defaultdict
+
+        with tempfile.TemporaryDirectory(prefix='cpu-temperature-exclusion-') as directory:
+            health_module, _, _ = load_health_modules(directory)
+            persistence = health_module.health_persistence
+            excluded_id = 'coretemp::/sys/devices/platform/coretemp.0::temp1::Package id 0'
+            self.assertTrue(persistence.exclude_temperature_sensor(
+                excluded_id, 'coretemp', 'Package id 0'
+            ))
+            rows = [
+                {'sensor_id': excluded_id, 'chip_name': 'coretemp',
+                 'sensor_label': 'Package id 0', 'channel': 1, 'rank': 0,
+                 'current': 84.0, 'high': 90.0, 'critical': 100.0},
+                {'sensor_id': 'coretemp::/sys/devices/platform/coretemp.0::temp2::Core 0',
+                 'chip_name': 'coretemp', 'sensor_label': 'Core 0', 'channel': 2,
+                 'rank': 0, 'current': 48.0, 'high': 90.0, 'critical': 100.0},
+            ]
+            monitor = health_module.HealthMonitor.__new__(health_module.HealthMonitor)
+            monitor.state_history = defaultdict(list)
+            with mock.patch.dict(sys.modules, {'health_persistence': persistence}), \
+                    mock.patch.object(health_module.vital_signs, '_read_cpu_sysfs_sensors', return_value=rows):
+                # The dashboard's get_cpu_temperature() calls this same function.
+                widget_temperature = health_module.vital_signs.cpu_temperature()
+                monitor._sample_cpu_temperature()
+            self.assertEqual(widget_temperature, 48.0)
+            self.assertEqual(
+                [entry['value'] for entry in monitor.state_history['cpu_temp_history']],
+                [widget_temperature],
+            )
 
     def test_no_sensor_reading_means_no_temperature_check(self):
         self.assertIsNone(self.temperature(15, -1))
