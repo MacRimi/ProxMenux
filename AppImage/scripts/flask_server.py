@@ -6170,6 +6170,20 @@ def storage_usage_analysis(kind, vmid):
     return jsonify(result), code.get(result.get("error"), 200)
 
 
+@app.route('/api/storage/cleanup/<kind>/<int:vmid>', methods=['POST'])
+@require_admin_scope
+def storage_cleanup_request(kind, vmid):
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_cleanup
+    actor = (getattr(g, 'identity', None) or {}).get('username')
+    result = storage_cleanup.cleanup(kind, vmid, request.get_json(silent=True), actor,
+                                     _detect_vm_type_local, _fast_guest_status)
+    codes = {"target": 404, "invalid": 400, "stopped": 409, "busy": 409, "changed": 409, "locked": 409,
+             "unsupported": 422, "unavailable": 503}
+    return jsonify(result), codes.get(result.get("error"), 200)
+
+
 @app.route('/api/storage/contents/<storage>', methods=['POST'])
 @require_admin_scope
 def storage_contents(storage):

@@ -8,6 +8,7 @@ import { useT } from "../lib/i18n/provider"
 import { formatBytes } from "../lib/utils"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog"
+import { StorageCleanup } from "./storage-cleanup"
 import { Progress } from "./ui/progress"
 
 type Report = {
@@ -66,6 +67,8 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
   const { capabilities } = useAccess()
   const translate = useT()
   const t = (id: string, values?: Record<string, string | number>) => translate(`storageAnalysis.${id}`, values)
+  const [cleanup, setCleanup] = useState(false)
+  const [running, setRunning] = useState(false)
   const [open, setOpen] = useState(false)
   const [report, setReport] = useState<Report>()
   const [error, setError] = useState("")
@@ -75,12 +78,18 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
   const [tab, setTab] = useState(SYSTEM)
   const [contents, setContents] = useState<Record<string, Contents | { error: string }>>({})
   const loading = useRef(new Set<string>())
-  useEffect(() => () => request.current?.abort(), [kind, vmid])
+  useEffect(() => {
+    setOpen(false)
+    setCleanup(false)
+    setRunning(false)
+    return () => request.current?.abort()
+  }, [kind, vmid])
 
   async function inspect(scanVm = false) {
     const controller = new AbortController()
     request.current?.abort()
     request.current = controller
+    setCleanup(false)
     setReport(undefined)
     setError("")
     setOpen(true)
@@ -112,6 +121,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
   }
 
   async function openNode(target?: string) {
+    if (running) return
     setContents({})
     loading.current.clear()
     void inspect()
@@ -276,14 +286,17 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
         {t("open")}
       </Button>
       <Dialog open={open} onOpenChange={value => {
+        if (running) return
         if (!value) request.current?.abort()
         setOpen(value)
       }}>
         <DialogContent className={`${node ? "max-w-3xl" : "max-w-xl"} max-h-[85vh] overflow-y-auto`}>
           <DialogHeader>
-            <DialogTitle>{t("title")} · {node ? t("host") : `${kind === "lxc" ? "LXC" : "VM"} ${vmid}`}</DialogTitle>
-            <DialogDescription>{t(kind === "qemu" && !report?.scanned ? "guest" : node && !rootTab ? "contentsScope" : "scope")}</DialogDescription>
+            <DialogTitle>{t(cleanup ? "cleanup.title" : "title")} · {node ? t("host") : `${kind === "lxc" ? "LXC" : "VM"} ${vmid}`}</DialogTitle>
+            <DialogDescription>{t(cleanup ? "cleanup.note" : kind === "qemu" && !report?.scanned ? "guest" : node && !rootTab ? "contentsScope" : "scope")}</DialogDescription>
           </DialogHeader>
+          {cleanup ? <StorageCleanup key={`${kind}/${vmid}`} kind={kind} vmid={vmid} onRunning={setRunning}
+            cancel={() => setCleanup(false)} rescan={() => void (node ? openNode(tab) : inspect(true))} /> : <>
           {node && storages.length > 0 && (
             <div role="tablist" className="flex gap-1 overflow-x-auto rounded-lg bg-muted/60 p-1">
               {!storages.some((row) => row.name === "local") && (
@@ -299,6 +312,9 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
           {!node || rootTab ? (
             <div className="space-y-6">
               {systemReport}
+              {report && (kind !== "qemu" || report.scanned) && (
+                <Button type="button" variant="outline" onClick={() => setCleanup(true)}>{t("cleanup.title")}</Button>
+              )}
               {node && tab === "local" && storageContents("local", false)}
             </div>
           ) : storageContents(tab, true)}
@@ -308,6 +324,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
               <Button type="button" variant="outline" onClick={() => void inspect(true)}>{t("vmScan")}</Button>
             </div>
           )}
+          </>}
         </DialogContent>
       </Dialog>
     </>

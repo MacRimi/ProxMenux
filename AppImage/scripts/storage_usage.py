@@ -32,9 +32,16 @@ def _run(vmid, argv, deadline, limit=256 * 1024):
     if time.monotonic() >= deadline:
         raise Unavailable
     try:
-        with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        # A prune can print thousands of deleted layers. Status-only callers
+        # must not kill a successful operation because its output is large.
+        output = subprocess.DEVNULL if limit is None else subprocess.PIPE
+        with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=output,
                               stderr=subprocess.DEVNULL, env=env, start_new_session=True) as proc:
             try:
+                if proc.stdout is None:
+                    if proc.wait(timeout=max(0, deadline - time.monotonic())):
+                        raise Unavailable
+                    return ""
                 with selectors.DefaultSelector() as selector:
                     selector.register(proc.stdout, selectors.EVENT_READ)
                     while True:
@@ -155,6 +162,14 @@ def _vm_read(vmid, argv, deadline, limit):
     seconds = int(deadline - time.monotonic()) - 1
     if seconds < 1 or argv[0] not in ("df", "cat", "docker", "du"):
         raise Unavailable
+    return _vm_exec(vmid, argv, deadline, limit)
+
+
+def _vm_exec(vmid, argv, deadline, limit, *, allow_empty=False):
+    """Transport for fixed commands selected by the analyzer or cleanup."""
+    seconds = int(deadline - time.monotonic()) - 1
+    if seconds < 1:
+        raise Unavailable
     cmd = ["qm", "guest", "exec", str(vmid), "--timeout", str(seconds + 1), "--",
            "/usr/bin/timeout", "-k", "1", str(seconds), "/usr/bin/" + argv[0], *argv[1:]]
     try:
@@ -165,7 +180,7 @@ def _vm_read(vmid, argv, deadline, limit):
     if (not isinstance(reply, dict) or reply.get("exited") != 1
             or reply.get("exitcode") != 0 or reply.get("out-truncated")):
         raise Unavailable
-    data = reply.get("out-data")
+    data = reply.get("out-data", "" if allow_empty else None)
     if not isinstance(data, str) or len(data.encode("utf-8", "replace")) > limit:
         raise Unavailable
     return data

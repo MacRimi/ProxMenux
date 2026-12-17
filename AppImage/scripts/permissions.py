@@ -224,6 +224,7 @@ _ACTION = {
     "/api/cloud-vm/v1/": "admin",
     "/api/zfs-boot/v1/": "admin",
     # Scripts and tools.
+    "/api/storage/cleanup/": "admin",
     "/api/storage/analysis/": "admin",
     "/api/storage/contents/": "admin",
     "/api/storage/smart/": "execute",

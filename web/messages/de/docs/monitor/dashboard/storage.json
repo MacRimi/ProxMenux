@@ -54,6 +54,18 @@
     "calloutTitle": "Speicher von der Überwachung ausschließen",
     "calloutBody": "Im Speichermenü lässt sich der Speicher als <em>von Überwachung ausgeschlossen</em> markieren. Die Einstellung liegt in <code>excluded_storages</code> und gilt für Dashboard und Health Monitor: keine Benachrichtigungen und kein Einfluss auf den Gesamtstatus."
   },
+  "cleanup": {
+    "heading": "Speicherplatz auf einem System freigeben",
+    "steps": "Öffnen Sie als Administrator <strong>Speicher analysieren</strong> für den Host, einen lokalen LXC oder eine Linux-VM und wählen Sie <strong>Speicherplatz freigeben</strong>. Gäste müssen laufen und dürfen nicht gesperrt sein. Starten Sie bei einer VM zuerst die Analyse über den QEMU-Gastagenten. Wählen Sie die Kategorien und prüfen Sie die Vorschau. Setzen Sie das Häkchen beim Warnhinweis und bestätigen Sie innerhalb von zwei Minuten. Nur verfügbare Kategorien werden bereinigt.",
+    "apt": "<code>apt-get clean</code> entfernt heruntergeladene Paketdateien.",
+    "images": "<code>docker image prune --force</code> entfernt Images ohne Tag, die kein Container verwendet.",
+    "builder": "<code>docker builder prune --force</code> entfernt nicht referenzierte Einträge aus dem Build-Cache.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> entfernt archivierte Journaldateien, deren Beginn mehr als 30 Tage zurückliegt.",
+    "journalTitle": "Auch neuere Einträge können verloren gehen",
+    "journalWarning": "Maßgeblich ist der Beginn der Datei oder ein früherer Zeitstempel der Datei. Das gesamte Archiv wird gelöscht, selbst wenn es noch Einträge von gestern enthält.",
+    "kept": "Installierte Pakete, Container, Images mit Tag, von gestoppten Containern verwendete Images, Volumes und Anwendungsdaten bleiben erhalten.",
+    "paths": "Freigegebene Pfade sind ausgeschlossen. Auf einem Host mit ProxMenux Log2RAM ist der lokale Link von <code>/var/log/journal</code> auf <code>/var/hdd.journal</code> zulässig. Auf Alpine und Systemen mit getrennten Verzeichnissen <code>/bin</code> und <code>/usr/bin</code> kann die Analyse funktionieren, obwohl für die Bereinigung Werkzeuge oder Pfade fehlen."
+  },
   "zfs": {
     "heading": "ZFS Poolkarte",
     "intro": "Erscheint nur bei installiertem ZFS und mindestens einem Pool. Jede Zeile zeigt einen Pool mit Status, Größe, belegtem und freiem Platz sowie Statussymbol:",
@@ -244,6 +256,11 @@
         "section": "Linux-VM untersuchen",
         "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
         "source": "Die Analyse mit reinem Lesezugriff in der Linux-VM startet nur auf ausdrückliche Anforderung durch einen Administrator. Sie erfordert den QEMU-Gastagenten mit aktiviertem <code>guest-exec</code> und die GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> und <code>du</code>) unter <code>/usr/bin</code>."
+      },
+      {
+        "section": "Speicherplatz freigeben",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "Die Vorschau liest nur Daten. Ein Strich bedeutet, dass keine verlässliche Schätzung vorliegt. Docker kann Images mitzählen, die erhalten bleiben. Die Änderung des freien Speichers auf <code>/</code> kann vom physischen Speichergewinn auf dem Host abweichen."
       }
     ],
     "outro": "Überprüfung der Sammelkette auf dem Host:",
