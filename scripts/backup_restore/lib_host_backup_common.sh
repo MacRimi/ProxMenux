@@ -164,6 +164,30 @@ hb_boot_config_files() {
 # rsync excludes for /var/lib/proxmenux, relative to that directory.
 # Restore staging, rollback copies and post-restore markers belong to the
 # host that runs the restore: they are neither backed up nor overwritten.
+# Proxmox writes the files of /etc/pve to "<name>.tmp.<pid>" and renames
+# them: those files come and go while rsync runs and hold nothing to restore.
+hb_pmxcfs_excludes() {
+    printf '%s\n' '--exclude=*.tmp.[0-9]*'
+}
+
+# Copies a directory of the payload. A file deleted while rsync reads the
+# directory (exit 24) gets the directory copied again from scratch, once;
+# any other error, or a second deletion, is a failed copy.
+hb_copy_dir() {
+    local source="$1" target="$2"; shift 2
+    local attempt status=0
+    for attempt in 1 2; do
+        rm -rf "$target"
+        mkdir -p "$target"
+        rsync "$@" "$source/" "$target/" && return 0
+        status=$?
+        (( status == 24 && attempt == 1 )) || break
+        echo "Files of $source vanished during the copy; copying it again."
+    done
+    rm -rf "$target"
+    return "$status"
+}
+
 hb_state_dir_excludes() {
     printf '%s\n' \
         --exclude=/restore-pending/ \
@@ -818,12 +842,17 @@ hb_prepare_staging() {
                 rsync_opts+=("${state_excludes[@]}")
             fi
 
-            if rsync "${rsync_opts[@]}" "$p/" "$target/"; then
+            if [[ "$rel" == "etc/pve" ]]; then
+                local -a pmxcfs_excludes=()
+                mapfile -t pmxcfs_excludes < <(hb_pmxcfs_excludes)
+                rsync_opts+=("${pmxcfs_excludes[@]}")
+            fi
+
+            if hb_copy_dir "$p" "$target" "${rsync_opts[@]}"; then
                 echo "$rel" >> "$selected_file"
             else
                 echo "$p" >> "$failed_file"
                 copy_failed=1
-                rm -rf "$target"
             fi
         else
             mkdir -p "$(dirname "$target")"
