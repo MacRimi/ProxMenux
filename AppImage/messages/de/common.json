@@ -1131,7 +1131,13 @@
     "observationPreviousConnection": "Über eine andere Verbindung erfasst, z. B. ein früheres USB-Gehäuse: wird für dieses Laufwerk nicht gezählt.",
     "activeCount": "{active}/{total} aktiv",
     "totalCapacity": "Gesamtkapazität",
-    "mountsAccessibleCount": "{ok}/{total} zugänglich"
+    "mountsAccessibleCount": "{ok}/{total} zugänglich",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Warnung",
+      "urgent": "Dringend"
+    },
+    "emmcReserve": "Ersatzblöcke"
   },
   "details": {
     "temperature": {
@@ -3857,7 +3863,10 @@
         "smtpMail": "SMTP-Mail",
         "icmpPing": "ICMP-Ping"
       },
-      "rulesOne": "{count} Regel"
+      "rulesOne": "{count} Regel",
+      "backendUnusableTitle": "Die Firewall kann mit diesem Kernel keine Regeln anwenden",
+      "backendUnusableDescription": "Die Firewall wendet ihre Regeln mit der Legacy-Variante von {tools} an, die der laufende Kernel nicht unterstützt. Regeln werden gespeichert, aber nicht angewendet. Installieren Sie proxmox-firewall und aktivieren Sie nftables in den Host-Firewall-Optionen oder wechseln Sie die Alternativen iptables, ip6tables und ebtables zu ihren -nft-Varianten.",
+      "enabledNotApplied": "Aktiviert, aber bei diesem Kernel werden keine Regeln angewendet."
     },
     "fail2ban": {
       "description": "Blockieren Sie wiederholte fehlgeschlagene Anmeldeversuche gegen SSH, Proxmox und den Monitor.",
@@ -4931,7 +4940,8 @@
       "networkSummary": "Netzwerkzusammenfassung",
       "storageSummary": "Speicherzusammenfassung",
       "interfaceInformation": "Schnittstelleninformationen",
-      "usbDevices": "USB-Geräte"
+      "usbDevices": "USB-Geräte",
+      "memory": "Erinnerung"
     },
     "counts": {
       "installed": "{count} installiert",
@@ -5030,7 +5040,9 @@
       "storageController": "Speichercontroller",
       "attachedDisks": "Angehängte Datenträger",
       "sharedMemory": "Gemeinsamer Speicher",
-      "voltage": "Spannung"
+      "voltage": "Spannung",
+      "estimatedSocPower": "Geschätzte SoC-Leistung",
+      "pmicEstimateNote": "Schätzung anhand der PMIC-Schienen. USB-Geräte oder andere Peripheriegeräte sind nicht im Lieferumfang enthalten."
     },
     "values": {
       "cores": "{count} Kerne",
@@ -5081,7 +5093,8 @@
       "vendorSpecific": "Anbieterspezifisch",
       "communications": "Kommunikation",
       "integrated": "Integriert",
-      "discrete": "Diskret"
+      "discrete": "Diskret",
+      "systemController": "Systemcontroller"
     },
     "gpu": {
       "monitoringTitle": "GPU-Echtzeitüberwachung",
@@ -5171,8 +5184,19 @@
         "swapUsed": "Verwendeter Swap",
         "algorithm": "Algorithmus",
         "compressionRatio": "Kompressionsverhältnis",
-        "physicalMemory": "Verwendeter Arbeitsspeicher"
-      }
+        "physicalMemory": "Verwendeter Arbeitsspeicher",
+        "stored": "Daten gespeichert",
+        "notSwap": "Nicht als Swap verwendet",
+        "writeback": "Zurückschreiben",
+        "written": "{size} geschrieben"
+      },
+      "installed": "Installiert",
+      "usable": "Vom System verwendbar",
+      "errorCorrection": "Fehlerkorrektur",
+      "noEcc": "Keine",
+      "slots": "Slots",
+      "slotsInUse": "{used} von {total} im Einsatz",
+      "noModules": "Dieses System veröffentlicht seine Speichermodule nicht."
     },
     "systemInfo": {
       "socket": "{count} Sockel",
@@ -5187,7 +5211,20 @@
       "biosVendor": "BIOS-Hersteller",
       "noBoardData": "Keine Angaben vom Hersteller",
       "memoryModules": "{count} Speichermodule",
-      "schematic": "Schema der Hauptplatine"
+      "schematic": "Schema der Hauptplatine",
+      "memoryOnboard": "Speicher {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Stromversorgung",
+      "ok": "OK",
+      "undervoltage": "Unterspannung erkannt",
+      "overvoltage": "Überspannung erkannt"
+    },
+    "sensors": {
+      "motherboardChipset": "Motherboard/Chipsatz",
+      "chipset": "Chipsatz",
+      "pciDevice": "PCI-Gerät"
     }
   },
   "backup": {
@@ -6225,7 +6262,9 @@
       "login_attempts": "Anmeldeversuche",
       "fail2ban": "Fail2Ban",
       "proxmox_storages": "Proxmox-Speicher",
-      "reboot_required": "Neustart erforderlich"
+      "reboot_required": "Neustart erforderlich",
+      "power_supply": "Stromversorgung",
+      "log_known_errors": "Bekannte Fehler"
     },
     "details": {
       "allOperational": "Alle Systeme betriebsbereit",
@@ -6310,7 +6349,11 @@
       "certificateInconclusive": "Zertifikatsprüfung nicht schlüssig",
       "noPendingUpdates": "Keine ausstehenden Aktualisierungen",
       "storageUnconfirmed": "Proxmox-Speicher {storage} wird überprüft: Sein Status ist noch nicht bestätigt",
-      "storageUnconfirmedLasting": "Der Proxmox-Speicher {storage} hat seit {minutes} Minuten nicht auf die Statusprüfung geantwortet"
+      "storageUnconfirmedLasting": "Der Proxmox-Speicher {storage} hat seit {minutes} Minuten nicht auf die Statusprüfung geantwortet",
+      "supplyVoltageNormal": "Versorgungsspannung normal",
+      "supplyUndervoltage": "Unterspannung der Stromversorgung erkannt ({sources})",
+      "supplyOvervoltage": "Überspannung der Stromversorgung erkannt ({sources})",
+      "supplyUndervoltageLog": "Unterspannung im Kernel-Protokoll erkannt ({time})"
     },
     "time": {
       "justNow": "soeben",
@@ -7312,7 +7355,8 @@
             "bothEnabled": "Die Firewall-Aktivierung ist auf Datacenter- und Knotenebene konfiguriert",
             "datacenterOff": "Die Firewall ist auf Datacenter-Ebene deaktiviert; Knotenregeln werden daher nicht angewendet",
             "nodeOff": "Die Firewall ist auf Datacenter-Ebene aktiviert, aber nicht auf diesem Knoten",
-            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden",
+            "backendCannotApply": "Die Firewall-Aktivierung ist konfiguriert, aber dem laufenden Kernel fehlen die Module, die seine Legacy-Tools benötigen, daher wird keine Regel angewendet"
           }
         },
         "lynis_warnings": {

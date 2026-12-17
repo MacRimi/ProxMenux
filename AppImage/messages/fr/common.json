@@ -1131,7 +1131,13 @@
     "observationPreviousConnection": "Enregistrée via une autre connexion, comme un ancien boîtier USB : non comptée pour ce disque.",
     "activeCount": "{active}/{total} actif",
     "totalCapacity": "capacité totale",
-    "mountsAccessibleCount": "{ok}/{total} accessible"
+    "mountsAccessibleCount": "{ok}/{total} accessible",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Avertissement",
+      "urgent": "Urgent"
+    },
+    "emmcReserve": "Blocs de rechange"
   },
   "details": {
     "temperature": {
@@ -3857,7 +3863,10 @@
         "smtpMail": "Messagerie SMTP",
         "icmpPing": "Ping ICMP"
       },
-      "rulesOne": "{count} règle"
+      "rulesOne": "{count} règle",
+      "backendUnusableTitle": "Le pare-feu ne peut pas appliquer de règles avec ce noyau",
+      "backendUnusableDescription": "Le pare-feu applique ses règles avec la variante héritée de {tools}, que le noyau en cours d'exécution ne prend pas en charge. Les règles sont enregistrées mais ne sont pas appliquées. Installez proxmox-firewall et activez nftables dans les options du pare-feu hôte, ou remplacez les alternatives iptables, ip6tables et ebtables par leurs variantes -nft.",
+      "enabledNotApplied": "Activé, mais aucune règle n'est appliquée avec ce noyau."
     },
     "fail2ban": {
       "description": "Bloquez les tentatives de connexion échouées répétées contre SSH, Proxmox et le Monitor.",
@@ -4931,7 +4940,8 @@
       "networkSummary": "Résumé du réseau",
       "storageSummary": "Résumé du stockage",
       "interfaceInformation": "Informations sur l'interface",
-      "usbDevices": "Périphériques USB"
+      "usbDevices": "Périphériques USB",
+      "memory": "Mémoire"
     },
     "counts": {
       "installed": "{count} installé(s)",
@@ -5030,7 +5040,9 @@
       "storageController": "Contrôleur de stockage",
       "attachedDisks": "Disques connectés",
       "sharedMemory": "Mémoire partagée",
-      "voltage": "Tension"
+      "voltage": "Tension",
+      "estimatedSocPower": "Puissance estimée du SoC",
+      "pmicEstimateNote": "Estimation à partir des rails PMIC.Il n'inclut pas les périphériques USB ou autres périphériques."
     },
     "values": {
       "cores": "{count} cœurs",
@@ -5081,7 +5093,8 @@
       "vendorSpecific": "Spécifique au fournisseur",
       "communications": "Communications",
       "integrated": "Intégré",
-      "discrete": "Dédié"
+      "discrete": "Dédié",
+      "systemController": "Contrôleur système"
     },
     "gpu": {
       "monitoringTitle": "Surveillance GPU en temps réel",
@@ -5171,8 +5184,19 @@
         "swapUsed": "Swap utilisé",
         "algorithm": "Algorithme",
         "compressionRatio": "Taux de compression",
-        "physicalMemory": "Mémoire physique utilisée"
-      }
+        "physicalMemory": "Mémoire physique utilisée",
+        "stored": "Données stockées",
+        "notSwap": "Non utilisé comme échange",
+        "writeback": "Réécriture",
+        "written": "{size} écrit"
+      },
+      "installed": "Installé",
+      "usable": "Utilisable par le système",
+      "errorCorrection": "Correction d'erreur",
+      "noEcc": "Aucun",
+      "slots": "Machines à sous",
+      "slotsInUse": "{used} de {total} en cours d'utilisation",
+      "noModules": "Ce système ne publie pas ses modules de mémoire."
     },
     "systemInfo": {
       "socket": "{count} socket",
@@ -5187,7 +5211,20 @@
       "biosVendor": "Fabricant du BIOS",
       "noBoardData": "Aucune donnée du fabricant",
       "memoryModules": "{count} modules de mémoire",
-      "schematic": "Schéma de la carte mère"
+      "schematic": "Schéma de la carte mère",
+      "memoryOnboard": "Mémoire {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Alimentation",
+      "ok": "OK",
+      "undervoltage": "Sous-tension détectée",
+      "overvoltage": "Surtension détectée"
+    },
+    "sensors": {
+      "motherboardChipset": "Carte mère/chipset",
+      "chipset": "Jeu de puces",
+      "pciDevice": "Périphérique PCI"
     }
   },
   "backup": {
@@ -6225,7 +6262,9 @@
       "login_attempts": "Tentatives de connexion",
       "fail2ban": "Fail2Ban",
       "proxmox_storages": "Stockage Proxmox",
-      "reboot_required": "Redémarrage requis"
+      "reboot_required": "Redémarrage requis",
+      "power_supply": "Alimentation",
+      "log_known_errors": "Erreurs connues"
     },
     "details": {
       "allOperational": "Tous les systèmes opérationnels",
@@ -6310,7 +6349,11 @@
       "certificateInconclusive": "Vérification du certificat non concluante",
       "noPendingUpdates": "Aucune mise à jour en attente",
       "storageUnconfirmed": "Vérification du stockage Proxmox {storage} : son statut n'est pas encore confirmé",
-      "storageUnconfirmedLasting": "Le stockage Proxmox {storage} n'a pas répondu à sa vérification d'état depuis {minutes} minutes"
+      "storageUnconfirmedLasting": "Le stockage Proxmox {storage} n'a pas répondu à sa vérification d'état depuis {minutes} minutes",
+      "supplyVoltageNormal": "Tension d'alimentation normale",
+      "supplyUndervoltage": "Sous-tension d'alimentation détectée ({sources})",
+      "supplyOvervoltage": "Surtension d'alimentation détectée ({sources})",
+      "supplyUndervoltageLog": "Sous-tension détectée dans le journal du noyau ({time})"
     },
     "time": {
       "justNow": "à l'instant",
@@ -7312,7 +7355,8 @@
             "bothEnabled": "L'activation du pare-feu est configurée au niveau du datacenter et du nœud",
             "datacenterOff": "Le pare-feu est désactivé au niveau du datacenter ; les règles du nœud ne sont donc pas appliquées",
             "nodeOff": "Le pare-feu est activé au niveau du datacenter, mais pas sur ce nœud",
-            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+            "evaluationFailed": "La vérification n'a pas pu être évaluée",
+            "backendCannotApply": "L'activation du pare-feu est configurée, mais le noyau en cours d'exécution ne dispose pas des modules dont ses outils existants ont besoin, donc aucune règle n'est appliquée"
           }
         },
         "lynis_warnings": {

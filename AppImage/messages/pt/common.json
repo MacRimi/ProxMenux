@@ -1131,7 +1131,13 @@
     "observationPreviousConnection": "Registrada por outra conexão, como um gabinete USB anterior: não conta para este disco.",
     "activeCount": "{active}/{total} ativo",
     "totalCapacity": "capacidade total",
-    "mountsAccessibleCount": "{ok}/{total} acessível"
+    "mountsAccessibleCount": "{ok}/{total} acessível",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Aviso",
+      "urgent": "Urgente"
+    },
+    "emmcReserve": "Blocos Sobressalentes"
   },
   "details": {
     "temperature": {
@@ -3857,7 +3863,10 @@
         "smtpMail": "Correio SMTP",
         "icmpPing": "Ping ICMP"
       },
-      "rulesOne": "{count} regra"
+      "rulesOne": "{count} regra",
+      "backendUnusableTitle": "O firewall não pode aplicar regras com este kernel",
+      "backendUnusableDescription": "O firewall aplica suas regras com a variante herdada do {tools}, que o kernel em execução não suporta. As regras são salvas, mas não aplicadas. Instale o firewall proxmox e habilite nftables nas opções do firewall do host ou troque as alternativas iptables, ip6tables e ebtables para suas variantes -nft.",
+      "enabledNotApplied": "Habilitado, mas nenhuma regra é aplicada com este kernel."
     },
     "fail2ban": {
       "description": "Bloqueie tentativas repetidas de login com falha no SSH, Proxmox e Monitor.",
@@ -4931,7 +4940,8 @@
       "networkSummary": "Resumo da rede",
       "storageSummary": "Resumo de armazenamento",
       "interfaceInformation": "Informações da interface",
-      "usbDevices": "Dispositivos USB"
+      "usbDevices": "Dispositivos USB",
+      "memory": "Memória"
     },
     "counts": {
       "installed": "{count} instalado",
@@ -5030,7 +5040,9 @@
       "storageController": "Controlador de armazenamento",
       "attachedDisks": "Discos anexados",
       "sharedMemory": "Memória compartilhada",
-      "voltage": "Tensão"
+      "voltage": "Tensão",
+      "estimatedSocPower": "Potência SoC estimada",
+      "pmicEstimateNote": "Estimativa dos trilhos PMIC.Não inclui dispositivos USB ou outros periféricos."
     },
     "values": {
       "cores": "{count} núcleos",
@@ -5081,7 +5093,8 @@
       "vendorSpecific": "Específico do fabricante",
       "communications": "Comunicações",
       "integrated": "Integrado",
-      "discrete": "Discreto"
+      "discrete": "Discreto",
+      "systemController": "Controlador do Sistema"
     },
     "gpu": {
       "monitoringTitle": "Monitoramento em tempo real de GPU",
@@ -5171,8 +5184,19 @@
         "swapUsed": "Swap usado",
         "algorithm": "Algoritmo",
         "compressionRatio": "Taxa de compressão",
-        "physicalMemory": "Memória física usada"
-      }
+        "physicalMemory": "Memória física usada",
+        "stored": "Dados armazenados",
+        "notSwap": "Não usado como swap",
+        "writeback": "Writeback",
+        "written": "{size} escrito"
+      },
+      "installed": "Instalado",
+      "usable": "Utilizável pelo sistema",
+      "errorCorrection": "Correção de erros",
+      "noEcc": "Nenhum",
+      "slots": "Caça-níqueis",
+      "slotsInUse": "{used} de {total} em uso",
+      "noModules": "Este sistema não publica seus módulos de memória."
     },
     "systemInfo": {
       "socket": "{count} soquete",
@@ -5187,7 +5211,20 @@
       "biosVendor": "Fabricante do BIOS",
       "noBoardData": "Nenhum dado do fabricante",
       "memoryModules": "{count} módulos de memória",
-      "schematic": "Esquema da placa-mãe"
+      "schematic": "Esquema da placa-mãe",
+      "memoryOnboard": "Memória {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Fonte de alimentação",
+      "ok": "OK",
+      "undervoltage": "Subtensão detectada",
+      "overvoltage": "Sobretensão detectada"
+    },
+    "sensors": {
+      "motherboardChipset": "Placa-mãe/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "Dispositivo PCI"
     }
   },
   "backup": {
@@ -6225,7 +6262,9 @@
       "login_attempts": "Tentativas de login",
       "fail2ban": "Fail2Ban",
       "proxmox_storages": "Armazenamento Proxmox",
-      "reboot_required": "reinicialização necessária"
+      "reboot_required": "reinicialização necessária",
+      "power_supply": "Fonte de alimentação",
+      "log_known_errors": "Erros conhecidos"
     },
     "details": {
       "allOperational": "Todos os sistemas operacionais",
@@ -6310,7 +6349,11 @@
       "certificateInconclusive": "Verificação do certificado inconclusiva",
       "noPendingUpdates": "nenhuma atualização pendente",
       "storageUnconfirmed": "Verificando o armazenamento Proxmox {storage}: seu status ainda não foi confirmado",
-      "storageUnconfirmedLasting": "O armazenamento Proxmox {storage} não responde à verificação de status há {minutes} minutos"
+      "storageUnconfirmedLasting": "O armazenamento Proxmox {storage} não responde à verificação de status há {minutes} minutos",
+      "supplyVoltageNormal": "Tensão de alimentação normal",
+      "supplyUndervoltage": "Subtensão da fonte de alimentação detectada ({sources})",
+      "supplyOvervoltage": "Sobretensão da fonte de alimentação detectada ({sources})",
+      "supplyUndervoltageLog": "Subtensão detectada no log do kernel ({time})"
     },
     "time": {
       "justNow": "agora mesmo",
@@ -7312,7 +7355,8 @@
             "bothEnabled": "A ativação da firewall está configurada ao nível do centro de dados e do nó",
             "datacenterOff": "A firewall está desativada ao nível do centro de dados, pelo que as regras do nó não são aplicadas",
             "nodeOff": "A firewall está ativada ao nível do centro de dados, mas não neste nó",
-            "evaluationFailed": "A verificação não pôde ser avaliada"
+            "evaluationFailed": "A verificação não pôde ser avaliada",
+            "backendCannotApply": "A ativação do firewall está configurada, mas o kernel em execução não possui os módulos necessários para suas ferramentas legadas, portanto, nenhuma regra é aplicada"
           }
         },
         "lynis_warnings": {

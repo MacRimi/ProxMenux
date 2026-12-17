@@ -1283,7 +1283,13 @@
     "observationPreviousConnection": "Записано через другое подключение, например через прежний USB-корпус: для этого диска не учитывается.",
     "activeCount": "{active}/{total} активен",
     "totalCapacity": "общая мощность",
-    "mountsAccessibleCount": "{ok}/{total} доступно"
+    "mountsAccessibleCount": "{ok}/{total} доступно",
+    "emmcReserveStates": {
+      "normal": "Нормальный",
+      "warning": "Предупреждение",
+      "urgent": "Срочно"
+    },
+    "emmcReserve": "Запасные блоки"
   },
   "details": {
     "temperature": {
@@ -4009,7 +4015,10 @@
         "smtpMail": "Почта по SMTP",
         "icmpPing": "Проверка связи по ICMP"
       },
-      "rulesOne": "Правила: {count}"
+      "rulesOne": "Правила: {count}",
+      "backendUnusableTitle": "Брандмауэр не может применять правила с этим ядром",
+      "backendUnusableDescription": "Брандмауэр применяет свои правила к устаревшему варианту {tools}, который работающее ядро ​​не поддерживает. Правила сохраняются, но не применяются. Установите proxmox-firewall и включите nftables в параметрах брандмауэра хоста или замените альтернативы iptables, ip6tables и ebtables на их варианты -nft.",
+      "enabledNotApplied": "Включено, но в этом ядре правила не применяются."
     },
     "fail2ban": {
       "description": "Блокировать повторные неудачные попытки входа через SSH, в Proxmox и Monitor.",
@@ -5083,7 +5092,8 @@
       "networkSummary": "Сводка по сети",
       "storageSummary": "Сводка по хранилищам",
       "interfaceInformation": "Информация об интерфейсе",
-      "usbDevices": "Устройства USB"
+      "usbDevices": "Устройства USB",
+      "memory": "Память"
     },
     "counts": {
       "installed": "Установлено: {count}",
@@ -5182,7 +5192,9 @@
       "classCode": "Код класса",
       "serial": "Серийный номер",
       "sharedMemory": "Общая память",
-      "voltage": "Напряжение"
+      "voltage": "Напряжение",
+      "estimatedSocPower": "Расчетная мощность SoC",
+      "pmicEstimateNote": "Оценка по рельсам PMIC.Сюда не входят USB-устройства или другие периферийные устройства."
     },
     "values": {
       "cores": "Ядер: {count}",
@@ -5233,7 +5245,8 @@
       "vendorSpecific": "Специфичное для производителя",
       "communications": "Связь",
       "integrated": "Встроенный",
-      "discrete": "Дискретный"
+      "discrete": "Дискретный",
+      "systemController": "Системный контроллер"
     },
     "gpu": {
       "monitoringTitle": "Мониторинг GPU в реальном времени",
@@ -5323,8 +5336,19 @@
         "swapUsed": "Использовано подкачки",
         "algorithm": "Алгоритм",
         "compressionRatio": "Коэффициент сжатия",
-        "physicalMemory": "Использовано физической памяти"
-      }
+        "physicalMemory": "Использовано физической памяти",
+        "stored": "Данные сохранены",
+        "notSwap": "Не используется в качестве свопа",
+        "writeback": "Обратная запись",
+        "written": "написано {size}"
+      },
+      "installed": "Установлено",
+      "usable": "Может использоваться системой",
+      "errorCorrection": "Исправление ошибок",
+      "noEcc": "Нет",
+      "slots": "Слоты",
+      "slotsInUse": "используется {used} из {total}",
+      "noModules": "Эта система не публикует свои модули памяти."
     },
     "systemInfo": {
       "socket": "Сокетов: {count}",
@@ -5339,7 +5363,20 @@
       "biosVendor": "Производитель BIOS",
       "noBoardData": "Нет данных от производителя",
       "memoryModules": "Модулей памяти: {count}",
-      "schematic": "Схема материнской платы"
+      "schematic": "Схема материнской платы",
+      "memoryOnboard": "Память {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Источник питания",
+      "ok": "ОК",
+      "undervoltage": "Обнаружено пониженное напряжение",
+      "overvoltage": "Обнаружено перенапряжение"
+    },
+    "sensors": {
+      "motherboardChipset": "Материнская плата/чипсет",
+      "chipset": "Чипсет",
+      "pciDevice": "PCI-устройство"
     }
   },
   "backup": {
@@ -6420,7 +6457,9 @@
       "certificates": "Сертификаты",
       "login_attempts": "Попытки входа",
       "fail2ban": "Fail2Ban",
-      "proxmox_storages": "Хранилища Proxmox"
+      "proxmox_storages": "Хранилища Proxmox",
+      "power_supply": "Источник питания",
+      "log_known_errors": "Известные ошибки"
     },
     "details": {
       "noTemperatureSensor": "Датчик температуры не обнаружен — установите lm-sensors, если оборудование поддерживает измерение температуры",
@@ -6505,7 +6544,11 @@
       "pveStorageSafe": "Использование {count} целевых блочных хранилищ PVE находится в пределах безопасного уровня",
       "remoteMountsHealthy": "Все удалённые точки монтирования ({count}) в порядке",
       "storageUnconfirmed": "Проверка хранилища Proxmox {storage}: его статус еще не подтвержден",
-      "storageUnconfirmedLasting": "Хранилище Proxmox {storage} не отвечает на проверку состояния уже {minutes} мин."
+      "storageUnconfirmedLasting": "Хранилище Proxmox {storage} не отвечает на проверку состояния уже {minutes} мин.",
+      "supplyVoltageNormal": "Напряжение питания в норме",
+      "supplyUndervoltage": "Обнаружено пониженное напряжение источника питания ({sources})",
+      "supplyOvervoltage": "Обнаружено перенапряжение источника питания ({sources})",
+      "supplyUndervoltageLog": "В журнале ядра обнаружено пониженное напряжение ({time})"
     },
     "time": {
       "justNow": "только что",
@@ -7470,7 +7513,8 @@
             "bothEnabled": "Межсетевой экран настроен на включение на уровне центра обработки данных и узла",
             "datacenterOff": "Межсетевой экран отключён на уровне центра обработки данных, поэтому правила узла не применяются",
             "nodeOff": "Межсетевой экран включён на уровне центра обработки данных, но не на этом узле",
-            "evaluationFailed": "Не удалось выполнить проверку"
+            "evaluationFailed": "Не удалось выполнить проверку",
+            "backendCannotApply": "Активация брандмауэра настроена, но в работающем ядре отсутствуют модули, необходимые устаревшим инструментам, поэтому правила не применяются"
           }
         },
         "lynis_warnings": {

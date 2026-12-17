@@ -1131,7 +1131,13 @@
     "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken.",
     "activeCount": "{active}/{total} aktiv",
     "totalCapacity": "total kapacitet",
-    "mountsAccessibleCount": "{ok}/{total} tillgänglig"
+    "mountsAccessibleCount": "{ok}/{total} tillgänglig",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Varning",
+      "urgent": "Brådskande"
+    },
+    "emmcReserve": "Reservblock"
   },
   "details": {
     "temperature": {
@@ -3857,7 +3863,10 @@
         "smtpMail": "SMTP-post",
         "icmpPing": "ICMP ping"
       },
-      "rulesOne": "{count} regel"
+      "rulesOne": "{count} regel",
+      "backendUnusableTitle": "Brandväggen kan inte tillämpa regler med denna kärna",
+      "backendUnusableDescription": "Brandväggen tillämpar sina regler med den äldre varianten av {tools}, som den körande kärnan inte stöder. Regler sparas men tillämpas inte. Installera proxmox-brandväggen och aktivera nftables i värdbrandväggsalternativen, eller byt alternativen för iptables, ip6tables och ebtables till deras -nft-varianter.",
+      "enabledNotApplied": "Aktiverad, men inga regler tillämpas med denna kärna."
     },
     "fail2ban": {
       "description": "Blockera upprepade misslyckade inloggningsförsök mot SSH, Proxmox och Monitor.",
@@ -4931,7 +4940,8 @@
       "networkSummary": "Nätverkssammanfattning",
       "storageSummary": "Lagringssammanfattning",
       "interfaceInformation": "Gränssnittsinformation",
-      "usbDevices": "USB-enheter"
+      "usbDevices": "USB-enheter",
+      "memory": "Minne"
     },
     "counts": {
       "installed": "{count} installerad",
@@ -5030,7 +5040,9 @@
       "storageController": "Storage Controller",
       "attachedDisks": "Attached Disks",
       "sharedMemory": "Delat minne",
-      "voltage": "Spänning"
+      "voltage": "Spänning",
+      "estimatedSocPower": "Beräknad SoC Power",
+      "pmicEstimateNote": "Uppskattning från PMIC-skenorna. Det inkluderar inte USB-enheter eller annan kringutrustning."
     },
     "values": {
       "cores": "{count} kärnor",
@@ -5081,7 +5093,8 @@
       "vendorSpecific": "Säljarspecifik",
       "communications": "Kommunikationer",
       "integrated": "Integrerad",
-      "discrete": "Separat"
+      "discrete": "Separat",
+      "systemController": "Systemkontroller"
     },
     "gpu": {
       "monitoringTitle": "GPU realtidsövervakning",
@@ -5171,8 +5184,19 @@
         "swapUsed": "Använt swaputrymme",
         "algorithm": "Algoritm",
         "compressionRatio": "Komprimeringsgrad",
-        "physicalMemory": "Använt fysiskt minne"
-      }
+        "physicalMemory": "Använt fysiskt minne",
+        "stored": "Data lagras",
+        "notSwap": "Används inte som byte",
+        "writeback": "Återskrivning",
+        "written": "{size} written"
+      },
+      "installed": "Installerad",
+      "usable": "Usable by the system",
+      "errorCorrection": "Felkorrigering",
+      "noEcc": "Inga",
+      "slots": "Slots",
+      "slotsInUse": "{used} av {total} används",
+      "noModules": "Det här systemet publicerar inte sina minnesmoduler."
     },
     "systemInfo": {
       "socket": "{count} uttag",
@@ -5187,7 +5211,20 @@
       "biosVendor": "BIOS-tillverkare",
       "noBoardData": "Inga data från tillverkaren",
       "memoryModules": "{count} minnesmoduler",
-      "schematic": "Schema över moderkortet"
+      "schematic": "Schema över moderkortet",
+      "memoryOnboard": "Minne {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Strömförsörjning",
+      "ok": "OK",
+      "undervoltage": "Undervoltage detected",
+      "overvoltage": "Överspänning upptäckt"
+    },
+    "sensors": {
+      "motherboardChipset": "Moderkort/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "PCI-enhet"
     }
   },
   "backup": {
@@ -6225,7 +6262,9 @@
       "login_attempts": "Inloggningsförsök",
       "fail2ban": "Fail2Ban",
       "proxmox_storages": "Proxmox lagring",
-      "reboot_required": "Omstart krävs"
+      "reboot_required": "Omstart krävs",
+      "power_supply": "Strömförsörjning",
+      "log_known_errors": "Kända fel"
     },
     "details": {
       "allOperational": "Alla system i drift",
@@ -6310,7 +6349,11 @@
       "certificateInconclusive": "Certifikatkontrollen gav inget säkert resultat",
       "noPendingUpdates": "Inga väntande uppdateringar",
       "storageUnconfirmed": "Kontrollerar Proxmox-lagring {storage}: dess status är inte bekräftad ännu",
-      "storageUnconfirmedLasting": "Proxmox-lagringen {storage} har inte svarat på statuskontrollen på {minutes} minuter"
+      "storageUnconfirmedLasting": "Proxmox-lagringen {storage} har inte svarat på statuskontrollen på {minutes} minuter",
+      "supplyVoltageNormal": "Matningsspänning normal",
+      "supplyUndervoltage": "Strömförsörjningsunderspänning upptäckt ({sources})",
+      "supplyOvervoltage": "Överspänning i nätaggregatet upptäckt ({sources})",
+      "supplyUndervoltageLog": "Underspänning upptäckt i kärnloggen ({time})"
     },
     "time": {
       "justNow": "just nu",
@@ -7312,7 +7355,8 @@
             "bothEnabled": "Brandväggsaktivering är konfigurerad på datacenter- och nodnivå",
             "datacenterOff": "Brandväggen är avstängd på datacenternivå, så nodreglerna tillämpas inte",
             "nodeOff": "Brandväggen är aktiverad på datacenternivå men inte på den här noden",
-            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+            "evaluationFailed": "Kontrollen kunde inte utvärderas",
+            "backendCannotApply": "Brandväggsaktivering är konfigurerad, men kärnan som körs saknar de moduler som dess äldre verktyg behöver, så ingen regel tillämpas"
           }
         },
         "lynis_warnings": {

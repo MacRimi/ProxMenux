@@ -1282,7 +1282,13 @@
     "observationPreviousConnection": "Zaznamenané cez iné pripojenie, napríklad predchádzajúci USB box: pre tento disk sa nepočíta.",
     "activeCount": "{active}/{total} aktívny",
     "totalCapacity": "total capacity",
-    "mountsAccessibleCount": "{ok}/{total} prístupné"
+    "mountsAccessibleCount": "{ok}/{total} prístupné",
+    "emmcReserveStates": {
+      "normal": "Normálne",
+      "warning": "Upozornenie",
+      "urgent": "Súrne"
+    },
+    "emmcReserve": "Náhradné bloky"
   },
   "details": {
     "temperature": {
@@ -4008,7 +4014,10 @@
         "smtpMail": "SMTP pošta",
         "icmpPing": "ICMP ping"
       },
-      "rulesOne": "{count} pravidlo"
+      "rulesOne": "{count} pravidlo",
+      "backendUnusableTitle": "Firewall nemôže použiť pravidlá s týmto jadrom",
+      "backendUnusableDescription": "Firewall uplatňuje svoje pravidlá so starším variantom {tools}, ktorý bežiace jadro nepodporuje. Pravidlá sa uložia, ale nepoužijú. Nainštalujte proxmox-firewall a povoľte nftables v možnostiach hostiteľského firewallu alebo prepnite alternatívy iptables, ip6tables a ebtables na ich varianty -nft.",
+      "enabledNotApplied": "Enabled, but no rules are applied with this kernel."
     },
     "fail2ban": {
       "description": "Blokuje opakované neúspešné prihlásenia do SSH, Proxmoxu a Monitora.",
@@ -5082,7 +5091,8 @@
       "networkSummary": "Sieťový hardvér",
       "storageSummary": "Úložiská",
       "interfaceInformation": "Informácie o rozhraní",
-      "usbDevices": "USB zariadenia"
+      "usbDevices": "USB zariadenia",
+      "memory": "Pamäť"
     },
     "counts": {
       "installed": "osadené: {count}",
@@ -5181,7 +5191,9 @@
       "storageController": "Radič úložiska",
       "attachedDisks": "Pripojené disky",
       "sharedMemory": "Zdieľaná pamäť",
-      "voltage": "Napätie"
+      "voltage": "Napätie",
+      "estimatedSocPower": "Odhadovaný výkon SoC",
+      "pmicEstimateNote": "Odhad z koľajníc PMIC.Neobsahuje USB zariadenia ani iné periférie."
     },
     "values": {
       "cores": "{count} jadier",
@@ -5232,7 +5244,8 @@
       "vendorSpecific": "Špecifické pre výrobcu",
       "communications": "Komunikácia",
       "integrated": "Integrovaná",
-      "discrete": "Samostatná"
+      "discrete": "Samostatná",
+      "systemController": "Systémový ovládač"
     },
     "gpu": {
       "monitoringTitle": "Monitorovanie GPU v reálnom čase",
@@ -5322,8 +5335,19 @@
         "swapUsed": "Použitý swap",
         "algorithm": "Algoritmus",
         "compressionRatio": "Pomer kompresie",
-        "physicalMemory": "Použitá fyzická pamäť"
-      }
+        "physicalMemory": "Použitá fyzická pamäť",
+        "stored": "Údaje uložené",
+        "notSwap": "Nepoužíva sa ako swap",
+        "writeback": "Writeback",
+        "written": "{size} napísané"
+      },
+      "installed": "Nainštalované",
+      "usable": "Použiteľné systémom",
+      "errorCorrection": "Oprava chýb",
+      "noEcc": "Žiadne",
+      "slots": "Sloty",
+      "slotsInUse": "Používa sa {used} z {total}",
+      "noModules": "Tento systém nezverejňuje svoje pamäťové moduly."
     },
     "systemInfo": {
       "socket": "{count} socket",
@@ -5338,7 +5362,20 @@
       "biosVendor": "Výrobca BIOS",
       "noBoardData": "Žiadne údaje od výrobcu",
       "memoryModules": "Pamäťové moduly: {count}",
-      "schematic": "Schéma základnej dosky"
+      "schematic": "Schéma základnej dosky",
+      "memoryOnboard": "Pamäť {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Power supply",
+      "ok": "OK",
+      "undervoltage": "Zistené podpätie",
+      "overvoltage": "Bolo zistené prepätie"
+    },
+    "sensors": {
+      "motherboardChipset": "Základná doska/čipová súprava",
+      "chipset": "Chipset",
+      "pciDevice": "PCI zariadenie"
     }
   },
   "backup": {
@@ -6419,7 +6456,9 @@
       "certificates": "Certifikáty",
       "login_attempts": "Pokusy o prihlásenie",
       "fail2ban": "Fail2Ban",
-      "proxmox_storages": "Proxmox úložiská"
+      "proxmox_storages": "Proxmox úložiská",
+      "power_supply": "Napájanie",
+      "log_known_errors": "Známe chyby"
     },
     "details": {
       "allOperational": "Všetko funguje správne",
@@ -6504,7 +6543,11 @@
       "certificateExpiresDays": "Platnosť certifikátu (dni): {days}",
       "certificateInconclusive": "Kontrola certifikátu nebola jednoznačná",
       "storageUnconfirmed": "Kontrola úložiska Proxmox {storage}: jeho stav ešte nie je potvrdený",
-      "storageUnconfirmedLasting": "Úložisko Proxmox {storage} neodpovedá na kontrolu stavu už {minutes} min"
+      "storageUnconfirmedLasting": "Úložisko Proxmox {storage} neodpovedá na kontrolu stavu už {minutes} min",
+      "supplyVoltageNormal": "Napájacie napätie normálne",
+      "supplyUndervoltage": "Zistilo sa podpätie napájacieho zdroja ({sources})",
+      "supplyOvervoltage": "Bolo zistené prepätie napájacieho zdroja ({sources})",
+      "supplyUndervoltageLog": "V protokole jadra bolo zistené podpätie ({time})"
     },
     "time": {
       "justNow": "práve teraz",
@@ -7467,7 +7510,8 @@
             "bothEnabled": "Aktivácia firewallu je nakonfigurovaná na úrovni dátového centra aj uzla",
             "datacenterOff": "Firewall je na úrovni dátového centra vypnutý, takže pravidlá uzla sa neuplatňujú",
             "nodeOff": "Firewall je zapnutý na úrovni dátového centra, ale nie na tomto uzle",
-            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť",
+            "backendCannotApply": "Aktivácia brány firewall je nakonfigurovaná, ale bežiacemu jadru chýbajú moduly, ktoré jeho staršie nástroje potrebujú, takže sa nepoužije žiadne pravidlo"
           }
         },
         "lynis_warnings": {
