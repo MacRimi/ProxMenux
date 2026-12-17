@@ -3736,6 +3736,17 @@
       "notConnected": "Not connected",
       "saveFailed": "Could not save the disk exclusions.",
       "help": "An excluded disk gets no scheduled temperature or SMART reads — not even a power-mode query — so it is left entirely alone. Opening its SMART details still reads it."
+    },
+    "temperatureExclusions": {
+      "title": "CPU temperature sensor exclusions",
+      "description": "Exclude faulty CPU temperature channels from CPU temperature readings and warnings.",
+      "empty": "No CPU temperature sensors detected.",
+      "sensor": "CPU sensor",
+      "monitored": "Monitored",
+      "excluded": "Excluded",
+      "notDetected": "Not detected",
+      "saveFailed": "Could not save the CPU temperature sensor exclusions.",
+      "help": "Exclusions apply consistently to the CPU temperature widget, history, Prometheus metrics, and Health Monitor warnings. If every CPU channel is excluded, no CPU temperature warning is generated."
     }
   },
   "login": {
