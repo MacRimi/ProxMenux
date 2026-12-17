@@ -223,7 +223,9 @@ class ChecksFollowTheSamplerTests(unittest.TestCase):
             ]
             monitor = health_module.HealthMonitor.__new__(health_module.HealthMonitor)
             monitor.state_history = defaultdict(list)
-            with mock.patch.dict(sys.modules, {'health_persistence': persistence}), \
+            persistence_module = ModuleType('health_persistence')
+            persistence_module.health_persistence = persistence
+            with mock.patch.dict(sys.modules, {'health_persistence': persistence_module}), \
                     mock.patch.object(health_module.vital_signs, '_read_cpu_sysfs_sensors', return_value=rows):
                 # The dashboard's get_cpu_temperature() calls this same function.
                 widget_temperature = health_module.vital_signs.cpu_temperature()
