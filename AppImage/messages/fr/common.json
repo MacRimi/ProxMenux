@@ -5043,8 +5043,8 @@
       "voltage": "Tension",
       "estimatedSocPower": "Puissance estimée du SoC",
       "pmicEstimateNote": "Estimation à partir des lignes d'alimentation du PMIC. N'inclut pas les périphériques USB ni les autres périphériques.",
-      "gpuUtilization": "Utilisation de GPU",
-      "maxGraphicsClock": "Horloge graphique maximale",
+      "gpuUtilization": "Utilisation du GPU",
+      "maxGraphicsClock": "Fréquence GPU maximale",
       "socTemperature": "Température du SoC"
     },
     "values": {
@@ -5118,8 +5118,8 @@
       "switchModeVmDescription": "Ce GPU est attribué à une machine virtuelle via le passthrough VFIO. La surveillance en temps réel n'est pas disponible depuis l'hôte car le GPU est contrôlé par la VM.",
       "extendedMonitoringUnavailable": "Surveillance étendue non disponible",
       "sharedMemoryGtt": "GTT : mémoire système que le GPU peut utiliser en plus de la sienne. Sur une Radeon intégrée, la plupart de ce qu'utilise le GPU se trouve ici.",
-      "sharedMemorySoc": "Ce GPU n’a pas de mémoire propre et utilise la mémoire système. C'est ce qu'il utilise actuellement.",
-      "platformNoLiveData": "Le driver de ce GPU ne signale ni sa charge ni son horloge."
+      "sharedMemorySoc": "Ce GPU n'a pas de mémoire propre et utilise la mémoire système. Voici ce qu'il en utilise actuellement.",
+      "platformNoLiveData": "Le pilote de ce GPU ne signale ni sa charge ni sa fréquence."
     },
     "gpuSwitch": {
       "gpu": "GPU",
