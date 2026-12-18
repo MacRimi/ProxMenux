@@ -30,10 +30,16 @@ export const FULL_ACCESS: Capabilities = {
   areas: { general: true, apps: true, menux: true, guests: true, node: true, backup: true, logs: true, datastores: true, tasks: true },
 }
 
-// A reply from a Monitor without areas sees them all, as it did then.
+// Conserva los defaults anteriores y completa las áreas ausentes. Si ya hay
+// capacidades pero falta self, se deniega; sin capacidades, usa FULL_ACCESS.
 export function withAreas(capabilities: Partial<Capabilities> | undefined): Capabilities {
   if (!capabilities) return FULL_ACCESS
-  return { ...FULL_ACCESS, ...capabilities, areas: { ...FULL_ACCESS.areas, ...(capabilities.areas || {}) } } as Capabilities
+  return {
+    ...FULL_ACCESS,
+    ...capabilities,
+    self: capabilities.self ?? false,
+    areas: { ...FULL_ACCESS.areas, ...(capabilities.areas || {}) },
+  } as Capabilities
 }
 
 interface Access {
