@@ -1,11 +1,12 @@
-"""Collection routes and the stable owner of the session.
+"""Rutas reales de colecciones y propietario estable de la sesión.
 
-Real auth_manager on temporary files, real catalog_collections database and
-the real decorators from jwt_middleware. The route handlers use the helper of
-flask_server, so the owner always comes from the verified session and never
-from the request body or query.
+Carga por AST los handlers y sus decoradores de flask_server, sin importar el
+servidor completo. Usa auth_manager y la base de datos real en archivos
+temporales: el propietario siempre sale de la sesión verificada, nunca del
+cuerpo o de los parámetros de la petición.
 """
 
+import ast
 import datetime
 import os
 from pathlib import Path
@@ -27,9 +28,51 @@ import jwt_middleware  # noqa: E402
 import plugin_access  # noqa: E402
 import pve_auth  # noqa: E402
 from jwt_middleware import require_auth  # noqa: E402
-from test_access_modes import functions, PASSWORD  # noqa: E402
+from test_access_modes import PASSWORD  # noqa: E402
 
 OTHER = "Another-Passw0rd!"
+ROUTE_HELPERS = (
+    "_catalog_collections_owner",
+    "_catalog_collections_error",
+    "_catalog_collections_internal_error",
+    "_catalog_collections_payload",
+)
+ROUTE_HANDLERS = (
+    "api_catalog_collections",
+    "api_catalog_collections_create",
+    "api_catalog_collections_rename",
+    "api_catalog_collections_delete",
+    "api_catalog_collections_item",
+)
+ROUTE_CONTRACT = (
+    ("api_catalog_collections", "/api/catalog/collections", "GET"),
+    ("api_catalog_collections_create", "/api/catalog/collections", "POST"),
+    ("api_catalog_collections_rename", "/api/catalog/collections/<int:collection_id>", "PATCH"),
+    ("api_catalog_collections_delete", "/api/catalog/collections/<int:collection_id>", "DELETE"),
+    ("api_catalog_collections_item", "/api/catalog/collections/<int:collection_id>/items", "PUT"),
+)
+
+
+def register_real_routes(app, logger):
+    """Ejecuta los helpers y handlers originales conservando sus decoradores."""
+    source = SCRIPTS / "flask_server.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    names = ROUTE_HELPERS + ROUTE_HANDLERS
+    nodes = {node.name: node for node in tree.body
+             if isinstance(node, ast.FunctionDef) and node.name in names}
+    missing = set(names) - set(nodes)
+    if missing:
+        raise AssertionError(f"Faltan funciones reales de colecciones: {sorted(missing)}")
+    namespace = {
+        "app": app,
+        "require_auth": require_auth,
+        "g": g,
+        "jsonify": jsonify,
+        "request": request,
+        "logger": logger,
+    }
+    module = ast.Module(body=[nodes[name] for name in names], type_ignores=[])
+    exec(compile(module, str(source), "exec"), namespace)
 
 
 class CollectionRoutes(unittest.TestCase):
@@ -51,74 +94,8 @@ class CollectionRoutes(unittest.TestCase):
         self.assertTrue(auth_manager.setup_auth("admin", PASSWORD)[0])
 
         self.logger = mock.MagicMock()
-        helpers = functions(SCRIPTS / "flask_server.py", "_catalog_collections_owner",
-                            "_catalog_collections_error", "_catalog_collections_internal_error",
-                            "_catalog_collections_payload",
-                            g=g, jsonify=jsonify, request=request, logger=self.logger)
-        owner = helpers["_catalog_collections_owner"]
-        error = helpers["_catalog_collections_error"]
-        unexpected = helpers["_catalog_collections_internal_error"]
-        payload = helpers["_catalog_collections_payload"]
         app = Flask(__name__)
-
-        @app.route("/api/catalog/collections", methods=["GET"])
-        @require_auth
-        def list_():
-            try:
-                return jsonify({"collections": collections.list_collections(owner())})
-            except collections.CollectionError as exc:
-                return error(exc)
-            except Exception:
-                return unexpected()
-
-        @app.route("/api/catalog/collections", methods=["POST"])
-        @require_auth
-        def create():
-            try:
-                body = payload()
-                return jsonify({"collection": collections.create_collection(
-                    owner(), body.get("name"), body.get("item_key"))}), 201
-            except collections.CollectionError as exc:
-                return error(exc)
-            except Exception:
-                return unexpected()
-
-        @app.route("/api/catalog/collections/<int:collection_id>", methods=["PATCH"])
-        @require_auth
-        def rename(collection_id):
-            try:
-                body = payload()
-                return jsonify({"collection": collections.rename_collection(
-                    owner(), collection_id, body.get("name"))})
-            except collections.CollectionError as exc:
-                return error(exc)
-            except Exception:
-                return unexpected()
-
-        @app.route("/api/catalog/collections/<int:collection_id>", methods=["DELETE"])
-        @require_auth
-        def delete(collection_id):
-            try:
-                return jsonify({"success": True,
-                                "id": collections.delete_collection(owner(), collection_id)})
-            except collections.CollectionError as exc:
-                return error(exc)
-            except Exception:
-                return unexpected()
-
-        @app.route("/api/catalog/collections/<int:collection_id>/items", methods=["PUT"])
-        @require_auth
-        def item(collection_id):
-            try:
-                body = payload()
-                return jsonify({"collection": collections.set_item(
-                    owner(), collection_id, body.get("item_key"),
-                    body.get("present", True))})
-            except collections.CollectionError as exc:
-                return error(exc)
-            except Exception:
-                return unexpected()
-
+        register_real_routes(app, self.logger)
         self.client = app.test_client()
 
     def add_user(self, username, profile="operator"):
@@ -162,6 +139,23 @@ class CollectionRoutes(unittest.TestCase):
         listed = self.call("GET", "/api/catalog/collections", token)
         self.assertEqual(listed.status_code, 200, listed.json)
         return next(c["id"] for c in listed.json["collections"] if c["is_default"])
+
+    def test_real_routes_keep_their_methods_and_auth_guard(self):
+        app = self.client.application
+        rules = {rule.endpoint: rule for rule in app.url_map.iter_rules()}
+        expected = {endpoint for endpoint, _path, _method in ROUTE_CONTRACT}
+        self.assertFalse(expected - set(rules), "Faltan rutas reales de colecciones")
+        for endpoint, path, method in ROUTE_CONTRACT:
+            with self.subTest(endpoint=endpoint):
+                rule = rules[endpoint]
+                self.assertEqual(rule.rule, path)
+                self.assertEqual(rule.methods - {"HEAD", "OPTIONS"}, {method})
+                view = app.view_functions[rule.endpoint]
+                self.assertIsNotNone(getattr(view, "__wrapped__", None),
+                                     f"{endpoint} ha perdido @require_auth")
+                # Sin token, el guard real debe responder antes que el handler.
+                sample = path.replace("<int:collection_id>", "1")
+                self.assertEqual(self.call(method, sample).status_code, 401)
 
     def test_owner_comes_from_the_session_not_the_request(self):
         token = self.add_user("alice")
@@ -563,9 +557,10 @@ class CollectionRoutes(unittest.TestCase):
                 {"uid": "uid-verified", "username": "bob", "profile": "admin"},
             ],
         }
-        auth_manager._validate_auth_config(config)
+        self.assertIs(auth_manager._validate_auth_config(config), config)
         token = jwt.encode({
-            "username": "alice",
+            # Este nombre no existe: solo el uid puede identificar la cuenta.
+            "username": "payload-ignored",
             "uid": "uid-verified",
             "token_name": "verified by uid",
             "scope": "full_admin",
