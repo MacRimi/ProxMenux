@@ -237,11 +237,15 @@ class CollectionItemTests(CollectionTestCase):
     def test_an_invalid_key_is_refused(self):
         saved = self.saved()
         for key in ("", "jellyfin", "docker:jellyfin", "oci:", "oci:../etc/passwd",
-                    "cs:plex' OR 1=1", None, ["oci:jellyfin"], "oci:" + "x" * 200):
+                    "cs:plex' OR 1=1", None, ["oci:jellyfin"], "oci:" + "x" * 200,
+                    "oci:jellyfin\n", "cs:plex\r\n", "pmx:0123456789abcdef ",
+                    "oci:jellyfin\t", "oci:jellyfin\x00", "oci:jellyfin\x1f",
+                    "oci:jellyfin\x7f"):
             with self.subTest(key=key):
                 with self.assertRaises(collections.CollectionError) as raised:
                     collections.set_item(ALICE, saved["id"], key, True)
                 self.assertEqual(raised.exception.code, "invalid_item")
+        self.assertEqual(self.saved()["item_keys"], [])
 
     def test_present_has_to_be_a_boolean(self):
         saved = self.saved()

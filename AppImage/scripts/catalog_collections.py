@@ -86,7 +86,7 @@ MAX_COLLECTIONS = MAX_COLLECTIONS_PER_OWNER
 MAX_ITEMS = MAX_ITEMS_PER_COLLECTION
 
 # An application of the catalog, by the key the catalog gives it.
-_ITEM_KEY = re.compile(r"^(?:oci|cs|pmx):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_ITEM_KEY = re.compile(r"(?:oci|cs|pmx):[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 _PROXMOX_LEGACY_OWNER = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
 _STABLE_PREFIXES = (LOCAL_ACCOUNT_PREFIX, OIDC_ACCOUNT_PREFIX, PROXMOX_ACCOUNT_PREFIX,
                     EXTERNAL_ACCOUNT_PREFIX, ORPHAN_OWNER_PREFIX)
@@ -443,7 +443,7 @@ def _clean_name(name):
 
 
 def _check_item_key(item_key):
-    if not isinstance(item_key, str) or len(item_key) > MAX_ITEM_KEY or not _ITEM_KEY.match(item_key):
+    if not isinstance(item_key, str) or len(item_key) > MAX_ITEM_KEY or not _ITEM_KEY.fullmatch(item_key):
         raise CollectionError("invalid_item")
     return item_key
 
