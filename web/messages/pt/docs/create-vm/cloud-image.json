@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Quando nenhum armazenamento tem conteúdo Import ou Snippets, o console pergunta se deve adicioná-lo ao armazenamento local. Um resumo mostra o plano completo antes de ser criado, e as etapas são mostradas à medida que são executadas. Ao final, o console mostra o comando <code>ssh</code> para entrar em uma máquina virtual ou, para um modelo, o caminho do menu a partir do qual se criam máquinas com base nele. O console não pergunta pelos servidores DNS, que são os do host, nem por iniciar a máquina com o nó."
+          "p": "Quando nenhum armazenamento tem conteúdo Import ou Snippets, o console pergunta se deve adicioná-lo ao armazenamento local. Um resumo mostra o plano completo antes de ser criado, e as etapas são mostradas à medida que são executadas. Ao final, o console mostra o comando <code>ssh</code> para entrar em uma máquina virtual ou, para um modelo, o caminho do menu a partir do qual se criam máquinas com base nele, em vez de um comando <code>qm clone</code>. O console não pergunta pelos servidores DNS, que são os do host, nem por iniciar a máquina com o nó."
         }
       ]
     },

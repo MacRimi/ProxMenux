@@ -251,7 +251,7 @@
       "title": "El asistente de consola",
       "blocks": [
         {
-          "p": "La consola hace las mismas preguntas en forma de diálogos, en este orden: el sistema, <strong>Una máquina virtual</strong> o <strong>Una plantilla para clonar máquinas virtuales</strong>, y <strong>Configuración por defecto</strong> o <strong>Configuración avanzada</strong>. Con la configuración por defecto usa el siguiente ID de VM libre, 2 núcleos, 2048 MiB de RAM, un disco de 16 GB y el puente <code>vmbr0</code>. En amd64 el modelo de CPU por defecto es <code>x86-64-v2-AES</code>, salvo que la imagen indique otro, como <code>x86-64-v3</code> en Rocky Linux 10 y AlmaLinux 10. En arm64 el asistente no fija ningún modelo de CPU. La configuración avanzada permite ajustar estos valores, indicar una VLAN y elegir si se arranca la VM. Después pregunta el almacenamiento, el usuario, la clave SSH, la contraseña y la red."
+          "p": "La consola hace las mismas preguntas en forma de diálogos, en este orden: el sistema, <strong>Una máquina virtual</strong> o <strong>Una plantilla para clonar máquinas virtuales</strong>, y <strong>Configuración por defecto</strong> o <strong>Configuración avanzada</strong>. Con la configuración por defecto usa el siguiente ID de VM libre, 2 núcleos, 2048 MiB de RAM, un disco de 16 GB y el puente <code>vmbr0</code>. En amd64 el modelo de CPU por defecto es <code>x86-64-v2-AES</code>, salvo que la imagen indique otro, como x86-64-v3 en Rocky Linux 10 y AlmaLinux 10. En arm64 el asistente no fija ningún modelo de CPU. La configuración avanzada permite ajustar estos valores, indicar una VLAN y elegir si se arranca la VM. Después pregunta el almacenamiento, el usuario, la clave SSH, la contraseña y la red."
         },
         {
           "table": {
@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Cuando ningún almacenamiento tiene contenido Import o Snippets, la consola pregunta si se añade al almacenamiento local. Un resumen muestra el plan completo antes de crearlo, y los pasos se muestran a medida que se ejecutan. Al terminar, la consola muestra el comando <code>ssh</code> para iniciar sesión en una máquina virtual o, para una plantilla, la ruta del menú desde la que se crean máquinas a partir de ella. La consola no pregunta los servidores DNS, que son los del host, ni si la máquina arranca con el host."
+          "p": "Cuando ningún almacenamiento tiene contenido Import o Snippets, la consola pregunta si se añade al almacenamiento local. Un resumen muestra el plan completo antes de crearlo, y los pasos se muestran a medida que se ejecutan. Al terminar, la consola muestra el comando <code>ssh</code> para iniciar sesión en una máquina virtual o, para una plantilla, la ruta del menú desde la que se crean máquinas a partir de ella, en lugar de un comando <code>qm clone</code>. La consola no pregunta los servidores DNS, que son los del host, ni si la máquina arranca con el host."
         }
       ]
     },

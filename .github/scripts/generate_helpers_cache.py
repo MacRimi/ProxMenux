@@ -49,9 +49,22 @@ API_TOKEN = os.environ.get("COMMUNITY_SCRIPTS_TOKEN", "").strip()
 MIN_SHARE_OF_PREVIOUS = 0.5
 
 
+# How the API takes the token: as it is, or after "Bearer ". The first 401
+# switches to the other form, which the rest of the run keeps.
+_AUTH = {"bearer": False}
+
+
+def _auth_headers() -> dict[str, str]:
+    if not API_TOKEN:
+        return {}
+    return {"Authorization": f"Bearer {API_TOKEN}" if _AUTH["bearer"] else API_TOKEN}
+
+
 def fetch_json(url: str, *, params: dict[str, Any] | None = None) -> dict[str, Any]:
-    headers = {"Authorization": API_TOKEN} if API_TOKEN else {}
-    r = requests.get(url, params=params, headers=headers, timeout=60)
+    r = requests.get(url, params=params, headers=_auth_headers(), timeout=60)
+    if r.status_code == 401 and API_TOKEN and not _AUTH["bearer"]:
+        _AUTH["bearer"] = True
+        r = requests.get(url, params=params, headers=_auth_headers(), timeout=60)
     r.raise_for_status()
     data = r.json()
     if not isinstance(data, dict):

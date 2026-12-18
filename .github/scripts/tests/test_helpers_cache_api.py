@@ -32,8 +32,9 @@ def load():
 
 
 class Response:
-    def __init__(self, data):
+    def __init__(self, data, status_code=200):
         self.data = data
+        self.status_code = status_code
 
     def raise_for_status(self):
         pass
@@ -68,10 +69,29 @@ class HelpersCacheApiTests(unittest.TestCase):
 
     def test_the_token_goes_in_the_authorization_header(self):
         self.serve([SCRIPT])
-        with mock.patch.object(self.gen, "API_TOKEN", "secret-token"):
+        with mock.patch.object(self.gen, "API_TOKEN", "secret-token"), \
+                mock.patch.dict(self.gen._AUTH, {"bearer": False}):
             self.assertEqual(self.run_main(), 0)
         self.assertTrue(self.calls)
         self.assertTrue(all(headers.get("Authorization") == "secret-token" for headers in self.calls))
+
+    def test_a_token_refused_as_it_is_is_sent_as_bearer(self):
+        served = []
+
+        def get(url, params=None, headers=None, timeout=None):
+            auth = (headers or {}).get("Authorization", "")
+            served.append(auth)
+            if not auth.startswith("Bearer "):
+                return Response({}, 401)
+            items = [SCRIPT] if "script_scripts" in url else [{"id": "c1", "name": "Media"}]
+            return Response({"items": items, "totalPages": 1})
+        self.gen.requests.get = get
+        with mock.patch.object(self.gen, "API_TOKEN", "secret-token"), \
+                mock.patch.dict(self.gen._AUTH, {"bearer": False}):
+            self.assertEqual(self.run_main(), 0)
+        # One refused try, then every request goes as Bearer.
+        self.assertEqual(served[0], "secret-token")
+        self.assertTrue(all(auth == "Bearer secret-token" for auth in served[1:]))
 
     def test_each_entry_carries_the_details_of_its_install_method(self):
         self.serve([SCRIPT])

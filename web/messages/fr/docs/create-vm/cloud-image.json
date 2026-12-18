@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Lorsqu’aucun stockage n’a le contenu Import ou Snippets, la console demande s’il faut l’ajouter au stockage local. Un récapitulatif affiche l’ensemble du plan avant sa création, et les étapes sont affichées au fur et à mesure de leur exécution. À la fin, la console affiche la commande <code>ssh</code> pour se connecter à une machine virtuelle ou, pour un modèle, le chemin du menu qui permet de créer des machines à partir de celui-ci. La console ne demande ni les serveurs DNS, qui sont ceux de l’hôte, ni le démarrage de la machine avec l’hôte."
+          "p": "Lorsqu’aucun stockage n’a le contenu Import ou Snippets, la console demande s’il faut l’ajouter au stockage local. Un récapitulatif affiche l’ensemble du plan avant sa création, et les étapes sont affichées au fur et à mesure de leur exécution. À la fin, la console affiche la commande <code>ssh</code> pour se connecter à une machine virtuelle ou, pour un modèle, le chemin du menu qui permet de créer des machines à partir de celui-ci, au lieu d’une commande <code>qm clone</code>. La console ne demande ni les serveurs DNS, qui sont ceux de l’hôte, ni le démarrage de la machine avec l’hôte."
         }
       ]
     },

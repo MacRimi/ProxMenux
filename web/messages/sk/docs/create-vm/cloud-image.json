@@ -414,7 +414,7 @@
           }
         },
         {
-          "p": "Ak žiadne úložisko nemá obsah Import alebo Snippets, konzola sa pýta, či ho pridať do lokálneho úložiska. Súhrn zobrazuje celý plán pred vytvorením a kroky sa zobrazujú počas behu. Na konci konzola zobrazí príkaz <code>ssh</code> na prihlásenie do virtuálneho stroja alebo pri šablóne cestu v menu, cez ktorú sa z nej vytvárajú virtuálne stroje. Konzola sa nepýta na servery DNS, ktoré sú servermi hostiteľa, ani na spustenie stroja pri štarte."
+          "p": "Ak žiadne úložisko nemá obsah Import alebo Snippets, konzola sa pýta, či ho pridať do lokálneho úložiska. Súhrn zobrazuje celý plán pred vytvorením a kroky sa zobrazujú počas behu. Na konci konzola zobrazí príkaz <code>ssh</code> na prihlásenie do virtuálneho stroja alebo pri šablóne cestu v menu, cez ktorú sa z nej vytvárajú virtuálne stroje, namiesto príkazu <code>qm clone</code>. Konzola sa nepýta na servery DNS, ktoré sú servermi hostiteľa, ani na spustenie stroja pri štarte."
         }
       ]
     },

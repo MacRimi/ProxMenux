@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Hat kein Speicher den Inhalt Import oder Snippets, fragt die Konsole, ob er dem lokalen Speicher hinzugefügt werden soll. Eine Zusammenfassung zeigt den gesamten Plan vor der Erstellung, und die Schritte werden beim Ablauf angezeigt. Am Ende zeigt die Konsole den Befehl <code>ssh</code> zur Anmeldung an einer virtuellen Maschine oder, bei einer Vorlage, den Menüpfad, über den daraus virtuelle Maschinen erstellt werden. Die Konsole fragt weder nach DNS-Servern, es sind die des Hosts, noch nach dem Start der Maschine beim Hochfahren."
+          "p": "Hat kein Speicher den Inhalt Import oder Snippets, fragt die Konsole, ob er dem lokalen Speicher hinzugefügt werden soll. Eine Zusammenfassung zeigt den gesamten Plan vor der Erstellung, und die Schritte werden beim Ablauf angezeigt. Am Ende zeigt die Konsole den Befehl <code>ssh</code> zur Anmeldung an einer virtuellen Maschine oder, bei einer Vorlage, den Menüpfad, über den daraus virtuelle Maschinen erstellt werden, statt eines Befehls <code>qm clone</code>. Die Konsole fragt weder nach DNS-Servern, es sind die des Hosts, noch nach dem Start der Maschine beim Hochfahren."
         }
       ]
     },
