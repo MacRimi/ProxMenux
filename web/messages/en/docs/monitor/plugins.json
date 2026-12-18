@@ -86,11 +86,11 @@
             "items": [
               {
                 "title": "EasyZFS",
-                "body": "By gnacho, under AGPL-3.0. Installs the packages zfsutils-linux, smartmontools, util-linux, curl and ca-certificates. Its installation, update and uninstallation run the EasyZFS installer, downloaded from GitHub each time. Keeps its data in <code>/var/lib/easyzfs</code> and <code>/etc/easyzfs</code>."
+                "body": "By gnacho, under AGPL-3.0. Installs the packages zfsutils-linux, smartmontools, util-linux, curl and ca-certificates. If the running kernel lacks the ZFS module, the plugin tries to install the matching kernel headers and zfs-dkms to build it during installation or updates. Installation, updates and uninstallation run the EasyZFS installer, downloaded from GitHub each time. Keeps its data in <code>/var/lib/easyzfs</code> and <code>/etc/easyzfs</code>."
               },
               {
                 "title": "ProxDnx",
-                "body": "By macedot, under AGPL-3.0. Installs the packages caddy, avahi-daemon and avahi-utils that are missing, and its uninstaller removes only those. The installation stops when ports 80 or 443 are used by something other than Caddy, writes the address of the Monitor in the ProxDnx configuration, with the read-only token of the plugin when the Monitor gave it one, and shows the portal token at the end. Keeps its data in <code>/root/.config/proxdnx</code> and <code>/var/log/proxdnx</code>."
+                "body": "By macedot, under AGPL-3.0. Installs the packages caddy, avahi-daemon and avahi-utils that are missing, and its uninstaller tries to remove only the packages it recorded as installed by the plugin. The installation stops when ports 80 or 443 are used by something other than Caddy, writes the address of the Monitor in the ProxDnx configuration, with the read-only token of the plugin when the Monitor gave it one, and shows the portal token at the end. Keeps its data in <code>/root/.config/proxdnx</code> and <code>/var/log/proxdnx</code>."
               },
               {
                 "title": "AOOSTAR LCD cards",
@@ -118,7 +118,7 @@
               ],
               [
                 "See the tab and the blocks of a plugin",
-                "Every user whose profile includes the area of the plugin: <strong>Node</strong> for EasyZFS and AOOSTAR LCD cards, <strong>Apps</strong> for ProxDnx. The tab of an integrated app opens with the Monitor session of the user."
+                "Users whose profile includes the plugin’s area, such as <strong>Node</strong> for EasyZFS and AOOSTAR LCD cards. An integrated tab uses the user’s Monitor session. ProxDnx belongs to <strong>Apps</strong> but runs standalone, with no tab or blocks in the Monitor."
               ]
             ]
           }
@@ -155,7 +155,7 @@
               ],
               [
                 "Runs its service or its collector as root (the collector still in a read-only system)",
-                "The service of the plugin runs as root on the host, and its collector, if it has one, runs as root instead of a temporary user, still with a read-only system. Installing the plugin asks for its id."
+                "The plugin runs its service or its collector as root on the host. Even as root, the collector runs with a read-only system. Installation requires the plugin id."
               ],
               [
                 "Connects to any network address",
@@ -163,7 +163,7 @@
               ],
               [
                 "Reads the Monitor API with a read-only token of its own, revoked when it is uninstalled",
-                "The app reads data of the Monitor through its API. The token belongs to the plugin, whichever account installed it, local, Proxmox VE or single sign-on, and does not expire: uninstalling the plugin revokes it."
+                "The app reads Monitor data through the API. In Open and Read-only modes the Monitor does not issue a token. With accounts enabled, the token belongs to the plugin, not the account that installed it. It has no expiry date and is revoked on uninstall."
               ],
               [
                 "Hardware",
@@ -175,11 +175,11 @@
               ],
               [
                 "Installs the packages …",
-                "The Debian packages that the installation adds."
+                "The Debian packages declared by the plugin."
               ],
               [
                 "Keeps its data in …",
-                "The data folders of the app, which uninstalling keeps."
+                "The app data folders the uninstaller is expected to preserve."
               ]
             ]
           }
@@ -214,7 +214,7 @@
           }
         },
         {
-          "p": "Before copying anything, the server checks, in this order: that the plugin is for the Proxmox product, the architecture and the hardware of the server; that the Monitor supports its kind of app; that the app supports the chosen mode; the typed id; that the plugin is not installed yet; and that the port of the app is free. A port in use stops the installation with the message <em>port … is in use by</em> and the name of the process."
+          "p": "Before copying anything, the server checks, in this order: that the plugin is for the Proxmox product, the architecture and the hardware of the server; that the Monitor supports its kind of app; that the app supports the chosen mode; the typed id; that the plugin is not installed yet; and that the port of the app is free. A port in use stops the installation with the message <em>port … is in use</em>, followed by the process name if available."
         },
         {
           "p": "While a command has not finished, or after it fails, the card and the sheet show the state of the plugin, and the sheet offers <strong>Run it again</strong>, which repeats the same command in the terminal:"
@@ -295,9 +295,9 @@
               ["Privileges", "No gain of privileges, kernel settings and control groups protected, and no SUID or SGID."],
               ["User", "A temporary user, or root when the plugin runs as root."],
               ["Network", "None, unless the plugin connects to the network."],
-              ["Resources", "256 MB of memory and half of one CPU."],
+              ["Resources", "256 MiB of memory and half of one CPU."],
               ["Time", "From 1 to 60 seconds per reading, 10 by default. One reading every 30 seconds to 24 hours, every 5 minutes by default."],
-              ["Output", "Up to 1 MB, and up to 500 rows per list."]
+              ["Output", "Up to 1,048,576 decoded characters and 500 rows per list."]
             ]
           }
         }
@@ -308,13 +308,13 @@
       "title": "Updates",
       "blocks": [
         {
-          "p": "An update of ProxMenux can bring a newer version of an installed plugin. It is offered only when the server can install it: a plugin for a device, for example, while the device is connected. The card and the sheet then show <strong>Update available</strong>, and the sheet adds <em>A new version of the plugin is available</em> with both versions. The button <strong>Update the plugin to</strong>, followed by the new version, appears while the state is <strong>Installed</strong>."
+          "p": "An update of ProxMenux can bring a newer version of an installed plugin. For a hardware plugin, the device must be connected for the update to appear. An offered update can still be rejected if the new version no longer supports the installed mode. The card and the sheet then show <strong>Update available</strong>, and the sheet adds <em>A new version of the plugin is available</em> with both versions. The button <strong>Update the plugin to</strong>, followed by the new version, appears while the state is <strong>Installed</strong>."
         },
         {
           "p": "The update asks for the id again when the new version adds permissions or packages, or changes the port of the app or where it runs. The sheet then shows <em>The new version asks for new permissions or packages, or moves its app to another port. Type … to confirm.</em>"
         },
         {
-          "p": "The update copies the new version of the plugin over the installed one and runs its update command in a terminal titled <strong>Update</strong> and the name of the plugin. When it fails, the state is <strong>Update failed</strong>: the plugin stays enabled, its tab and its collector keep working, and <strong>Run it again</strong> repeats the update. While an update is running, the tab of an integrated app is hidden."
+          "p": "The Monitor copies the new plugin files over the installed version. If the plugin defines an update command, it runs in a terminal titled <strong>Update</strong> followed by the plugin name. If the command fails, the status becomes <strong>Update failed</strong>. The plugin keeps its previous enabled or disabled setting. The Monitor does not restore the old files. Select <strong>Run it again</strong> to retry. An integrated app’s tab is hidden during the update."
         }
       ]
     },
@@ -336,7 +336,7 @@
           }
         },
         {
-          "p": "Confirming disables the plugin, which closes its tab, and opens a terminal titled <strong>Uninstall</strong> and the name of the plugin with its uninstaller. When the uninstaller ends without error, the Monitor revokes the API token of the plugin, discards its readings and deletes its folder and its record. A plugin without an uninstaller is removed at once. Uninstalling never deletes the data folders of the app:"
+          "p": "Confirming disables the plugin, which closes its tab, and opens a terminal titled <strong>Uninstall</strong> and the name of the plugin with its uninstaller. When the uninstaller ends without error, the Monitor revokes the API token of the plugin, discards its readings and deletes its folder and its record. A plugin without an uninstaller is removed at once. The Monitor removes the plugin folder. The app’s uninstaller is expected to preserve these data folders:"
         },
         {
           "table": {
