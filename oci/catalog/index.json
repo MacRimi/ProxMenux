@@ -18297,7 +18297,7 @@
       "repository": "https://github.com/Niko1221/Strata",
       "description": "Run large mixture-of-experts language models such as Qwen4-35B-A3B on one GPU, with a web chat and OpenAI- and Anthropic-compatible APIs.",
       "website": "https://github.com/Niko1221/Strata",
-      "icon": null,
+      "icon": "https://avatars.githubusercontent.com/u/86886444?v=4",
       "architectures": [
         "amd64"
       ],

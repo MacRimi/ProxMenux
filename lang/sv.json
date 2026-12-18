@@ -10073,6 +10073,8 @@
   "This application is not an Immich installed by ProxMenux": "Denna applikation är inte en Immich installerad av ProxMenux",
   "This application is not in the OCI catalog.": "Denna applikation finns inte i OCI-katalogen.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Den här applikationen är under watchdog: den startas om automatiskt när den kraschar. Stänga av watchdog?",
+  "This application needs a device this host does not have: {devices}.": "Den här applikationen behöver en enhet som denna värd inte har: {devices}.",
+  "This application only runs on a GPU, and this host has none of the ones it supports: {gpus}.": "Den här applikationen körs bara på en GPU, och denna värd har ingen av de som stöds: {gpus}.",
   "This application writes its public address when it is installed, so it needs a static IPv4 address.": "Det här programmet skriver sin offentliga adress när det installeras, så det behöver en statisk IPv4-adress.",
   "This archive does not contain a recognized backup layout.": "Det här arkivet innehåller inte en känd backuplayout.",
   "This assistant follows the official Proxmox VE upgrade and would replace the PXVIRT sources, so it is not available on PXVIRT.": "Den här assistenten följer den officiella Proxmox VE-uppgraderingen och skulle ersätta PXVIRT-källorna, så den är inte tillgänglig på PXVIRT.",
