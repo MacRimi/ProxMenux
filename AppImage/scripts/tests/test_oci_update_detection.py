@@ -386,9 +386,17 @@ class DailySummary(unittest.TestCase):
         self.assertTrue(calls)
         for call in calls:
             keywords = {keyword.arg: keyword.value for keyword in call.keywords}
-            # Not forced: a restart of the Monitor does not ask every registry again.
-            self.assertTrue(isinstance(keywords.get("force"), ast.Constant) and keywords["force"].value is False)
-            self.assertEqual(ast.unparse(keywords["max_age"]), "lxc_apps.SWEEP_MAX_AGE_SEC")
+            # Only "Check now" forces it: the scheduled pass and a restart of
+            # the Monitor do not ask every registry again.
+            self.assertEqual(ast.unparse(keywords["force"]), "force_package_cache")
+            self.assertEqual(ast.unparse(keywords["max_age"]), "sweep_max_age")
+        # The age follows the interval chosen in Settings, a little below it.
+        source = (SCRIPTS / "notification_events.py").read_text(encoding="utf-8")
+        self.assertIn("sweep_max_age = lxc_update_schedule.interval_hours() * 3600 * 5 // 6", source)
+        self.assertIn("sweep_max_age = lxc_apps.SWEEP_MAX_AGE_SEC", source)
+        import lxc_update_schedule
+        for hours in lxc_update_schedule.INTERVALS:
+            self.assertLess(hours * 3600 * 5 // 6, hours * 3600)
         interval = next(node.value.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
                         and any(getattr(target, "id", None) == "UPDATE_CHECK_INTERVAL" for target in node.targets))
         self.assertLess(lxc_apps.SWEEP_MAX_AGE_SEC, interval)

@@ -159,6 +159,17 @@
       "Les notifications activées sont émises après finalisation du résultat, y compris les échecs partiels et les résultats groupés des images Docker."
     ]
   },
+  "freshness": {
+    "heading": "Comment les informations de mise à jour restent à jour",
+    "lead": "Trois mécanismes maintiennent à jour les compteurs et les badges de la liste :",
+    "items": [
+      "<strong>La vérification automatique</strong> s’exécute toutes les 24 heures par défaut. Elle liste les paquets en attente de chaque LXC actif, en actualisant d’abord l’index de paquets plus ancien que l’intervalle de vérification, compare chaque application enregistrée à sa version amont et actualise l’inventaire des images Docker. L’intervalle et une heure de début facultative se règlent dans <strong>Paramètres → Détection de mise à jour LXC</strong>.",
+      "<strong>Les changements faits hors de ProxMenux</strong> sont détectés toutes les 15 minutes. Dans chaque LXC actif, ProxMenux vérifie si la base de paquets, ou le fichier d’une application enregistrée avec <strong>fichier + regex</strong> ou <strong>Binaire</strong>, a changé après la dernière vérification. Si oui, il liste de nouveau les paquets en attente d’après l’index que le conteneur possède déjà, et relit les versions installées de ces applications. Les applications enregistrées avec <strong>Paquet dpkg</strong> ou <strong>paquet apk</strong> suivent la base de paquets. Un <code>apt upgrade</code> dans le conteneur, ou une mise à jour lancée par un script depuis l’hôte, efface donc ses badges en moins de 15 minutes. Cette étape n’exécute jamais <code>apt-get update</code>, n’interroge aucune source amont et n’envoie aucune notification.",
+      "Les applications enregistrées avec une autre méthode, comme distribution python, docker, commande, manuel ou Image OCI, ne sont pas couvertes par cette étape. Elles gardent leur dernier résultat jusqu’à la prochaine vérification automatique ou jusqu’à <strong>Vérifier maintenant</strong>.",
+      "<strong>Vérifier maintenant</strong>, à côté du titre de la liste, lance la vérification automatique en moins d’une minute et actualise tous les index de paquets, quel que soit leur âge. Il envoie les mêmes notifications que la vérification automatique, qui ne répète pas les mises à jour déjà signalées. Après une vérification, le bouton redevient disponible 5 minutes plus tard.",
+      "La ligne à côté du bouton indique quand la dernière vérification s’est terminée et quand la prochaine vérification automatique est prévue."
+    ]
+  },
   "troubleshooting": {
     "heading": "Situations communes",
     "colProblem": "Situation actuelle",

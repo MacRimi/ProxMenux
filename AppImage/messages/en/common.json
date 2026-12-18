@@ -2718,6 +2718,13 @@
       "planFailed": "Could not prepare the bulk update. Edit the configuration and review unavailable methods.",
       "loadFailed": "Could not load the bulk update configuration."
     },
+    "checkNow": {
+      "button": "Check now",
+      "checking": "Checking…",
+      "busy": "A check is already running.",
+      "cooldown": "A check ran less than 5 minutes ago. Try again later.",
+      "failed": "Could not start the check."
+    },
     "appEditor": {
       "confirmRemove": "Remove this application's record from the App tab? This does not uninstall the application.",
       "packageExample": "e.g. {package}",
@@ -3207,7 +3214,17 @@
       "enableLabel": "Enable LXC update detection",
       "loadFailed": "Could not load the LXC update detection setting.",
       "saveFailed": "Could not save the LXC update detection setting.",
-      "purgedMessage": "{count} LXC entries removed from the registry. Re-enabling detection will repopulate them on the next scan cycle."
+      "purgedMessage": "{count} LXC entries removed from the registry. Re-enabling detection will repopulate them on the next scan cycle.",
+      "intervalLabel": "Automatic check interval",
+      "everyHours": "Every {hours} hours",
+      "anchorLabel": "Start time (optional)",
+      "anchorHelp": "Host local time. Leave it empty to count each check from the previous one.",
+      "lastCheck": "Last check: {time}",
+      "nextCheck": "Next automatic check: {time}",
+      "never": "never",
+      "soon": "soon",
+      "probeInfo": "Updates applied outside ProxMenux, such as apt upgrade inside a container, are detected within 15 minutes.",
+      "scheduleSaveFailed": "Could not save the check schedule."
     },
     "githubApi": {
       "title": "GitHub API",

@@ -159,6 +159,17 @@
       "Le notifiche abilitate vengono emesse dall'esecuzione finalizzata, compresi i guasti parziali e i risultati delle immagini raggruppati Docker."
     ]
   },
+  "freshness": {
+    "heading": "Come restano aggiornate le informazioni",
+    "lead": "Tre meccanismi mantengono aggiornati i conteggi e i badge nell’elenco:",
+    "items": [
+      "<strong>Il controllo automatico</strong> viene eseguito ogni 24 ore per impostazione predefinita. Elenca i pacchetti in sospeso di ogni LXC attivo, aggiornando prima l’indice dei pacchetti se è più vecchio dell’intervallo di controllo, confronta ogni applicazione registrata con la release upstream e aggiorna l’inventario delle immagini Docker. L’intervallo e un’ora di inizio facoltativa si impostano in <strong>Impostazioni → Rilevamento aggiornamenti LXC</strong>.",
+      "<strong>Le modifiche fatte fuori da ProxMenux</strong> vengono rilevate ogni 15 minuti. In ogni LXC attivo, ProxMenux verifica se il database dei pacchetti, o il file di un’applicazione registrata con <strong>file + regex</strong> o <strong>Binario</strong>, è cambiato dopo l’ultimo controllo. In tal caso elenca di nuovo i pacchetti in sospeso sull’indice che il container ha già e rilegge le versioni installate di quelle applicazioni. Le applicazioni registrate come <strong>Pacchetto dpkg</strong> o <strong>Pacchetto apk</strong> seguono il database dei pacchetti. Un <code>apt upgrade</code> dentro il container, o un aggiornamento eseguito da uno script dall’host, fa quindi sparire i suoi badge entro 15 minuti. Questo passaggio non esegue mai <code>apt-get update</code>, non interroga un upstream e non invia notifiche.",
+      "Le applicazioni registrate con un altro metodo, come distribuzione Python, docker, comando, manuale o Immagine OCI, non sono coperte da quel passaggio. Mantengono l’ultimo risultato fino al prossimo controllo automatico o a <strong>Controlla ora</strong>.",
+      "<strong>Controlla ora</strong>, accanto al titolo dell’elenco, avvia il controllo automatico entro un minuto e aggiorna ogni indice dei pacchetti, qualunque sia la sua età. Invia le stesse notifiche del controllo automatico, che non ripete gli aggiornamenti già segnalati. Dopo un controllo, il pulsante torna disponibile 5 minuti dopo.",
+      "La riga accanto al pulsante mostra quando è terminato l’ultimo controllo e quando è previsto il prossimo controllo automatico."
+    ]
+  },
   "troubleshooting": {
     "heading": "Situazioni comuni",
     "colProblem": "Situazione",
