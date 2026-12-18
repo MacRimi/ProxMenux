@@ -34,13 +34,13 @@ and the API responses without bound. The limits are enforced here, not only
 in the interface, and do not truncate collections that already hold more
 entries from older versions.
 
-Older versions keyed collections by username. ``migrate_owners`` moves those
-rows to the stable keys while the account still matches (local accounts by
-their current uid); rows of an account that no longer exists stay in the
-database under an orphan key, so a later account with the same name cannot
-claim them. The old ``local`` key is ambiguous: it could be the shared owner
-of a Monitor without accounts or a local account named ``local``. Those rows
-are quarantined so no identity can see them.
+Las versiones antiguas identificaban las colecciones por nombre de usuario.
+``migrate_owners`` las traslada a claves estables solo cuando una configuración
+válida aporta continuidad y ningún intento anterior quedó bloqueado. Si falta
+esa evidencia, las filas se conservan bajo una clave huérfana o en cuarentena,
+sin hacerlas accesibles a una cuenta posterior con el mismo nombre. La antigua
+clave ``local`` es ambigua: podría ser el propietario compartido de un Monitor
+sin cuentas o una cuenta local llamada ``local``; también se pone en cuarentena.
 """
 
 import hashlib
@@ -306,18 +306,18 @@ def _read_migration_config(auth_manager):
 
 
 def _load_migration_config(auth_manager):
-    """Load a valid configuration, or return None without orphaning rows."""
+    """Carga una configuración válida; ``None`` exige cuarentena, no una recarga."""
     status, config = _read_migration_config(auth_manager)
     return config if status == _MIGRATION_CONFIG_VALID else None
 
 
 def _legacy_owner_target(owner, config, auth_manager):
-    """Return the stable key of a legacy owner, or None if it already is one.
+    """Devuelve la clave estable de un owner legado, o ``None`` si ya lo es.
 
-    Ambiguous local data is quarantined; local names are assigned to the current
-    uid; OIDC subjects are already stable; Proxmox users get their namespace.
-    Deleted or unknown accounts are left as orphans so no later account can
-    claim them.
+    Los nombres locales solo se asignan al uid actual con una configuración
+    válida. Sin ella no se recurre a ``find_user`` ni se infiere continuidad por
+    el nombre: la fila queda huérfana. Los IDs de Proxmox tienen un destino
+    determinista y la clave ambigua ``local`` siempre queda en cuarentena.
     """
     if owner == LOCAL_OWNER:
         return AMBIGUOUS_LOCAL_OWNER
@@ -325,9 +325,10 @@ def _legacy_owner_target(owner, config, auth_manager):
         return None
     if _PROXMOX_LEGACY_OWNER.match(owner):
         return PROXMOX_ACCOUNT_PREFIX + owner
-    user = auth_manager.find_user(owner, config)
-    if user is not None and isinstance(user.get("uid"), str) and user["uid"]:
-        return LOCAL_ACCOUNT_PREFIX + user["uid"]
+    if config is not None:
+        user = auth_manager.find_user(owner, config)
+        if user is not None and isinstance(user.get("uid"), str) and user["uid"]:
+            return LOCAL_ACCOUNT_PREFIX + user["uid"]
     return ORPHAN_OWNER_PREFIX + hashlib.sha256(owner.encode("utf-8")).hexdigest()
 
 
@@ -366,13 +367,13 @@ def _merge_owner_rows(conn, old_owner, new_owner):
 
 
 def migrate_owners(conn):
-    """Move legacy owners to stable account keys.
+    """Traslada owners legados sin convertir una coincidencia de nombre en prueba.
 
-    It is idempotent: rows that already have a stable space or are orphans are
-    left untouched. A marker avoids walking owners on every request. It is
-    called when connections open and when health persistence starts, so either
-    module can initialise first. Returns True when the migration is complete
-    and False when it is blocked waiting for a valid account configuration.
+    Es idempotente y deja intactas las claves estables y las huérfanas. Un
+    primer intento sin configuración válida pone en cuarentena los nombres
+    pendientes y devuelve ``False``; el reintento solo finaliza el marcador.
+    Si el marcador bloqueado procede de una versión anterior y aún quedan filas
+    legadas, también se cuarentenan antes de dar la migración por completada.
     """
     with _lock:
         marker = conn.execute(
@@ -380,28 +381,31 @@ def migrate_owners(conn):
             (OWNER_MIGRATION_NAME,)).fetchone()
         if marker and marker[0] == "complete":
             return True
+        blocked_retry = bool(marker and marker[0].startswith("blocked:"))
         import auth_manager
         owners = [row[0] for row in conn.execute(
             "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
         legacy = [owner for owner in owners if _is_legacy_owner(owner)]
-        # Proxmox IDs have a deterministic target that does not depend on
-        # auth.json; the rest need to know the current accounts.
+        # Proxmox no necesita auth.json. Una configuración posterior a un
+        # bloqueo tampoco prueba continuidad: no se debe usar para asignar uids.
         needs_config = any(not _PROXMOX_LEGACY_OWNER.match(owner) for owner in legacy)
-        config = _load_migration_config(auth_manager) if needs_config else None
+        config = (_load_migration_config(auth_manager)
+                  if needs_config and not blocked_retry else None)
         if needs_config and config is None:
-            # Without certainty about the accounts (missing, unreadable or
-            # invalid JSON file) neither local nor named owners are moved and
-            # the migration is not marked complete: it will be retried on a
-            # later connection. Only Proxmox IDs are normalised now.
             for old_owner in legacy:
-                if _PROXMOX_LEGACY_OWNER.match(old_owner):
-                    _merge_owner_rows(conn, old_owner, PROXMOX_ACCOUNT_PREFIX + old_owner)
-            fingerprint = _auth_config_fingerprint(auth_manager.AUTH_CONFIG_FILE)
+                target = _legacy_owner_target(old_owner, None, auth_manager)
+                if target is not None:
+                    _merge_owner_rows(conn, old_owner, target)
+            if blocked_retry:
+                value = "complete"
+            else:
+                fingerprint = _auth_config_fingerprint(auth_manager.AUTH_CONFIG_FILE)
+                value = f"blocked:{fingerprint}"
             conn.execute(
                 "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, ?) "
                 "ON CONFLICT(name) DO UPDATE SET value = excluded.value",
-                (OWNER_MIGRATION_NAME, f"blocked:{fingerprint}"))
-            return False
+                (OWNER_MIGRATION_NAME, value))
+            return blocked_retry
         for old_owner in legacy:
             target = _legacy_owner_target(old_owner, config, auth_manager)
             if target is not None:
