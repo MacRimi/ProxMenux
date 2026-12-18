@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-110 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 47 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+118 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 51 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -33,6 +33,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Ente Photos | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `5224466c15f7` | PVE 9.2 amd64/ZFS; default/advanced; browser page, real OTP auth and Museum-configured S3; managed/host data; restart/Modify; cached refresh and automatic readiness rollback; five-CT backup/restore/Manage. S3 host data external; browser password/SRP and uploads not tested. | — |
 | GitLab CE | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `60fc37e470ac` | PVE 9.2 amd64/ZFS; default/advanced managed storage; browser/root login; restart; CPU/RAM/timezone Modify; cached recreation; native failed-candidate recovery; backup/restore/Manage; Remove/PBS audit. Host-bind not offered. CLI trigger and cross-release upgrades not E2E-tested. | — |
 | Glances | [@Vaso73](https://github.com/Vaso73) | 2026-09-27 | — | — | [Report](https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868) |
+| Halogen Flash Server | [@casa-72](https://github.com/casa-72) | 2026-12-14 | — | Tested by the requester on Proxmox VE 9 with an AMD Ryzen AI Max (Strix Halo, gfx1151) GPU. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20375607) |
 | HolyArrs | [@jcastro](https://github.com/jcastro) | 2026-11-11 | `112c3f03d8ce` | PVE 9.2 amd64/ZFS; default/advanced/PUID/PGID, managed/host media; owner login, Chrome setup/Explore/movie details and metadata; restart/Modify; 1.0.18 to 1.0.19/no-op; backup/restore/Manage and readiness rollback. Fresh install validates automatic DNS files. Downloads/playback/ARM not tested. | — |
 | Homarr | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `3ccdbdb8` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/homarr-labs/homarr:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/772) |
 | Internxt WebDAV | [@jcastro](https://github.com/jcastro) | 2026-12-11 | `b8fd9bdcdef3` | PVE 9.3.1 amd64/ZFS; real login and transfer, restart, Modify, update/rollback. With the upstream TLS helper and simulated login, the same certificate survived v1.6.12 to v1.6.13 and alternate-VMID backup/restore. ARM64 manifest only; live TOTP untested. | — |
@@ -42,12 +43,15 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Lastboard | [@jcastro](https://github.com/jcastro) | 2026-11-06 | `33501ce2e281` | PVE 9.2/amd64/ZFS: default/advanced OCI-compose install; browser login; managed/host data, PUID/PGID, restart, Modify, 1.10.1 to 1.10.2 update, failed-health rollback, managed backup/restore to new VMID/Manage, removal. ARM64 manifest only; optional integrations untested. | — |
 | listmonk | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `7fb5a41120ab` | PVE 9.2 amd64/ZFS; default/advanced; generated login, lists/media; managed/host data; restart/Modify; 6.1 to 6.2 and controlled rollback using verified official cached images; full-group backup/restore/Manage; Remove/PBS cleanup. | — |
 | macOS | [@jcastro](https://github.com/jcastro) | 2026-11-08 | `08d1bcaac74a` | PVE 9.2 Intel amd64/ZFS; Sequoia Recovery, KVM/browser, guest HTTPS and APFS file; default/advanced, managed/host storage; restart/CPU-RAM Modify; 3.11 to 3.12, backup/restore/Manage and readiness rollback. Full desktop installation/login, AMD and GPU not tested. | — |
+| May | [@aly-06](https://github.com/aly-06) | 2026-12-15 | — | Checked by the requester on Proxmox VE 9. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429396) |
 | miniserve | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `70de52ea4754` | PVE 9.2/amd64/ZFS: default/advanced; browser and HTTP files; managed/host persistence, restart, Modify; 0.34.0 to 0.35.0 update/no-op/rollback; managed backup/restore to new VMID/Manage; Remove. ARM64 manifest only; optional authentication untested. | — |
 | MovieClaw | [@jcastro](https://github.com/jcastro) | 2026-12-09 | `c3e687352755` | PVE 9.3.1 amd64/ZFS: default and advanced installs; Chrome setup and admin login; managed data and three host binds; reboot and in-place CPU/RAM Modify; restore to another VMID in OCI Manage; 0.52.3 to 0.52.4 update, forced startup failure and automatic recovery. ARM64 manifest only; GPU untested. | — |
+| MusicGrabber | [@aly-06](https://github.com/aly-06) | 2026-12-15 | — | Checked by the requester on Proxmox VE 9. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429379) |
 | netboot.xyz | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `a3af92f8447d` | PVE 9.2.32 amd64/ZFS; clean DHCP install retried DNS and downloaded menus once. HTTP 200 and TFTP worked after reboot with identical files and timestamps. Prior isolated SeaBIOS PXE reached Debian 13 installer; host-bind, same-digest update and Remove passed. | — |
 | OmniTools | [@jcastro](https://github.com/jcastro) | 2026-11-22 | `60fc4617ab04` | PVE 9.2.32 amd64/ZFS/DHCP. Default and advanced installs, Chrome JPEG/PNG, PDF merge and trusted-origin video compression, in-place CPU/RAM changes, reboot, restore/Manage, 0.6.0 to latest and automatic rollback on failed startup health check. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-19816860) |
 | Open WebUI | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `1d4d7119` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/open-webui/open-webui:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/773) |
 | OpenCloud | [@jcastro](https://github.com/jcastro) | 2026-11-27 | `8474a6ece9e0` | PVE 9.3.1 amd64/ZFS. Chrome upload and read after reboot on managed storage and TrueNAS NFS 4.2/noac, with xattrs verified. Managed backup restored to another CT and opened the file. NAS file excluded from CT backup and kept on Remove. Prior validation also confirmed image updates. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-19902914) |
+| openNutrition | [@aly-06](https://github.com/aly-06) | 2026-12-15 | — | Checked by the requester on Proxmox VE 9. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429607) |
 | OpenProject | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `2d9a77fd8b77` | PVE 9.2.32 amd64/ZFS; default/advanced, admin reset, project/task and host-bind attachment, loopback-only internal ports. Restart, CPU/RAM Modify, stock same-digest Update and cold restore/Manage preserved project/attachment and restarted PostgreSQL with corrected permissions. | — |
 | Papyra | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `789b81f1` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · docker.io/lyfie/papyra:v1.2.0 | [Report](https://github.com/MacRimi/ProxMenux/issues/776) |
 | PeerTube | [@jcastro](https://github.com/jcastro) | 2026-11-20 | `8baefef245da` | PVE 9.2.32 amd64/ZFS; advanced install, 32 GiB data, Redis 8 auth and rejected invalid hostnames; HTTPS via Caddy with verified local CA and default proxy trust; admin login, private upload/HLS; cold backup and Manage restore to new IDs, same HTTPS origin, login, media and Redis auth. | — |
@@ -94,6 +98,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Duplicati | Backup & Recovery |
 | Etherpad | Documents & Notes |
 | FileBrowser Quantum | Files & Sharing |
+| Firefly III | Finance & Budgeting |
 | FlareSolverr | *Arr Suite |
 | FlexGet | *Arr Suite |
 | Frigate | NVR & Cameras |
@@ -106,14 +111,17 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Karakeep | Documents & Notes |
 | Linkwarden | Documents & Notes |
 | MariaDB | Databases |
+| May | Finance & Budgeting |
 | Memos | Documents & Notes |
 | Mindwtr | Productivity & Workflows |
 | MineOS | Gaming & Leisure |
 | Motioneye | NVR & Cameras |
+| MusicGrabber | Downloads |
 | Navidrome | Media & Streaming |
 | Nextcloud | Productivity & Workflows |
 | Nextcloud + PostgreSQL | Productivity & Workflows |
 | OpenList | Files & Sharing |
+| openNutrition | Productivity & Workflows |
 | OpenSSH Server | Remote Access & VPN |
 | Paperless-ngx | Productivity & Workflows |
 | phpMyAdmin | Databases |
@@ -129,6 +137,8 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | ShareCoveX | Files & Sharing |
 | SnapOtter | Media & Streaming |
 | Sonarr | *Arr Suite |
+| Strata | AI / Coding & Dev-Tools |
+| Subsyncarr | *Arr Suite |
 | Sure | Finance & Budgeting |
 | Tandoor Recipes | Productivity & Workflows |
 | The Lounge | Communication & Community |
@@ -140,3 +150,4 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Windows | Browsers & Web Desktops |
 | WireGuard | Remote Access & VPN |
 | WireGuard Easy | Remote Access & VPN |
+| Yamtrack | Media & Streaming |

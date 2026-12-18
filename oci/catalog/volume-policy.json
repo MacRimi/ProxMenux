@@ -216,6 +216,9 @@
     ],
     "unsloth": [
       "/workspace"
+    ],
+    "strata": [
+      "/data"
     ]
   },
   "sizes": {
@@ -273,6 +276,24 @@
     },
     "wallabag": {
       "/var/www/wallabag/data": 4
+    },
+    "firefly-iii": {
+      "/var/www/html/storage/upload": 8
+    },
+    "may": {
+      "/app/data": 8
+    },
+    "musicgrabber": {
+      "/data": 4
+    },
+    "opennutrition": {
+      "/data": 8
+    },
+    "subsyncarr": {
+      "/app/data": 2
+    },
+    "yamtrack": {
+      "/yamtrack/db": 8
     }
   }
 }

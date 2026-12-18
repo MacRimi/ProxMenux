@@ -1,0 +1,19 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "Food, supplement and body-weight tracker with a barcode scanner, an adaptive weekly check-in and an optional link to openGym."
+    },
+    "description": {
+      "en_US": "openNutrition is an open source food, supplement and body-weight tracker, the nutrition side of openGym. Foods are logged by search, by barcode with Open Food Facts lookups, by a typed meal description or, with an optional AI provider, by a meal photo. A weekly check-in works out energy expenditure from the log and the trend weight and adjusts the targets. It also tracks vitamins and minerals, body measurements and supplements with reminders, and has a fasting timer. Diaries can be imported from MyFitnessPal, Cronometer, Lose It! and FatSecret, exported as JSON or CSV and shared read-only with a coach. Several accounts share one server; linked to openGym, it reads weigh-ins and training sessions."
+    },
+    "screenshots": [
+      "https://raw.githubusercontent.com/DuarteSantos8/openNutrition/35d65c8a8ca8314edaa7e1d8505a024848bbb130/assets/readme/hero-light.png",
+      "https://raw.githubusercontent.com/DuarteSantos8/openNutrition/35d65c8a8ca8314edaa7e1d8505a024848bbb130/docs/screenshots/today-light.png",
+      "https://raw.githubusercontent.com/DuarteSantos8/openNutrition/35d65c8a8ca8314edaa7e1d8505a024848bbb130/docs/screenshots/track-light.png",
+      "https://raw.githubusercontent.com/DuarteSantos8/openNutrition/35d65c8a8ca8314edaa7e1d8505a024848bbb130/docs/screenshots/food-sheet-light.png",
+      "https://raw.githubusercontent.com/DuarteSantos8/openNutrition/35d65c8a8ca8314edaa7e1d8505a024848bbb130/docs/screenshots/checkin-light.png",
+      "https://raw.githubusercontent.com/DuarteSantos8/openNutrition/35d65c8a8ca8314edaa7e1d8505a024848bbb130/docs/screenshots/stats-light.png",
+      "https://raw.githubusercontent.com/DuarteSantos8/openNutrition/35d65c8a8ca8314edaa7e1d8505a024848bbb130/docs/screenshots/supplements-light.png"
+    ]
+  }
+}
