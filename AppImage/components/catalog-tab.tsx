@@ -963,6 +963,15 @@ function collectionMessage(t: (key: string) => string, error: unknown) {
   return t(key)
 }
 
+// A failed mutation is ambiguous when the request may have reached the server
+// even though its answer was lost: a network or timeout error carries no
+// status, and a 5xx may have committed the change. A 4xx such as 400 or 409
+// is a deterministic refusal, so the local state is still trustworthy.
+function isAmbiguousCollectionFailure(error: unknown) {
+  const status = (error as { status?: unknown } | null)?.status
+  return typeof status !== "number" || status >= 500
+}
+
 // The collections an application is in, and the field that creates another
 // one with it. The bookmark always opens this: it never adds the application
 // straight away, so there is only one way to save it.
@@ -1131,6 +1140,8 @@ export function CatalogTab() {
   // and the bookmark of every card and sheet shows them.
   const [collections, setCollections] = useState<Collection[]>([])
   const collectionsRevision = useRef(0)
+  const collectionsLoad = useRef(0)
+  const collectionsActive = useRef(true)
   const [picker, setPicker] = useState<CatalogItem | null>(null)
   const [nameDialog, setNameDialog] = useState<{ mode: "create" } | { mode: "rename"; collection: Collection } | null>(null)
   const [collectionBusy, setCollectionBusy] = useState(false)
@@ -1198,57 +1209,43 @@ export function CatalogTab() {
   // from the answer of every mutation, so they follow the account across
   // browsers and restarts without asking for the whole list after each change.
   useEffect(() => {
-    let active = true
-    const initialRevision = collectionsRevision.current
-
-    async function loadLatestCollections() {
-      const revision = collectionsRevision.current
-      try {
-        const data = await fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
-        if (!active) return
-        if (revision !== collectionsRevision.current) {
-          await loadLatestCollections()
-          return
-        }
-        setCollections(sortCollections(data.collections || []))
-      } catch {
-        // La lista actual se conserva si la recarga también falla.
-      }
+    collectionsActive.current = true
+    void reloadCollections(true)
+    return () => {
+      collectionsActive.current = false
+      collectionsLoad.current += 1
     }
-
-    fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
-      .then(data => {
-        if (!active) return
-        if (initialRevision !== collectionsRevision.current) {
-          void loadLatestCollections()
-          return
-        }
-        setCollections(sortCollections(data.collections || []))
-      })
-      .catch(() => {
-        if (!active) return
-        if (initialRevision !== collectionsRevision.current) {
-          void loadLatestCollections()
-          return
-        }
-        setCollections([])
-      })
-    return () => { active = false }
   }, [])
 
-  // Used only when a mutation fails after its request may have reached the
-  // server: the stored state may have changed, so read it once more.
-  async function reloadCollections() {
+  // Used for the initial load and when a mutation fails after its request may
+  // have reached the server: the stored state may have changed, so read it
+  // once more. Each read takes a ticket and a revision: a newer read wins, and
+  // a mutation committed while a read is in flight makes that read stale, so
+  // an older answer can never overwrite newer state.
+  async function reloadCollections(resetOnError = false): Promise<Collection[] | null> {
+    collectionsLoad.current += 1
+    const request = collectionsLoad.current
     const revision = collectionsRevision.current
     try {
       const data = await fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
+      if (!collectionsActive.current || request !== collectionsLoad.current) return null
       if (revision !== collectionsRevision.current) {
-        await reloadCollections()
-        return
+        return await reloadCollections(resetOnError)
       }
-      setCollections(sortCollections(data.collections || []))
+      const next = sortCollections(data.collections || [])
+      setCollections(next)
+      // A collection deleted on the server closes the view or the delete
+      // dialog that still referred to it.
+      setView(current => current?.type === "collection" && !next.some(collection => collection.id === current.id) ? null : current)
+      setRemoveTarget(current => current && !next.some(collection => collection.id === current.id) ? null : current)
+      return next
     } catch {
-      // Keep the current state; the next successful mutation updates it.
+      if (!collectionsActive.current || request !== collectionsLoad.current) return null
+      if (revision !== collectionsRevision.current) {
+        return await reloadCollections(resetOnError)
+      }
+      if (resetOnError) setCollections([])
+      return null
     }
   }
 
@@ -1275,6 +1272,10 @@ export function CatalogTab() {
       setCollections(current => updateCollection(current, updated.collection))
     } catch (error) {
       collectionFailed(error)
+      if (isAmbiguousCollectionFailure(error)) {
+        collectionsRevision.current += 1
+        await reloadCollections()
+      }
     } finally {
       setCollectionBusy(false)
     }
@@ -1297,8 +1298,10 @@ export function CatalogTab() {
       setPicker(null)
     } catch (error) {
       collectionFailed(error)
-      collectionsRevision.current += 1
-      await reloadCollections()
+      if (isAmbiguousCollectionFailure(error)) {
+        collectionsRevision.current += 1
+        await reloadCollections()
+      }
     } finally {
       setCollectionBusy(false)
     }
@@ -1328,6 +1331,10 @@ export function CatalogTab() {
       setNameDialog(null)
     } catch (error) {
       collectionFailed(error)
+      if (isAmbiguousCollectionFailure(error)) {
+        collectionsRevision.current += 1
+        await reloadCollections()
+      }
     } finally {
       setCollectionBusy(false)
     }
@@ -1345,6 +1352,10 @@ export function CatalogTab() {
       setRemoveTarget(null)
     } catch (error) {
       setRemoveError(collectionMessage(t, error))
+      if (isAmbiguousCollectionFailure(error)) {
+        collectionsRevision.current += 1
+        await reloadCollections()
+      }
     } finally {
       setRemoveBusy(false)
     }
