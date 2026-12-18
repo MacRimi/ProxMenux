@@ -802,6 +802,108 @@ class CollectionPermissionTests(unittest.TestCase):
         self.assertTrue(permissions.allows(permissions.permissions_of("admin"), permissions.SELF))
 
 
+class HealthPersistenceMigrationRollbackTests(CollectionTestCase):
+    def load_persistence(self):
+        actual_path = type(Path())
+
+        def redirected_path(*args, **kwargs):
+            if args == ("/usr/local/share/proxmenux",):
+                return actual_path(self.root)
+            return actual_path(*args, **kwargs)
+
+        spec = importlib.util.spec_from_file_location(
+            "_rollback_health_persistence", SCRIPTS / "health_persistence.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch("pathlib.Path", redirected_path), \
+                contextlib.redirect_stdout(io.StringIO()):
+            spec.loader.exec_module(module)
+        return module.health_persistence
+
+    def test_a_mid_migration_failure_rolls_back_and_retries_on_next_start(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:old"])])
+        conn = sqlite3.connect(self.db)
+        try:
+            cursor = conn.execute(
+                "INSERT INTO catalog_collections "
+                "(owner, name, created_at, updated_at, is_default) "
+                "VALUES (?, 'Saved', '2026-01-02T00:00:00+00:00', "
+                "'2026-01-02T00:00:00+00:00', 1)", (target,))
+            conn.execute(
+                "INSERT INTO catalog_collection_items (collection_id, item_key, added_at) "
+                "VALUES (?, 'cs:new', '2026-01-02T00:00:00+00:00')", (cursor.lastrowid,))
+            # Fails after the merge has inserted the legacy item into the
+            # existing target collection and deleted the legacy item rows.
+            conn.execute('''
+                CREATE TRIGGER fixture_reject_legacy_delete
+                BEFORE DELETE ON catalog_collections
+                WHEN OLD.owner = 'alice'
+                BEGIN
+                    SELECT RAISE(ABORT, 'fixture rejects migration');
+                END
+            ''')
+            conn.commit()
+        finally:
+            conn.close()
+
+        self.load_persistence()
+
+        conn = sqlite3.connect(self.db)
+        try:
+            tables = {row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'")}
+            old_rows = conn.execute(
+                "SELECT owner, name FROM catalog_collections WHERE owner = 'alice'").fetchall()
+            old_items = conn.execute(
+                "SELECT i.item_key FROM catalog_collection_items i "
+                "JOIN catalog_collections c ON c.id = i.collection_id "
+                "WHERE c.owner = 'alice'").fetchall()
+            new_items = conn.execute(
+                "SELECT i.item_key FROM catalog_collection_items i "
+                "JOIN catalog_collections c ON c.id = i.collection_id "
+                "WHERE c.owner = ?", (target,)).fetchall()
+            marker = conn.execute(
+                "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+                (collections.OWNER_MIGRATION_NAME,)).fetchone()
+        finally:
+            conn.close()
+
+        self.assertIn("errors", tables)
+        self.assertIn("catalog_collection_migrations", tables)
+        self.assertEqual(old_rows, [("alice", "Saved")])
+        self.assertEqual(old_items, [("oci:old",)])
+        self.assertEqual(new_items, [("cs:new",)])
+        self.assertIsNone(marker)
+
+        # Once the failure is gone, the next initialization retries and
+        # migrates the pending rows completely.
+        conn = sqlite3.connect(self.db)
+        try:
+            conn.execute("DROP TRIGGER fixture_reject_legacy_delete")
+            conn.commit()
+        finally:
+            conn.close()
+        self.load_persistence()
+        conn = sqlite3.connect(self.db)
+        try:
+            owners = [row[0] for row in conn.execute(
+                "SELECT DISTINCT owner FROM catalog_collections")]
+            new_items = sorted(row[0] for row in conn.execute(
+                "SELECT i.item_key FROM catalog_collection_items i "
+                "JOIN catalog_collections c ON c.id = i.collection_id "
+                "WHERE c.owner = ?", (target,)))
+            marker = conn.execute(
+                "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+                (collections.OWNER_MIGRATION_NAME,)).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(owners, [target])
+        self.assertEqual(new_items, ["cs:new", "oci:old"])
+        self.assertEqual(marker, ("complete",))
+
+
 class CollectionSchemaTests(unittest.TestCase):
     """The tables are part of the user state the health persistence starts,
     and catalog_collections creates them too, so either can be used first.

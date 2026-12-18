@@ -494,15 +494,28 @@ class HealthPersistence:
         ''')
 
         # Move collections stored under the old username owner key to the
-        # stable account keys while the accounts still match.
+        # stable account keys while the accounts still match. The savepoint
+        # makes the migration atomic: if it fails halfway, every row it
+        # changed is rolled back and the next startup retries it. The tables
+        # created above are still committed.
+        cursor.execute('SAVEPOINT collection_owner_migration')
         try:
             import catalog_collections
             catalog_collections.migrate_owners(conn)
         except Exception as migration_error:
+            try:
+                cursor.execute('ROLLBACK TO SAVEPOINT collection_owner_migration')
+                cursor.execute('RELEASE SAVEPOINT collection_owner_migration')
+            except sqlite3.Error:
+                # SQLite may already have rolled back the whole transaction
+                # for some errors; there is then no savepoint left to release.
+                pass
             print(f"[HealthPersistence] Collection owner migration skipped: {migration_error}")
-        
+        else:
+            cursor.execute('RELEASE SAVEPOINT collection_owner_migration')
+
         conn.commit()
-        
+
         # Verify all required tables exist
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
         tables = {row[0] for row in cursor.fetchall()}
