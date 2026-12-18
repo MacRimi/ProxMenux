@@ -3273,6 +3273,30 @@ def create_data_holder(vmid, storage, identity, directory, architecture='amd64')
         archive.unlink(missing_ok=True)
 
 
+def translated_differences(expected, current, keys=('vmid', 'installation_id', 'template', 'deployment')):
+    """Where the translation of a member made for the plan and the one made
+    just before replacing it differ: field paths only, never their values,
+    which can hold passwords."""
+    changed = []
+
+    def walk(a, b, path):
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in sorted(set(a) | set(b), key=str):
+                if key not in a or key not in b:
+                    changed.append(f'{path}.{key}')
+                else:
+                    walk(a[key], b[key], f'{path}.{key}')
+        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+            for index, (x, y) in enumerate(zip(a, b)):
+                walk(x, y, f'{path}[{index}]')
+        elif a != b:
+            changed.append(path)
+
+    for key in keys:
+        walk(expected.get(key), current.get(key), key)
+    return changed
+
+
 def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, interrupt_after=None,
           backup_compression='zstd', acknowledge_external_data=False, coordinated=None, progress=None,
           keep_backup=None, force_archive=False, reference=None, acknowledge_snapshots=()):
@@ -3293,9 +3317,11 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if adapter:
         record = adapter['record'](record)
         expected = coordinated['effective_record']
-        if any(record.get(key) != expected.get(key) for key in
-               ('vmid', 'installation_id', 'template', 'deployment')):
-            raise ValueError(translate('The translated recipe changed during the preparation'))
+        changed = translated_differences(expected, record)
+        if changed:
+            log('translated recipe changed: ' + ', '.join(changed))
+            raise ValueError(f"{translate('The translated recipe changed during the preparation')} "
+                             f"(CT {vmid}: {', '.join(changed[:6])}{', ...' if len(changed) > 6 else ''})")
         if 'stack' in expected:
             record['stack'] = copy.deepcopy(expected['stack'])
     candidate = candidate_contract(record, operation, proposal)

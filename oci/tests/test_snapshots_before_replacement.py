@@ -470,7 +470,7 @@ class Stack(ConfigurationFile):
         self.assertLess(source.index("adapter.prepare_changed_stack(state)"), check)
         self.assertLess(check, source.index("msg_info(translate('Stopping the stack...'))"))
         native = (ROOT / "remote/oci_stack_native.py").read_text()
-        self.assertIn("member_tx.preflight(record, record, config, coordinated=True, snapshots=None)", native)
+        self.assertIn("member_tx.preflight(checked, checked, config, coordinated=True, snapshots=None)", native)
         self.assertIn("acknowledge_snapshots=self.snapshots.get(vmid, ()),", native)
 
 

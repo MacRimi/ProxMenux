@@ -182,3 +182,31 @@ class NodeName(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PreflightKeepsThePlan(unittest.TestCase):
+    """The checks of a stack fill in values such as the GID a GPU has inside
+    its container; the plan each member is compared with before it is
+    replaced must not change with them."""
+
+    def test_the_member_checks_never_change_the_plan(self):
+        import copy
+        adapter = native.NativeAdapter(Path('/unused'), Path('/unused/journal'), fixture())
+        adapter.plan['operation'] = 'update'
+        before = copy.deepcopy(adapter.records)
+        configs = {vmid: b'arch: amd64\n' for vmid in adapter.records}
+
+        def fill_in(record, candidate, config, **_):
+            record['deployment'].setdefault('devices', []).append({'container_gid': 993})
+            candidate['deployment']['checked'] = True
+            record.setdefault('template', {})
+
+        with patch.object(adapter, 'validate', return_value=configs), \
+             patch.object(adapter, '_migration_backups'), \
+             patch.object(adapter, 'check_job_monitor'), \
+             patch.object(native.instances, 'command', return_value=b'[]'), \
+             patch.object(native.member_tx, 'preflight', side_effect=fill_in), \
+             patch.object(native.member_tx, 'check_host_network', side_effect=Stop):
+            with self.assertRaises(Stop):
+                adapter.preflight()
+        self.assertEqual(adapter.records, before)

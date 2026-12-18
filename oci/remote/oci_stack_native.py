@@ -148,6 +148,29 @@ def adapter_plan(script, primary, records, inventory, lifecycle, operation):
     return plan
 
 
+def mixed_adapter_plan(primary, records, inventory, operation):
+    """A stack its adapter installed whose earlier update replaced only the
+    members with a new image: those are native now, and the others still keep
+    the layout of the installer. The others are translated by the adapter and
+    rebuilt with the next update; the native members are kept as they are."""
+    legacy = {vmid: record for vmid, record in records.items()
+              if record.get('deployment', {}).get('rootfs_adaptation_replay_required')}
+    scripts = {(record['deployment'].get('replay_profile') or {}).get('adapter') for record in legacy.values()}
+    if not legacy or len(legacy) == len(records) or len(scripts) != 1:
+        return None
+    script = scripts.pop()
+    if script not in adapters.ADAPTERS:
+        return None
+    adapter = adapters.ADAPTERS[script]
+    translated = dict(records)
+    translated.update({vmid: adapter['record'](record) for vmid, record in legacy.items()})
+    plan = oci_stack_plan.build(primary, translated, inventory, operation)
+    plan['original_members'] = copy.deepcopy(list(records.values()))
+    plan[f"{adapter['name']}_replay"] = True
+    plan['replay_members'] = sorted(legacy)
+    return plan
+
+
 def hook_contract_path(primary_id):
     return Path('/etc/pve/priv/proxmenux-stack-%s.json' % primary_id)
 
@@ -385,9 +408,13 @@ class NativeAdapter:
             # Reuse this read-only preflight snapshot, never destructive checks.
             config = checked_configs.get(vmid) or instances.command('pct', 'config', str(vmid))
             # Its snapshots matter once the members that are replaced are known.
-            member_tx.preflight(record, record, config, coordinated=True, snapshots=None)
-            member_tx.check_host_network(record['template'], record['deployment'])
-            member_tx.freeze_host_sources(record, record, self.acknowledge)
+            # The checks run on a copy: they fill in values such as the GID a
+            # device has inside the container, and the plan must stay the
+            # recipe each member is compared with before it is replaced.
+            checked = copy.deepcopy(record)
+            member_tx.preflight(checked, checked, config, coordinated=True, snapshots=None)
+            member_tx.check_host_network(checked['template'], checked['deployment'])
+            member_tx.freeze_host_sources(checked, checked, self.acknowledge)
             check = self.services[vmid].get('healthcheck', {})
             if check.get('type') not in ('exec', 'http', 'running', 'tcp', 'completed'):
                 raise ValueError(translate('A member has no reproducible service check'))
@@ -587,11 +614,27 @@ class NativeAdapter:
             msg_info2(f"{translate('Snapshots of the container that are removed after its backup:')} "
                       f"{names} ({self.describe(vmid)})")
 
+    def replays(self, vmid):
+        """Whether the stack adapter translates this member: every member of a
+        stack its adapter installed, or only the members of a mixed stack that
+        still keep the layout of the installer."""
+        if not any(self.plan.get(flag) for flag in adapters.REPLAY_FLAGS):
+            return False
+        members = self.plan.get('replay_members')
+        return members is None or int(vmid) in members
+
+    def keeps_installer_layout(self, vmid):
+        """A translated member still laid out by its installer. Once another
+        member of the stack takes a new image, it is rebuilt with its own
+        image too, so the whole stack is left in the native layout."""
+        original = self.original_records.get(vmid) or {}
+        return self.replays(vmid) and bool(original.get('deployment', {}).get('rootfs_adaptation_replay_required'))
+
     def prepare_changed_stack(self, state):
         self.check_job_monitor()
         for vmid in self.records:
             prepared = state['prepared'][str(vmid)]
-            if prepared.get('unchanged') is True and self.is_job(vmid):
+            if prepared.get('unchanged') is True and (self.is_job(vmid) or self.keeps_installer_layout(vmid)):
                 state['prepared'][str(vmid)] = self.prepare(self.records[vmid], 'update',
                     force=True, required_digest=prepared['digest'])
 
@@ -724,7 +767,7 @@ class NativeAdapter:
         if 'import_image' in prepared:
             context['import_image'] = prepared['import_image']
         for flag in adapters.REPLAY_FLAGS:
-            if self.plan.get(flag):
+            if self.plan.get(flag) and self.replays(vmid):
                 context.update({flag: True, 'effective_record': self.records[vmid]})
         if vmid in state.get('start_at_boot_held', []):
             context['start_at_boot_held'] = True
@@ -1274,7 +1317,7 @@ class NativeAdapter:
                     original['observed']['image'])
             if self.keep_current and record['observed']['config_sha256'] != sha(config):
                 raise ValueError(translate('The configuration evidence does not match'))
-            if any(self.plan.get(flag) for flag in adapters.REPLAY_FLAGS):
+            if self.replays(vmid):
                 record['deployment']['native_config'] = record['observed']['config']
                 record['deployment']['member_replay_projection'] = replay.normalize(record)
             if self.is_job(vmid) and self.state().get('replacement_intent'):
@@ -1516,7 +1559,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                 raise ValueError(translate('Unsafe dependency contract'))
             plan = adapter_plan(adapter_name, primary, records, inventory, json.loads(lifecycle.read_text()), operation)
         else:
-            plan = oci_stack_plan.build(primary, records, inventory, operation)
+            plan = (mixed_adapter_plan(primary, records, inventory, operation)
+                    or oci_stack_plan.build(primary, records, inventory, operation))
         stack_tx.validate_plan(plan)
         directory = instances.location(root, primary_id).parent / 'stack-transactions' / uuid.uuid4().hex
         private_directory(directory)
