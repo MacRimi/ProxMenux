@@ -950,29 +950,46 @@ def generate_token(username=None, *, oidc_identity=None):
         return None
 
 
-# In-memory cache for revoked_tokens to avoid hitting disk on every request.
-# Invalidated by both TTL and the auth.json mtime so a revocation from another
-# process/restart still propagates within seconds.
+# Caché en memoria de revoked_tokens para no leer el disco en cada petición.
+# La TTL y la revisión de auth.json permiten propagar revocaciones de otros
+# procesos; con una instantánea proporcionada, también debe coincidir su
+# contenido.
 _REVOKED_CACHE = {'set': None, 'mtime': 0.0, 'fetched_at': 0.0}
 _REVOKED_TTL = 30.0
 
 
 def _get_revoked_tokens_cached(config=None):
-    """Return a frozenset of revoked-token hashes, cached for ~30s."""
+    """Devuelve los hashes revocados, reutilizando solo entradas coherentes."""
     import time
     now = time.monotonic()
     try:
         mtime = AUTH_CONFIG_FILE.stat().st_mtime
     except OSError:
         mtime = 0.0
-    if (
+    cache_valid = (
         _REVOKED_CACHE['set'] is not None
         and now - _REVOKED_CACHE['fetched_at'] < _REVOKED_TTL
         and mtime == _REVOKED_CACHE['mtime']
-    ):
+    )
+    if config is not None:
+        revoked = frozenset(config.get("revoked_tokens", []))
+        if cache_valid and revoked == _REVOKED_CACHE['set']:
+            return _REVOKED_CACHE['set']
+        # La revisión que originó esta instantánea es desconocida: se usa en
+        # la petición actual, pero nunca se etiqueta con el mtime actual.
+        return revoked
+    if cache_valid:
         return _REVOKED_CACHE['set']
-    config = load_auth_config() if config is None else config
+
+    config = load_auth_config()
     revoked = frozenset(config.get("revoked_tokens", []))
+    try:
+        current_mtime = AUTH_CONFIG_FILE.stat().st_mtime
+    except OSError:
+        current_mtime = 0.0
+    if current_mtime != mtime:
+        _invalidate_revoked_cache()
+        return revoked
     _REVOKED_CACHE['set'] = revoked
     _REVOKED_CACHE['mtime'] = mtime
     _REVOKED_CACHE['fetched_at'] = now
