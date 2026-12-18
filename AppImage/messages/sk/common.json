@@ -196,6 +196,8 @@
       "deleteConfirm": "Odstrániť kolekciu „{name}“? Aplikácie zostanú v katalógu a v ostatných kolekciách.",
       "empty": "V tejto kolekcii zatiaľ nie sú žiadne aplikácie.",
       "emptyHint": "Pomocou záložky pri aplikácii ju sem pridáte.",
+      "loading": "Načítavajú sa kolekcie…",
+      "loadError": "Kolekcie sa nepodarilo načítať. Skúste to znova o chvíľu.",
       "errors": {
         "duplicate": "Kolekcia s týmto názvom už existuje.",
         "empty": "Zadajte názov kolekcie.",
@@ -204,7 +206,8 @@
         "notFound": "Táto kolekcia už neexistuje.",
         "tooManyCollections": "Dosiahli ste limit 50 kolekcií.",
         "tooManyItems": "Táto kolekcia je plná (najviac 200 aplikácií).",
-        "generic": "Kolekciu sa nepodarilo uložiť."
+        "generic": "Kolekciu sa nepodarilo uložiť.",
+        "deleteFailed": "Kolekciu sa nepodarilo odstrániť."
       }
     },
     "sourceOci": "OCI manager Apps",

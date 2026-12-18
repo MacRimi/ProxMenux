@@ -44,6 +44,8 @@
       "deleteConfirm": "Supprimer la collection « {name} » ? Les applications restent dans le catalogue et dans leurs autres collections.",
       "empty": "Aucune application dans cette collection pour l'instant.",
       "emptyHint": "Utilisez le marque-page d'une application pour l'ajouter ici.",
+      "loading": "Chargement des collections…",
+      "loadError": "Impossible de charger les collections. Réessayez dans un instant.",
       "errors": {
         "duplicate": "Une collection de ce nom existe déjà.",
         "empty": "Saisissez un nom pour la collection.",
@@ -52,7 +54,8 @@
         "notFound": "Cette collection n'existe plus.",
         "tooManyCollections": "Vous avez atteint la limite de 50 collections.",
         "tooManyItems": "Cette collection est pleine (200 applications au maximum).",
-        "generic": "La collection n'a pas pu être enregistrée."
+        "generic": "La collection n'a pas pu être enregistrée.",
+        "deleteFailed": "La collection n'a pas pu être supprimée."
       }
     },
     "sourceOci": "OCI manager Apps",

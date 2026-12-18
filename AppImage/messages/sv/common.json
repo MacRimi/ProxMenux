@@ -44,6 +44,8 @@
       "deleteConfirm": "Ta bort samlingen ”{name}”? Programmen finns kvar i katalogen och i sina andra samlingar.",
       "empty": "Inga program i den här samlingen än.",
       "emptyHint": "Använd bokmärket på ett program för att lägga till det här.",
+      "loading": "Läser in samlingar…",
+      "loadError": "Samlingarna kunde inte läsas in. Försök igen om en stund.",
       "errors": {
         "duplicate": "Det finns redan en samling med det namnet.",
         "empty": "Skriv ett namn för samlingen.",
@@ -52,7 +54,8 @@
         "notFound": "Den samlingen finns inte längre.",
         "tooManyCollections": "Du har nått gränsen på 50 samlingar.",
         "tooManyItems": "Den här samlingen är full (högst 200 program).",
-        "generic": "Samlingen kunde inte sparas."
+        "generic": "Samlingen kunde inte sparas.",
+        "deleteFailed": "Samlingen kunde inte tas bort."
       }
     },
     "sourceOci": "OCI manager Apps",

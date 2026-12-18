@@ -136,11 +136,17 @@ function sortCollections(list: Collection[]) {
 }
 
 function addCollection(list: Collection[], created: Collection) {
-  return sortCollections([...list, created])
+  // La respuesta del POST puede llegar después de una lectura que ya lo incluye.
+  return sortCollections([...list.filter(collection => collection.id !== created.id), created])
 }
 
 function updateCollection(list: Collection[], updated: Collection) {
   return sortCollections(list.map(collection => collection.id === updated.id ? updated : collection))
+}
+
+function sameCollectionName(left: string, right: string) {
+  // La unicidad del servidor no distingue mayúsculas de minúsculas.
+  return left.toLowerCase() === right.toLowerCase()
 }
 
 function removeCollection(list: Collection[], id: number) {
@@ -956,7 +962,7 @@ function Sheet({ item, saved, canSaveCollections, onBookmark, onClose, onRun, re
 // The answer of a collection route as a sentence of the interface: a name
 // that is already used, one that is empty, the Saved collection, or anything
 // else the backend refused.
-function collectionMessage(t: (key: string) => string, error: unknown) {
+function collectionMessage(t: (key: string) => string, error: unknown, fallback: "generic" | "deleteFailed" = "generic") {
   const code = (error as { body?: { error?: string } } | null)?.body?.error
   const key = code === "duplicate_name" ? "catalog.collections.errors.duplicate"
     : code === "empty_name" ? "catalog.collections.errors.empty"
@@ -965,7 +971,7 @@ function collectionMessage(t: (key: string) => string, error: unknown) {
     : code === "too_many_items" ? "catalog.collections.errors.tooManyItems"
     : code === "default_collection" ? "catalog.collections.errors.default"
     : code === "not_found" ? "catalog.collections.errors.notFound"
-    : "catalog.collections.errors.generic"
+    : `catalog.collections.errors.${fallback}`
   return t(key)
 }
 
@@ -981,9 +987,9 @@ function isAmbiguousCollectionFailure(error: unknown) {
 // The collections an application is in, and the field that creates another
 // one with it. The bookmark always opens this: it never adds the application
 // straight away, so there is only one way to save it.
-function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, onCreate, onClose }: {
-  item: CatalogItem; collections: Collection[]; canEdit: boolean; busy: boolean; error: string
-  onToggle: (id: number, present: boolean) => void; onCreate: (name: string) => void; onClose: () => void
+function CollectionPicker({ item, collections, loaded, canEdit, busy, error, loadError, onRetryLoad, onToggle, onCreate, onClose }: {
+  item: CatalogItem; collections: Collection[]; loaded: boolean; canEdit: boolean; busy: boolean; error: string; loadError: boolean
+  onRetryLoad: () => void; onToggle: (id: number, present: boolean) => void; onCreate: (name: string) => void; onClose: () => void
 }) {
   const t = useT()
   const [name, setName] = useState("")
@@ -993,8 +999,8 @@ function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, o
     if (busy) return
     const trimmed = name.trim()
     if (trimmed) {
+      // Conserva el nombre si la mutación falla o necesita reconciliarse.
       onCreate(trimmed)
-      setName("")
     } else if (selected) {
       onClose()
     }
@@ -1009,6 +1015,17 @@ function CollectionPicker({ item, collections, canEdit, busy, error, onToggle, o
           <div className="grid gap-3 py-2">
             <p className="m-0 truncate text-sm text-muted-foreground" title={item.name}>{item.name}</p>
             <div className="grid max-h-[min(50vh,20rem)] gap-1.5 overflow-y-auto">
+              {!loaded && !loadError && (
+                <p role="status" className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />{t("catalog.collections.loading")}
+                </p>
+              )}
+              {loadError && (
+                <div role="alert" className="grid gap-2 text-xs text-red-400">
+                  <p className="m-0">{t("catalog.collections.loadError")}</p>
+                  <Button type="button" variant="outline" size="sm" onClick={onRetryLoad} disabled={busy}>{t("actions.retry")}</Button>
+                </div>
+              )}
               {collections.map(collection => {
                 const checked = collection.item_keys.includes(item.key)
                 return (
@@ -1144,7 +1161,11 @@ export function CatalogTab() {
   const settingsRef = useRef<HTMLDivElement>(null)
   // The collections of the session: Saved comes with them from the server,
   // and the bookmark of every card and sheet shows them.
+  // La lista puede contener mutaciones confirmadas antes de la primera lectura;
+  // collectionsLoaded distingue esa carga inicial de un vacío confirmado.
   const [collections, setCollections] = useState<Collection[]>([])
+  const [collectionsLoaded, setCollectionsLoaded] = useState(false)
+  const [collectionsLoadError, setCollectionsLoadError] = useState(false)
   const collectionsRevision = useRef(0)
   const collectionsLoad = useRef(0)
   const collectionsActive = useRef(true)
@@ -1216,19 +1237,17 @@ export function CatalogTab() {
   // browsers and restarts without asking for the whole list after each change.
   useEffect(() => {
     collectionsActive.current = true
-    void reloadCollections(true)
+    void reloadCollections()
     return () => {
       collectionsActive.current = false
       collectionsLoad.current += 1
     }
   }, [])
 
-  // Used for the initial load and when a mutation fails after its request may
-  // have reached the server: the stored state may have changed, so read it
-  // once more. Each read takes a ticket and a revision: a newer read wins, and
-  // a mutation committed while a read is in flight makes that read stale, so
-  // an older answer can never overwrite newer state.
-  async function reloadCollections(resetOnError = false): Promise<Collection[] | null> {
+  // Cada lectura lleva un ticket y la revisión de las mutaciones confirmadas.
+  // Una respuesta obsoleta se repite, pero un error nunca borra el último estado
+  // confirmado; solo una lectura exitosa marca la lista como cargada.
+  async function reloadCollections(): Promise<Collection[] | null> {
     collectionsLoad.current += 1
     const request = collectionsLoad.current
     const revision = collectionsRevision.current
@@ -1236,21 +1255,22 @@ export function CatalogTab() {
       const data = await fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
       if (!collectionsActive.current || request !== collectionsLoad.current) return null
       if (revision !== collectionsRevision.current) {
-        return await reloadCollections(resetOnError)
+        return await reloadCollections()
       }
       const next = sortCollections(data.collections || [])
       setCollections(next)
-      // A collection deleted on the server closes the view or the delete
-      // dialog that still referred to it.
+      setCollectionsLoaded(true)
+      setCollectionsLoadError(false)
+      // Una colección eliminada en el servidor cierra las vistas que la referencian.
       setView(current => current?.type === "collection" && !next.some(collection => collection.id === current.id) ? null : current)
       setRemoveTarget(current => current && !next.some(collection => collection.id === current.id) ? null : current)
       return next
     } catch {
       if (!collectionsActive.current || request !== collectionsLoad.current) return null
       if (revision !== collectionsRevision.current) {
-        return await reloadCollections(resetOnError)
+        return await reloadCollections()
       }
-      if (resetOnError) setCollections([])
+      setCollectionsLoadError(true)
       return null
     }
   }
@@ -1263,64 +1283,78 @@ export function CatalogTab() {
     setCollectionError(collectionMessage(t, error))
   }
 
-  // Marking never adds: this is only called from the picker, with the
-  // collection the user chose. The answer is the whole collection already
-  // changed, so it replaces the local copy and nothing else is fetched.
+  // El marcado sustituye la colección; si su respuesta se pierde, solo se
+  // oculta el error cuando la lectura confirma el cambio.
   async function toggleCollection(collectionId: number, present: boolean) {
     if (!canSaveCollections || !picker || collectionBusy) return
+    const itemKey = picker.key
     setCollectionBusy(true)
     setCollectionError("")
     try {
       const updated = await fetchApi<{ collection: Collection }>(`/api/catalog/collections/${collectionId}/items`, {
-        method: "PUT", body: JSON.stringify({ item_key: picker.key, present }),
+        method: "PUT", body: JSON.stringify({ item_key: itemKey, present }),
       })
       collectionsRevision.current += 1
       setCollections(current => updateCollection(current, updated.collection))
     } catch (error) {
-      collectionFailed(error)
-      if (isAmbiguousCollectionFailure(error)) {
-        collectionsRevision.current += 1
-        await reloadCollections()
+      if (!isAmbiguousCollectionFailure(error)) {
+        collectionFailed(error)
+        return
       }
+      collectionsRevision.current += 1
+      const next = await reloadCollections()
+      const stored = next?.find(collection => collection.id === collectionId)
+      if (next && stored && stored.item_keys.includes(itemKey) === present) setCollectionError("")
+      else collectionFailed(error)
     } finally {
       setCollectionBusy(false)
     }
   }
 
-  // Creating a collection from the picker also saves the application shown.
-  // The server does both in one transaction; if the answer fails after the
-  // request may have reached the server, reload the collections so the picker
-  // reflects what was stored instead of retrying into a duplicate name.
+  // Crear desde el selector también guarda la aplicación en la misma transacción.
+  // Tras una respuesta ambigua, una colección nueva con ese nombre y aplicación
+  // confirma la operación: se cierra el selector sin invitar a repetir el POST.
   async function createCollectionFromPicker(name: string) {
     if (!canSaveCollections || !picker || collectionBusy) return
+    const itemKey = picker.key
+    const knownIds = new Set(collections.map(collection => collection.id))
     setCollectionBusy(true)
     setCollectionError("")
     try {
       const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
-        method: "POST", body: JSON.stringify({ name, item_key: picker.key }),
+        method: "POST", body: JSON.stringify({ name, item_key: itemKey }),
       })
       collectionsRevision.current += 1
       setCollections(current => addCollection(current, created.collection))
       setPicker(null)
     } catch (error) {
-      collectionFailed(error)
-      if (isAmbiguousCollectionFailure(error)) {
-        collectionsRevision.current += 1
-        await reloadCollections()
+      if (!isAmbiguousCollectionFailure(error)) {
+        collectionFailed(error)
+        return
       }
+      collectionsRevision.current += 1
+      const next = await reloadCollections()
+      const stored = next?.find(collection => !knownIds.has(collection.id)
+        && sameCollectionName(collection.name, name) && collection.item_keys.includes(itemKey))
+      if (next && stored) {
+        setCollectionError("")
+        setPicker(null)
+      } else collectionFailed(error)
     } finally {
       setCollectionBusy(false)
     }
   }
 
-  // The row of collections creates an empty one, opened at once; a collection
-  // view renames its own.
+  // La fila crea una colección vacía y la vista renombra la suya. El diálogo
+  // conserva el nombre hasta que la respuesta o la reconciliación lo confirman.
   async function submitCollectionName(name: string) {
     if (!canSaveCollections || !nameDialog || collectionBusy) return
+    const dialog = nameDialog
+    const knownIds = new Set(collections.map(collection => collection.id))
     setCollectionBusy(true)
     setCollectionError("")
     try {
-      if (nameDialog.mode === "create") {
+      if (dialog.mode === "create") {
         const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
           method: "POST", body: JSON.stringify({ name }),
         })
@@ -1328,7 +1362,7 @@ export function CatalogTab() {
         setCollections(current => addCollection(current, created.collection))
         setView({ type: "collection", id: created.collection.id })
       } else {
-        const renamed = await fetchApi<{ collection: Collection }>(`/api/catalog/collections/${nameDialog.collection.id}`, {
+        const renamed = await fetchApi<{ collection: Collection }>(`/api/catalog/collections/${dialog.collection.id}`, {
           method: "PATCH", body: JSON.stringify({ name }),
         })
         collectionsRevision.current += 1
@@ -1336,10 +1370,32 @@ export function CatalogTab() {
       }
       setNameDialog(null)
     } catch (error) {
-      collectionFailed(error)
-      if (isAmbiguousCollectionFailure(error)) {
-        collectionsRevision.current += 1
-        await reloadCollections()
+      if (!isAmbiguousCollectionFailure(error)) {
+        collectionFailed(error)
+        return
+      }
+      collectionsRevision.current += 1
+      const next = await reloadCollections()
+      if (!next) {
+        collectionFailed(error)
+        return
+      }
+      if (dialog.mode === "create") {
+        const stored = next.find(collection => !knownIds.has(collection.id) && sameCollectionName(collection.name, name))
+        if (stored) {
+          setCollectionError("")
+          setView({ type: "collection", id: stored.id })
+          setNameDialog(null)
+        } else collectionFailed(error)
+      } else {
+        const stored = next.find(collection => collection.id === dialog.collection.id)
+        if (stored && sameCollectionName(stored.name, name)) {
+          setCollectionError("")
+          setNameDialog(null)
+        } else if (!stored) {
+          // Su ausencia no confirma el PATCH: puede deberse a un borrado concurrente.
+          setCollectionError(t("catalog.collections.errors.notFound"))
+        } else collectionFailed(error)
       }
     } finally {
       setCollectionBusy(false)
@@ -1348,20 +1404,27 @@ export function CatalogTab() {
 
   async function confirmRemoveCollection() {
     if (!canSaveCollections || !removeTarget || removeBusy) return
+    const targetId = removeTarget.id
     setRemoveBusy(true)
     setRemoveError("")
     try {
-      const removed = await fetchApi<{ success: boolean; id: number }>(`/api/catalog/collections/${removeTarget.id}`, { method: "DELETE" })
+      const removed = await fetchApi<{ success: boolean; id: number }>(`/api/catalog/collections/${targetId}`, { method: "DELETE" })
       collectionsRevision.current += 1
       setCollections(current => removeCollection(current, removed.id))
       if (view?.type === "collection" && view.id === removed.id) setView(null)
       setRemoveTarget(null)
     } catch (error) {
-      setRemoveError(collectionMessage(t, error))
-      if (isAmbiguousCollectionFailure(error)) {
-        collectionsRevision.current += 1
-        await reloadCollections()
+      if (!isAmbiguousCollectionFailure(error)) {
+        setRemoveError(collectionMessage(t, error, "deleteFailed"))
+        return
       }
+      collectionsRevision.current += 1
+      const next = await reloadCollections()
+      if (next && !next.some(collection => collection.id === targetId)) {
+        // La ausencia confirmada cierra el diálogo; no debe repetirse el DELETE.
+        setRemoveError("")
+        setRemoveTarget(null)
+      } else setRemoveError(collectionMessage(t, error, "deleteFailed"))
     } finally {
       setRemoveBusy(false)
     }
@@ -1571,6 +1634,19 @@ export function CatalogTab() {
         </div>
       )}
 
+      {!collectionsLoaded && !collectionsLoadError && (
+        <p role="status" className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />{t("catalog.collections.loading")}
+        </p>
+      )}
+      {collectionsLoadError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-500">
+          <p className="m-0">{t("catalog.collections.loadError")}</p>
+          <Button variant="outline" size="sm" disabled={collectionBusy || removeBusy}
+            onClick={() => { void reloadCollections() }}>{t("actions.retry")}</Button>
+        </div>
+      )}
+
       {items && results && (
         <div className="grid gap-6">
           {!results.apps.length && !results.tools.length && (
@@ -1702,8 +1778,9 @@ export function CatalogTab() {
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
 
       {picker && canSaveCollections && (
-        <CollectionPicker item={picker} collections={collections} canEdit={canSaveCollections}
-          busy={collectionBusy} error={collectionError}
+        <CollectionPicker item={picker} collections={collections} loaded={collectionsLoaded} canEdit={canSaveCollections}
+          busy={collectionBusy} error={collectionError} loadError={collectionsLoadError}
+          onRetryLoad={() => { void reloadCollections() }}
           onToggle={(id, present) => { void toggleCollection(id, present) }}
           onCreate={name => { void createCollectionFromPicker(name) }}
           onClose={() => { setPicker(null); setCollectionError("") }} />

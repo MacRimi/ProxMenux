@@ -44,6 +44,8 @@
       "deleteConfirm": "Sammlung „{name}“ löschen? Die Anwendungen bleiben im Katalog und in ihren anderen Sammlungen.",
       "empty": "In dieser Sammlung sind noch keine Anwendungen.",
       "emptyHint": "Mit dem Lesezeichen einer Anwendung fügst du sie hier hinzu.",
+      "loading": "Sammlungen werden geladen…",
+      "loadError": "Die Sammlungen konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
       "errors": {
         "duplicate": "Eine Sammlung mit diesem Namen gibt es schon.",
         "empty": "Gib einen Namen für die Sammlung ein.",
@@ -52,7 +54,8 @@
         "notFound": "Diese Sammlung gibt es nicht mehr.",
         "tooManyCollections": "Du hast das Limit von 50 Sammlungen erreicht.",
         "tooManyItems": "Diese Sammlung ist voll (höchstens 200 Anwendungen).",
-        "generic": "Die Sammlung konnte nicht gespeichert werden."
+        "generic": "Die Sammlung konnte nicht gespeichert werden.",
+        "deleteFailed": "Die Sammlung konnte nicht gelöscht werden."
       }
     },
     "sourceOci": "OCI manager Apps",
