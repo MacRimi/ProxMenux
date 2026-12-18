@@ -360,6 +360,8 @@
         "tooLong": "The name is too long (64 characters at most).",
         "default": "The Saved collection cannot be renamed or deleted.",
         "notFound": "That collection no longer exists.",
+        "tooManyCollections": "You have reached the limit of 50 collections.",
+        "tooManyItems": "This collection is full (200 applications at most).",
         "generic": "The collection could not be saved."
       }
     },

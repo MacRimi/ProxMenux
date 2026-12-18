@@ -180,6 +180,10 @@ class Profiles(unittest.TestCase):
         self.assertTrue(permissions.allows(operator, permissions.TICKET))
         self.assertFalse(permissions.allows(observer, permissions.TICKET))
         self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True))
+        self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                           scope="full_admin"))
+        self.assertFalse(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                            scope="read_only"))
         self.assertFalse(permissions.allows(observer, permissions.SELF))  # read-only mode: no account
 
 

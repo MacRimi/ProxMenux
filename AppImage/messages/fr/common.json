@@ -50,6 +50,8 @@
         "tooLong": "Le nom est trop long (64 caractères au maximum).",
         "default": "La collection Enregistrées ne peut pas être renommée ni supprimée.",
         "notFound": "Cette collection n'existe plus.",
+        "tooManyCollections": "Vous avez atteint la limite de 50 collections.",
+        "tooManyItems": "Cette collection est pleine (200 applications au maximum).",
         "generic": "La collection n'a pas pu être enregistrée."
       }
     },

@@ -202,6 +202,8 @@
         "tooLong": "Názov je príliš dlhý (najviac 64 znakov).",
         "default": "Kolekciu Uložené nie je možné premenovať ani odstrániť.",
         "notFound": "Táto kolekcia už neexistuje.",
+        "tooManyCollections": "Dosiahli ste limit 50 kolekcií.",
+        "tooManyItems": "Táto kolekcia je plná (najviac 200 aplikácií).",
         "generic": "Kolekciu sa nepodarilo uložiť."
       }
     },

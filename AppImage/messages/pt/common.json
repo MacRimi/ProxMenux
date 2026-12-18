@@ -50,6 +50,8 @@
         "tooLong": "O nome é demasiado longo (64 caracteres no máximo).",
         "default": "A coleção Guardadas não pode ser renomeada nem eliminada.",
         "notFound": "Essa coleção já não existe.",
+        "tooManyCollections": "Atingiste o limite de 50 coleções.",
+        "tooManyItems": "Esta coleção está cheia (200 aplicações no máximo).",
         "generic": "Não foi possível guardar a coleção."
       }
     },

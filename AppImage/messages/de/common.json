@@ -50,6 +50,8 @@
         "tooLong": "Der Name ist zu lang (höchstens 64 Zeichen).",
         "default": "Die Sammlung „Gespeichert“ lässt sich nicht umbenennen oder löschen.",
         "notFound": "Diese Sammlung gibt es nicht mehr.",
+        "tooManyCollections": "Du hast das Limit von 50 Sammlungen erreicht.",
+        "tooManyItems": "Diese Sammlung ist voll (höchstens 200 Anwendungen).",
         "generic": "Die Sammlung konnte nicht gespeichert werden."
       }
     },

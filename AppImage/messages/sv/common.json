@@ -50,6 +50,8 @@
         "tooLong": "Namnet är för långt (högst 64 tecken).",
         "default": "Samlingen Sparade kan inte byta namn på eller tas bort.",
         "notFound": "Den samlingen finns inte längre.",
+        "tooManyCollections": "Du har nått gränsen på 50 samlingar.",
+        "tooManyItems": "Den här samlingen är full (högst 200 program).",
         "generic": "Samlingen kunde inte sparas."
       }
     },

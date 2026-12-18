@@ -765,6 +765,45 @@ def _maybe_rehash_password(password, current_hash):
 
 OIDC_PREFIX = "oidc:"
 
+# Stable owner keys of the server-side state kept per account (catalog
+# collections, and any future state that follows the same rule). They are
+# derived here from the verified account, never taken from the request:
+# local accounts use their uid, OIDC subjects their immutable subject and
+# Proxmox accounts their user id with its realm. Prefixes keep every kind
+# of account apart even when their visible names match.
+LOCAL_OWNER_PREFIX = "local:"
+OIDC_OWNER_PREFIX = "oidc:"
+PROXMOX_OWNER_PREFIX = "proxmox:"
+EXTERNAL_OWNER_PREFIX = "account:"
+_PROXMOX_USERID = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
+
+
+def account_owner_key(username, config=None):
+    """Stable server-side owner key of the account behind `username`.
+
+    `username` is the verified account of a request (see jwt_middleware):
+    None without an account, ``oidc:<sub>`` for an OIDC subject, a local
+    username or a Proxmox user id. A local account is keyed by its uid, so
+    deleting it and creating another account with the same name gives the
+    new one a different key and none of the old data.
+    """
+    if not isinstance(username, str) or not username:
+        return None
+    if username.startswith(OIDC_PREFIX):
+        return OIDC_OWNER_PREFIX + username[len(OIDC_PREFIX):]
+    user = find_user(username, config)
+    if user is not None:
+        uid = user.get("uid")
+        if isinstance(uid, str) and uid:
+            return LOCAL_OWNER_PREFIX + uid
+        return None
+    if _PROXMOX_USERID.match(username):
+        return PROXMOX_OWNER_PREFIX + username
+    # Unknown identities (for example a mocked session) still stay isolated
+    # in their own server-derived namespace, never in the shared local one.
+    digest = hashlib.sha256(username.encode("utf-8")).hexdigest()
+    return EXTERNAL_OWNER_PREFIX + digest
+
 
 def generate_token(username=None, *, oidc_identity=None):
     """Generate a JWT token for the given local user, or for a subject of

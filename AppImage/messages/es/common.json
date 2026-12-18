@@ -50,6 +50,8 @@
         "tooLong": "El nombre es demasiado largo (64 caracteres como máximo).",
         "default": "La colección Guardadas no se puede cambiar de nombre ni eliminar.",
         "notFound": "Esa colección ya no existe.",
+        "tooManyCollections": "Has alcanzado el límite de 50 colecciones.",
+        "tooManyItems": "Esta colección está llena (200 aplicaciones como máximo).",
         "generic": "No se pudo guardar la colección."
       }
     },

@@ -1,13 +1,19 @@
-"""Saved applications and the collections of the Catalog, per user.
+"""Saved applications and the collections of the Catalog, per account.
 
-The data model lives in catalog_collections; the routes use the identity of
-the session as the owner (permissions.py). Every test works on its own
-temporary database.
+The data model lives in catalog_collections; the routes use the stable
+server-derived owner key of the session identity (permissions.py). Every
+test works on its own temporary database, and the ones about accounts also
+on a temporary auth.json.
 """
 
+import contextlib
+import importlib.util
+import io
 import os
+from contextlib import contextmanager
 from pathlib import Path
 import re
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -16,26 +22,78 @@ from unittest import mock
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
+import auth_manager  # noqa: E402
 import catalog_collections as collections  # noqa: E402
 import permissions  # noqa: E402
+
+PASSWORD = "Fixture-Passw0rd!"
+ALICE = "local:alice-0001"
+BOB = "local:bob-0002"
 
 
 class CollectionTestCase(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
         self.db = os.path.join(folder.name, "health_monitor.db")
         patcher = mock.patch.object(collections, "DB_PATH", self.db)
         patcher.start()
         self.addCleanup(patcher.stop)
+        auth_patch = mock.patch.multiple(
+            auth_manager, CONFIG_DIR=self.root,
+            AUTH_CONFIG_FILE=self.root / "auth.json",
+            SETUP_CODE_FILE=self.root / "monitor-setup-code")
+        auth_patch.start()
+        self.addCleanup(auth_patch.stop)
+        auth_manager._invalidate_revoked_cache()
 
-    def saved(self, owner="alice"):
+    def saved(self, owner=ALICE):
         return next(c for c in collections.list_collections(owner) if c["is_default"])
+
+    def local_account(self, username):
+        if not auth_manager.load_auth_config().get("enabled"):
+            self.assertTrue(auth_manager.setup_auth("admin", PASSWORD)[0])
+        self.assertTrue(auth_manager.create_user(username, PASSWORD, "operator")[0])
+        return auth_manager.find_user(username)
+
+    def owner_of(self, username):
+        return collections.owner_for({"username": username,
+                                      "owner": auth_manager.account_owner_key(username)})
+
+    def legacy_rows(self, entries):
+        """Insert collections as the previous version stored them: owner is
+        the username (or OIDC subject/user@realm) as a plain string."""
+        conn = sqlite3.connect(self.db)
+        try:
+            collections.create_tables(conn)
+            for owner, name, default, items in entries:
+                cursor = conn.execute(
+                    "INSERT INTO catalog_collections "
+                    "(owner, name, created_at, updated_at, is_default) "
+                    "VALUES (?, ?, '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00', ?)",
+                    (owner, name, 1 if default else 0))
+                collection_id = cursor.lastrowid
+                for key in items:
+                    conn.execute(
+                        "INSERT INTO catalog_collection_items (collection_id, item_key, added_at) "
+                        "VALUES (?, ?, '2026-01-01T00:00:00+00:00')", (collection_id, key))
+            conn.commit()
+        finally:
+            conn.close()
+
+    def owners_in_db(self):
+        conn = sqlite3.connect(self.db)
+        try:
+            return [row[0] for row in conn.execute(
+                "SELECT DISTINCT owner FROM catalog_collections ORDER BY owner")]
+        finally:
+            conn.close()
 
 
 class DefaultCollectionTests(CollectionTestCase):
     def test_the_first_read_creates_saved(self):
-        created = collections.list_collections("alice")
+        created = collections.list_collections(ALICE)
         self.assertEqual([c["name"] for c in created], ["Saved"])
         self.assertTrue(created[0]["is_default"])
         self.assertEqual(created[0]["item_keys"], [])
@@ -43,27 +101,27 @@ class DefaultCollectionTests(CollectionTestCase):
     def test_saved_is_created_once(self):
         first = self.saved()
         self.assertEqual(self.saved()["id"], first["id"])
-        self.assertEqual(len(collections.list_collections("alice")), 1)
+        self.assertEqual(len(collections.list_collections(ALICE)), 1)
 
     def test_saved_cannot_be_renamed_or_deleted(self):
         saved = self.saved()
         with self.assertRaises(collections.CollectionError) as raised:
-            collections.rename_collection("alice", saved["id"], "Favourites")
+            collections.rename_collection(ALICE, saved["id"], "Favourites")
         self.assertEqual(raised.exception.code, "default_collection")
         with self.assertRaises(collections.CollectionError) as raised:
-            collections.delete_collection("alice", saved["id"])
+            collections.delete_collection(ALICE, saved["id"])
         self.assertEqual(raised.exception.code, "default_collection")
 
     def test_saved_is_listed_before_the_own_collections(self):
-        collections.create_collection("alice", "Zeta")
-        collections.create_collection("alice", "alpha")
-        names = [c["name"] for c in collections.list_collections("alice")]
+        collections.create_collection(ALICE, "Zeta")
+        collections.create_collection(ALICE, "alpha")
+        names = [c["name"] for c in collections.list_collections(ALICE)]
         self.assertEqual(names, ["Saved", "alpha", "Zeta"])
 
 
 class CollectionCrudTests(CollectionTestCase):
     def test_a_collection_is_created_with_a_trimmed_name(self):
-        created = collections.create_collection("alice", "  Work  ")
+        created = collections.create_collection(ALICE, "  Work  ")
         self.assertEqual(created["name"], "Work")
         self.assertFalse(created["is_default"])
         self.assertEqual(created["item_keys"], [])
@@ -72,74 +130,74 @@ class CollectionCrudTests(CollectionTestCase):
         for name in ("", "   ", None, 42):
             with self.subTest(name=name):
                 with self.assertRaises(collections.CollectionError) as raised:
-                    collections.create_collection("alice", name)
+                    collections.create_collection(ALICE, name)
                 self.assertEqual(raised.exception.code, "invalid_name" if name in (None, 42) else "empty_name")
 
     def test_a_long_name_is_refused(self):
         with self.assertRaises(collections.CollectionError) as raised:
-            collections.create_collection("alice", "x" * (collections.MAX_NAME + 1))
+            collections.create_collection(ALICE, "x" * (collections.MAX_NAME + 1))
         self.assertEqual(raised.exception.code, "name_too_long")
 
     def test_a_duplicate_name_is_refused_without_case(self):
-        collections.create_collection("alice", "Work")
+        collections.create_collection(ALICE, "Work")
         with self.assertRaises(collections.CollectionError) as raised:
-            collections.create_collection("alice", "work")
+            collections.create_collection(ALICE, "work")
         self.assertEqual(raised.exception.code, "duplicate_name")
         self.assertEqual(raised.exception.status, 409)
 
     def test_the_default_name_cannot_be_used_by_another_collection(self):
         self.saved()
         with self.assertRaises(collections.CollectionError) as raised:
-            collections.create_collection("alice", "saved")
+            collections.create_collection(ALICE, "saved")
         self.assertEqual(raised.exception.code, "duplicate_name")
 
     def test_a_collection_is_renamed(self):
-        created = collections.create_collection("alice", "Work")
-        renamed = collections.rename_collection("alice", created["id"], "Office")
+        created = collections.create_collection(ALICE, "Work")
+        renamed = collections.rename_collection(ALICE, created["id"], "Office")
         self.assertEqual(renamed["name"], "Office")
-        self.assertEqual(collections.list_collections("alice")[1]["name"], "Office")
+        self.assertEqual(collections.list_collections(ALICE)[1]["name"], "Office")
 
     def test_a_collection_is_renamed_only_once(self):
-        collections.create_collection("alice", "Work")
-        other = collections.create_collection("alice", "Home")
+        collections.create_collection(ALICE, "Work")
+        other = collections.create_collection(ALICE, "Home")
         with self.assertRaises(collections.CollectionError) as raised:
-            collections.rename_collection("alice", other["id"], "Work")
+            collections.rename_collection(ALICE, other["id"], "Work")
         self.assertEqual(raised.exception.code, "duplicate_name")
 
     def test_a_collection_is_deleted_with_its_entries(self):
-        created = collections.create_collection("alice", "Work")
-        collections.set_item("alice", created["id"], "oci:jellyfin", True)
-        self.assertEqual(collections.delete_collection("alice", created["id"]), created["id"])
-        self.assertEqual([c["name"] for c in collections.list_collections("alice")], ["Saved"])
+        created = collections.create_collection(ALICE, "Work")
+        collections.set_item(ALICE, created["id"], "oci:jellyfin", True)
+        self.assertEqual(collections.delete_collection(ALICE, created["id"]), created["id"])
+        self.assertEqual([c["name"] for c in collections.list_collections(ALICE)], ["Saved"])
         # The entries left with it: a new collection starts empty.
-        again = collections.create_collection("alice", "Work")
+        again = collections.create_collection(ALICE, "Work")
         self.assertEqual(again["item_keys"], [])
 
     def test_a_missing_collection_is_not_found(self):
         with self.assertRaises(collections.CollectionError) as raised:
-            collections.delete_collection("alice", 999)
+            collections.delete_collection(ALICE, 999)
         self.assertEqual((raised.exception.code, raised.exception.status), ("not_found", 404))
 
 
 class CollectionItemTests(CollectionTestCase):
     def test_an_application_is_added_once_and_removed(self):
         saved = self.saved()
-        added = collections.set_item("alice", saved["id"], "oci:jellyfin", True)
+        added = collections.set_item(ALICE, saved["id"], "oci:jellyfin", True)
         self.assertEqual(added["item_keys"], ["oci:jellyfin"])
-        again = collections.set_item("alice", saved["id"], "oci:jellyfin", True)
+        again = collections.set_item(ALICE, saved["id"], "oci:jellyfin", True)
         self.assertEqual(again["item_keys"], ["oci:jellyfin"])
-        removed = collections.set_item("alice", saved["id"], "oci:jellyfin", False)
+        removed = collections.set_item(ALICE, saved["id"], "oci:jellyfin", False)
         self.assertEqual(removed["item_keys"], [])
 
     def test_removing_what_is_not_there_is_not_an_error(self):
         saved = self.saved()
-        removed = collections.set_item("alice", saved["id"], "cs:plex", False)
+        removed = collections.set_item(ALICE, saved["id"], "cs:plex", False)
         self.assertEqual(removed["item_keys"], [])
 
     def test_every_kind_of_key_is_kept_in_the_order_it_was_added(self):
         saved = self.saved()
         for key in ("cs:plex", "oci:jellyfin", "pmx:0123456789abcdef"):
-            collections.set_item("alice", saved["id"], key, True)
+            collections.set_item(ALICE, saved["id"], key, True)
         self.assertEqual(self.saved()["item_keys"],
                          ["cs:plex", "oci:jellyfin", "pmx:0123456789abcdef"])
 
@@ -149,36 +207,260 @@ class CollectionItemTests(CollectionTestCase):
                     "cs:plex' OR 1=1", None, ["oci:jellyfin"], "oci:" + "x" * 200):
             with self.subTest(key=key):
                 with self.assertRaises(collections.CollectionError) as raised:
-                    collections.set_item("alice", saved["id"], key, True)
+                    collections.set_item(ALICE, saved["id"], key, True)
                 self.assertEqual(raised.exception.code, "invalid_item")
 
     def test_present_has_to_be_a_boolean(self):
         saved = self.saved()
         with self.assertRaises(collections.CollectionError):
-            collections.set_item("alice", saved["id"], "oci:jellyfin", "yes")
+            collections.set_item(ALICE, saved["id"], "oci:jellyfin", "yes")
 
     def test_the_same_application_lives_in_several_collections(self):
         saved = self.saved()
-        work = collections.create_collection("alice", "Work")
-        collections.set_item("alice", saved["id"], "oci:jellyfin", True)
-        collections.set_item("alice", work["id"], "oci:jellyfin", True)
-        listed = collections.list_collections("alice")
+        work = collections.create_collection(ALICE, "Work")
+        collections.set_item(ALICE, saved["id"], "oci:jellyfin", True)
+        collections.set_item(ALICE, work["id"], "oci:jellyfin", True)
+        listed = collections.list_collections(ALICE)
         self.assertEqual([c["item_keys"] for c in listed], [["oci:jellyfin"], ["oci:jellyfin"]])
+
+
+class CollectionListingTests(CollectionTestCase):
+    def traced_list(self, owner):
+        statements = []
+        original = collections._connection
+
+        @contextmanager
+        def traced_connection():
+            with original() as conn:
+                conn.set_trace_callback(statements.append)
+                yield conn
+
+        with mock.patch.object(collections, "_connection", traced_connection):
+            listed = collections.list_collections(owner)
+        return listed, statements
+
+    def test_reading_collections_does_not_add_a_query_per_collection(self):
+        collections.create_collection(ALICE, "Work", "oci:item-0")
+        _, few = self.traced_list(ALICE)
+        for index in range(1, 21):
+            collections.create_collection(ALICE, f"Collection {index}", f"oci:item-{index}")
+        listed, many = self.traced_list(ALICE)
+        self.assertEqual(len(listed), 22)
+        self.assertEqual(len(many), len(few))
+        selects = [statement for statement in many
+                   if statement.lstrip().upper().startswith("SELECT")]
+        self.assertLessEqual(len(selects), 3)
+
+    def test_listing_keeps_collection_and_item_order_in_bulk(self):
+        saved = self.saved()
+        work = collections.create_collection(ALICE, "Work")
+        collections.create_collection(ALICE, "alpha")
+        conn = sqlite3.connect(self.db)
+        try:
+            for collection_id, key, added_at in (
+                    (saved["id"], "oci:second", "2026-01-02T00:00:00+00:00"),
+                    (work["id"], "cs:beta", "2026-01-03T00:00:00+00:00"),
+                    (saved["id"], "cs:first", "2026-01-01T00:00:00+00:00"),
+                    (work["id"], "oci:alpha", "2026-01-01T00:00:00+00:00"),
+                    (work["id"], "pmx:tie-a", "2026-01-04T00:00:00+00:00"),
+                    (work["id"], "pmx:tie-b", "2026-01-04T00:00:00+00:00")):
+                conn.execute(
+                    "INSERT INTO catalog_collection_items (collection_id, item_key, added_at) "
+                    "VALUES (?, ?, ?)", (collection_id, key, added_at))
+            conn.commit()
+        finally:
+            conn.close()
+        listed = collections.list_collections(ALICE)
+        self.assertEqual([c["name"] for c in listed], ["Saved", "alpha", "Work"])
+        self.assertEqual([c["item_keys"] for c in listed], [
+            ["cs:first", "oci:second"],
+            [],
+            ["oci:alpha", "cs:beta", "pmx:tie-a", "pmx:tie-b"],
+        ])
+
+
+class CollectionAtomicCreateTests(CollectionTestCase):
+    def test_a_collection_and_its_application_are_created_together(self):
+        created = collections.create_collection(ALICE, "Work", "oci:jellyfin")
+        self.assertEqual(created["item_keys"], ["oci:jellyfin"])
+        listed = collections.list_collections(ALICE)
+        self.assertEqual([(c["name"], c["item_keys"]) for c in listed],
+                         [("Saved", []), ("Work", ["oci:jellyfin"])])
+        other = collections.create_collection_with_item(ALICE, "Home", "cs:plex")
+        self.assertEqual(other["item_keys"], ["cs:plex"])
+
+    def test_an_invalid_application_does_not_create_the_collection(self):
+        with self.assertRaises(collections.CollectionError) as raised:
+            collections.create_collection(ALICE, "Work", "not-a-key")
+        self.assertEqual(raised.exception.code, "invalid_item")
+        self.assertEqual([c["name"] for c in collections.list_collections(ALICE)],
+                         ["Saved"])
+
+    def test_a_failure_adding_the_application_rolls_back_the_collection(self):
+        # The collection row is inserted first; simulate the following step
+        # (adding the application) failing, as a database error would.
+        with mock.patch.object(collections, "_insert_item",
+                               side_effect=sqlite3.OperationalError("disk I/O error")):
+            with self.assertRaises(sqlite3.OperationalError):
+                collections.create_collection(ALICE, "Work", "oci:jellyfin")
+        # Nothing of the half-finished operation remains, so retrying the same
+        # name works and stores the application without duplicating anything.
+        self.assertEqual([c["name"] for c in collections.list_collections(ALICE)],
+                         ["Saved"])
+        created = collections.create_collection(ALICE, "Work", "oci:jellyfin")
+        self.assertEqual(created["item_keys"], ["oci:jellyfin"])
+        self.assertEqual([c["name"] for c in collections.list_collections(ALICE)],
+                         ["Saved", "Work"])
+
+
+class CollectionLimitTests(CollectionTestCase):
+    def test_an_owner_cannot_create_more_than_the_collection_limit(self):
+        for index in range(collections.MAX_COLLECTIONS_PER_OWNER - 1):
+            collections.create_collection(ALICE, f"Work {index}")
+        # Saved plus the own collections already fill the owner's allowance.
+        with self.assertRaises(collections.CollectionError) as raised:
+            collections.create_collection(ALICE, "One more")
+        self.assertEqual((raised.exception.code, raised.exception.status),
+                         ("too_many_collections", 400))
+        self.assertEqual(len(collections.list_collections(ALICE)),
+                         collections.MAX_COLLECTIONS_PER_OWNER)
+        # Another owner has their own independent allowance.
+        self.assertEqual(collections.create_collection(BOB, "Work")["name"], "Work")
+        # Deleting one frees a slot for a new one.
+        removable = next(c for c in collections.list_collections(ALICE)
+                         if not c["is_default"])
+        collections.delete_collection(ALICE, removable["id"])
+        self.assertEqual(collections.create_collection(ALICE, "One more")["name"], "One more")
+
+    def test_the_collection_limit_keeps_older_collections_over_it(self):
+        entries = [(ALICE, f"Legacy {index}", index == 0, []) for index in range(
+            collections.MAX_COLLECTIONS_PER_OWNER + 2)]
+        self.legacy_rows(entries)
+        listed = collections.list_collections(ALICE)
+        self.assertEqual(len(listed), collections.MAX_COLLECTIONS_PER_OWNER + 2)
+        with self.assertRaises(collections.CollectionError) as raised:
+            collections.create_collection(ALICE, "New")
+        self.assertEqual((raised.exception.code, raised.exception.status),
+                         ("too_many_collections", 400))
+        # Existing collections remain usable and can be removed.
+        removable = next(c for c in listed if not c["is_default"])
+        renamed = collections.rename_collection(ALICE, removable["id"], "Renamed")
+        self.assertEqual(renamed["name"], "Renamed")
+        collections.delete_collection(ALICE, removable["id"])
+        self.assertEqual(len(collections.list_collections(ALICE)),
+                         collections.MAX_COLLECTIONS_PER_OWNER + 1)
+
+    def test_a_collection_cannot_hold_more_than_the_item_limit(self):
+        saved = self.saved()
+        keys = [f"oci:app-{index}" for index in range(collections.MAX_ITEMS_PER_COLLECTION)]
+        for key in keys:
+            collections.set_item(ALICE, saved["id"], key, True)
+        with self.assertRaises(collections.CollectionError) as raised:
+            collections.set_item(ALICE, saved["id"], "oci:one-more", True)
+        self.assertEqual((raised.exception.code, raised.exception.status),
+                         ("too_many_items", 400))
+        self.assertEqual(self.saved()["item_keys"], keys)
+        # Adding what is already there stays idempotent at the limit.
+        self.assertEqual(collections.set_item(ALICE, saved["id"], keys[-1], True)["item_keys"], keys)
+        # Removing one frees a slot for another application.
+        collections.set_item(ALICE, saved["id"], keys[0], False)
+        updated = collections.set_item(ALICE, saved["id"], "oci:one-more", True)
+        self.assertEqual(len(updated["item_keys"]), collections.MAX_ITEMS_PER_COLLECTION)
+        self.assertEqual(updated["item_keys"][-1], "oci:one-more")
+        # A different collection has its own item limit.
+        work = collections.create_collection(ALICE, "Work")
+        self.assertEqual(collections.set_item(ALICE, work["id"], "cs:plex", True)["item_keys"],
+                         ["cs:plex"])
+
+    def test_older_entries_missing_from_the_catalog_count_and_are_kept(self):
+        saved = self.saved()
+        keys = [f"cs:retired-{index}" for index in range(collections.MAX_ITEMS_PER_COLLECTION)]
+        for key in keys:
+            collections.set_item(ALICE, saved["id"], key, True)
+        # A key whose application left the catalog is still stored and blocks
+        # new entries until a slot is freed; adding it again or removing it
+        # keeps working.
+        with self.assertRaises(collections.CollectionError) as raised:
+            collections.set_item(ALICE, saved["id"], "oci:new-app", True)
+        self.assertEqual(raised.exception.code, "too_many_items")
+        self.assertEqual(self.saved()["item_keys"], keys)
+        self.assertEqual(collections.set_item(ALICE, saved["id"], keys[0], True)["item_keys"], keys)
+        collections.set_item(ALICE, saved["id"], keys[0], False)
+        updated = collections.set_item(ALICE, saved["id"], "oci:new-app", True)
+        self.assertNotIn(keys[0], updated["item_keys"])
+        self.assertEqual(updated["item_keys"][-1], "oci:new-app")
+
+    def test_existing_entries_over_the_limit_are_not_truncated(self):
+        saved = self.saved()
+        extra = 3
+        conn = sqlite3.connect(self.db)
+        try:
+            for index in range(collections.MAX_ITEMS_PER_COLLECTION + extra):
+                conn.execute(
+                    "INSERT INTO catalog_collection_items (collection_id, item_key, added_at) "
+                    "VALUES (?, ?, '2026-01-01T00:00:00+00:00')",
+                    (saved["id"], f"pmx:legacy-{index}"))
+            conn.commit()
+        finally:
+            conn.close()
+        listed = self.saved()
+        self.assertEqual(len(listed["item_keys"]),
+                         collections.MAX_ITEMS_PER_COLLECTION + extra)
+        with self.assertRaises(collections.CollectionError) as raised:
+            collections.set_item(ALICE, saved["id"], "oci:new-app", True)
+        self.assertEqual(raised.exception.code, "too_many_items")
+        self.assertEqual(len(self.saved()["item_keys"]),
+                         collections.MAX_ITEMS_PER_COLLECTION + extra)
+        # Removing an old entry never removes any other, even above the limit.
+        removed = collections.set_item(ALICE, saved["id"], listed["item_keys"][0], False)
+        self.assertEqual(len(removed["item_keys"]),
+                         collections.MAX_ITEMS_PER_COLLECTION + extra - 1)
+        self.assertNotIn(listed["item_keys"][0], removed["item_keys"])
+
+    def test_migration_keeps_every_entry_when_the_merge_exceeds_the_limit(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        with mock.patch.object(collections, "MAX_ITEMS_PER_COLLECTION", 4):
+            self.legacy_rows([("alice", "Saved", True,
+                               [f"oci:old-{i}" for i in range(3)])])
+            conn = sqlite3.connect(self.db)
+            try:
+                cursor = conn.execute(
+                    "INSERT INTO catalog_collections "
+                    "(owner, name, created_at, updated_at, is_default) "
+                    "VALUES (?, 'Saved', '2026-01-02T00:00:00+00:00', "
+                    "'2026-01-02T00:00:00+00:00', 1)", (target,))
+                for index in range(3):
+                    conn.execute(
+                        "INSERT INTO catalog_collection_items (collection_id, item_key, added_at) "
+                        "VALUES (?, ?, '2026-01-02T00:00:00+00:00')",
+                        (cursor.lastrowid, f"cs:new-{index}"))
+                conn.commit()
+                collections.migrate_owners(conn)
+                conn.commit()
+            finally:
+                conn.close()
+            saved = self.saved(target)
+            self.assertEqual(len(saved["item_keys"]), 6)
+            self.assertTrue(saved["is_default"])
+            with self.assertRaises(collections.CollectionError) as raised:
+                collections.set_item(target, saved["id"], "pmx:one-more", True)
+            self.assertEqual(raised.exception.code, "too_many_items")
 
 
 class OwnerIsolationTests(CollectionTestCase):
     def test_each_owner_has_their_own_saved(self):
-        alice = self.saved("alice")
-        bob = self.saved("bob")
+        alice = self.saved(ALICE)
+        bob = self.saved(BOB)
         self.assertNotEqual(alice["id"], bob["id"])
-        collections.set_item("alice", alice["id"], "oci:jellyfin", True)
-        self.assertEqual(self.saved("bob")["item_keys"], [])
+        collections.set_item(ALICE, alice["id"], "oci:jellyfin", True)
+        self.assertEqual(self.saved(BOB)["item_keys"], [])
 
     def test_another_owners_collection_cannot_be_changed(self):
-        alice = collections.create_collection("alice", "Work")
-        for change in (lambda: collections.rename_collection("bob", alice["id"], "Mine"),
-                       lambda: collections.delete_collection("bob", alice["id"]),
-                       lambda: collections.set_item("bob", alice["id"], "oci:jellyfin", True)):
+        alice = collections.create_collection(ALICE, "Work")
+        for change in (lambda: collections.rename_collection(BOB, alice["id"], "Mine"),
+                       lambda: collections.delete_collection(BOB, alice["id"]),
+                       lambda: collections.set_item(BOB, alice["id"], "oci:jellyfin", True)):
             with self.subTest(change=change):
                 with self.assertRaises(collections.CollectionError) as raised:
                     change()
@@ -186,7 +468,159 @@ class OwnerIsolationTests(CollectionTestCase):
 
     def test_a_monitor_without_accounts_keeps_one_local_owner(self):
         self.assertEqual(collections.owner_for(None), collections.LOCAL_OWNER)
-        self.assertEqual(collections.owner_for("alice"), "alice")
+        self.assertEqual(collections.owner_for({"username": None, "owner": None,
+                                                "profile": "admin"}), collections.LOCAL_OWNER)
+
+    def test_local_oidc_and_proxmox_accounts_use_different_stable_keys(self):
+        alice = self.local_account("alice")
+        local_key = auth_manager.account_owner_key("alice")
+        self.assertEqual(local_key, collections.LOCAL_ACCOUNT_PREFIX + alice["uid"])
+        self.assertNotIn("alice", local_key)
+        self.assertEqual(auth_manager.account_owner_key("oidc:subject-1"), "oidc:subject-1")
+        self.assertEqual(auth_manager.account_owner_key("root@pam"), "proxmox:root@pam")
+        self.assertIsNone(auth_manager.account_owner_key(None))
+        self.assertEqual(self.owner_of("alice"), local_key)
+        self.assertEqual(collections.owner_for({"username": "oidc:subject-1",
+                                                "owner": "oidc:subject-1"}), "oidc:subject-1")
+        self.assertEqual(collections.owner_for({"username": "root@pam",
+                                                "owner": "proxmox:root@pam"}), "proxmox:root@pam")
+        # A local account named like an OIDC subject or Proxmox user id cannot
+        # happen (the username rules forbid ':' and '@'), and their namespaces
+        # remain separate.
+        self.assertNotEqual(local_key, auth_manager.account_owner_key("oidc:alice"))
+        self.assertNotEqual(local_key, auth_manager.account_owner_key("alice@pve"))
+
+    def test_a_recreated_local_account_cannot_see_or_change_the_previous_data(self):
+        old = self.local_account("alice")
+        old_owner = auth_manager.account_owner_key("alice")
+        collections.set_item(old_owner, self.saved(old_owner)["id"], "oci:jellyfin", True)
+        old_collection = collections.create_collection(old_owner, "Work")
+        collections.set_item(old_owner, old_collection["id"], "cs:plex", True)
+
+        self.assertTrue(auth_manager.delete_user("alice")[0])
+        new = self.local_account("alice")
+        self.assertNotEqual(old["uid"], new["uid"])
+        new_owner = auth_manager.account_owner_key("alice")
+        self.assertNotEqual(old_owner, new_owner)
+
+        # The new account gets a fresh Saved, never the old one.
+        created = collections.list_collections(new_owner)
+        self.assertEqual([c["name"] for c in created], ["Saved"])
+        self.assertEqual(created[0]["item_keys"], [])
+        self.assertNotEqual(created[0]["id"], self.saved(old_owner)["id"])
+        # Nor can it read, rename, delete or change any collection of the old
+        # account by id.
+        for change in (lambda: collections.rename_collection(new_owner, old_collection["id"], "Mine"),
+                       lambda: collections.delete_collection(new_owner, old_collection["id"]),
+                       lambda: collections.set_item(new_owner, old_collection["id"], "oci:jellyfin", True)):
+            with self.subTest(change=change):
+                with self.assertRaises(collections.CollectionError) as raised:
+                    change()
+                self.assertEqual((raised.exception.code, raised.exception.status), ("not_found", 404))
+        # The old rows are still in the database under the old uid key.
+        self.assertIn(old_owner, self.owners_in_db())
+        self.assertEqual(
+            collections.list_collections(old_owner)[1]["item_keys"], ["cs:plex"])
+
+
+class OwnerMigrationTests(CollectionTestCase):
+    def test_legacy_local_username_moves_to_the_current_account_uid(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin", "cs:plex"]),
+                          ("alice", "Work", False, ["pmx:abc123"])])
+        listed = collections.list_collections(target)
+        self.assertEqual([(c["name"], c["item_keys"]) for c in listed],
+                         [("Saved", ["oci:jellyfin", "cs:plex"]),
+                          ("Work", ["pmx:abc123"])])
+        self.assertNotIn("alice", self.owners_in_db())
+
+    def test_legacy_oidc_subject_and_proxmox_user_keep_their_data(self):
+        self.legacy_rows([("oidc:subject-1", "Saved", True, ["oci:jellyfin"]),
+                          ("root@pam", "Saved", True, ["cs:plex"])])
+        self.assertEqual(collections.list_collections("oidc:subject-1")[0]["item_keys"],
+                         ["oci:jellyfin"])
+        proxmox = collections.list_collections("proxmox:root@pam")
+        self.assertEqual(proxmox[0]["item_keys"], ["cs:plex"])
+        self.assertEqual(set(self.owners_in_db()),
+                         {"oidc:subject-1", "proxmox:root@pam"})
+
+    def test_a_deleted_accounts_rows_are_orphaned_and_never_claimed_later(self):
+        self.legacy_rows([("ghost", "Saved", True, ["oci:jellyfin"]),
+                          ("ghost", "Work", False, ["cs:plex"])])
+        # The account does not exist at migration time: keep the rows, but not
+        # under a name a new account called ghost could use.
+        conn = sqlite3.connect(self.db)
+        try:
+            collections.migrate_owners(conn)
+            conn.commit()
+        finally:
+            conn.close()
+        owners = self.owners_in_db()
+        self.assertEqual(len(owners), 1)
+        self.assertTrue(owners[0].startswith(collections.ORPHAN_OWNER_PREFIX))
+        orphan = owners[0]
+
+        # Creating a new account with the same name gets only its own Saved.
+        ghost = self.local_account("ghost")
+        new_owner = collections.owner_for({"username": "ghost",
+                                           "owner": collections.LOCAL_ACCOUNT_PREFIX + ghost["uid"]})
+        listed = collections.list_collections(new_owner)
+        self.assertEqual([(c["name"], c["item_keys"]) for c in listed], [("Saved", [])])
+        # The old rows are still preserved under the orphan key.
+        conn = sqlite3.connect(self.db)
+        try:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM catalog_collections WHERE owner = ?", (orphan,)).fetchone()
+            self.assertEqual(row[0], 2)
+        finally:
+            conn.close()
+
+    def test_the_shared_local_owner_is_not_assigned_to_a_local_account(self):
+        alice = self.local_account("local")
+        self.legacy_rows([("local", "Saved", True, ["oci:jellyfin"])])
+        local = collections.list_collections(collections.LOCAL_OWNER)
+        self.assertEqual(local[0]["item_keys"], ["oci:jellyfin"])
+        account = collections.list_collections(
+            collections.LOCAL_ACCOUNT_PREFIX + alice["uid"])
+        self.assertEqual([(c["name"], c["item_keys"]) for c in account], [("Saved", [])])
+
+    def test_migrating_into_an_existing_collection_merges_its_entries(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:old"]),
+                          ("alice", "Work", False, ["cs:old"])])
+        conn = sqlite3.connect(self.db)
+        try:
+            # The new key already had collections with the same names.
+            for name, default, key in (("Saved", 1, "oci:new"), ("Work", 0, "cs:new")):
+                cursor = conn.execute(
+                    "INSERT INTO catalog_collections "
+                    "(owner, name, created_at, updated_at, is_default) "
+                    "VALUES (?, ?, '2026-01-02T00:00:00+00:00', '2026-01-02T00:00:00+00:00', ?)",
+                    (target, name, default))
+                conn.execute(
+                    "INSERT INTO catalog_collection_items (collection_id, item_key, added_at) "
+                    "VALUES (?, ?, '2026-01-02T00:00:00+00:00')", (cursor.lastrowid, key))
+            conn.commit()
+            collections.migrate_owners(conn)
+            conn.commit()
+        finally:
+            conn.close()
+        listed = {c["name"]: c for c in collections.list_collections(target)}
+        self.assertEqual(set(listed), {"Saved", "Work"})
+        self.assertEqual(set(listed["Saved"]["item_keys"]), {"oci:old", "oci:new"})
+        self.assertEqual(set(listed["Work"]["item_keys"]), {"cs:old", "cs:new"})
+        self.assertTrue(listed["Saved"]["is_default"])
+        self.assertNotIn("alice", self.owners_in_db())
+
+    def test_migration_is_idempotent(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
+        first = collections.list_collections(target)
+        second = collections.list_collections(target)
+        self.assertEqual(first, second)
 
 
 class CollectionPermissionTests(unittest.TestCase):
@@ -210,6 +644,13 @@ class CollectionPermissionTests(unittest.TestCase):
     def test_a_signed_in_observer_keeps_their_own_collections(self):
         observer = permissions.permissions_of("observer")
         self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True))
+        self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                           scope="full_admin"))
+
+    def test_a_read_only_api_token_cannot_change_them(self):
+        observer = permissions.permissions_of("observer")
+        self.assertFalse(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                            scope="read_only"))
 
     def test_a_read_only_monitor_cannot_change_them(self):
         observer = permissions.permissions_of("observer")
@@ -221,17 +662,92 @@ class CollectionPermissionTests(unittest.TestCase):
 
 class CollectionSchemaTests(unittest.TestCase):
     """The tables are part of the user state the health persistence starts,
-    and catalog_collections creates them too, so either can be used first."""
+    and catalog_collections creates them too, so either can be used first.
+    The two initializers must produce the same columns, types, keys and
+    indexes, not merely mention the same table names."""
 
-    def test_both_modules_declare_the_same_tables(self):
+    TABLES = ("catalog_collections", "catalog_collection_items")
+
+    @staticmethod
+    def schema_of(db_path):
+        """The effective SQLite schema of the collection tables: columns
+        (name, type, nullability, default, primary key), foreign keys and
+        indexes (uniqueness, origin, key columns, order and collation)."""
+        conn = sqlite3.connect(str(db_path))
+        try:
+            schema = {}
+            for table in CollectionSchemaTests.TABLES:
+                columns = [tuple(row) for row in conn.execute(
+                    f"PRAGMA table_info({table})").fetchall()]
+                foreign_keys = [tuple(row) for row in conn.execute(
+                    f"PRAGMA foreign_key_list({table})").fetchall()]
+                indexes = []
+                for index in sorted(conn.execute(
+                        f"PRAGMA index_list({table})").fetchall(),
+                        key=lambda row: row[1]):
+                    name = index[1]
+                    key_info = [tuple(row) for row in conn.execute(
+                        f"PRAGMA index_xinfo({name})").fetchall()]
+                    indexes.append((name, index[2], index[3], index[4], key_info))
+                schema[table] = {
+                    "columns": columns,
+                    "foreign_keys": foreign_keys,
+                    "indexes": indexes,
+                }
+            return schema
+        finally:
+            conn.close()
+
+    @staticmethod
+    def health_persistence_schema(root):
+        """Initialize a database through the real HealthPersistence startup,
+        with its data directory redirected to root."""
+        actual_path = type(Path())
+
+        def redirected_path(*args, **kwargs):
+            if args == ("/usr/local/share/proxmenux",):
+                return actual_path(root)
+            return actual_path(*args, **kwargs)
+
+        spec = importlib.util.spec_from_file_location(
+            "_schema_health_persistence", SCRIPTS / "health_persistence.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch("pathlib.Path", redirected_path), \
+                contextlib.redirect_stdout(io.StringIO()):
+            spec.loader.exec_module(module)
+        return CollectionSchemaTests.schema_of(module.health_persistence.db_path)
+
+    def test_both_initializers_build_the_same_collection_schema(self):
+        with tempfile.TemporaryDirectory() as root:
+            model_db = os.path.join(root, "model.db")
+            conn = sqlite3.connect(model_db)
+            try:
+                collections.create_tables(conn)
+                conn.commit()
+            finally:
+                conn.close()
+            model_schema = self.schema_of(model_db)
+            persistence_schema = self.health_persistence_schema(root)
+
+        self.assertEqual(model_schema, persistence_schema)
+        self.assertEqual(model_schema["catalog_collections"]["columns"], [
+            (0, "id", "INTEGER", 0, None, 1),
+            (1, "owner", "TEXT", 1, None, 0),
+            (2, "name", "TEXT", 1, None, 0),
+            (3, "created_at", "TEXT", 1, None, 0),
+            (4, "updated_at", "TEXT", 1, None, 0),
+            (5, "is_default", "INTEGER", 1, "0", 0),
+        ])
+        self.assertEqual(model_schema["catalog_collection_items"]["columns"], [
+            (0, "collection_id", "INTEGER", 1, None, 1),
+            (1, "item_key", "TEXT", 1, None, 2),
+            (2, "added_at", "TEXT", 1, None, 0),
+        ])
+
+    def test_health_persistence_runs_the_owner_migration(self):
         persistence = (SCRIPTS / "health_persistence.py").read_text(encoding="utf-8")
-        model = Path(collections.__file__).read_text(encoding="utf-8")
-        for table in ("catalog_collections", "catalog_collection_items"):
-            with self.subTest(table=table):
-                self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", persistence)
-                self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", model)
-        for column in ("owner", "name", "created_at", "updated_at", "is_default"):
-            self.assertRegex(persistence, rf"catalog_collections \((?:.|\n)*?\b{column}\b")
+        self.assertIn("catalog_collections.migrate_owners(conn)", persistence)
 
 
 if __name__ == "__main__":

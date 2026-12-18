@@ -128,6 +128,25 @@ interface CatalogDetail extends CatalogItem {
 // the key of the catalog, so an entry survives a refreshed catalog.
 interface Collection { id: number; name: string; is_default: boolean; item_keys: string[]; created_at: string; updated_at: string }
 
+// Same order the server gives them: Saved first, then by name.
+function sortCollections(list: Collection[]) {
+  return [...list].sort((a, b) =>
+    Number(b.is_default) - Number(a.is_default)
+    || a.name.localeCompare(b.name, "en", { sensitivity: "base" }))
+}
+
+function addCollection(list: Collection[], created: Collection) {
+  return sortCollections([...list, created])
+}
+
+function updateCollection(list: Collection[], updated: Collection) {
+  return sortCollections(list.map(collection => collection.id === updated.id ? updated : collection))
+}
+
+function removeCollection(list: Collection[], id: number) {
+  return list.filter(collection => collection.id !== id)
+}
+
 // A view of the tab: a category of applications, every application, one of
 // the groups of tools, or one of the collections of the user.
 type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string } | { type: "plugins" }
@@ -409,12 +428,14 @@ function TypeBadge({ item, size }: { item: CatalogItem; size: "card" | "sheet" }
     : <span className={`rounded-full border border-border font-medium text-muted-foreground ${box}`}>{typeLabel(t, item)}</span>
 }
 
-function ItemCard({ item, saved, onOpen, onBookmark }: {
-  item: CatalogItem; saved: boolean; onOpen: () => void; onBookmark: () => void
+function ItemCard({ item, saved, canSaveCollections, onOpen, onBookmark }: {
+  item: CatalogItem; saved: boolean; canSaveCollections: boolean; onOpen: () => void; onBookmark: () => void
 }) {
   const t = useT()
   const isLight = useIsLightTheme()
   const titles = useContext(SectionTitles)
+  // Un monitor de solo lectura no puede abrir el selector desde el marcador.
+  const openBookmark = () => { if (!canSaveCollections) return; onBookmark() }
   return (
     // A button cannot hold another one: the card is a container whose first
     // button opens the sheet from anywhere, and the bookmark sits over it as
@@ -428,9 +449,10 @@ function ItemCard({ item, saved, onOpen, onBookmark }: {
         </div>
         <span className="flex-1 min-w-0 text-base font-semibold text-foreground leading-tight line-clamp-2 break-words" title={item.name}>{item.name}</span>
         <SourceMark item={item} />
-        <button type="button" onClick={onBookmark} aria-label={t("catalog.collections.bookmark")} title={t("catalog.collections.bookmark")}
+        <button type="button" onClick={openBookmark} disabled={!canSaveCollections} aria-disabled={!canSaveCollections}
+          aria-label={t("catalog.collections.bookmark")} title={t("catalog.collections.bookmark")}
           aria-pressed={saved}
-          className={`pointer-events-auto -mr-1 grid h-8 w-8 flex-shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${saved ? "text-sky-500" : "text-muted-foreground"}`}>
+          className={`pointer-events-auto -mr-1 grid h-8 w-8 flex-shrink-0 place-items-center rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent ${saved ? "text-sky-500" : "text-muted-foreground"}`}>
           <Bookmark className="h-4 w-4" fill={saved ? "currentColor" : "none"} />
         </button>
       </div>
@@ -531,8 +553,8 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>
 )
 
-function Sheet({ item, saved, onBookmark, onClose, onRun, related, onOpenOther }: {
-  item: CatalogItem; saved: boolean; onBookmark: () => void; onClose: () => void; onRun: (advanced: boolean) => void
+function Sheet({ item, saved, canSaveCollections, onBookmark, onClose, onRun, related, onOpenOther }: {
+  item: CatalogItem; saved: boolean; canSaveCollections: boolean; onBookmark: () => void; onClose: () => void; onRun: (advanced: boolean) => void
   related: CatalogItem[]; onOpenOther: (item: CatalogItem) => void
 }) {
   const t = useT()
@@ -542,6 +564,8 @@ function Sheet({ item, saved, onBookmark, onClose, onRun, related, onOpenOther }
   // Installing or running opens a terminal on the host: a session that
   // cannot run anything reads the sheet without those buttons.
   const { capabilities } = useAccess()
+  // Un monitor de solo lectura no puede abrir el selector desde el marcador.
+  const openBookmark = () => { if (!canSaveCollections) return; onBookmark() }
   const [detail, setDetail] = useState<CatalogDetail | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -628,9 +652,10 @@ function Sheet({ item, saved, onBookmark, onClose, onRun, related, onOpenOther }
             {/* Beside the icon on a wide screen; on a phone, in a row of their own below. */}
             <div className="hidden sm:flex flex-wrap gap-1.5">{badges}</div>
           </div>
-          <button type="button" onClick={onBookmark} aria-label={t("catalog.collections.bookmark")} title={t("catalog.collections.bookmark")}
+          <button type="button" onClick={openBookmark} disabled={!canSaveCollections} aria-disabled={!canSaveCollections}
+            aria-label={t("catalog.collections.bookmark")} title={t("catalog.collections.bookmark")}
             aria-pressed={saved}
-            className={`h-9 w-9 flex-shrink-0 rounded-lg border border-border grid place-items-center hover:bg-muted ${saved ? "text-sky-500" : ""}`}>
+            className={`h-9 w-9 flex-shrink-0 rounded-lg border border-border grid place-items-center hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent ${saved ? "text-sky-500" : ""}`}>
             <Bookmark className="h-4 w-4" fill={saved ? "currentColor" : "none"} />
           </button>
           <button type="button" onClick={onClose} aria-label={t("actions.close")}
@@ -930,6 +955,8 @@ function collectionMessage(t: (key: string) => string, error: unknown) {
   const key = code === "duplicate_name" ? "catalog.collections.errors.duplicate"
     : code === "empty_name" ? "catalog.collections.errors.empty"
     : code === "name_too_long" ? "catalog.collections.errors.tooLong"
+    : code === "too_many_collections" ? "catalog.collections.errors.tooManyCollections"
+    : code === "too_many_items" ? "catalog.collections.errors.tooManyItems"
     : code === "default_collection" ? "catalog.collections.errors.default"
     : code === "not_found" ? "catalog.collections.errors.notFound"
     : "catalog.collections.errors.generic"
@@ -1103,7 +1130,6 @@ export function CatalogTab() {
   // The collections of the session: Saved comes with them from the server,
   // and the bookmark of every card and sheet shows them.
   const [collections, setCollections] = useState<Collection[]>([])
-  const [collectionsVersion, setCollectionsVersion] = useState(0)
   const [picker, setPicker] = useState<CatalogItem | null>(null)
   const [nameDialog, setNameDialog] = useState<{ mode: "create" } | { mode: "rename"; collection: Collection } | null>(null)
   const [collectionBusy, setCollectionBusy] = useState(false)
@@ -1166,15 +1192,27 @@ export function CatalogTab() {
     return () => { active = false; timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", onVisible) }
   }, [language, attempt])
 
-  // The collections of the session, reloaded after every change; the server
-  // keeps them, so they follow the account across browsers and restarts.
+  // The collections of the session, loaded once from the server and updated
+  // from the answer of every mutation, so they follow the account across
+  // browsers and restarts without asking for the whole list after each change.
   useEffect(() => {
     let active = true
     fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
-      .then(data => { if (active) setCollections(data.collections || []) })
+      .then(data => { if (active) setCollections(sortCollections(data.collections || [])) })
       .catch(() => { if (active) setCollections([]) })
     return () => { active = false }
-  }, [collectionsVersion])
+  }, [])
+
+  // Used only when a mutation fails after its request may have reached the
+  // server: the stored state may have changed, so read it once more.
+  async function reloadCollections() {
+    try {
+      const data = await fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
+      setCollections(sortCollections(data.collections || []))
+    } catch {
+      // Keep the current state; the next successful mutation updates it.
+    }
+  }
 
   // An application is saved when it is in at least one collection; the
   // bookmark is filled then, and the picker says in which ones.
@@ -1185,16 +1223,17 @@ export function CatalogTab() {
   }
 
   // Marking never adds: this is only called from the picker, with the
-  // collection the user chose.
+  // collection the user chose. The answer is the whole collection already
+  // changed, so it replaces the local copy and nothing else is fetched.
   async function toggleCollection(collectionId: number, present: boolean) {
-    if (!picker || collectionBusy) return
+    if (!canSaveCollections || !picker || collectionBusy) return
     setCollectionBusy(true)
     setCollectionError("")
     try {
-      await fetchApi(`/api/catalog/collections/${collectionId}/items`, {
+      const updated = await fetchApi<{ collection: Collection }>(`/api/catalog/collections/${collectionId}/items`, {
         method: "PUT", body: JSON.stringify({ item_key: picker.key, present }),
       })
-      setCollectionsVersion(n => n + 1)
+      setCollections(current => updateCollection(current, updated.collection))
     } catch (error) {
       collectionFailed(error)
     } finally {
@@ -1203,21 +1242,22 @@ export function CatalogTab() {
   }
 
   // Creating a collection from the picker also saves the application shown.
+  // The server does both in one transaction; if the answer fails after the
+  // request may have reached the server, reload the collections so the picker
+  // reflects what was stored instead of retrying into a duplicate name.
   async function createCollectionFromPicker(name: string) {
-    if (!picker || collectionBusy) return
+    if (!canSaveCollections || !picker || collectionBusy) return
     setCollectionBusy(true)
     setCollectionError("")
     try {
       const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
-        method: "POST", body: JSON.stringify({ name }),
+        method: "POST", body: JSON.stringify({ name, item_key: picker.key }),
       })
-      await fetchApi(`/api/catalog/collections/${created.collection.id}/items`, {
-        method: "PUT", body: JSON.stringify({ item_key: picker.key, present: true }),
-      })
-      setCollectionsVersion(n => n + 1)
+      setCollections(current => addCollection(current, created.collection))
       setPicker(null)
     } catch (error) {
       collectionFailed(error)
+      await reloadCollections()
     } finally {
       setCollectionBusy(false)
     }
@@ -1226,7 +1266,7 @@ export function CatalogTab() {
   // The row of collections creates an empty one, opened at once; a collection
   // view renames its own.
   async function submitCollectionName(name: string) {
-    if (!nameDialog || collectionBusy) return
+    if (!canSaveCollections || !nameDialog || collectionBusy) return
     setCollectionBusy(true)
     setCollectionError("")
     try {
@@ -1234,14 +1274,15 @@ export function CatalogTab() {
         const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
           method: "POST", body: JSON.stringify({ name }),
         })
+        setCollections(current => addCollection(current, created.collection))
         setView({ type: "collection", id: created.collection.id })
       } else {
-        await fetchApi(`/api/catalog/collections/${nameDialog.collection.id}`, {
+        const renamed = await fetchApi<{ collection: Collection }>(`/api/catalog/collections/${nameDialog.collection.id}`, {
           method: "PATCH", body: JSON.stringify({ name }),
         })
+        setCollections(current => updateCollection(current, renamed.collection))
       }
       setNameDialog(null)
-      setCollectionsVersion(n => n + 1)
     } catch (error) {
       collectionFailed(error)
     } finally {
@@ -1250,14 +1291,14 @@ export function CatalogTab() {
   }
 
   async function confirmRemoveCollection() {
-    if (!removeTarget || removeBusy) return
+    if (!canSaveCollections || !removeTarget || removeBusy) return
     setRemoveBusy(true)
     setRemoveError("")
     try {
-      await fetchApi(`/api/catalog/collections/${removeTarget.id}`, { method: "DELETE" })
-      if (view?.type === "collection" && view.id === removeTarget.id) setView(null)
+      const removed = await fetchApi<{ success: boolean; id: number }>(`/api/catalog/collections/${removeTarget.id}`, { method: "DELETE" })
+      setCollections(current => removeCollection(current, removed.id))
+      if (view?.type === "collection" && view.id === removed.id) setView(null)
       setRemoveTarget(null)
-      setCollectionsVersion(n => n + 1)
     } catch (error) {
       setRemoveError(collectionMessage(t, error))
     } finally {
@@ -1374,10 +1415,17 @@ export function CatalogTab() {
   }, [view, sections, visible])
 
 
+  const openCollectionPicker = (item: CatalogItem) => {
+    if (!canSaveCollections) return
+    setCollectionError("")
+    setPicker(item)
+  }
+
   const grid = (list: CatalogItem[]) => (
     <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {list.map(item => <ItemCard key={item.key} item={item} saved={savedKeys.has(item.key)}
-        onOpen={() => openItem(item)} onBookmark={() => { setCollectionError(""); setPicker(item) }} />)}
+        canSaveCollections={canSaveCollections} onOpen={() => openItem(item)}
+        onBookmark={() => openCollectionPicker(item)} />)}
     </div>
   )
 
@@ -1588,11 +1636,11 @@ export function CatalogTab() {
       )}
 
       {open && <Sheet key={open.key} item={open} saved={savedKeys.has(open.key)}
-        onBookmark={() => { setCollectionError(""); setPicker(open) }}
+        canSaveCollections={canSaveCollections} onBookmark={() => openCollectionPicker(open)}
         onClose={() => setOpen(null)} onRun={advanced => { setRun({ item: open, advanced }); setOpen(null) }}
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
 
-      {picker && (
+      {picker && canSaveCollections && (
         <CollectionPicker item={picker} collections={collections} canEdit={canSaveCollections}
           busy={collectionBusy} error={collectionError}
           onToggle={(id, present) => { void toggleCollection(id, present) }}

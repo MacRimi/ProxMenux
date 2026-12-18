@@ -50,6 +50,8 @@
         "tooLong": "Il nome è troppo lungo (al massimo 64 caratteri).",
         "default": "La collezione Salvate non può essere rinominata o eliminata.",
         "notFound": "Questa collezione non esiste più.",
+        "tooManyCollections": "Hai raggiunto il limite di 50 collezioni.",
+        "tooManyItems": "Questa collezione è piena (al massimo 200 applicazioni).",
         "generic": "Non è stato possibile salvare la collezione."
       }
     },

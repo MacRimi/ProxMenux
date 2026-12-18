@@ -456,8 +456,10 @@ class HealthPersistence:
         ''')
         
         # Saved applications and the collections of the Catalog tab (per
-        # user, kept server-side). `catalog_collections` reads and writes
-        # them; the statements are kept in sync with `create_tables` there.
+        # account, keyed by its stable server-derived owner id and kept
+        # server-side). `catalog_collections` reads and writes them and
+        # migrates older username-keyed rows; the statements are kept in sync
+        # with `create_tables` there.
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS catalog_collections (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -484,6 +486,14 @@ class HealthPersistence:
             CREATE INDEX IF NOT EXISTS idx_catalog_collection_items_key
             ON catalog_collection_items(item_key)
         ''')
+
+        # Move collections stored under the old username owner key to the
+        # stable account keys while the accounts still match.
+        try:
+            import catalog_collections
+            catalog_collections.migrate_owners(conn)
+        except Exception as migration_error:
+            print(f"[HealthPersistence] Collection owner migration skipped: {migration_error}")
         
         conn.commit()
         

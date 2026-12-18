@@ -1,4 +1,4 @@
-"""Saved applications and custom collections of the Catalog tab, per user.
+"""Saved applications and custom collections of the Catalog tab, per account.
 
 Every user has a default collection, Saved, created the first time the
 Catalog asks for the collections; the rest are their own. An application
@@ -11,14 +11,36 @@ The rows live beside the rest of the Monitor's user state, in
 there at startup and here whenever a connection opens, so either module can
 be used first.
 
-The owner is the account a request was signed in with. A Monitor in open
-mode has no account, so every request shares one local owner; read-only mode
-can read the collections but not change them (see ``permissions.py``, which
-asks for ``self`` on the routes that write). An entry whose application
-leaves the catalog is kept, not deleted: the collection still holds it, and
-the view shows the applications the catalog still offers.
+The owner is a stable identifier derived on the server from the account a
+request was signed in with (see ``auth_manager.account_owner_key``): a local
+account's uid, an OIDC subject or a Proxmox user id with its realm. The
+request never supplies its owner, and a local account deleted and created
+again under the same name has a new uid, so it sees none of the old data. A
+Monitor in open or read-only mode has no account, so every request shares
+one local owner; read-only mode can read the collections but not change them.
+The routes that write ask for ``self`` (see ``permissions.py``): a signed-in
+account, including an Observer, changes its own collections, while a token
+with ``read_only`` scope only reads them.
+An entry whose application leaves the catalog is kept, not deleted: the
+collection still holds it, and the view shows the applications the catalog
+still offers. Those old entries count towards the collection limit and can be
+removed, but they are never dropped to make room for new ones.
+
+The number of collections of an owner and the number of entries of a
+collection are limited so an authenticated account cannot grow the database
+and the API responses without bound. The limits are enforced here, not only
+in the interface, and do not truncate collections that already hold more
+entries from older versions.
+
+Older versions keyed collections by username. ``migrate_owners`` moves those
+rows to the stable keys while the account still matches (local accounts by
+their current uid); rows of an account that no longer exists stay in the
+database under an orphan key, so a later account with the same name cannot
+claim them.
 """
 
+import hashlib
+import json
 import re
 import sqlite3
 import threading
@@ -31,12 +53,30 @@ DB_PATH = "/usr/local/share/proxmenux/health_monitor.db"
 # account (open mode): the collections still persist, for whoever opens it.
 DEFAULT_NAME = "Saved"
 LOCAL_OWNER = "local"
+# Stable owner namespaces (kept in sync with auth_manager) and the bucket for
+# legacy rows whose account no longer exists.
+LOCAL_ACCOUNT_PREFIX = "local:"
+OIDC_ACCOUNT_PREFIX = "oidc:"
+PROXMOX_ACCOUNT_PREFIX = "proxmox:"
+EXTERNAL_ACCOUNT_PREFIX = "account:"
+ORPHAN_OWNER_PREFIX = "orphan:"
 
 MAX_NAME = 64
 MAX_ITEM_KEY = 200
+# The limits of the stored data: Saved counts as one of an owner's collections,
+# and every stored key counts as an entry even when the catalog no longer
+# offers it.
+MAX_COLLECTIONS_PER_OWNER = 50
+MAX_ITEMS_PER_COLLECTION = 200
+# Short aliases kept for callers that refer to the limits by their kind.
+MAX_COLLECTIONS = MAX_COLLECTIONS_PER_OWNER
+MAX_ITEMS = MAX_ITEMS_PER_COLLECTION
 
 # An application of the catalog, by the key the catalog gives it.
 _ITEM_KEY = re.compile(r"^(?:oci|cs|pmx):[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_PROXMOX_LEGACY_OWNER = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
+_STABLE_PREFIXES = (LOCAL_ACCOUNT_PREFIX, OIDC_ACCOUNT_PREFIX, PROXMOX_ACCOUNT_PREFIX,
+                    EXTERNAL_ACCOUNT_PREFIX, ORPHAN_OWNER_PREFIX)
 
 _lock = threading.RLock()
 
@@ -91,8 +131,15 @@ def _connection():
         conn.execute('PRAGMA busy_timeout=5000')
         conn.execute('PRAGMA foreign_keys=ON')
         create_tables(conn)
+        migrate_owners(conn)
         yield conn
         conn.commit()
+    except BaseException:
+        # A failure halfway through an operation must not leave part of it
+        # stored: the connection closes without committing, and rollback makes
+        # that explicit for callers that reuse the connection.
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -101,10 +148,124 @@ def _now():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def owner_for(username):
-    """Whose collections these are: the signed-in account, or the one local
-    owner of a Monitor without accounts."""
-    return username or LOCAL_OWNER
+def owner_for(identity):
+    """Stable owner key of a request identity (the server-built ``g.identity``
+    mapping, with ``username`` and ``owner``), or the shared local owner of a
+    Monitor without accounts. A plain username string is also accepted for
+    server-side callers and derived with the same rules; it is never read from
+    the request body or query."""
+    if isinstance(identity, dict):
+        username = identity.get("username")
+        if not username:
+            return LOCAL_OWNER
+        owner = identity.get("owner")
+        if isinstance(owner, str) and owner:
+            return owner
+        import auth_manager
+        return auth_manager.account_owner_key(username) or LOCAL_OWNER
+    if not identity:
+        return LOCAL_OWNER
+    if isinstance(identity, str):
+        import auth_manager
+        return auth_manager.account_owner_key(identity) or LOCAL_OWNER
+    return LOCAL_OWNER
+
+
+def _is_legacy_owner(owner):
+    return not (owner == LOCAL_OWNER or owner.startswith(_STABLE_PREFIXES))
+
+
+def _legacy_owner_target(owner, config_loader):
+    """The stable key that replaces a legacy username owner, or None when the
+    owner is already stable. Local usernames map to the current account's uid;
+    OIDC subjects are already stable; Proxmox user ids gain their namespace;
+    anything else (a deleted or unknown account) is kept as an orphan so no
+    later account can claim it."""
+    if not _is_legacy_owner(owner):
+        return None
+    if _PROXMOX_LEGACY_OWNER.match(owner):
+        return PROXMOX_ACCOUNT_PREFIX + owner
+    import auth_manager
+    config = config_loader()
+    if config is None:
+        return None
+    user = auth_manager.find_user(owner, config)
+    if user is not None and isinstance(user.get("uid"), str) and user["uid"]:
+        return LOCAL_ACCOUNT_PREFIX + user["uid"]
+    return ORPHAN_OWNER_PREFIX + hashlib.sha256(owner.encode("utf-8")).hexdigest()
+
+
+def _merge_owner_rows(conn, old_owner, new_owner):
+    """Move every collection of old_owner to new_owner, merging into an
+    existing collection with the same name instead of losing its entries."""
+    rows = conn.execute(
+        "SELECT id, name, is_default FROM catalog_collections WHERE owner = ?",
+        (old_owner,)).fetchall()
+    for old_id, name, is_default in rows:
+        existing = conn.execute(
+            "SELECT id FROM catalog_collections "
+            "WHERE owner = ? AND name = ? COLLATE NOCASE",
+            (new_owner, name)).fetchone()
+        if existing:
+            new_id = existing[0]
+            conn.execute(
+                "INSERT OR IGNORE INTO catalog_collection_items (collection_id, item_key, added_at) "
+                "SELECT ?, item_key, added_at FROM catalog_collection_items WHERE collection_id = ?",
+                (new_id, old_id))
+            if is_default:
+                other_default = conn.execute(
+                    "SELECT 1 FROM catalog_collections "
+                    "WHERE owner = ? AND is_default = 1 AND id != ? LIMIT 1",
+                    (new_owner, new_id)).fetchone()
+                if not other_default:
+                    conn.execute(
+                        "UPDATE catalog_collections SET is_default = 1 WHERE id = ?", (new_id,))
+            conn.execute(
+                "DELETE FROM catalog_collection_items WHERE collection_id = ?", (old_id,))
+            conn.execute("DELETE FROM catalog_collections WHERE id = ?", (old_id,))
+        else:
+            conn.execute(
+                "UPDATE catalog_collections SET owner = ? WHERE id = ?",
+                (new_owner, old_id))
+
+
+def migrate_owners(conn):
+    """Move collections of older versions from username owners to stable
+    account keys. Idempotent: rows already in a stable namespace (or already
+    orphaned) are left alone. Called when the connections open and from the
+    health persistence startup, so either module can be initialized first."""
+    with _lock:
+        owners = [row[0] for row in conn.execute(
+            "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
+        legacy = [owner for owner in owners if _is_legacy_owner(owner)]
+        if not legacy:
+            return
+        import auth_manager
+        loaded = {}
+
+        def load_config():
+            if "config" not in loaded:
+                path = auth_manager.AUTH_CONFIG_FILE
+                try:
+                    if path.exists():
+                        # Do not orphan legacy rows on a corrupt or unreadable
+                        # config; leave them for a later attempt.
+                        json.loads(path.read_text(encoding="utf-8"))
+                    loaded["config"] = auth_manager.load_auth_config()
+                except Exception:
+                    loaded["config"] = None
+                loaded["error"] = loaded["config"] is None
+            if loaded.get("error"):
+                return None
+            return loaded["config"]
+
+        for old_owner in legacy:
+            target = _legacy_owner_target(old_owner, load_config)
+            if target is None:
+                # The account directory could not be read; keep this row
+                # untouched so a later run can migrate it safely.
+                continue
+            _merge_owner_rows(conn, old_owner, target)
 
 
 def _clean_name(name):
@@ -163,26 +324,51 @@ def _items(conn, collection_id):
     return [row[0] for row in rows]
 
 
-def _payload(conn, row):
+def _payload(row, item_keys):
     return {"id": row["id"], "name": row["name"], "is_default": bool(row["is_default"]),
             "created_at": row["created_at"], "updated_at": row["updated_at"],
-            "item_keys": _items(conn, row["id"])}
+            "item_keys": item_keys}
 
 
 def list_collections(owner):
-    """Every collection of the owner, Saved first and then by name."""
+    """Every collection of the owner, Saved first and then by name.
+
+    The collections and all their entries are read in two bulk queries, not
+    one additional query per collection, and both keep their stored order.
+    The per-owner and per-collection limits bound the size of the result."""
     with _lock, _connection() as conn:
         _saved_id(conn, owner)
         rows = conn.execute(
             "SELECT id, name, created_at, updated_at, is_default FROM catalog_collections "
             "WHERE owner = ? ORDER BY is_default DESC, name COLLATE NOCASE", (owner,)).fetchall()
-        return [_payload(conn, row) for row in rows]
+        item_keys = {row["id"]: [] for row in rows}
+        if item_keys:
+            item_rows = conn.execute(
+                "SELECT i.collection_id, i.item_key "
+                "FROM catalog_collection_items i "
+                "JOIN catalog_collections c ON c.id = i.collection_id "
+                "WHERE c.owner = ? "
+                "ORDER BY i.collection_id, i.added_at, i.rowid", (owner,)).fetchall()
+            for collection_id, item_key in item_rows:
+                keys = item_keys.get(collection_id)
+                if keys is not None:
+                    keys.append(item_key)
+        return [_payload(row, item_keys[row["id"]]) for row in rows]
 
 
-def create_collection(owner, name):
+def create_collection(owner, name, item_key=None):
+    """Creates a collection for the owner. When ``item_key`` is given, the
+    application is added in the same transaction, so the picker never leaves
+    an empty collection behind if adding the application fails."""
     name = _clean_name(name)
+    if item_key is not None:
+        item_key = _check_item_key(item_key)
     with _lock, _connection() as conn:
         _saved_id(conn, owner)
+        count = conn.execute(
+            "SELECT COUNT(*) FROM catalog_collections WHERE owner = ?", (owner,)).fetchone()[0]
+        if count >= min(MAX_COLLECTIONS_PER_OWNER, MAX_COLLECTIONS):
+            raise CollectionError("too_many_collections", 400)
         now = _now()
         try:
             cursor = conn.execute(
@@ -190,7 +376,17 @@ def create_collection(owner, name):
                 "VALUES (?, ?, ?, ?, 0)", (owner, name, now, now))
         except sqlite3.IntegrityError:
             raise CollectionError("duplicate_name", 409) from None
-        return _payload(conn, _collection(conn, owner, cursor.lastrowid))
+        if item_key is not None:
+            _insert_item(conn, cursor.lastrowid, item_key)
+        collection_id = cursor.lastrowid
+        return _payload(_collection(conn, owner, collection_id),
+                        _items(conn, collection_id))
+
+
+def create_collection_with_item(owner, name, item_key):
+    """Creates a collection and saves an application in it as one atomic
+    operation: either both are stored or neither is."""
+    return create_collection(owner, name, item_key)
 
 
 def rename_collection(owner, collection_id, name):
@@ -205,7 +401,8 @@ def rename_collection(owner, collection_id, name):
                 (name, _now(), collection_id))
         except sqlite3.IntegrityError:
             raise CollectionError("duplicate_name", 409) from None
-        return _payload(conn, _collection(conn, owner, collection_id))
+        return _payload(_collection(conn, owner, collection_id),
+                        _items(conn, collection_id))
 
 
 def delete_collection(owner, collection_id):
@@ -218,6 +415,24 @@ def delete_collection(owner, collection_id):
         return collection_id
 
 
+def _insert_item(conn, collection_id, item_key):
+    """Adds one application to a collection inside an open transaction,
+    respecting the per-collection limit."""
+    exists = conn.execute(
+        "SELECT 1 FROM catalog_collection_items WHERE collection_id = ? AND item_key = ?",
+        (collection_id, item_key)).fetchone()
+    if exists:
+        return
+    count = conn.execute(
+        "SELECT COUNT(*) FROM catalog_collection_items WHERE collection_id = ?",
+        (collection_id,)).fetchone()[0]
+    if count >= min(MAX_ITEMS_PER_COLLECTION, MAX_ITEMS):
+        raise CollectionError("too_many_items", 400)
+    conn.execute(
+        "INSERT INTO catalog_collection_items (collection_id, item_key, added_at) "
+        "VALUES (?, ?, ?)", (collection_id, item_key, _now()))
+
+
 def set_item(owner, collection_id, item_key, present):
     """Adds or removes an application of the owner's collection. Adding twice
     keeps the first day it was added; removing one that is not there is not
@@ -228,13 +443,12 @@ def set_item(owner, collection_id, item_key, present):
     with _lock, _connection() as conn:
         _collection(conn, owner, collection_id)
         if present:
-            conn.execute(
-                "INSERT OR IGNORE INTO catalog_collection_items (collection_id, item_key, added_at) "
-                "VALUES (?, ?, ?)", (collection_id, item_key, _now()))
+            _insert_item(conn, collection_id, item_key)
         else:
             conn.execute(
                 "DELETE FROM catalog_collection_items WHERE collection_id = ? AND item_key = ?",
                 (collection_id, item_key))
         conn.execute("UPDATE catalog_collections SET updated_at = ? WHERE id = ?",
                      (_now(), collection_id))
-        return _payload(conn, _collection(conn, owner, collection_id))
+        return _payload(_collection(conn, owner, collection_id),
+                        _items(conn, collection_id))
