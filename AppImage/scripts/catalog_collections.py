@@ -257,17 +257,6 @@ def _valid_migration_config(config):
     return True
 
 
-def _auth_config_fingerprint(path):
-    """Return a cheap marker so the same invalid file is not parsed again."""
-    try:
-        stat = path.stat()
-        return f"{stat.st_mtime_ns}:{stat.st_size}"
-    except FileNotFoundError:
-        return "missing"
-    except OSError:
-        return "unreadable"
-
-
 def _migration_config_needs_normalization(config):
     """Detect configurations whose account list is only conclusive after the
     normalisation auth_manager performs when loading and saving them.
@@ -386,8 +375,10 @@ def migrate_owners(conn):
     Es idempotente y deja intactas las claves estables y las huérfanas. Un
     primer intento sin configuración válida pone en cuarentena los nombres
     pendientes y devuelve ``False``; el reintento solo finaliza el marcador.
-    Si el marcador bloqueado procede de una versión anterior y aún quedan filas
-    legadas, también se cuarentenan antes de dar la migración por completada.
+    El estado bloqueado no guarda huellas del archivo ni permite reanudar
+    asignaciones: cambiar auth.json no restaura la continuidad de las filas.
+    Si el marcador procede de una versión anterior y aún quedan filas legadas,
+    también se cuarentenan antes de dar la migración por completada.
     """
     with _lock:
         marker = conn.execute(
@@ -395,7 +386,10 @@ def migrate_owners(conn):
             (OWNER_MIGRATION_NAME,)).fetchone()
         if marker and marker[0] == "complete":
             return True
-        blocked_retry = bool(marker and marker[0].startswith("blocked:"))
+        # Se aceptan las huellas de versiones anteriores solo como estado
+        # bloqueado; no se comparan ni provocan una nueva lectura del archivo.
+        blocked_retry = bool(marker and (marker[0] == "blocked"
+                                        or marker[0].startswith("blocked:")))
         import auth_manager
         owners = [row[0] for row in conn.execute(
             "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
@@ -410,11 +404,7 @@ def migrate_owners(conn):
                 target = _legacy_owner_target(old_owner, None, auth_manager)
                 if target is not None:
                     _merge_owner_rows(conn, old_owner, target)
-            if blocked_retry:
-                value = "complete"
-            else:
-                fingerprint = _auth_config_fingerprint(auth_manager.AUTH_CONFIG_FILE)
-                value = f"blocked:{fingerprint}"
+            value = "complete" if blocked_retry else "blocked"
             conn.execute(
                 "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, ?) "
                 "ON CONFLICT(name) DO UPDATE SET value = excluded.value",

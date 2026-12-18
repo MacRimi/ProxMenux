@@ -561,7 +561,7 @@ def profile_for(mode, username=None, scope=None, config=None, user=None):
     # A Proxmox VE account: a rule of the Monitor, else what its privileges
     # give. The rule is an administrator's explicit choice and applies whole:
     # its scope here comes from the privileges, not from a read-only token.
-    rule = pve_rule_for(username)
+    rule = pve_rule_for(username, config)
     if rule is not None:
         return _stored_profile(rule)
     if scope == "full_admin":
@@ -1055,7 +1055,7 @@ def verify_token_full(token, config=None):
     if is_auth_config_invalid(config):
         _log_auth_failure_throttled("Session rejected: invalid auth configuration")
         return None, None
-    pve_session = _pve_ticket_session(token) if token else None
+    pve_session = _pve_ticket_session(token, config) if token else None
     if pve_session is not None:
         return pve_session
     if not JWT_AVAILABLE or not token:
@@ -1079,7 +1079,7 @@ def verify_token_full(token, config=None):
         if payload.get('plugin'):
             # The token of an installed plugin: valid while it is listed,
             # and it only ever reads.
-            if not _plugin_token_listed(token_hash, payload['plugin']):
+            if not _plugin_token_listed(token_hash, payload['plugin'], config):
                 _log_auth_failure_throttled("Session rejected: unknown plugin token")
                 return None, None
             return PLUGIN_PREFIX + str(payload['plugin']), 'read_only'
@@ -1148,9 +1148,10 @@ def _log_auth_failure_throttled(msg):
             _AUTH_LOG_RATE['last_msg'] = msg
 
 
-def _plugin_token_listed(token_hash, plugin_id):
+def _plugin_token_listed(token_hash, plugin_id, config=None):
+    config = load_auth_config() if config is None else config
     return any(t.get("token_hash") == token_hash and t.get("plugin") == plugin_id
-               for t in load_auth_config().get("api_tokens", []))
+               for t in config.get("api_tokens", []))
 
 
 def _session_is_current(payload):
@@ -1437,13 +1438,14 @@ def set_pve_auth(enabled):
     return False, "Failed to save configuration"
 
 
-def _pve_ticket_session(token):
+def _pve_ticket_session(token, config=None):
     """(username, scope) of a Proxmox VE ticket when those accounts may sign
     in, else None: the token is not a ticket."""
     import pve_auth
     if not pve_auth.is_ticket(token):
         return None
-    if not load_auth_config().get("pve_auth"):
+    config = load_auth_config() if config is None else config
+    if not config.get("pve_auth"):
         return (None, None)
     return pve_auth.validate(token)
 

@@ -24,6 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auth_manager  # noqa: E402
 import catalog_collections as collections  # noqa: E402
 import jwt_middleware  # noqa: E402
+import plugin_access  # noqa: E402
+import pve_auth  # noqa: E402
 from jwt_middleware import require_auth  # noqa: E402
 from test_access_modes import functions, PASSWORD  # noqa: E402
 
@@ -145,6 +147,16 @@ class CollectionRoutes(unittest.TestCase):
     def call(self, method, path, token=None, **kwargs):
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         return self.client.open(path, method=method, headers=headers, **kwargs)
+
+    def assert_single_auth_read(self, operation):
+        """Ejecuta una operación y cuenta cualquier recarga de auth.json."""
+        load_config = auth_manager.load_auth_config
+        with mock.patch.object(auth_manager, "load_auth_config", wraps=load_config) as auth_load, \
+                mock.patch.object(jwt_middleware, "load_auth_config", wraps=load_config) as request_load:
+            result = operation()
+        self.assertEqual(request_load.call_count, 1)
+        self.assertEqual(auth_load.call_count, 0)
+        return result
 
     def saved_id(self, token):
         listed = self.call("GET", "/api/catalog/collections", token)
@@ -548,9 +560,10 @@ class CollectionRoutes(unittest.TestCase):
             "jwt_secret": secret,
             "users": [
                 {"uid": "uid-first", "username": "alice", "profile": "observer"},
-                {"uid": "uid-verified", "username": "alice", "profile": "admin"},
+                {"uid": "uid-verified", "username": "bob", "profile": "admin"},
             ],
         }
+        auth_manager._validate_auth_config(config)
         token = jwt.encode({
             "username": "alice",
             "uid": "uid-verified",
@@ -570,21 +583,45 @@ class CollectionRoutes(unittest.TestCase):
                 mode, identity, error = jwt_middleware.request_identity()
             self.assertIsNone(error)
             self.assertEqual((mode, identity["username"], identity["profile"]),
-                             ("password", "alice", "admin"))
+                             ("password", "bob", "admin"))
             self.assertEqual(identity["owner"], collections.LOCAL_ACCOUNT_PREFIX + "uid-verified")
 
-    def test_authenticated_request_reuses_auth_config_for_token_validation(self):
+    def test_local_jwt_reuses_auth_config_for_validation_profile_and_owner(self):
         token = self.add_user("alice")
-        load_config = auth_manager.load_auth_config
-        with mock.patch.object(auth_manager, "load_auth_config", wraps=load_config) as auth_load, \
-                mock.patch.object(jwt_middleware, "load_auth_config", wraps=load_config) as request_load:
-            response = self.call("GET", "/api/catalog/collections", token)
+        # La validación, el perfil y el owner reutilizan la instantánea inicial.
+        response = self.assert_single_auth_read(
+            lambda: self.call("GET", "/api/catalog/collections", token))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(request_load.call_count, 1)
-        # JWT validation, the profile and the owner reuse the configuration
-        # already loaded at the start of the request.
-        self.assertEqual(auth_load.call_count, 0)
+
+    def test_pve_ticket_reuses_auth_config_for_validation_and_profile(self):
+        self.assertTrue(auth_manager.set_pve_auth(True)[0])
+        self.assertTrue(auth_manager.set_pve_rules([
+            {"kind": "user", "name": "root@pam", "profile": "operator"},
+        ])[0])
+        ticket = "PVE:root@pam:6AF78F9D::c2lnbmF0dXJl"
+
+        def identify():
+            with self.client.application.test_request_context(
+                    headers={"Authorization": f"Bearer {ticket}"}):
+                return jwt_middleware.request_identity()
+
+        with mock.patch.object(pve_auth, "is_ticket", return_value=True), \
+                mock.patch.object(pve_auth, "validate", return_value=("root@pam", "full_admin")):
+            mode, identity, error = self.assert_single_auth_read(identify)
+
+        self.assertIsNone(error)
+        self.assertEqual(mode, "password")
+        self.assertEqual(identity["profile"], "operator")
+        self.assertEqual(identity["owner"], collections.PROXMOX_ACCOUNT_PREFIX + "root@pam")
+
+    def test_plugin_token_reuses_auth_config_for_token_listing(self):
+        with mock.patch.object(plugin_access, "monitor_url", return_value="http://127.0.0.1:8008"):
+            access = plugin_access.grant("proxdnx", "admin")
+        response = self.assert_single_auth_read(
+            lambda: self.call("GET", "/api/catalog/collections", access["monitor_token"]))
+
+        self.assertEqual(response.status_code, 200)
 
 
 if __name__ == "__main__":

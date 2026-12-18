@@ -383,16 +383,19 @@ class CollectionInitializationTests(CollectionTestCase):
         orphan = collections.ORPHAN_OWNER_PREFIX + hashlib.sha256(b"alice").hexdigest()
 
         self.assertEqual(collections.list_collections(target)[0]["item_keys"], [])
-        self.assertNotEqual(self.migration_marker(), "complete")
+        self.assertEqual(self.migration_marker(), "blocked")
         self.assertEqual(self.stored_items(orphan), ["oci:jellyfin"])
 
-        # La ruta no se cachea tras el primer bloqueo, pero el reintento no
-        # recupera por nombre: solo finaliza el marcador y conserva la cuarentena.
+        # Cambiar el archivo no reactiva la migración: el reintento ni siquiera
+        # lo lee, solo finaliza el marcador y conserva la cuarentena.
         auth_path.write_text(valid_config, encoding="utf-8")
-        with mock.patch.object(collections, "migrate_owners",
-                               wraps=collections.migrate_owners) as retry:
+        with mock.patch.object(collections, "_read_migration_config",
+                               side_effect=AssertionError("relectura tras la cuarentena")) as read_config, \
+                mock.patch.object(collections, "migrate_owners",
+                                  wraps=collections.migrate_owners) as retry:
             self.assertEqual(collections.list_collections(target)[0]["item_keys"], [])
         retry.assert_called_once()
+        read_config.assert_not_called()
         self.assertEqual(self.migration_marker(), "complete")
         self.assertEqual(self.stored_items(orphan), ["oci:jellyfin"])
 
