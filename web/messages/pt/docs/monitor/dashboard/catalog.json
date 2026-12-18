@@ -78,6 +78,10 @@
                 "Seis aplicativos escolhidos aleatoriamente a cada visita, primeiro os que têm capturas de tela. Eles mudam a cada poucos segundos e param enquanto o ponteiro está sobre eles. <strong>Ver detalhes</strong> abre a ficha."
               ],
               [
+                "Coleções",
+                "O bloco <strong>Novos nos últimos 30 dias</strong>, quando o catálogo o disponibiliza, e as coleções da conta, numa grelha sob Em destaque. O marcador de um cartão ou da ficha abre <strong>Guardar numa coleção</strong>, onde escolhes as coleções; não guarda o item diretamente."
+              ],
+              [
                 "Ferramentas do ProxMenux",
                 "Um bloco por seção do menu do console. <strong>Plugins do ProxMenux</strong> aparece como <strong>Em breve</strong>."
               ],
@@ -87,7 +91,7 @@
               ],
               [
                 "Categorias de apps",
-                "<strong>Novos nos últimos 30 dias</strong>, <strong>Todos os apps</strong> e um bloco por categoria, a partir da que tem mais aplicativos."
+                "<strong>Todos os apps</strong> e um bloco por categoria, a partir da que tem mais aplicativos."
               ]
             ]
           }
@@ -110,6 +114,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Seção Disk Manager com sete ferramentas do menu do console, cada uma com o logotipo do ProxMenux e a etiqueta Disk Manager",
             "caption": "A seção Disk Manager, com as mesmas opções do menu do console."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Coleções",
+      "intro": "As aplicações OCI, os scripts do Community Scripts, as ferramentas do ProxMenux e as VMs podem ser guardados nas coleções da conta sem serem instalados ou executados primeiro.",
+      "blocks": [
+        {
+          "p": "O marcador de um cartão e da ficha de um item abre <strong>Guardar numa coleção</strong>. Nunca guarda o item diretamente: a janela lista as coleções da conta, assinala as que já o contêm e tem um campo para criar uma nova."
+        },
+        {
+          "p": "<strong>Guardadas</strong> é a coleção predefinida. As outras coleções são tuas: podes criá-las, mudar-lhes o nome e eliminá-las. Pertencem à conta com que iniciou sessão e ficam na base de dados do Monitor, por isso acompanham a conta entre navegadores e não são partilhadas com outras contas."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>Guardar numa coleção</strong>: abre o seletor a partir de um cartão ou da ficha. Um item pode estar em mais do que uma coleção; escolher uma coleção adiciona-o ou remove-o imediatamente, e o marcador fica preenchido quando está em pelo menos uma.",
+              "<strong>Guardar</strong>: com um nome novo, cria a coleção e adiciona o item; sem um nome novo, fecha o seletor quando pelo menos uma coleção está selecionada.",
+              "<strong>Vista da coleção</strong>: abre-se a partir do bloco sob Em destaque e lista os itens que contém. <strong>Mudar o nome</strong> e <strong>Eliminar</strong> só aparecem nas tuas coleções; <strong>Guardadas</strong> não pode ser mudada de nome nem eliminada.",
+              "<strong>Monitor só de leitura e âmbitos só de leitura</strong> (como um token API read_only ou uma conta do Proxmox VE com privilégios só de leitura): as coleções são visíveis, mas os marcadores e as ações que as alteram estão desativados. Apenas uma conta com sessão iniciada cujo âmbito permita escrita pode gerir as suas próprias coleções; um âmbito read_only não pode. Um Observador local com um âmbito completo pode fazê-lo."
+            ]
+          }
+        },
+        {
+          "p": "Sob Em destaque, a grelha tem 1, 2, 3 ou 4 colunas consoante a largura disponível, e os blocos passam para linhas seguintes quando necessário. Lista as coleções da conta; <strong>Novos nos últimos 30 dias</strong> só aparece quando o catálogo indica <code>newDays &gt; 0</code>, e <strong>Nova coleção</strong> só quando o âmbito da conta permite escrita."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Janela Guardar numa coleção com as coleções Guardadas e Media, o campo do nome e os botões Cancelar e Guardar.",
+            "caption": "O seletor de um cartão ou da ficha, com as coleções da conta."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Por conta",
+            "body": "As coleções ficam na base de dados do Monitor para a conta com que iniciou sessão, não no navegador. Duas contas do mesmo Monitor não veem as coleções uma da outra. Num Monitor sem contas, pertencem ao único proprietário local."
           }
         }
       ]
@@ -247,7 +290,7 @@
           "p": "Quando a lista não pode ser carregada, a aba mostra <strong>Não foi possível carregar o catálogo. Tente novamente em instantes.</strong> com o botão <strong>Tentar novamente</strong>. Quando a renovação dos Community Scripts falha, a aba continua mostrando a lista mantida no host. Um host que nunca salvou a lista e não tem conexão não mostra Community Scripts. Nos dois casos, o Monitor tenta o download de novo na próxima vez que a lista é carregada, depois de passados cinco minutos."
         },
         {
-          "p": "A aba lê dois endpoints da API do Monitor. Os dois exigem um perfil que inclua a área <strong>Menux</strong>:"
+          "p": "Os itens do catálogo e as coleções da conta são lidos através de três endpoints da API do Monitor. Estas leituras exigem um perfil que inclua a área <strong>Menux</strong>:"
         },
         {
           "table": {
@@ -266,9 +309,17 @@
                 "A ficha de um item",
                 "<code>GET /api/catalog/items/&lt;kind&gt;/&lt;id&gt;?lang=</code>",
                 "<code>&lt;kind&gt;</code> é <code>oci</code>, <code>pmx</code> ou <code>cs</code>, com as mesmas origens da lista. A ficha de um script do Community Scripts acrescenta o registro dele no banco de dados do projeto Community Scripts."
+              ],
+              [
+                "As coleções da conta",
+                "<code>GET /api/catalog/collections</code>",
+                "As coleções guardadas na base de dados do Monitor para a conta com sessão iniciada."
               ]
             ]
           }
+        },
+        {
+          "p": "As alterações às coleções usam mais quatro operações da API: <code>POST /api/catalog/collections</code> para criar uma coleção, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> para lhe mudar o nome, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> para a eliminar e <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> para adicionar ou remover um item. Usam a permissão own-state/SELF da sessão e exigem um âmbito que permita escrita; a área <strong>Menux</strong> não é necessária para estas operações de escrita e os âmbitos só de leitura não as podem usar."
         }
       ]
     },

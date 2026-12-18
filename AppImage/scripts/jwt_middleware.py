@@ -5,6 +5,7 @@ Monitor (see `auth_manager.access_mode`) and the profile of the request (see
 permissions.py):
 
 - undecided: nothing is served until someone chooses how to reach the Monitor.
+- invalid:   auth.json exists but is invalid: everything is closed.
 - password:  a valid token is required; its profile decides what it can do.
 - proxmox:   the same, with Proxmox VE tickets (see pve_auth.py).
 - read_only: no account; every request observes, nothing else.
@@ -17,12 +18,18 @@ the decorators only say that a route is protected.
 from flask import request, jsonify, g
 from functools import wraps
 import permissions
-from auth_manager import load_auth_config, verify_token_full, access_mode, profile_for
+from auth_manager import (load_auth_config, verify_token_full, access_mode,
+                          profile_for, account_owner_key)
 
 
 def _setup_required():
     return jsonify({"error": "setup_required",
                     "message": "Choose how to access ProxMenux Monitor first"}), 403
+
+
+def _auth_config_invalid():
+    return jsonify({"error": "auth_config_invalid",
+                    "message": "Authentication configuration (auth.json) is invalid"}), 403
 
 
 def _insufficient(identity, need):
@@ -33,55 +40,66 @@ def _insufficient(identity, need):
         access_log.refused((identity or {}).get("username"), request.method, rule, need)
     except RuntimeError:
         pass
-    if identity and identity["profile"] == "observer":
+    if identity and (identity["profile"] == "observer" or identity.get("scope") == "read_only"):
         message = "This action is not available with read-only access"
     else:
         message = "Your profile does not allow this action"
     return jsonify({"error": "Insufficient scope", "message": message, "permission": need}), 403
 
 
-def _token_identity():
-    """(username, scope, error response) for the Bearer token of the request,
-    when the Monitor has an account."""
+def _token_identity(config=None):
+    """(username, scope, verified user, error response) for the Bearer token
+    of the request, when the Monitor has an account."""
     auth_header = request.headers.get('Authorization')
     if not auth_header:
-        verify_token_full(None)  # Guarded, credential-free rejection diagnostic.
-        return None, None, (jsonify({"error": "Authentication required",
-                                     "message": "No authorization header provided"}), 401)
+        verify_token_full(None, config=config)  # Guarded, credential-free rejection diagnostic.
+        return None, None, None, (jsonify({"error": "Authentication required",
+                                           "message": "No authorization header provided"}), 401)
     parts = auth_header.split()
     if len(parts) != 2 or parts[0].lower() != 'bearer':
-        verify_token_full(None)
-        return None, None, (jsonify({"error": "Invalid authorization header",
-                                     "message": "Authorization header must be in format: Bearer <token>"}), 401)
-    username, scope = verify_token_full(parts[1])
+        verify_token_full(None, config=config)
+        return None, None, None, (jsonify({"error": "Invalid authorization header",
+                                           "message": "Authorization header must be in format: Bearer <token>"}), 401)
+    username, scope = verify_token_full(parts[1], config=config)
     if not username:
-        return None, None, (jsonify({"error": "Invalid or expired token",
-                                     "message": "Please log in again"}), 401)
-    return username, scope, None
+        return None, None, None, (jsonify({"error": "Invalid or expired token",
+                                           "message": "Please log in again"}), 401)
+    user = getattr(username, "_verified_user", None)
+    # Conserva el subtipo de str y sus metadatos: en OIDC llevan el emisor y
+    # el sujeto verificados, necesarios para derivar un owner sin ambigüedad.
+    return username, scope, user, None
 
 
-def _identity(username, profile):
+def _identity(username, profile, scope=None, *, config=None, user=None):
+    owner = (account_owner_key(username, config, user=user) if user is not None
+             else account_owner_key(username, config))
     return {"username": username, "profile": profile,
-            "permissions": permissions.permissions_of(profile)}
+            "permissions": permissions.permissions_of(profile),
+            "owner": owner, "scope": scope}
 
 
 def request_identity():
     """(mode, identity, error response) of the current request. The identity
-    holds `username` (None without an account), `profile` and `permissions`;
-    in read-only and open modes a token is not needed and not looked at."""
-    mode = access_mode(load_auth_config())
+    holds `username` (None without an account), `profile`, `permissions` and
+    the verified `scope` of its token (None when there is none); in read-only
+    and open modes a token is not needed and not looked at."""
+    config = load_auth_config()
+    mode = access_mode(config)
+    if mode == 'invalid':
+        return mode, None, _auth_config_invalid()
     if mode == 'undecided':
         return mode, None, _setup_required()
     if mode in ('open', 'read_only'):
-        return mode, _identity(None, profile_for(mode)), None
-    username, scope, error = _token_identity()
+        return mode, _identity(None, profile_for(mode), config=config), None
+    username, scope, user, error = _token_identity(config)
     if error:
         return mode, None, error
-    profile = profile_for(mode, username, scope)
+    profile = (profile_for(mode, username, scope, config, user=user) if user is not None
+               else profile_for(mode, username, scope, config))
     if not profile:
         return mode, None, (jsonify({"error": "Invalid or expired token",
                                      "message": "Please log in again"}), 401)
-    return mode, _identity(username, profile), None
+    return mode, _identity(username, profile, scope, config=config, user=user), None
 
 
 def _internal_call():
@@ -102,7 +120,8 @@ def permission_error(need, areas=permissions.BASE):
     if error:
         return error
     g.identity = identity
-    if not permissions.allows(identity["permissions"], need, signed_in=bool(identity["username"]), areas=areas):
+    if not permissions.allows(identity["permissions"], need, signed_in=bool(identity["username"]),
+                              areas=areas, scope=identity.get("scope")):
         return _insufficient(identity, need)
     return None
 
@@ -166,6 +185,8 @@ def require_admin_or_ticket(f):
     def decorated_function(*args, **kwargs):
         need = _need(floor_view=True)
         mode = access_mode(load_auth_config())
+        if mode == 'invalid':
+            return _auth_config_invalid()
         if mode == 'undecided':
             return _setup_required()
         if mode == 'open':
@@ -175,7 +196,7 @@ def require_admin_or_ticket(f):
             _mode, identity, _error = request_identity()
             if identity is not None:
                 g.identity = identity
-                if permissions.allows(identity["permissions"], need):
+                if permissions.allows(identity["permissions"], need, scope=identity.get("scope")):
                     return f(*args, **kwargs)
                 return _insufficient(identity, need)
 

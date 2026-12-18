@@ -455,15 +455,74 @@ class HealthPersistence:
             )
         ''')
         
+        # Saved applications and the collections of the Catalog tab (per
+        # account, keyed by its stable server-derived owner id and kept
+        # server-side). `catalog_collections` reads and writes them and
+        # migrates older username-keyed rows; the statements are kept in sync
+        # with `create_tables` there.
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_collections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner TEXT NOT NULL,
+                name TEXT NOT NULL,
+                name_key TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0
+            )
+        ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_collection_items (
+                collection_id INTEGER NOT NULL,
+                item_key TEXT NOT NULL,
+                added_at TEXT NOT NULL,
+                PRIMARY KEY (collection_id, item_key)
+            )
+        ''')
+        cursor.execute('''
+            CREATE INDEX IF NOT EXISTS idx_catalog_collection_items_key
+            ON catalog_collection_items(item_key)
+        ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_collection_migrations (
+                name TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        ''')
+
+        # Las claves visibles se migraron antes que los owners: así el índice
+        # canónico ya está disponible al mover filas. Un solo savepoint hace
+        # atómicas ambas migraciones; si falla una, la siguiente apertura las
+        # reintenta sin perder colecciones ni entradas. Los destinos y las
+        # cuarentenas de owners no cambian.
+        cursor.execute('SAVEPOINT collection_migrations')
+        try:
+            import catalog_collections
+            catalog_collections.migrate_collection_names(conn)
+            catalog_collections.migrate_owners(conn)
+        except Exception as migration_error:
+            try:
+                cursor.execute('ROLLBACK TO SAVEPOINT collection_migrations')
+                cursor.execute('RELEASE SAVEPOINT collection_migrations')
+            except sqlite3.Error:
+                # SQLite may already have rolled back the whole transaction
+                # for some errors; there is then no savepoint left to release.
+                pass
+            print(f"[HealthPersistence] Collection migrations skipped: {migration_error}")
+        else:
+            cursor.execute('RELEASE SAVEPOINT collection_migrations')
+
         conn.commit()
-        
+
         # Verify all required tables exist
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
         tables = {row[0] for row in cursor.fetchall()}
         required_tables = {'errors', 'events', 'system_capabilities', 'user_settings', 
                           'notification_history', 'notification_last_sent', 'notification_delivery_claims',
                           'disk_registry', 'disk_observations', 
-                          'excluded_storages', 'excluded_interfaces', 'excluded_disks'}
+                          'excluded_storages', 'excluded_interfaces', 'excluded_disks',
+                          'catalog_collections', 'catalog_collection_items',
+                          'catalog_collection_migrations'}
         missing = required_tables - tables
         if missing:
             print(f"[HealthPersistence] WARNING: Missing tables after init: {missing}")

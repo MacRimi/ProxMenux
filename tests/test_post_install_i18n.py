@@ -17,6 +17,7 @@ def run(source,params,language='en',utilities=True):
         binary=tmp/'bin';binary.mkdir()
         for name in ('qm','pct','pvesh','pvesm','apt-get','curl','wget','mount','systemctl','reboot'):
             p=binary/name;p.write_text('#!/bin/sh\necho '+shlex.quote(name)+' >> "$FIXTURE_BLOCKED"\nexit 97\n');p.chmod(0o755)
+        jq=binary/'jq';jq.write_text('#!/usr/bin/env python3\nimport json,sys\ntry:\n key=sys.argv[sys.argv.index("--arg")+2]\n with open(sys.argv[-1],encoding="utf-8") as source: print(json.load(source).get(key,""))\nexcept Exception:\n sys.exit(2)\n');jq.chmod(0o755)
         rewritten=source.replace('/usr/local/share/proxmenux',str(base)).replace('/var/run/proxmenux-update-',str(tmp/'proxmenux-update-'))
         script=tmp/'wrapper.sh';script.write_text(rewritten)
         env={**os.environ,'PATH':str(binary)+':'+os.environ['PATH'],'FIXTURE_TRACE':str(trace),'FIXTURE_BLOCKED':str(blocked),'FIXTURE_LANG':language,'SOURCE_TYPE':'','FUNCTION_NAME':'','TOOL_KEY':'','FUNCTIONS_BATCH':'',**params}

@@ -86,9 +86,11 @@ class LxcRemoveTests(unittest.TestCase):
         self.enterContext(patch.object(jwt_middleware, "load_auth_config", return_value={}))
         self.enterContext(patch.object(jwt_middleware, "access_mode", return_value="password"))
         self.enterContext(patch.object(jwt_middleware, "verify_token_full",
-                                       side_effect=lambda token: (token, "full") if token in {"admin", "observer"} else (None, None)))
+                                       side_effect=lambda token, config=None: (token, "full")
+                                       if token in {"admin", "observer"} else (None, None)))
         self.enterContext(patch.object(jwt_middleware, "profile_for",
-                                       side_effect=lambda _mode, user=None, _scope=None: "admin" if user == "admin" else "observer"))
+                                       side_effect=lambda _mode, user=None, _scope=None, config=None:
+                                       "admin" if user == "admin" else "observer"))
         app = Flask(__name__)
         app.testing = True
         app.register_blueprint(routes.lxc_removal_bp)

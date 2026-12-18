@@ -180,6 +180,10 @@ class Profiles(unittest.TestCase):
         self.assertTrue(permissions.allows(operator, permissions.TICKET))
         self.assertFalse(permissions.allows(observer, permissions.TICKET))
         self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True))
+        self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                           scope="full_admin"))
+        self.assertFalse(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                            scope="read_only"))
         self.assertFalse(permissions.allows(observer, permissions.SELF))  # read-only mode: no account
 
 
@@ -236,7 +240,8 @@ class Enforcement(unittest.TestCase):
     def as_profile(self, profile):
         """The session of the account, as if its user had `profile`."""
         import jwt_middleware
-        return mock.patch.object(jwt_middleware, "profile_for", lambda mode, username=None, scope=None: profile)
+        return mock.patch.object(jwt_middleware, "profile_for",
+                                 lambda mode, username=None, scope=None, *args, **kwargs: profile)
 
     def call(self, method, path, **kwargs):
         headers = {"Authorization": f"Bearer {self.token}"}

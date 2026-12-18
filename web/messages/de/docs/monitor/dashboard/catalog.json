@@ -78,6 +78,10 @@
                 "Sechs bei jedem Besuch zufällig gewählte Anwendungen, die mit Screenshots zuerst. Sie wechseln alle paar Sekunden und halten an, solange der Mauszeiger darüber steht. <strong>Details anzeigen</strong> öffnet das Datenblatt."
               ],
               [
+                "Sammlungen",
+                "Die Kachel <strong>Neu in den letzten 30 Tagen</strong>, wenn der Katalog sie bereitstellt, und die Sammlungen des Kontos in einem Raster unter Empfohlen. Das Lesezeichen auf einer Karte oder im Datenblatt öffnet <strong>In einer Sammlung speichern</strong>, wo du die Sammlungen auswählst; es speichert den Eintrag nicht direkt."
+              ],
+              [
                 "ProxMenux-Werkzeuge",
                 "Eine Kachel pro Abschnitt des Konsolenmenüs. <strong>ProxMenux-Plugins</strong> wird als <strong>Demnächst</strong> angezeigt."
               ],
@@ -87,7 +91,7 @@
               ],
               [
                 "App-Kategorien",
-                "<strong>Neu in den letzten 30 Tagen</strong>, <strong>Alle Apps</strong> und eine Kachel pro Kategorie, beginnend mit der Kategorie mit den meisten Anwendungen."
+                "<strong>Alle Apps</strong> und eine Kachel pro Kategorie, beginnend mit der Kategorie mit den meisten Anwendungen."
               ]
             ]
           }
@@ -110,6 +114,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Abschnitt Disk Manager mit sieben Werkzeugen des Konsolenmenüs, jedes mit dem ProxMenux-Logo und dem Chip Disk Manager",
             "caption": "Der Abschnitt Disk Manager, mit denselben Optionen wie das Konsolenmenü."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Sammlungen",
+      "intro": "OCI-Anwendungen, Community Scripts, ProxMenux-Werkzeuge und VMs lassen sich in den Sammlungen des Kontos speichern, ohne sie zuerst zu installieren oder auszuführen.",
+      "blocks": [
+        {
+          "p": "Das Lesezeichen auf einer Karte und im Datenblatt eines Eintrags öffnet <strong>In einer Sammlung speichern</strong>. Es speichert den Eintrag nie direkt: Der Dialog zeigt die Sammlungen des Kontos, markiert die, die ihn bereits enthalten, und bietet ein Feld zum Erstellen einer neuen."
+        },
+        {
+          "p": "<strong>Gespeichert</strong> ist die Standardsammlung. Die anderen Sammlungen gehören dir: Du kannst sie erstellen, umbenennen und löschen. Sie gehören zum angemeldeten Konto und liegen in der Datenbank des Monitors, sodass sie dem Konto über Browser hinweg folgen und nicht mit anderen Konten geteilt werden."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>In einer Sammlung speichern</strong>: öffnet die Auswahl von einer Karte oder dem Datenblatt. Ein Eintrag kann in mehreren Sammlungen sein; durch Auswählen einer Sammlung wird er sofort hinzugefügt oder entfernt, und das Lesezeichen ist gefüllt, wenn er in mindestens einer ist.",
+              "<strong>Speichern</strong>: Mit einem neuen Namen wird die Sammlung erstellt und der Eintrag hinzugefügt; ohne neuen Namen wird die Auswahl geschlossen, wenn mindestens eine Sammlung ausgewählt ist.",
+              "<strong>Sammlungsansicht</strong>: öffnet sich über die Kachel unter Empfohlen und listet die Einträge darin. <strong>Umbenennen</strong> und <strong>Löschen</strong> erscheinen nur bei deinen eigenen Sammlungen; <strong>Gespeichert</strong> kann nicht umbenannt oder gelöscht werden.",
+              "<strong>Monitor mit Leserechten und schreibgeschützte Bereiche</strong> (etwa ein read_only-API-Token oder ein Proxmox-VE-Konto mit Leserechten): Die Sammlungen sind sichtbar, aber die Lesezeichen und die Aktionen, die sie ändern, sind deaktiviert. Nur ein angemeldetes Konto, dessen Bereich Schreibzugriff erlaubt, kann seine eigenen Sammlungen verwalten; ein read_only-Bereich kann dies nicht. Ein lokales Konto mit der Rolle Beobachter und vollem Bereichsumfang kann es."
+            ]
+          }
+        },
+        {
+          "p": "Unter Empfohlen hat das Raster je nach verfügbarer Breite 1, 2, 3 oder 4 Spalten; bei Bedarf umbrechen die Kacheln in weitere Zeilen. Es listet die Sammlungen des Kontos; <strong>Neu in den letzten 30 Tagen</strong> erscheint nur, wenn der Katalog <code>newDays &gt; 0</code> meldet, und <strong>Neue Sammlung</strong> nur, wenn der Bereich des Kontos Schreibzugriff erlaubt."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Dialog „In einer Sammlung speichern“ mit den Sammlungen Gespeichert und Media, dem Feld für den Namen und den Schaltflächen Abbrechen und Speichern.",
+            "caption": "Die Auswahl einer Karte oder des Datenblatts mit den Sammlungen des Kontos."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Pro Konto",
+            "body": "Sammlungen werden in der Datenbank des Monitors für das angemeldete Konto gespeichert, nicht im Browser. Zwei Konten desselben Monitors sehen die Sammlungen des jeweils anderen nicht. In einem Monitor ohne Konten gehören sie dem einzigen lokalen Eigentümer."
           }
         }
       ]
@@ -247,7 +290,7 @@
           "p": "Wenn die Liste nicht geladen werden kann, zeigt die Registerkarte <strong>Der Katalog konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.</strong> mit der Schaltfläche <strong>Erneut versuchen</strong>. Schlägt die Erneuerung der Community Scripts fehl, zeigt die Registerkarte weiter die gespeicherte Liste. Ein Host, der die Liste nie gespeichert hat und keine Verbindung hat, zeigt keine Community Scripts. In beiden Fällen versucht der Monitor den Download erneut, wenn die Liste das nächste Mal geladen wird und fünf Minuten vergangen sind."
         },
         {
-          "p": "Die Registerkarte liest zwei Endpoints der Monitor-API. Beide setzen ein Profil voraus, das den Bereich <strong>Menux</strong> enthält:"
+          "p": "Die Einträge des Katalogs und die Sammlungen des Kontos werden über drei Endpoints der Monitor-API gelesen. Für diese Lesezugriffe ist ein Profil erforderlich, das den Bereich <strong>Menux</strong> enthält:"
         },
         {
           "table": {
@@ -266,9 +309,17 @@
                 "Das Datenblatt eines Eintrags",
                 "<code>GET /api/catalog/items/&lt;kind&gt;/&lt;id&gt;?lang=</code>",
                 "<code>&lt;kind&gt;</code> ist <code>oci</code>, <code>pmx</code> oder <code>cs</code>, mit denselben Quellen wie die Liste. Das Datenblatt eines Community-Scripts-Skripts ergänzt dessen Datensatz in der Datenbank des Community-Scripts-Projekts."
+              ],
+              [
+                "Die Sammlungen des Kontos",
+                "<code>GET /api/catalog/collections</code>",
+                "Die Sammlungen, die in der Datenbank des Monitors für das angemeldete Konto gespeichert sind."
               ]
             ]
           }
+        },
+        {
+          "p": "Änderungen an Sammlungen verwenden vier weitere API-Operationen: <code>POST /api/catalog/collections</code> zum Erstellen einer Sammlung, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> zum Umbenennen, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> zum Löschen und <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> zum Hinzufügen oder Entfernen eines Eintrags. Sie verwenden die own-state/SELF-Berechtigung der Sitzung und benötigen einen Bereich, der Schreibzugriff erlaubt; der Bereich <strong>Menux</strong> ist für diese Schreibzugriffe nicht erforderlich und schreibgeschützte Bereiche können sie nicht verwenden."
         }
       ]
     },

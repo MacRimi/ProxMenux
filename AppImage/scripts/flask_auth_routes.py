@@ -104,8 +104,15 @@ def _get_client_ip():
 _setup_code_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
 
 
+def _invalid_config_error():
+    return jsonify({"success": False, "error": "auth_config_invalid",
+                    "message": auth_manager.INVALID_CONFIG_MESSAGE}), 403
+
+
 def _setup_code_error(data):
     """The response refusing a first-run decision without the setup code, or None."""
+    if auth_manager.access_mode() == "invalid":
+        return _invalid_config_error()
     if not auth_manager.setup_code_required():
         return None
     client_ip = _get_client_ip()
@@ -127,7 +134,10 @@ def _choose_mode(mode, data):
     when one is required."""
     if mode not in ("read_only", "open", "proxmox"):
         return jsonify({"success": False, "message": "Unknown access mode"}), 400
-    if auth_manager.access_mode() in ("password", "proxmox"):
+    current_mode = auth_manager.access_mode()
+    if current_mode == "invalid":
+        return _invalid_config_error()
+    if current_mode in ("password", "proxmox"):
         error = permission_error("admin")
         if error:
             return error
@@ -183,11 +193,15 @@ def auth_status():
                     status['authenticated'] = True
                     status['username'] = username
                     status['auth_method'] = "pve" if pve_auth.is_ticket(token) else "local"
-                    profile = auth_manager.profile_for(status["access_mode"], username, scope)
-                    status['capabilities'] = auth_manager.capabilities(status["access_mode"], profile=profile)
+                    verified = getattr(username, "_verified_user", None)
+                    profile = (auth_manager.profile_for(status["access_mode"], username, scope, user=verified)
+                               if isinstance(verified, dict)
+                               else auth_manager.profile_for(status["access_mode"], username, scope))
+                    status['capabilities'] = auth_manager.capabilities(
+                        status["access_mode"], scope=scope, profile=profile, signed_in=True)
                     # A custom profile names its choices in the capabilities.
                     status['profile'] = profile.split(":", 1)[0] if profile else None
-                    user = auth_manager.find_user(username)
+                    user = verified if isinstance(verified, dict) else auth_manager.find_user(username)
                     status['local_user'] = user is not None
                     status['totp_enabled'] = bool(user and user.get("totp_enabled"))
             if not status.get('authenticated'):
@@ -451,7 +465,10 @@ def auth_decline():
     requirement to authenticate. See audit Tier 1 #5.
     """
     try:
-        if auth_manager.access_mode() != "undecided":
+        mode = auth_manager.access_mode()
+        if mode == "invalid":
+            return _invalid_config_error()
+        if mode != "undecided":
             return jsonify({
                 "success": False,
                 "message": "Authentication is already configured; cannot decline."
@@ -524,6 +541,8 @@ def auth_setup():
         password = data.get('password')
 
         mode = auth_manager.access_mode()
+        if mode == "invalid":
+            return _invalid_config_error()
         if mode == "proxmox":
             # Proxmox VE accounts sign in here: only an administrator adds a local one.
             error = permission_error("admin")
@@ -776,7 +795,10 @@ def auth_skip():
     locked. See audit Tier 1 #5.
     """
     try:
-        if auth_manager.access_mode() != "undecided":
+        mode = auth_manager.access_mode()
+        if mode == "invalid":
+            return _invalid_config_error()
+        if mode != "undecided":
             return jsonify({
                 "success": False,
                 "message": "Authentication is already configured; cannot skip."
@@ -925,9 +947,11 @@ def generate_api_token():
             # `_get_jwt_secret()` is the public way to read it. Without this
             # call the route AttributeError'd on every API-token generation.
             # iss/aud match the values the verifier expects in Sprint 10E.
+            verified = getattr(username, "_verified_user", None)
+            owner = verified if isinstance(verified, dict) else auth_manager.find_user(username)
             api_token = jwt.encode({
                 'username': username,
-                'uid': auth_manager.find_user(username)['uid'],
+                'uid': owner['uid'],
                 'token_name': token_name,
                 'exp': datetime.datetime.utcnow() + datetime.timedelta(days=365),
                 'iat': datetime.datetime.utcnow(),

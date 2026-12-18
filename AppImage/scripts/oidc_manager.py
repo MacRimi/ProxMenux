@@ -1,7 +1,8 @@
-"""OIDC authorization-code login with PKCE and explicit administrator subjects.
+"""Inicio OIDC con código de autorización, PKCE y sujetos explícitos.
 
-Provider tokens never become Monitor API tokens. A verified, allowed subject is
-mapped to the existing local administrator; its password/2FA remains available.
+Los tokens del proveedor nunca se convierten en tokens de la API del Monitor.
+La identidad verificada es la pareja ``(issuer, sub)``; el emisor se conserva en
+la sesión para que dos proveedores no compartan estado por tener el mismo sub.
 """
 
 import base64
@@ -74,11 +75,11 @@ def public_config():
     )}, "has_client_secret": bool(config.get("client_secret")), "available": available()}
 
 
-def subject_choice(subject):
-    """The name and profile ({name, profile, custom}) of an allowed subject:
-    one without a choice is an administrator, as every subject was before
-    subjects had profiles."""
+def subject_choice(subject, issuer=None):
+    """Devuelve nombre y perfil de un sujeto permitido en el emisor indicado."""
     config = load_config()
+    if issuer is not None and issuer != config.get("issuer"):
+        return None
     if subject not in config.get("allowed_subjects", []):
         return None
     choice = (config.get("subject_profiles") or {}).get(subject)
@@ -232,10 +233,14 @@ def enabled_config():
     return config
 
 
-def is_current_session(subject, revision):
+def is_current_session(subject, revision, issuer=None):
+    """Comprueba revisión, sujeto y emisor; una sesión sin emisor no es válida."""
     try:
         config = enabled_config()
-        return revision == config.get("revision") and subject in config.get("allowed_subjects", [])
+        return (isinstance(issuer, str) and bool(issuer)
+                and issuer == config.get("issuer")
+                and revision == config.get("revision")
+                and subject in config.get("allowed_subjects", []))
     except OIDCError:
         return False
 
@@ -296,7 +301,8 @@ def _verify_id_token(encoded, config, metadata, nonce):
             raise OIDCError("The ID token nonce does not match this sign-in.")
         if claims["sub"] not in config["allowed_subjects"]:
             raise OIDCError("This provider account is not authorized for Monitor.")
-        return claims["sub"]
+        # jwt.decode ya ha validado iss contra la configuración y la firma.
+        return {"issuer": claims["iss"], "sub": claims["sub"]}
     except (jwt.PyJWTError, TypeError, KeyError, AttributeError) as exc:
         raise OIDCError("The ID token could not be verified.") from exc
 
@@ -325,10 +331,12 @@ def finish_login(state, binding, code):
         if config["token_auth_method"] == "client_secret_post":
             data["client_secret"] = config["client_secret"]
     response = _request_json("POST", metadata["token_endpoint"], data=data, **options)
-    subject = _verify_id_token(response.get("id_token"), config, metadata, flow["nonce"])
-    token = auth_manager.generate_token(oidc_identity={"sub": subject, "revision": config["revision"]})
+    identity = _verify_id_token(response.get("id_token"), config, metadata, flow["nonce"])
+    identity["revision"] = config["revision"]
+    token = auth_manager.generate_token(oidc_identity=identity)
     import access_log
-    access_log.record("login", auth_manager.OIDC_PREFIX + subject, detail={"method": "oidc"}, ok=bool(token))
+    access_log.record("login", auth_manager.OIDC_PREFIX + identity["sub"],
+                      detail={"method": "oidc"}, ok=bool(token))
     if not token:
         raise OIDCError("Could not create a Monitor session.")
     ticket = secrets.token_urlsafe(32)

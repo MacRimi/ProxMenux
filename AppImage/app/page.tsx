@@ -182,6 +182,19 @@ export default function Home() {
     )
   }
 
+  // An existing but unreadable or invalid auth.json closes the Monitor:
+  // neither the first-run setup nor the dashboard is offered.
+  if (authStatus.accessMode === "invalid") {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md space-y-4 text-center">
+          <h1 className="text-2xl font-bold">{t("app.authConfigInvalidTitle")}</h1>
+          <p className="text-muted-foreground text-sm">{t("app.authConfigInvalidDescription")}</p>
+        </div>
+      </div>
+    )
+  }
+
   // Until someone chooses how to reach the Monitor, only the first-run
   // screen exists: nothing behind it loads.
   if (authStatus.accessMode === "undecided") {

@@ -136,7 +136,7 @@ class AccessModes(unittest.TestCase):
 
     def test_capabilities_follow_the_mode_and_the_token(self):
         areas = dict.fromkeys(auth_manager.permissions.AREAS, True)
-        everything = dict(dict.fromkeys(("view", "execute", "guests", "backup", "update", "terminal", "admin"), True),
+        everything = dict(dict.fromkeys(("view", "execute", "guests", "backup", "update", "terminal", "admin", "self"), True),
                           areas=areas)
         view = dict(dict.fromkeys(everything, False), view=True, areas=areas)
         nothing = dict(dict.fromkeys(everything, False), areas=dict.fromkeys(areas, False))
@@ -190,6 +190,73 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/skip").status_code, 403)
         self.assertEqual(self.client.post("/api/auth/decline").status_code, 403)
 
+    # ── invalid auth.json ────────────────────────────────────────────
+    def test_an_invalid_auth_config_closes_the_monitor_with_or_without_setup_code(self):
+        cases = (
+            ("corrupt json", "{not-json"),
+            ("not an object", json.dumps(["not", "a", "config"])),
+            ("invalid users", json.dumps({"enabled": False, "users": [{"bad": "record"}]})),
+            ("duplicate username", json.dumps({"enabled": True, "users": [
+                {"username": "alice", "uid": "uid-1"},
+                {"username": "ALICE", "uid": "uid-2"}]})),
+            ("duplicate uid", json.dumps({"enabled": True, "users": [
+                {"username": "alice", "uid": "uid-1"},
+                {"username": "bob", "uid": "uid-1"}]})),
+            ("invalid field", json.dumps({"enabled": "yes"})),
+        )
+        for label, contents in cases:
+            for with_code in (False, True):
+                with self.subTest(case=label, setup_code=with_code):
+                    auth_path = self.root / "auth.json"
+                    auth_path.write_text(contents, encoding="utf-8")
+                    if with_code:
+                        self.code_file.write_text("ABCD-EFGH-JKLM\n")
+                    elif self.code_file.exists():
+                        self.code_file.unlink()
+                    before = auth_path.read_bytes()
+
+                    self.assertEqual(auth_manager.access_mode(), "invalid")
+                    status = self.client.get("/api/auth/status")
+                    self.assertEqual(status.status_code, 200)
+                    body = status.json
+                    self.assertEqual(body["access_mode"], "invalid")
+                    self.assertNotEqual(body["access_mode"], "undecided")
+                    self.assertTrue(body["auth_configured"])
+                    self.assertTrue(body["auth_config_invalid"])
+                    self.assertFalse(body["setup_code_required"])
+                    self.assertFalse(any(v for k, v in body["capabilities"].items() if k != "areas"))
+                    self.assertFalse(any(body["capabilities"]["areas"].values()))
+
+                    for route, payload in (
+                        ("/api/auth/setup", {"username": "admin", "password": PASSWORD,
+                                             "setup_code": "ABCD-EFGH-JKLM"}),
+                        ("/api/auth/mode", {"mode": "open", "setup_code": "ABCD-EFGH-JKLM"}),
+                        ("/api/auth/mode", {"mode": "read_only"}),
+                        ("/api/auth/skip", {"setup_code": "ABCD-EFGH-JKLM"}),
+                        ("/api/auth/decline", {"setup_code": "ABCD-EFGH-JKLM"}),
+                    ):
+                        response = self.client.post(route, json=payload)
+                        self.assertEqual(response.status_code, 403, (route, response.json))
+                        self.assertEqual(response.json.get("error"), "auth_config_invalid")
+                    self.assertEqual(self.statuses(), (403, 403, 403))
+                    self.assertEqual(self.client.post("/api/internal/event").status_code, 403)
+                    self.assertFalse(self.ws_check(ticket_ok=True))
+                    self.assertEqual(auth_path.read_bytes(), before)
+                    if with_code:
+                        self.assertEqual(self.code_file.read_text(), "ABCD-EFGH-JKLM\n")
+                    # Direct mutations also refuse to overwrite the file.
+                    self.assertFalse(auth_manager.setup_auth("admin", PASSWORD)[0])
+                    self.assertFalse(auth_manager.choose_access_mode("open")[0])
+                    self.assertEqual(auth_path.read_bytes(), before)
+
+    def test_an_unreadable_auth_config_fails_closed(self):
+        auth_path = self.root / "auth.json"
+        auth_path.mkdir()
+        self.assertEqual(auth_manager.access_mode(), "invalid")
+        self.assertEqual(self.client.post("/api/auth/setup",
+                                          json={"username": "admin", "password": PASSWORD}).status_code, 403)
+        self.assertTrue(auth_path.is_dir())
+
     # ── read-only ────────────────────────────────────────────────────
     def test_read_only_reads_and_nothing_else(self):
         auth_manager.choose_access_mode("read_only")
@@ -198,6 +265,7 @@ class AccessModes(unittest.TestCase):
         self.assertFalse(self.ws_check(ticket_ok=True))
         status = self.client.get("/api/auth/status").json
         self.assertEqual((status["access_mode"], status["capabilities"]["terminal"]), ("read_only", False))
+        self.assertFalse(status["capabilities"]["self"])
         # A token from an earlier account is not looked at.
         self.write_config(enabled=False, access_mode="read_only")
         self.assertEqual(self.statuses(auth_manager.generate_token("admin")), (200, 403, 403))
@@ -218,6 +286,7 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.statuses(), (200, 200, 200))
         self.assertTrue(self.ws_check())
         self.assertTrue(self.client.get("/api/read").json["full"])
+        self.assertTrue(self.client.get("/api/auth/status").json["capabilities"]["self"])
 
     # ── password ─────────────────────────────────────────────────────
     def test_password_mode_needs_a_token_and_full_scope_to_act(self):
@@ -275,6 +344,123 @@ class AccessModes(unittest.TestCase):
         token = self.account()
         self.client.post("/api/auth/mode", headers={"Authorization": f"Bearer {token}"}, json={"mode": "open"})
         self.assertEqual(auth_manager.access_mode(), "open")
+
+
+class HandlerAccessGate(unittest.TestCase):
+    """Comprueba el gate global con los handlers reales de scan y webhook."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        patch = mock.patch.multiple(auth_manager, CONFIG_DIR=self.root,
+                                    AUTH_CONFIG_FILE=self.root / "auth.json",
+                                    SETUP_CODE_FILE=self.root / "monitor-setup-code")
+        patch.start()
+        self.addCleanup(patch.stop)
+        auth_manager._invalidate_revoked_cache()
+
+        # Se registran los blueprints originales, no copias de sus handlers.
+        import flask_notification_routes as notification_routes
+        import flask_proxmenux_routes as proxmenux_routes
+        self.notification_routes = notification_routes
+        self.proxmenux_routes = proxmenux_routes
+
+        app = Flask(__name__)
+        app.register_blueprint(proxmenux_routes.proxmenux_bp)
+        app.register_blueprint(notification_routes.notification_bp)
+        gate = functions(SCRIPTS / "flask_server.py", "_UNDECIDED_ROUTES", "_PROXY_HEADERS",
+                         "_INTERNAL_TOKEN_HEADER", "_INTERNAL_TOKEN_LOCK", "_internal_token",
+                         "_internal_request_allowed", "require_access_decision",
+                         request=request, jsonify=jsonify, os=os, threading=threading,
+                         _INTERNAL_TOKEN_FILE=str(self.root / "monitor-internal.token"))
+        self.internal_token = gate["_internal_token"]()
+        app.before_request(gate["require_access_decision"])
+
+        @app.route("/api/internal/event", methods=["POST"])
+        def internal():
+            return jsonify(ok=True)
+
+        self.client = app.test_client()
+
+    def post(self, path, remote_addr, **kwargs):
+        return self.client.post(path, environ_overrides={"REMOTE_ADDR": remote_addr}, **kwargs)
+
+    def invalidate_auth(self):
+        (self.root / "auth.json").write_text("{not-json", encoding="utf-8")
+        self.assertEqual(auth_manager.access_mode(), "invalid")
+
+    def test_invalid_auth_blocks_scan_before_the_real_handler(self):
+        self.invalidate_auth()
+        with mock.patch.object(self.proxmenux_routes.post_install_versions, "scan") as scan:
+            for remote_addr in ("127.0.0.1", "::1", "203.0.113.10"):
+                with self.subTest(remote_addr=remote_addr):
+                    response = self.post("/api/updates/post-install/scan", remote_addr)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(response.json["error"], "auth_config_invalid")
+            scan.assert_not_called()
+
+    def test_invalid_auth_blocks_webhook_before_its_own_checks(self):
+        self.invalidate_auth()
+        payload = {"title": "Aviso", "message": "Mensaje"}
+        with mock.patch.object(self.notification_routes.notification_manager, "process_webhook") as process, \
+                mock.patch.object(self.notification_routes._webhook_limiter, "allow", return_value=True) as allow, \
+                mock.patch.object(self.notification_routes.notification_manager, "get_webhook_secret",
+                                  return_value="secret") as secret:
+            for remote_addr in ("127.0.0.1", "203.0.113.10"):
+                with self.subTest(remote_addr=remote_addr):
+                    response = self.post("/api/notifications/webhook", remote_addr, json=payload)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(response.json["error"], "auth_config_invalid")
+            allow.assert_not_called()
+            secret.assert_not_called()
+            process.assert_not_called()
+
+    def test_undecided_scan_keeps_real_handler_controls(self):
+        self.assertEqual(auth_manager.access_mode(), "undecided")
+        snapshot = {"scanned_at": 123, "updates": []}
+        with mock.patch.object(self.proxmenux_routes.post_install_versions, "scan",
+                               return_value=snapshot) as scan:
+            local = self.post("/api/updates/post-install/scan", "127.0.0.1")
+            self.assertEqual(local.status_code, 200)
+            self.assertTrue(local.json["success"])
+            scan.assert_called_once_with(persist=True)
+
+            # Desde fuera, el handler real sigue aplicando sus permisos.
+            scan.reset_mock()
+            with mock.patch.object(self.proxmenux_routes, "permission_error",
+                                   wraps=self.proxmenux_routes.permission_error) as permission:
+                remote = self.post("/api/updates/post-install/scan", "203.0.113.10")
+                self.assertEqual(remote.status_code, 403)
+                self.assertEqual(remote.json["error"], "setup_required")
+                permission.assert_called_once_with("update")
+                scan.assert_not_called()
+
+    def test_undecided_webhook_keeps_its_own_authentication(self):
+        self.assertEqual(auth_manager.access_mode(), "undecided")
+        payload = {"title": "Aviso", "message": "Mensaje"}
+        with mock.patch.object(self.notification_routes.notification_manager, "process_webhook",
+                               return_value={"accepted": True}) as process, \
+                mock.patch.object(self.notification_routes.notification_manager, "get_webhook_secret",
+                                  return_value="secret"), \
+                mock.patch.object(self.notification_routes._webhook_limiter, "allow", return_value=True) as allow:
+            local = self.post("/api/notifications/webhook", "127.0.0.1", json=payload)
+            self.assertEqual(local.status_code, 200)
+            self.assertTrue(local.json["accepted"])
+            self.assertEqual(process.call_count, 1)
+
+            # La excepción de undecided no elimina los controles remotos.
+            remote = self.post("/api/notifications/webhook", "203.0.113.10", json=payload)
+            self.assertEqual(remote.status_code, 401)
+            self.assertEqual(remote.json["error"], "missing_secret")
+            self.assertEqual(process.call_count, 1)
+            self.assertEqual(allow.call_count, 2)
+
+    def test_internal_token_keeps_its_existing_invalid_auth_behavior(self):
+        self.invalidate_auth()
+        headers = {"X-ProxMenux-Internal-Token": self.internal_token}
+        self.assertEqual(self.client.post("/api/internal/event", headers=headers).status_code, 200)
+        self.assertEqual(self.client.post("/api/internal/event").status_code, 403)
 
 
 if __name__ == "__main__":

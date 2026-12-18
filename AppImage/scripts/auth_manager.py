@@ -86,6 +86,103 @@ def ensure_config_dir():
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
+# Marker of a configuration returned for an existing auth.json that could not
+# be read or did not have the expected structure. It is never saved to disk:
+# it tells every caller to fail closed instead of treating the install as new.
+_INVALID_CONFIG_KEY = "_invalid_auth_config"
+INVALID_CONFIG_MESSAGE = "Authentication configuration (auth.json) is invalid"
+
+
+def _empty_auth_config():
+    return {
+        "enabled": False,
+        "username": None,
+        "password_hash": None,
+        "declined": False,
+        "configured": False,
+        "totp_enabled": False,
+        "totp_secret": None,
+        "backup_codes": [],
+        "api_tokens": [],
+        "revoked_tokens": [],
+        "display_name": None,
+        "users": [],
+    }
+
+
+def _invalid_auth_config():
+    config = _empty_auth_config()
+    config[_INVALID_CONFIG_KEY] = True
+    return config
+
+
+def is_auth_config_invalid(config=None):
+    """Whether `config` represents an auth.json that exists but is invalid."""
+    if config is None:
+        config = load_auth_config()
+    return not isinstance(config, dict) or config.get(_INVALID_CONFIG_KEY) is True
+
+
+def _validate_auth_config(config):
+    """Refuse configurations whose known fields have the wrong structure."""
+    if not isinstance(config, dict):
+        raise ValueError("auth.json must contain an object")
+    for key in ("enabled", "declined", "configured", "totp_enabled", "pve_auth"):
+        if key in config and not isinstance(config[key], bool):
+            raise ValueError(f"field {key} in auth.json is not a boolean")
+    for key in ("username", "password_hash", "display_name", "totp_secret",
+                "jwt_secret", "access_mode"):
+        if key in config and config[key] is not None and not isinstance(config[key], str):
+            raise ValueError(f"field {key} in auth.json is not a string")
+    for key in ("backup_codes", "api_tokens", "revoked_tokens", "pve_profiles"):
+        if key in config and not isinstance(config[key], list):
+            raise ValueError(f"field {key} in auth.json is not a list")
+    if "previous_admin" in config and config["previous_admin"] is not None \
+            and not isinstance(config["previous_admin"], dict):
+        raise ValueError("field previous_admin in auth.json is not an object")
+    if "users" in config:
+        users = config["users"]
+        if not isinstance(users, list):
+            raise ValueError("users list in auth.json is invalid")
+        usernames, uids, collection_owners = set(), set(), set()
+        for user in users:
+            if (not isinstance(user, dict)
+                    or not isinstance(user.get("username"), str)
+                    or not user["username"]
+                    or not isinstance(user.get("uid"), str)
+                    or not user["uid"]):
+                raise ValueError("users list in auth.json is invalid")
+            username = user["username"].lower()
+            uid = user["uid"]
+            # Los archivos anteriores no tienen collection_owner: su owner
+            # legítimo es el uid que ya utilizaban las colecciones.
+            collection_owner = user.get("collection_owner", uid)
+            if not isinstance(collection_owner, str) or not collection_owner:
+                raise ValueError("users list in auth.json is invalid")
+            if (username in usernames or uid in uids
+                    or collection_owner in collection_owners):
+                raise ValueError("users list in auth.json contains duplicates")
+            usernames.add(username)
+            uids.add(uid)
+            collection_owners.add(collection_owner)
+    return config
+
+
+def _auth_config_file_is_invalid():
+    """Check the file on disk without normalising or rewriting it."""
+    try:
+        raw = AUTH_CONFIG_FILE.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return AUTH_CONFIG_FILE.is_symlink()
+    except (OSError, UnicodeError):
+        return True
+    try:
+        _validate_auth_config(json.loads(raw))
+        return False
+    except Exception:
+        return True
+
+
 def load_auth_config():
     """
     Load authentication configuration from file.
@@ -94,54 +191,44 @@ def load_auth_config():
     `password_hash` and the 2FA fields at the top level repeat the main
     administrator, so an older version and the menu keep finding it.
     API tokens, the revocation list and the JWT secret are shared.
+
+    Returns the configuration with missing known fields filled in. A missing
+    file (and no dangling symlink) is a new installation and returns an empty
+    configuration with authentication disabled. An existing file that cannot
+    be read, is a dangling symlink, is not valid JSON or has an invalid
+    structure returns a configuration marked by ``is_auth_config_invalid``
+    (see ``_invalid_auth_config``), never the empty configuration of a new
+    installation. Callers must treat that marked result as ``invalid`` (see
+    ``access_mode``) and fail closed: do not overwrite it or treat it as a
+    Monitor without accounts. ``save_auth_config`` refuses to overwrite it.
     """
-    if not AUTH_CONFIG_FILE.exists():
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+    try:
+        raw = AUTH_CONFIG_FILE.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        if AUTH_CONFIG_FILE.is_symlink():
+            return _invalid_auth_config()
+        return _empty_auth_config()
+    except Exception as e:
+        print(f"Error loading auth config: {e}")
+        return _invalid_auth_config()
 
     try:
-        with open(AUTH_CONFIG_FILE, 'r') as f:
-            config = json.load(f)
-            # Ensure all required fields exist
-            config.setdefault("declined", False)
-            config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
-            config.setdefault("totp_enabled", False)
-            config.setdefault("totp_secret", None)
-            config.setdefault("backup_codes", [])
-            config.setdefault("api_tokens", [])
-            config.setdefault("revoked_tokens", [])
-            config.setdefault("display_name", None)
+        config = _validate_auth_config(json.loads(raw))
+        # Ensure all required fields exist
+        config.setdefault("declined", False)
+        config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
+        config.setdefault("totp_enabled", False)
+        config.setdefault("totp_secret", None)
+        config.setdefault("backup_codes", [])
+        config.setdefault("api_tokens", [])
+        config.setdefault("revoked_tokens", [])
+        config.setdefault("display_name", None)
         if _normalize_users(config):
             save_auth_config(config)
         return config
     except Exception as e:
         print(f"Error loading auth config: {e}")
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+        return _invalid_auth_config()
 
 
 # ── Local accounts ────────────────────────────────────────────────────
@@ -161,8 +248,37 @@ PREVIOUS_ADMIN = "previous_admin"
 _NEW_USERNAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 
 
+def _collection_owner_id(user):
+    """Identificador de colecciones; los usuarios antiguos usan su uid."""
+    if not isinstance(user, dict):
+        return None
+    owner = user.get("collection_owner", user.get("uid"))
+    return owner if isinstance(owner, str) and owner else None
+
+
+# Los espacios de identidad del servidor quedan reservados para las altas nuevas.
+# La validación estructural de auth.json no aplica esta regla: una cuenta local
+# antigua con uno de estos nombres sigue siendo válida y conserva su owner de
+# colecciones mediante _collection_owner_id.
+_RESERVED_USERNAME_PREFIXES = ("oidc:", "plugin:", "local:", "proxmox:", "account:", "orphan:")
+_USERNAME_ERROR = "The username can have up to 32 letters, digits, dots, dashes and underscores"
+
+
+def _new_username_error(username):
+    """Devuelve el error de un nombre reservado para una cuenta nueva."""
+    if (not isinstance(username, str) or not _NEW_USERNAME.fullmatch(username)
+            or username.lower().startswith(_RESERVED_USERNAME_PREFIXES)):
+        return _USERNAME_ERROR
+    return None
+
+
 def _new_user(username, password_hash, profile, legacy=False, **fields):
-    user = {"uid": secrets.token_hex(8), "username": username, "password_hash": password_hash,
+    uid = fields.pop("uid", None) or secrets.token_hex(8)
+    # El owner de colecciones es independiente incluso cuando el uid se
+    # reutiliza.
+    collection_owner = fields.pop("collection_owner", None) or secrets.token_hex(8)
+    user = {"uid": uid, "collection_owner": collection_owner,
+            "username": username, "password_hash": password_hash,
             "display_name": None, "totp_enabled": False, "totp_secret": None, "backup_codes": [],
             "last_totp_counter": None, "profile": profile, "legacy": legacy,
             "created_at": datetime.utcnow().isoformat() + "Z"}
@@ -171,12 +287,16 @@ def _new_user(username, password_hash, profile, legacy=False, **fields):
 
 
 def _user_from_top_level(config):
-    return _new_user(config["username"], config["password_hash"], "admin", legacy=True,
+    user = _new_user(config["username"], config["password_hash"], "admin", legacy=True,
                      display_name=config.get("display_name"),
                      totp_enabled=bool(config.get("totp_enabled")),
                      totp_secret=config.get("totp_secret"),
                      backup_codes=config.get("backup_codes") or [],
                      last_totp_counter=config.get("last_totp_counter"))
+    # Al normalizar una cuenta existente no se inventa un owner nuevo: el
+    # campo ausente conserva el fallback local:<uid> sin migración de owner.
+    user.pop("collection_owner")
+    return user
 
 
 def _primary(config):
@@ -187,12 +307,18 @@ def _primary(config):
 
 
 def _remember_primary(config):
-    """Keep the identity of the main administrator before the users go (see
-    PREVIOUS_ADMIN)."""
+    """Conserva la identidad del administrador antes de eliminar los usuarios.
+
+    El uid mantiene los tokens API. Username y collection_owner solo se usan
+    para recuperar colecciones cuando el alta posterior aporta la misma
+    continuidad explícita; un previous_admin antiguo no la demuestra.
+    """
     users = config.get("users")
     primary = _primary(config) if isinstance(users, list) and users else None
     if primary and primary.get("uid"):
         config[PREVIOUS_ADMIN] = {"uid": primary["uid"],
+                                  "username": primary.get("username"),
+                                  "collection_owner": _collection_owner_id(primary),
                                   "session_version": int(primary.get("session_version") or 0)}
 
 
@@ -278,8 +404,9 @@ def create_user(username, password, profile, custom=None):
     config = load_auth_config()
     if not config.get("enabled"):
         return False, "Set up the local account first"
-    if not isinstance(username, str) or not _NEW_USERNAME.match(username):
-        return False, "The username can have up to 32 letters, digits, dots, dashes and underscores"
+    username_error = _new_username_error(username)
+    if username_error:
+        return False, username_error
     if any(u.get("username", "").lower() == username.lower() for u in config["users"]):
         return False, "That username is already in use"
     fields, error = _profile_fields(profile, custom)
@@ -371,6 +498,12 @@ def _token_owner(entry, config):
 def save_auth_config(config):
     """Save authentication configuration to file, with the main administrator
     repeated at the top level (see load_auth_config)."""
+    if is_auth_config_invalid(config):
+        print("Error saving auth config: refusing to overwrite an invalid auth.json")
+        return False
+    if _auth_config_file_is_invalid():
+        print("Error saving auth config: refusing to overwrite an invalid auth.json")
+        return False
     ensure_config_dir()
     primary = _primary(config)
     if primary:
@@ -391,7 +524,8 @@ def save_auth_config(config):
 # proxmox    no local account: Proxmox VE accounts sign in (pve_auth.py).
 # read_only  no account: anyone who reaches it can look; nothing runs or changes.
 # open       no account and no limits, chosen knowing the risk.
-ACCESS_MODES = ("undecided", "password", "proxmox", "read_only", "open")
+# invalid    auth.json exists but is unreadable or invalid: everything is closed.
+ACCESS_MODES = ("undecided", "password", "proxmox", "read_only", "open", "invalid")
 
 # A new installation writes a one-time code here and shows it in the console;
 # the first-run screen asks for it before anyone can decide for the owner.
@@ -402,6 +536,8 @@ SETUP_CODE_FILE = Path("/usr/local/share/proxmenux/monitor-setup-code")
 def access_mode(config=None):
     """The access mode the configuration describes."""
     config = load_auth_config() if config is None else config
+    if is_auth_config_invalid(config):
+        return "invalid"
     # Enabled without credentials stays closed: nobody can sign in.
     if config.get("enabled"):
         return "password"
@@ -416,30 +552,42 @@ def access_mode(config=None):
     return "undecided"
 
 
-def profile_for(mode, username=None, scope=None):
-    """The profile of a request (see permissions.py): an open Monitor is
-    administered by whoever reaches it, a read-only one is observed. With an
-    account, a local user has their own profile, and a token with read-only
-    scope never does more than observe; Proxmox VE accounts follow the scope
-    their privileges give."""
+def profile_for(mode, username=None, scope=None, config=None, user=None):
+    """Devuelve el perfil de la identidad verificada de la petición.
+
+    Una cuenta local verificada tiene prioridad sobre cualquier prefijo de su
+    nombre. Una identidad OIDC verificada conserva su propio tipo para no ser
+    confundida con una cuenta local antigua de nombre idéntico.
+    """
     if mode == "open":
         return "admin"
     if mode == "read_only":
         return "observer"
     if mode not in ("password", "proxmox") or not username:
         return None
+    verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
+    if isinstance(verified, dict):
+        return _stored_profile(verified, scope)
+    oidc_identity = _verified_oidc_identity(username)
+    if oidc_identity is not None:
+        import oidc_manager
+        choice = oidc_manager.subject_choice(oidc_identity["sub"],
+                                             issuer=oidc_identity["issuer"])
+        return _stored_profile(choice, scope)
+    # Solo las cadenas sin identidad verificada necesitan esta búsqueda de
+    # compatibilidad; así una cuenta local antigua conserva su perfil.
+    account = find_user(username, config)
+    if account is not None:
+        return _stored_profile(account, scope)
     if username.startswith(PLUGIN_PREFIX):
         return "observer"
     if username.startswith(OIDC_PREFIX):
         import oidc_manager
         return _stored_profile(oidc_manager.subject_choice(username[len(OIDC_PREFIX):]), scope)
-    user = find_user(username)
-    if user is not None:
-        return _stored_profile(user, scope)
     # A Proxmox VE account: a rule of the Monitor, else what its privileges
     # give. The rule is an administrator's explicit choice and applies whole:
     # its scope here comes from the privileges, not from a read-only token.
-    rule = pve_rule_for(username)
+    rule = pve_rule_for(username, config)
     if rule is not None:
         return _stored_profile(rule)
     if scope == "full_admin":
@@ -527,14 +675,20 @@ def pve_rule_for(userid, config=None):
     return None
 
 
-def capabilities(mode, scope=None, profile=None):
+def capabilities(mode, scope=None, profile=None, signed_in=None):
     """What a request can do, permission by permission: `scope` is the scope
-    of its valid token, if any."""
+    of its valid token, if any. `self` follows the same rule as the routes:
+    a signed-in account or an open Monitor may change its own state, except
+    with a token whose scope is read_only."""
     if profile is None:
         profile = profile_for(mode, "session" if scope else None, scope)
     granted = permissions.permissions_of(profile)
     result = {name: name in granted for name in permissions.PERMISSIONS}
     result["areas"] = {area: "area." + area in granted for area in permissions.AREAS}
+    if signed_in is None:
+        signed_in = mode in ("password", "proxmox") and profile is not None
+    result["self"] = permissions.allows(
+        granted, permissions.SELF, signed_in=bool(signed_in), scope=scope)
     return result
 
 
@@ -542,6 +696,8 @@ def setup_code_required(config=None):
     """Choosing how to reach a Monitor without an account asks for the setup
     code: on a new installation, which has one, and to leave read-only mode."""
     mode = access_mode(config)
+    if mode == "invalid":
+        return False
     if mode == "undecided":
         return SETUP_CODE_FILE.is_file()
     return mode == "read_only"
@@ -572,6 +728,8 @@ def choose_access_mode(mode):
     if mode not in ("read_only", "open"):
         return False, "Unknown access mode"
     config = load_auth_config()
+    if is_auth_config_invalid(config):
+        return False, INVALID_CONFIG_MESSAGE
     _remember_primary(config)
     config.update({
         "enabled": False,
@@ -594,7 +752,7 @@ def choose_access_mode(mode):
     return False, "Failed to save configuration"
 
 
-def _get_jwt_secret():
+def _get_jwt_secret(config=None):
     """Return the per-install JWT signing secret, generating one on first use.
 
     The secret lives in `auth.json` under the `jwt_secret` key. On a fresh
@@ -603,15 +761,17 @@ def _get_jwt_secret():
     persisted it never changes (rotation would log out every active session).
     Audit Tier 4 #22.
     """
-    config = load_auth_config()
+    config = load_auth_config() if config is None else config
+    if is_auth_config_invalid(config):
+        return None
     sec = config.get("jwt_secret")
     if isinstance(sec, str) and len(sec) >= 32:
-        _audit_api_tokens_against_jwt_secret(sec)
+        _audit_api_tokens_against_jwt_secret(sec, config)
         return sec
     new_secret = secrets.token_urlsafe(48)
     config["jwt_secret"] = new_secret
     save_auth_config(config)
-    _audit_api_tokens_against_jwt_secret(new_secret)
+    _audit_api_tokens_against_jwt_secret(new_secret, config)
     return new_secret
 
 
@@ -625,7 +785,7 @@ _TOKEN_AUDIT_DONE = False
 _TOKEN_AUDIT_LOCK = threading.Lock()
 
 
-def _audit_api_tokens_against_jwt_secret(current_secret: str) -> None:
+def _audit_api_tokens_against_jwt_secret(current_secret: str, config=None) -> None:
     """One-time warning when stored api_tokens were signed under a
     previous jwt_secret. Cheap: returns immediately after the first
     successful run. Logs to stdout/stderr so the message lands in the
@@ -638,7 +798,7 @@ def _audit_api_tokens_against_jwt_secret(current_secret: str) -> None:
         _TOKEN_AUDIT_DONE = True
 
     try:
-        config = load_auth_config()
+        config = load_auth_config() if config is None else config
         tokens = config.get("api_tokens", [])
         if not tokens:
             return
@@ -771,10 +931,81 @@ OIDC_PREFIX = "oidc:"
 # The identity a plugin token reads the Monitor API with (plugin_access.py).
 PLUGIN_PREFIX = "plugin:"
 
+# Claves estables del estado del servidor separado por cuenta (colecciones
+# del catálogo y cualquier estado futuro que siga la misma regla). Se derivan
+# de la cuenta verificada, nunca de la petición: las cuentas locales usan
+# collection_owner (con uid solo como fallback de registros antiguos), OIDC usa
+# la pareja (emisor, sujeto) con formato ``oidc:v2:<sha256(emisor)>:<sha256(sujeto)>``
+# y Proxmox su user id con el realm. Los resúmenes OIDC evitan delimitadores
+# ambiguos y no exponen emisor o sujeto en las claves almacenadas.
+LOCAL_OWNER_PREFIX = "local:"
+OIDC_OWNER_PREFIX = "oidc:v2:"
+PROXMOX_OWNER_PREFIX = "proxmox:"
+EXTERNAL_OWNER_PREFIX = "account:"
+_PROXMOX_USERID = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
+
+
+def _verified_oidc_identity(username):
+    """Devuelve ``(emisor, sujeto)`` solo si proceden de un JWT verificado."""
+    identity = getattr(username, "_oidc_identity", None)
+    if not isinstance(identity, dict):
+        return None
+    issuer, subject = identity.get("issuer"), identity.get("sub")
+    if not all(isinstance(value, str) and value for value in (issuer, subject)):
+        return None
+    return {"issuer": issuer, "sub": subject}
+
+
+def oidc_owner_key(issuer, subject):
+    """Deriva la clave versionada de una identidad OIDC ``(issuer, sub)``."""
+    if not all(isinstance(value, str) and value for value in (issuer, subject)):
+        return None
+    issuer_hash = hashlib.sha256(issuer.encode("utf-8")).hexdigest()
+    subject_hash = hashlib.sha256(subject.encode("utf-8")).hexdigest()
+    return f"{OIDC_OWNER_PREFIX}{issuer_hash}:{subject_hash}"
+
+
+def account_owner_key(username, config=None, user=None):
+    """Devuelve la clave estable del propietario de la cuenta verificada.
+
+    La cuenta local se resuelve mediante ``_collection_owner_id`` antes de
+    interpretar prefijos: usa ``collection_owner`` y, solo en registros
+    antiguos que carecen de él, conserva el fallback basado en ``uid`` sin
+    reescribir ``auth.json``. OIDC exige la pareja verificada ``(emisor, sub)``
+    y usa ``oidc:v2:<sha256(emisor)>:<sha256(sujeto)>``; una cadena
+    ``oidc:<sub>`` sin emisor devuelve ``None`` en lugar de heredar datos.
+    """
+    if not isinstance(username, str) or not username:
+        return None
+    verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
+    if isinstance(verified, dict):
+        owner = _collection_owner_id(verified)
+        if owner:
+            return LOCAL_OWNER_PREFIX + owner
+        return None
+    oidc_identity = _verified_oidc_identity(username)
+    if oidc_identity is not None:
+        return oidc_owner_key(oidc_identity["issuer"], oidc_identity["sub"])
+    # Compatibilidad con cuentas locales ya existentes cuyo nombre parece
+    # externo: no se invalidan ni se migran por aplicar las reglas de alta.
+    account = find_user(username, config)
+    if account is not None:
+        owner = _collection_owner_id(account)
+        if owner:
+            return LOCAL_OWNER_PREFIX + owner
+        return None
+    if username.startswith(OIDC_PREFIX):
+        return None
+    if _PROXMOX_USERID.match(username):
+        return PROXMOX_OWNER_PREFIX + username
+    # Unknown identities (for example a mocked session) still stay isolated
+    # in their own server-derived namespace, never in the shared local one.
+    digest = hashlib.sha256(username.encode("utf-8")).hexdigest()
+    return EXTERNAL_OWNER_PREFIX + digest
+
 
 def generate_token(username=None, *, oidc_identity=None):
-    """Generate a JWT token for the given local user, or for a subject of
-    the OpenID Connect provider (its own identity, `oidc:<sub>`)."""
+    """Genera un JWT local o para la identidad OIDC ``(emisor, sujeto)``."""
     if not JWT_AVAILABLE:
         return None
     payload = {
@@ -784,8 +1015,15 @@ def generate_token(username=None, *, oidc_identity=None):
         'aud': JWT_AUDIENCE,
     }
     if oidc_identity is not None:
-        payload.update(username=OIDC_PREFIX + oidc_identity['sub'], auth_method='oidc',
-                       oidc_sub=oidc_identity['sub'], oidc_revision=oidc_identity['revision'])
+        if not isinstance(oidc_identity, dict):
+            return None
+        issuer = oidc_identity.get("issuer")
+        subject = oidc_identity.get("sub")
+        revision = oidc_identity.get("revision")
+        if not all(isinstance(value, str) and value for value in (issuer, subject, revision)):
+            return None
+        payload.update(username=OIDC_PREFIX + subject, auth_method='oidc',
+                       oidc_sub=subject, oidc_issuer=issuer, oidc_revision=revision)
     else:
         user = find_user(username)
         if user is None:
@@ -801,29 +1039,46 @@ def generate_token(username=None, *, oidc_identity=None):
         return None
 
 
-# In-memory cache for revoked_tokens to avoid hitting disk on every request.
-# Invalidated by both TTL and the auth.json mtime so a revocation from another
-# process/restart still propagates within seconds.
+# Caché en memoria de revoked_tokens para no leer el disco en cada petición.
+# La TTL y la revisión de auth.json permiten propagar revocaciones de otros
+# procesos; con una instantánea proporcionada, también debe coincidir su
+# contenido.
 _REVOKED_CACHE = {'set': None, 'mtime': 0.0, 'fetched_at': 0.0}
 _REVOKED_TTL = 30.0
 
 
-def _get_revoked_tokens_cached():
-    """Return a frozenset of revoked-token hashes, cached for ~30s."""
+def _get_revoked_tokens_cached(config=None):
+    """Devuelve los hashes revocados, reutilizando solo entradas coherentes."""
     import time
     now = time.monotonic()
     try:
         mtime = AUTH_CONFIG_FILE.stat().st_mtime
     except OSError:
         mtime = 0.0
-    if (
+    cache_valid = (
         _REVOKED_CACHE['set'] is not None
         and now - _REVOKED_CACHE['fetched_at'] < _REVOKED_TTL
         and mtime == _REVOKED_CACHE['mtime']
-    ):
+    )
+    if config is not None:
+        revoked = frozenset(config.get("revoked_tokens", []))
+        if cache_valid and revoked == _REVOKED_CACHE['set']:
+            return _REVOKED_CACHE['set']
+        # La revisión que originó esta instantánea es desconocida: se usa en
+        # la petición actual, pero nunca se etiqueta con el mtime actual.
+        return revoked
+    if cache_valid:
         return _REVOKED_CACHE['set']
+
     config = load_auth_config()
     revoked = frozenset(config.get("revoked_tokens", []))
+    try:
+        current_mtime = AUTH_CONFIG_FILE.stat().st_mtime
+    except OSError:
+        current_mtime = 0.0
+    if current_mtime != mtime:
+        _invalidate_revoked_cache()
+        return revoked
     _REVOKED_CACHE['set'] = revoked
     _REVOKED_CACHE['mtime'] = mtime
     _REVOKED_CACHE['fetched_at'] = now
@@ -835,9 +1090,13 @@ def _invalidate_revoked_cache():
     _REVOKED_CACHE['set'] = None
 
 
-def _token_user(payload):
+class _VerifiedUsername(str):
+    """Nombre de sesión con la identidad local u OIDC ya verificada."""
+
+
+def _token_user(payload, config=None):
     """The active local user a verified token belongs to, or None (see USER_FIELDS)."""
-    config = load_auth_config()
+    config = load_auth_config() if config is None else config
     uid = payload.get('uid')
     for user in config.get("users") or []:
         if (user.get("uid") == uid) if uid else user.get("legacy"):
@@ -845,7 +1104,7 @@ def _token_user(payload):
     return None
 
 
-def verify_token_full(token):
+def verify_token_full(token, config=None):
     """Like `verify_token` but also returns the `scope` claim.
 
     Returns `(username, scope)` on success, `(None, None)` otherwise.
@@ -854,7 +1113,11 @@ def verify_token_full(token):
     API JWT 365 días sin scope. The username is that of the local user
     the token belongs to; a removed user's tokens are no longer valid.
     """
-    pve_session = _pve_ticket_session(token) if token else None
+    config = load_auth_config() if config is None else config
+    if is_auth_config_invalid(config):
+        _log_auth_failure_throttled("Session rejected: invalid auth configuration")
+        return None, None
+    pve_session = _pve_ticket_session(token, config) if token else None
     if pve_session is not None:
         return pve_session
     if not JWT_AVAILABLE or not token:
@@ -862,31 +1125,36 @@ def verify_token_full(token):
         return None, None
     try:
         token_hash = hashlib.sha256(token.encode()).hexdigest()
-        if token_hash in _get_revoked_tokens_cached():
+        if token_hash in _get_revoked_tokens_cached(config):
             _log_auth_failure_throttled("Session rejected: revoked")
             return None, None
         try:
             payload = jwt.decode(
-                token, _get_jwt_secret(),
+                token, _get_jwt_secret(config),
                 algorithms=[JWT_ALGORITHM],
                 audience=JWT_AUDIENCE, issuer=JWT_ISSUER,
             )
         except (jwt.MissingRequiredClaimError, jwt.InvalidAudienceError, jwt.InvalidIssuerError):
-            payload = jwt.decode(token, _get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+            payload = jwt.decode(token, _get_jwt_secret(config), algorithms=[JWT_ALGORITHM])
         if not _session_is_current(payload):
             return None, None
         if payload.get('plugin'):
             # The token of an installed plugin: valid while it is listed,
             # and it only ever reads.
-            if not _plugin_token_listed(token_hash, payload['plugin']):
+            if not _plugin_token_listed(token_hash, payload['plugin'], config):
                 _log_auth_failure_throttled("Session rejected: unknown plugin token")
                 return None, None
             return PLUGIN_PREFIX + str(payload['plugin']), 'read_only'
         if payload.get('auth_method') == 'oidc':
-            # Its subject, whatever local account a session from before
-            # subjects had their own profile named.
-            return OIDC_PREFIX + str(payload.get('oidc_sub')), 'full_admin'
-        user = _token_user(payload)
+            subject = payload.get('oidc_sub')
+            issuer = payload.get('oidc_issuer')
+            if not all(isinstance(value, str) and value for value in (subject, issuer)):
+                _log_auth_failure_throttled("Session rejected: incomplete OIDC identity")
+                return None, None
+            verified_username = _VerifiedUsername(OIDC_PREFIX + subject)
+            verified_username._oidc_identity = {"issuer": issuer, "sub": subject}
+            return verified_username, 'full_admin'
+        user = _token_user(payload, config)
         if user is None:
             _log_auth_failure_throttled("Session rejected: no such user")
             return None, None
@@ -896,7 +1164,12 @@ def verify_token_full(token):
                 int(payload.get('sv') or 0) != int(user.get('session_version') or 0):
             _log_auth_failure_throttled("Session rejected: the password changed")
             return None, None
-        return user['username'], payload.get('scope', 'full_admin')
+        # Carry the user verified by uid with the username so callers resolve
+        # the profile and owner of this account without a second lookup by
+        # name. The value is still a string for every existing caller.
+        verified_username = _VerifiedUsername(user['username'])
+        verified_username._verified_user = user
+        return verified_username, payload.get('scope', 'full_admin')
     except jwt.ExpiredSignatureError:
         _log_auth_failure_throttled("Session rejected: expired")
         return None, None
@@ -939,16 +1212,20 @@ def _log_auth_failure_throttled(msg):
             _AUTH_LOG_RATE['last_msg'] = msg
 
 
-def _plugin_token_listed(token_hash, plugin_id):
+def _plugin_token_listed(token_hash, plugin_id, config=None):
+    config = load_auth_config() if config is None else config
     return any(t.get("token_hash") == token_hash and t.get("plugin") == plugin_id
-               for t in load_auth_config().get("api_tokens", []))
+               for t in config.get("api_tokens", []))
 
 
 def _session_is_current(payload):
     if payload.get('auth_method') != 'oidc':
         return True
     from oidc_manager import is_current_session
-    return is_current_session(payload.get('oidc_sub'), payload.get('oidc_revision'))
+    # Las sesiones anteriores no tienen emisor: no se puede derivar su owner
+    # con seguridad y deben iniciar sesión de nuevo.
+    return is_current_session(payload.get('oidc_sub'), payload.get('oidc_revision'),
+                              payload.get('oidc_issuer'))
 
 
 def verify_token(token):
@@ -1135,11 +1412,15 @@ def get_auth_status():
     """
     config = load_auth_config()
     mode = access_mode(config)
+    invalid = mode == "invalid"
     return {
-        "auth_enabled": mode in ("password", "proxmox"),
+        # An invalid configuration is closed: treat it as requiring
+        # authentication so old clients never render an open dashboard.
+        "auth_enabled": mode in ("password", "proxmox", "invalid"),
         "local_account": mode == "password",
-        "pve_auth": bool(config.get("pve_auth")),
+        "pve_auth": bool(config.get("pve_auth")) and not invalid,
         "auth_configured": mode != "undecided",
+        "auth_config_invalid": invalid,
         "declined": mode == "open",
         "access_mode": mode,
         "setup_code_required": setup_code_required(config),
@@ -1163,27 +1444,38 @@ def setup_auth(username, password):
     # setup is marked configured but deliberately has no credentials, so it
     # must remain possible to finish setup later. See audit Tier 1 #4.
     existing = load_auth_config()
+    if is_auth_config_invalid(existing):
+        return False, INVALID_CONFIG_MESSAGE
     if existing.get("users") or (existing.get("username") and existing.get("password_hash")):
         return False, "Authentication is already configured"
 
     if not username or not password:
         return False, "Username and password are required"
+    # Validar antes de consumir PREVIOUS_ADMIN: un alta rechazada no debe
+    # alterar la identidad que otra versión podría reutilizar después.
+    username_error = _new_username_error(username)
+    if username_error:
+        return False, username_error
 
     pw_err = _validate_password_strength(password)
     if pw_err:
         return False, pw_err
 
-    # It is the account of the Monitor, as the only one was before users
-    # existed: API tokens kept from then belong to it.
-    # It keeps the display name and avatar the Monitor had without an account.
-    # After the password was removed it takes over the identity of the main
-    # administrator, so its API tokens keep working; its browser sessions
-    # do not (see PREVIOUS_ADMIN).
+    # Es la cuenta del Monitor, como la única que había antes de que existieran
+    # usuarios: conserva el nombre visible y el avatar del modo sin cuenta.
+    # El uid se reutiliza únicamente para mantener la continuidad deliberada de
+    # los tokens API; las sesiones del navegador terminan por session_version.
+    # Solo un previous_admin completo y con el mismo username demuestra
+    # continuidad de colecciones. Uno antiguo, incompleto o de otro username
+    # recibe un owner aleatorio nuevo, aunque conserve el uid para los tokens.
     previous = existing.pop(PREVIOUS_ADMIN, None)
     identity = {}
     if isinstance(previous, dict) and isinstance(previous.get("uid"), str) and previous["uid"]:
         identity = {"uid": previous["uid"],
                     "session_version": int(previous.get("session_version") or 0) + 1}
+        previous_owner = previous.get("collection_owner")
+        if previous.get("username") == username and isinstance(previous_owner, str) and previous_owner:
+            identity["collection_owner"] = previous_owner
     existing["users"] = [_new_user(username, hash_password(password), "admin", legacy=True,
                                    display_name=existing.get("display_name"), **identity)]
     existing.update({
@@ -1203,6 +1495,8 @@ def set_pve_auth(enabled):
     """Let Proxmox VE accounts sign in to the Monitor, with or without a local
     account. Without one, turning them off goes through choose_access_mode."""
     config = load_auth_config()
+    if is_auth_config_invalid(config):
+        return False, INVALID_CONFIG_MESSAGE
     if not enabled and access_mode(config) == "proxmox":
         return False, "Choose another way to reach the Monitor first"
     config["pve_auth"] = bool(enabled)
@@ -1216,13 +1510,14 @@ def set_pve_auth(enabled):
     return False, "Failed to save configuration"
 
 
-def _pve_ticket_session(token):
+def _pve_ticket_session(token, config=None):
     """(username, scope) of a Proxmox VE ticket when those accounts may sign
     in, else None: the token is not a ticket."""
     import pve_auth
     if not pve_auth.is_ticket(token):
         return None
-    if not load_auth_config().get("pve_auth"):
+    config = load_auth_config() if config is None else config
+    if not config.get("pve_auth"):
         return (None, None)
     return pve_auth.validate(token)
 
@@ -1252,6 +1547,8 @@ def enable_auth():
     Returns (success: bool, message: str)
     """
     config = load_auth_config()
+    if is_auth_config_invalid(config):
+        return False, INVALID_CONFIG_MESSAGE
 
     if not config.get("users") and not (config.get("username") and config.get("password_hash")):
         return False, "Authentication not configured. Please set up username and password first."

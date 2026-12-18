@@ -56,14 +56,14 @@ class PlainLxcMonitorTests(unittest.TestCase):
             "access": {"mode": "password"}, "rootfs": {"storage": "local-lvm"}, "network": None,
         }
 
-    def profile(self, mode, username=None, _scope=None):
+    def profile(self, mode, username=None, _scope=None, config=None):
         if mode == "open":
             return "admin"
         if mode == "read_only":
             return "observer"
         return self.users.get(username)
 
-    def token(self, token):
+    def token(self, token, config=None):
         return (token, "full_admin") if token in self.users else (None, None)
 
     def run_engine(self, command, **kwargs):

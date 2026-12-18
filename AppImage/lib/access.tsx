@@ -6,7 +6,7 @@
 // either way.
 import { createContext, useContext } from "react"
 
-export type AccessMode = "undecided" | "password" | "proxmox" | "read_only" | "open"
+export type AccessMode = "undecided" | "invalid" | "password" | "proxmox" | "read_only" | "open"
 
 // The areas of the dashboard a profile sees; a custom profile chooses them.
 // Datastores and tasks are the pages of a Proxmox Backup Server.
@@ -21,18 +21,25 @@ export interface Capabilities {
   update: boolean
   terminal: boolean
   admin: boolean
+  self: boolean
   areas: Record<Area, boolean>
 }
 
 export const FULL_ACCESS: Capabilities = {
-  view: true, execute: true, guests: true, backup: true, update: true, terminal: true, admin: true,
+  view: true, execute: true, guests: true, backup: true, update: true, terminal: true, admin: true, self: true,
   areas: { general: true, apps: true, menux: true, guests: true, node: true, backup: true, logs: true, datastores: true, tasks: true },
 }
 
-// A reply from a Monitor without areas sees them all, as it did then.
+// Conserva los defaults anteriores y completa las áreas ausentes. Si ya hay
+// capacidades pero falta self, se deniega; sin capacidades, usa FULL_ACCESS.
 export function withAreas(capabilities: Partial<Capabilities> | undefined): Capabilities {
   if (!capabilities) return FULL_ACCESS
-  return { ...FULL_ACCESS, ...capabilities, areas: { ...FULL_ACCESS.areas, ...(capabilities.areas || {}) } } as Capabilities
+  return {
+    ...FULL_ACCESS,
+    ...capabilities,
+    self: capabilities.self ?? false,
+    areas: { ...FULL_ACCESS.areas, ...(capabilities.areas || {}) },
+  } as Capabilities
 }
 
 interface Access {
