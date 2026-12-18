@@ -18,8 +18,9 @@ class AuthReasons(unittest.TestCase):
     def setUp(self):
         source = ast.parse((ROOT / 'AppImage/scripts/auth_manager.py').read_text())
         names = {'verify_token_full', '_session_is_current', '_log_auth_failure_throttled', 'generate_token',
-                 '_token_user', 'find_user', 'is_auth_config_invalid'}
-        nodes = [n for n in source.body if isinstance(n, ast.FunctionDef) and n.name in names]
+                 '_token_user', 'find_user', 'is_auth_config_invalid', '_VerifiedUsername'}
+        nodes = [n for n in source.body
+                 if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in names]
         constants = {n.targets[0].id: ast.literal_eval(n.value) for n in source.body
                      if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
                      and n.targets[0].id in {'TOKEN_EXPIRATION_HOURS', 'JWT_ALGORITHM', 'JWT_ISSUER',
@@ -29,7 +30,7 @@ class AuthReasons(unittest.TestCase):
                           _get_jwt_secret=lambda config=None: 'fixture-only-secret-for-offline-auth-tests',
                           _get_revoked_tokens_cached=lambda config=None: self.revoked,
                           # These are Monitor JWTs, never Proxmox VE tickets.
-                          _pve_ticket_session=lambda token: None,
+                          _pve_ticket_session=lambda token, config=None: None,
                           # The account of the Monitor as it was before users existed:
                           # tokens without a uid belong to it.
                           load_auth_config=lambda: {'users': [dict(uid='fixture-uid', username='fixture-admin',
