@@ -79,6 +79,18 @@ class SetupAuthTests(unittest.TestCase):
         self.assertEqual(config["username"], "existing-admin")
         self.assertEqual(config["password_hash"], "existing-password-hash")
 
+    def test_invalid_config_is_not_overwritten(self):
+        auth_manager.AUTH_CONFIG_FILE.write_text("{not-json")
+        before = auth_manager.AUTH_CONFIG_FILE.read_bytes()
+
+        success, message = auth_manager.setup_auth("admin", "StrongPass1!")
+
+        self.assertFalse(success)
+        self.assertEqual(message, auth_manager.INVALID_CONFIG_MESSAGE)
+        self.assertEqual(auth_manager.AUTH_CONFIG_FILE.read_bytes(), before)
+        self.assertFalse(auth_manager.choose_access_mode("open")[0])
+        self.assertEqual(auth_manager.AUTH_CONFIG_FILE.read_bytes(), before)
+
     def test_weak_password_is_rejected_without_writing_config(self):
         success, message = auth_manager.setup_auth("admin", "weak")
 

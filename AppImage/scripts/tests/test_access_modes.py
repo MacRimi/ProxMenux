@@ -183,6 +183,67 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/skip").status_code, 403)
         self.assertEqual(self.client.post("/api/auth/decline").status_code, 403)
 
+    # ── invalid auth.json ────────────────────────────────────────────
+    def test_an_invalid_auth_config_closes_the_monitor_with_or_without_setup_code(self):
+        cases = (
+            ("corrupt json", "{not-json"),
+            ("not an object", json.dumps(["not", "a", "config"])),
+            ("invalid users", json.dumps({"enabled": False, "users": [{"bad": "record"}]})),
+            ("invalid field", json.dumps({"enabled": "yes"})),
+        )
+        for label, contents in cases:
+            for with_code in (False, True):
+                with self.subTest(case=label, setup_code=with_code):
+                    auth_path = self.root / "auth.json"
+                    auth_path.write_text(contents, encoding="utf-8")
+                    if with_code:
+                        self.code_file.write_text("ABCD-EFGH-JKLM\n")
+                    elif self.code_file.exists():
+                        self.code_file.unlink()
+                    before = auth_path.read_bytes()
+
+                    self.assertEqual(auth_manager.access_mode(), "invalid")
+                    status = self.client.get("/api/auth/status")
+                    self.assertEqual(status.status_code, 200)
+                    body = status.json
+                    self.assertEqual(body["access_mode"], "invalid")
+                    self.assertNotEqual(body["access_mode"], "undecided")
+                    self.assertTrue(body["auth_configured"])
+                    self.assertTrue(body["auth_config_invalid"])
+                    self.assertFalse(body["setup_code_required"])
+                    self.assertFalse(any(v for k, v in body["capabilities"].items() if k != "areas"))
+                    self.assertFalse(any(body["capabilities"]["areas"].values()))
+
+                    for route, payload in (
+                        ("/api/auth/setup", {"username": "admin", "password": PASSWORD,
+                                             "setup_code": "ABCD-EFGH-JKLM"}),
+                        ("/api/auth/mode", {"mode": "open", "setup_code": "ABCD-EFGH-JKLM"}),
+                        ("/api/auth/mode", {"mode": "read_only"}),
+                        ("/api/auth/skip", {"setup_code": "ABCD-EFGH-JKLM"}),
+                        ("/api/auth/decline", {"setup_code": "ABCD-EFGH-JKLM"}),
+                    ):
+                        response = self.client.post(route, json=payload)
+                        self.assertEqual(response.status_code, 403, (route, response.json))
+                        self.assertEqual(response.json.get("error"), "auth_config_invalid")
+                    self.assertEqual(self.statuses(), (403, 403, 403))
+                    self.assertEqual(self.client.post("/api/internal/event").status_code, 403)
+                    self.assertFalse(self.ws_check(ticket_ok=True))
+                    self.assertEqual(auth_path.read_bytes(), before)
+                    if with_code:
+                        self.assertEqual(self.code_file.read_text(), "ABCD-EFGH-JKLM\n")
+                    # Direct mutations also refuse to overwrite the file.
+                    self.assertFalse(auth_manager.setup_auth("admin", PASSWORD)[0])
+                    self.assertFalse(auth_manager.choose_access_mode("open")[0])
+                    self.assertEqual(auth_path.read_bytes(), before)
+
+    def test_an_unreadable_auth_config_fails_closed(self):
+        auth_path = self.root / "auth.json"
+        auth_path.mkdir()
+        self.assertEqual(auth_manager.access_mode(), "invalid")
+        self.assertEqual(self.client.post("/api/auth/setup",
+                                          json={"username": "admin", "password": PASSWORD}).status_code, 403)
+        self.assertTrue(auth_path.is_dir())
+
     # ── read-only ────────────────────────────────────────────────────
     def test_read_only_reads_and_nothing_else(self):
         auth_manager.choose_access_mode("read_only")

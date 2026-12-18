@@ -141,6 +141,8 @@
     "description": "Painel do sistema Proxmox",
     "loading": "Carregando...",
     "connecting": "Conectando ao ProxMenux Monitor",
+    "authConfigInvalidTitle": "A configuração de autenticação é inválida",
+    "authConfigInvalidDescription": "auth.json existe, mas não pode ser lido ou tem uma estrutura inválida. Restaure-o a partir de uma cópia de segurança ou remova-o para iniciar uma nova configuração.",
     "unknown": "Desconhecido",
     "notAvailable": "N/D",
     "serverOffline": "Servidor off-line",

@@ -141,6 +141,8 @@
     "description": "Proxmox-Systemübersicht",
     "loading": "Laden...",
     "connecting": "Verbindung zum ProxMenux Monitor herstellen",
+    "authConfigInvalidTitle": "Die Authentifizierungskonfiguration ist ungültig",
+    "authConfigInvalidDescription": "auth.json ist vorhanden, konnte aber nicht gelesen werden oder hat eine ungültige Struktur. Stellen Sie sie aus einer Sicherung wieder her oder entfernen Sie die Datei, um eine neue Einrichtung zu starten.",
     "unknown": "Unbekannt",
     "notAvailable": "N/A",
     "serverOffline": "Server offline",

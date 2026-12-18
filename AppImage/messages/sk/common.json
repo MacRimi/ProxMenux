@@ -292,6 +292,8 @@
     "description": "Prehľad systému Proxmox",
     "loading": "Načítava sa...",
     "connecting": "Pripájam sa k ProxMenux Monitoru",
+    "authConfigInvalidTitle": "Konfigurácia overenia je neplatná",
+    "authConfigInvalidDescription": "Súbor auth.json existuje, ale nedá sa prečítať alebo má neplatnú štruktúru. Obnovte ho zo zálohy alebo ho odstráňte a začnite nové nastavenie.",
     "unknown": "Neznáme",
     "notAvailable": "Nedostupné",
     "serverOffline": "Server je offline",

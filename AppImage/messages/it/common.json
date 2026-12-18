@@ -141,6 +141,8 @@
     "description": "Dashboard sistema Proxmox",
     "loading": "Caricamento...",
     "connecting": "Connessione a ProxMenux Monitor",
+    "authConfigInvalidTitle": "La configurazione di autenticazione non è valida",
+    "authConfigInvalidDescription": "auth.json esiste, ma non è leggibile o ha una struttura non valida. Ripristinalo da un backup o rimuovilo per iniziare una nuova configurazione.",
     "unknown": "Sconosciuto",
     "notAvailable": "N/A",
     "serverOffline": "Server offline",

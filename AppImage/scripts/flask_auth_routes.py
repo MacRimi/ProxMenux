@@ -104,8 +104,15 @@ def _get_client_ip():
 _setup_code_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
 
 
+def _invalid_config_error():
+    return jsonify({"success": False, "error": "auth_config_invalid",
+                    "message": auth_manager.INVALID_CONFIG_MESSAGE}), 403
+
+
 def _setup_code_error(data):
     """The response refusing a first-run decision without the setup code, or None."""
+    if auth_manager.access_mode() == "invalid":
+        return _invalid_config_error()
     if not auth_manager.setup_code_required():
         return None
     client_ip = _get_client_ip()
@@ -127,7 +134,10 @@ def _choose_mode(mode, data):
     when one is required."""
     if mode not in ("read_only", "open", "proxmox"):
         return jsonify({"success": False, "message": "Unknown access mode"}), 400
-    if auth_manager.access_mode() in ("password", "proxmox"):
+    current_mode = auth_manager.access_mode()
+    if current_mode == "invalid":
+        return _invalid_config_error()
+    if current_mode in ("password", "proxmox"):
         error = permission_error("admin")
         if error:
             return error
@@ -451,7 +461,10 @@ def auth_decline():
     requirement to authenticate. See audit Tier 1 #5.
     """
     try:
-        if auth_manager.access_mode() != "undecided":
+        mode = auth_manager.access_mode()
+        if mode == "invalid":
+            return _invalid_config_error()
+        if mode != "undecided":
             return jsonify({
                 "success": False,
                 "message": "Authentication is already configured; cannot decline."
@@ -524,6 +537,8 @@ def auth_setup():
         password = data.get('password')
 
         mode = auth_manager.access_mode()
+        if mode == "invalid":
+            return _invalid_config_error()
         if mode == "proxmox":
             # Proxmox VE accounts sign in here: only an administrator adds a local one.
             error = permission_error("admin")
@@ -776,7 +791,10 @@ def auth_skip():
     locked. See audit Tier 1 #5.
     """
     try:
-        if auth_manager.access_mode() != "undecided":
+        mode = auth_manager.access_mode()
+        if mode == "invalid":
+            return _invalid_config_error()
+        if mode != "undecided":
             return jsonify({
                 "success": False,
                 "message": "Authentication is already configured; cannot skip."

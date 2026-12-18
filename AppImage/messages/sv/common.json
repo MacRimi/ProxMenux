@@ -141,6 +141,8 @@
     "description": "Systemöversikt för Proxmox",
     "loading": "Laddar...",
     "connecting": "Ansluter till ProxMenux Monitor",
+    "authConfigInvalidTitle": "Autentiseringskonfigurationen är ogiltig",
+    "authConfigInvalidDescription": "auth.json finns men kan inte läsas eller har en ogiltig struktur. Återställ den från en säkerhetskopia eller ta bort den för att starta en ny konfiguration.",
     "unknown": "Okänd",
     "notAvailable": "N/A",
     "serverOffline": "Servern är frånkopplad",

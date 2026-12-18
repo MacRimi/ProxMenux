@@ -6,7 +6,7 @@
 // either way.
 import { createContext, useContext } from "react"
 
-export type AccessMode = "undecided" | "password" | "proxmox" | "read_only" | "open"
+export type AccessMode = "undecided" | "invalid" | "password" | "proxmox" | "read_only" | "open"
 
 // The areas of the dashboard a profile sees; a custom profile chooses them.
 // Datastores and tasks are the pages of a Proxmox Backup Server.

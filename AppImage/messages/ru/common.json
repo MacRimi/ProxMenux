@@ -294,6 +294,8 @@
     "descriptionPbs": "Панель мониторинга Proxmox Backup Server",
     "loading": "Загрузка...",
     "connecting": "Подключение к ProxMenux Monitor",
+    "authConfigInvalidTitle": "Конфигурация аутентификации недействительна",
+    "authConfigInvalidDescription": "Файл auth.json существует, но не читается или имеет неверную структуру. Восстановите его из резервной копии или удалите, чтобы начать новую настройку.",
     "unknown": "Неизвестно",
     "notAvailable": "N/A",
     "serverOffline": "Сервер недоступен",

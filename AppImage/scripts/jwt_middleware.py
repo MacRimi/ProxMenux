@@ -5,6 +5,7 @@ Monitor (see `auth_manager.access_mode`) and the profile of the request (see
 permissions.py):
 
 - undecided: nothing is served until someone chooses how to reach the Monitor.
+- invalid:   auth.json exists but is invalid: everything is closed.
 - password:  a valid token is required; its profile decides what it can do.
 - proxmox:   the same, with Proxmox VE tickets (see pve_auth.py).
 - read_only: no account; every request observes, nothing else.
@@ -24,6 +25,11 @@ from auth_manager import (load_auth_config, verify_token_full, access_mode,
 def _setup_required():
     return jsonify({"error": "setup_required",
                     "message": "Choose how to access ProxMenux Monitor first"}), 403
+
+
+def _auth_config_invalid():
+    return jsonify({"error": "auth_config_invalid",
+                    "message": "Authentication configuration (auth.json) is invalid"}), 403
 
 
 def _insufficient(identity, need):
@@ -74,6 +80,8 @@ def request_identity():
     and open modes a token is not needed and not looked at."""
     config = load_auth_config()
     mode = access_mode(config)
+    if mode == 'invalid':
+        return mode, None, _auth_config_invalid()
     if mode == 'undecided':
         return mode, None, _setup_required()
     if mode in ('open', 'read_only'):
@@ -171,6 +179,8 @@ def require_admin_or_ticket(f):
     def decorated_function(*args, **kwargs):
         need = _need(floor_view=True)
         mode = access_mode(load_auth_config())
+        if mode == 'invalid':
+            return _auth_config_invalid()
         if mode == 'undecided':
             return _setup_required()
         if mode == 'open':

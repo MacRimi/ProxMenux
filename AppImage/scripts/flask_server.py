@@ -392,14 +392,19 @@ def require_access_decision():
     path = request.path or '/'
     if not (path.startswith('/api/') or path.startswith('/ws/')):
         return None
-    if path in _UNDECIDED_ROUTES or path.startswith('/api/internal/'):
-        return None
     try:
         from auth_manager import access_mode
-        undecided = access_mode() == 'undecided'
+        mode = access_mode()
     except Exception:
-        undecided = True  # An unreadable state never opens the Monitor.
-    if undecided:
+        mode = 'invalid'  # An unreadable state never opens the Monitor.
+    if mode == 'invalid':
+        if path == '/api/auth/status':
+            return None
+        return jsonify({"error": "auth_config_invalid",
+                        "message": "Authentication configuration (auth.json) is invalid"}), 403
+    if path in _UNDECIDED_ROUTES or path.startswith('/api/internal/'):
+        return None
+    if mode == 'undecided':
         return jsonify({"error": "setup_required",
                         "message": "Choose how to access ProxMenux Monitor first"}), 403
     return None

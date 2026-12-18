@@ -604,6 +604,8 @@
     "descriptionPbs": "Proxmox Backup Server Dashboard",
     "loading": "Loading...",
     "connecting": "Connecting to ProxMenux Monitor",
+    "authConfigInvalidTitle": "Authentication configuration is invalid",
+    "authConfigInvalidDescription": "auth.json exists but could not be read or has an invalid structure. Restore it from a backup or remove it to start a new setup.",
     "unknown": "Unknown",
     "notAvailable": "N/A",
     "serverOffline": "Server Offline",

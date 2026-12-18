@@ -190,12 +190,13 @@ def _is_legacy_owner(owner):
 def _valid_migration_config(config):
     """Migra nombres solo tras confirmar que auth.json tiene la estructura esperada.
 
-    ``load_auth_config`` devuelve deliberadamente una configuración vacía ante
-    errores. Esto permite que el Monitor siga funcionando, pero aquí sería
-    inseguro: un JSON válido con una estructura incorrecta no debe hacer que
-    las filas existentes parezcan pertenecer a cuentas eliminadas.
+    ``load_auth_config`` marca como inválida una configuración que no se puede
+    leer o no tiene la estructura esperada. Esto permite que el Monitor falle
+    cerrado, pero aquí sería inseguro tratarla como una instalación vacía: un
+    JSON válido con una estructura incorrecta no debe hacer que las filas
+    existentes parezcan pertenecer a cuentas eliminadas.
     """
-    if not isinstance(config, dict):
+    if not isinstance(config, dict) or config.get("_invalid_auth_config") is True:
         return False
     if "enabled" in config and not isinstance(config["enabled"], bool):
         return False

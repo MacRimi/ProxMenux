@@ -86,6 +86,87 @@ def ensure_config_dir():
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
+# Marker of a configuration returned for an existing auth.json that could not
+# be read or did not have the expected structure. It is never saved to disk:
+# it tells every caller to fail closed instead of treating the install as new.
+_INVALID_CONFIG_KEY = "_invalid_auth_config"
+INVALID_CONFIG_MESSAGE = "Authentication configuration (auth.json) is invalid"
+
+
+def _empty_auth_config():
+    return {
+        "enabled": False,
+        "username": None,
+        "password_hash": None,
+        "declined": False,
+        "configured": False,
+        "totp_enabled": False,
+        "totp_secret": None,
+        "backup_codes": [],
+        "api_tokens": [],
+        "revoked_tokens": [],
+        "display_name": None,
+        "users": [],
+    }
+
+
+def _invalid_auth_config():
+    config = _empty_auth_config()
+    config[_INVALID_CONFIG_KEY] = True
+    return config
+
+
+def is_auth_config_invalid(config=None):
+    """Whether `config` represents an auth.json that exists but is invalid."""
+    if config is None:
+        config = load_auth_config()
+    return not isinstance(config, dict) or config.get(_INVALID_CONFIG_KEY) is True
+
+
+def _validate_auth_config(config):
+    """Refuse configurations whose known fields have the wrong structure."""
+    if not isinstance(config, dict):
+        raise ValueError("auth.json debe contener un objeto")
+    for key in ("enabled", "declined", "configured", "totp_enabled", "pve_auth"):
+        if key in config and not isinstance(config[key], bool):
+            raise ValueError(f"el campo {key} de auth.json no es booleano")
+    for key in ("username", "password_hash", "display_name", "totp_secret",
+                "jwt_secret", "access_mode"):
+        if key in config and config[key] is not None and not isinstance(config[key], str):
+            raise ValueError(f"el campo {key} de auth.json no es una cadena")
+    for key in ("backup_codes", "api_tokens", "revoked_tokens", "pve_profiles"):
+        if key in config and not isinstance(config[key], list):
+            raise ValueError(f"el campo {key} de auth.json no es una lista")
+    if "previous_admin" in config and config["previous_admin"] is not None \
+            and not isinstance(config["previous_admin"], dict):
+        raise ValueError("el campo previous_admin de auth.json no es un objeto")
+    if "users" in config:
+        users = config["users"]
+        if (not isinstance(users, list)
+                or any(not isinstance(user, dict)
+                       or not isinstance(user.get("username"), str)
+                       or not user["username"]
+                       or not isinstance(user.get("uid"), str)
+                       or not user["uid"] for user in users)):
+            raise ValueError("la lista de usuarios de auth.json no es válida")
+    return config
+
+
+def _auth_config_file_is_invalid():
+    """Check the file on disk without normalising or rewriting it."""
+    try:
+        raw = AUTH_CONFIG_FILE.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return AUTH_CONFIG_FILE.is_symlink()
+    except (OSError, UnicodeError):
+        return True
+    try:
+        _validate_auth_config(json.loads(raw))
+        return False
+    except Exception:
+        return True
+
+
 def load_auth_config():
     """
     Load authentication configuration from file.
@@ -94,65 +175,38 @@ def load_auth_config():
     `password_hash` and the 2FA fields at the top level repeat the main
     administrator, so an older version and the menu keep finding it.
     API tokens, the revocation list and the JWT secret are shared.
+
+    A missing file is a new installation. An existing file that is unreadable
+    or structurally invalid returns a marked configuration so the Monitor can
+    fail closed without overwriting it.
     """
-    if not AUTH_CONFIG_FILE.exists():
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+    try:
+        raw = AUTH_CONFIG_FILE.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        if AUTH_CONFIG_FILE.is_symlink():
+            return _invalid_auth_config()
+        return _empty_auth_config()
+    except Exception as e:
+        print(f"Error loading auth config: {e}")
+        return _invalid_auth_config()
 
     try:
-        with open(AUTH_CONFIG_FILE, 'r') as f:
-            config = json.load(f)
-            if not isinstance(config, dict):
-                raise ValueError("auth.json debe contener un objeto")
-            if "users" in config:
-                users = config["users"]
-                if (not isinstance(users, list)
-                        or any(not isinstance(user, dict)
-                               or not isinstance(user.get("username"), str)
-                               or not user["username"]
-                               or not isinstance(user.get("uid"), str)
-                               or not user["uid"] for user in users)):
-                    raise ValueError("la lista de usuarios de auth.json no es válida")
-            # Ensure all required fields exist
-            config.setdefault("declined", False)
-            config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
-            config.setdefault("totp_enabled", False)
-            config.setdefault("totp_secret", None)
-            config.setdefault("backup_codes", [])
-            config.setdefault("api_tokens", [])
-            config.setdefault("revoked_tokens", [])
-            config.setdefault("display_name", None)
+        config = _validate_auth_config(json.loads(raw))
+        # Ensure all required fields exist
+        config.setdefault("declined", False)
+        config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
+        config.setdefault("totp_enabled", False)
+        config.setdefault("totp_secret", None)
+        config.setdefault("backup_codes", [])
+        config.setdefault("api_tokens", [])
+        config.setdefault("revoked_tokens", [])
+        config.setdefault("display_name", None)
         if _normalize_users(config):
             save_auth_config(config)
         return config
     except Exception as e:
         print(f"Error loading auth config: {e}")
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+        return _invalid_auth_config()
 
 
 # ── Local accounts ────────────────────────────────────────────────────
@@ -380,6 +434,12 @@ def _token_owner(entry, config):
 def save_auth_config(config):
     """Save authentication configuration to file, with the main administrator
     repeated at the top level (see load_auth_config)."""
+    if is_auth_config_invalid(config):
+        print("Error saving auth config: refusing to overwrite an invalid auth.json")
+        return False
+    if _auth_config_file_is_invalid():
+        print("Error saving auth config: refusing to overwrite an invalid auth.json")
+        return False
     ensure_config_dir()
     primary = _primary(config)
     if primary:
@@ -400,7 +460,8 @@ def save_auth_config(config):
 # proxmox    no local account: Proxmox VE accounts sign in (pve_auth.py).
 # read_only  no account: anyone who reaches it can look; nothing runs or changes.
 # open       no account and no limits, chosen knowing the risk.
-ACCESS_MODES = ("undecided", "password", "proxmox", "read_only", "open")
+# invalid    auth.json exists but is unreadable or invalid: everything is closed.
+ACCESS_MODES = ("undecided", "password", "proxmox", "read_only", "open", "invalid")
 
 # A new installation writes a one-time code here and shows it in the console;
 # the first-run screen asks for it before anyone can decide for the owner.
@@ -411,6 +472,8 @@ SETUP_CODE_FILE = Path("/usr/local/share/proxmenux/monitor-setup-code")
 def access_mode(config=None):
     """The access mode the configuration describes."""
     config = load_auth_config() if config is None else config
+    if is_auth_config_invalid(config):
+        return "invalid"
     # Enabled without credentials stays closed: nobody can sign in.
     if config.get("enabled"):
         return "password"
@@ -549,6 +612,8 @@ def setup_code_required(config=None):
     """Choosing how to reach a Monitor without an account asks for the setup
     code: on a new installation, which has one, and to leave read-only mode."""
     mode = access_mode(config)
+    if mode == "invalid":
+        return False
     if mode == "undecided":
         return SETUP_CODE_FILE.is_file()
     return mode == "read_only"
@@ -579,6 +644,8 @@ def choose_access_mode(mode):
     if mode not in ("read_only", "open"):
         return False, "Unknown access mode"
     config = load_auth_config()
+    if is_auth_config_invalid(config):
+        return False, INVALID_CONFIG_MESSAGE
     _remember_primary(config)
     config.update({
         "enabled": False,
@@ -611,6 +678,8 @@ def _get_jwt_secret(config=None):
     Audit Tier 4 #22.
     """
     config = load_auth_config() if config is None else config
+    if is_auth_config_invalid(config):
+        return None
     sec = config.get("jwt_secret")
     if isinstance(sec, str) and len(sec) >= 32:
         _audit_api_tokens_against_jwt_secret(sec, config)
@@ -898,6 +967,10 @@ def verify_token_full(token, config=None):
     API JWT 365 días sin scope. The username is that of the local user
     the token belongs to; a removed user's tokens are no longer valid.
     """
+    config = load_auth_config() if config is None else config
+    if is_auth_config_invalid(config):
+        _log_auth_failure_throttled("Session rejected: invalid auth configuration")
+        return None, None
     pve_session = _pve_ticket_session(token) if token else None
     if pve_session is not None:
         return pve_session
@@ -1161,11 +1234,15 @@ def get_auth_status():
     """
     config = load_auth_config()
     mode = access_mode(config)
+    invalid = mode == "invalid"
     return {
-        "auth_enabled": mode in ("password", "proxmox"),
+        # An invalid configuration is closed: treat it as requiring
+        # authentication so old clients never render an open dashboard.
+        "auth_enabled": mode in ("password", "proxmox", "invalid"),
         "local_account": mode == "password",
-        "pve_auth": bool(config.get("pve_auth")),
+        "pve_auth": bool(config.get("pve_auth")) and not invalid,
         "auth_configured": mode != "undecided",
+        "auth_config_invalid": invalid,
         "declined": mode == "open",
         "access_mode": mode,
         "setup_code_required": setup_code_required(config),
@@ -1189,6 +1266,8 @@ def setup_auth(username, password):
     # setup is marked configured but deliberately has no credentials, so it
     # must remain possible to finish setup later. See audit Tier 1 #4.
     existing = load_auth_config()
+    if is_auth_config_invalid(existing):
+        return False, INVALID_CONFIG_MESSAGE
     if existing.get("users") or (existing.get("username") and existing.get("password_hash")):
         return False, "Authentication is already configured"
 
@@ -1229,6 +1308,8 @@ def set_pve_auth(enabled):
     """Let Proxmox VE accounts sign in to the Monitor, with or without a local
     account. Without one, turning them off goes through choose_access_mode."""
     config = load_auth_config()
+    if is_auth_config_invalid(config):
+        return False, INVALID_CONFIG_MESSAGE
     if not enabled and access_mode(config) == "proxmox":
         return False, "Choose another way to reach the Monitor first"
     config["pve_auth"] = bool(enabled)
@@ -1278,6 +1359,8 @@ def enable_auth():
     Returns (success: bool, message: str)
     """
     config = load_auth_config()
+    if is_auth_config_invalid(config):
+        return False, INVALID_CONFIG_MESSAGE
 
     if not config.get("users") and not (config.get("username") and config.get("password_hash")):
         return False, "Authentication not configured. Please set up username and password first."

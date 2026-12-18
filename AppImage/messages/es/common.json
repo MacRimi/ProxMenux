@@ -295,6 +295,8 @@
     "descriptionPbs": "Panel de Proxmox Backup Server",
     "loading": "Cargando...",
     "connecting": "Conexión al ProxMenux Monitor",
+    "authConfigInvalidTitle": "La configuración de autenticación no es válida",
+    "authConfigInvalidDescription": "auth.json existe, pero no se puede leer o tiene una estructura no válida. Restáurala desde una copia de seguridad o elimínala para iniciar una configuración nueva.",
     "unknown": "Desconocido",
     "notAvailable": "N/A",
     "serverOffline": "Servidor sin conexión",
