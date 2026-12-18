@@ -8,8 +8,10 @@ a rename in the catalog only changes what the card shows.
 
 The rows live beside the rest of the Monitor's user state, in
 ``health_monitor.db`` (see ``health_persistence``): the tables are created
-there at startup and here whenever a connection opens, so either module can
-be used first.
+there at startup and here on the first connection to each database path, so
+either module can be used first. The WAL journal mode, schema and completed
+owner migration are initialized once per path; the connection-level pragmas
+are still applied to every connection.
 
 The owner is a stable identifier derived on the server from the account a
 request was signed in with (see ``auth_manager.account_owner_key``): a local
@@ -43,6 +45,7 @@ Esas filas se ponen en cuarentena para no exponerlas a ninguna identidad.
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -85,6 +88,10 @@ _STABLE_PREFIXES = (LOCAL_ACCOUNT_PREFIX, OIDC_ACCOUNT_PREFIX, PROXMOX_ACCOUNT_P
                     EXTERNAL_ACCOUNT_PREFIX, ORPHAN_OWNER_PREFIX)
 
 _lock = threading.RLock()
+# Databases whose WAL mode, schema and completed owner migration are already
+# initialized in this process, keyed by the resolved path. A database whose
+# migration is blocked is left out so later connections retry it.
+_initialized_paths = set()
 
 
 class CollectionError(Exception):
@@ -134,16 +141,33 @@ def create_tables(cursor):
     ''')
 
 
+def _database_path_key():
+    """Resolved path of the configured database, used as the initialization
+    cache key even when a test patches DB_PATH to a temporary file."""
+    return os.path.realpath(os.path.abspath(os.fspath(DB_PATH)))
+
+
 @contextmanager
 def _connection():
+    path_key = _database_path_key()
     conn = sqlite3.connect(DB_PATH, timeout=10)
     try:
         conn.row_factory = sqlite3.Row
-        conn.execute('PRAGMA journal_mode=WAL')
+        # These apply to this connection only, so they are set every time.
         conn.execute('PRAGMA busy_timeout=5000')
         conn.execute('PRAGMA foreign_keys=ON')
-        create_tables(conn)
-        migrate_owners(conn)
+        with _lock:
+            if path_key not in _initialized_paths:
+                # WAL is persistent in the database file; schema creation and
+                # the migration marker check only need to run once per path.
+                conn.execute('PRAGMA journal_mode=WAL')
+                create_tables(conn)
+                migration_complete = migrate_owners(conn)
+                # Commit the initialization separately so a failed operation
+                # cannot roll back the schema or a completed migration.
+                conn.commit()
+                if migration_complete:
+                    _initialized_paths.add(path_key)
         yield conn
         conn.commit()
     except BaseException:
@@ -346,14 +370,16 @@ def migrate_owners(conn):
     Es idempotente: deja intactas las filas que ya tienen un espacio estable o
     están en orfandad. Un marcador evita volver a recorrer los propietarios en
     cada petición. Se invoca al abrir conexiones y al iniciar la persistencia
-    de salud, por lo que ambos módulos pueden inicializarse primero.
+    de salud, por lo que ambos módulos pueden inicializarse primero. Devuelve
+    True si la migración queda completada y False si queda bloqueada a la
+    espera de una configuración de cuentas válida.
     """
     with _lock:
         marker = conn.execute(
             "SELECT value FROM catalog_collection_migrations WHERE name = ?",
             (OWNER_MIGRATION_NAME,)).fetchone()
         if marker and marker[0] == "complete":
-            return
+            return True
         import auth_manager
         owners = [row[0] for row in conn.execute(
             "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
@@ -375,7 +401,7 @@ def migrate_owners(conn):
                 "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, ?) "
                 "ON CONFLICT(name) DO UPDATE SET value = excluded.value",
                 (OWNER_MIGRATION_NAME, f"blocked:{fingerprint}"))
-            return
+            return False
         for old_owner in legacy:
             target = _legacy_owner_target(old_owner, config, auth_manager)
             if target is not None:
@@ -384,6 +410,7 @@ def migrate_owners(conn):
             "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, 'complete') "
             "ON CONFLICT(name) DO UPDATE SET value = 'complete'",
             (OWNER_MIGRATION_NAME,))
+        return True
 
 
 def _clean_name(name):

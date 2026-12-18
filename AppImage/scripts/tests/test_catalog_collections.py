@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 import re
@@ -89,6 +90,16 @@ class CollectionTestCase(unittest.TestCase):
         try:
             return [row[0] for row in conn.execute(
                 "SELECT DISTINCT owner FROM catalog_collections ORDER BY owner")]
+        finally:
+            conn.close()
+
+    def migration_marker(self):
+        conn = sqlite3.connect(self.db)
+        try:
+            row = conn.execute(
+                "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+                (collections.OWNER_MIGRATION_NAME,)).fetchone()
+            return row[0] if row else None
         finally:
             conn.close()
 
@@ -279,6 +290,80 @@ class CollectionListingTests(CollectionTestCase):
             [],
             ["oci:alpha", "cs:beta", "pmx:tie-a", "pmx:tie-b"],
         ])
+
+
+class CollectionInitializationTests(CollectionTestCase):
+    def test_schema_and_migration_run_once_per_database_path(self):
+        self.assertEqual([c["name"] for c in collections.list_collections(ALICE)],
+                         ["Saved"])
+        with mock.patch.object(collections, "create_tables") as create_tables, \
+                mock.patch.object(collections, "migrate_owners") as migrate_owners:
+            saved = self.saved()
+            collections.set_item(ALICE, saved["id"], "oci:jellyfin", True)
+            self.assertEqual(self.saved(BOB)["name"], "Saved")
+        create_tables.assert_not_called()
+        migrate_owners.assert_not_called()
+
+    def test_later_connections_set_only_connection_pragmas(self):
+        collections.list_collections(ALICE)
+        statements = []
+        original_connect = sqlite3.connect
+
+        def traced_connect(*args, **kwargs):
+            conn = original_connect(*args, **kwargs)
+            conn.set_trace_callback(statements.append)
+            return conn
+
+        with mock.patch.object(collections.sqlite3, "connect", side_effect=traced_connect):
+            collections.list_collections(ALICE)
+        self.assertIn("PRAGMA busy_timeout=5000", statements)
+        self.assertIn("PRAGMA foreign_keys=ON", statements)
+        self.assertFalse(any("journal_mode" in statement for statement in statements))
+        self.assertFalse(any(statement.lstrip().upper().startswith(("CREATE ", "INSERT "))
+                             for statement in statements))
+        self.assertFalse(any("catalog_collection_migrations" in statement
+                             for statement in statements))
+
+    def test_wal_allows_concurrent_reads_and_writes(self):
+        saved = self.saved()
+        reader = sqlite3.connect(self.db)
+        try:
+            self.assertEqual(reader.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+            reader.execute("BEGIN")
+            reader.execute("SELECT COUNT(*) FROM catalog_collections").fetchone()
+            # The open read transaction keeps its snapshot while another
+            # connection writes and commits without waiting for it.
+            updated = collections.set_item(ALICE, saved["id"], "oci:jellyfin", True)
+            self.assertEqual(updated["item_keys"], ["oci:jellyfin"])
+            self.assertEqual(reader.execute(
+                "SELECT COUNT(*) FROM catalog_collection_items").fetchone()[0], 0)
+        finally:
+            reader.close()
+        self.assertEqual(self.saved()["item_keys"], ["oci:jellyfin"])
+
+    def test_concurrent_writes_are_all_kept(self):
+        saved = self.saved()
+        keys = [f"oci:app-{index}" for index in range(12)]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(
+                lambda key: collections.set_item(ALICE, saved["id"], key, True), keys))
+        self.assertEqual(sorted(self.saved()["item_keys"]), sorted(keys))
+
+    def test_a_blocked_migration_is_not_cached_and_retries_later(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        auth_path = auth_manager.AUTH_CONFIG_FILE
+        valid_config = auth_path.read_text(encoding="utf-8")
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
+        auth_path.unlink()
+
+        self.assertEqual(collections.list_collections(target)[0]["item_keys"], [])
+        self.assertNotEqual(self.migration_marker(), "complete")
+
+        auth_path.write_text(valid_config, encoding="utf-8")
+        self.assertEqual(collections.list_collections(target)[0]["item_keys"],
+                         ["oci:jellyfin"])
+        self.assertEqual(self.migration_marker(), "complete")
 
 
 class CollectionAtomicCreateTests(CollectionTestCase):
@@ -631,16 +716,6 @@ class OwnerMigrationTests(CollectionTestCase):
         listed = collections.list_collections(target)
         self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
         self.assertNotIn("alice", self.owners_in_db())
-
-    def migration_marker(self):
-        conn = sqlite3.connect(self.db)
-        try:
-            row = conn.execute(
-                "SELECT value FROM catalog_collection_migrations WHERE name = ?",
-                (collections.OWNER_MIGRATION_NAME,)).fetchone()
-            return row[0] if row else None
-        finally:
-            conn.close()
 
     def test_a_missing_auth_config_keeps_legacy_collections_in_place(self):
         alice = self.local_account("alice")
