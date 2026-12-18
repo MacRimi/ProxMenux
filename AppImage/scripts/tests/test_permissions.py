@@ -240,7 +240,8 @@ class Enforcement(unittest.TestCase):
     def as_profile(self, profile):
         """The session of the account, as if its user had `profile`."""
         import jwt_middleware
-        return mock.patch.object(jwt_middleware, "profile_for", lambda mode, username=None, scope=None: profile)
+        return mock.patch.object(jwt_middleware, "profile_for",
+                                 lambda mode, username=None, scope=None, *args, **kwargs: profile)
 
     def call(self, method, path, **kwargs):
         headers = {"Authorization": f"Bearer {self.token}"}

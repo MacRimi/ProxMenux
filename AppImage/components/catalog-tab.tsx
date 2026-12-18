@@ -1130,6 +1130,7 @@ export function CatalogTab() {
   // The collections of the session: Saved comes with them from the server,
   // and the bookmark of every card and sheet shows them.
   const [collections, setCollections] = useState<Collection[]>([])
+  const collectionsRevision = useRef(0)
   const [picker, setPicker] = useState<CatalogItem | null>(null)
   const [nameDialog, setNameDialog] = useState<{ mode: "create" } | { mode: "rename"; collection: Collection } | null>(null)
   const [collectionBusy, setCollectionBusy] = useState(false)
@@ -1197,17 +1198,53 @@ export function CatalogTab() {
   // browsers and restarts without asking for the whole list after each change.
   useEffect(() => {
     let active = true
+    const initialRevision = collectionsRevision.current
+
+    async function loadLatestCollections() {
+      const revision = collectionsRevision.current
+      try {
+        const data = await fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
+        if (!active) return
+        if (revision !== collectionsRevision.current) {
+          await loadLatestCollections()
+          return
+        }
+        setCollections(sortCollections(data.collections || []))
+      } catch {
+        // La lista actual se conserva si la recarga también falla.
+      }
+    }
+
     fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
-      .then(data => { if (active) setCollections(sortCollections(data.collections || [])) })
-      .catch(() => { if (active) setCollections([]) })
+      .then(data => {
+        if (!active) return
+        if (initialRevision !== collectionsRevision.current) {
+          void loadLatestCollections()
+          return
+        }
+        setCollections(sortCollections(data.collections || []))
+      })
+      .catch(() => {
+        if (!active) return
+        if (initialRevision !== collectionsRevision.current) {
+          void loadLatestCollections()
+          return
+        }
+        setCollections([])
+      })
     return () => { active = false }
   }, [])
 
   // Used only when a mutation fails after its request may have reached the
   // server: the stored state may have changed, so read it once more.
   async function reloadCollections() {
+    const revision = collectionsRevision.current
     try {
       const data = await fetchApi<{ collections?: Collection[] }>("/api/catalog/collections")
+      if (revision !== collectionsRevision.current) {
+        await reloadCollections()
+        return
+      }
       setCollections(sortCollections(data.collections || []))
     } catch {
       // Keep the current state; the next successful mutation updates it.
@@ -1233,6 +1270,7 @@ export function CatalogTab() {
       const updated = await fetchApi<{ collection: Collection }>(`/api/catalog/collections/${collectionId}/items`, {
         method: "PUT", body: JSON.stringify({ item_key: picker.key, present }),
       })
+      collectionsRevision.current += 1
       setCollections(current => updateCollection(current, updated.collection))
     } catch (error) {
       collectionFailed(error)
@@ -1253,10 +1291,12 @@ export function CatalogTab() {
       const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
         method: "POST", body: JSON.stringify({ name, item_key: picker.key }),
       })
+      collectionsRevision.current += 1
       setCollections(current => addCollection(current, created.collection))
       setPicker(null)
     } catch (error) {
       collectionFailed(error)
+      collectionsRevision.current += 1
       await reloadCollections()
     } finally {
       setCollectionBusy(false)
@@ -1274,12 +1314,14 @@ export function CatalogTab() {
         const created = await fetchApi<{ collection: Collection }>("/api/catalog/collections", {
           method: "POST", body: JSON.stringify({ name }),
         })
+        collectionsRevision.current += 1
         setCollections(current => addCollection(current, created.collection))
         setView({ type: "collection", id: created.collection.id })
       } else {
         const renamed = await fetchApi<{ collection: Collection }>(`/api/catalog/collections/${nameDialog.collection.id}`, {
           method: "PATCH", body: JSON.stringify({ name }),
         })
+        collectionsRevision.current += 1
         setCollections(current => updateCollection(current, renamed.collection))
       }
       setNameDialog(null)
@@ -1296,6 +1338,7 @@ export function CatalogTab() {
     setRemoveError("")
     try {
       const removed = await fetchApi<{ success: boolean; id: number }>(`/api/catalog/collections/${removeTarget.id}`, { method: "DELETE" })
+      collectionsRevision.current += 1
       setCollections(current => removeCollection(current, removed.id))
       if (view?.type === "collection" && view.id === removed.id) setView(null)
       setRemoveTarget(null)

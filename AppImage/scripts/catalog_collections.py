@@ -36,7 +36,9 @@ Older versions keyed collections by username. ``migrate_owners`` moves those
 rows to the stable keys while the account still matches (local accounts by
 their current uid); rows of an account that no longer exists stay in the
 database under an orphan key, so a later account with the same name cannot
-claim them.
+claim them. La antigua clave ``local`` es ambigua: podría ser el propietario
+compartido de un Monitor sin cuentas o una cuenta local llamada ``local``.
+Esas filas se ponen en cuarentena para no exponerlas a ninguna identidad.
 """
 
 import hashlib
@@ -60,6 +62,10 @@ OIDC_ACCOUNT_PREFIX = "oidc:"
 PROXMOX_ACCOUNT_PREFIX = "proxmox:"
 EXTERNAL_ACCOUNT_PREFIX = "account:"
 ORPHAN_OWNER_PREFIX = "orphan:"
+# La antigua clave ``local`` podía ser compartida o pertenecer a una cuenta.
+# Se conservan las filas sin hacerlas accesibles ni asignarlas a una identidad.
+AMBIGUOUS_LOCAL_OWNER = ORPHAN_OWNER_PREFIX + "legacy-local"
+OWNER_MIGRATION_NAME = "stable-owner-keys-v1"
 
 MAX_NAME = 64
 MAX_ITEM_KEY = 200
@@ -120,6 +126,12 @@ def create_tables(cursor):
         CREATE INDEX IF NOT EXISTS idx_catalog_collection_items_key
         ON catalog_collection_items(item_key)
     ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS catalog_collection_migrations (
+            name TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+    ''')
 
 
 @contextmanager
@@ -172,23 +184,86 @@ def owner_for(identity):
 
 
 def _is_legacy_owner(owner):
-    return not (owner == LOCAL_OWNER or owner.startswith(_STABLE_PREFIXES))
+    return owner == LOCAL_OWNER or not owner.startswith(_STABLE_PREFIXES)
 
 
-def _legacy_owner_target(owner, config_loader):
-    """The stable key that replaces a legacy username owner, or None when the
-    owner is already stable. Local usernames map to the current account's uid;
-    OIDC subjects are already stable; Proxmox user ids gain their namespace;
-    anything else (a deleted or unknown account) is kept as an orphan so no
-    later account can claim it."""
+def _valid_migration_config(config):
+    """Migra nombres solo tras confirmar que auth.json tiene la estructura esperada.
+
+    ``load_auth_config`` devuelve deliberadamente una configuración vacía ante
+    errores. Esto permite que el Monitor siga funcionando, pero aquí sería
+    inseguro: un JSON válido con una estructura incorrecta no debe hacer que
+    las filas existentes parezcan pertenecer a cuentas eliminadas.
+    """
+    if not isinstance(config, dict):
+        return False
+    if "enabled" in config and not isinstance(config["enabled"], bool):
+        return False
+    for key in ("username", "password_hash"):
+        value = config.get(key)
+        if value is not None and (not isinstance(value, str) or not value):
+            return False
+    users = config.get("users", [])
+    if not isinstance(users, list):
+        return False
+    usernames, uids = set(), set()
+    for user in users:
+        if (not isinstance(user, dict)
+                or not isinstance(user.get("username"), str)
+                or not user["username"]
+                or not isinstance(user.get("uid"), str)
+                or not user["uid"]
+                or user["username"] in usernames
+                or user["uid"] in uids):
+            return False
+        usernames.add(user["username"])
+        uids.add(user["uid"])
+    return True
+
+
+def _auth_config_fingerprint(path):
+    """Devuelve un marcador barato para no volver a analizar el mismo archivo inválido."""
+    try:
+        stat = path.stat()
+        return f"{stat.st_mtime_ns}:{stat.st_size}"
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "unreadable"
+
+
+def _load_migration_config(auth_manager):
+    """Carga una configuración válida o devuelve None sin poner filas en orfandad."""
+    path = auth_manager.AUTH_CONFIG_FILE
+    try:
+        try:
+            raw_config = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            if path.is_symlink():
+                return None
+        else:
+            if not _valid_migration_config(raw_config):
+                return None
+        config = auth_manager.load_auth_config()
+        return config if _valid_migration_config(config) else None
+    except Exception:
+        return None
+
+
+def _legacy_owner_target(owner, config, auth_manager):
+    """Devuelve la clave estable de un propietario antiguo, o None si ya lo es.
+
+    Los datos locales ambiguos se ponen en cuarentena; los nombres locales se
+    asignan al uid actual; los asuntos OIDC ya son estables; los usuarios de
+    Proxmox reciben su espacio de nombres. Las cuentas eliminadas o desconocidas
+    quedan en orfandad para que ninguna cuenta posterior pueda reclamarlas.
+    """
+    if owner == LOCAL_OWNER:
+        return AMBIGUOUS_LOCAL_OWNER
     if not _is_legacy_owner(owner):
         return None
     if _PROXMOX_LEGACY_OWNER.match(owner):
         return PROXMOX_ACCOUNT_PREFIX + owner
-    import auth_manager
-    config = config_loader()
-    if config is None:
-        return None
     user = auth_manager.find_user(owner, config)
     if user is not None and isinstance(user.get("uid"), str) and user["uid"]:
         return LOCAL_ACCOUNT_PREFIX + user["uid"]
@@ -230,42 +305,50 @@ def _merge_owner_rows(conn, old_owner, new_owner):
 
 
 def migrate_owners(conn):
-    """Move collections of older versions from username owners to stable
-    account keys. Idempotent: rows already in a stable namespace (or already
-    orphaned) are left alone. Called when the connections open and from the
-    health persistence startup, so either module can be initialized first."""
+    """Mueve los propietarios antiguos a claves estables de cuenta.
+
+    Es idempotente: deja intactas las filas que ya tienen un espacio estable o
+    están en orfandad. Un marcador evita volver a recorrer los propietarios en
+    cada petición. Se invoca al abrir conexiones y al iniciar la persistencia
+    de salud, por lo que ambos módulos pueden inicializarse primero.
+    """
     with _lock:
+        marker = conn.execute(
+            "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+            (OWNER_MIGRATION_NAME,)).fetchone()
+        if marker and marker[0] == "complete":
+            return
+        import auth_manager
+        fingerprint = _auth_config_fingerprint(auth_manager.AUTH_CONFIG_FILE)
+        if marker and marker[0] == f"blocked:{fingerprint}":
+            return
         owners = [row[0] for row in conn.execute(
             "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
         legacy = [owner for owner in owners if _is_legacy_owner(owner)]
-        if not legacy:
+        named_legacy = [owner for owner in legacy
+                        if owner != LOCAL_OWNER and not _PROXMOX_LEGACY_OWNER.match(owner)]
+        config = _load_migration_config(auth_manager) if named_legacy else None
+        if named_legacy and config is None:
+            # Este traslado no necesita datos de cuenta e impide que las filas
+            # ambiguas sigan visibles para el propietario local compartido.
+            for old_owner in legacy:
+                if old_owner == LOCAL_OWNER:
+                    _merge_owner_rows(conn, old_owner, AMBIGUOUS_LOCAL_OWNER)
+                elif _PROXMOX_LEGACY_OWNER.match(old_owner):
+                    _merge_owner_rows(conn, old_owner, PROXMOX_ACCOUNT_PREFIX + old_owner)
+            conn.execute(
+                "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, ?) "
+                "ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+                (OWNER_MIGRATION_NAME, f"blocked:{fingerprint}"))
             return
-        import auth_manager
-        loaded = {}
-
-        def load_config():
-            if "config" not in loaded:
-                path = auth_manager.AUTH_CONFIG_FILE
-                try:
-                    if path.exists():
-                        # Do not orphan legacy rows on a corrupt or unreadable
-                        # config; leave them for a later attempt.
-                        json.loads(path.read_text(encoding="utf-8"))
-                    loaded["config"] = auth_manager.load_auth_config()
-                except Exception:
-                    loaded["config"] = None
-                loaded["error"] = loaded["config"] is None
-            if loaded.get("error"):
-                return None
-            return loaded["config"]
-
         for old_owner in legacy:
-            target = _legacy_owner_target(old_owner, load_config)
-            if target is None:
-                # The account directory could not be read; keep this row
-                # untouched so a later run can migrate it safely.
-                continue
-            _merge_owner_rows(conn, old_owner, target)
+            target = _legacy_owner_target(old_owner, config, auth_manager)
+            if target is not None:
+                _merge_owner_rows(conn, old_owner, target)
+        conn.execute(
+            "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, 'complete') "
+            "ON CONFLICT(name) DO UPDATE SET value = 'complete'",
+            (OWNER_MIGRATION_NAME,))
 
 
 def _clean_name(name):

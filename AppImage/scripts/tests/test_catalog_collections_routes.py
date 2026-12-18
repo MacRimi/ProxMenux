@@ -434,6 +434,19 @@ class CollectionRoutes(unittest.TestCase):
             self.assertEqual((mode, identity["username"], identity["scope"]),
                              ("read_only", None, None))
 
+    def test_authenticated_request_reuses_auth_config_for_token_validation(self):
+        token = self.add_user("alice")
+        load_config = auth_manager.load_auth_config
+        with mock.patch.object(auth_manager, "load_auth_config", wraps=load_config) as auth_load, \
+                mock.patch.object(jwt_middleware, "load_auth_config", wraps=load_config) as request_load:
+            response = self.call("GET", "/api/catalog/collections", token)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(request_load.call_count, 1)
+        # La validación JWT, el perfil y el propietario reutilizan la
+        # configuración ya cargada al inicio de la petición.
+        self.assertEqual(auth_load.call_count, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -41,30 +41,30 @@ def _insufficient(identity, need):
     return jsonify({"error": "Insufficient scope", "message": message, "permission": need}), 403
 
 
-def _token_identity():
+def _token_identity(config=None):
     """(username, scope, error response) for the Bearer token of the request,
     when the Monitor has an account."""
     auth_header = request.headers.get('Authorization')
     if not auth_header:
-        verify_token_full(None)  # Guarded, credential-free rejection diagnostic.
+        verify_token_full(None, config=config)  # Guarded, credential-free rejection diagnostic.
         return None, None, (jsonify({"error": "Authentication required",
                                      "message": "No authorization header provided"}), 401)
     parts = auth_header.split()
     if len(parts) != 2 or parts[0].lower() != 'bearer':
-        verify_token_full(None)
+        verify_token_full(None, config=config)
         return None, None, (jsonify({"error": "Invalid authorization header",
                                      "message": "Authorization header must be in format: Bearer <token>"}), 401)
-    username, scope = verify_token_full(parts[1])
+    username, scope = verify_token_full(parts[1], config=config)
     if not username:
         return None, None, (jsonify({"error": "Invalid or expired token",
                                      "message": "Please log in again"}), 401)
     return username, scope, None
 
 
-def _identity(username, profile, scope=None):
+def _identity(username, profile, scope=None, *, config=None):
     return {"username": username, "profile": profile,
             "permissions": permissions.permissions_of(profile),
-            "owner": account_owner_key(username), "scope": scope}
+            "owner": account_owner_key(username, config), "scope": scope}
 
 
 def request_identity():
@@ -72,19 +72,20 @@ def request_identity():
     holds `username` (None without an account), `profile`, `permissions` and
     the verified `scope` of its token (None when there is none); in read-only
     and open modes a token is not needed and not looked at."""
-    mode = access_mode(load_auth_config())
+    config = load_auth_config()
+    mode = access_mode(config)
     if mode == 'undecided':
         return mode, None, _setup_required()
     if mode in ('open', 'read_only'):
-        return mode, _identity(None, profile_for(mode)), None
-    username, scope, error = _token_identity()
+        return mode, _identity(None, profile_for(mode), config=config), None
+    username, scope, error = _token_identity(config)
     if error:
         return mode, None, error
-    profile = profile_for(mode, username, scope)
+    profile = profile_for(mode, username, scope, config)
     if not profile:
         return mode, None, (jsonify({"error": "Invalid or expired token",
                                      "message": "Please log in again"}), 401)
-    return mode, _identity(username, profile, scope), None
+    return mode, _identity(username, profile, scope, config=config), None
 
 
 def _internal_call():

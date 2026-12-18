@@ -114,6 +114,17 @@ def load_auth_config():
     try:
         with open(AUTH_CONFIG_FILE, 'r') as f:
             config = json.load(f)
+            if not isinstance(config, dict):
+                raise ValueError("auth.json debe contener un objeto")
+            if "users" in config:
+                users = config["users"]
+                if (not isinstance(users, list)
+                        or any(not isinstance(user, dict)
+                               or not isinstance(user.get("username"), str)
+                               or not user["username"]
+                               or not isinstance(user.get("uid"), str)
+                               or not user["uid"] for user in users)):
+                    raise ValueError("la lista de usuarios de auth.json no es válida")
             # Ensure all required fields exist
             config.setdefault("declined", False)
             config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
@@ -414,7 +425,7 @@ def access_mode(config=None):
     return "undecided"
 
 
-def profile_for(mode, username=None, scope=None):
+def profile_for(mode, username=None, scope=None, config=None):
     """The profile of a request (see permissions.py): an open Monitor is
     administered by whoever reaches it, a read-only one is observed. With an
     account, a local user has their own profile, and a token with read-only
@@ -429,7 +440,7 @@ def profile_for(mode, username=None, scope=None):
     if username.startswith(OIDC_PREFIX):
         import oidc_manager
         return _stored_profile(oidc_manager.subject_choice(username[len(OIDC_PREFIX):]), scope)
-    user = find_user(username)
+    user = find_user(username, config)
     if user is not None:
         return _stored_profile(user, scope)
     # A Proxmox VE account: a rule of the Monitor, else what its privileges
@@ -590,7 +601,7 @@ def choose_access_mode(mode):
     return False, "Failed to save configuration"
 
 
-def _get_jwt_secret():
+def _get_jwt_secret(config=None):
     """Return the per-install JWT signing secret, generating one on first use.
 
     The secret lives in `auth.json` under the `jwt_secret` key. On a fresh
@@ -599,15 +610,15 @@ def _get_jwt_secret():
     persisted it never changes (rotation would log out every active session).
     Audit Tier 4 #22.
     """
-    config = load_auth_config()
+    config = load_auth_config() if config is None else config
     sec = config.get("jwt_secret")
     if isinstance(sec, str) and len(sec) >= 32:
-        _audit_api_tokens_against_jwt_secret(sec)
+        _audit_api_tokens_against_jwt_secret(sec, config)
         return sec
     new_secret = secrets.token_urlsafe(48)
     config["jwt_secret"] = new_secret
     save_auth_config(config)
-    _audit_api_tokens_against_jwt_secret(new_secret)
+    _audit_api_tokens_against_jwt_secret(new_secret, config)
     return new_secret
 
 
@@ -621,7 +632,7 @@ _TOKEN_AUDIT_DONE = False
 _TOKEN_AUDIT_LOCK = threading.Lock()
 
 
-def _audit_api_tokens_against_jwt_secret(current_secret: str) -> None:
+def _audit_api_tokens_against_jwt_secret(current_secret: str, config=None) -> None:
     """One-time warning when stored api_tokens were signed under a
     previous jwt_secret. Cheap: returns immediately after the first
     successful run. Logs to stdout/stderr so the message lands in the
@@ -634,7 +645,7 @@ def _audit_api_tokens_against_jwt_secret(current_secret: str) -> None:
         _TOKEN_AUDIT_DONE = True
 
     try:
-        config = load_auth_config()
+        config = load_auth_config() if config is None else config
         tokens = config.get("api_tokens", [])
         if not tokens:
             return
@@ -841,7 +852,7 @@ _REVOKED_CACHE = {'set': None, 'mtime': 0.0, 'fetched_at': 0.0}
 _REVOKED_TTL = 30.0
 
 
-def _get_revoked_tokens_cached():
+def _get_revoked_tokens_cached(config=None):
     """Return a frozenset of revoked-token hashes, cached for ~30s."""
     import time
     now = time.monotonic()
@@ -855,7 +866,7 @@ def _get_revoked_tokens_cached():
         and mtime == _REVOKED_CACHE['mtime']
     ):
         return _REVOKED_CACHE['set']
-    config = load_auth_config()
+    config = load_auth_config() if config is None else config
     revoked = frozenset(config.get("revoked_tokens", []))
     _REVOKED_CACHE['set'] = revoked
     _REVOKED_CACHE['mtime'] = mtime
@@ -868,9 +879,9 @@ def _invalidate_revoked_cache():
     _REVOKED_CACHE['set'] = None
 
 
-def _token_user(payload):
+def _token_user(payload, config=None):
     """The active local user a verified token belongs to, or None (see USER_FIELDS)."""
-    config = load_auth_config()
+    config = load_auth_config() if config is None else config
     uid = payload.get('uid')
     for user in config.get("users") or []:
         if (user.get("uid") == uid) if uid else user.get("legacy"):
@@ -878,7 +889,7 @@ def _token_user(payload):
     return None
 
 
-def verify_token_full(token):
+def verify_token_full(token, config=None):
     """Like `verify_token` but also returns the `scope` claim.
 
     Returns `(username, scope)` on success, `(None, None)` otherwise.
@@ -895,24 +906,24 @@ def verify_token_full(token):
         return None, None
     try:
         token_hash = hashlib.sha256(token.encode()).hexdigest()
-        if token_hash in _get_revoked_tokens_cached():
+        if token_hash in _get_revoked_tokens_cached(config):
             _log_auth_failure_throttled("Session rejected: revoked")
             return None, None
         try:
             payload = jwt.decode(
-                token, _get_jwt_secret(),
+                token, _get_jwt_secret(config),
                 algorithms=[JWT_ALGORITHM],
                 audience=JWT_AUDIENCE, issuer=JWT_ISSUER,
             )
         except (jwt.MissingRequiredClaimError, jwt.InvalidAudienceError, jwt.InvalidIssuerError):
-            payload = jwt.decode(token, _get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+            payload = jwt.decode(token, _get_jwt_secret(config), algorithms=[JWT_ALGORITHM])
         if not _session_is_current(payload):
             return None, None
         if payload.get('auth_method') == 'oidc':
             # Its subject, whatever local account a session from before
             # subjects had their own profile named.
             return OIDC_PREFIX + str(payload.get('oidc_sub')), 'full_admin'
-        user = _token_user(payload)
+        user = _token_user(payload, config)
         if user is None:
             _log_auth_failure_throttled("Session rejected: no such user")
             return None, None

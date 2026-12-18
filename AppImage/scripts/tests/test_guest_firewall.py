@@ -90,7 +90,7 @@ class GuestFirewallReadTests(unittest.TestCase):
                                                 CalledProcessError=subprocess.CalledProcessError))
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), "exec"), scope)
         config = patch.object(jwt_middleware, "load_auth_config", side_effect=lambda: self.monitor_config)
-        self.verify_token = Mock(side_effect=lambda token:
+        self.verify_token = Mock(side_effect=lambda token, config=None:
                                  ("fixture@pve", "full_admin") if token in (self.ticket, "local") else (None, None))
         verify = patch.object(jwt_middleware, "verify_token_full", self.verify_token)
         profile_for = jwt_middleware.profile_for

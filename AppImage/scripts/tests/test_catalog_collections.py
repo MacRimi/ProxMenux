@@ -7,8 +7,10 @@ on a temporary auth.json.
 """
 
 import contextlib
+import hashlib
 import importlib.util
 import io
+import json
 import os
 from contextlib import contextmanager
 from pathlib import Path
@@ -580,10 +582,67 @@ class OwnerMigrationTests(CollectionTestCase):
         alice = self.local_account("local")
         self.legacy_rows([("local", "Saved", True, ["oci:jellyfin"])])
         local = collections.list_collections(collections.LOCAL_OWNER)
-        self.assertEqual(local[0]["item_keys"], ["oci:jellyfin"])
+        self.assertEqual(local[0]["item_keys"], [])
         account = collections.list_collections(
             collections.LOCAL_ACCOUNT_PREFIX + alice["uid"])
         self.assertEqual([(c["name"], c["item_keys"]) for c in account], [("Saved", [])])
+        quarantine = collections.AMBIGUOUS_LOCAL_OWNER
+        self.assertIn(quarantine, self.owners_in_db())
+        conn = sqlite3.connect(self.db)
+        try:
+            rows = conn.execute(
+                "SELECT i.item_key FROM catalog_collection_items i "
+                "JOIN catalog_collections c ON c.id = i.collection_id WHERE c.owner = ?",
+                (quarantine,)).fetchall()
+            self.assertEqual([row[0] for row in rows], ["oci:jellyfin"])
+        finally:
+            conn.close()
+
+    def test_a_structurally_invalid_auth_config_does_not_orphan_legacy_rows(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
+        auth_path = auth_manager.AUTH_CONFIG_FILE
+        valid_config = auth_path.read_text(encoding="utf-8")
+        malformed_config = json.dumps({"enabled": False, "users": [{"bad": "record"}]})
+        auth_path.write_text(malformed_config, encoding="utf-8")
+        auth_manager.load_auth_config()
+        self.assertEqual(auth_path.read_text(encoding="utf-8"), malformed_config)
+
+        with mock.patch.object(auth_manager, "load_auth_config",
+                               wraps=auth_manager.load_auth_config) as load_config:
+            conn = sqlite3.connect(self.db)
+            try:
+                collections.migrate_owners(conn)
+                conn.commit()
+            finally:
+                conn.close()
+            load_config.assert_not_called()
+        self.assertIn("alice", self.owners_in_db())
+        self.assertNotIn(collections.ORPHAN_OWNER_PREFIX + hashlib.sha256(b"alice").hexdigest(),
+                         self.owners_in_db())
+
+        # Al reparar el archivo, se reintenta la migración sin perder el propietario.
+        auth_path.write_text(valid_config + "\n", encoding="utf-8")
+        listed = collections.list_collections(target)
+        self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
+        self.assertNotIn("alice", self.owners_in_db())
+
+    def test_completed_owner_migration_does_not_rescan_legacy_owners(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
+        self.assertEqual(collections.list_collections(target)[0]["item_keys"], ["oci:jellyfin"])
+
+        conn = sqlite3.connect(self.db)
+        queries = []
+        try:
+            conn.set_trace_callback(queries.append)
+            collections.migrate_owners(conn)
+        finally:
+            conn.close()
+        self.assertFalse(any("SELECT DISTINCT owner FROM catalog_collections" in query
+                             for query in queries))
 
     def test_migrating_into_an_existing_collection_merges_its_entries(self):
         alice = self.local_account("alice")
@@ -666,7 +725,7 @@ class CollectionSchemaTests(unittest.TestCase):
     The two initializers must produce the same columns, types, keys and
     indexes, not merely mention the same table names."""
 
-    TABLES = ("catalog_collections", "catalog_collection_items")
+    TABLES = ("catalog_collections", "catalog_collection_items", "catalog_collection_migrations")
 
     @staticmethod
     def schema_of(db_path):

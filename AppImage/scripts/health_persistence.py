@@ -486,6 +486,12 @@ class HealthPersistence:
             CREATE INDEX IF NOT EXISTS idx_catalog_collection_items_key
             ON catalog_collection_items(item_key)
         ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_collection_migrations (
+                name TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        ''')
 
         # Move collections stored under the old username owner key to the
         # stable account keys while the accounts still match.
@@ -504,7 +510,8 @@ class HealthPersistence:
                           'notification_history', 'notification_last_sent', 'notification_delivery_claims',
                           'disk_registry', 'disk_observations', 
                           'excluded_storages', 'excluded_interfaces', 'excluded_disks',
-                          'catalog_collections', 'catalog_collection_items'}
+                          'catalog_collections', 'catalog_collection_items',
+                          'catalog_collection_migrations'}
         missing = required_tables - tables
         if missing:
             print(f"[HealthPersistence] WARNING: Missing tables after init: {missing}")
