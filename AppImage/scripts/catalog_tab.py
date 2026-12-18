@@ -46,11 +46,6 @@ _scripts_renewing = False
 _SCRIPTS_TTL = 6 * 3600
 _SCRIPTS_DISK = "/var/lib/proxmenux/catalog_scripts.json"
 
-_details_lock = threading.Lock()
-_details_cache: dict[str, tuple[float, dict]] = {}
-_DETAILS_TTL = 24 * 3600
-_POCKETBASE = "https://db.community-scripts.org/api/collections/script_scripts/records"
-
 
 _LANG_DIR = "/usr/local/share/proxmenux/lang"
 _lang_lock = threading.Lock()
@@ -613,34 +608,13 @@ def _script_item(entry: dict) -> dict:
     }
 
 
-def _pocketbase(slug: str) -> dict:
-    """The full record of a script from the Community Scripts database:
-    resources, version and dates the published catalog leaves out."""
-    with _details_lock:
-        cached = _details_cache.get(slug)
-        if cached and time.time() - cached[0] < _DETAILS_TTL:
-            return cached[1]
-    record: dict = {}
-    try:
-        query = urllib.parse.urlencode({"filter": f"(slug='{slug}')", "perPage": 1})
-        request = urllib.request.Request(f"{_POCKETBASE}?{query}", headers={"User-Agent": "ProxMenux-Monitor"})
-        with urllib.request.urlopen(request, timeout=10) as response:
-            items = json.loads(response.read().decode("utf-8")).get("items") or []
-        record = items[0] if items and isinstance(items[0], dict) else {}
-    except Exception:
-        record = {}
-    with _details_lock:
-        _details_cache[slug] = (time.time(), record)
-    return record
-
-
 def _script_detail(slug: str) -> dict | None:
     entry = _script_entries().get(slug)
     if not entry:
         return None
-    record = _pocketbase(slug)
-    method = next((m for m in record.get("install_methods") or [] if isinstance(m, dict)), {})
-    resources = method.get("resources") or {}
+    # Resources, version and dates come from the published catalog: the
+    # Community Scripts API is only queried by ProxMenux's own GitHub Action.
+    resources = entry.get("resources") if isinstance(entry.get("resources"), dict) else {}
     notes = [{"type": "warning", "text": _plain(n)} for n in entry.get("warnings") or [] if _plain(n)]
     notes += [{"type": "info", "text": _plain(n)} for n in entry.get("notes") or [] if _plain(n)]
     credentials = entry.get("default_credentials") if isinstance(entry.get("default_credentials"), dict) else {}
@@ -653,9 +627,9 @@ def _script_detail(slug: str) -> dict | None:
         **dict(zip(("screenshots", "screenshot_credits"), _screens(_cs_screens(slug, entry.get("name") or slug)))),
         "links": {
             "community": f"https://community-scripts.org/scripts/{urllib.parse.quote(slug)}",
-            "website": _web_link(entry.get("website") or record.get("website")),
-            "documentation": _web_link(entry.get("documentation") or record.get("documentation")),
-            "repository": _web_link(record.get("repository")),
+            "website": _web_link(entry.get("website")),
+            "documentation": _web_link(entry.get("documentation")),
+            "repository": _web_link(entry.get("repository")),
             "script": f"https://github.com/community-scripts/ProxmoxVE/blob/main/{script}" if script else "",
         },
         "ports": [{"port": entry.get("port"), "protocol": "tcp"}] if entry.get("port") else [],
@@ -665,10 +639,10 @@ def _script_detail(slug: str) -> dict | None:
             "disk_gb": resources.get("hdd"),
             "os": " ".join(str(v) for v in (resources.get("os"), resources.get("version")) if v),
         },
-        "config_path": entry.get("config_path") or method.get("config_path") or "",
-        "version": (record.get("repository_data") or {}).get("version") or "",
-        "last_change": record.get("last_update_commit") or "",
-        "updated": record.get("script_updated") or "",
+        "config_path": entry.get("config_path") or entry.get("method_config_path") or "",
+        "version": entry.get("version") or "",
+        "last_change": entry.get("last_update_commit") or "",
+        "updated": entry.get("script_updated") or "",
         "default_login": ({"username": str(credentials.get("username") or ""),
                            "password": str(credentials.get("password") or "")}
                           if credentials.get("username") or credentials.get("password") else None),
