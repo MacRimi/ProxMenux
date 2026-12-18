@@ -8,9 +8,9 @@
     },
     "screenshots": [
       "https://raw.githubusercontent.com/baserow/baserow/HEAD/docs/assets/screenshot.png",
-      "https://raw.githubusercontent.com/baserow/baserow/HEAD/docs/assets/screenshot_kanban.png",
       "https://raw.githubusercontent.com/baserow/baserow/HEAD/docs/assets/screenshot_application_builder.png",
-      "https://raw.githubusercontent.com/baserow/baserow/HEAD/docs/assets/screenshot_dashboard.png"
+      "https://raw.githubusercontent.com/baserow/baserow/HEAD/docs/assets/screenshot_automation_builder.png",
+      "https://raw.githubusercontent.com/baserow/baserow/HEAD/docs/assets/screenshot_dashboard_builder.png"
     ]
   }
 }

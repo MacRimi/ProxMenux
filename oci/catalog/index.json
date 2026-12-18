@@ -17318,7 +17318,7 @@
       "repository": "https://hub.docker.com/r/linuxserver/sickchill",
       "description": "SickChill is an automatic Video Library Manager for TV Shows. It watches for new episodes of your favorite shows, and when they are posted it does its magic: automatic torrent/nzb searching, downloading, and processing at the qualities you want.\n",
       "website": "https://sickchill.github.io",
-      "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp/sickchill.webp",
+      "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/png/sickchill.png",
       "architectures": [
         "amd64",
         "arm64"
