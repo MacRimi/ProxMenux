@@ -10,22 +10,22 @@ The rows live beside the rest of the Monitor's user state, in
 ``health_monitor.db`` (see ``health_persistence``): the tables are created
 there at startup and here on the first connection to each database path, so
 either module can be used first. The WAL journal mode, schema and completed
-owner migration are initialized once per path; the connection-level pragmas
+owner migrations are initialized once per path; the connection-level pragmas
 are still applied to every connection.
 
 El propietario es un identificador estable derivado en el servidor de la
-cuenta autenticada (véase ``auth_manager.account_owner_key``): una cuenta
-local usa ``collection_owner``, un sujeto OIDC su subject y una cuenta de
-Proxmox su user id con el realm. La petición nunca suministra el propietario.
-El uid de una cuenta local se puede reutilizar para conservar tokens API tras
-un reset, pero no determina por sí solo las colecciones. El alta posterior
-recibe un ``collection_owner`` nuevo salvo que un ``previous_admin`` completo
-acredite continuidad con el mismo username; un registro antiguo no la demuestra.
-Un Monitor abierto o de solo lectura no tiene cuenta y comparte un owner local;
-en solo lectura puede leer las colecciones, pero no cambiarlas.
-The routes that write ask for ``self`` (see ``permissions.py``): a signed-in
-account, including an Observer, changes its own collections, while a token
-with ``read_only`` scope only reads them.
+cuenta verificada (véase ``auth_manager.account_owner_key``): una cuenta local
+usa ``collection_owner`` (con ``uid`` solo como fallback de registros antiguos),
+OIDC usa la pareja ``(emisor, sujeto)`` y Proxmox su user id con el realm. La
+petición nunca suministra el propietario. El uid local puede reutilizarse para
+conservar tokens API tras un reset, pero no determina por sí solo las colecciones:
+el alta posterior recibe un ``collection_owner`` nuevo salvo que un
+``previous_admin`` completo acredite continuidad con el mismo username. Las
+claves OIDC antiguas, que solo conocían el sujeto, se conservan en cuarentena
+porque no identifican al emisor. Un Monitor abierto o de solo lectura comparte
+un propietario local. Las rutas de escritura exigen ``self``
+(véase ``permissions.py``): una cuenta autenticada, incluido un Observer, cambia
+sus propias colecciones; un token ``read_only`` solo las lee.
 An entry whose application leaves the catalog is kept, not deleted: the
 collection still holds it, and the view shows the applications the catalog
 still offers. Those old entries count towards the collection limit and can be
@@ -97,7 +97,11 @@ ORPHAN_OWNER_PREFIX = "orphan:"
 # Its rows are kept without making them accessible or assigning them to an
 # identity.
 AMBIGUOUS_LOCAL_OWNER = ORPHAN_OWNER_PREFIX + "legacy-local"
+# Las claves OIDC v1 solo contenían sub. Cada una se conserva bajo un destino
+# propio; nunca se asigna al emisor actual por una coincidencia de sujeto.
+AMBIGUOUS_OIDC_OWNER_PREFIX = ORPHAN_OWNER_PREFIX + "legacy-oidc-"
 OWNER_MIGRATION_NAME = "stable-owner-keys-v1"
+OIDC_OWNER_MIGRATION_NAME = "oidc-owner-keys-v2"
 
 MAX_NAME = 64
 MAX_ITEM_KEY = 200
@@ -113,6 +117,9 @@ MAX_ITEMS = MAX_ITEMS_PER_COLLECTION
 # An application of the catalog, by the key the catalog gives it.
 _ITEM_KEY = re.compile(r"(?:oci|cs|pmx):[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 _PROXMOX_LEGACY_OWNER = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
+# Debe coincidir con auth_manager.oidc_owner_key. Una coincidencia parcial no
+# convierte una clave antigua en v2: el formato completo es obligatorio.
+_VERSIONED_OIDC_OWNER = re.compile(r"^oidc:v2:[0-9a-f]{64}:[0-9a-f]{64}$")
 _STABLE_PREFIXES = (LOCAL_ACCOUNT_PREFIX, OIDC_ACCOUNT_PREFIX, PROXMOX_ACCOUNT_PREFIX,
                     EXTERNAL_ACCOUNT_PREFIX, ORPHAN_OWNER_PREFIX)
 
@@ -215,11 +222,11 @@ def _now():
 
 
 def owner_for(identity):
-    """Stable owner key of a request identity (the server-built ``g.identity``
-    mapping, with ``username`` and ``owner``), or the shared local owner of a
-    Monitor without accounts. A plain username string is also accepted for
-    server-side callers and derived with the same rules; it is never read from
-    the request body or query."""
+    """Resuelve el owner de ``g.identity`` o de una cadena del servidor.
+
+    Una identidad OIDC sin emisor verificado se rechaza: usar el propietario
+    compartido local sería una fuga entre cuentas, no una alternativa segura.
+    """
     if isinstance(identity, dict):
         username = identity.get("username")
         if not username:
@@ -227,13 +234,18 @@ def owner_for(identity):
         owner = identity.get("owner")
         if isinstance(owner, str) and owner:
             return owner
-        import auth_manager
-        return auth_manager.account_owner_key(username) or LOCAL_OWNER
-    if not identity:
+    elif not identity:
         return LOCAL_OWNER
-    if isinstance(identity, str):
-        import auth_manager
-        return auth_manager.account_owner_key(identity) or LOCAL_OWNER
+    elif isinstance(identity, str):
+        username = identity
+    else:
+        return LOCAL_OWNER
+    import auth_manager
+    owner = auth_manager.account_owner_key(username)
+    if owner is not None:
+        return owner
+    if isinstance(username, str) and username.startswith(auth_manager.OIDC_PREFIX):
+        raise ValueError("La clave OIDC requiere un emisor verificado")
     return LOCAL_OWNER
 
 
@@ -339,10 +351,10 @@ def _load_migration_config(auth_manager):
 def _legacy_owner_target(owner, config, auth_manager):
     """Devuelve la clave estable de un owner legado, o ``None`` si ya lo es.
 
-    Los nombres locales solo se asignan al uid actual con una configuración
-    válida. Sin ella no se recurre a ``find_user`` ni se infiere continuidad por
-    el nombre: la fila queda huérfana. Los IDs de Proxmox tienen un destino
-    determinista y la clave ambigua ``local`` siempre queda en cuarentena.
+    Los nombres locales solo se asignan al owner de colecciones actual con una
+    configuración válida. Sin ella no se recurre a ``find_user`` ni se infiere
+    continuidad por el nombre: la fila queda huérfana. Los IDs de Proxmox tienen
+    un destino determinista y la clave ambigua ``local`` siempre queda en cuarentena.
     """
     if owner == LOCAL_OWNER:
         return AMBIGUOUS_LOCAL_OWNER
@@ -395,7 +407,7 @@ def _merge_owner_rows(conn, old_owner, new_owner):
                 (new_owner, old_key, old_id))
 
 
-def migrate_owners(conn):
+def _migrate_legacy_owners(conn):
     """Traslada owners legados sin convertir una coincidencia de nombre en prueba.
 
     Es idempotente y deja intactas las claves estables y las huérfanas. Un
@@ -421,7 +433,7 @@ def migrate_owners(conn):
             "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
         legacy = [owner for owner in owners if _is_legacy_owner(owner)]
         # Proxmox no necesita auth.json. Una configuración posterior a un
-        # bloqueo tampoco prueba continuidad: no se debe usar para asignar uids.
+        # bloqueo tampoco prueba continuidad: no se debe usar para asignar owners.
         needs_config = any(not _PROXMOX_LEGACY_OWNER.match(owner) for owner in legacy)
         config = (_load_migration_config(auth_manager)
                   if needs_config and not blocked_retry else None)
@@ -444,6 +456,36 @@ def migrate_owners(conn):
             "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, 'complete') "
             "ON CONFLICT(name) DO UPDATE SET value = 'complete'",
             (OWNER_MIGRATION_NAME,))
+        return True
+
+
+def migrate_owners(conn):
+    """Aplica la migración local existente y después aísla los owners OIDC v1.
+
+    La segunda fase no lee auth.json ni oidc.json: la configuración actual no
+    demuestra a qué emisor pertenecían las filas antiguas. Las claves v2 y las
+    cuarentenas de ``3782f2d`` quedan intactas y cada fase tiene su marcador.
+    """
+    with _lock:
+        if not _migrate_legacy_owners(conn):
+            return False
+        marker = conn.execute(
+            "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+            (OIDC_OWNER_MIGRATION_NAME,)).fetchone()
+        if marker and marker[0] == "complete":
+            return True
+        owners = [row[0] for row in conn.execute(
+            "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
+        for old_owner in owners:
+            if (old_owner.startswith(OIDC_ACCOUNT_PREFIX)
+                    and not _VERSIONED_OIDC_OWNER.fullmatch(old_owner)):
+                target = (AMBIGUOUS_OIDC_OWNER_PREFIX
+                          + hashlib.sha256(old_owner.encode("utf-8")).hexdigest())
+                _merge_owner_rows(conn, old_owner, target)
+        conn.execute(
+            "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, 'complete') "
+            "ON CONFLICT(name) DO UPDATE SET value = 'complete'",
+            (OIDC_OWNER_MIGRATION_NAME,))
         return True
 
 

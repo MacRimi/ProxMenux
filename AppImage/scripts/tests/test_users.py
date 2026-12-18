@@ -175,6 +175,9 @@ class Users(unittest.TestCase):
         admin = self.admin()
         for body in ({"username": "Admin", "password": OTHER, "profile": "observer"},  # taken, any case
                      {"username": "root@pam", "password": OTHER, "profile": "observer"},
+                     {"username": "oidc:alice", "password": OTHER, "profile": "observer"},
+                     {"username": "alice\n", "password": OTHER, "profile": "observer"},
+                     {"username": "oidc:alice\n", "password": OTHER, "profile": "observer"},
                      {"username": "maria", "password": "short", "profile": "observer"},
                      {"username": "maria", "password": OTHER, "profile": "superuser"}):
             with self.subTest(body=body):

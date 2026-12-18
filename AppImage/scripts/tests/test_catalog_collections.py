@@ -135,12 +135,12 @@ class CollectionTestCase(unittest.TestCase):
         finally:
             conn.close()
 
-    def migration_marker(self):
+    def migration_marker(self, name=None):
         conn = sqlite3.connect(self.db)
         try:
             row = conn.execute(
                 "SELECT value FROM catalog_collection_migrations WHERE name = ?",
-                (collections.OWNER_MIGRATION_NAME,)).fetchone()
+                (name or collections.OWNER_MIGRATION_NAME,)).fetchone()
             return row[0] if row else None
         finally:
             conn.close()
@@ -682,19 +682,24 @@ class OwnerIsolationTests(CollectionTestCase):
         local_key = auth_manager.account_owner_key("alice")
         self.assertEqual(local_key, collections.LOCAL_ACCOUNT_PREFIX + alice["collection_owner"])
         self.assertNotEqual(alice["collection_owner"], alice["uid"])
+        issuer = "https://identity.test/issuer"
+        oidc_key = auth_manager.oidc_owner_key(issuer, "subject-1")
+        self.assertEqual(local_key, collections.LOCAL_ACCOUNT_PREFIX
+                         + auth_manager._collection_owner_id(alice))
         self.assertNotIn("alice", local_key)
-        self.assertEqual(auth_manager.account_owner_key("oidc:subject-1"), "oidc:subject-1")
+        self.assertTrue(oidc_key.startswith("oidc:v2:"))
+        # El sujeto sin emisor no identifica un owner y no debe caer en el espacio local.
+        self.assertIsNone(auth_manager.account_owner_key("oidc:subject-1"))
+        with self.assertRaises(ValueError):
+            collections.owner_for("oidc:subject-1")
         self.assertEqual(auth_manager.account_owner_key("root@pam"), "proxmox:root@pam")
         self.assertIsNone(auth_manager.account_owner_key(None))
         self.assertEqual(self.owner_of("alice"), local_key)
         self.assertEqual(collections.owner_for({"username": "oidc:subject-1",
-                                                "owner": "oidc:subject-1"}), "oidc:subject-1")
+                                                "owner": oidc_key}), oidc_key)
         self.assertEqual(collections.owner_for({"username": "root@pam",
                                                 "owner": "proxmox:root@pam"}), "proxmox:root@pam")
-        # A local account named like an OIDC subject or Proxmox user id cannot
-        # happen (the username rules forbid ':' and '@'), and their namespaces
-        # remain separate.
-        self.assertNotEqual(local_key, auth_manager.account_owner_key("oidc:alice"))
+        self.assertNotEqual(local_key, oidc_key)
         self.assertNotEqual(local_key, auth_manager.account_owner_key("alice@pve"))
 
     def test_existing_account_without_collection_owner_keeps_its_legacy_owner(self):
@@ -717,6 +722,26 @@ class OwnerIsolationTests(CollectionTestCase):
         self.assertEqual(collections.list_collections(legacy_owner)[0]["item_keys"],
                          ["oci:jellyfin"])
         self.assertEqual(auth_path.read_bytes(), before)
+
+    def test_the_same_subject_at_two_issuers_has_isolated_reads_and_writes(self):
+        first = auth_manager.oidc_owner_key("https://one.test/issuer", "alice")
+        second = auth_manager.oidc_owner_key("https://two.test/issuer", "alice")
+        self.assertNotEqual(first, second)
+        self.legacy_rows([(first, "Saved", True, ["oci:first"]),
+                          (second, "Saved", True, ["oci:second"])])
+
+        # Las claves v2 superan la migración sin fusionarse por tener el mismo sub.
+        self.assertEqual(collections.list_collections(first)[0]["item_keys"], ["oci:first"])
+        self.assertEqual(collections.list_collections(second)[0]["item_keys"], ["oci:second"])
+        second_saved = collections.list_collections(second)[0]
+        collections.set_item(second, second_saved["id"], "cs:second-new", True)
+        self.assertEqual(collections.list_collections(first)[0]["item_keys"], ["oci:first"])
+        self.assertEqual(collections.list_collections(second)[0]["item_keys"],
+                         ["oci:second", "cs:second-new"])
+        with self.assertRaises(collections.CollectionError) as raised:
+            collections.set_item(second, collections.list_collections(first)[0]["id"],
+                                 "oci:stolen", True)
+        self.assertEqual(raised.exception.code, "not_found")
 
     def test_a_recreated_local_account_cannot_see_or_change_the_previous_data(self):
         old = self.local_account("alice")
@@ -935,6 +960,40 @@ class OwnerMigrationTests(CollectionTestCase):
         self.assertEqual(self.collection_ids(orphan), legacy_ids)
         self.assertEqual(self.stored_items(orphan), ["oci:private", "cs:plex"])
 
+    def test_oidc_quarantine_preserves_the_blocked_local_migration(self):
+        alice = self.local_account("alice")
+        target = auth_manager.account_owner_key("alice", user=alice)
+        legacy_oidc = "oidc:alice"
+        oidc_quarantine = (collections.AMBIGUOUS_OIDC_OWNER_PREFIX
+                           + hashlib.sha256(legacy_oidc.encode("utf-8")).hexdigest())
+        local_orphan = collections.ORPHAN_OWNER_PREFIX + hashlib.sha256(b"alice").hexdigest()
+        self.legacy_rows([("alice", "Saved", True, ["oci:local-old"]),
+                          (legacy_oidc, "Saved", True, ["oci:oidc-old"])])
+        auth_path = auth_manager.AUTH_CONFIG_FILE
+        valid_config = auth_path.read_text(encoding="utf-8")
+        auth_path.unlink()
+
+        conn = sqlite3.connect(self.db)
+        try:
+            self.assertFalse(collections.migrate_owners(conn))
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(self.stored_items(local_orphan), ["oci:local-old"])
+
+        # El reintento finaliza la fase local sin recuperar por nombre y solo
+        # después aplica la cuarentena OIDC, sin mezclar ambas procedencias.
+        auth_path.write_text(valid_config, encoding="utf-8")
+        conn = sqlite3.connect(self.db)
+        try:
+            self.assertTrue(collections.migrate_owners(conn))
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(collections.list_collections(target)[0]["item_keys"], [])
+        self.assertEqual(self.stored_items(local_orphan), ["oci:local-old"])
+        self.assertEqual(self.stored_items(oidc_quarantine), ["oci:oidc-old"])
+
     def test_delete_and_recreate_before_retry_cannot_claim_legacy_rows(self):
         old = self.local_account("alice")
         old_owner = auth_manager.account_owner_key("alice", user=old)
@@ -975,15 +1034,21 @@ class OwnerMigrationTests(CollectionTestCase):
         self.assertEqual(self.collection_ids(orphan), legacy_ids)
         self.assertEqual(self.stored_items(orphan), ["oci:private", "cs:plex"])
 
-    def test_legacy_oidc_subject_and_proxmox_user_keep_their_data(self):
-        self.legacy_rows([("oidc:subject-1", "Saved", True, ["oci:jellyfin"]),
+    def test_legacy_oidc_subject_is_quarantined_and_proxmox_keeps_data(self):
+        legacy = "oidc:subject-1"
+        quarantine = (collections.AMBIGUOUS_OIDC_OWNER_PREFIX
+                      + hashlib.sha256(legacy.encode("utf-8")).hexdigest())
+        current = auth_manager.oidc_owner_key("https://identity.test/current", "subject-1")
+        self.legacy_rows([(legacy, "Saved", True, ["oci:jellyfin"]),
                           ("root@pam", "Saved", True, ["cs:plex"])])
-        self.assertEqual(collections.list_collections("oidc:subject-1")[0]["item_keys"],
-                         ["oci:jellyfin"])
+
+        # Ni siquiera el emisor actual hereda las filas: no hay prueba de continuidad.
+        self.assertEqual(collections.list_collections(current)[0]["item_keys"], [])
         proxmox = collections.list_collections("proxmox:root@pam")
         self.assertEqual(proxmox[0]["item_keys"], ["cs:plex"])
-        self.assertEqual(set(self.owners_in_db()),
-                         {"oidc:subject-1", "proxmox:root@pam"})
+        self.assertEqual(self.stored_items(quarantine), ["oci:jellyfin"])
+        self.assertEqual(set(self.owners_in_db()), {quarantine, current, "proxmox:root@pam"})
+        self.assertEqual(self.migration_marker(collections.OIDC_OWNER_MIGRATION_NAME), "complete")
 
     def test_a_deleted_accounts_rows_are_orphaned_and_never_claimed_later(self):
         # A valid auth.json without accounts confirms that the account no

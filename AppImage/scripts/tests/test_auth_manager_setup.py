@@ -98,6 +98,28 @@ class SetupAuthTests(unittest.TestCase):
         self.assertEqual(message, "Password must be at least 10 characters")
         self.assertFalse(auth_manager.AUTH_CONFIG_FILE.exists())
 
+    def test_reserved_names_are_rejected_without_consuming_previous_admin(self):
+        previous = {"uid": "previous-uid", "session_version": 7}
+        self.write_config({
+            "enabled": False,
+            "configured": True,
+            "declined": True,
+            "username": None,
+            "password_hash": None,
+            "users": [],
+            "previous_admin": previous,
+        })
+
+        # Un alta ambigua no debe consumir la identidad guardada para un alta posterior.
+        for username in ("oidc:alice", "plugin:alice", "local:alice", "proxmox:alice",
+                         "account:alice", "orphan:alice", "alice\n", "oidc:alice\n",
+                         "root@pam", "-alice", "a" * 33):
+            with self.subTest(username=username):
+                success, message = auth_manager.setup_auth(username, "StrongPass1!")
+                self.assertFalse(success)
+                self.assertEqual(message, auth_manager._USERNAME_ERROR)
+                self.assertEqual(self.read_config()["previous_admin"], previous)
+
     def test_unrelated_fields_are_preserved(self):
         preserved = {
             "jwt_secret": "s" * 48,

@@ -25,6 +25,8 @@ import jwt
 import pyotp
 import requests
 import auth_manager
+import catalog_collections as collections
+import jwt_middleware
 import oidc_manager as oidc
 from flask_oidc_routes import oidc_bp
 
@@ -195,6 +197,14 @@ class OIDCTests(unittest.TestCase):
         location = oidc.finish_login(state, binding, "provider-code")
         return parse_qs(urlsplit(location).fragment)["oidc_code"][0], binding
 
+    def request_identity(self, token):
+        """Resuelve la identidad como lo hace una petición autenticada real."""
+        with self.app.test_request_context(headers={"Authorization": "Bearer " + token}):
+            mode, identity, error = jwt_middleware.request_identity()
+        self.assertIsNone(error)
+        self.assertEqual(mode, "password")
+        return identity
+
     def test_signed_code_flow_creates_a_monitor_session(self):
         for method in ("client_secret_basic", "client_secret_post", "none"):
             with self.subTest(method=method):
@@ -203,10 +213,108 @@ class OIDCTests(unittest.TestCase):
                 ticket, binding = self.finish()
                 token = oidc.exchange(ticket, binding)
                 # The subject is its own identity, not the local account.
-                self.assertEqual(auth_manager.verify_token(token), "oidc:subject-1")
+                verified = auth_manager.verify_token(token)
+                self.assertEqual(verified, "oidc:subject-1")
                 self.assertEqual(auth_manager.verify_token_full(token), ("oidc:subject-1", "full_admin"))
+                payload = jwt.decode(token, "s" * 48, algorithms=["HS256"],
+                                     audience=auth_manager.JWT_AUDIENCE,
+                                     issuer=auth_manager.JWT_ISSUER)
+                self.assertEqual(payload["oidc_issuer"], self.config["issuer"])
+                self.assertEqual(payload["oidc_sub"], "subject-1")
+                self.assertEqual(auth_manager.account_owner_key(verified),
+                                 auth_manager.oidc_owner_key(self.config["issuer"], "subject-1"))
                 with self.assertRaises(oidc.OIDCError):
                     oidc.exchange(ticket, binding)
+
+    def test_legacy_oidc_session_without_issuer_is_rejected(self):
+        token = oidc.exchange(*self.finish())
+        payload = jwt.decode(token, "s" * 48, algorithms=["HS256"],
+                             audience=auth_manager.JWT_AUDIENCE,
+                             issuer=auth_manager.JWT_ISSUER)
+        payload.pop("oidc_issuer")
+        legacy = jwt.encode(payload, "s" * 48, algorithm="HS256")
+
+        # Sin emisor no hay una pareja (issuer, sub) segura: se pide otro login.
+        self.assertEqual(auth_manager.verify_token_full(legacy), (None, None))
+        local = auth_manager.generate_token("local-admin")
+        self.assertEqual(auth_manager.verify_token(local), "local-admin")
+
+    def test_existing_local_oidc_name_and_oidc_subject_are_isolated(self):
+        config = auth_manager.load_auth_config()
+        reserved = auth_manager._new_user("oidc:alice", self.password_hash, "operator",
+                                         uid="api-oidc-alice",
+                                         collection_owner="collections-oidc-alice")
+        config["users"].append(reserved)
+        self.assertTrue(auth_manager.save_auth_config(config))
+        self.config["allowed_subjects"] = ["alice"]
+        self.config["subject_profiles"] = {
+            "alice": {"name": "Alice OIDC", "profile": "observer", "custom": None},
+        }
+        self.claim_overrides = {"sub": "alice"}
+        oidc.save_config(self.config)
+        local_token = auth_manager.generate_token("oidc:alice")
+        oidc_token = oidc.exchange(*self.finish())
+        local_name, local_scope = auth_manager.verify_token_full(local_token)
+        oidc_name, oidc_scope = auth_manager.verify_token_full(oidc_token)
+
+        # Ambos nombres visibles coinciden, pero sus identidades verificadas no.
+        self.assertEqual((str(local_name), str(oidc_name)), ("oidc:alice", "oidc:alice"))
+        self.assertEqual(auth_manager.profile_for("password", local_name, local_scope), "operator")
+        self.assertEqual(auth_manager.profile_for("password", oidc_name, oidc_scope), "observer")
+        local_owner = auth_manager.account_owner_key(local_name)
+        oidc_owner = auth_manager.account_owner_key(oidc_name)
+        # El owner de colecciones es independiente del uid usado por los tokens API.
+        self.assertEqual(local_owner, "local:collections-oidc-alice")
+        self.assertNotEqual(local_owner, "local:api-oidc-alice")
+        self.assertEqual(oidc_owner, auth_manager.oidc_owner_key(self.config["issuer"], "alice"))
+        self.assertNotEqual(local_owner, oidc_owner)
+        # La cadena antigua sigue resolviendo la cuenta local ya existente.
+        self.assertEqual(auth_manager.account_owner_key("oidc:alice"), local_owner)
+        self.assertEqual(auth_manager.profile_for("password", "oidc:alice", "full_admin"), "operator")
+        self.assertFalse(auth_manager.is_auth_config_invalid(auth_manager.load_auth_config()))
+
+        local_identity = self.request_identity(local_token)
+        oidc_identity = self.request_identity(oidc_token)
+        self.assertEqual((local_identity["profile"], local_identity["owner"]),
+                         ("operator", local_owner))
+        self.assertEqual((oidc_identity["profile"], oidc_identity["owner"]),
+                         ("observer", oidc_owner))
+
+        with mock.patch.object(collections, "DB_PATH", str(self.root / "collections.db")):
+            local_saved = collections.list_collections(local_owner)[0]
+            collections.set_item(local_owner, local_saved["id"], "oci:local", True)
+            oidc_saved = collections.list_collections(oidc_owner)[0]
+            self.assertEqual(oidc_saved["item_keys"], [])
+            collections.set_item(oidc_owner, oidc_saved["id"], "oci:oidc", True)
+            self.assertEqual(collections.list_collections(local_owner)[0]["item_keys"], ["oci:local"])
+            self.assertEqual(collections.list_collections(oidc_owner)[0]["item_keys"], ["oci:oidc"])
+            with self.assertRaises(collections.CollectionError) as raised:
+                collections.set_item(oidc_owner, local_saved["id"], "oci:stolen", True)
+            self.assertEqual(raised.exception.code, "not_found")
+
+    def test_same_subject_at_two_issuers_never_shares_owner_data(self):
+        self.config["allowed_subjects"] = ["alice"]
+        self.claim_overrides = {"sub": "alice"}
+        oidc.save_config(self.config)
+        with mock.patch.object(collections, "DB_PATH", str(self.root / "collections.db")):
+            first_token = oidc.exchange(*self.finish())
+            first_name = auth_manager.verify_token(first_token)
+            first_owner = auth_manager.account_owner_key(first_name)
+            first_saved = collections.list_collections(first_owner)[0]
+            collections.set_item(first_owner, first_saved["id"], "oci:first", True)
+
+            self.config["issuer"] = "https://other-identity.test/issuer"
+            oidc.save_config(self.config)
+            self.assertIsNone(auth_manager.verify_token(first_token))
+            second_token = oidc.exchange(*self.finish())
+            second_name = auth_manager.verify_token(second_token)
+            second_owner = auth_manager.account_owner_key(second_name)
+            self.assertNotEqual(first_owner, second_owner)
+            second_saved = collections.list_collections(second_owner)[0]
+            self.assertEqual(second_saved["item_keys"], [])
+            collections.set_item(second_owner, second_saved["id"], "oci:second", True)
+            self.assertEqual(collections.list_collections(first_owner)[0]["item_keys"], ["oci:first"])
+            self.assertEqual(collections.list_collections(second_owner)[0]["item_keys"], ["oci:second"])
 
     def test_ec_provider_signature_is_supported(self):
         self.algorithm = "ES256"

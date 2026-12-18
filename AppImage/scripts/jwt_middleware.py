@@ -65,7 +65,9 @@ def _token_identity(config=None):
         return None, None, None, (jsonify({"error": "Invalid or expired token",
                                            "message": "Please log in again"}), 401)
     user = getattr(username, "_verified_user", None)
-    return str(username), scope, user, None
+    # Conserva el subtipo de str y sus metadatos: en OIDC llevan el emisor y
+    # el sujeto verificados, necesarios para derivar un owner sin ambigüedad.
+    return username, scope, user, None
 
 
 def _identity(username, profile, scope=None, *, config=None, user=None):

@@ -256,6 +256,22 @@ def _collection_owner_id(user):
     return owner if isinstance(owner, str) and owner else None
 
 
+# Los espacios de identidad del servidor quedan reservados para las altas nuevas.
+# La validación estructural de auth.json no aplica esta regla: una cuenta local
+# antigua con uno de estos nombres sigue siendo válida y conserva su owner de
+# colecciones mediante _collection_owner_id.
+_RESERVED_USERNAME_PREFIXES = ("oidc:", "plugin:", "local:", "proxmox:", "account:", "orphan:")
+_USERNAME_ERROR = "The username can have up to 32 letters, digits, dots, dashes and underscores"
+
+
+def _new_username_error(username):
+    """Devuelve el error de un nombre reservado para una cuenta nueva."""
+    if (not isinstance(username, str) or not _NEW_USERNAME.fullmatch(username)
+            or username.lower().startswith(_RESERVED_USERNAME_PREFIXES)):
+        return _USERNAME_ERROR
+    return None
+
+
 def _new_user(username, password_hash, profile, legacy=False, **fields):
     uid = fields.pop("uid", None) or secrets.token_hex(8)
     # El owner de colecciones es independiente incluso cuando el uid se
@@ -388,8 +404,9 @@ def create_user(username, password, profile, custom=None):
     config = load_auth_config()
     if not config.get("enabled"):
         return False, "Set up the local account first"
-    if not isinstance(username, str) or not _NEW_USERNAME.match(username):
-        return False, "The username can have up to 32 letters, digits, dots, dashes and underscores"
+    username_error = _new_username_error(username)
+    if username_error:
+        return False, username_error
     if any(u.get("username", "").lower() == username.lower() for u in config["users"]):
         return False, "That username is already in use"
     fields, error = _profile_fields(profile, custom)
@@ -536,28 +553,37 @@ def access_mode(config=None):
 
 
 def profile_for(mode, username=None, scope=None, config=None, user=None):
-    """The profile of a request (see permissions.py): an open Monitor is
-    administered by whoever reaches it, a read-only one is observed. With an
-    account, a local user has their own profile, and a token with read-only
-    scope never does more than observe; Proxmox VE accounts follow the scope
-    their privileges give."""
+    """Devuelve el perfil de la identidad verificada de la petición.
+
+    Una cuenta local verificada tiene prioridad sobre cualquier prefijo de su
+    nombre. Una identidad OIDC verificada conserva su propio tipo para no ser
+    confundida con una cuenta local antigua de nombre idéntico.
+    """
     if mode == "open":
         return "admin"
     if mode == "read_only":
         return "observer"
     if mode not in ("password", "proxmox") or not username:
         return None
+    verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
+    if isinstance(verified, dict):
+        return _stored_profile(verified, scope)
+    oidc_identity = _verified_oidc_identity(username)
+    if oidc_identity is not None:
+        import oidc_manager
+        choice = oidc_manager.subject_choice(oidc_identity["sub"],
+                                             issuer=oidc_identity["issuer"])
+        return _stored_profile(choice, scope)
+    # Solo las cadenas sin identidad verificada necesitan esta búsqueda de
+    # compatibilidad; así una cuenta local antigua conserva su perfil.
+    account = find_user(username, config)
+    if account is not None:
+        return _stored_profile(account, scope)
     if username.startswith(PLUGIN_PREFIX):
         return "observer"
     if username.startswith(OIDC_PREFIX):
         import oidc_manager
         return _stored_profile(oidc_manager.subject_choice(username[len(OIDC_PREFIX):]), scope)
-    verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
-    if isinstance(verified, dict):
-        return _stored_profile(verified, scope)
-    account = find_user(username, config)
-    if account is not None:
-        return _stored_profile(account, scope)
     # A Proxmox VE account: a rule of the Monitor, else what its privileges
     # give. The rule is an administrator's explicit choice and applies whole:
     # its scope here comes from the privileges, not from a read-only token.
@@ -908,41 +934,67 @@ PLUGIN_PREFIX = "plugin:"
 # Claves estables del estado del servidor separado por cuenta (colecciones
 # del catálogo y cualquier estado futuro que siga la misma regla). Se derivan
 # de la cuenta verificada, nunca de la petición: las cuentas locales usan
-# collection_owner, los sujetos OIDC su subject inmutable y las cuentas de
-# Proxmox su user id con el realm. Los prefijos mantienen separados los tipos
-# de cuenta aunque coincidan sus nombres visibles.
+# collection_owner (con uid solo como fallback de registros antiguos), OIDC usa
+# la pareja (emisor, sujeto) con formato ``oidc:v2:<sha256(emisor)>:<sha256(sujeto)>``
+# y Proxmox su user id con el realm. Los resúmenes OIDC evitan delimitadores
+# ambiguos y no exponen emisor o sujeto en las claves almacenadas.
 LOCAL_OWNER_PREFIX = "local:"
-OIDC_OWNER_PREFIX = "oidc:"
+OIDC_OWNER_PREFIX = "oidc:v2:"
 PROXMOX_OWNER_PREFIX = "proxmox:"
 EXTERNAL_OWNER_PREFIX = "account:"
 _PROXMOX_USERID = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
 
 
+def _verified_oidc_identity(username):
+    """Devuelve ``(emisor, sujeto)`` solo si proceden de un JWT verificado."""
+    identity = getattr(username, "_oidc_identity", None)
+    if not isinstance(identity, dict):
+        return None
+    issuer, subject = identity.get("issuer"), identity.get("sub")
+    if not all(isinstance(value, str) and value for value in (issuer, subject)):
+        return None
+    return {"issuer": issuer, "sub": subject}
+
+
+def oidc_owner_key(issuer, subject):
+    """Deriva la clave versionada de una identidad OIDC ``(issuer, sub)``."""
+    if not all(isinstance(value, str) and value for value in (issuer, subject)):
+        return None
+    issuer_hash = hashlib.sha256(issuer.encode("utf-8")).hexdigest()
+    subject_hash = hashlib.sha256(subject.encode("utf-8")).hexdigest()
+    return f"{OIDC_OWNER_PREFIX}{issuer_hash}:{subject_hash}"
+
+
 def account_owner_key(username, config=None, user=None):
     """Devuelve la clave estable del propietario de la cuenta verificada.
 
-    ``username`` es la cuenta verificada de la petición (véase
-    ``jwt_middleware``): None sin cuenta, ``oidc:<sub>`` para OIDC, un
-    username local o un user id de Proxmox. Una cuenta local usa su
-    ``collection_owner``, no el uid reutilizable de los tokens API. En una
-    instantánea anterior a ese campo se conserva el owner legado basado en uid,
-    sin una migración que reescriba ``auth.json`` o invalide la caché de revocación.
+    La cuenta local se resuelve mediante ``_collection_owner_id`` antes de
+    interpretar prefijos: usa ``collection_owner`` y, solo en registros
+    antiguos que carecen de él, conserva el fallback basado en ``uid`` sin
+    reescribir ``auth.json``. OIDC exige la pareja verificada ``(emisor, sub)``
+    y usa ``oidc:v2:<sha256(emisor)>:<sha256(sujeto)>``; una cadena
+    ``oidc:<sub>`` sin emisor devuelve ``None`` en lugar de heredar datos.
     """
     if not isinstance(username, str) or not username:
         return None
-    if username.startswith(OIDC_PREFIX):
-        return OIDC_OWNER_PREFIX + username[len(OIDC_PREFIX):]
     verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
     if isinstance(verified, dict):
         owner = _collection_owner_id(verified)
         if owner:
             return LOCAL_OWNER_PREFIX + owner
         return None
+    oidc_identity = _verified_oidc_identity(username)
+    if oidc_identity is not None:
+        return oidc_owner_key(oidc_identity["issuer"], oidc_identity["sub"])
+    # Compatibilidad con cuentas locales ya existentes cuyo nombre parece
+    # externo: no se invalidan ni se migran por aplicar las reglas de alta.
     account = find_user(username, config)
     if account is not None:
         owner = _collection_owner_id(account)
         if owner:
             return LOCAL_OWNER_PREFIX + owner
+        return None
+    if username.startswith(OIDC_PREFIX):
         return None
     if _PROXMOX_USERID.match(username):
         return PROXMOX_OWNER_PREFIX + username
@@ -953,8 +1005,7 @@ def account_owner_key(username, config=None, user=None):
 
 
 def generate_token(username=None, *, oidc_identity=None):
-    """Generate a JWT token for the given local user, or for a subject of
-    the OpenID Connect provider (its own identity, `oidc:<sub>`)."""
+    """Genera un JWT local o para la identidad OIDC ``(emisor, sujeto)``."""
     if not JWT_AVAILABLE:
         return None
     payload = {
@@ -964,8 +1015,15 @@ def generate_token(username=None, *, oidc_identity=None):
         'aud': JWT_AUDIENCE,
     }
     if oidc_identity is not None:
-        payload.update(username=OIDC_PREFIX + oidc_identity['sub'], auth_method='oidc',
-                       oidc_sub=oidc_identity['sub'], oidc_revision=oidc_identity['revision'])
+        if not isinstance(oidc_identity, dict):
+            return None
+        issuer = oidc_identity.get("issuer")
+        subject = oidc_identity.get("sub")
+        revision = oidc_identity.get("revision")
+        if not all(isinstance(value, str) and value for value in (issuer, subject, revision)):
+            return None
+        payload.update(username=OIDC_PREFIX + subject, auth_method='oidc',
+                       oidc_sub=subject, oidc_issuer=issuer, oidc_revision=revision)
     else:
         user = find_user(username)
         if user is None:
@@ -1032,6 +1090,10 @@ def _invalidate_revoked_cache():
     _REVOKED_CACHE['set'] = None
 
 
+class _VerifiedUsername(str):
+    """Nombre de sesión con la identidad local u OIDC ya verificada."""
+
+
 def _token_user(payload, config=None):
     """The active local user a verified token belongs to, or None (see USER_FIELDS)."""
     config = load_auth_config() if config is None else config
@@ -1084,9 +1146,14 @@ def verify_token_full(token, config=None):
                 return None, None
             return PLUGIN_PREFIX + str(payload['plugin']), 'read_only'
         if payload.get('auth_method') == 'oidc':
-            # Its subject, whatever local account a session from before
-            # subjects had their own profile named.
-            return OIDC_PREFIX + str(payload.get('oidc_sub')), 'full_admin'
+            subject = payload.get('oidc_sub')
+            issuer = payload.get('oidc_issuer')
+            if not all(isinstance(value, str) and value for value in (subject, issuer)):
+                _log_auth_failure_throttled("Session rejected: incomplete OIDC identity")
+                return None, None
+            verified_username = _VerifiedUsername(OIDC_PREFIX + subject)
+            verified_username._oidc_identity = {"issuer": issuer, "sub": subject}
+            return verified_username, 'full_admin'
         user = _token_user(payload, config)
         if user is None:
             _log_auth_failure_throttled("Session rejected: no such user")
@@ -1100,9 +1167,6 @@ def verify_token_full(token, config=None):
         # Carry the user verified by uid with the username so callers resolve
         # the profile and owner of this account without a second lookup by
         # name. The value is still a string for every existing caller.
-        class _VerifiedUsername(str):
-            pass
-
         verified_username = _VerifiedUsername(user['username'])
         verified_username._verified_user = user
         return verified_username, payload.get('scope', 'full_admin')
@@ -1158,7 +1222,10 @@ def _session_is_current(payload):
     if payload.get('auth_method') != 'oidc':
         return True
     from oidc_manager import is_current_session
-    return is_current_session(payload.get('oidc_sub'), payload.get('oidc_revision'))
+    # Las sesiones anteriores no tienen emisor: no se puede derivar su owner
+    # con seguridad y deben iniciar sesión de nuevo.
+    return is_current_session(payload.get('oidc_sub'), payload.get('oidc_revision'),
+                              payload.get('oidc_issuer'))
 
 
 def verify_token(token):
@@ -1384,6 +1451,11 @@ def setup_auth(username, password):
 
     if not username or not password:
         return False, "Username and password are required"
+    # Validar antes de consumir PREVIOUS_ADMIN: un alta rechazada no debe
+    # alterar la identidad que otra versión podría reutilizar después.
+    username_error = _new_username_error(username)
+    if username_error:
+        return False, username_error
 
     pw_err = _validate_password_strength(password)
     if pw_err:
