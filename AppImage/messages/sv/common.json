@@ -43,6 +43,7 @@
       "delete": "Ta bort",
       "deleteConfirm": "Ta bort samlingen ”{name}”? Programmen finns kvar i katalogen och i sina andra samlingar.",
       "empty": "Inga program i den här samlingen än.",
+      "noVisible": "Inga objekt är synliga med den aktuella katalogen och de aktuella inställningarna. Sparade poster behålls.",
       "emptyHint": "Använd bokmärket på ett program för att lägga till det här.",
       "loading": "Läser in samlingar…",
       "loadError": "Samlingarna kunde inte läsas in. Försök igen om en stund.",

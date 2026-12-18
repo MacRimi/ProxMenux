@@ -43,6 +43,7 @@
       "delete": "Supprimer",
       "deleteConfirm": "Supprimer la collection « {name} » ? Les applications restent dans le catalogue et dans leurs autres collections.",
       "empty": "Aucune application dans cette collection pour l'instant.",
+      "noVisible": "Aucun élément n'est visible avec le catalogue et les paramètres actuels. Les entrées enregistrées sont conservées.",
       "emptyHint": "Utilisez le marque-page d'une application pour l'ajouter ici.",
       "loading": "Chargement des collections…",
       "loadError": "Impossible de charger les collections. Réessayez dans un instant.",

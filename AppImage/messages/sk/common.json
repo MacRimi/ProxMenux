@@ -195,6 +195,7 @@
       "delete": "Odstrániť",
       "deleteConfirm": "Odstrániť kolekciu „{name}“? Aplikácie zostanú v katalógu a v ostatných kolekciách.",
       "empty": "V tejto kolekcii zatiaľ nie sú žiadne aplikácie.",
+      "noVisible": "Pri aktuálnom katalógu a nastaveniach nie sú viditeľné žiadne položky. Uložené záznamy zostávajú zachované.",
       "emptyHint": "Pomocou záložky pri aplikácii ju sem pridáte.",
       "loading": "Načítavajú sa kolekcie…",
       "loadError": "Kolekcie sa nepodarilo načítať. Skúste to znova o chvíľu.",

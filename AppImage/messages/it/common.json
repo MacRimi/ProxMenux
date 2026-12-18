@@ -43,6 +43,7 @@
       "delete": "Elimina",
       "deleteConfirm": "Eliminare la collezione «{name}»? Le applicazioni restano nel catalogo e nelle altre collezioni.",
       "empty": "Ancora nessuna applicazione in questa collezione.",
+      "noVisible": "Nessun elemento è visibile con il catalogo e le impostazioni attuali. Le voci salvate vengono conservate.",
       "emptyHint": "Usa il segnalibro di un'applicazione per aggiungerla qui.",
       "loading": "Caricamento delle collezioni…",
       "loadError": "Impossibile caricare le collezioni. Riprova tra poco.",

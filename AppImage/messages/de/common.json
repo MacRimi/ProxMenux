@@ -43,6 +43,7 @@
       "delete": "Löschen",
       "deleteConfirm": "Sammlung „{name}“ löschen? Die Anwendungen bleiben im Katalog und in ihren anderen Sammlungen.",
       "empty": "In dieser Sammlung sind noch keine Anwendungen.",
+      "noVisible": "Mit dem aktuellen Katalog und den aktuellen Einstellungen sind keine Einträge sichtbar. Gespeicherte Einträge bleiben erhalten.",
       "emptyHint": "Mit dem Lesezeichen einer Anwendung fügst du sie hier hinzu.",
       "loading": "Sammlungen werden geladen…",
       "loadError": "Die Sammlungen konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",

@@ -153,6 +153,11 @@ function removeCollection(list: Collection[], id: number) {
   return list.filter(collection => collection.id !== id)
 }
 
+function visibleCollectionItems(collection: Collection, items: CatalogItem[]) {
+  const byKey = new Map(items.map(item => [item.key, item]))
+  return collection.item_keys.map(key => byKey.get(key)).filter((item): item is CatalogItem => !!item)
+}
+
 // A view of the tab: a category of applications, every application, one of
 // the groups of tools, or one of the collections of the user.
 type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string } | { type: "plugins" }
@@ -1517,8 +1522,7 @@ export function CatalogTab() {
       if (!collection) return []
       // In the order they were saved. An application the catalog no longer
       // offers stays in the collection, hidden until it comes back.
-      const byKey = new Map(visible.map(i => [i.key, i]))
-      return collection.item_keys.map(key => byKey.get(key)).filter((i): i is CatalogItem => !!i)
+      return visibleCollectionItems(collection, visible)
     }
     const list = view.type === "category" ? apps.filter(i => i.category === view.name) : apps
     return [...list].sort((a, b) => a.name.localeCompare(b.name) || publisherRank(a) - publisherRank(b))
@@ -1679,7 +1683,7 @@ export function CatalogTab() {
               {collections.map(collection => (
                 <Tile key={collection.id} className="h-full"
                   icon={collection.is_default ? "__saved" : "__collection"} label={collectionName(collection)}
-                  hint={t("catalog.itemsCount", { count: collection.item_keys.length })}
+                  hint={t("catalog.itemsCount", { count: visibleCollectionItems(collection, visible).length })}
                   onClick={() => setView({ type: "collection", id: collection.id })} />
               ))}
               {canSaveCollections && (
@@ -1764,8 +1768,8 @@ export function CatalogTab() {
           ) : view.type === "collection" ? (
             listed.length ? grid(listed) : (
               <div className="grid place-items-center gap-1 py-16 text-center text-muted-foreground">
-                <p className="m-0">{t("catalog.collections.empty")}</p>
-                {canSaveCollections && <p className="m-0 text-sm">{t("catalog.collections.emptyHint")}</p>}
+                <p className="m-0">{t(activeCollection?.item_keys.length ? "catalog.collections.noVisible" : "catalog.collections.empty")}</p>
+                {canSaveCollections && !activeCollection?.item_keys.length && <p className="m-0 text-sm">{t("catalog.collections.emptyHint")}</p>}
               </div>
             )
           ) : listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}

@@ -353,6 +353,7 @@
       "delete": "Delete",
       "deleteConfirm": "Delete the collection “{name}”? The applications stay in the catalog and other collections.",
       "empty": "No applications in this collection yet.",
+      "noVisible": "No items are visible with the current catalog and settings. Saved entries are kept.",
       "emptyHint": "Use the bookmark on any application to add it here.",
       "loading": "Loading collections…",
       "loadError": "Collections could not be loaded. Try again in a moment.",
