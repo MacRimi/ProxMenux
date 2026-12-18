@@ -526,7 +526,7 @@
               ],
               [
                 "Gateway",
-                "None by default: the default route stays on the main network. It is only asked when net0 has no gateway, because Proxmox adds the gateway of a host-managed device as a default route and a second one stops the container from starting."
+                "None by default: the default route stays on the main network. The prompt appears only for a static IPv4 address on an existing bridge when net0 has no IPv4 gateway, because Proxmox adds the gateway of a host-managed device as a default route and a second one stops the container from starting."
               ],
               [
                 "Firewall",
@@ -539,7 +539,7 @@
           "p": "The device is always written with <code>host-managed=1</code>. An application container has no network setup inside, so Proxmox only gives an address to a device marked <strong>Host-Managed</strong>, an option under <strong>Advanced</strong> in the network dialog of Proxmox that is unchecked by default; a device added there without it stays down. When Modify opens on an application whose net1 lacks it, it offers to fix it, and the OCI card of the container in the Monitor shows a note. The fix leaves out a gateway of net1 when net0 already has one, so the default route stays on net0."
         },
         {
-          "p": "A running container is restarted only when the user confirms it; otherwise the change takes full effect at its next restart. When the application does not start or answer with the new device, the previous one is put back; an operation cut short is offered to Recover, which does the same. Update, Modify and Recreate keep net1 as it is in Proxmox. A private network created from Modify is removed once no guest uses it; one given a physical port or another address in Proxmox is left as it is."
+          "p": "A running container is restarted only when the user confirms it; otherwise the change takes full effect at its next restart. If you confirm the restart and the application fails to start or respond, ProxMenux restores the previous network configuration; an operation cut short is offered to Recover, which does the same. Update, Modify and Recreate keep net1 as it is in Proxmox. A private network created from Modify is removed once no guest uses it; one given a physical port or another address in Proxmox is left as it is."
         },
         {
           "calloutInfo": {
