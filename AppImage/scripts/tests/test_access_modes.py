@@ -189,6 +189,12 @@ class AccessModes(unittest.TestCase):
             ("corrupt json", "{not-json"),
             ("not an object", json.dumps(["not", "a", "config"])),
             ("invalid users", json.dumps({"enabled": False, "users": [{"bad": "record"}]})),
+            ("duplicate username", json.dumps({"enabled": True, "users": [
+                {"username": "alice", "uid": "uid-1"},
+                {"username": "ALICE", "uid": "uid-2"}]})),
+            ("duplicate uid", json.dumps({"enabled": True, "users": [
+                {"username": "alice", "uid": "uid-1"},
+                {"username": "bob", "uid": "uid-1"}]})),
             ("invalid field", json.dumps({"enabled": "yes"})),
         )
         for label, contents in cases:

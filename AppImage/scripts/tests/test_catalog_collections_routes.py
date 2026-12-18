@@ -434,6 +434,38 @@ class CollectionRoutes(unittest.TestCase):
             self.assertEqual((mode, identity["username"], identity["scope"]),
                              ("read_only", None, None))
 
+    def test_profile_and_owner_resolve_the_user_verified_by_uid(self):
+        secret = "s" * 64
+        config = {
+            "enabled": True,
+            "jwt_secret": secret,
+            "users": [
+                {"uid": "uid-first", "username": "alice", "profile": "observer"},
+                {"uid": "uid-verified", "username": "alice", "profile": "admin"},
+            ],
+        }
+        token = jwt.encode({
+            "username": "alice",
+            "uid": "uid-verified",
+            "token_name": "verified by uid",
+            "scope": "full_admin",
+            "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1),
+            "iat": datetime.datetime.now(datetime.timezone.utc),
+            "iss": auth_manager.JWT_ISSUER,
+            "aud": auth_manager.JWT_AUDIENCE,
+        }, secret, algorithm=auth_manager.JWT_ALGORITHM)
+        with mock.patch.object(auth_manager, "load_auth_config", return_value=config), \
+                mock.patch.object(jwt_middleware, "load_auth_config", return_value=config), \
+                mock.patch.object(auth_manager, "find_user",
+                                  side_effect=AssertionError("looked up the user by name")):
+            with self.client.application.test_request_context(
+                    headers={"Authorization": f"Bearer {token}"}):
+                mode, identity, error = jwt_middleware.request_identity()
+            self.assertIsNone(error)
+            self.assertEqual((mode, identity["username"], identity["profile"]),
+                             ("password", "alice", "admin"))
+            self.assertEqual(identity["owner"], collections.LOCAL_ACCOUNT_PREFIX + "uid-verified")
+
     def test_authenticated_request_reuses_auth_config_for_token_validation(self):
         token = self.add_user("alice")
         load_config = auth_manager.load_auth_config

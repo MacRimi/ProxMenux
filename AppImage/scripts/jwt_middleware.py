@@ -48,29 +48,32 @@ def _insufficient(identity, need):
 
 
 def _token_identity(config=None):
-    """(username, scope, error response) for the Bearer token of the request,
-    when the Monitor has an account."""
+    """(username, scope, verified user, error response) for the Bearer token
+    of the request, when the Monitor has an account."""
     auth_header = request.headers.get('Authorization')
     if not auth_header:
         verify_token_full(None, config=config)  # Guarded, credential-free rejection diagnostic.
-        return None, None, (jsonify({"error": "Authentication required",
-                                     "message": "No authorization header provided"}), 401)
+        return None, None, None, (jsonify({"error": "Authentication required",
+                                           "message": "No authorization header provided"}), 401)
     parts = auth_header.split()
     if len(parts) != 2 or parts[0].lower() != 'bearer':
         verify_token_full(None, config=config)
-        return None, None, (jsonify({"error": "Invalid authorization header",
-                                     "message": "Authorization header must be in format: Bearer <token>"}), 401)
+        return None, None, None, (jsonify({"error": "Invalid authorization header",
+                                           "message": "Authorization header must be in format: Bearer <token>"}), 401)
     username, scope = verify_token_full(parts[1], config=config)
     if not username:
-        return None, None, (jsonify({"error": "Invalid or expired token",
-                                     "message": "Please log in again"}), 401)
-    return username, scope, None
+        return None, None, None, (jsonify({"error": "Invalid or expired token",
+                                           "message": "Please log in again"}), 401)
+    user = getattr(username, "_verified_user", None)
+    return str(username), scope, user, None
 
 
-def _identity(username, profile, scope=None, *, config=None):
+def _identity(username, profile, scope=None, *, config=None, user=None):
+    owner = (account_owner_key(username, config, user=user) if user is not None
+             else account_owner_key(username, config))
     return {"username": username, "profile": profile,
             "permissions": permissions.permissions_of(profile),
-            "owner": account_owner_key(username, config), "scope": scope}
+            "owner": owner, "scope": scope}
 
 
 def request_identity():
@@ -86,14 +89,15 @@ def request_identity():
         return mode, None, _setup_required()
     if mode in ('open', 'read_only'):
         return mode, _identity(None, profile_for(mode), config=config), None
-    username, scope, error = _token_identity(config)
+    username, scope, user, error = _token_identity(config)
     if error:
         return mode, None, error
-    profile = profile_for(mode, username, scope, config)
+    profile = (profile_for(mode, username, scope, config, user=user) if user is not None
+               else profile_for(mode, username, scope, config))
     if not profile:
         return mode, None, (jsonify({"error": "Invalid or expired token",
                                      "message": "Please log in again"}), 401)
-    return mode, _identity(username, profile, scope, config=config), None
+    return mode, _identity(username, profile, scope, config=config, user=user), None
 
 
 def _internal_call():

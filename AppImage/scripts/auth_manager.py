@@ -142,13 +142,22 @@ def _validate_auth_config(config):
         raise ValueError("el campo previous_admin de auth.json no es un objeto")
     if "users" in config:
         users = config["users"]
-        if (not isinstance(users, list)
-                or any(not isinstance(user, dict)
-                       or not isinstance(user.get("username"), str)
-                       or not user["username"]
-                       or not isinstance(user.get("uid"), str)
-                       or not user["uid"] for user in users)):
+        if not isinstance(users, list):
             raise ValueError("la lista de usuarios de auth.json no es válida")
+        usernames, uids = set(), set()
+        for user in users:
+            if (not isinstance(user, dict)
+                    or not isinstance(user.get("username"), str)
+                    or not user["username"]
+                    or not isinstance(user.get("uid"), str)
+                    or not user["uid"]):
+                raise ValueError("la lista de usuarios de auth.json no es válida")
+            username = user["username"].lower()
+            uid = user["uid"]
+            if username in usernames or uid in uids:
+                raise ValueError("la lista de usuarios de auth.json contiene duplicados")
+            usernames.add(username)
+            uids.add(uid)
     return config
 
 
@@ -488,7 +497,7 @@ def access_mode(config=None):
     return "undecided"
 
 
-def profile_for(mode, username=None, scope=None, config=None):
+def profile_for(mode, username=None, scope=None, config=None, user=None):
     """The profile of a request (see permissions.py): an open Monitor is
     administered by whoever reaches it, a read-only one is observed. With an
     account, a local user has their own profile, and a token with read-only
@@ -503,9 +512,12 @@ def profile_for(mode, username=None, scope=None, config=None):
     if username.startswith(OIDC_PREFIX):
         import oidc_manager
         return _stored_profile(oidc_manager.subject_choice(username[len(OIDC_PREFIX):]), scope)
-    user = find_user(username, config)
-    if user is not None:
-        return _stored_profile(user, scope)
+    verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
+    if isinstance(verified, dict):
+        return _stored_profile(verified, scope)
+    account = find_user(username, config)
+    if account is not None:
+        return _stored_profile(account, scope)
     # A Proxmox VE account: a rule of the Monitor, else what its privileges
     # give. The rule is an administrator's explicit choice and applies whole:
     # its scope here comes from the privileges, not from a read-only token.
@@ -858,7 +870,7 @@ EXTERNAL_OWNER_PREFIX = "account:"
 _PROXMOX_USERID = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
 
 
-def account_owner_key(username, config=None):
+def account_owner_key(username, config=None, user=None):
     """Stable server-side owner key of the account behind `username`.
 
     `username` is the verified account of a request (see jwt_middleware):
@@ -871,9 +883,15 @@ def account_owner_key(username, config=None):
         return None
     if username.startswith(OIDC_PREFIX):
         return OIDC_OWNER_PREFIX + username[len(OIDC_PREFIX):]
-    user = find_user(username, config)
-    if user is not None:
-        uid = user.get("uid")
+    verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
+    if isinstance(verified, dict):
+        uid = verified.get("uid")
+        if isinstance(uid, str) and uid:
+            return LOCAL_OWNER_PREFIX + uid
+        return None
+    account = find_user(username, config)
+    if account is not None:
+        uid = account.get("uid")
         if isinstance(uid, str) and uid:
             return LOCAL_OWNER_PREFIX + uid
         return None
@@ -1006,7 +1024,15 @@ def verify_token_full(token, config=None):
                 int(payload.get('sv') or 0) != int(user.get('session_version') or 0):
             _log_auth_failure_throttled("Session rejected: the password changed")
             return None, None
-        return user['username'], payload.get('scope', 'full_admin')
+        # Carry the user verified by uid with the username so callers resolve
+        # the profile and owner of this account without a second lookup by
+        # name. The value is still a string for every existing caller.
+        class _VerifiedUsername(str):
+            pass
+
+        verified_username = _VerifiedUsername(user['username'])
+        verified_username._verified_user = user
+        return verified_username, payload.get('scope', 'full_admin')
     except jwt.ExpiredSignatureError:
         _log_auth_failure_throttled("Session rejected: expired")
         return None, None

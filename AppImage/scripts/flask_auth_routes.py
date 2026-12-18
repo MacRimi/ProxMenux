@@ -193,11 +193,14 @@ def auth_status():
                     status['authenticated'] = True
                     status['username'] = username
                     status['auth_method'] = "pve" if pve_auth.is_ticket(token) else "local"
-                    profile = auth_manager.profile_for(status["access_mode"], username, scope)
+                    verified = getattr(username, "_verified_user", None)
+                    profile = (auth_manager.profile_for(status["access_mode"], username, scope, user=verified)
+                               if isinstance(verified, dict)
+                               else auth_manager.profile_for(status["access_mode"], username, scope))
                     status['capabilities'] = auth_manager.capabilities(status["access_mode"], profile=profile)
                     # A custom profile names its choices in the capabilities.
                     status['profile'] = profile.split(":", 1)[0] if profile else None
-                    user = auth_manager.find_user(username)
+                    user = verified if isinstance(verified, dict) else auth_manager.find_user(username)
                     status['local_user'] = user is not None
                     status['totp_enabled'] = bool(user and user.get("totp_enabled"))
             if not status.get('authenticated'):
@@ -943,9 +946,11 @@ def generate_api_token():
             # `_get_jwt_secret()` is the public way to read it. Without this
             # call the route AttributeError'd on every API-token generation.
             # iss/aud match the values the verifier expects in Sprint 10E.
+            verified = getattr(username, "_verified_user", None)
+            owner = verified if isinstance(verified, dict) else auth_manager.find_user(username)
             api_token = jwt.encode({
                 'username': username,
-                'uid': auth_manager.find_user(username)['uid'],
+                'uid': owner['uid'],
                 'token_name': token_name,
                 'exp': datetime.datetime.utcnow() + datetime.timedelta(days=365),
                 'iat': datetime.datetime.utcnow(),

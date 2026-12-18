@@ -213,11 +213,12 @@ def _valid_migration_config(config):
                 or not isinstance(user.get("username"), str)
                 or not user["username"]
                 or not isinstance(user.get("uid"), str)
-                or not user["uid"]
-                or user["username"] in usernames
-                or user["uid"] in uids):
+                or not user["uid"]):
             return False
-        usernames.add(user["username"])
+        username = user["username"].lower()
+        if username in usernames or user["uid"] in uids:
+            return False
+        usernames.add(username)
         uids.add(user["uid"])
     return True
 
