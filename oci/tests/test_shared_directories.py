@@ -209,7 +209,7 @@ class SharedDirectoriesTests(unittest.TestCase):
         self.assertIn('spec="${spec},u:${HOST_ROOT_UID}:rwX,g:${HOST_ROOT_GID}:rwX"', grant)
         self.assertIn("apt-get install -y acl", grant)
         # A preparation may state the mode of its directory.
-        self.assertIn('chmod "$preparation_mode" "${rootfs}${target}"', script)
+        self.assertIn('chmod "$preparation_mode" "$target_path"', script)
         self.assertIn("[[ $preparation_mode =~ ^[0-7]{3,4}$ ]]", script)
 
     def test_a_name_that_cannot_identify_a_share_is_refused(self, *_):

@@ -17,6 +17,39 @@
         "prompt": "Name of this wallabag instance, shown in the interface and in 2FA codes",
         "source": "wallabag-docker-readme"
       }
+    ],
+    "volumes": [
+      {
+        "id": "volume-0",
+        "container_path": "/var/www/wallabag/web/assets/images",
+        "compose_source_example": "/DATA/AppData/$AppID/images",
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume",
+          "host-bind"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 8
+        }
+      },
+      {
+        "id": "volume-1",
+        "container_path": "/var/www/wallabag/data",
+        "compose_source_example": null,
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 4
+        }
+      }
     ]
   },
   "first_run": {
@@ -37,6 +70,11 @@
       "completion_notes": [
         "wallabag listens on port 80 of the container and stores its data in SQLite.",
         "wallabag builds its links from the address given during the installation. If it does not match the address of the container, edit lxc.environment.runtime: SYMFONY__ENV__DOMAIN_NAME in /etc/pve/lxc/<CTID>.conf with the container stopped, and start it again."
+      ],
+      "volumes_from_rootfs": [
+        {
+          "container_path": "/var/www/wallabag/data"
+        }
       ],
       "volume_preparations": [
         {

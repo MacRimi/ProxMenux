@@ -232,21 +232,38 @@ def unreleased(root, vmid):
 def application(root, vmid):
     """The containers of the application `vmid` belongs to."""
     record = instances.read(root, vmid)
-    primary_id = int((record.get('stack_member') or {}).get('primary_vmid') or vmid)
-    primary = record if primary_id == vmid else instances.read(root, primary_id)
+    # A member whose main container is gone or now another installation is
+    # an application of its own.
+    primary = instances.stack_primary(root, record) or record
     members = [int(member['vmid']) for member in (primary.get('stack') or {}).get('members') or []]
-    return primary_id, members or [vmid]
+    return primary['vmid'], members or [vmid]
 
 
-def status(root, vmid, only_needed=False):
+def carry_room(vmid, record, deployment, template=None):
+    """The bytes an update of a single container writes next to its backup
+    from the rootfs, counted as the update counts them; with the recipe of
+    the operation (`template`), also what moves into a new volume."""
+    import oci_instance_transaction as transaction
+    carried = transaction.carried_rootfs_paths(record, deployment, template=template)
+    return transaction.rootfs_carry_room(vmid, record, deployment, carried)
+
+
+def status(root, vmid, only_needed=False, update=False):
     """What the menu needs to know before an operation: whether the backup
     fits on the system disk, the storage chosen earlier and the ones that
     have room. The menu can skip unused alternatives once a destination fits;
-    the default retains the complete status used by the maintenance CLI."""
+    the default retains the complete status used by the maintenance CLI.
+    `update` counts what the update of a single container carries from its
+    rootfs, as the update does."""
     primary_id, vmids = application(root, vmid)
     record = instances.read(root, primary_id)
     default = instances.location(root, primary_id).parent
-    needed, free = required(vmids), available(default)
+    extra = 0
+    if update and not record.get('stack') and not record.get('stack_member'):
+        import oci_instance_transaction as transaction
+        candidate = transaction.candidate_contract(record, 'update')
+        extra = carry_room(primary_id, record, candidate['deployment'], candidate.get('template'))
+    needed, free = required(vmids, extra), available(default)
     saved = (record.get('deployment') or {}).get(KEY)
     fits = free >= needed
     path = storage_path(saved) if saved and not (only_needed and fits) else None

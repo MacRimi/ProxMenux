@@ -185,6 +185,8 @@ def template_from_compose(text: str, title: str | None = None, *, interpolated: 
         raise ConversionError(
             f"{translate('These container mount paths have an extension-like suffix:')} {', '.join(files)}. "
             f"{translate('This import rejects these paths without checking whether they are files or directories.')}")
+    # Written by the user: it keeps the tags it gives, whatever the catalog declares.
+    template['proxmox']['custom_definition'] = True
     return template
 
 
@@ -247,6 +249,7 @@ def _template_from_stack(compose: dict[str, Any], title: str | None, *, interpol
     if template['proxmox'].get('generic_stack_review'):
         template['compatibility']['automatic_install_candidate'] = False
         template['compatibility']['untranslated_blockers'] = template['proxmox']['generic_stack_review']
+    template['proxmox']['custom_definition'] = True
     return template
 
 
@@ -568,7 +571,8 @@ def template_from_oci_compose(text: str) -> dict[str, Any]:
         template = _catalog().finish(template, offered)
     except (KeyError, TypeError, AttributeError, IndexError, ValueError) as error:
         raise ConversionError(f'{faulty} {type(error).__name__} {error}') from error
-    errors = _errors(template)
+    from .catalog import stack_errors
+    errors = _errors(template) + stack_errors(template)
     if errors:
         refuse(errors)
     return template
@@ -839,12 +843,20 @@ def describe(template: dict[str, Any]) -> str:
         # its own address, which is what the installation gives it.
         lines.append(f"{translate('Network') + ':':<14} "
                      f"{translate('it asks for the network of the host; the container gets its own address instead')}")
-    volumes = contract.get('volumes') or []
+    # Each container of a stack keeps its own data; a stack that cannot be
+    # installed keeps its summary and the reasons below.
+    if (len(services) > 1 and profile.get('stack_driver') == 'generic-multi-lxc-stack'
+            and (template.get('compatibility') or {}).get('automatic_install_candidate')):
+        from .stack import member_template
+        volumes = [(f"{service['name']}: ", volume) for service in services
+                   for volume in member_template(template, service)['container_contract'].get('volumes') or []]
+    else:
+        volumes = [('', volume) for volume in contract.get('volumes') or []]
     if volumes:
         lines += ['', translate('Persistent data:')]
-        lines += [f"  {volume['container_path']}"
+        lines += [f"  {owner}{volume['container_path']}"
                   + ('' if volume.get('default') != 'skip' else f" ({translate('optional')})")
-                  for volume in volumes]
+                  for owner, volume in volumes]
     environment = contract.get('environment') or []
     if environment:
         # A stack takes its values from the Compose file; none is asked here.

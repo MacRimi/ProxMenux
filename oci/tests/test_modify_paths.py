@@ -53,6 +53,7 @@ def view(mount):
             "size": None, "read_only": mount["read_only"], "extra": bool(mount.get("custom"))}
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 @patch("proxmenux_oci.i18n.language", return_value="en")
 class EditorTests(unittest.TestCase):
     def paths(self):
@@ -89,7 +90,9 @@ class EditorTests(unittest.TestCase):
     def test_a_new_path_is_added_and_can_be_edited_before_saving(self, _):
         ui = ScriptedUI(["add", "host-bind", "/scans", "read_only", "done"],
                         answers=["/scans", "/mnt/scans"], delete=False)
-        result = edit_paths(ui, self.paths(), "local-zfs")
+        # The directory is new: whether it is created there is asked by its own review.
+        with patch("proxmenux_oci.host_paths.accept_host_path", return_value=True):
+            result = edit_paths(ui, self.paths(), "local-zfs")
         self.assertEqual([m["container_path"] for m in result["add"]], ["/scans"])
         self.assertTrue(result["add"][0]["read_only"])
         self.assertEqual(result["change"], {})

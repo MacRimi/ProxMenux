@@ -148,6 +148,41 @@ class CustomMultiAppStackTests(unittest.TestCase):
             shared = next(m for m in service['deployment']['mounts'] if m['container_path'] == '/data')
             self.assertNotIn('host_owner', shared)
 
+    def build_with_ids(self, puid, privileged):
+        from proxmenux_oci import stack
+        original = stack._service_plan
+        def service_plan(*args, **kwargs):
+            result = original(*args, **kwargs)
+            if privileged:
+                result[1].setdefault('security', {})['unprivileged'] = False
+            return result
+        text = COMPOSE.replace("environment: {PUID: '1000', PGID: '1000'}", f"environment: {{PUID: '{puid}', PGID: '1000'}}")
+        with patch.object(stack, '_service_plan', side_effect=service_plan), \
+             patch('proxmenux_oci.installer.ask_storage', return_value='local-zfs'), \
+             patch('proxmenux_oci.installer.ask_bridge', return_value='vmbr0'), \
+             patch('proxmenux_oci.host.timezone', return_value='UTC'), \
+             patch('proxmenux_oci.network.ask_addresses', side_effect=lambda ui, bridge, labels: ({name:'dhcp' for name in labels}, None)):
+            return build_stack(template(text=text), UI(), DEFAULT_MODE)
+
+    def test_a_privileged_stack_takes_a_user_above_the_unprivileged_map(self):
+        plan = self.build_with_ids('70000', privileged=True)
+        for service in plan['services']:
+            shared = next(m for m in service['deployment']['mounts'] if m['container_path'] == '/data')
+            self.assertEqual(shared['host_owner'], [70000, 1000])
+
+    def test_an_unprivileged_stack_names_a_user_outside_its_map(self):
+        from proxmenux_oci.stack import StackError
+        with self.assertRaises(StackError) as refused:
+            self.build_with_ids('70000', privileged=False)
+        self.assertIn('outside the supported range', str(refused.exception))
+        self.assertIn('PUID=70000', str(refused.exception))
+
+    def test_a_user_that_is_not_a_number_is_named(self):
+        from proxmenux_oci.stack import StackError
+        with self.assertRaises(StackError) as refused:
+            self.build_with_ids('abc', privileged=True)
+        self.assertIn('not numeric', str(refused.exception))
+
 
 if __name__ == '__main__':
     unittest.main()

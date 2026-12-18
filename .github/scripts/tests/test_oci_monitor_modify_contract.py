@@ -18,7 +18,9 @@ STACK_RECREATION = ROOT / 'oci/src/proxmenux_oci/stack_recreation.py'
 
 def extracted_stack_manager(scope):
     source = MENU.read_text(encoding='utf-8').replace(
-        '            from .stack_recreation import modify_stack\n', '')
+        '            from .stack_recreation import modify_stack\n', '').replace(
+        '    from .stack_recreation import host_directories_notice\n', '')
+    scope.setdefault('host_directories_notice', lambda *_args: '')
     node = next(item for item in ast.parse(source).body
                 if isinstance(item, ast.FunctionDef) and item.name == '_manage_stack')
     exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])),
@@ -45,7 +47,7 @@ class MonitorModifyContractTests(TestCase):
                     if isinstance(item, ast.FunctionDef) and item.name == 'manage_instance')
         row = {'vmid': 101, 'reason': 'matched', 'stack': None, 'pending': False, 'status': 'installed'}
         run_lifecycle = Mock()
-        scope = {'carry_records': lambda *_, **__: {}, 'check_selected': lambda _project, selected: selected,
+        scope = {'carry_records': lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current'), 'check_selected': lambda _project, selected: selected,
                  'translate': lambda text: text, '_run_lifecycle': run_lifecycle, '_manage_stack': Mock()}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), str(MENU), 'exec'), scope)
         ui = Mock()
@@ -54,7 +56,7 @@ class MonitorModifyContractTests(TestCase):
         run_lifecycle.assert_not_called()
 
     def test_cli_and_monitor_wrapper_accept_the_modify_action(self):
-        self.assertIn('choices=("update", "modify", "recreate", "remove")', CLI.read_text(encoding='utf-8'))
+        self.assertIn('choices=("update", "modify", "recreate", "remove", "check")', CLI.read_text(encoding='utf-8'))
         self.assertIn('${ACTION:-} != "modify"', WRAPPER.read_text(encoding='utf-8'))
 
     def test_modify_device_filter_matches_the_device_prompt_contract(self):
@@ -71,6 +73,7 @@ class MonitorModifyContractTests(TestCase):
         instances = ModuleType('oci_instances')
         instances.ROOT = Path('/inert')
         instances.read = lambda _root, vmid: records[vmid]
+        instances.stack_primary = lambda _root, _record: primary
         adapters = ModuleType('oci_stack_adapters')
         adapters.menu_ready = lambda _primary: True
         modify_stack = Mock(return_value=True)

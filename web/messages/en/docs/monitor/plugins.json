@@ -1,0 +1,414 @@
+{
+  "meta": {
+    "title": "ProxMenux Monitor: Plugins | ProxMenux Documentation",
+    "description": "Plugins of ProxMenux Monitor: apps of other projects that the Monitor installs on the host and shows in its pages, as a tab or as blocks of data. The official plugins, installation, integrated and standalone apps, blocks, updates, uninstallation and requirements."
+  },
+  "header": {
+    "title": "Plugins",
+    "description": "Apps of other projects that the Monitor installs on the host and shows where they belong: in a tab of one of its pages, at an address of their own, as blocks of data, or as a service that runs on its own.",
+    "section": "ProxMenux Monitor"
+  },
+  "sections": [
+    {
+      "id": "overview",
+      "blocks": [
+        {
+          "p": "A plugin brings an app of another project into ProxMenux Monitor. The Monitor installs the app on the host, shows it in the page where it belongs and updates it with the plugin. The app remains the work of its developer, with its own data, and nothing the plugin ships runs inside the Monitor."
+        },
+        {
+          "p": "A plugin adds one or more of these contributions:"
+        },
+        {
+          "table": {
+            "headers": ["Contribution", "What it adds", "Official example"],
+            "rows": [
+              [
+                "Web app",
+                "A web app installed on the host, on its own port. Integrated, it opens in a tab of a page of the Monitor with the Monitor session. Standalone, it keeps its own address and sign-in, without a tab.",
+                "EasyZFS (integrated or standalone), ProxDnx (standalone)"
+              ],
+              [
+                "Service",
+                "An app without a web interface of its own, installed on the host. It has no address and no tab.",
+                "AOOSTAR LCD cards"
+              ],
+              [
+                "Blocks",
+                "Cards of data added to a page of the Monitor. A program of the plugin takes the readings and the Monitor draws the cards with its own components.",
+                "AOOSTAR LCD cards"
+              ]
+            ]
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Where plugins are managed",
+            "body": "Plugins are installed and managed from the <strong>ProxMenux plugins</strong> tile of the <catalogLink>Menux tab</catalogLink>, in the <strong>ProxMenux tools</strong> group. On Proxmox Backup Server, which has no Menux tab, the same list is in <strong>Admin → ProxMenux plugins</strong>. Only the <strong>Administrator</strong> profile sees them."
+          }
+        }
+      ]
+    },
+    {
+      "id": "official",
+      "title": "Official plugins",
+      "intro": "The official plugins package apps of their own projects for the Monitor. They are kept in the ProxMenux repository:",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Plugin", "What it adds", "Page", "What it asks for", "Project"],
+            "rows": [
+              [
+                "EasyZFS",
+                "A web interface for ZFS pools, datasets, snapshots and shares.",
+                "Storage",
+                "Installs a service on the host. Inside the Monitor by default, listening only on <code>127.0.0.1:8880</code>; standalone on port 8880 with its own address and sign-in if chosen at install. <code>amd64</code> and <code>arm64</code>.",
+                "<easyzfsLink>easyzfs.cloudless.club</easyzfsLink>"
+              ],
+              [
+                "ProxDnx",
+                "Publishes every app of the LXC containers as <code>https://&lt;app&gt;.local</code> through Caddy and mDNS (Avahi), from the data of the Monitor.",
+                "Apps",
+                "Installs a service on the host, runs as root and reads the Monitor API. Standalone app on port 9973, with its own address and sign-in. <code>amd64</code> and <code>arm64</code>.",
+                "<proxdnxLink>macedot/ProxDnx</proxdnxLink>"
+              ],
+              [
+                "AOOSTAR LCD cards",
+                "A service for the front USB LCD of AOOSTAR mini PCs and NAS, with cards of CPU, memory, network, temperature, disks and ZFS pools, and a status block.",
+                "Hardware",
+                "Installs a service on the host and runs as root. An AOOSTAR WTR MAX or GEM12+ PRO with its front LCD (USB <code>0416:90a1</code>). <code>amd64</code>.",
+                "<aoostarLink>phyrexia/aoostar-lcd-cards</aoostarLink>"
+              ]
+            ]
+          }
+        },
+        {
+          "cards": {
+            "items": [
+              {
+                "title": "EasyZFS",
+                "body": "By gnacho, under AGPL-3.0. Installs the packages zfsutils-linux, smartmontools, util-linux, curl and ca-certificates. If the running kernel lacks the ZFS module, the plugin tries to install the matching kernel headers and zfs-dkms to build it during installation or updates. Installation, updates and uninstallation run the EasyZFS installer, downloaded from GitHub each time. Keeps its data in <code>/var/lib/easyzfs</code> and <code>/etc/easyzfs</code>."
+              },
+              {
+                "title": "ProxDnx",
+                "body": "By macedot, under AGPL-3.0. Installs the packages caddy, avahi-daemon and avahi-utils that are missing, and its uninstaller tries to remove only the packages it recorded as installed by the plugin. The installation stops when ports 80 or 443 are used by something other than Caddy, writes the address of the Monitor in the ProxDnx configuration, with the read-only token of the plugin when the Monitor gave it one, and shows the portal token at the end. Keeps its data in <code>/root/.config/proxdnx</code> and <code>/var/log/proxdnx</code>."
+              },
+              {
+                "title": "AOOSTAR LCD cards",
+                "body": "By phyrexia, under MIT. Installs the program in <code>/opt/aoostar-lcd</code>, with a udev rule and the <code>aoostar-lcd.service</code> unit. The first installation creates <code>/etc/aoostar-lcd/config.yaml</code> from the example; updates keep it. Its status block, refreshed every 60 seconds, shows the service, the device and the cards that are on, and turns to warning when the service is not active or the panel is missing."
+              }
+            ]
+          }
+        },
+        {
+          "p": "The official plugins come with ProxMenux: every installation or update of ProxMenux renews them in <code>/usr/local/share/proxmenux/plugins/official</code> and keeps the plugins already installed. Installing a plugin copies its folder to <code>/usr/local/share/proxmenux/plugins/&lt;id&gt;</code> and records where it came from."
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Who manages and who sees plugins",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Action", "Who"],
+            "rows": [
+              [
+                "Open <strong>ProxMenux plugins</strong>, install, update and uninstall plugins, and turn them on or off",
+                "Only the <strong>Administrator</strong> profile; a custom profile cannot be given this permission. In the <strong>Open</strong> access mode anyone who reaches the Monitor has it, and in the <strong>Read-only</strong> mode nobody has it. An API token with read-only scope never has it."
+              ],
+              [
+                "See the tab and the blocks of a plugin",
+                "Users whose profile includes the plugin’s area, such as <strong>Node</strong> for EasyZFS and AOOSTAR LCD cards. An integrated tab uses the user’s Monitor session. ProxDnx belongs to <strong>Apps</strong> but runs standalone, with no tab or blocks in the Monitor."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "Profiles, areas and access modes are described in <accessLink>Users and profiles</accessLink>."
+        }
+      ]
+    },
+    {
+      "id": "install",
+      "title": "Installing a plugin",
+      "blocks": [
+        {
+          "p": "The <strong>ProxMenux plugins</strong> tile opens the list of plugins, with a <strong>Catalog</strong> button to go back. Each card shows the icon, the name, the description, the page where the plugin appears, the hardware it needs, if any, and its state. Once the app is installed, the card also shows the version the app itself reports, when the app reports one. Once a plugin is installed, an <strong>All</strong> and <strong>Installed</strong> filter appears above the list."
+        },
+        {
+          "figure": {
+            "src": "/monitor/plugins/catalog-plugins.png",
+            "alt": "ProxMenux plugins section of the Menux tab with the cards of the official plugins, each with its version, page and state",
+            "caption": "The ProxMenux plugins section."
+          }
+        },
+        {
+          "p": "A card opens the sheet of the plugin: its screenshots with their source, when the plugin has them, the facts <strong>Version</strong> (that of the installed app), <strong>Plugin version</strong>, <strong>Page</strong>, <strong>Size</strong>, <strong>Author</strong>, <strong>License</strong>, <strong>Port</strong> and <strong>Repository</strong>, the section <strong>What it asks for</strong> and the <strong>Website</strong> link. <strong>What it asks for</strong> lists:"
+        },
+        {
+          "table": {
+            "headers": ["Line", "Meaning"],
+            "rows": [
+              [
+                "Installs a service on the host",
+                "The installation puts a program or a service on the host. Installing the plugin asks for its id."
+              ],
+              [
+                "Runs its service or its collector as root (the collector still in a read-only system)",
+                "The plugin runs its service or its collector as root on the host. Even as root, the collector runs with a read-only system. Installation requires the plugin id."
+              ],
+              [
+                "Connects to any network address",
+                "The collector of the plugin has network access. Without this line it runs without network."
+              ],
+              [
+                "Reads the Monitor API with a read-only token of its own, revoked when it is uninstalled",
+                "The app reads Monitor data through the API. In Open and Read-only modes the Monitor does not issue a token. With accounts enabled, the token belongs to the plugin, not the account that installed it. It has no expiry date and is revoked on uninstall."
+              ],
+              [
+                "Hardware",
+                "The device the plugin is for. See <em>Requirements</em> below."
+              ],
+              [
+                "Runs its app on this server, on port …",
+                "The port of the app on the host. An integrated app listens on it only on <code>127.0.0.1</code>."
+              ],
+              [
+                "Installs the packages …",
+                "The Debian packages declared by the plugin."
+              ],
+              [
+                "Keeps its data in …",
+                "The app data folders the uninstaller is expected to preserve."
+              ]
+            ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/monitor/plugins/plugin-sheet.png",
+            "alt": "Sheet of ProxDnx with its facts, What it asks for, the Website link, the Standalone mode, the id field and the Install button",
+            "caption": "The sheet of a plugin before installing it."
+          }
+        },
+        {
+          "steps": {
+            "items": [
+              {
+                "title": "How the app opens",
+                "body": "For an app with a port, the sheet lists the modes the app supports, to choose one: <strong>Inside the Monitor (recommended)</strong>, <em>It opens in a tab of the … page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.</em>, and <strong>Standalone</strong>, <em>It keeps its own address (…) and its own sign-in, without a tab in the Monitor.</em> When the app supports both, <strong>Inside the Monitor (recommended)</strong> is selected. EasyZFS offers both, and ProxDnx offers <strong>Standalone</strong>. For an app without a port that installs a service, it shows <strong>Service</strong>: <em>It runs as a service on this server, without a web interface of its own.</em> For one that only installs a program, it shows <strong>Program on this server</strong>: <em>Its installer adds to this server the program its blocks read their data from.</em>"
+              },
+              {
+                "title": "Confirming the id",
+                "body": "When the plugin installs a service on the host or runs as root, the sheet asks: <em>This plugin asks for full access to the host. Type … to confirm.</em> <strong>Install</strong> stays disabled until the id of the plugin, such as <code>easyzfs</code>, is typed exactly."
+              },
+              {
+                "title": "Installing",
+                "body": "<strong>Install</strong> checks the plugin against the server, copies it and opens a terminal titled <strong>Install</strong> and the name of the plugin. The terminal runs the installer of the plugin as root, from its folder."
+              },
+              {
+                "title": "End of the installation",
+                "body": "When the installer ends without error, the plugin is <strong>Installed</strong> and enabled, and an integrated app appears as a tab in its page. When it fails, or the terminal is closed before it ends, the state is <strong>Installation failed</strong>. A plugin without an installer is enabled at once."
+              }
+            ]
+          }
+        },
+        {
+          "p": "Before copying anything, the server checks, in this order: that the plugin is for the Proxmox product, the architecture and the hardware of the server; that the Monitor supports its kind of app; that the app supports the chosen mode; the typed id; that the plugin is not installed yet; and that the port of the app is free. A port in use stops the installation with the message <em>port … is in use</em>, followed by the process name if available."
+        },
+        {
+          "p": "While a command has not finished, or after it fails, the card and the sheet show the state of the plugin, and the sheet offers <strong>Run it again</strong>, which repeats the same command in the terminal:"
+        },
+        {
+          "table": {
+            "headers": ["State", "Note in the sheet"],
+            "rows": [
+              ["Installing", "<em>The installer did not finish. Run it again to complete the installation.</em>"],
+              ["Installation failed", "<em>The installer failed. Check its output and run it again.</em>"],
+              ["Updating", "<em>The update did not finish. Run it again to complete it.</em>"],
+              ["Update failed", "<em>The update failed. Check its output and run it again.</em>"],
+              ["Uninstalling", "<em>The uninstaller did not finish. Run it again to complete the uninstall.</em>"],
+              ["Uninstall incomplete", "<em>The uninstaller failed, so the uninstall is incomplete. Check its output and run it again.</em>"]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tab",
+      "title": "Integrated and standalone apps",
+      "blocks": [
+        {
+          "p": "An app installed with <strong>Inside the Monitor (recommended)</strong> opens in a tab of the page of the Monitor set by the plugin. At the top right of the page there is one button per app, with its icon and name; while an app is shown, a <strong>Back</strong> button with an arrow before them returns to the regular page. Each app loads on its first click and stays loaded while the page is open."
+        },
+        {
+          "p": "The pages that show tabs and blocks of plugins are <strong>Overview</strong>, <strong>Apps</strong>, <strong>Storage</strong>, <strong>Network</strong>, <strong>VMs & LXCs</strong>, <strong>Hardware</strong>, <strong>System Logs</strong> and <strong>Backup</strong>, and on Proxmox Backup Server <strong>Overview</strong>, <strong>Datastores</strong>, <strong>Network</strong> and <strong>Hardware</strong>."
+        },
+        {
+          "list": {
+            "items": [
+              "The Monitor serves the app under its own address, at <code>/plugins/&lt;id&gt;/</code>, and the app listens only on <code>127.0.0.1</code>. The tab works the same when the Monitor is opened by its IP or through a reverse proxy, without another port, domain or firewall rule.",
+              "The tab opens with the Monitor session of the user, without a sign-in of the app. Only users whose profile includes the area of the plugin can open it. With each request, the app receives the account and a role signed by the Monitor: <code>admin</code> for whoever administers the Monitor, <code>user</code> for a profile that can run actions, <code>viewer</code> for a profile that can only look.",
+              "Opening the tab gives the browser a session for <code>/plugins/&lt;id&gt;/</code> only. It lasts 10 minutes and is renewed every 4 minutes while the Monitor stays open, and at once when the user comes back to it after a pause. Signing out of the Monitor ends it.",
+              "While an app is shown, the <strong>Open in a new window</strong> button, an arrow out of a box at the left of <strong>Back</strong>, opens it in a new window with the same session. That session is renewed only while the Monitor page stays open; once it expires, the window shows <em>Open this app from its tab in ProxMenux Monitor.</em>",
+              "Only the Monitor can show the app inside a page.",
+              "When the tab cannot open, it shows <em>… could not be opened.</em> with the name of the app and a <strong>Try again</strong> button. When the app does not answer, the tab shows <em>The app is not responding.</em>",
+              "The Monitor passes its theme and its language to the app in the address of the tab, as <code>proxmenux_theme</code> and <code>proxmenux_lang</code>, and sends them again when they change."
+            ]
+          }
+        },
+        {
+          "p": "An app installed with <strong>Standalone</strong> keeps its own address and its own sign-in, and has no tab in the Monitor. Its sheet shows <strong>Address:</strong> with the link to the app, while the sheet of an integrated app shows <em>It opens in a tab of the … page of the Monitor.</em>"
+        },
+        {
+          "p": "An installed plugin has the switch <strong>Enabled</strong> in its sheet, which turns the whole plugin on or off: off, its tab and its blocks are hidden and its collector stops."
+        }
+      ]
+    },
+    {
+      "id": "blocks",
+      "title": "Blocks",
+      "blocks": [
+        {
+          "p": "A block is a card of data that a plugin adds to a page, after the content of the page itself, in its regular view. A program of the plugin, the collector, takes a reading on the host at the interval the plugin sets, and the Monitor draws the block with its own components: figures, lists of values, tables, status lists, progress bars, badges and text. The values are shown as text, never as HTML."
+        },
+        {
+          "list": {
+            "items": [
+              "A chip with the name of the plugin, on the right of the title of the block, marks where the block comes from. Its tooltip reads <em>From the plugin</em> and the name.",
+              "Before the first reading, the block shows <em>Waiting for its first reading…</em>",
+              "Under its content, the block shows <em>Updated</em> and the date of the reading. A warning or an error of the reading appears in amber at the top of the block. When the collector fails, the block keeps the values and the date of the last good reading, also after a restart of the Monitor, with the reason of the failure at the top.",
+              "The page refreshes its blocks every 60 seconds.",
+              "Titles and labels follow the language of the Monitor when the plugin translates them, and are in English otherwise.",
+              "The collector runs only while the plugin is enabled and its state is <strong>Installed</strong> or <strong>Update failed</strong>. The collectors of all plugins run one after another."
+            ]
+          }
+        },
+        {
+          "p": "The collector runs in a temporary systemd unit, isolated from the host:"
+        },
+        {
+          "table": {
+            "headers": ["Limit", "Value"],
+            "rows": [
+              ["File system", "The system read-only, the home folders hidden and a <code>/tmp</code> of its own."],
+              ["Privileges", "No gain of privileges, kernel settings and control groups protected, and no SUID or SGID."],
+              ["User", "A temporary user, or root when the plugin runs as root."],
+              ["Network", "None, unless the plugin connects to the network."],
+              ["Resources", "256 MiB of memory and half of one CPU."],
+              ["Time", "From 1 to 60 seconds per reading, 10 by default. One reading every 30 seconds to 24 hours, every 5 minutes by default."],
+              ["Output", "Up to 1,048,576 decoded characters and 500 rows per list."]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "updates",
+      "title": "Updates",
+      "blocks": [
+        {
+          "p": "An update of ProxMenux can bring a newer version of an installed plugin. For a hardware plugin, the device must be connected for the update to appear. An offered update can still be rejected if the new version no longer supports the installed mode. The card and the sheet then show <strong>Update available</strong>, and the sheet adds <em>A new version of the plugin is available</em> with both versions. The button <strong>Update the plugin to</strong>, followed by the new version, appears while the state is <strong>Installed</strong>."
+        },
+        {
+          "p": "The update asks for the id again when the new version adds permissions or packages, or changes the port of the app or where it runs. The sheet then shows <em>The new version asks for new permissions or packages, or moves its app to another port. Type … to confirm.</em>"
+        },
+        {
+          "p": "The Monitor copies the new plugin files over the installed version. If the plugin defines an update command, it runs in a terminal titled <strong>Update</strong> followed by the plugin name. If the command fails, the status becomes <strong>Update failed</strong>. The plugin keeps its previous enabled or disabled setting. The Monitor does not restore the old files. Select <strong>Run it again</strong> to retry. An integrated app’s tab is hidden during the update."
+        }
+      ]
+    },
+    {
+      "id": "uninstall",
+      "title": "Uninstalling",
+      "blocks": [
+        {
+          "p": "<strong>Uninstall</strong> opens a summary in the sheet, titled <strong>Uninstall …?</strong> with the name of the plugin, before anything is removed:"
+        },
+        {
+          "list": {
+            "items": [
+              "<em>Removes the plugin and its tab from this server.</em>",
+              "<em>Runs the uninstaller of its app in the terminal.</em>, when the plugin has an uninstaller.",
+              "<em>Keeps the data of the app in</em>, followed by its data folders.",
+              "The <strong>Cancel</strong> and <strong>Uninstall</strong> buttons."
+            ]
+          }
+        },
+        {
+          "p": "Confirming disables the plugin, which closes its tab, and opens a terminal titled <strong>Uninstall</strong> and the name of the plugin with its uninstaller. When the uninstaller ends without error, the Monitor revokes the API token of the plugin, discards its readings and deletes its folder and its record. A plugin without an uninstaller is removed at once. The Monitor removes the plugin folder. The app’s uninstaller is expected to preserve these data folders:"
+        },
+        {
+          "table": {
+            "headers": ["Plugin", "Data kept"],
+            "rows": [
+              ["EasyZFS", "<code>/var/lib/easyzfs</code>, <code>/etc/easyzfs</code>"],
+              ["ProxDnx", "<code>/root/.config/proxdnx</code>, <code>/var/log/proxdnx</code>"],
+              ["AOOSTAR LCD cards", "<code>/etc/aoostar-lcd</code>, <code>/var/lib/aoostar-lcd</code>"]
+            ]
+          }
+        },
+        {
+          "calloutWarning": {
+            "title": "Uninstall incomplete",
+            "body": "When the uninstaller fails, the state is <strong>Uninstall incomplete</strong> and the sheet shows <em>The uninstaller failed, so the uninstall is incomplete. Check its output and run it again.</em> In this state the sheet offers <strong>Run it again</strong>, which repeats the uninstaller, instead of <strong>Uninstall</strong>. Next to it, <strong>Remove without the uninstaller</strong>, after a confirmation, removes the plugin and its tab from the Monitor without running the uninstaller again; what its app installed on the server stays there."
+          }
+        }
+      ]
+    },
+    {
+      "id": "requirements",
+      "title": "Requirements",
+      "blocks": [
+        {
+          "table": {
+            "headers": ["Requirement", "Effect"],
+            "rows": [
+              [
+                "Proxmox product and architecture",
+                "A plugin states the Proxmox products and the architectures, <code>amd64</code> or <code>arm64</code>, it is for. On any other server it is not listed, unless it is already installed."
+              ],
+              [
+                "Hardware",
+                "A plugin for a device names it and identifies it by DMI vendor and product names, by USB ids, or both. Every kind of id given has to match, and any value of a kind is enough. Its card and its sheet show a chip that names the hardware. Without the device the plugin is still listed, and its sheet shows <em>This plugin is only for</em> and the hardware instead of <strong>Install</strong>. An installed plugin keeps its sheet and its <strong>Enabled</strong> switch when the device is missing, and its updates wait until the device is connected again."
+              ],
+              [
+                "Version of the Monitor",
+                "A plugin whose app is of a kind that this Monitor does not support shows <em>This plugin needs a newer version of ProxMenux Monitor.</em>"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "developers",
+      "title": "Writing a plugin",
+      "blocks": [
+        {
+          "p": "A plugin is a folder with a <code>plugin.json</code> manifest that describes its app, its commands, its collector and its blocks. The format and the rules of each part are in <readmeLink>plugins/README.md</readmeLink> of the ProxMenux repository, which also describes what an app has to support to be installed inside the Monitor: the path it is served under, the local address it listens on and the signed headers that identify the user."
+        },
+        {
+          "p": "A plugin folder copied by hand into <code>/usr/local/share/proxmenux/plugins</code> appears with the <strong>No origin</strong> badge and the note <em>Its repository was removed or it was copied by hand: it keeps working, without updates.</em> The plugin starts disabled."
+        }
+      ]
+    },
+    {
+      "id": "related",
+      "title": "Related",
+      "blocks": [
+        {
+          "next": {
+            "items": [
+              { "href": "/docs/monitor/dashboard/catalog", "label": "Menux tab", "tail": "where the ProxMenux plugins tile is." },
+              { "href": "/docs/monitor/access-auth#users-profiles", "label": "Users and profiles", "tail": "the Administrator profile, the areas and the access modes." },
+              { "href": "/docs/monitor/dashboard/storage", "label": "Storage tab", "tail": "the page of the EasyZFS plugin." },
+              { "href": "/docs/monitor/dashboard/hardware", "label": "Hardware tab", "tail": "the page where AOOSTAR LCD cards adds its block." },
+              { "href": "/docs/monitor/api", "label": "API Reference", "tail": "the API that ProxDnx reads." }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

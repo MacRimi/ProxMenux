@@ -32,7 +32,13 @@ class CheckOnlyTests(unittest.TestCase):
                         patch.object(job, 'OCI_REGISTRY', self.folder / 'installed.json'),
                         patch.object(job.managed_installs, '_lxc_updates_detection_enabled', return_value=True),
                         patch.object(job.managed_installs, '_get_oci_managed_vmids', return_value={}),
-                        patch.object(job.managed_installs, 'get_active_items', return_value=[])]
+                        patch.object(job.managed_installs, 'get_active_items', return_value=[]),
+                        patch.object(job.oci_manager, 'get_app_definition', side_effect=self.app_definition)]
+        oci_base = self.folder / 'oci'
+        for name, value in (('OCI_BASE_DIR', oci_base), ('INSTANCES_DIR', oci_base / 'instances'),
+                            ('INSTALLED_FILE', oci_base / 'installed.json'),
+                            ('CATALOG_FILE', oci_base / 'catalog.json')):
+            self.patches.append(patch.object(job.oci_manager, name, str(value)))
         for p in self.patches:
             p.start()
             self.addCleanup(p.stop)
@@ -41,6 +47,10 @@ class CheckOnlyTests(unittest.TestCase):
         self.state = 'stopped'
         self.calls = []
         self.result = {'result': {'available': True, '_count': 2}, 'entry': {}}
+
+    @staticmethod
+    def app_definition(app_id):
+        return {'container': {'lxc_config': ['lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file']}}
 
     def transport(self, vmid, action, *args, **kwargs):
         self.calls.append(action)
@@ -166,12 +176,26 @@ class CheckOnlyTests(unittest.TestCase):
         capture.assert_not_called()
 
     def test_unreadable_or_invalid_oci_registry_never_means_non_oci(self):
-        for content in ['broken', '{"instances": []}', '{"instances": {"app": {"vmid": 100}}}']:
+        for content in ['broken', '{"instances": []}',
+                        '{"instances": {"app": {"vmid": 100, "instance_name": "fixture"}}}']:
             job.OCI_REGISTRY.write_text(content)
             result, capture, _ = self.run_check()
             self.assertEqual(result['state'], 'failed')
             self.assertEqual(self.calls, [])
             capture.assert_not_called()
+
+    def test_an_entry_whose_container_is_another_guest_does_not_claim_it(self):
+        identity = '0b5d4a52-6a58-4bd6-9d0e-1f9b8a0f7c11'
+        for entry in ['{"vmid": 100, "instance_name": "gateway"}',
+                      '{"vmid": 100, "instance_name": "fixture", "identity": "%s"}' % identity]:
+            self.conf.write_text('#<!-- proxmenux-managed-app=7f3e2c11-0a4b-4c5d-8e9f-a1b2c3d4e5f6 -->\n'
+                                 'hostname: fixture\n')
+            job.OCI_REGISTRY.write_text('{"instances": {"secure-gateway": %s}}' % entry)
+            self.calls = []
+            self.state = 'running'
+            result, capture, _ = self.run_check()
+            self.assertEqual(result['state'], 'complete', entry)
+            capture.assert_called_once()
 
     def test_thread_start_failure_releases_lock_and_job(self):
         with patch.object(job, 'status', return_value='running'), \

@@ -384,12 +384,6 @@
     "loadAxis": "Záťaž",
     "memory": "Pamäť",
     "memoryUsage": "Využitie pamäte",
-    "zram": "ZRAM",
-    "zramCapacity": "Kapacita",
-    "zramSwapUsed": "Použitý swap",
-    "zramAlgorithm": "Algoritmus",
-    "zramCompressionRatio": "Pomer kompresie",
-    "zramPhysicalMemory": "Použitá fyzická pamäť",
     "user": "Používateľ",
     "system": "Systém",
     "cores": "Jadrá",
@@ -481,7 +475,7 @@
     "open": "Analyzovať miesto",
     "title": "Využitie úložiska",
     "host": "Hostiteľ",
-    "scope": "Iba na čítanie. Výpočet vynechá ďalšie body pripojenia. Nič sa neodstráni.",
+    "scope": "Analýza údaje iba číta a vynecháva ostatné prípojné body.",
     "guest": "Súhrn od agenta QEMU. Vo virtuálnom počítači sa nespúšťajú žiadne príkazy.",
     "vmScan": "Analyzovať VM s Linuxom",
     "vmHint": "Spustí kontroly iba na čítanie v tomto virtuálnom počítači s Linuxom cez hosťovského agenta QEMU. Ostatné prípojné body sa vynechajú.",
@@ -499,7 +493,57 @@
     "stopped": "Hosťovský systém je zastavený.",
     "agent": "Agent QEMU neposkytol aktuálne údaje o disku.",
     "target": "Vybraný hosťovský systém nie je na tomto uzle.",
-    "unavailable": "Údaje o využití disku nie sú dostupné."
+    "unavailable": "Údaje o využití disku nie sú dostupné.",
+    "content": {
+      "backup": "Zálohy odstránených VM a LXC",
+      "iso": "ISO obrazy",
+      "vztmpl": "Šablóny kontajnerov",
+      "import": "Súbory na import",
+      "snippets": "Snippets",
+      "other": "Iné"
+    },
+    "system": "Systém (/)",
+    "contentsLoading": "Načítava sa obsah úložiska…",
+    "contentsScope": "Iba na čítanie. Proxmox vypíše, čo úložisko obsahuje; nič sa nezmení ani neodstráni.",
+    "byGuest": "Podľa VM a LXC",
+    "guestColumn": "VM / LXC",
+    "disks": "Disky",
+    "snapshots": "Snímky",
+    "backups": "Zálohy",
+    "otherContent": "Iný obsah",
+    "empty": "V tomto úložisku sa zatiaľ nič nenachádza.",
+    "thinNote": "Disky zobrazujú, koľko miesta skutočne zaberajú z miesta, ktoré majú pridelené; thin pool sa zapĺňa s rastom obsadeného miesta. Pri diskoch zastavených VM a LXC Proxmox tento údaj neposkytuje, preto sa pri nich zobrazuje pridelené miesto.",
+    "pbsNote": "Veľkosti záloh sú uvedené pred deduplikáciou: na zálohovacom serveri zaberajú menej miesta.",
+    "allocated": "pridelené",
+    "cleanup": {
+      "title": "Uvoľniť miesto",
+      "apt": "Vyrovnávacia pamäť balíkov APT",
+      "journal": "Archivované súbory denníka so začiatkom pred viac ako 30 dňami",
+      "images": "Obrazy Docker bez značky, ktoré nepoužíva žiadny kontajner",
+      "builder": "Vyrovnávacia pamäť zostavení Docker bez odkazov",
+      "preview": "Skontrolovať čistenie",
+      "cancel": "Zrušiť",
+      "confirm": "Natrvalo odstrániť vybrané položky",
+      "warning": "Vyčistia sa len dostupné kategórie. Túto akciu nemožno vrátiť späť. Obrazy so značkou, zväzky a údaje aplikácií sa zachovajú.",
+      "estimates": "Odhady sa môžu prekrývať. Skutočná úspora sa môže líšiť.",
+      "free": "Voľné miesto na /",
+      "delta": "Zmena voľného miesta na /",
+      "note": "Zmena v súborovom systéme sa môže líšiť od fyzického miesta uvoľneného na hostiteľovi.",
+      "ok": "Dokončené",
+      "skipped": "Vynechané",
+      "failed": "Zlyhanie",
+      "unknown": "Výsledok nie je známy. Pred ďalším pokusom zopakujte analýzu.",
+      "changed": "Platnosť náhľadu vypršala alebo sa zmenil cieľ. Zopakujte analýzu.",
+      "unsupported": "Nástroje chýbajú alebo nie sú podporované.",
+      "rescan": "Zopakovať analýzu",
+      "working": "Prebieha čistenie…",
+      "journalWarning": "Odstránia sa celé súbory vrátane všetkých novších záznamov, ktoré obsahujú.",
+      "edit": "Zmeniť výber",
+      "locked": "Cieľ je uzamknutý. Skúste to znova neskôr.",
+      "previous": "Predchádzajúci krok sa nedokončil.",
+      "unavailable": "V tomto systéme nie je dostupné.",
+      "shared": "Zdieľaná alebo externá cesta."
+    }
   },
   "storage": {
     "loadingTitle": "Načítavam úložiská...",
@@ -1210,7 +1254,8 @@
       "slowIos": "Pomalé I/O",
       "via": "cez {name}",
       "totalSize": "Celková veľkosť",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} online"
     },
     "storageController": "Radič úložiska",
     "noController": "Radič sa nezistil",
@@ -1290,7 +1335,16 @@
       }
     },
     "observationVia": "cez {bridge}",
-    "observationPreviousConnection": "Zaznamenané cez iné pripojenie, napríklad predchádzajúci USB box: pre tento disk sa nepočíta."
+    "observationPreviousConnection": "Zaznamenané cez iné pripojenie, napríklad predchádzajúci USB box: pre tento disk sa nepočíta.",
+    "activeCount": "{active}/{total} aktívny",
+    "totalCapacity": "total capacity",
+    "mountsAccessibleCount": "{ok}/{total} prístupné",
+    "emmcReserveStates": {
+      "normal": "Normálne",
+      "warning": "Upozornenie",
+      "urgent": "Súrne"
+    },
+    "emmcReserve": "Náhradné bloky"
   },
   "details": {
     "temperature": {
@@ -1666,6 +1720,7 @@
         "bound_directory": "Kontajner má nastavený adresár hostiteľa alebo hook.",
         "custom_lxc_configuration": "Kontajner má vlastnú konfiguráciu LXC.",
         "oci_managed": "Kontajner spravuje OCI. Použite správu OCI aplikácie.",
+        "oci_copy": "Kontajner je kópiou OCI aplikácie nainštalovanej v inom kontajneri. Odstráňte ho v Proxmoxe.",
         "rootfs_ambiguous": "Koreňový disk nie je jednoznačný lokálny LXC volume.",
         "ha_managed": "Kontajner spravuje Proxmox HA.",
         "replication_configured": "Kontajner má nastavenú replikáciu Proxmoxu.",
@@ -1755,6 +1810,7 @@
       "controlNotConfirmed": "Dokončenie operácie sa zatiaľ nepodarilo potvrdiť. Pred ďalším pokusom skontrolujte stav VM alebo LXC.",
       "controlWarning": "Proxmox dokončil akciu s upozorneniami ({count}). Podrobnosti nájdete v protokole úlohy v Proxmoxe.",
       "saveNotesFailed": "Poznámky sa nepodarilo uložiť. Skúste to znova.",
+      "restoreMarkFailed": "Značku sa nepodarilo obnoviť: kontajner už nie je potvrdený ako jeho OCI aplikácia alebo prebieha iná operácia OCI.",
       "appNotFound": "Táto aplikácia už nie je dostupná. Obnovte stránku a skúste to znova.",
       "saveCustomCommandFailed": "Vlastný príkaz na aktualizáciu sa nepodarilo uložiť: {message}",
       "removeCustomCommandConfirm": "Odstrániť vlastný príkaz na aktualizáciu pre „{name}“?",
@@ -2055,10 +2111,13 @@
       "memberNote": "Tento kontajner patrí do aplikácie s viacerými kontajnermi, ktorej hlavný CT je {primary}, a neaktualizuje sa samostatne. Aktualizácia sa vykonáva z hlavného CT, ktorý aktualizuje všetkých {count} kontajnerov naraz.",
       "openPrimary": "Otvoriť hlavný CT",
       "pendingNote": "Operácia na tomto kontajneri zostala nedokončená. Tlačidlo Obnoviť otvorí možnosti obnovenia.",
+      "unmanagedNetworkNote": "Druhé sieťové zariadenie (net1) tejto aplikácie nie je host-managed, preto mu Proxmox nepridelí adresu a zostane neaktívne. Upraviť ponúkne opravu.",
+      "busyNote": "Na tomto kontajneri prebieha operácia OCI alebo čaká na obnovenie.",
       "update": "Aktualizovať",
       "modify": "Upraviť",
       "recover": "Obnoviť",
       "registerRestored": "Znova zaregistrovať",
+      "restoreMark": "Obnoviť značku",
       "terminalTitleUpdate": "Aktualizovať OCI aplikáciu",
       "terminalTitleRecoverPrevious": "Obnoviť predchádzajúcu OCI inštaláciu",
       "terminalTitleModify": "Upraviť OCI aplikáciu",
@@ -2069,7 +2128,13 @@
       "noKeepBackup": "Záloha vytvorená pred aktualizáciou sa neponecháva",
       "keepBackupHelp": "Každá aktualizácia zálohuje kontajner pred nahradením jeho obrazu, aby ho bolo možné obnoviť, ak aktualizácia zlyhá. S touto možnosťou sa táto záloha ponechá vo zvolenom úložisku; na Proxmox Backup Server sa pred aktualizáciou zapíše záloha.",
       "scheduleHelp": "Aktualizuje sa iba obraz, a to len keď jeho register zverejní nový.",
-      "releaseDelayHelp": "Nový obraz sa nainštaluje až vtedy, keď je aspoň takto starý."
+      "releaseDelayHelp": "Nový obraz sa nainštaluje až vtedy, keď od jeho prvého zistenia v ProxMenux uplynie aspoň tento čas.",
+      "snapshotsNote": "Snapshoty tohto kontajnera v Proxmoxe: {names}. Aktualizácia a úprava nahrádzajú kontajner: zobrazia tieto snapshoty a odstránia ich len s vaším súhlasom, po zálohe operácie. Plánované aktualizácie túto aplikáciu preskočia.",
+      "incompleteNote": "Inštalácia tejto aplikácie sa nedokončila; jej kontajner sa zachoval. Môže sa odstrániť.",
+      "incompleteCheckNote": "Inštalácia sa zastavila, pretože aplikácia neodpovedala včas; jej kontajner sa zachoval. Skontrolovať znova dokončí inštaláciu, keď aplikácia odpovie.",
+      "checkAgain": "Skontrolovať znova",
+      "remove": "Odstrániť",
+      "terminalTitleCheck": "Znova skontrolovať inštaláciu OCI"
     },
     "options": {
       "title": "Možnosti",
@@ -2151,7 +2216,8 @@
         "štvrtok",
         "piatok",
         "sobota"
-      ]
+      ],
+      "reasonOciSnapshots": "Preskočené: kontajner má snapshoty v Proxmoxe. Aktualizujte ho z menu alebo z Monitora, ktoré sa pred ich odstránením opýtajú."
     },
     "cronChip": {
       "detected": "zistený cron na serveri",
@@ -2301,6 +2367,13 @@
       "ociBody": "Tento kontajner bol vytvorený z OCI (Docker) obrazu mimo Správcu OCI aplikácií. Aktualizuje sa nahradením obrazu, čo ProxMenux pri tomto kontajneri nespravuje.",
       "ociRestoredTitle": "Obnovená OCI aplikácia",
       "ociRestoredBody": "Tento kontajner bol obnovený zo zálohy, ale tento server nemá záznam o jeho OCI aplikácii, preto ju tu zatiaľ nemožno aktualizovať. Možnosť Znova zaregistrovať otvorí registráciu obnovených OCI aplikácií na tomto uzle, rovnako ako ponuka Správca OCI aplikácií → Spravovať nainštalované OCI aplikácie.",
+      "ociMarkMissingTitle": "OCI aplikácia bez svojej značky",
+      "ociMarkMissingConfirmedBody": "Poznámky tohto kontajnera už neobsahujú značku ProxMenux jeho OCI aplikácie. Jeho disky, body pripojenia, sieť a obraz sú stále tie z aplikácie: Obnoviť značku ju znova pridá na koniec poznámok a zachová ich text.",
+      "ociMarkMissingBody": "Poznámky tohto kontajnera už neobsahujú značku ProxMenux jeho OCI aplikácie a jeho konfigurácia ho nepotvrdzuje ako túto aplikáciu. OCI manager Apps → Spravovať nainštalované OCI aplikácie zobrazí značku na opätovné pridanie do poznámok, ak je to stále táto aplikácia, a inak zabudne jeho OCI záznam bez zásahu do kontajnera.",
+      "ociMarkOtherTitle": "Kontajner, ktorý nahradil OCI aplikáciu",
+      "ociMarkOtherBody": "Tento kontajner nemá značku ProxMenux a jeho disky, body pripojenia, sieť alebo obraz sa líšia od tých, ktoré mala OCI aplikácia s týmto VMID, preto sa nepovažuje za túto aplikáciu. Uložený OCI záznam tejto aplikácie možno zabudnúť v OCI manager Apps → Spravovať nainštalované OCI aplikácie; tento kontajner zostane nedotknutý.",
+      "ociCopyTitle": "Kópia OCI aplikácie",
+      "ociCopyBody": "Tento kontajner nesie značku OCI aplikácie v CT {vmid}: je to jej klon alebo záloha obnovená vedľa nej. OCI manager Apps spravuje iba CT {vmid} a túto kópiu neaktualizuje, neobnovuje ani neodstraňuje.",
       "dockerImagesTitle": "Docker obrazy",
       "dockerAppTitle": "Docker",
       "dockerImagesSubheading": "Obrazy",
@@ -2329,7 +2402,9 @@
       "postApplyPartial": "{pending} balíkov, ktoré po spustení stále čakajú.",
       "postApplyPartialSubline": "Použilo sa {applied}. Niektoré aktualizácie sa nedokončili – skontrolujte výstup terminálu vyššie.",
       "imagePinned": "Viazané na konkrétny obraz",
-      "imagePinnedTitle": "Tento kontajner používa presne ten obraz, ktorý určuje jeho odtlačok. Novší štítok ho nezmení; zmení ho až úprava odkazu v jeho konfigurácii."
+      "imagePinnedTitle": "Tento kontajner používa presne ten obraz, ktorý určuje jeho odtlačok. Novší štítok ho nezmení; zmení ho až úprava odkazu v jeho konfigurácii.",
+      "ociRestoredRefusedTitle": "Obnovená aplikácia OCI nie je zaregistrovaná",
+      "ociRestoredRefusedBody": "Tento kontajner nesie označenie aplikácie OCI, ale ProxMenux ho nezaregistroval na tomto hostiteľovi, pretože v ňom nie sú jeho objemy údajov:"
     },
     "bulkUpdate": {
       "title": "Hromadná aktualizácia",
@@ -2487,6 +2562,8 @@
       "ociImage": "Obraz",
       "ociNewImage": "Nový obraz",
       "ociImageCurrent": "Verzia",
+      "ociMembersUpdated": "Nový obraz pre: {members}",
+      "ociCatalogImage": "Katalóg teraz inštaluje túto aplikáciu z {reference}. Aktualizácie zachovávajú obraz, s ktorým bola táto inštalácia vytvorená.",
       "refreshData": "Obnoviť údaje",
       "refreshingData": "Obnovuje sa…",
       "dockerDetectedWithWorkloads": "Zistený Docker s {count} aplikáciami v kontajneroch",
@@ -2659,6 +2736,11 @@
       "detectorTestNoVersion": "Nebola zistená žiadna verzia",
       "detectorTestNoUpstream": "Nie je nastavený zdroj dostupnej verzie",
       "detectorTestFailed": "Test detektora zlyhal",
+      "detectorRegistryUnreachable": "Register obrazov sa nepodarilo kontaktovať. Skúste to znova neskôr.",
+      "detectorMissingRecord": "Pre tento kontajner sa nenašiel zodpovedajúci záznam o inštalácii OCI.",
+      "detectorEngineUnavailable": "Modul OCI je nedostupný.",
+      "detectorStackMember": "Aktualizácie skontrolujte v hlavnom kontajneri tejto skupiny.",
+      "detectorMissingDigest": "Register nevrátil odtlačok obrazu.",
       "deleteFailed": "Odstránenie zlyhalo",
       "dismissFailed": "Nájdenú aplikáciu sa nepodarilo skryť",
       "restoreFailed": "Nájdenú aplikáciu sa nepodarilo obnoviť",
@@ -2708,6 +2790,11 @@
       "upstreamErrorNetwork": "Chyba siete: {detail}",
       "upstreamErrorGithubRateLimit": "Bol dosiahnutý limit požiadaviek GitHubu. V časti Nastavenia → GitHub API nakonfigurujte voliteľný token alebo to skúste znova neskôr.",
       "upstreamErrorRegistry": "Register obrazu sa nepodarilo kontaktovať. O niekoľko minút sa skontroluje znova.",
+      "upstreamErrorPostgresMajor": "Nový obraz prechádza na inú hlavnú verziu PostgreSQL. Pred aktualizáciou je potrebné dáta migrovať.",
+      "upstreamErrorRegistryRefused": "Register obrazu odmietol prístup. Súkromný obraz potrebuje účet pre svoj register.",
+      "upstreamErrorImageNotFound": "Register už nezverejňuje tento obraz alebo jeho tag.",
+      "upstreamErrorPlatform": "Obraz nie je zverejnený pre architektúru tohto uzla.",
+      "upstreamErrorMember": "{member}: {reason}",
       "upstreamErrorGeneric": "Kontrola zdroja dostupnej verzie zlyhala: {detail}",
       "notificationsEnabled": "Upozornenia na nové verzie sú zapnuté — kliknutím ich stlmíte",
       "notificationsMuted": "Upozornenia na nové verzie sú stlmené — kliknutím ich zapnete",
@@ -3129,6 +3216,11 @@
         "testConnection": "Otestovať pripojenie",
         "ollamaUrl": "URL služby Ollama",
         "ollamaApiKeyHint": "Pre bežný server Ollama nechajte prázdne. Ak proxy alebo brána vyžaduje kľúč, odosiela sa ako Authorization: Bearer. Toto pole nezapína autentifikáciu na serveri.",
+        "ollamaThinkingMode": "Režim uvažovania",
+        "ollamaThinkingAuto": "Automatický (predvolené nastavenie modelu)",
+        "ollamaThinkingDisabled": "Vypnutý (odporúčané)",
+        "ollamaThinkingEnabled": "Zapnutý",
+        "ollamaThinkingHint": "Vypnutie uvažovania môže znížiť latenciu a ponechať viac tokenov na upozornenie. Modely vyžadujúce uvažovanie ho môžu naďalej používať. Test pripojenia používa najnižšiu dostupnú úroveň uvažovania. Modely bez podpory uvažovania toto nastavenie ignorujú.",
         "getKey": "Získať kľúč",
         "loadModelsPlaceholder": "Kliknutím na Načítať získate modely",
         "selectModel": "Vyberte model",
@@ -3978,7 +4070,10 @@
         "smtpMail": "SMTP pošta",
         "icmpPing": "ICMP ping"
       },
-      "rulesOne": "{count} pravidlo"
+      "rulesOne": "{count} pravidlo",
+      "backendUnusableTitle": "Firewall nemôže použiť pravidlá s týmto jadrom",
+      "backendUnusableDescription": "Firewall uplatňuje svoje pravidlá so starším variantom {tools}, ktorý bežiace jadro nepodporuje. Pravidlá sa uložia, ale nepoužijú. Nainštalujte proxmox-firewall a povoľte nftables v možnostiach hostiteľského firewallu alebo prepnite alternatívy iptables, ip6tables a ebtables na ich varianty -nft.",
+      "enabledNotApplied": "Enabled, but no rules are applied with this kernel."
     },
     "fail2ban": {
       "description": "Blokuje opakované neúspešné prihlásenia do SSH, Proxmoxu a Monitora.",
@@ -4286,7 +4381,19 @@
         "updateAuthKeyFailed": "Overovací kľúč Tailscale sa nepodarilo aktualizovať.",
         "couldNotLoadSetupData": "Nepodarilo sa načítať údaje nastavenia.",
         "packageInstallFailed": "Tailscale sa nepodarilo nainštalovať do kontajnera brány ({detail}). Kontajner sa odstránil. Pred ďalším pokusom skontrolujte, či kontajner na vybranom sieťovom moste môže získať IP adresu a prístup na internet.",
-        "packageInstallFailedKept": "Tailscale sa nepodarilo nainštalovať do kontajnera brány ({detail}). Skontrolujte, či má kontajner na vybranom sieťovom moste IP adresu a prístup na internet. Pred ďalším pokusom odstráňte kontajner {vmid}."
+        "packageInstallFailedKept": "Tailscale sa nepodarilo nainštalovať do kontajnera brány ({detail}). Skontrolujte, či má kontajner na vybranom sieťovom moste IP adresu a prístup na internet. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "tailscaleLoginFailed": "Tailscale sa nepodarilo prihlásiť: {detail}. Kontajner bol odstránený; skontrolujte overovací kľúč a nasaďte bránu znova.",
+        "tailscaleLoginFailedKept": "Tailscale sa nepodarilo prihlásiť: {detail}. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "tailscaleNotConnected": "Overovací kľúč bol prijatý a zariadenie bolo zaregistrované v tailnete, ale brána sa nepripojila k riadiacemu serveru Tailscale. Kontajner bol odstránený. Ak je kľúč jednorazový, je už spotrebovaný. Pred opätovným nasadením odstráňte offline zariadenie zo zoznamu Machines v administrátorskej konzole Tailscale.",
+        "tailscaleNotConnectedKept": "Overovací kľúč bol prijatý a zariadenie bolo zaregistrované v tailnete, ale brána sa nepripojila k riadiacemu serveru Tailscale. Pred ďalším pokusom odstráňte kontajner {vmid}. Ak je kľúč jednorazový, je už spotrebovaný. Pred opätovným nasadením odstráňte offline zariadenie zo zoznamu Machines v administrátorskej konzole Tailscale.",
+        "startFailed": "Kontajner brány sa nepodarilo spustiť: {detail}. Kontajner bol odstránený.",
+        "startFailedKept": "Kontajner brány sa nepodarilo spustiť: {detail}. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "lxcConfigFailed": "Nastavenia kontajnera brány sa nepodarilo zapísať: {detail}. Kontajner bol odstránený.",
+        "lxcConfigFailedKept": "Nastavenia kontajnera brány sa nepodarilo zapísať: {detail}. Pred ďalším pokusom odstráňte kontajner {vmid}.",
+        "identityGone": "Kontajner {vmid} služby Secure Gateway už neexistuje. Odstráňte Secure Gateway, aby sa jeho záznam vymazal.",
+        "identityOther": "Kontajner {vmid} je teraz iný hosť; nič sa s ním neurobilo. Odstráňte Secure Gateway, aby sa jeho záznam vymazal; kontajner zostane nedotknutý.",
+        "identityUnverified": "Kontajner {vmid} sa nepodarilo overiť ako kontajner služby Secure Gateway; nič sa s ním neurobilo. Potvrďte, že ide o bránu, aby ste ho mohli znova spravovať.",
+        "actionFailed": "Akciu sa nepodarilo dokončiť."
       },
       "messages": {
         "updateApplied": "Aktualizácia bola použitá.",
@@ -4369,7 +4476,8 @@
       },
       "installed": {
         "description": "Brána je nasadená a spravuje ju Monitor.",
-        "uptime": "Doba behu"
+        "uptime": "Doba behu",
+        "unverifiedNotice": "Kontajner {vmid} ({hostname}) sa len čiastočne zhoduje s kontajnerom, ktorý nasadila služba Secure Gateway: zmenil sa jeho názov hostiteľa alebo nastavenia. Nič sa s ním nerobí, kým nepotvrdíte, že ide o bránu."
       },
       "actions": {
         "start": "Spustiť",
@@ -4380,7 +4488,8 @@
         "back": "Späť",
         "continue": "Pokračovať",
         "deploying": "Nasadzujem...",
-        "deployGateway": "Nasadiť bránu"
+        "deployGateway": "Nasadiť bránu",
+        "adopt": "Potvrdiť, že ide o bránu"
       },
       "updates": {
         "lastChecked": "Naposledy kontrolované",
@@ -4396,14 +4505,17 @@
         "newKey": "Nový overovací kľúč",
         "generateAt": "Vygenerujte ho na",
         "adminKeys": "Tailscale Admin → Keys",
-        "updateKey": "Aktualizovať kľúč"
+        "updateKey": "Aktualizovať kľúč",
+        "needsApproval": "Overovací kľúč bol aktualizovaný. Schváľte zariadenie v zozname Machines v administrátorskej konzole Tailscale, aby sa mohlo pripojiť."
       },
       "tailscale": {
         "openAdmin": "Otvoriť Tailscale Admin"
       },
       "remove": {
         "title": "Odstrániť Secure Gateway?",
-        "description": "Kontajner brány sa zastaví a odstráni. Stav služby Tailscale môže zostať v uložených dátach, ak ho serverová časť zachováva."
+        "description": "Kontajner brány sa zastaví a odstráni. Stav služby Tailscale môže zostať v uložených dátach, ak ho serverová časť zachováva.",
+        "staleDescription": "Kontajner {vmid} už nie je kontajnerom brány. Odstráni sa iba záznam Secure Gateway; žiadny kontajner sa nezmení.",
+        "unverifiedDescription": "Kontajner {vmid} sa nepodarilo overiť ako bránu, preto zostane nedotknutý a odstráni sa iba záznam Secure Gateway. Ak chcete odstrániť aj kontajner, najprv potvrďte, že ide o bránu."
       },
       "postDeploy": {
         "title": "Dokončite nastavenie v Tailscale Admin",
@@ -4426,7 +4538,8 @@
         "accessAfterApproval": "Po schválení môžete otvoriť",
         "or": "alebo",
         "fromAnyDevice": "z ľubovoľného zariadenia vo vašom tailnete.",
-        "doLater": "Spravím to neskôr"
+        "doLater": "Spravím to neskôr",
+        "deviceApproval": "V tomto tailnete schvaľuje nové zariadenia administrátor. Schváľte zariadenie v zozname Machines v administrátorskej konzole Tailscale, aby sa mohlo pripojiť."
       },
       "notInstalled": {
         "subtitle": "Brána Tailscale ešte nie je nasadená.",
@@ -4744,7 +4857,16 @@
       "arm64": "ARM64 — ProxMenux Monitor beží natívne na hostiteľoch ARM64 (prispeli @domotick a @jcastro) a hostiteľovi ARM sa ponúka len to, čo na ARM funguje.",
       "ociEngine": "OCI manager Apps — Aktualizovať a Upraviť fungujú v Proxmox VE 9.2.33 a novších, aktualizácie sú rýchlejšie, neúspešná aktualizácia sama obnoví predchádzajúcu inštaláciu a do katalógu pribudlo mnoho nových aplikácií.",
       "notifications": "Notifikácie — rozšírené karty Telegramu a samostatná téma pre každú kategóriu v superskupine (prispeli @devil1210 a @ilopmar) a Rozšírené správy pre Apprise.",
-      "russian": "Ruština — Monitor, jeho notifikácie, ponuky konzoly a dokumentácia sú dostupné v ruštine (navrhol @Umnov91)."
+      "russian": "Ruština — Monitor, jeho notifikácie, ponuky konzoly a dokumentácia sú dostupné v ruštine (navrhol @Umnov91).",
+      "pluginsCatalog": "Doplnky ProxMenux — Katalóg → Doplnky ProxMenux inštaluje EasyZFS, ProxDnx a AOOSTAR LCD cards a na tom istom mieste oznamuje ich nové verzie; doplnok môže pridať vlastné bloky na stránku Monitora.",
+      "cloudImageVms": "Virtuálne počítače z cloudových obrazov a šablón — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine alebo Arch z ich oficiálneho cloudového obrazu alebo klon šablóny s cloud-init alebo, v systéme Windows, Cloudbase-Init, pripravený pri prvom spustení bez inštalačného programu.",
+      "guestSnapshots": "Snímky virtuálnych počítačov a LXC – podrobnosti o hosťovi uvádzajú jeho snímky s časom ich vytvorenia a voliteľný vekový limit varuje pred každou snímkou ​​staršou (prispel @jcastro).",
+      "storageTools": "Storage — analýza len na čítanie priestoru použitého na hostiteľovi, LXC alebo VM, testy SAS SMART s ich priebehom (prispel @jcastro) a zavádzacie disky ZFS z Proxmox nahradené alebo zrkadlené zo Správcu diskov.",
+      "pendingHostUpdates": "Čakajúce aktualizácie hostiteľa – zoznam toho, čo by aktualizácia hostiteľa nainštalovala, každý balík s nainštalovanou a novou verziou a označené aktualizácie zabezpečenia.",
+      "ociUpdateSafety": "OCI manager Apps — aktualizácie uchovávajú to, čo zmeníte v Proxmox a uvádzajú zoznam snímok Proxmox, ktoré by pred požiadaním odstránili, Modify pridá súkromnú sieť a do katalógu sa pridajú nové aplikácie ako Unsloth, Penpot a Documenso.",
+      "notificationDetails": "Upozornenia – vysoké upozornenia CPU pomenujú najrušnejšie procesy a Telegram môže doručiť upozornenia bez zvuku (prispel @jcastro) a zlyhaná služba príde ako jedna správa, ktorá hovorí prečo.",
+      "hiddenLogEntries": "Systémové denníky a GPU – položky môžu byť skryté textom, ktorý obsahujú (navrhol @V4ler1an) a podrobnosti GPU zobrazujú pamäť, ktorú zdieľa so systémom.",
+      "securityHardening": "Zabezpečenie – uložený kľúč AI sa odošle iba na adresu, s ktorou bol uložený (nahlásil Nguyễn Hưng) a účty iba na čítanie vidia názvy premenných bez ich hodnôt."
     }
   },
   "network": {
@@ -5025,7 +5147,8 @@
       "networkSummary": "Sieťový hardvér",
       "storageSummary": "Úložiská",
       "interfaceInformation": "Informácie o rozhraní",
-      "usbDevices": "USB zariadenia"
+      "usbDevices": "USB zariadenia",
+      "memory": "Pamäť"
     },
     "counts": {
       "installed": "osadené: {count}",
@@ -5123,7 +5246,11 @@
       "serial": "Sériové číslo",
       "storageController": "Radič úložiska",
       "attachedDisks": "Pripojené disky",
-      "sharedMemory": "Zdieľaná pamäť"
+      "sharedMemory": "Zdieľaná pamäť",
+      "voltage": "Napätie",
+      "gpuUtilization": "Využitie GPU",
+      "maxGraphicsClock": "Maximálny takt grafiky",
+      "socTemperature": "Teplota SoC"
     },
     "values": {
       "cores": "{count} jadier",
@@ -5174,7 +5301,8 @@
       "vendorSpecific": "Špecifické pre výrobcu",
       "communications": "Komunikácia",
       "integrated": "Integrovaná",
-      "discrete": "Samostatná"
+      "discrete": "Samostatná",
+      "systemController": "Systémový radič"
     },
     "gpu": {
       "monitoringTitle": "Monitorovanie GPU v reálnom čase",
@@ -5194,7 +5322,9 @@
       "switchModeVmTitle": "GPU v režime VM",
       "switchModeVmDescription": "Táto GPU je priradená virtuálnemu stroju cez VFIO passthrough. Server ju neovláda, preto tu nie je dostupné monitorovanie v reálnom čase.",
       "extendedMonitoringUnavailable": "Rozšírené monitorovanie nie je dostupné",
-      "sharedMemoryGtt": "GTT: systémová pamäť, ktorú GPU môže používať okrem svojej vlastnej. Pri integrovanom Radeone je tu väčšina toho, čo GPU využíva."
+      "sharedMemoryGtt": "GTT: systémová pamäť, ktorú GPU môže používať okrem svojej vlastnej. Pri integrovanom Radeone je tu väčšina toho, čo GPU využíva.",
+      "sharedMemorySoc": "Táto GPU nemá vlastnú pamäť a používa systémovú pamäť. Toľko z nej práve používa.",
+      "platformNoLiveData": "Ovládač tejto GPU nehlási jej záťaž ani takt."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5257,6 +5387,27 @@
       "switchModeVm": "VM (priechod VFIO)",
       "switchModeLxc": "LXC (natívny ovládač)"
     },
+    "memory": {
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Kapacita",
+        "swapUsed": "Použitý swap",
+        "algorithm": "Algoritmus",
+        "compressionRatio": "Pomer kompresie",
+        "physicalMemory": "Použitá fyzická pamäť",
+        "stored": "Uložené údaje",
+        "notSwap": "Nepoužíva sa ako swap",
+        "writeback": "Writeback",
+        "written": "zapísané {size}"
+      },
+      "installed": "Nainštalované",
+      "usable": "Použiteľné systémom",
+      "errorCorrection": "Oprava chýb",
+      "noEcc": "Žiadne",
+      "slots": "Sloty",
+      "slotsInUse": "Používa sa {used} z {total}",
+      "noModules": "Tento systém nezverejňuje svoje pamäťové moduly."
+    },
     "systemInfo": {
       "socket": "{count} socket",
       "sockets": "Sockety: {count}",
@@ -5270,7 +5421,50 @@
       "biosVendor": "Výrobca BIOS",
       "noBoardData": "Žiadne údaje od výrobcu",
       "memoryModules": "Pamäťové moduly: {count}",
-      "schematic": "Schéma základnej dosky"
+      "schematic": "Schéma základnej dosky",
+      "memoryOnboard": "Pamäť {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Power supply",
+      "ok": "OK",
+      "undervoltage": "Zistené podpätie",
+      "overvoltage": "Bolo zistené prepätie",
+      "description": "Hardvér hlási, keď napájacie napätie vybočí z bezpečného rozsahu."
+    },
+    "sensors": {
+      "motherboardChipset": "Základná doska/čipová súprava",
+      "chipset": "Chipset",
+      "pciDevice": "PCI zariadenie"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Celý počítač",
+          "covers": "Všetko, čo tento počítač spotrebuje."
+        },
+        "ups": {
+          "title": "Výstup UPS",
+          "covers": "Všetko, čo je pripojené k tejto UPS; môžu to byť aj iné zariadenia."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Iba procesor. RAM, disky, karty a napájací zdroj nie sú zahrnuté."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM a vnútorné napájacie vetvy dosky. Disky, karty PCIe, zariadenia USB a napájací zdroj nie sú zahrnuté."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Iba táto GPU."
+        },
+        "sensor": {
+          "title": "Snímač výkonu",
+          "covers": "Iba obvod, ku ktorému je pripojený tento snímač."
+        }
+      },
+      "noWholeMachine": "Žiadny senzor nemeria tento počítač ako celok. Pri každej hodnote nižšie je uvedené, čo zahŕňa."
     }
   },
   "backup": {
@@ -5799,7 +5993,19 @@
       "starting": "štartuje...",
       "stepOf": "Krok {step} z {total}",
       "summary": "Zhrnutie",
-      "waitingForRunner": "Čakám na spustenie zálohovania..."
+      "waitingForRunner": "Čakám na spustenie zálohovania...",
+      "columns": {
+        "job": "Úloha",
+        "schedule": "Plán",
+        "retention": "Uchovávanie",
+        "nextRun": "Ďalšie spustenie",
+        "lastRun": "Posledné spustenie",
+        "state": "Stav"
+      },
+      "activeCount": "{active}/{total} aktívnych",
+      "runningNow": "Prebieha",
+      "stateActive": "Aktívna",
+      "stateDisabled": "Vypnutá"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Šifrované PBS zálohy budú pred obnovou znova potrebovať rovnaký súbor s kľúčom.",
@@ -6191,7 +6397,11 @@
         "sunday02": "Každú nedeľu o 02:00",
         "every6h": "Každých 6 hodín",
         "hourly": "Každú hodinu"
-      }
+      },
+      "columnJob": "Úloha",
+      "activeCount": "{active}/{total} aktívnych",
+      "stateActive": "Aktívna",
+      "stateDisabled": "Vypnutá"
     },
     "weekdays": {
       "friday": "piatok",
@@ -6335,7 +6545,9 @@
       "certificates": "Certifikáty",
       "login_attempts": "Pokusy o prihlásenie",
       "fail2ban": "Fail2Ban",
-      "proxmox_storages": "Proxmox úložiská"
+      "proxmox_storages": "Proxmox úložiská",
+      "power_supply": "Napájanie",
+      "log_known_errors": "Známe chyby"
     },
     "details": {
       "allOperational": "Všetko funguje správne",
@@ -6420,7 +6632,11 @@
       "certificateExpiresDays": "Platnosť certifikátu (dni): {days}",
       "certificateInconclusive": "Kontrola certifikátu nebola jednoznačná",
       "storageUnconfirmed": "Kontrola úložiska Proxmox {storage}: jeho stav ešte nie je potvrdený",
-      "storageUnconfirmedLasting": "Úložisko Proxmox {storage} neodpovedá na kontrolu stavu už {minutes} min"
+      "storageUnconfirmedLasting": "Úložisko Proxmox {storage} neodpovedá na kontrolu stavu už {minutes} min",
+      "supplyVoltageNormal": "Napájacie napätie normálne",
+      "supplyUndervoltage": "Zistilo sa podpätie napájacieho zdroja ({sources})",
+      "supplyOvervoltage": "Bolo zistené prepätie napájacieho zdroja ({sources})",
+      "supplyUndervoltageLog": "V protokole jadra bolo zistené podpätie ({time})"
     },
     "time": {
       "justNow": "práve teraz",
@@ -7383,7 +7599,8 @@
             "bothEnabled": "Aktivácia firewallu je nakonfigurovaná na úrovni dátového centra aj uzla",
             "datacenterOff": "Firewall je na úrovni dátového centra vypnutý, takže pravidlá uzla sa neuplatňujú",
             "nodeOff": "Firewall je zapnutý na úrovni dátového centra, ale nie na tomto uzle",
-            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť",
+            "backendCannotApply": "Aktivácia brány firewall je nakonfigurovaná, ale bežiacemu jadru chýbajú moduly, ktoré jeho staršie nástroje potrebujú, takže sa nepoužije žiadne pravidlo"
           }
         },
         "lynis_warnings": {
@@ -9407,11 +9624,11 @@
       "uninstall_failedNote": "Odinštalátor zlyhal a odinštalovanie zostalo nedokončené. Skontrolujte jeho výstup a spustite ho znova."
     },
     "permissions": {
-      "root": "Beží ako root, bez izolácie",
       "hostService": "Inštaluje službu na hostiteľa",
       "lxcApp": "Vytvára kontajner LXC pre svoju aplikáciu",
       "networkAny": "Pripája sa na ľubovoľnú sieťovú adresu",
-      "monitorApi": "Číta API Monitora vlastným tokenom len na čítanie, ktorý sa pri odinštalovaní zruší"
+      "monitorApi": "Číta API Monitora vlastným tokenom len na čítanie, ktorý sa pri odinštalovaní zruší",
+      "root": "Spustí svoju službu alebo svoj kolektor ako root (kolektor je stále v systéme iba na čítanie)"
     },
     "unsupported": {
       "product": "Tento plugin nie je pre tento produkt Proxmox.",
@@ -9424,7 +9641,6 @@
       "updateAvailable": "K dispozícii je aktualizácia",
       "installed": "Nainštalované",
       "loadFailed": "Pluginy sa nepodarilo načítať.",
-      "empty": "Pridané repozitáre nemajú žiadne platné pluginy.",
       "terminalInstall": "Inštalovať {name}",
       "terminalUpdate": "Aktualizovať {name}",
       "terminalDescription": "Inštalátor pluginu, spustený z jeho priečinka.",
@@ -9442,13 +9658,8 @@
       "homepage": "Webová stránka",
       "thirdPartyNote": "ProxMenux nekontroluje repozitár {name}. Inštalácia z neho je vašou zodpovednosťou.",
       "otherSource": "Plugin s týmto identifikátorom je už nainštalovaný z iného zdroja.",
-      "standalone": "Samostatná aplikácia",
-      "standaloneHint": "Ponecháva si vlastnú adresu ({address}) a vlastné prihlásenie.",
-      "showTab": "Zobraziť ju aj na karte",
-      "showTabHint": "Na stránke {page} Monitora, s vlastným prihlásením.",
       "updateNote": "K dispozícii je nová verzia pluginu: {from} → {to}.",
       "confirmInstall": "Tento plugin žiada úplný prístup k hostiteľovi. Na potvrdenie napíšte {id}.",
-      "confirmUpdate": "Nová verzia žiada nové oprávnenia alebo iný port. Na potvrdenie napíšte {id}.",
       "install": "Inštalovať",
       "update": "Aktualizovať plugin na {version}",
       "retry": "Spustiť znova",
@@ -9462,14 +9673,26 @@
       "address": "Adresa:",
       "uninstall": "Odinštalovať",
       "uninstallTitle": "Odinštalovať {name}?",
-      "uninstallRemoves": "Odstráni plugin, jeho kartu a jeho bránu z tohto servera.",
       "uninstallRuns": "Spustí odinštalátor jeho aplikácie v termináli.",
       "uninstallKeeps": "Ponechá dáta aplikácie v",
       "terminalUninstall": "Odinštalovať {name}",
       "installsPackages": "Inštaluje balíky",
       "hardware": "Hardvér",
       "service": "Služba",
-      "serviceHint": "Beží ako služba na tomto serveri, bez vlastného webového rozhrania."
+      "serviceHint": "Beží ako služba na tomto serveri, bez vlastného webového rozhrania.",
+      "program": "Program na tomto serveri",
+      "programHint": "Jeho inštalátor pridá na tento server program, z ktorého jeho bloky čítajú svoje dáta.",
+      "forceRemove": "Odstráňte bez odinštalačného programu",
+      "forceRemoveTitle": "Odstrániť {name} bez jeho odinštalačného programu?",
+      "empty": "Pre tento server nie sú dostupné žiadne doplnky.",
+      "standalone": "Samostatne",
+      "standaloneHint": "Zachováva si svoju vlastnú adresu ({address}) a svoje vlastné prihlásenie bez karty na monitore.",
+      "confirmUpdate": "Nová verzia požiada o nové povolenia alebo balíčky alebo presunie svoju aplikáciu na iný port. Potvrďte zadaním {id}.",
+      "uninstallRemoves": "Odstráni doplnok a jeho kartu z tohto servera.",
+      "forceRemoveNote": "Odstráni doplnok a jeho kartu z monitora bez opätovného spustenia odinštalačného programu. To, čo je jeho aplikácia nainštalovaná na serveri, tam zostane.",
+      "integrated": "Vnútri monitora (odporúčané)",
+      "integratedHint": "Otvorí sa na karte stránky {page} s vašou reláciou Monitor, bez vlastného prihlásenia, a je prístupný iba cez Monitor.",
+      "integratedInstalled": "Otvorí sa na karte na stránke {page} monitora."
     },
     "repositories": {
       "title": "Repozitáre pluginov",
@@ -9506,6 +9729,11 @@
         "error": "Chyba",
         "off": "Vypnuté"
       }
+    },
+    "openWindow": "Otvoriť v novom okne",
+    "tab": {
+      "failed": "{name} sa nepodarilo otvoriť.",
+      "retry": "Skúste to znova"
     }
   }
 }

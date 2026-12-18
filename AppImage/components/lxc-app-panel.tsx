@@ -153,6 +153,11 @@ interface DetectedApp {
   scheme?: "http" | "https" | null
 }
 
+interface OciChangedMember {
+  vmid: number
+  name?: string | null
+}
+
 interface AppState {
   installed_version: string | null
   latest_version: string | null
@@ -169,6 +174,15 @@ interface AppState {
   latest_image_created?: string | null
   image_reference?: string | null
   image_repository?: string | null
+  // A stack: whether the image of its main container changed, and the
+  // members whose image changed.
+  image_update_available?: boolean | null
+  changed_members?: OciChangedMember[] | null
+  // The member whose image could not be checked: the error is its own.
+  failed_member?: OciChangedMember | null
+  // The image the catalog installs now, when it is not the one this
+  // installation keeps.
+  catalog_reference?: string | null
 }
 
 // The repository of an OCI image, shown the way the repository of a tracked
@@ -217,7 +231,7 @@ interface DetectorTestResult {
   }
   upstream: {
     configured: boolean
-    type: "github" | "http_json" | "docker_hub" | null
+    type: "github" | "http_json" | "docker_hub" | "oci_image" | null
     version: string | null
     published_at?: string | null
     error: string | null
@@ -654,8 +668,12 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
   const [discoveringLocalLogo, setDiscoveringLocalLogo] = useState(false)
   const iconRequest = useRef(0)
   const iconAbort = useRef<AbortController | null>(null)
+  const detectorRequest = useRef(0)
   const setEditing: typeof setEditingState = value => {
     // Invalidate synchronously, including before React commits a batched edit.
+    detectorRequest.current += 1
+    setTestingDetector(false)
+    setDetectorTest(null)
     iconRequest.current += 1
     iconAbort.current?.abort()
     setDiscoveringLocalLogo(false)
@@ -817,6 +835,18 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     }
     if (lower.startsWith("registry unreachable")) {
       return t("vmLxc.appEditor.upstreamErrorRegistry")
+    }
+    if (lower.startsWith("postgres major change")) {
+      return t("vmLxc.appEditor.upstreamErrorPostgresMajor")
+    }
+    if (lower.startsWith("registry access refused")) {
+      return t("vmLxc.appEditor.upstreamErrorRegistryRefused")
+    }
+    if (lower.startsWith("image tag not found")) {
+      return t("vmLxc.appEditor.upstreamErrorImageNotFound")
+    }
+    if (lower.startsWith("image platform unsupported")) {
+      return t("vmLxc.appEditor.upstreamErrorPlatform")
     }
     return localizeAppEditorError(msg, t)
   }
@@ -1196,7 +1226,6 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     setBinaryArgsInput((seed.binary_args || []).join(", "))
     setCommandArgvInput((seed.command_argv || []).join(", "))
     setEditing({ appId: existing?.id || null, draft: seed, targetVmid: vmid })
-    setDetectorTest(null)
     setError(null)
   }, [suggestions, vmid, sidecar, isOciAdguard, adguardSetupAvailable])
 
@@ -1204,7 +1233,6 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     setEditing(null)
     setBinaryArgsInput("")
     setCommandArgvInput("")
-    setDetectorTest(null)
     setError(null)
   }
 
@@ -1240,7 +1268,10 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
   }
 
   const testDetector = async () => {
-    if (!editing?.draft.installed_via) return
+    if (!editing?.draft.installed_via || editing.targetVmid !== vmid || targetRef.current !== vmid) return
+    const request = ++detectorRequest.current
+    const generation = targetGeneration.current
+    const isCurrent = () => detectorRequest.current === request && targetGeneration.current === generation
     setTestingDetector(true)
     setDetectorTest(null)
     setError(null)
@@ -1250,11 +1281,11 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editing.draft),
       })
-      setDetectorTest(result)
+      if (isCurrent()) setDetectorTest(result)
     } catch (e: any) {
-      setError(e?.message || t("vmLxc.appEditor.detectorTestFailed"))
+      if (isCurrent()) setError(e?.message || t("vmLxc.appEditor.detectorTestFailed"))
     } finally {
-      setTestingDetector(false)
+      if (isCurrent()) setTestingDetector(false)
     }
   }
 
@@ -1540,9 +1571,20 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
   if (editorOpen && editing) {
     const draft = editing.draft
     const method = draft.installed_via || ""
+    const detectorError = (error: string | null) => {
+      if (method === "oci_image") {
+        switch (error) {
+          case "registry unreachable": return t("vmLxc.appEditor.detectorRegistryUnreachable")
+          case "no OCI installation record for this container": return t("vmLxc.appEditor.detectorMissingRecord")
+          case "OCI engine unavailable": return t("vmLxc.appEditor.detectorEngineUnavailable")
+          case "checked with the primary container": return t("vmLxc.appEditor.detectorStackMember")
+          case "missing image digest": return t("vmLxc.appEditor.detectorMissingDigest")
+        }
+      }
+      return localizeUpstreamError(error) || t("vmLxc.appEditor.detectorTestNoVersion")
+    }
     const isPackaged = method === "dpkg" || method === "apk"
     const setField = (patch: Partial<AppConfig>) => {
-      setDetectorTest(null)
       setEditing({ ...editing, draft: { ...draft, ...patch } })
     }
     const iconPorts = draft.ports.filter(entry => typeof entry.port === "number" && entry.port > 0 && entry.port <= 65535)
@@ -1568,7 +1610,8 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
         if (!LOCAL_LOGO_CACHE_PATH.test(result.logo_url) || !result.logo_url.startsWith(`/api/vms/${vmid}/`)) {
           throw new Error("invalid icon response")
         }
-        setEditing(previous => previous === snapshot
+        // A background result does not invalidate a detector test.
+        setEditingState(previous => previous === snapshot
           ? { ...previous, draft: { ...previous.draft, logo_url: result.logo_url } } : previous)
       } catch (error: unknown) {
         if (current()) {
@@ -1620,7 +1663,6 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
         web_path: link.web_path || "/",
         logo_url: link.logo_url || "",
       }
-      setDetectorTest(null)
       setEditing((current) => {
         if (!current) return current
         const currentPorts = current.draft.ports
@@ -1644,7 +1686,8 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
         fetchApi<{ category: string | null }>(`/api/apps/suggest_category?name=${encodeURIComponent(q)}`)
           .then((r) => {
             if (!r?.category) return
-            setEditing((current) => {
+            // A background result does not invalidate a detector test.
+            setEditingState((current) => {
               if (!current) return current
               let changed = false
               const ports = current.draft.ports.map((port) => {
@@ -2646,10 +2689,10 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                     {detectorTest.installed.version ? (
                       <div className="font-mono text-sm text-emerald-400">{detectorTest.installed.version}</div>
                     ) : (
-                      <div className="text-xs text-amber-300">{localizeUpstreamError(detectorTest.installed.error) || t("vmLxc.appEditor.detectorTestNoVersion")}</div>
+                      <div className="text-xs text-amber-300">{detectorError(detectorTest.installed.error)}</div>
                     )}
                     <div className="mt-1.5 text-[10px] text-muted-foreground break-all">
-                      {detectorTest.installed.method || "—"}
+                      {detectorTest.installed.method === "oci_image" ? "OCI" : detectorTest.installed.method || "—"}
                       {detectorTest.installed.effective_regex ? ` · ${detectorTest.installed.effective_regex}` : ""}
                     </div>
                   </div>
@@ -2662,10 +2705,10 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                     ) : detectorTest.upstream.version ? (
                       <div className="font-mono text-sm text-emerald-400">{detectorTest.upstream.version}</div>
                     ) : (
-                      <div className="text-xs text-amber-300">{localizeUpstreamError(detectorTest.upstream.error) || t("vmLxc.appEditor.detectorTestNoVersion")}</div>
+                      <div className="text-xs text-amber-300">{detectorError(detectorTest.upstream.error)}</div>
                     )}
                     {detectorTest.upstream.type && (
-                      <div className="mt-1.5 text-[10px] text-muted-foreground">{detectorTest.upstream.type}</div>
+                      <div className="mt-1.5 text-[10px] text-muted-foreground">{detectorTest.upstream.type === "oci_image" ? "OCI" : detectorTest.upstream.type}</div>
                     )}
                   </div>
                 </div>
@@ -3113,7 +3156,8 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                 // carries and the image it runs — and the image decides.
                 if (app.installed_via === "oci_image") {
                   if (!tracking) return null
-                  const newImage = st?.update_available === true
+                  const newImage = (st?.image_update_available ?? st?.update_available) === true
+                  const changedMembers = (st?.changed_members || []).map((member: OciChangedMember) => member.name || `CT ${member.vmid}`)
                   const appMoved = !!(st?.latest_version && st.latest_version !== st.installed_version)
                   return (
                     <div className="mb-3 grid gap-3 grid-cols-1 sm:grid-cols-2">
@@ -3136,10 +3180,24 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                             {t("vmLxc.appEditor.ociNewImage")}: {ociImageLabel(st?.latest_image_created, st?.latest_digest)}
                             <ArrowUpCircle className="h-5 w-5 text-purple-400 flex-shrink-0" aria-label={t("vmLxc.appEditor.updateAvailableBadge")} />
                           </div>
-                        ) : st?.latest_digest ? (
+                        ) : st?.latest_digest && !changedMembers.length ? (
                           <div className="text-xs text-muted-foreground mt-1">{t("vmLxc.appEditor.ociImageCurrent")}</div>
                         ) : null}
+                        {changedMembers.length > 0 && (
+                          <div className="text-sm font-semibold text-purple-400 mt-1 flex items-center gap-2 break-all">
+                            {t("vmLxc.appEditor.ociMembersUpdated", { members: changedMembers.join(", ") })}
+                            <ArrowUpCircle className="h-5 w-5 text-purple-400 flex-shrink-0" aria-label={t("vmLxc.appEditor.updateAvailableBadge")} />
+                          </div>
+                        )}
                       </div>
+                      {st?.catalog_reference && (
+                        <div className="sm:col-span-2 p-2 rounded-md bg-muted/40 flex items-start gap-2">
+                          <Info className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                          <div className="text-xs text-muted-foreground break-all">
+                            {t("vmLxc.appEditor.ociCatalogImage", { reference: st.catalog_reference })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )
                 }
@@ -3182,7 +3240,14 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
               {tracking && st?.error && (
                 <div className="mb-3 p-2 rounded-md bg-amber-500/10 border border-amber-500/30 flex items-start gap-2">
                   <Info className="h-4 w-4 text-amber-400 flex-shrink-0 mt-0.5" />
-                  <div className="text-xs text-amber-300">{localizeUpstreamError(st.error)}</div>
+                  <div className="text-xs text-amber-300">
+                    {st.failed_member
+                      ? t("vmLxc.appEditor.upstreamErrorMember", {
+                          member: st.failed_member.name || `CT ${st.failed_member.vmid}`,
+                          reason: localizeUpstreamError(st.error),
+                        })
+                      : localizeUpstreamError(st.error)}
+                  </div>
                 </div>
               )}
 

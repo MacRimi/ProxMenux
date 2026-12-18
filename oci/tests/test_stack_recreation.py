@@ -84,7 +84,8 @@ class StackRecreationTests(unittest.TestCase):
     def test_a_path_from_the_host_changes_its_directory_and_its_read_only_mode(self, *_):
         ui = ScriptedUI(["/host-extra", "source", "/host-extra", "read_only", "done"], ["/dev/ttyACM1"],
                         answers=["/mnt/nas/share"])
-        changes = stack_recreation.plan_changes(ui, MEMBER)
+        with patch("proxmenux_oci.host_paths.accept_host_path", return_value=True):
+            changes = stack_recreation.plan_changes(ui, MEMBER)
         self.assertEqual(changes["change_mounts"], {"/host-extra": {"source": "/mnt/nas/share", "read_only": True}})
         self.assertEqual(changes["remove_mounts"], [])
 
@@ -100,6 +101,7 @@ class StackRecreationTests(unittest.TestCase):
             self.assertIn(expected, text)
 
 
+@patch("oci_host_mounts.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 class StackModifyValidationTests(unittest.TestCase):
     def setUp(self):
         import oci_stack_modify
@@ -114,7 +116,8 @@ class StackModifyValidationTests(unittest.TestCase):
                 "add_devices": [], **values}
 
     def test_only_a_mounted_path_from_the_host_changes_its_directory(self):
-        with patch.object(self.modify.host_mounts, "validate_source"):
+        with patch.object(self.modify.host_mounts, "validate_source"), \
+                patch.object(self.modify, "creatable", return_value=True):
             self.modify.validate(129, self.changes(change_mounts={"/host-extra": {"source": "/mnt/nas"}}))
             self.modify.validate(129, self.changes(change_mounts={"/media-extra": {"read_only": True}}))
             for change in ({"/nope": {"source": "/mnt/nas"}}, {"/media-extra": {"source": "/mnt/nas"}},
@@ -126,7 +129,7 @@ class StackModifyValidationTests(unittest.TestCase):
         calls = []
         self.modify.run.side_effect = lambda *args: calls.append(args) or "\n".join(
             f"{key}: {value}" for key, value in CONFIG.items()) + "\n"
-        with patch.object(self.modify, "host_directory", side_effect=lambda path: path), \
+        with patch.object(self.modify, "host_directory", side_effect=lambda path, *_owner: path), \
                 patch.object(self.modify.oci_nested_mounts, "follow"):
             self.modify.apply(129, self.changes(change_mounts={"/host-extra": {"source": "/mnt/nas",
                                                                                "read_only": True}}))

@@ -8,7 +8,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "AppImage/scripts"))
 
-import plugin_firewall  # noqa: E402
+import plugin_proxy  # noqa: E402
 import plugins  # noqa: E402
 
 
@@ -33,7 +33,6 @@ class PluginTests(unittest.TestCase):
                       mock.patch.object(plugins, "_port_free", lambda port: port != 8101)):
             patch.start()
             self.addCleanup(patch.stop)
-        plugins._tabs_cache["entries"] = None
 
     def install(self, data, folder=None, icon=None):
         path = self.root / (folder or data["id"])
@@ -91,80 +90,129 @@ class PluginTests(unittest.TestCase):
         with self.assertRaises(plugins.PluginError):
             plugins.set_enabled("easyzfs", True)
 
-    def test_a_tab_gets_the_first_free_gateway_port(self):
-        self.install(manifest())
-        self.install(manifest(id="other", name="Other"))
-        plugins.set_tab("easyzfs", True)
-        plugins.set_enabled("easyzfs", True)
-        plugins.set_tab("other", True)
-        state = json.loads((self.root / "state.json").read_text())
-        self.assertEqual(state["easyzfs"]["gateway_port"], 8100)
-        self.assertEqual(state["other"]["gateway_port"], 8102)
+    def set_state(self, plugin_id, **values):
+        path = self.root / "state.json"
+        state = json.loads(path.read_text()) if path.exists() else {}
+        state[plugin_id] = dict(state.get(plugin_id) or {}, **values)
+        path.write_text(json.dumps(state))
 
-    def test_only_enabled_plugins_with_a_tab_show_and_by_area(self):
+    def test_integrated_apps_show_in_their_page_by_area(self):
         self.install(manifest(), icon=b"<svg/>")
-        self.assertEqual(plugins.page_tabs("storage", lambda area: True), [])
-        plugins.set_tab("easyzfs", True)
+        self.set_state("easyzfs", mode="integrated", status="installed", enabled=False, app_secret="k" * 64)
         self.assertEqual(plugins.page_tabs("storage", lambda area: True), [])
         plugins.set_enabled("easyzfs", True)
         tabs = plugins.page_tabs("storage", lambda area: True)
-        self.assertEqual([(t["id"], t["port"]) for t in tabs], [("easyzfs", 8100)])
+        self.assertEqual([(t["id"], t["path"]) for t in tabs], [("easyzfs", "/plugins/easyzfs/")])
         self.assertTrue(tabs[0]["icon"].startswith("data:image/svg+xml;base64,"))
+        self.assertNotIn("k" * 64, json.dumps(tabs))
         self.assertEqual(plugins.page_tabs("storage", lambda area: area != "node"), [])
         self.assertEqual(plugins.page_tabs("network", lambda area: True), [])
+        self.assertEqual(plugins.app_target("easyzfs")["port"], 8880)
+        # Standalone, busy or without its key, it is not served by the Monitor.
+        for change in ({"mode": "standalone"}, {"status": "updating"}, {"app_secret": ""}):
+            self.set_state("easyzfs", **change)
+            self.assertIsNone(plugins.app_target("easyzfs"), change)
+            self.assertEqual(plugins.page_tabs("storage", lambda area: True), [])
+            self.set_state("easyzfs", mode="integrated", status="installed", app_secret="k" * 64)
+        self.assertNotIn("app_secret", json.dumps(plugins.summary(plugins._find("easyzfs"))))
+
+    def test_integrated_mode_needs_a_web_interface(self):
+        self.assertIn("integrated mode needs app.port",
+                      plugins.validate(manifest(app={"runtime": "host", "modes": ["integrated"]}), "easyzfs"))
+        self.assertEqual(plugins.validate(manifest(app={"runtime": "host", "port": 8880,
+                                                        "modes": ["integrated", "standalone"]}), "easyzfs"), [])
 
     def test_a_large_icon_is_left_out(self):
         self.install(manifest(), icon=b"x" * (plugins.ICON_MAX_BYTES + 1))
         self.assertEqual(plugins.icon("easyzfs"), "")
 
-    def test_frame_sources_use_the_host_of_the_browser(self):
-        self.install(manifest())
-        plugins.set_tab("easyzfs", True)
-        plugins.set_enabled("easyzfs", True)
-        self.assertEqual(plugins.frame_sources("https", "192.168.0.50:8008"), ["https://192.168.0.50:8100"])
-        self.assertEqual(plugins.frame_sources("http", "[fd00::5]:8008"), ["http://[fd00::5]:8100"])
-        self.assertEqual(plugins.frame_sources("http", "pve.lan"), ["http://pve.lan:8100"])
+    def test_the_manifest_follows_the_readme(self):
+        self.assertIn("invalid permissions", plugins.validate(manifest(permissions=["exec:/bin/sh"]), "easyzfs"))
+        self.assertIn("invalid permissions", plugins.validate(manifest(permissions=["network:10.0.0.0/8"]), "easyzfs"))
+        self.assertEqual(plugins.validate(manifest(permissions=["host:service", "root", "network:any",
+                                                                "monitor:api:read"]), "easyzfs"), [])
+        self.assertIn("unknown area", plugins.validate(manifest(area="menux"), "easyzfs"))
+        for runtime in ("oci", "lxc", "vm"):
+            self.assertEqual(plugins.validate(manifest(app={"runtime": runtime, "modes": ["standalone"]}), "easyzfs"), [])
 
-    def test_a_container_app_has_no_tab_yet(self):
-        self.install(manifest(app={"runtime": "lxc", "port": 8880, "modes": ["standalone"]}))
+    def test_a_failed_uninstall_can_be_removed_without_the_uninstaller(self):
+        data = manifest()
+        data["app"]["uninstall"] = ["app/install.sh", "--uninstall"]
+        self.install(data)
         with self.assertRaises(plugins.PluginError):
-            plugins.set_tab("easyzfs", True)
+            plugins.uninstall("easyzfs", force=True)
+        self.assertEqual(plugins.uninstall("easyzfs"), "uninstall")
+        plugins.finish_run("easyzfs", "uninstall", 1)
+        self.assertEqual(plugins.status(plugins._find("easyzfs")), "uninstall_failed")
+        with mock.patch("plugin_collector.forget"):
+            self.assertIsNone(plugins.uninstall("easyzfs", force=True))
+        self.assertFalse((self.root / "easyzfs").exists())
+        self.assertNotIn("easyzfs", json.loads((self.root / "state.json").read_text()))
 
 
-class FirewallTests(unittest.TestCase):
+class SessionTests(unittest.TestCase):
+    """The cookie of an integrated app and the identity the app receives."""
+
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
-        self.host_fw = self.root / "host.fw"
-        for patch in (mock.patch.object(plugin_firewall.security_manager, "HOST_FW_DIR", str(self.root)),
-                      mock.patch.object(plugin_firewall.security_manager, "CLUSTER_FW", str(self.root / "cluster.fw")),
-                      mock.patch.object(plugin_firewall.security_manager, "_pve_firewall_apply", lambda: (0, "", ""))):
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = mock.patch.object(plugin_proxy, "_key", lambda: b"monitor-key")
+        patch.start()
+        self.addCleanup(patch.stop)
 
-    def test_the_gateway_port_copies_the_monitor_rule(self):
-        self.host_fw.write_text("[OPTIONS]\nenable: 1\n\n[RULES]\n\n"
-                                "IN ACCEPT -source 192.168.0.0/24 -p tcp -dport 8008 -log nolog # ProxMenux Monitor\n")
-        self.assertTrue(plugin_firewall.open_port(8100, "easyzfs"))
-        self.assertTrue(plugin_firewall.open_port(8100, "easyzfs"))
-        lines = self.host_fw.read_text().splitlines()
-        rule = "IN ACCEPT -source 192.168.0.0/24 -p tcp -dport 8100 -log nolog # ProxMenux plugin easyzfs"
-        self.assertEqual(lines.count(rule), 1)
-        self.assertEqual(lines[lines.index("[RULES]") + 1], rule)
-        self.assertTrue(plugin_firewall.close_port(8100))
-        self.assertNotIn(rule, self.host_fw.read_text())
-        self.assertIn("-dport 8008", self.host_fw.read_text())
+    def test_a_session_is_for_its_app_and_expires(self):
+        value = plugin_proxy.issue("easyzfs", "Pedro", "admin")
+        self.assertEqual(plugin_proxy.read("easyzfs", value)["u"], "Pedro")
+        self.assertIsNone(plugin_proxy.read("proxdnx", value))
+        raw, _, signature = value.partition(".")
+        self.assertIsNone(plugin_proxy.read("easyzfs", raw + "." + "0" * len(signature)))
+        self.assertIsNone(plugin_proxy.read("easyzfs", "nonsense"))
+        forged = __import__("base64").urlsafe_b64encode(json.dumps(
+            {"p": "easyzfs", "u": "x", "r": "admin", "e": 9999999999}).encode()).decode().rstrip("=")
+        self.assertIsNone(plugin_proxy.read("easyzfs", forged + "." + signature))
+        with mock.patch.object(plugin_proxy.time, "time", lambda: 4102444800):
+            self.assertIsNone(plugin_proxy.read("easyzfs", value))
 
-    def test_without_a_monitor_rule_nothing_is_added(self):
-        self.host_fw.write_text("[OPTIONS]\nenable: 1\n")
-        self.assertFalse(plugin_firewall.open_port(8100, "easyzfs"))
-        self.assertEqual(self.host_fw.read_text(), "[OPTIONS]\nenable: 1\n")
+    def test_a_session_is_never_a_monitor_token(self):
+        import jwt
+        value = plugin_proxy.issue("easyzfs", "Pedro", "admin")
+        with self.assertRaises(jwt.InvalidTokenError):
+            jwt.decode(value, "monitor-key", algorithms=["HS256"])
+
+    def test_the_role_follows_the_profile(self):
+        import permissions
+        self.assertEqual(plugin_proxy.role_of(permissions.permissions_of("admin"), "node"), "admin")
+        self.assertEqual(plugin_proxy.role_of(permissions.permissions_of("operator"), "node"), "user")
+        self.assertEqual(plugin_proxy.role_of(permissions.permissions_of("observer"), "node"), "viewer")
+        self.assertIsNone(plugin_proxy.role_of(permissions.permissions_of("custom:apps:"), "node"))
+
+    def test_the_identity_is_signed_with_the_key_of_the_plugin(self):
+        import hashlib
+        import hmac
+        # The key is given as 64 hexadecimal characters and signs as its 32 bytes.
+        key = "a1" * 32
+        headers = plugin_proxy.identity(key, "Pedro", "viewer", now=1700000000)
+        expected = hmac.new(bytes.fromhex(key), b"Pedro\nviewer\n1700000000", hashlib.sha256).hexdigest()
+        self.assertEqual(headers, {"X-ProxMenux-User": "Pedro", "X-ProxMenux-Role": "viewer",
+                                   "X-ProxMenux-Timestamp": "1700000000", "X-ProxMenux-Signature": expected})
+
+    def test_cookies_of_the_app_stay_on_its_path(self):
+        base = "/plugins/easyzfs/"
+        self.assertEqual(plugin_proxy._cookie_on_path("sid=1; Path=/; Domain=example.com; HttpOnly", base),
+                         "sid=1; HttpOnly; Path=/plugins/easyzfs/")
+        self.assertEqual(plugin_proxy._cookie_on_path("sid=1; Path=/plugins/easyzfs/api", base),
+                         "sid=1; Path=/plugins/easyzfs/api")
+        self.assertIsNone(plugin_proxy._cookie_on_path("proxmenux_plugin=x; Path=/", base))
+        self.assertEqual(plugin_proxy._without_private("a=1; proxmenux_plugin=x; PVEAuthCookie=t; b=2"), "a=1; b=2")
+        self.assertIsNone(plugin_proxy._cookie_on_path("PVEAuthCookie=x; Path=/", base))
+        self.assertEqual(plugin_proxy._location("http://127.0.0.1:8880/plugins/easyzfs/login", 8880, base),
+                         "/plugins/easyzfs/login")
+        self.assertEqual(plugin_proxy._location("http://127.0.0.1:8880/other", 8880, base), base)
+        self.assertEqual(plugin_proxy._location("https://example.com/x", 8880, base), "https://example.com/x")
+
 
 class AppVersionTests(unittest.TestCase):
     """The version shown is the one the app reports, not the package's."""
 
-    def serve(self, status, body):
+    def serve(self, status, body, only=None):
         import http.server
         import threading
 
@@ -173,6 +221,11 @@ class AppVersionTests(unittest.TestCase):
                 pass
 
             def do_GET(self):
+                if only and self.path != only:
+                    self.send_response(404)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -185,14 +238,21 @@ class AppVersionTests(unittest.TestCase):
         plugins._app_versions.clear()
         return server.server_address[1]
 
-    def plugin(self, port, state="installed"):
+    def plugin(self, port, state="installed", mode=None):
         data = manifest()
         data["app"] = dict(data["app"], port=port, version="/api/version")
-        return {"id": "easyzfs", "manifest": data, "problems": [], "state": {"status": state}}
+        return {"id": "easyzfs", "manifest": data, "problems": [],
+                "state": {"status": state, **({"mode": mode} if mode else {})}}
 
     def test_the_app_reports_its_version(self):
         port = self.serve(200, b'{"version": "2.9.33", "go": "1.24"}')
         self.assertEqual(plugins.app_version(self.plugin(port)), "2.9.33")
+
+    def test_an_integrated_app_reports_it_under_its_base_path(self):
+        port = self.serve(200, b'{"version": "2.9.34"}', only="/plugins/easyzfs/api/version")
+        self.assertEqual(plugins.app_version(self.plugin(port, mode="integrated")), "2.9.34")
+        plugins._app_versions.clear()
+        self.assertEqual(plugins.app_version(self.plugin(port)), "")
 
     def test_no_version_when_the_app_asks_for_a_sign_in_or_answers_nonsense(self):
         for status, body in ((401, b'{"error": "unauthorized"}'), (200, b"<html>"), (200, b'{"version": "<b>x</b>"}')):

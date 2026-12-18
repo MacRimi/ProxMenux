@@ -243,7 +243,8 @@ class PreparationTests(unittest.TestCase):
             {'vmid': 9662, 'healthcheck': {'type': 'completed'}}]}}}
         adapter = native.NativeAdapter(Path('/registry'), Path('/journal'), {'primary_vmid': 9662, 'members': [record]})
         state = {'prepared': {'9662': {'unchanged': True, 'digest': 'sha256:fixed'}}}
-        with patch.object(adapter, 'prepare', return_value={'archive': 'job.tar'}) as prepare:
+        with patch.object(adapter, 'prepare', return_value={'archive': 'job.tar'}) as prepare, \
+                patch.object(native.compose_jobs, 'check_monitor_abi'):
             adapter.prepare_changed_stack(state)
         prepare.assert_called_once_with(adapter.records[9662], 'update', force=True, required_digest='sha256:fixed')
         self.assertEqual(state['prepared']['9662'], {'archive': 'job.tar'})

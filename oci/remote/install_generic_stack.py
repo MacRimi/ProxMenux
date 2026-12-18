@@ -13,7 +13,6 @@ import json
 import os
 from pathlib import Path
 import re
-import socket
 import ssl
 import subprocess
 import sys
@@ -26,12 +25,14 @@ import uuid
 import xml.etree.ElementTree as ET
 
 from allocate_private_network import allocate_network, existing_bridges, existing_networks
+import oci_halt_relay
 import oci_instances
 import oci_nested_mounts
 import oci_stack_public_routes
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, stop_spinner, log
 import oci_mount_lock
 import oci_stack_vmids
+import oci_uncaught_log
 
 HERE = Path(__file__).resolve().parent
 LOG_DIR = Path(os.environ.get('OCI_LOG_DIR', '/var/log/proxmenux/oci'))
@@ -107,6 +108,24 @@ def persist_instances(deployment, services, primary_id=None):
             oci_instances.resume_assembly(oci_instances.ROOT, primary_id)
         else:
             oci_instances.publish_stack(oci_instances.ROOT, None, template, deployment, services)
+
+
+def report_halt_relay(services):
+    """A member whose first process does not handle the stop signal of Proxmox
+    is left as it started: the running stack is not restarted, and the next
+    update of the stack starts it behind the init and checks it there. A
+    one-shot job is never read."""
+    for service in services:
+        if service['healthcheck'].get('type') == 'completed':
+            continue
+        try:
+            found = oci_halt_relay.probe(int(service['vmid']))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            found = f'failed: {error}'
+        log(LOG, f"Stop signal of PID 1 of {service['name']}: {found}")
+        if found == 'drops':
+            msg_warn(f"{translate('The application does not answer the stop request of Proxmox yet; stop it with Stop. Its next update while it runs starts it behind an init that passes on the request.')} "
+                     f"({service['name']})")
 
 
 def refresh_notes(services):
@@ -610,6 +629,26 @@ def apply_volume_preparation(service, mount, target, imported_owner=None):
     return True, owner
 
 
+def warn_unwritable(service, mount, imported_owner):
+    """An existing host directory keeps its owner: tell when the member
+    cannot write to it as the user its application runs as."""
+    import oci_host_mounts
+    preparations = service.get('template', {}).get('proxmox', {}) \
+        .get('installer_profile', {}).get('volume_preparations', [])
+    strategy = next((p.get('owner_strategy') for p in preparations
+                     if p.get('container_path') == mount['container_path']
+                     and p.get('only_when_mount_type', 'host-bind') == 'host-bind'), None)
+    try:
+        uid, gid = resolve_volume_owner(service, strategy if strategy == 'mapped-root' else 'mapped-application-user',
+                                        imported_owner)
+    except (RuntimeError, KeyError, TypeError, ValueError):
+        return
+    if oci_host_mounts.unwritable(mount['source'], uid, gid, mount['container_path']):
+        message = oci_host_mounts.unwritable_warning(mount['source'], uid, gid)
+        log(LOG, message)
+        msg_warn(message)
+
+
 def attach_mounts(service, temporary):
     """Populate new managed volumes from the image, preserving its ownership."""
     vmid = service['vmid']
@@ -648,6 +687,11 @@ def attach_mounts(service, temporary):
             if not source.is_absolute() or ',' in str(source) or '\n' in str(source):
                 raise RuntimeError(translate('Invalid shared path'))
             if not source.exists():
+                import oci_host_mounts
+                try:
+                    oci_host_mounts.refuse_unmounted(str(source))
+                except ValueError as error:
+                    raise RuntimeError(str(error)) from None
                 shared_owner = mount.get('host_owner')
                 if shared_owner is not None:
                     if (not isinstance(shared_owner, list) or len(shared_owner) != 2
@@ -657,6 +701,8 @@ def attach_mounts(service, temporary):
                 source.mkdir(parents=True)
                 os.chown(source,*owner[:2])
                 source.chmod(owner[2])
+            elif source.is_dir() and not mount.get('read_only'):
+                warn_unwritable(service, mount, imported_owner)
             if not source.is_dir():
                 raise RuntimeError(translate('The shared destination is not a directory'))
             value=f"{source},mp={mount['container_path']},backup=0"
@@ -690,15 +736,15 @@ def attach_mounts(service, temporary):
     oci_nested_mounts.follow(vmid)
 
 
-def web_answers(vmid, url, opener, verify_tls=False):
+def web_answers(vmid, url, opener, verify_tls=False, limit=4):
     from oci_installation_state import container_curl
     curl = container_curl(vmid, lambda *args: run(*args).encode())
     if curl != ['curl']:
         tls_args = [] if verify_tls else ['--insecure']
-        run(*curl, '-fsS', '--noproxy', '*', '-o', '/dev/null', '--max-time', '4', *tls_args, url)
+        run(*curl, '-fsS', '--noproxy', '*', '-o', '/dev/null', '--max-time', str(limit), *tls_args, url)
         return True
     try:
-        with opener.open(url,timeout=4) as response:
+        with opener.open(url,timeout=limit) as response:
             return response.status<400
     except urllib.error.HTTPError as error:
         error.close()
@@ -718,7 +764,8 @@ def wait_web(primary, url):
         if run('pct','status',primary['vmid']).strip()!='status: running':
             raise RuntimeError(f"{translate('The container stopped:')} {primary['name']} (CT {primary['vmid']})")
         try:
-            if web_answers(primary['vmid'], url, opener, verify_tls=verify_tls):
+            left = max(1, min(4, int(deadline-time.monotonic())))
+            if web_answers(primary['vmid'], url, opener, verify_tls=verify_tls, limit=left):
                 check = primary['healthcheck']
                 if check.get('type') == 'exec':
                     remaining = max(1, deadline-time.monotonic())
@@ -730,6 +777,7 @@ def wait_web(primary, url):
         except Exception:
             pass
         if time.monotonic()>=deadline:
+            oci_uncaught_log.report(primary['vmid'], lambda line: log(LOG, line))
             raise RuntimeError(f"{translate('The application did not pass its HTTP check:')} {primary['name']}")
         time.sleep(3)
 
@@ -998,6 +1046,18 @@ def finish_independent_suite(services, subnet):
     return result
 
 
+def check_job_monitor(services):
+    """A one-time job is read through the LXC monitor; refuse before any
+    container is created when this host's monitor cannot report its end."""
+    if not any((service.get('healthcheck') or {}).get('type') == 'completed' for service in services):
+        return
+    import oci_compose_jobs
+    try:
+        oci_compose_jobs.check_monitor_abi()
+    except oci_compose_jobs.JobError as error:
+        raise RuntimeError(f"{translate('The end of a one-time job of this stack cannot be read with the LXC version of this host; nothing was changed:')} {error}") from error
+
+
 def check_selinux_labels(template, enforcing_path=Path('/sys/fs/selinux/enforce')):
     if (template.get('proxmox', {}).get('custom_compose_selinux_labels')
             and enforcing_path.is_file() and enforcing_path.read_text().strip() == '1'):
@@ -1017,6 +1077,7 @@ def main():
     if os.geteuid()!=0:
         raise RuntimeError(translate('The installer must run as root on Proxmox VE'))
     check_selinux_labels(json.loads(Path(sys.argv[1]).read_text()))
+    check_job_monitor(deployment['services'])
     init_log(deployment.get('stack_name') or 'stack')
     services = copy.deepcopy(deployment['services'])
     independent = bool(deployment.get('suite_arr'))
@@ -1025,7 +1086,7 @@ def main():
     created = []
     bridge_created = False
     lifecycle = None
-    node = socket.gethostname()
+    node = oci_instances.local_node()
     # Serialize this installer's allocation through creation, and let pct enforce ownership.
     msg_info(translate('Reserving a private network...'))
     with open('/run/lock/proxmenux-private-network.lock','w') as lock, tempfile.TemporaryDirectory(prefix='proxmenux-stack-') as tmp:
@@ -1106,6 +1167,7 @@ def main():
             fcntl.flock(lock,fcntl.LOCK_UN)
             if independent:
                 result = finish_independent_suite(services,subnet)
+                report_halt_relay(services)
                 persist_instances(deployment, services)
                 refresh_notes(services)
                 result.update(completion_notes=list(deployment.get('completion_notes',[])), log=LOG)
@@ -1114,8 +1176,12 @@ def main():
             install_public_routes(services, primary_id, bridge)
             bind_completed_jobs(services)
             hook_spec = Path(tmp)/'lifecycle.json'
+            # Each dependency with its installation: the hook starts no other
+            # container that takes its VMID later.
             write_json(hook_spec,{'schema':1,'stack':deployment['stack_name'],'dependencies':[
-                {'vmid':s['vmid'],'label':s['name'],'healthcheck':s['healthcheck']} for s in services if not s['main'] and not s.get('deferred_setup')]})
+                {'vmid':s['vmid'],'label':s['name'],'healthcheck':s['healthcheck'],
+                 'installation_id':oci_instances.read(oci_instances.ROOT, s['vmid'])['installation_id']}
+                for s in services if not s['main'] and not s.get('deferred_setup')]})
             if len(services) > 1:
                 msg_info(translate('Installing the stack startup hook...'))
                 run('bash',HERE/'stack_dependency_hook.sh','--install',primary_id,hook_spec,capture=False)
@@ -1132,13 +1198,19 @@ def main():
             msg_ok(f"{translate('Application responding:')} {public_url}")
             if primary['public_environment']:
                 msg_info(translate('Applying the LAN address to the application URLs...'))
-                run('pct','shutdown',primary_id,'--timeout','180',timeout=200)
+                try:
+                    oci_halt_relay.stop(int(primary_id), 180)
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    log(LOG, f'stop of CT {primary_id}: {error}')
+                    raise RuntimeError(f"{translate('The container did not stop to update its persistent configuration:')} "
+                                       f"CT {primary_id}") from None
                 config=Path(f'/etc/pve/lxc/{primary_id}.conf')
                 config.write_text(apply_frontend_environment(primary, config.read_text(), lan))
                 run('pct','start',primary_id,capture=False,timeout=600)
                 wait_web(primary,url)
                 msg_ok(translate('LAN address applied to the application URLs'))
             result=results[primary['name']]
+            report_halt_relay(services)
             persist_instances(deployment, services, primary_id)
             refresh_notes(services)
             # The credentials of the main service come from its own installation.

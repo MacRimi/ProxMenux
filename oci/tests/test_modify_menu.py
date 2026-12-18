@@ -177,7 +177,7 @@ class ModifyDispatchTests(unittest.TestCase):
         saved = record()
         row = {'vmid': 115, 'reason': 'matched', 'stack': False, 'pending': False, 'status': 'installed'}
         with patch.object(management.images, 'offer_removal', offer or Mock()), \
-                patch.object(management, 'carry_records', return_value={}), \
+                patch.object(management, 'carry_records', side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')), \
                 patch.object(management, 'check_selected', return_value=row), \
                 patch.object(management, '_work_backup_ready', return_value=True), \
                 patch.object(oci_instances, 'read', return_value=saved), \

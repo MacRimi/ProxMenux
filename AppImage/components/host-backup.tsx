@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, type CSSProperties } from "react"
 import useSWR from "swr"
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { Button } from "./ui/button"
@@ -13,37 +13,7 @@ import { Checkbox } from "./ui/checkbox"
 import { ScrollArea } from "./ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import {
-  DatabaseBackup,
-  Clock,
-  HardDrive,
-  Server,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Loader2,
-  PlayCircle,
-  Archive,
-  FileSearch,
-  Calendar,
-  Trash2,
-  Plus,
-  ChevronRight,
-  ChevronLeft,
-  Pencil,
-  Save,
-  Download,
-  FileText,
-  Power,
-  RefreshCw,
-  Lock,
-  Eye,
-  Network,
-  Cpu,
-  Package,
-  ShieldCheck,
-  Info,
-  ListTree,
-  History,
+  DatabaseBackup, Clock, HardDrive, Server, CheckCircle2, AlertTriangle, XCircle, Loader2, PlayCircle, Archive, FileSearch, Calendar, Trash2, Plus, ChevronRight, ChevronLeft, Pencil, Save, Download, FileText, Power, RefreshCw, Lock, Eye, Network, Cpu, Package, Info, ListTree, History,
 } from "lucide-react"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { RestoreProgressCard } from "./restore-progress-card"
@@ -51,7 +21,8 @@ import { fetchApi, getApiUrl } from "../lib/api-config"
 import { hostBackupErrorText } from "../lib/host-backup-messages"
 import { fetchTerminalTicket } from "../lib/terminal-ws"
 import { formatStorage, formatBytes, cancelButtonClass } from "../lib/utils"
-import { getStorageUsageColor } from "../lib/storage-usage-color"
+import { measureText } from "../lib/measure-text"
+import { LIST_ROW_BG, LIST_ROW_HOVER, LIST_TRACK, LIST_ROW_STATIC } from "./list-rows"
 import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
 
@@ -1060,8 +1031,11 @@ export function HostBackup() {
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-blue-500" />
             <CardTitle className="text-base font-semibold">{t("backup.jobs.scheduledTitle")}</CardTitle>
-            <Badge variant="outline" className="ml-1">
-              {jobsResp?.jobs?.filter((j) => !j.manual).length ?? 0}
+            <Badge variant="outline" className="ml-1 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
+              {t("backup.jobs.activeCount", {
+                active: jobsResp?.jobs?.filter((j) => !j.manual && j.enabled).length ?? 0,
+                total: jobsResp?.jobs?.filter((j) => !j.manual).length ?? 0,
+              })}
             </Badge>
           </div>
           {capabilities.backup && (<Button
@@ -1082,159 +1056,93 @@ export function HostBackup() {
               {t("backup.common.loading")}
             </div>
           ) : jobsResp.jobs.filter((j) => !j.manual).length === 0 ? null : (
-            <div className="space-y-2">
+            <div className="space-y-1" style={jobColumns(jobsResp.jobs.filter((j) => !j.manual), t)}>
               {actionError && (
                 <div className="text-xs text-red-500 px-3 py-2 rounded-md border border-red-500/30 bg-red-500/10 whitespace-pre-wrap break-words">
                   {actionError}
                 </div>
               )}
+              {/* Column headings, from a tablet up. */}
+              <div className={`hidden gap-x-4 px-3 pb-1 text-xs text-muted-foreground md:grid ${JOB_COLUMNS}`}>
+                <span>{t("backup.jobs.columns.job")}</span>
+                <span>{t("backup.jobs.columns.schedule")}</span>
+                <span>{t("backup.jobs.columns.retention")}</span>
+                <span>{t("backup.jobs.columns.nextRun")}</span>
+                <span>{t("backup.jobs.columns.lastRun")}</span>
+                <span className="text-right">{t("backup.jobs.columns.state")}</span>
+              </div>
               {jobsResp.jobs.filter((j) => !j.manual).map((j) => {
                 const status = parseJobStatus(j.last_status)
                 const running = isJobRunning(j)
-                // While running we override the ok/failed pill with a
-                // running spinner — same way the modal does. Clicking
-                // the row re-opens JobDetailModal which auto-detects
-                // the in-progress state and resumes streaming.
-                const statusBadge = running
-                  ? { label: t("backup.status.running"), cls: "bg-blue-500/10 border-blue-500/40 text-blue-300" }
-                  : status?.result === "ok"
-                    ? { label: "ok", cls: "bg-emerald-500/10 border-emerald-500/40 text-emerald-400" }
-                    : status?.result
-                      ? { label: status.result, cls: "bg-red-500/10 border-red-500/40 text-red-400" }
-                      : null
+                // While running the last run shows a spinner, the same way the
+                // modal does; clicking the row reopens it and resumes streaming.
+                const tone = running ? "blue" : status?.result === "ok" ? "green" : status?.result ? "red" : null
                 const lastRunWhen = formatRunAt(status?.runAt ?? null)
+                const retention = (j.retention || "")
+                  .split(",")
+                  .map((s) => s.trim().match(/^([a-z]+)=(\d+)$/i))
+                  .filter((m): m is RegExpMatchArray => !!m && Number(m[2]) > 0)
+                  .map((m) => `${m[1]} ${m[2]}`)
+                  .join(" · ") || j.retention || "—"
+                const label = (text: string) => <span className="text-muted-foreground md:hidden">{text}</span>
                 return (
                   <button
                     key={j.id}
                     type="button"
                     onClick={() => setViewingJobId(j.id)}
-                    className="w-full text-left flex items-start gap-3 p-3 rounded-md border border-border bg-card hover:bg-white/5 transition-colors group"
+                    // A clickable row as the VM list: its background, lighter
+                    // under the pointer, without border or arrow.
+                    className={`grid w-full grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:gap-y-0 ${JOB_COLUMNS} ${DEST_ROW_BG} ${DEST_ROW_HOVER}`}
                     title={t("backup.jobs.openJobTitle")}
                   >
-                    <div className="min-w-0 flex-1 w-full">
-                      {/* Title row */}
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-base truncate" title={j.id}>{j.id}</span>
-                        <Badge variant="outline" className={`text-[10px] uppercase tracking-wide ${methodBadgeCls(j.method)}`}>
-                          {j.method}
+                    <div className="col-span-2 flex min-w-0 items-center gap-2 md:col-span-1">
+                      <span className="truncate font-semibold md:w-[var(--name-w)] md:shrink-0" title={j.id}>{j.id}</span>
+                      <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${methodBadgeCls(j.method)}`}>
+                        {localizedBackendLabel(j.method, t)}
+                      </Badge>
+                      {j.attached && (
+                        <Badge variant="outline" className="whitespace-nowrap text-blue-400 border-blue-400/40 bg-blue-500/5">
+                          {t("backup.status.attached")}
                         </Badge>
-                        {j.manual && (
-                          <Badge variant="outline" className="text-[10px] text-purple-400 border-purple-400/40 bg-purple-500/5">
-                            {t("backup.status.manual")}
-                          </Badge>
-                        )}
-                        {j.attached && (
-                          <Badge variant="outline" className="text-[10px] text-blue-400 border-blue-400/40 bg-blue-500/5">
-                            {t("backup.status.attached")}
-                          </Badge>
-                        )}
-                        {j.encrypted && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] uppercase tracking-wide border-emerald-500/40 text-emerald-400 bg-emerald-500/5"
-                            title={t("backup.jobs.encryptedTitle")}
-                          >
-                            <Lock className="h-3.5 w-3.5" />
-                          </Badge>
-                        )}
-                        {/* Surface the profile mode at row level so the
-                            operator can tell at a glance whether the
-                            job ships the default path set or a custom
-                            list — without having to open the detail
-                            modal. Same wording the modal uses. */}
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] uppercase tracking-wide ${
-                            j.profile_mode === "custom"
-                              ? "border-cyan-500/40 text-cyan-400 bg-cyan-500/5"
-                              : "border-border text-muted-foreground bg-card"
-                          }`}
-                          title={
-                            j.profile_mode === "custom"
-                              ? t("backup.jobs.customProfileTitle")
-                              : t("backup.jobs.defaultProfileTitle")
-                          }
-                        >
-                          {j.profile_mode === "custom" ? t("backup.profile.custom") : t("backup.profile.default")}
+                      )}
+                      {j.encrypted && (
+                        <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 bg-emerald-500/5" title={t("backup.jobs.encryptedTitle")}>
+                          <Lock className="h-3 w-3" />
                         </Badge>
-                        {!j.enabled && !j.manual && (
-                          <Badge variant="outline" className="text-[10px] text-amber-500 border-amber-500/40 bg-amber-500/5">
-                            {t("status.disabled")}
-                          </Badge>
-                        )}
-                      </div>
-
-                      {/* Destination */}
-                      <div className="mt-1 text-sm font-mono text-muted-foreground truncate" title={j.destination}>
-                        {j.destination || "—"}
-                      </div>
-
-                      {/* Stats row — icons in green, values in foreground
-                          white to match the rest of the dashboard. */}
-                      <div className="mt-2 text-xs text-foreground flex items-center gap-x-4 gap-y-1 flex-wrap">
-                        <span className="inline-flex items-center gap-1" title={j.on_calendar}>
-                          <Calendar className="h-3.5 w-3.5 text-green-500" />
-                          <span>{humanizeOnCalendar(j.on_calendar, t)}</span>
-                        </span>
-                        {j.retention && (
-                          <span className="inline-flex items-center gap-1.5 flex-wrap" title={t("backup.jobs.retentionTitle")}>
-                            <Archive className="h-3.5 w-3.5 text-green-500" />
-                            {(() => {
-                              // Backend returns retention as "last=7, daily=7, …".
-                              // Parse and render as labelled chips so the row
-                              // matches the visual style of the modal.
-                              const pairs = j.retention
-                                .split(",")
-                                .map((s) => s.trim())
-                                .map((s) => {
-                                  const m = s.match(/^([a-z]+)=(\d+)$/i)
-                                  return m && Number(m[2]) > 0 ? { label: m[1], value: m[2] } : null
-                                })
-                                .filter((x): x is { label: string; value: string } => x !== null)
-                              if (pairs.length === 0) {
-                                return <span>{j.retention}</span>
-                              }
-                              return pairs.map((p) => (
-                                <span
-                                  key={p.label}
-                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-border bg-background/60"
-                                >
-                                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{p.label}</span>
-                                  <span className="font-mono text-xs text-foreground">{p.value}</span>
-                                </span>
-                              ))
-                            })()}
-                          </span>
-                        )}
-                        {!j.attached && j.next_run && (
-                          <span className="inline-flex items-center gap-1" title={t("backup.jobs.nextRunTitle")}>
-                            <Clock className="h-3.5 w-3.5 text-green-500" />
-                            <span>{t("backup.jobs.nextRun")}: {formatNext(j.next_run)}</span>
-                          </span>
-                        )}
-                        {(statusBadge || lastRunWhen) && (
-                          <span className="inline-flex items-center gap-1" title={status?.logFile ?? ""}>
-                            <Clock className="h-3.5 w-3.5 text-green-500" />
-                            <span>{t("backup.jobs.lastRunLabel")}</span>
-                            {statusBadge && (
-                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wide border ${statusBadge.cls}`}>
-                                {running && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
-                                {statusBadge.label}
-                              </span>
-                            )}
-                            {lastRunWhen && <span>{lastRunWhen}</span>}
-                          </span>
-                        )}
-                        {!status && (
-                          <span className="inline-flex items-center gap-1 text-muted-foreground">
-                            <Clock className="h-3.5 w-3.5 text-green-500" />
-                            <span>{t("backup.jobs.neverRun")}</span>
-                          </span>
-                        )}
-                      </div>
+                      )}
+                      {/* On a phone the state goes up beside the name. */}
+                      <span className="ml-auto md:hidden">{jobState(j.enabled, t)}</span>
                     </div>
-
-                    <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-400 transition-colors shrink-0 mt-1" />
+                    {label(t("backup.jobs.columns.schedule"))}
+                    <span className="min-w-0 break-words md:truncate" title={j.on_calendar}>{humanizeOnCalendar(j.on_calendar, t)}</span>
+                    {label(t("backup.jobs.columns.retention"))}
+                    <span className="min-w-0 break-words tabular-nums md:truncate" title={t("backup.jobs.retentionTitle")}>{retention}</span>
+                    {label(t("backup.jobs.columns.nextRun"))}
+                    <span className="min-w-0 break-words tabular-nums md:truncate" title={t("backup.jobs.nextRunTitle")}>
+                      {(!j.attached && j.enabled && formatRunAt(j.next_run)) || "—"}
+                    </span>
+                    {label(t("backup.jobs.columns.lastRun"))}
+                    <span className="flex min-w-0 items-center gap-2 tabular-nums" title={status?.logFile ?? ""}>
+                      {running ? (
+                        <><Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-400" /><span className="text-blue-400">{t("backup.jobs.runningNow")}</span></>
+                      ) : status ? (
+                        <>
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${tone === "green" ? "bg-green-500" : "bg-red-500"}`} />
+                          <span className="min-w-0 break-words md:truncate">{lastRunWhen || status.result}</span>
+                          {tone === "red" && <span className="shrink-0 text-xs text-red-400">{status.result}</span>}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">{t("backup.jobs.neverRun")}</span>
+                      )}
+                    </span>
+                    <span className="hidden justify-end md:flex">{jobState(j.enabled, t)}</span>
+                    {/* Where it goes and which paths, below. */}
+                    <p className="col-span-full flex min-w-0 items-center gap-2 text-muted-foreground">
+                      <span className="min-w-0 break-all font-mono text-xs md:truncate" title={j.destination}>{j.destination || "—"}</span>
+                      <span className="shrink-0 text-xs" title={j.profile_mode === "custom" ? t("backup.jobs.customProfileTitle") : t("backup.jobs.defaultProfileTitle")}>
+                        · {j.profile_mode === "custom" ? t("backup.profile.custom") : t("backup.profile.default")}
+                      </span>
+                    </p>
                   </button>
                 )
               })}
@@ -1353,7 +1261,7 @@ export function HostBackup() {
               {t("backup.archives.emptyMessage")}
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-1">
               {hiddenArchives > 0 && (
                 <p className="text-[11px] text-muted-foreground">
                   {t("backup.archives.hiddenOtherNodes", { count: hiddenArchives })}{" "}
@@ -1380,11 +1288,13 @@ export function HostBackup() {
                     key={`${u.source}:${u.display_id}`}
                     type="button"
                     onClick={() => setInspectingArchive(u)}
-                    className="w-full text-left flex items-center justify-between gap-3 p-3 rounded-md border border-border bg-card hover:bg-white/5 hover:border-blue-500/40 transition-colors group"
+                    // A clickable row as the VM list: its background, lighter
+                    // under the pointer, without border, colour change or arrow.
+                    className={`w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${DEST_ROW_BG} ${DEST_ROW_HOVER}`}
                     title={t("backup.archives.inspectTitle")}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="font-mono text-xs truncate group-hover:text-blue-400 transition-colors" title={localPath || u.display_id}>
+                      <div className="font-mono text-xs truncate" title={localPath || u.display_id}>
                         {u.display_id}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-3 flex-wrap">
@@ -1437,7 +1347,6 @@ export function HostBackup() {
                         )}
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-400 transition-colors shrink-0" />
                   </button>
                 )
               })}
@@ -5719,7 +5628,7 @@ function DestinationsSection({
         </button>)
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-2" style={destinationColumns(items, t)}>
         {items.map((it) => {
           const cap = capByEdid.get(it.id)
           const busy = busyKey === it.id ||
@@ -5917,11 +5826,6 @@ function DestinationRow({
     item.kind === "pbs" ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
     : item.kind === "borg" ? "bg-fuchsia-500/10 text-fuchsia-400 border-fuchsia-500/20"
     : "bg-blue-500/10 text-blue-400 border-blue-500/20"
-  const iconColor =
-    item.kind === "pbs" ? "text-purple-400"
-    : item.kind === "borg" ? "text-fuchsia-400"
-    : "text-blue-400"
-  const Icon = item.kind === "pbs" ? Server : item.kind === "borg" ? Archive : HardDrive
   const headline =
     item.kind === "pbs" ? item.name
     : item.kind === "borg" ? item.name
@@ -5939,190 +5843,133 @@ function DestinationRow({
     // wording for visual consistency with the Local custom row.
     : t("backup.destinations.manuallyAdded")
 
-  const pct = capacity?.total && capacity.available !== undefined
-    ? Math.min(100, Math.round(((capacity.total - capacity.available) / capacity.total) * 100))
+  const percent = capacity?.total && capacity.available !== undefined
+    ? Math.min(100, ((capacity.total - capacity.available) / capacity.total) * 100)
     : null
+  // The colours of the storage lists: blue, yellow above 75% and red above 90%.
+  const color = percent === null ? "blue" : percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
+  const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
+  const gib = (bytes: number) => formatStorage(bytes / 1024 ** 3)
+  const used = capacity?.used ?? (capacity?.total !== undefined && capacity.available !== undefined ? capacity.total - capacity.available : undefined)
+  const extraBadge = "whitespace-nowrap"
 
   return (
-    <div className="rounded-lg border border-white/10 bg-card p-4">
-      {/* Top row split in two: a wrappable left side (icon + headline +
-          badges) and a fixed right side (Unmount + Remove). The right
-          side never falls to a new line even if `headline` is long,
-          because the outer container is a non-wrapping flex. */}
-      <div className="space-y-2 mb-3">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1 flex items-start gap-2 flex-wrap">
-            <Icon className={`h-5 w-5 flex-shrink-0 ${iconColor} mt-0.5`} />
-            <h3 className="font-mono font-semibold text-sm break-all">{headline}</h3>
-            <Badge variant="outline" className={`text-[10px] uppercase tracking-wide ${accent}`}>
-              {localizedBackendLabel(item.kind, t)}
-            </Badge>
-          {item.kind === "local" && item.source === "default" && (
-            <Badge variant="outline" className="text-[10px] uppercase tracking-wide border-border text-muted-foreground">
-              {t("backup.profile.default")}
-            </Badge>
-          )}
-          {item.kind === "borg" ? (
-            // For Borg the sub-type is one of three (mutually exclusive):
-            //   ssh    → remote repo
-            //   usb    → local repo whose path lives on a USB mount
-            //   local  → local repo on an internal disk / regular dir
-            // Previously we showed BORG + LOCAL + USB which read like
-            // three orthogonal facets and confused the badge with the
-            // Local destination kind. Collapsing to a single sub-type
-            // badge avoids the overlap.
-            <>
-              {item.isSsh ? (
-                <Badge variant="outline" className="text-[10px] uppercase tracking-wide border-cyan-500/40 text-cyan-400 bg-cyan-500/5">
-                  ssh
-                </Badge>
-              ) : isUsb ? (
-                <Badge variant="outline" className="text-[10px] uppercase tracking-wide border-orange-500/40 text-orange-400 bg-orange-500/5 gap-1">
-                  <HardDrive className="h-2.5 w-2.5" />
-                  USB
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="text-[10px] uppercase tracking-wide border-amber-500/40 text-amber-400 bg-amber-500/5">
-                  {t("backup.backends.local")}
-                </Badge>
-              )}
-              {/* Encryption indicator — icon-only chip for encrypted
-                  repos. Plaintext repos get no chip (visually quiet
-                  for the common case). The tooltip carries the mode +
-                  saved-passphrase state for hover detail. */}
-              {item.encryptMode && item.encryptMode !== "none" && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] uppercase tracking-wide border-emerald-500/40 text-emerald-400 bg-emerald-500/5"
-                  title={t("backup.encryption.encryptedModeTitle", { mode: item.encryptMode, passphrase: item.hasPassphrase ? t("backup.encryption.passphraseSaved") : t("backup.encryption.passphraseNotSaved") })}
-                >
-                  {/* Icon sized to roughly the text-[10px] line-box of
-                      the neighbouring text badges (BORG, USB, …) so the
-                      pill itself ends up the same height — matching
-                      visual weight without adding a label. */}
-                  <Lock className="h-3.5 w-3.5" />
-                </Badge>
-              )}
-            </>
-          ) : isUsb && (
-            // PBS / Local destinations: USB badge is additive (the kind
-            // badge alone doesn't say where the path lives).
-            <Badge variant="outline" className="text-[10px] uppercase tracking-wide border-orange-500/40 text-orange-400 bg-orange-500/5 gap-1">
-              <HardDrive className="h-2.5 w-2.5" />
-              USB
-            </Badge>
-          )}
-          </div>
-          {/* Action chips — always pinned to the right, never wrap.
-              The outer flex container has no flex-wrap so even a very
-              long headline keeps these two buttons in place. Chip
-              style (square border + tinted bg) makes them read as
-              actionable rather than decorative icons. */}
-          {capabilities.backup && (<div className="shrink-0 flex items-start gap-1.5">
-            {onEdit && (
-              <button
-                type="button"
-                disabled={busy || unmountBusy}
-                onClick={onEdit}
-                title={t("backup.destinations.editTitle")}
-                className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {onUnmount && (
-              <button
-                type="button"
-                disabled={unmountBusy || busy}
-                onClick={onUnmount}
-                title={t("backup.destinations.unmountTitle")}
-                className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {unmountBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Power className="h-3.5 w-3.5" />}
-              </button>
-            )}
-            {item.removable ? (
-              <button
-                type="button"
-                disabled={busy || unmountBusy}
-                onClick={onDelete}
-                title={t("backup.destinations.removeTitle")}
-                className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-              </button>
-            ) : (
-              <span className="text-[10px] text-muted-foreground italic self-center px-2 whitespace-nowrap">
-                {item.kind === "local" ? t("backup.destinations.builtIn") : t("backup.destinations.managedByPve")}
-              </span>
-            )}
-          </div>)}
+    // A row with the columns of the storage lists, on the background of the
+    // card and with a border, as the scheduled jobs above it.
+    <div className={`rounded-lg px-3 py-2.5 text-sm ${LIST_ROW_STATIC}`}>
+      <div className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 md:gap-y-0 ${DEST_ROW_COLUMNS}`}>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={headline}>{headline}</span>
+          <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${accent}`}>
+            {localizedBackendLabel(item.kind, t)}
+          </Badge>
         </div>
-        {subline && (
-          <p className="text-xs font-mono text-muted-foreground break-all pl-7" title={subline}>
-            {subline}
+        {/* On a phone the actions go up beside the name. */}
+        <div className="flex justify-end md:order-last">
+          {capabilities.backup && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onEdit && (
+                <button
+                  type="button"
+                  disabled={busy || unmountBusy}
+                  onClick={onEdit}
+                  title={t("backup.destinations.editTitle")}
+                  className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
+              {onUnmount && (
+                <button
+                  type="button"
+                  disabled={unmountBusy || busy}
+                  onClick={onUnmount}
+                  title={t("backup.destinations.unmountTitle")}
+                  className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {unmountBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Power className="h-3.5 w-3.5" />}
+                </button>
+              )}
+              {item.removable ? (
+                <button
+                  type="button"
+                  disabled={busy || unmountBusy}
+                  onClick={onDelete}
+                  title={t("backup.destinations.removeTitle")}
+                  className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                </button>
+              ) : (
+                <span className="whitespace-nowrap text-xs italic text-muted-foreground">
+                  {item.kind === "local" ? t("backup.destinations.builtIn") : t("backup.destinations.managedByPve")}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        {percent !== null && capacity?.total !== undefined && used !== undefined && capacity.available !== undefined ? (
+          <>
+            <div className="col-span-2 flex items-center gap-2 md:col-span-1">
+              <div className={`h-1.5 flex-1 overflow-hidden rounded-full ${DEST_TRACK}`}>
+                <div
+                  className={`h-full rounded-full ${color === "red" ? "bg-red-500" : color === "yellow" ? "bg-yellow-500" : "bg-blue-500"}`}
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+              <span className="w-14 text-right tabular-nums font-medium">{percent.toFixed(1)}%</span>
+            </div>
+            <div className="tabular-nums text-muted-foreground md:text-right">
+              <span className={tone}>{gib(used)}</span>{" / "}{gib(capacity.total)}
+            </div>
+            <div className={`text-right tabular-nums ${color === "blue" ? "text-green-400" : tone}`} title={t("backup.fields.free")}>
+              {gib(capacity.available)}<span className="ml-1 text-muted-foreground">{t("backup.fields.free").toLowerCase()}</span>
+            </div>
+          </>
+        ) : (
+          <p className="col-span-2 text-xs italic text-muted-foreground md:col-span-3">
+            {capacity?.error
+              ? t("backup.destinations.capacityUnavailable", { error: hostBackupErrorText(capacity.error, t) })
+              : !capacity
+                ? <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> {t("backup.destinations.probingCapacity")}</span>
+                : null}
           </p>
         )}
       </div>
-
-      {/* Capacity bar — matches the height of the <Progress> component
-          used on the Storage page (h-2). Bar colour comes from the
-          shared storage palette so a 100% PBS datastore flags red
-          here too, not just on the Storage page. */}
-      {capacity?.total && capacity.available !== undefined && (
-        <div className="mb-3 h-2 bg-muted rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full ${getStorageUsageColor(pct ?? 0).bgClass}`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      )}
-
-      {/* Stats grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-        {capacity?.total !== undefined && (
-          <div>
-            <p className="text-sm text-muted-foreground">{t("backup.fields.size")}</p>
-            <p className="font-medium">{formatBytes(capacity.total)}</p>
-          </div>
+      {/* Below: where it is, what kind of target and where it comes from. */}
+      <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+        {subline && <span className="truncate font-mono text-xs" title={subline}>{subline}</span>}
+        {item.kind === "local" && item.source === "default" && (
+          <Badge variant="outline" className={`${extraBadge} border-border text-muted-foreground`}>{t("backup.profile.default")}</Badge>
         )}
-        {capacity?.used !== undefined && capacity.total !== undefined && (
-          <div>
-            <p className="text-sm text-muted-foreground">{t("backup.fields.used")}</p>
-            <p className="font-medium">
-              {formatBytes(capacity.used)}
-              {pct !== null && <span className="text-muted-foreground"> ({pct}%)</span>}
-            </p>
-          </div>
+        {item.kind === "borg" ? (
+          <>
+            {item.isSsh ? (
+              <Badge variant="outline" className={`${extraBadge} border-cyan-500/40 text-cyan-400 bg-cyan-500/5`}>ssh</Badge>
+            ) : isUsb ? (
+              <Badge variant="outline" className={`${extraBadge} gap-1 border-orange-500/40 text-orange-400 bg-orange-500/5`}>
+                <HardDrive className="h-2.5 w-2.5" />USB
+              </Badge>
+            ) : (
+              <Badge variant="outline" className={`${extraBadge} border-amber-500/40 text-amber-400 bg-amber-500/5`}>{t("backup.backends.local")}</Badge>
+            )}
+            {item.encryptMode && item.encryptMode !== "none" && (
+              <Badge
+                variant="outline"
+                className={`${extraBadge} border-emerald-500/40 text-emerald-400 bg-emerald-500/5`}
+                title={t("backup.encryption.encryptedModeTitle", { mode: item.encryptMode, passphrase: item.hasPassphrase ? t("backup.encryption.passphraseSaved") : t("backup.encryption.passphraseNotSaved") })}
+              >
+                <Lock className="h-3 w-3" />
+              </Badge>
+            )}
+          </>
+        ) : isUsb && (
+          <Badge variant="outline" className={`${extraBadge} gap-1 border-orange-500/40 text-orange-400 bg-orange-500/5`}>
+            <HardDrive className="h-2.5 w-2.5" />USB
+          </Badge>
         )}
-        {capacity?.available !== undefined && (
-          <div>
-            <p className="text-sm text-muted-foreground">{t("backup.fields.free")}</p>
-            <p
-              className={`font-medium ${
-                pct === null ? "" : getStorageUsageColor(pct).textClass
-              }`}
-            >
-              {formatBytes(capacity.available)}
-            </p>
-          </div>
-        )}
-        <div>
-          <p className="text-sm text-muted-foreground">{t("backup.fields.source")}</p>
-          <p className="font-medium text-xs">{sourceLabel}</p>
-        </div>
+        <span><span className="font-medium text-foreground">{t("backup.fields.source")}:</span> {sourceLabel}</span>
       </div>
-
-      {capacity?.error && (
-        <p className="mt-3 text-[11px] text-muted-foreground italic">
-          {t("backup.destinations.capacityUnavailable", { error: hostBackupErrorText(capacity.error, t) })}
-        </p>
-      )}
-      {!capacity && (
-        <p className="mt-3 text-[11px] text-muted-foreground italic flex items-center gap-1.5">
-          <Loader2 className="h-3 w-3 animate-spin" /> {t("backup.destinations.probingCapacity")}
-        </p>
-      )}
       {/* Keyfile actions live inside each PBS row — the encryption key
           is host-wide but conceptually belongs to PBS usage, so the
           Download / Upload / Delete controls sit next to the
@@ -6130,6 +5977,51 @@ function DestinationRow({
       {item.kind === "pbs" && capabilities.backup && <PbsKeyfileActions pbsRepository={item.repository} />}
     </div>
   )
+}
+
+// Destination rows as the storage lists of the Storage page: the same row
+// background and bar track as the VM list, and columns every row shares.
+const DEST_ROW_BG = LIST_ROW_BG
+const DEST_ROW_HOVER = LIST_ROW_HOVER
+const DEST_TRACK = LIST_TRACK
+const DEST_ROW_COLUMNS = "md:grid-cols-[var(--name-col)_minmax(8rem,1fr)_9.5rem_8.5rem_minmax(7rem,auto)]"
+
+// Scheduled jobs: one row each, on columns every row shares, as the storage lists.
+const JOB_COLUMNS = "md:grid-cols-[var(--name-col)_minmax(9rem,1.2fr)_minmax(7rem,0.8fr)_minmax(11.5rem,1fr)_minmax(11.5rem,1fr)_6.5rem]"
+
+function jobColumns(jobs: { id: string; method: string; attached?: boolean; encrypted?: boolean }[], t: (key: string) => string): CSSProperties {
+  const nameWidth = measureText(jobs.map((job) => job.id), 600, 14)
+  const typeWidth = measureText(jobs.map((job) => localizedBackendLabel(job.method, t)), 600, 12)
+  // Room for the attached and encrypted badges when a job has them.
+  const extra = jobs.some((job) => job.attached) ? 76 : 0
+  const lock = jobs.some((job) => job.encrypted) ? 34 : 0
+  return {
+    "--name-w": nameWidth ? `min(${Math.ceil(nameWidth) + 2}px, 16rem)` : "8rem",
+    "--type-w": typeWidth ? `${Math.ceil(typeWidth) + 22}px` : "4rem",
+    "--name-col": `calc(var(--name-w) + var(--type-w) + ${extra + lock}px + 0.75rem)`,
+  } as CSSProperties
+}
+
+function jobState(enabled: boolean, t: (key: string) => string) {
+  return enabled ? (
+    <Badge className="whitespace-nowrap bg-green-500/10 text-green-500 border-green-500/20">{t("backup.jobs.stateActive")}</Badge>
+  ) : (
+    <Badge className="whitespace-nowrap bg-amber-500/10 text-amber-500 border-amber-500/20">{t("backup.jobs.stateDisabled")}</Badge>
+  )
+}
+
+// The first column takes the longest name and the longest type of the list,
+// measured in the page font, so every row lines up and no name is cut.
+function destinationColumns(items: UnifiedDest[], t: (key: string) => string): CSSProperties {
+  const names = items.map((item) => (item.kind === "local" ? item.path : item.name) || "")
+  const kinds = items.map((item) => localizedBackendLabel(item.kind, t))
+  const nameWidth = measureText(names, 500, 14)
+  const typeWidth = measureText(kinds, 600, 12)
+  return {
+    "--name-w": nameWidth ? `min(${Math.ceil(nameWidth) + 2}px, 22rem)` : "10rem",
+    "--type-w": typeWidth ? `${Math.ceil(typeWidth) + 22}px` : "4.5rem",
+    "--name-col": "calc(var(--name-w) + var(--type-w) + 0.75rem)",
+  } as CSSProperties
 }
 
 // Single-button wizard that replaces the old per-backend Add buttons.

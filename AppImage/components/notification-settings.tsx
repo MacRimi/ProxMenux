@@ -85,6 +85,7 @@ interface NotificationConfig {
   notification_language: string
   ai_language: string
   ai_ollama_url: string
+  ai_ollama_thinking_mode: string
   ai_openai_base_url: string
   ai_prompt_mode: string  // 'default' or 'custom'
   ai_custom_prompt: string  // User's custom prompt
@@ -315,6 +316,7 @@ const DEFAULT_CONFIG: NotificationConfig = {
   notification_language: "en",
   ai_language: "en",
   ai_ollama_url: "http://localhost:11434",
+  ai_ollama_thinking_mode: "auto",
   ai_openai_base_url: "",
   ai_prompt_mode: "default",
   ai_custom_prompt: "",
@@ -428,6 +430,7 @@ export function NotificationSettings() {
             openai: "",
             openrouter: "",
           },
+          ai_ollama_thinking_mode: data.config.ai_ollama_thinking_mode || "auto",
           ai_prompt_mode: data.config.ai_prompt_mode || "default",
           ai_custom_prompt: data.config.ai_custom_prompt || "",
           ai_allow_suggestions: data.config.ai_allow_suggestions || "false",
@@ -915,6 +918,7 @@ export function NotificationSettings() {
     notification_language: normalizeNotificationLanguage(cfg.notification_language, cfg.ai_language),
     ai_language: cfg.ai_language,
     ai_ollama_url: cfg.ai_ollama_url,
+    ai_ollama_thinking_mode: cfg.ai_ollama_thinking_mode || "auto",
     ai_openai_base_url: cfg.ai_openai_base_url,
   ai_prompt_mode: cfg.ai_prompt_mode || "default",
   ai_custom_prompt: cfg.ai_custom_prompt || "",
@@ -2606,6 +2610,31 @@ export function NotificationSettings() {
                         )}
                       </div>
                       
+                      {config.ai_provider === "ollama" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="ollama-thinking-mode" className="text-xs sm:text-sm text-foreground/80">
+                            {t("settings.notifications.ai.ollamaThinkingMode")}
+                          </Label>
+                          <Select
+                            value={config.ai_ollama_thinking_mode || "auto"}
+                            onValueChange={v => updateConfig(p => ({ ...p, ai_ollama_thinking_mode: v }))}
+                            disabled={!editMode}
+                          >
+                            <SelectTrigger id="ollama-thinking-mode" className="h-9 text-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="auto">{t("settings.notifications.ai.ollamaThinkingAuto")}</SelectItem>
+                              <SelectItem value="disabled">{t("settings.notifications.ai.ollamaThinkingDisabled")}</SelectItem>
+                              <SelectItem value="enabled">{t("settings.notifications.ai.ollamaThinkingEnabled")}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <p className="text-xs text-muted-foreground">
+                            {t("settings.notifications.ai.ollamaThinkingHint")}
+                          </p>
+                        </div>
+                      )}
+
                       {/* Prompt Mode section */}
                       <div className="space-y-2">
                         <div className="flex items-center gap-2">

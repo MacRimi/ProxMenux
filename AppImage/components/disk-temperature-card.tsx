@@ -100,6 +100,8 @@ export function DiskTemperatureCard({
   })()
   const status = statusFor(liveTemperature, dt)
   const lineColor = status.color
+  // The chart is always blue; the reading and its badge carry the state.
+  const chartColor = "#3b82f6"
   const tempDisplay = liveTemperature > 0 ? `${liveTemperature}°C` : t("common.notAvailable")
   const samples = data.length
 
@@ -143,8 +145,8 @@ export function DiskTemperatureCard({
             <AreaChart data={data} margin={{ top: 2, right: 4, left: 4, bottom: 0 }}>
               <defs>
                 <linearGradient id={`diskTempCardGrad-${diskName}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={lineColor} stopOpacity={0.35} />
-                  <stop offset="100%" stopColor={lineColor} stopOpacity={0.02} />
+                  <stop offset="0%" stopColor={chartColor} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={chartColor} stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               {/* Y domain is computed the same way the detail modal
@@ -159,11 +161,11 @@ export function DiskTemperatureCard({
                   (dataMax: number) => Math.ceil(dataMax + 3),
                 ]}
               />
-              <Tooltip content={<MiniTooltip />} cursor={{ stroke: lineColor, strokeOpacity: 0.3, strokeWidth: 1 }} />
+              <Tooltip content={<MiniTooltip />} cursor={{ stroke: chartColor, strokeOpacity: 0.3, strokeWidth: 1 }} />
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke={lineColor}
+                stroke={chartColor}
                 strokeWidth={1.6}
                 fill={`url(#diskTempCardGrad-${diskName})`}
                 dot={false}

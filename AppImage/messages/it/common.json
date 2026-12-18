@@ -233,12 +233,6 @@
     "loadAxis": "Carico",
     "memory": "Memoria",
     "memoryUsage": "Utilizzo memoria",
-    "zram": "ZRAM",
-    "zramCapacity": "Capacità",
-    "zramSwapUsed": "Swap utilizzato",
-    "zramAlgorithm": "Algoritmo",
-    "zramCompressionRatio": "Rapporto di compressione",
-    "zramPhysicalMemory": "Memoria fisica utilizzata",
     "user": "Utente",
     "system": "Sistema",
     "cores": "Core",
@@ -330,15 +324,15 @@
     "open": "Analizza spazio",
     "title": "Utilizzo dello spazio",
     "host": "Host",
-    "scope": "Sola lettura. Il calcolo esclude gli altri punti di montaggio. Non verrà eliminato nulla.",
-    "guest": "Totali forniti dal guest agent QEMU. Non vengono eseguiti comandi nella VM.",
+    "scope": "L’analisi è di sola lettura ed esclude gli altri punti di montaggio.",
+    "guest": "Totali del file system forniti dall’agente guest QEMU. Non vengono eseguiti comandi nella VM.",
     "vmScan": "Analizza la VM Linux",
     "vmHint": "Esegue controlli in sola lettura in questa VM Linux tramite l’agente guest QEMU. Gli altri punti di montaggio sono esclusi.",
     "vmUnavailable": "Impossibile analizzare la VM. Verifica l’agente guest QEMU e la disponibilità degli strumenti Linux.",
     "loading": "Calcolo dello spazio utilizzato…",
     "largest": "Directory più grandi in /",
     "used": "In uso",
-    "detail": "Dettaglio delle directory precedenti",
+    "detail": "Già conteggiati nelle directory qui sopra",
     "estimate": "Spazio recuperabile stimato da Docker",
     "images": "Immagini",
     "build": "Cache di compilazione",
@@ -348,7 +342,57 @@
     "stopped": "Il sistema ospite è arrestato.",
     "agent": "Il guest agent QEMU non ha fornito dati recenti sul disco.",
     "target": "Il sistema ospite selezionato non si trova su questo nodo.",
-    "unavailable": "I dati di utilizzo del disco non sono disponibili."
+    "unavailable": "I dati di utilizzo del disco non sono disponibili.",
+    "content": {
+      "backup": "Backup di VM e LXC eliminati",
+      "iso": "Immagini ISO",
+      "vztmpl": "Modelli di container",
+      "import": "File di importazione",
+      "snippets": "Snippet",
+      "other": "Altro"
+    },
+    "system": "Sistema (/)",
+    "contentsLoading": "Lettura del contenuto dello storage…",
+    "contentsScope": "Sola lettura. Proxmox elenca il contenuto dello storage; non viene modificato né eliminato nulla.",
+    "byGuest": "Per VM e LXC",
+    "guestColumn": "VM / LXC",
+    "disks": "Dischi",
+    "snapshots": "Snapshot",
+    "backups": "Backup",
+    "otherContent": "Altri contenuti",
+    "empty": "Questo storage non contiene ancora nulla.",
+    "thinNote": "I dischi mostrano lo spazio che occupano realmente rispetto a quello assegnato; un thin pool si riempie man mano che cresce lo spazio occupato. Proxmox non fornisce questo dato per i dischi delle VM e dei container LXC arrestati, che mostrano lo spazio assegnato.",
+    "pbsNote": "Le dimensioni dei backup sono calcolate prima della deduplicazione: sul server di backup occupano meno spazio.",
+    "allocated": "assegnato",
+    "cleanup": {
+      "title": "Libera spazio",
+      "apt": "Cache dei pacchetti APT",
+      "journal": "File di journal archiviati la cui data di inizio risale a più di 30 giorni fa",
+      "images": "Immagini Docker senza tag che nessun container utilizza",
+      "builder": "Cache di build Docker senza riferimenti",
+      "preview": "Mostra anteprima della pulizia",
+      "cancel": "Annulla",
+      "confirm": "Elimina definitivamente gli elementi selezionati",
+      "warning": "La pulizia riguarda solo le categorie disponibili. L’operazione è irreversibile. Le immagini con tag, i volumi e i dati delle applicazioni vengono conservati.",
+      "estimates": "Le stime possono sovrapporsi. Il risparmio effettivo può variare.",
+      "free": "Spazio libero su /",
+      "delta": "Variazione dello spazio libero su /",
+      "note": "La variazione nel file system può differire dallo spazio fisico recuperato sull’host.",
+      "ok": "Completato",
+      "skipped": "Ignorato",
+      "failed": "Operazione non riuscita",
+      "unknown": "Esito sconosciuto. Ripeti l’analisi prima di riprovare.",
+      "changed": "L’anteprima è scaduta o la destinazione è cambiata. Ripeti l’analisi.",
+      "unsupported": "Strumenti mancanti o non supportati.",
+      "rescan": "Ripeti l’analisi",
+      "working": "Pulizia in corso…",
+      "journalWarning": "I file vengono eliminati per intero, comprese le eventuali voci recenti.",
+      "edit": "Modifica selezione",
+      "locked": "La destinazione è bloccata. Riprova più tardi.",
+      "previous": "Un passaggio precedente non è stato completato.",
+      "unavailable": "Non disponibile su questo sistema.",
+      "shared": "Percorso condiviso o esterno."
+    }
   },
   "storage": {
     "loadingTitle": "Caricamento dati storage...",
@@ -1059,7 +1103,8 @@
       "slowIos": "I/O lenti",
       "via": "tramite {name}",
       "totalSize": "Dimensione totale",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} in linea"
     },
     "storageController": "Controller storage",
     "noController": "Nessun controller rilevato",
@@ -1073,13 +1118,13 @@
       "notBootable": "Nessuna partizione di avvio",
       "missingDisk": "Disco mancante",
       "resilvering": "Resilver in corso.",
-      "canGrow": "I dischi sono più grandi del pool: può crescere di {size}.",
+      "canGrow": "I dischi sono più grandi del pool, che puoi espandere di {size}.",
       "growsBy": "Il pool cresce di {size}.",
       "replaces": "Sostituisce",
       "newDisk": "Nuovo disco",
       "copiedFrom": "Partizioni copiate da",
       "stepsTitle": "Passaggi",
-      "chooseDisk": "Seleziona il nuovo disco. Tutto il suo contenuto viene sostituito:",
+      "chooseDisk": "Seleziona il nuovo disco. Il suo contenuto andrà perso:",
       "noCandidates": "Non c'è alcun disco vuoto da usare. Un disco viene proposto quando non ha partizioni, né file system, né utilizzo in Proxmox.",
       "confirm": "Digita il numero di serie del nuovo disco per confermare:",
       "review": "Verifica",
@@ -1119,7 +1164,7 @@
         "grow": "Espansione del pool..."
       },
       "warnings": {
-        "content_replaced": "Tutto il contenuto del nuovo disco viene sostituito.",
+        "content_replaced": "Il contenuto del nuovo disco andrà perso.",
         "old_disk_stays_readable": "Il disco sostituito conserva i suoi dati finché non viene cancellato.",
         "sector_size_slow": "Il nuovo disco ha settori fisici più grandi di quelli usati dal pool: funziona, con prestazioni di scrittura inferiori."
       },
@@ -1139,7 +1184,16 @@
       }
     },
     "observationVia": "tramite {bridge}",
-    "observationPreviousConnection": "Registrata tramite un'altra connessione, ad esempio un box USB precedente: non conteggiata per questo disco."
+    "observationPreviousConnection": "Registrata tramite un'altra connessione, ad esempio un box USB precedente: non conteggiata per questo disco.",
+    "activeCount": "{active}/{total} attivi",
+    "totalCapacity": "capacità totale",
+    "mountsAccessibleCount": "{ok}/{total} accessibili",
+    "emmcReserveStates": {
+      "normal": "Normale",
+      "warning": "Avvertimento",
+      "urgent": "Urgente"
+    },
+    "emmcReserve": "Blocchi di riserva"
   },
   "details": {
     "temperature": {
@@ -1467,6 +1521,7 @@
       "backupStartFailed": "Impossibile avviare il backup: {message}",
       "controlFailed": "Impossibile eseguire l’azione {action} sulla VM {vmid}: {message}",
       "saveNotesFailed": "Errore nel salvataggio delle note. Riprova.",
+      "restoreMarkFailed": "Impossibile ripristinare il contrassegno: non è più possibile confermare l’associazione tra il container e l’applicazione OCI, oppure è in corso un’altra operazione OCI.",
       "appNotFound": "Questa applicazione non è più disponibile. Aggiorna la pagina e riprova.",
       "saveCustomCommandFailed": "Impossibile salvare il comando di aggiornamento personalizzato: {message}",
       "removeCustomCommandConfirm": "Rimuovere il comando di aggiornamento personalizzato per \"{name}\"?",
@@ -1539,7 +1594,7 @@
             "entry": "Rimuovi la voce"
           }
         },
-        "title": "Alias ​​e set IP",
+        "title": "Alias e set IP",
         "description": "Gestisci gli alias e i set IP appartenenti al guest {id}.",
         "aliases": "Alias",
         "ipsets": "Set IP",
@@ -1552,23 +1607,23 @@
         "entryAddress": "Indirizzo IP, CIDR o alias",
         "comment": "Commento (facoltativo)",
         "nomatch": "Escludi dalla corrispondenza",
-        "remove": "Rimuovere",
+        "remove": "Rimuovi",
         "confirmRemove": "Rimuovere {name}?",
         "saved": "Gli oggetti firewall sono stati aggiornati.",
         "readError": "Impossibile leggere gli alias e i set IP dell'ospite.",
         "denied": "Non disponi dell'autorizzazione per questa operazione.",
-        "guestChanged": "L'ospite target è cambiato. Riapri il firewall.",
+        "guestChanged": "Il guest selezionato è cambiato. Riapri la sua sezione Firewall.",
         "changed": "Gli oggetti firewall sono stati modificati. Esamina l'elenco aggiornato e riprova.",
         "invalid": "Controlla il nome, l'indirizzo o altre impostazioni.",
         "exists": "Esiste già un oggetto o una voce con questo nome o indirizzo.",
         "missingAlias": "Questo alias non è più disponibile.",
-        "inUse": "A questo oggetto fa riferimento una regola firewall o una voce del set IP.Rimuovere il riferimento prima di rimuovere o rinominare l'oggetto.",
+        "inUse": "Una regola del firewall o una voce di un set IP fa riferimento a questo oggetto. Rimuovi il riferimento prima di eliminare o rinominare l'oggetto.",
         "notEmpty": "Rimuovi le voci prima di rimuovere questo set IP.",
         "uncertain": "Impossibile verificare la modifica. Rivedi l'elenco aggiornato prima di riprovare."
       },
       "addressReferenceType": {
         "alias": "Alias",
-        "ipset": "IP impostato"
+        "ipset": "Set IP"
       },
       "addressReferenceScope": {
         "guest": "Questo ospite",
@@ -1595,13 +1650,13 @@
         "absent": "Non ancora attivo"
       },
       "flag": {
-        "on": "Su",
-        "off": "Spento",
+        "on": "Attivo",
+        "off": "Disattivato",
         "unknown": "Non verificato"
       },
       "service": {
-        "running": "Correre",
-        "stopped": "Fermato",
+        "running": "In esecuzione",
+        "stopped": "Arrestato",
         "unavailable": "Non disponibile",
         "unknown": "Non verificato"
       },
@@ -1617,26 +1672,26 @@
       },
       "action": {
         "ACCEPT": "Consenti",
-        "DROP": "Lascia cadere",
+        "DROP": "Scarta",
         "REJECT": "Rifiuta"
       },
       "field": {
         "iface": "Interfaccia",
         "macro": "Macro",
         "proto": "Protocollo",
-        "source": "Fonte",
+        "source": "Origine",
         "sport": "Porta di origine",
         "dest": "Destinazione",
-        "dport": "Porto di destinazione",
+        "dport": "Porta di destinazione",
         "icmp-type": "Tipo ICMP",
         "ipversion": "Versione IP",
         "log": "Registrazione"
       },
       "reading": "Lettura dei dati del firewall…",
-      "guestChanged": "Questo ospite si è spostato o è cambiato. Chiudi i suoi dettagli e riaprilo dall'elenco.",
+      "guestChanged": "Il guest è stato spostato o modificato. Chiudi i dettagli e riaprili dall'elenco.",
       "denied": "Non hai l'autorizzazione per leggere questi dati del firewall.",
       "readError": "Impossibile leggere i dati del firewall da Proxmox.",
-      "stale": "Mostra l'ultima lettura riuscita.",
+      "stale": "È visualizzata l'ultima lettura riuscita.",
       "configurationHint": "La copertura riflette le impostazioni Proxmox e il servizio del nodo. Un test di rete verifica il filtraggio dei pacchetti.",
       "cluster": "Firewall nel cluster",
       "guest": "Firewall per questo ospite",
@@ -1658,51 +1713,51 @@
       "groupChanged": "Il gruppo di sicurezza selezionato non è più disponibile. L'elenco è in fase di aggiornamento.",
       "enableGroupRule": "Abilita la regola",
       "disabledGroupRuleHelp": "Proxmox aggiunge la regola in cima all'elenco. Per impostazione predefinita, la regola è disabilitata.",
-      "disabledGroupRuleSaved": "Aggiunta regola di gruppo disabilitato.",
+      "disabledGroupRuleSaved": "Aggiunta la regola di gruppo disabilitata.",
       "activeEditHelp": "La regola rimane abilitata. Se il firewall è attivo, le modifiche possono influenzare immediatamente il traffico.",
       "inactiveEditHelp": "La regola rimane disabilitata dopo il salvataggio.",
       "activeRuleSaved": "La regola è stata aggiunta e abilitata.",
-      "ruleUpdated": "Le modifiche alle regole sono state salvate.",
-      "ruleNotEditable": "Questa regola non può più essere modificata qui. Esaminare l'elenco aggiornato.",
+      "ruleUpdated": "Le modifiche alla regola sono state salvate.",
+      "ruleNotEditable": "Non puoi più modificare questa regola da qui. Controlla l'elenco aggiornato.",
       "ruleState": "Stato della regola",
-      "ruleOn": "Abilitato",
+      "ruleOn": "Abilitata",
       "clusterDisabled": "Il firewall del cluster è disabilitato",
-      "serviceStopped": "Il servizio firewall su questo nodo è interrotto",
+      "serviceStopped": "Il servizio firewall su questo nodo è arrestato",
       "noProtectedInterfaces": "Il firewall è disabilitato su ogni interfaccia di rete",
       "openClusterFirewall": "Apri Sicurezza → Firewall",
-      "rulesInactive": "Le regole non filtrano il traffico.{reason}.",
+      "rulesInactive": "Le regole non filtrano il traffico. {reason}.",
       "configure": "Configura firewall",
-      "settingsDescription": "Impostazioni del firewall guest per {guest} su {node}.",
+      "settingsDescription": "Impostazioni del firewall di {guest} su {node}.",
       "protocolsAndFilters": "Protocolli e filtri di indirizzi",
       "overrideDefault": "Predefinito",
-      "overrideOn": "Su",
-      "overrideOff": "Spento",
-      "overrideHelp": "Scegliere Predefinito per consentire a Proxmox di decidere come applicare questa opzione.",
+      "overrideOn": "Attivo",
+      "overrideOff": "Disattivato",
+      "overrideHelp": "Scegli Predefinito per lasciare a Proxmox la scelta di come applicare questa opzione.",
       "ipFilterHelp": "L'opzione del filtro IP si applica a tutte le interfacce. I set ipfilter-netX esistenti si applicano separatamente.",
       "settingsSaved": "Impostazioni del firewall salvate.",
       "settingsPending": "Salvato in Proxmox. Le modifiche a {interfaces} sono in sospeso.",
       "settingsNicPending": "Modifica in sospeso",
-      "settingsChanged": "La configurazione è cambiata mentre questo modulo era aperto. Ricaricarlo prima di salvare.",
-      "settingsUncertain": "Impossibile verificare il salvataggio. Ricaricare le impostazioni e controllarle prima di riprovare.",
+      "settingsChanged": "La configurazione è cambiata mentre il modulo era aperto. Ricaricala prima di salvare.",
+      "settingsUncertain": "Impossibile verificare il salvataggio. Ricarica le impostazioni e controllale prima di riprovare.",
       "settingsPartial": "Proxmox ha accettato parte delle modifiche. Ricarica le impostazioni e controlla cosa è stato salvato prima di riprovare.",
       "settingsInvalid": "Controlla i valori della rete e del firewall. Proxmox potrebbe rifiutare valori in conflitto con la configurazione esistente.",
-      "settingsImpact": "Le modifiche al firewall possono influire immediatamente sull'accesso dell'ospite.",
+      "settingsImpact": "Le modifiche al firewall possono influire subito sulla possibilità di accedere al guest.",
       "enableImpact": "Controlla prima le regole. Se nessuna regola corrisponde, viene applicata la policy predefinita.",
       "settingsPrerequisite": "Il filtraggio richiede il firewall del cluster e un servizio firewall in esecuzione.",
-      "noLog": "Spento",
-      "ruleLogLevel": "Livello di registro delle regole",
+      "noLog": "Nessuna registrazione",
+      "ruleLogLevel": "Livello di registrazione della regola",
       "ruleMacro": "Macro Proxmox",
       "noMacro": "Nessuna macro",
       "anyProtocol": "Qualsiasi protocollo",
       "sourcePort": "Porta di origine",
       "destinationAddress": "Indirizzo di destinazione",
-      "destinationAddressPlaceholder": "ad es.192.0.2.0/24 o 2001:db8::/64",
-      "destinationAddressHint": "Lascia vuoto per abbinare qualsiasi destinazione.",
+      "destinationAddressPlaceholder": "ad es. 192.0.2.0/24 o 2001:db8::/64",
+      "destinationAddressHint": "Lascia vuoto per non limitare la regola a una destinazione specifica.",
       "chooseAddressReference": "Scegli un alias o un set IP",
-      "addressReferencesFor": "Scegli un alias o un IP impostato per {field}",
+      "addressReferencesFor": "Scegli un alias o un set IP per {field}",
       "addressReferencesEmpty": "Questo ospite non ha alias o set IP disponibili.",
-      "addressReferencesUnavailable": "Impossibile caricare alias e set IP.Puoi comunque inserire un indirizzo manualmente.",
-      "addressReferenceChanged": "L'alias o il set IP selezionato non è più disponibile. Scegli un articolo disponibile o inserisci un indirizzo manualmente.",
+      "addressReferencesUnavailable": "Impossibile caricare alias e set IP. Puoi comunque inserire un indirizzo manualmente.",
+      "addressReferenceChanged": "L'alias o il set IP selezionato non è più disponibile. Scegli una voce disponibile o inserisci un indirizzo manualmente.",
       "icmpType": "Tipo ICMP",
       "icmpv6Type": "Tipo ICMPv6",
       "anyIcmpType": "Qualsiasi tipo",
@@ -1710,20 +1765,20 @@
       "logLevelFilter": "Filtra per livello di registro",
       "allLogLevels": "Tutti i livelli",
       "noMatchingLogLevels": "Nessun record corrisponde ai livelli selezionati.",
-      "ruleOff": "Disabile",
+      "ruleOff": "Disabilitata",
       "enableRule": "Abilita",
       "disableRule": "Disabilita",
       "deleteRule": "Elimina",
       "dragRule": "Trascina la regola {position} o apri le azioni di spostamento",
       "moveRule": "Sposta la regola",
-      "moveMenu": "Muoviti",
-      "moveRuleFirst": "Spostati per iniziare",
-      "moveRuleUp": "Vai su",
-      "moveRuleDown": "Spostati verso il basso",
+      "moveMenu": "Sposta",
+      "moveRuleFirst": "Sposta all'inizio",
+      "moveRuleUp": "Sposta in alto",
+      "moveRuleDown": "Sposta in basso",
       "moveRuleLast": "Sposta alla fine",
       "confirmMoveRule": "Spostare la regola del firewall?",
       "confirmMovePosition": "Sposta dalla posizione {from} a {to}.",
-      "movingRule": "Regola mobile…",
+      "movingRule": "Spostamento della regola…",
       "ruleMoved": "La regola del firewall è stata spostata.",
       "confirmEnableRule": "Abilitare la regola firewall?",
       "confirmDisableRule": "Disabilitare la regola del firewall?",
@@ -1737,8 +1792,8 @@
       "rulesChanged": "Le regole sono cambiate mentre il modulo era aperto. Rivedi l'elenco aggiornato prima di salvare nuovamente.",
       "ruleSaveUncertain": "Impossibile verificare il salvataggio. Controlla l'elenco aggiornato prima di riprovare.",
       "loggingDisabled": "Il firewall è disattivato, quindi non vengono registrati nuovi eventi.",
-      "policyLoggingDisabled": "Le policy predefinite non vengono registrate. Le singole regole potrebbero comunque registrare gli eventi.",
-      "logIdentityHint": "Proxmox corrisponde ai record in base al VMID.Se l'ID è stato riutilizzato, i record più vecchi potrebbero appartenere a un ospite precedente."
+      "policyLoggingDisabled": "Le politiche predefinite non generano voci di registro. Le singole regole possono comunque registrare eventi.",
+      "logIdentityHint": "Proxmox associa le voci di registro in base al VMID. Se l'ID è stato riutilizzato, le voci meno recenti potrebbero riguardare un guest precedente."
     },
     "consoleLog": {
       "title": "Output console",
@@ -1769,10 +1824,13 @@
       "memberNote": "Questo container fa parte di un'applicazione multi-container il cui CT principale è {primary} e non viene aggiornato singolarmente. L'aggiornamento si esegue dal CT principale, che aggiorna insieme tutti i {count} container.",
       "openPrimary": "Apri il CT principale",
       "pendingNote": "Un’operazione su questo container è rimasta in sospeso; Recupera apre il menu per verificarne lo stato o avviare il ripristino.",
+      "unmanagedNetworkNote": "La seconda interfaccia di rete (net1) dell'applicazione non è gestita dall'host: Proxmox non le assegna un indirizzo e l'interfaccia resta inattiva. In «Modifica» puoi correggere il problema.",
+      "busyNote": "Un’operazione OCI è in corso su questo container o ne attende il recupero.",
       "update": "Aggiorna",
       "modify": "Modifica",
       "recover": "Recupera",
       "registerRestored": "Registra di nuovo",
+      "restoreMark": "Ripristina il contrassegno",
       "terminalTitleUpdate": "Aggiorna applicazione OCI",
       "terminalTitleRecoverPrevious": "Ripristina l'installazione OCI precedente",
       "terminalTitleModify": "Modifica applicazione OCI",
@@ -1783,7 +1841,13 @@
       "noKeepBackup": "Il backup eseguito prima dell'aggiornamento non viene conservato",
       "keepBackupHelp": "Prima di sostituire l’immagine, l’aggiornamento crea un backup del container da usare per tentare il ripristino in caso di errore. Con questa opzione, il backup viene conservato nello storage scelto dopo un aggiornamento riuscito; su Proxmox Backup Server viene scritto un backup prima dell’aggiornamento.",
       "scheduleHelp": "Viene aggiornata solo l'immagine, e solo quando il suo registro ne pubblica una nuova.",
-      "releaseDelayHelp": "Una nuova immagine viene installata solo quando ha almeno questa età."
+      "releaseDelayHelp": "Una nuova immagine viene installata solo quando è trascorso almeno questo tempo da quando ProxMenux l'ha rilevata per la prima volta.",
+      "snapshotsNote": "Snapshot di questo container in Proxmox: {names}. Aggiorna e Modifica sostituiscono il container: elencano questi snapshot e li rimuovono solo con il tuo consenso, dopo il backup dell'operazione. Gli aggiornamenti pianificati saltano questa applicazione.",
+      "incompleteNote": "L'installazione di questa applicazione non è stata completata; il suo container è stato conservato. Può essere rimosso.",
+      "incompleteCheckNote": "L'installazione si è interrotta perché l'applicazione non ha risposto in tempo. Il container è stato conservato. Scegli «Verifica di nuovo»: l'installazione si completa quando l'applicazione risponde.",
+      "checkAgain": "Verifica di nuovo",
+      "remove": "Rimuovi",
+      "terminalTitleCheck": "Verifica di nuovo l'installazione OCI"
     },
     "options": {
       "title": "Opzioni",
@@ -1865,7 +1929,8 @@
       ],
       "runSkippedStatus": "esecuzione saltata",
       "reasonStoppedContainer": "Il container è arrestato; l'aggiornamento pianificato è stato saltato.",
-      "reasonStoppedContainerHistorical": "Il container era arrestato all'ora dell'aggiornamento pianificato."
+      "reasonStoppedContainerHistorical": "Il container era arrestato all'ora dell'aggiornamento pianificato.",
+      "reasonOciSnapshots": "Aggiornamento saltato: il container ha snapshot in Proxmox. Aggiornalo dal menu o dal Monitor: ti verrà chiesta conferma prima di rimuovere gli snapshot."
     },
     "cronChip": {
       "detected": "cron host rilevato",
@@ -1994,6 +2059,13 @@
       "ociBody": "Questo container è stato creato da un'immagine OCI al di fuori di OCI manager Apps. Si aggiorna sostituendone l'immagine, ma ProxMenux non ne gestisce gli aggiornamenti.",
       "ociRestoredTitle": "Applicazione OCI ripristinata",
       "ociRestoredBody": "Questo container è stato ripristinato da un backup e questo host non ha alcun record della sua applicazione OCI, quindi non può ancora essere aggiornato da qui. «Registra di nuovo» apre la registrazione delle applicazioni OCI ripristinate su questo nodo, come in OCI manager Apps → Gestisci le applicazioni OCI installate.",
+      "ociMarkMissingTitle": "Applicazione OCI senza il suo contrassegno",
+      "ociMarkMissingConfirmedBody": "Le note di questo container non contengono più il contrassegno ProxMenux della sua applicazione OCI. I suoi dischi, punti di montaggio, rete e immagine sono ancora quelli dell'applicazione: Ripristina il contrassegno lo aggiunge di nuovo alla fine delle note e ne mantiene il testo.",
+      "ociMarkMissingBody": "Nelle note del container manca il contrassegno ProxMenux dell'applicazione OCI e la configurazione non permette di confermarne l'identità. In OCI manager Apps → Gestisci le applicazioni OCI installate trovi il contrassegno da ripristinare nelle note se il container è ancora quello dell'applicazione. In caso contrario, il menu rimuove la registrazione OCI senza toccare il container.",
+      "ociMarkOtherTitle": "Container che ha sostituito un'applicazione OCI",
+      "ociMarkOtherBody": "Questo container non ha un contrassegno ProxMenux e i dischi, i punti di montaggio, la rete o l'immagine non coincidono con quelli dell'applicazione OCI associata in precedenza a questo VMID. Il container non viene quindi riconosciuto come quell'applicazione. Puoi rimuovere la registrazione OCI da OCI manager Apps → Gestisci le applicazioni OCI installate senza toccare il container.",
+      "ociCopyTitle": "Copia di un'applicazione OCI",
+      "ociCopyBody": "Questo container ha il contrassegno dell'applicazione OCI del CT {vmid}: è un clone di quel CT o il suo backup ripristinato come container separato. OCI manager Apps gestisce solo il CT {vmid} e non aggiorna, recupera né rimuove questa copia.",
       "dockerImagesTitle": "Immagini Docker",
       "dockerAppTitle": "Docker",
       "dockerImagesSubheading": "Immagini",
@@ -2043,7 +2115,9 @@
       "backgroundFinished": "{name} (CT {vmid}): un aggiornamento è terminato. Visualizza il risultato.",
       "viewBackgroundJob": "Visualizza aggiornamento",
       "backgroundDetached": "La connessione al terminale si è interrotta. L'aggiornamento prosegue sul server; ricollegati dopo aver effettuato l'accesso.",
-      "backgroundDescription": "Chiudere questa finestra non interrompe l'aggiornamento. Usa Ctrl+C per annullarlo."
+      "backgroundDescription": "Chiudere questa finestra non interrompe l'aggiornamento. Usa Ctrl+C per annullarlo.",
+      "ociRestoredRefusedTitle": "Applicazione OCI ripristinata non registrata",
+      "ociRestoredRefusedBody": "Questo container ha il contrassegno di un'applicazione OCI, ma ProxMenux non lo ha registrato su questo host:"
     },
     "bulkUpdate": {
       "title": "Aggiornamento in blocco",
@@ -2080,6 +2154,8 @@
       "ociImage": "Immagine",
       "ociNewImage": "Nuova immagine",
       "ociImageCurrent": "Versione",
+      "ociMembersUpdated": "Nuova immagine per: {members}",
+      "ociCatalogImage": "Il catalogo ora installa questa applicazione da {reference}. Gli aggiornamenti mantengono l'immagine con cui è stata fatta questa installazione.",
       "refreshData": "Aggiorna dati",
       "refreshingData": "Aggiornamento dati…",
       "dockerDetectedWithWorkloads": "Docker rilevato. Applicazioni in container: {count}",
@@ -2280,6 +2356,11 @@
       "upstreamErrorNetwork": "Errore di rete: {detail}",
       "upstreamErrorGithubRateLimit": "È stato raggiunto il limite di richieste GitHub. Configura un token facoltativo in Impostazioni → API GitHub oppure riprova più tardi.",
       "upstreamErrorRegistry": "Registro immagini non raggiungibile. Nuovo tentativo tra qualche minuto.",
+      "upstreamErrorPostgresMajor": "La nuova immagine usa una diversa versione major di PostgreSQL. Devi migrare i dati prima di aggiornare.",
+      "upstreamErrorRegistryRefused": "Il registro immagini ha negato l'accesso all'immagine. Un'immagine privata richiede un account per il suo registro.",
+      "upstreamErrorImageNotFound": "Il registro non pubblica più questa immagine o il suo tag.",
+      "upstreamErrorPlatform": "L'immagine non è pubblicata per l'architettura di questo nodo.",
+      "upstreamErrorMember": "{member}: {reason}",
       "upstreamErrorGeneric": "Controllo upstream non riuscito: {detail}",
       "notificationsEnabled": "Notifiche di aggiornamento upstream ATTIVATE: fai clic per disattivarle",
       "notificationsMuted": "Notifiche di aggiornamento upstream DISATTIVATE: fai clic per abilitarle",
@@ -2431,7 +2512,12 @@
         "noApps": "nessuna app registrata per questo vmid",
         "appMissing": "app_id '{appId}' non trovato",
         "appNotFound": "app non trovata"
-      }
+      },
+      "detectorRegistryUnreachable": "Impossibile raggiungere il registro delle immagini. Riprova più tardi.",
+      "detectorMissingRecord": "Non è stato trovato alcun record di installazione OCI corrispondente per questo contenitore.",
+      "detectorEngineUnavailable": "Il motore OCI non è disponibile.",
+      "detectorStackMember": "Questo contenitore appartiene a un'applicazione multi-contenitore. I suoi aggiornamenti vengono controllati dal contenitore principale.",
+      "detectorMissingDigest": "Il registro non ha restituito un digest dell'immagine."
     },
     "statusFilter": {
       "ariaLabel": "Filtra macchine virtuali e container",
@@ -2511,6 +2597,7 @@
         "bound_directory": "Il contenitore ha una directory host o un hook configurato.",
         "custom_lxc_configuration": "Il contenitore ha una configurazione LXC personalizzata.",
         "oci_managed": "Il contenitore è gestito da OCI. Utilizzare il flusso di gestione dell'applicazione OCI.",
+        "oci_copy": "Il container è una copia di un'applicazione OCI installata in un altro container. Rimuovilo in Proxmox.",
         "rootfs_ambiguous": "Il disco root non è un volume LXC locale univoco.",
         "ha_managed": "Il contenitore è gestito da Proxmox HA.",
         "replication_configured": "Il contenitore ha la replica Proxmox configurata.",
@@ -2547,7 +2634,7 @@
       "target": "Rimuovere {name} (LXC {vmid})?",
       "checking": "Controllo dello stato corrente LXC...",
       "blocked": "La rimozione è bloccata:",
-      "ociManaged": "Questo container è un'applicazione di OCI manager Apps. Si rimuove con OCI manager Apps, insieme a tutto ciò che ha creato per essa: i suoi volumi e, in un'applicazione con più container, gli altri container. Prima di rimuovere qualsiasi cosa mostra cosa verrà eliminato e chiede conferma.",
+      "ociManaged": "Questo container è un'applicazione di OCI manager Apps. Rimuovila da OCI manager Apps: saranno rimossi anche i volumi e, se l'applicazione usa più container, gli altri container creati per essa. Prima di procedere, OCI manager Apps mostra cosa verrà eliminato e chiede conferma.",
       "removeWithOci": "Rimuovi con OCI manager Apps",
       "reviewProtection": "Disattiva protezione…",
       "disableProtection": "Disabilita la protezione",
@@ -2978,6 +3065,11 @@
         "testConnection": "Prova connessione",
         "ollamaUrl": "URL Ollama",
         "ollamaApiKeyHint": "Lascia vuoto per un server Ollama standard. Se il proxy o gateway richiede una chiave, viene inviata come Authorization: Bearer. Questo campo non abilita l'autenticazione sul server.",
+        "ollamaThinkingMode": "Modalità di ragionamento",
+        "ollamaThinkingAuto": "Automatica (predefinita del modello)",
+        "ollamaThinkingDisabled": "Disattivata (consigliata)",
+        "ollamaThinkingEnabled": "Attivata",
+        "ollamaThinkingHint": "Disattivare il ragionamento può ridurre la latenza e lasciare più token per la notifica. I modelli che richiedono il ragionamento possono continuare a usarlo. Il test di connessione usa la modalità di ragionamento minima disponibile. I modelli senza supporto al ragionamento ignorano questa impostazione.",
         "getKey": "Ottieni chiave",
         "loadModelsPlaceholder": "Fai clic su Carica per recuperare i modelli",
         "selectModel": "Seleziona modello",
@@ -3827,7 +3919,10 @@
         "smtpMail": "Posta SMTP",
         "icmpPing": "Ping ICMP"
       },
-      "rulesOne": "Regole: {count}"
+      "rulesOne": "Regole: {count}",
+      "backendUnusableTitle": "Il firewall non può applicare regole con questo kernel",
+      "backendUnusableDescription": "Il firewall è configurato per usare la variante legacy di {tools}, che il kernel in esecuzione non supporta. Le regole vengono salvate ma non applicate. Installa proxmox-firewall e abilita nftables nelle opzioni del firewall dell'host, oppure seleziona le varianti -nft per iptables, ip6tables ed ebtables.",
+      "enabledNotApplied": "Abilitato, ma con questo kernel non viene applicata alcuna regola."
     },
     "fail2ban": {
       "description": "Blocca i ripetuti tentativi di accesso non riusciti a SSH, Proxmox e Monitor.",
@@ -4135,7 +4230,19 @@
         "updateAuthKeyFailed": "Impossibile aggiornare la chiave di autenticazione",
         "couldNotLoadSetupData": "Impossibile caricare i dati di configurazione.",
         "packageInstallFailed": "Non è stato possibile installare Tailscale nel contenitore gateway: {detail}. Il contenitore è stato rimosso. Questo di solito significa che non ha indirizzo o accesso a Internet sul suo bridge;controllalo e riprova.",
-        "packageInstallFailedKept": "Non è stato possibile installare Tailscale nel contenitore gateway: {detail}. Rimuovere il contenitore {vmid} prima di riprovare. Questo di solito significa che non ha indirizzo o accesso a Internet sul suo bridge."
+        "packageInstallFailedKept": "Non è stato possibile installare Tailscale nel contenitore gateway: {detail}. Rimuovere il contenitore {vmid} prima di riprovare. Questo di solito significa che non ha indirizzo o accesso a Internet sul suo bridge.",
+        "tailscaleLoginFailed": "Tailscale non è riuscito ad accedere: {detail}. Il container è stato rimosso; controlla la chiave di autenticazione e ripeti il deploy.",
+        "tailscaleLoginFailedKept": "Tailscale non è riuscito ad accedere: {detail}. Rimuovi il container {vmid} prima di riprovare.",
+        "tailscaleNotConnected": "La chiave di autenticazione è stata accettata e la macchina è stata registrata nella tailnet, ma il gateway non si è connesso al server di controllo di Tailscale. Il container è stato rimosso. Se la chiave è monouso, ora è consumata. Rimuovi la macchina offline dall'elenco Machines della console di amministrazione di Tailscale prima di ripetere il deploy.",
+        "tailscaleNotConnectedKept": "La chiave di autenticazione è stata accettata e la macchina è stata registrata nella tailnet, ma il gateway non si è connesso al server di controllo di Tailscale. Rimuovi il container {vmid} prima di riprovare. Se la chiave è monouso, ora è consumata. Rimuovi la macchina offline dall'elenco Machines della console di amministrazione di Tailscale prima di ripetere il deploy.",
+        "startFailed": "Il container del gateway non è riuscito ad avviarsi: {detail}. Il container è stato rimosso.",
+        "startFailedKept": "Il container del gateway non è riuscito ad avviarsi: {detail}. Rimuovi il container {vmid} prima di riprovare.",
+        "lxcConfigFailed": "Non è stato possibile scrivere le impostazioni del container del gateway: {detail}. Il container è stato rimosso.",
+        "lxcConfigFailedKept": "Non è stato possibile scrivere le impostazioni del container del gateway: {detail}. Rimuovi il container {vmid} prima di riprovare.",
+        "identityGone": "Il container {vmid} di Secure Gateway non esiste più. Rimuovi Secure Gateway per cancellarne la voce.",
+        "identityOther": "L'ID {vmid} ora appartiene a un altro guest. Non è stato eseguito alcun intervento sul container. Rimuovi Secure Gateway per cancellarne la voce: il container non verrà modificato.",
+        "identityUnverified": "Non è stato possibile confermare che il container {vmid} sia quello di Secure Gateway. Il container non è stato modificato. Per tornare a gestirlo, conferma che è il gateway.",
+        "actionFailed": "Non è stato possibile completare l'azione."
       },
       "messages": {
         "updateApplied": "Aggiornamento applicato.",
@@ -4218,7 +4325,8 @@
       },
       "installed": {
         "description": "Secure Gateway è distribuito e gestito dal Monitor.",
-        "uptime": "Tempo di attività"
+        "uptime": "Tempo di attività",
+        "unverifiedNotice": "Il container {vmid} ({hostname}) corrisponde solo in parte a quello creato da Secure Gateway: il nome host o le impostazioni sono cambiati. Non verrà effettuata alcuna operazione sul container finché non confermi che è il gateway."
       },
       "actions": {
         "start": "Avvia",
@@ -4229,7 +4337,8 @@
         "back": "Indietro",
         "continue": "Continua",
         "deploying": "Distribuzione...",
-        "deployGateway": "Distribuisci gateway"
+        "deployGateway": "Distribuisci gateway",
+        "adopt": "Conferma che è il gateway"
       },
       "updates": {
         "lastChecked": "Ultimo controllo",
@@ -4245,14 +4354,17 @@
         "newKey": "Nuova chiave di autenticazione",
         "generateAt": "Generala su",
         "adminKeys": "Tailscale Admin → Keys",
-        "updateKey": "Aggiorna chiave"
+        "updateKey": "Aggiorna chiave",
+        "needsApproval": "Chiave di autenticazione aggiornata. Approva la macchina nell'elenco Machines della console di amministrazione di Tailscale perché possa connettersi."
       },
       "tailscale": {
         "openAdmin": "Apri Tailscale Admin"
       },
       "remove": {
         "title": "Rimuovere Secure Gateway?",
-        "description": "Arresta e rimuove il container del gateway. Lo stato Tailscale può restare nei dati salvati se il backend lo conserva."
+        "description": "Arresta e rimuove il container del gateway. Lo stato Tailscale può restare nei dati salvati se il backend lo conserva.",
+        "staleDescription": "Il container {vmid} non è più quello del gateway. Viene rimossa solo la voce di Secure Gateway; nessun container viene toccato.",
+        "unverifiedDescription": "Non è stato possibile verificare che il container {vmid} sia il gateway, quindi non viene toccato e viene rimossa solo la voce di Secure Gateway. Per rimuovere anche il container, conferma prima che è il gateway."
       },
       "postDeploy": {
         "title": "Completa la configurazione in Tailscale Admin",
@@ -4275,7 +4387,8 @@
         "accessAfterApproval": "Dopo l'approvazione, puoi aprire",
         "or": "o",
         "fromAnyDevice": "da qualsiasi dispositivo sulla tua tailnet.",
-        "doLater": "Lo farò più tardi"
+        "doLater": "Lo farò più tardi",
+        "deviceApproval": "Questa tailnet chiede al suo amministratore di approvare i nuovi dispositivi. Approva la macchina nell'elenco Machines della console di amministrazione di Tailscale perché possa connettersi."
       },
       "notInstalled": {
         "subtitle": "Il gateway Tailscale non è ancora stato distribuito.",
@@ -4481,7 +4594,7 @@
       "notificationDescription": "Informazioni complete su questa notifica",
       "hideTitle": "Nascondi le voci che contengono questo testo",
       "hideButton": "Nascondi",
-      "hideHint": "Lascia solo la parte che si ripete, ad esempio l'errore. L'elenco e i contatori escludono queste voci in questo browser; il journal non viene modificato."
+      "hideHint": "Lascia solo il testo ricorrente, ad esempio il messaggio di errore. In questo browser le voci corrispondenti sono escluse dall’elenco e dai contatori; il journal non cambia."
     },
     "download": {
       "taskLog": "Log attività Proxmox",
@@ -4593,7 +4706,16 @@
       "arm64": "ARM64 — ProxMenux Monitor funziona in modo nativo sugli host ARM64 (contributo di @domotick e @jcastro), e a un host ARM viene proposto solo ciò che funziona su ARM.",
       "ociEngine": "OCI manager Apps — Aggiorna e Modifica funzionano su Proxmox VE 9.2.33 e versioni successive, gli aggiornamenti sono più rapidi, un aggiornamento non riuscito ripristina da solo l'installazione precedente e molte nuove applicazioni entrano nel catalogo.",
       "notifications": "Notifiche — schede avanzate di Telegram e un argomento per ogni categoria in un supergruppo (contributo di @devil1210 e @ilopmar), e Messaggi arricchiti per Apprise.",
-      "russian": "Russo — il Monitor, le sue notifiche, i menu della console e la documentazione sono disponibili in russo (suggerito da @Umnov91)."
+      "russian": "Russo — il Monitor, le sue notifiche, i menu della console e la documentazione sono disponibili in russo (suggerito da @Umnov91).",
+      "pluginsCatalog": "Plugin di ProxMenux — in Catalogo → Plugin di ProxMenux puoi installare EasyZFS, ProxDnx e AOOSTAR LCD cards dalla rispettiva scheda, dove trovi anche le nuove versioni. Un plugin può aggiungere i propri blocchi a una pagina del Monitor.",
+      "cloudImageVms": "Macchine virtuali da immagini cloud o da modelli — usa l'immagine cloud ufficiale di Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine o Arch, oppure clona un modello con cloud-init (Cloudbase-Init per Windows). La VM è pronta al primo avvio, senza usare un programma di installazione.",
+      "guestSnapshots": "Snapshot di VM e LXC: nei dettagli di ogni VM o container trovi gli snapshot con la data e l'ora di creazione. Puoi impostare un limite di età e ricevere un avviso per ogni snapshot che lo supera (contributo di @jcastro).",
+      "storageTools": "Archiviazione: analisi in sola lettura dello spazio usato sull'host, in un container LXC o in una VM; test SMART per i dischi SAS con indicazione dell'avanzamento (contributo di @jcastro); sostituzione o mirroring dei dischi di avvio ZFS di Proxmox da Gestione disco.",
+      "pendingHostUpdates": "Aggiornamenti dell'host in sospeso: l'elenco mostra i pacchetti che verrebbero installati aggiornando l'host, con la versione installata e quella nuova. Gli aggiornamenti di sicurezza sono contrassegnati.",
+      "ociUpdateSafety": "OCI manager Apps: gli aggiornamenti mantengono le modifiche apportate in Proxmox ed elencano gli snapshot di Proxmox da rimuovere prima di chiederti conferma. Con «Modifica» puoi aggiungere una rete privata. Nel catalogo trovi nuove applicazioni come Unsloth, Penpot e Documenso.",
+      "notificationDetails": "Notifiche: gli avvisi per l'uso elevato della CPU indicano i processi che la impegnano di più. Telegram può inviare notifiche senza audio (contributo di @jcastro). Se un servizio non funziona, ricevi un solo messaggio che ne spiega il motivo.",
+      "hiddenLogEntries": "Registri di sistema e GPU: puoi nascondere le voci che contengono un certo testo (suggerimento di @V4ler1an). I dettagli della GPU mostrano la memoria condivisa con il sistema.",
+      "securityHardening": "Sicurezza: una chiave AI salvata viene inviata solo all'indirizzo con cui è stata salvata (riportato da Nguyễn Hưng) e gli account di sola lettura vedono i nomi delle variabili senza i loro valori."
     }
   },
   "network": {
@@ -4874,7 +4996,8 @@
       "networkSummary": "Riepilogo rete",
       "storageSummary": "Riepilogo storage",
       "interfaceInformation": "Informazioni interfaccia",
-      "usbDevices": "Dispositivi USB"
+      "usbDevices": "Dispositivi USB",
+      "memory": "Memoria"
     },
     "counts": {
       "installed": "Installati: {count}",
@@ -4972,7 +5095,11 @@
       "serial": "Seriale",
       "storageController": "Controller storage",
       "attachedDisks": "Dischi collegati",
-      "sharedMemory": "Memoria condivisa"
+      "sharedMemory": "Memoria condivisa",
+      "voltage": "Tensione",
+      "gpuUtilization": "Utilizzo della GPU",
+      "maxGraphicsClock": "Frequenza grafica massima",
+      "socTemperature": "Temperatura del SoC"
     },
     "values": {
       "cores": "{count} core",
@@ -5023,7 +5150,8 @@
       "vendorSpecific": "Specifico del fornitore",
       "communications": "Comunicazioni",
       "integrated": "Integrato",
-      "discrete": "Discreto"
+      "discrete": "Discreto",
+      "systemController": "Controller di sistema"
     },
     "gpu": {
       "monitoringTitle": "Monitoraggio GPU in tempo reale",
@@ -5043,7 +5171,9 @@
       "switchModeVmTitle": "GPU in modalità VM",
       "switchModeVmDescription": "Questa GPU è assegnata a una VM tramite passthrough VFIO. Il monitoraggio in tempo reale non è disponibile dall’host perché la VM controlla la GPU.",
       "extendedMonitoringUnavailable": "Monitoraggio esteso non disponibile",
-      "sharedMemoryGtt": "GTT: memoria di sistema che la GPU può usare oltre alla propria. Su una Radeon integrata, la maggior parte di ciò che usa la GPU si trova qui."
+      "sharedMemoryGtt": "GTT: memoria di sistema che la GPU può usare oltre alla propria. Su una Radeon integrata, la GTT rappresenta gran parte della memoria usata dalla GPU.",
+      "sharedMemorySoc": "Questa GPU non ha memoria propria e usa la memoria di sistema. Qui vedi quanta ne usa al momento.",
+      "platformNoLiveData": "Il driver di questa GPU non segnala né il carico né la frequenza."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5106,6 +5236,27 @@
       "switchModeVm": "VM (passthrough VFIO)",
       "switchModeLxc": "LXC (driver nativo)"
     },
+    "memory": {
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Capacità",
+        "swapUsed": "Swap utilizzato",
+        "algorithm": "Algoritmo",
+        "compressionRatio": "Rapporto di compressione",
+        "physicalMemory": "Memoria fisica utilizzata",
+        "stored": "Dati archiviati",
+        "notSwap": "Non usato come swap",
+        "writeback": "Scrittura differita",
+        "written": "{size} scritto"
+      },
+      "installed": "Installato",
+      "usable": "Utilizzabile dal sistema",
+      "errorCorrection": "Correzione degli errori",
+      "noEcc": "Nessuno",
+      "slots": "Slot",
+      "slotsInUse": "{used} di {total} in uso",
+      "noModules": "Questo sistema non fornisce informazioni sui moduli di memoria."
+    },
     "systemInfo": {
       "socket": "{count} socket",
       "sockets": "{count} socket",
@@ -5119,7 +5270,50 @@
       "biosVendor": "Produttore del BIOS",
       "noBoardData": "Nessun dato dal produttore",
       "memoryModules": "{count} moduli di memoria",
-      "schematic": "Schema della scheda madre"
+      "schematic": "Schema della scheda madre",
+      "memoryOnboard": "Memoria {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Tensione di alimentazione",
+      "ok": "OK",
+      "undervoltage": "Rilevata sottotensione",
+      "overvoltage": "Rilevata sovratensione",
+      "description": "L'hardware segnala quando la tensione di alimentazione non rientra nell'intervallo di sicurezza."
+    },
+    "sensors": {
+      "motherboardChipset": "Scheda madre/chipset",
+      "chipset": "Chipset",
+      "pciDevice": "Dispositivo PCI"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Intera macchina",
+          "covers": "Tutto ciò che consuma questa macchina."
+        },
+        "ups": {
+          "title": "Uscita UPS",
+          "covers": "Tutto ciò che è collegato a questo UPS, che può includere altri dispositivi."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Solo il processore. RAM, dischi, schede e alimentatore non sono inclusi."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM e linee di alimentazione interne della scheda. Dischi, schede PCIe, dispositivi USB e alimentatore non sono inclusi."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Solo questa GPU."
+        },
+        "sensor": {
+          "title": "Sensore di potenza",
+          "covers": "Solo il circuito a cui è collegato questo sensore."
+        }
+      },
+      "noWholeMachine": "Nessun sensore misura il consumo dell'intera macchina. Ogni valore indica che cosa viene misurato."
     }
   },
   "backup": {
@@ -5528,7 +5722,19 @@
       "starting": "avvio...",
       "stepOf": "Passaggio {step} di {total}",
       "summary": "Riepilogo",
-      "waitingForRunner": "In attesa dell'avvio dell'esecutore..."
+      "waitingForRunner": "In attesa dell'avvio dell'esecutore...",
+      "columns": {
+        "job": "Job",
+        "schedule": "Pianificazione",
+        "retention": "Conservazione",
+        "nextRun": "Prossima esecuzione",
+        "lastRun": "Ultima esecuzione",
+        "state": "Stato"
+      },
+      "activeCount": "{active}/{total} attivi",
+      "runningNow": "In esecuzione",
+      "stateActive": "Attivo",
+      "stateDisabled": "Disattivato"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Per ripristinare i backup PBS crittografati servirà lo stesso file di chiavi.",
@@ -5920,7 +6126,11 @@
         "sunday02": "Ogni domenica alle 02:00",
         "every6h": "Ogni 6 ore",
         "hourly": "Ogni ora"
-      }
+      },
+      "columnJob": "Job",
+      "activeCount": "{active}/{total} attivi",
+      "stateActive": "Attivo",
+      "stateDisabled": "Disattivato"
     },
     "weekdays": {
       "friday": "Venerdì",
@@ -6141,7 +6351,9 @@
       "login_attempts": "Tentativi di accesso",
       "fail2ban": "Fail2Ban",
       "proxmox_storages": "Storage Proxmox",
-      "reboot_required": "Riavvio necessario"
+      "reboot_required": "Riavvio necessario",
+      "power_supply": "Alimentazione",
+      "log_known_errors": "Errori noti"
     },
     "details": {
       "noTemperatureSensor": "Nessun sensore di temperatura rilevato. Installa lm-sensors se l’hardware lo supporta.",
@@ -6226,7 +6438,11 @@
       "startupStorageStatus": "Controllo storage Proxmox dopo l’avvio: {storage} (stato corrente: {status})",
       "noPendingUpdates": "Nessun aggiornamento in sospeso",
       "storageUnconfirmed": "Controllo dello storage Proxmox {storage}: il suo stato non è ancora confermato",
-      "storageUnconfirmedLasting": "Lo storage Proxmox {storage} non ha risposto al controllo dello stato da {minutes} minuti"
+      "storageUnconfirmedLasting": "Lo storage Proxmox {storage} non ha risposto al controllo dello stato da {minutes} minuti",
+      "supplyVoltageNormal": "Tensione di alimentazione normale",
+      "supplyUndervoltage": "Rilevata sottotensione di alimentazione ({sources})",
+      "supplyOvervoltage": "Rilevata sovratensione di alimentazione ({sources})",
+      "supplyUndervoltageLog": "Sottotensione rilevata nel registro del kernel ({time})"
     },
     "time": {
       "justNow": "proprio adesso",
@@ -7228,7 +7444,8 @@
             "bothEnabled": "L'attivazione del firewall è configurata a livello di datacenter e nodo",
             "datacenterOff": "Il firewall è disattivato a livello di datacenter, quindi le regole del nodo non vengono applicate",
             "nodeOff": "Il firewall è attivato a livello di datacenter ma non su questo nodo",
-            "evaluationFailed": "Non è stato possibile valutare il controllo"
+            "evaluationFailed": "Non è stato possibile valutare il controllo",
+            "backendCannotApply": "L'attivazione del firewall è configurata, ma al kernel in esecuzione mancano i moduli necessari ai suoi strumenti legacy, quindi non viene applicata alcuna regola"
           }
         },
         "lynis_warnings": {
@@ -7835,10 +8052,10 @@
     "notifications": {
       "guestSnapshotSummary": "Snapshot con più di {days} gg ({count})",
       "cluster": {
-        "rejoinedBody": "Il nodo {node_name} è stato assente dall'appartenenza al cluster vista da questo nodo per {seconds} s.",
+        "rejoinedBody": "Questo nodo non ha visto il nodo {node_name} tra i membri del cluster per {seconds} s.",
         "restartedBody": "Corosync, il servizio di comunicazione del cluster, è stato arrestato sul nodo {node_name} e avviato di nuovo. Il nodo è rientrato nel cluster dopo {seconds} s.",
-        "localQuorumLost": "Questo nodo è fuori dal quorum del cluster, quindi la causa può essere in questo nodo o nella sua rete.",
-        "localQuorumWasLost": "Questo nodo era fuori dal quorum del cluster in quel periodo, quindi la causa può essere in questo nodo o nella sua rete."
+        "localQuorumLost": "Questo nodo è fuori dal quorum del cluster. Il problema potrebbe riguardare il nodo stesso o la sua connessione di rete.",
+        "localQuorumWasLost": "In quel periodo questo nodo era fuori dal quorum del cluster. Il problema potrebbe aver riguardato il nodo stesso o la sua connessione di rete."
       },
       "templates": {
         "state_change": {
@@ -8158,12 +8375,12 @@
         },
         "node_disconnect": {
           "title": "{hostname}: contatto perso con il nodo {node_name}",
-          "body": "Il nodo {node_name} è assente da più di un minuto dall'appartenenza al cluster vista da questo nodo.",
+          "body": "Da più di un minuto questo nodo non vede il nodo {node_name} tra i membri del cluster.",
           "label": "Contatto con un nodo perso"
         },
         "node_reconnect": {
           "title": "{hostname}: contatto ripristinato con il nodo {node_name}",
-          "body": "Il nodo {node_name} è di nuovo nell'appartenenza al cluster vista da questo nodo.",
+          "body": "Questo nodo vede di nuovo il nodo {node_name} tra i membri del cluster.",
           "label": "Contatto con un nodo ripristinato"
         },
         "system_startup": {
@@ -8298,7 +8515,7 @@
         },
         "guest_snapshot_old": {
           "title": "{hostname}: snapshot datato su {guest}",
-          "body": "Lo snapshot {snapshot} di {guest} è stato creato il {created}. Ha superato il limite di {days} gg.",
+          "body": "Lo snapshot {snapshot} di {guest} è stato creato il {created}. Il limite di età è di {days} gg.",
           "label": "Snapshot oltre il limite di età"
         },
         "vm_disk_low": {
@@ -9238,8 +9455,8 @@
       "submit": "Invia la richiesta a Proxmox",
       "download": "Scarica e controlla l'immagine",
       "create": "Crea la macchina virtuale",
-      "createTemplate": "Crea la macchina del modello",
-      "template": "Trasformarla in modello",
+      "createTemplate": "Crea la macchina da convertire in modello",
+      "template": "Converti in modello",
       "start": "Avvia la macchina virtuale",
       "clone": "Clona il modello",
       "configure": "Applica le impostazioni",
@@ -9250,23 +9467,23 @@
       "running": "Creazione...",
       "unknown": "Il risultato non è ancora noto. Controllo dell'attività in Proxmox…",
       "succeeded": "Fatto.",
-      "failed": "Non è stato possibile crearlo.",
+      "failed": "Creazione non riuscita.",
       "partial": "La macchina è stata creata, ma non tutti i passaggi sono stati completati.",
       "not_submitted": "La richiesta non ha raggiunto Proxmox."
     },
     "reason": {
-      "download_failed": "Non è stato possibile scaricare l'immagine o non corrispondeva al checksum.",
+      "download_failed": "Non è stato possibile scaricare l'immagine, oppure il checksum non corrispondeva.",
       "create_failed": "Proxmox non è riuscito a creare la macchina virtuale.",
       "template_failed": "La macchina è stata creata, ma non è stato possibile trasformarla in un modello.",
       "start_failed": "La macchina è stata creata, ma non è stata avviata.",
-      "other": "L'operazione è stata interrotta prima del completamento. Esaminare il registro delle attività in Proxmox.",
+      "other": "L'operazione si è interrotta prima del completamento. Controlla il registro dell'attività in Proxmox.",
       "clone_failed": "Non è stato possibile clonare il modello.",
       "configure_failed": "Il clone è stato creato, ma non è stato possibile applicarne le impostazioni."
     },
     "warning": {
-      "agent_not_installed": "L'agente guest QEMU non verrà installato: nessuno spazio di archiviazione conserva gli snippet.",
-      "storage_space_low": "Lo storage ha meno spazio libero del disco della macchina.",
-      "ssh_password_off": "L'accesso SSH con la password resterà disattivato: nessuno storage contiene snippet. La password funziona nella console della macchina.",
+      "agent_not_installed": "L'agente guest QEMU non verrà installato: nessuno storage attivo è abilitato per gli snippet.",
+      "storage_space_low": "Lo spazio libero sullo storage è inferiore alle dimensioni del disco della macchina.",
+      "ssh_password_off": "L'accesso SSH con password resterà disattivato: nessuno storage attivo è abilitato per gli snippet. Puoi usare la password dalla console della macchina.",
       "password_kept_in_config": "Proxmox conserva la password di un clone Windows così com'è nella configurazione della VM: Cloudbase-Init ne ha bisogno in questo modo."
     },
     "error": {
@@ -9274,29 +9491,29 @@
       "password_mismatch": "Le password non corrispondono.",
       "invalid_field": "Rivedi i valori di questo passaggio.",
       "invalid_ssh_key": "Incolla una chiave pubblica SSH (un file .pub), mai una chiave privata.",
-      "plan_changed": "Qualcosa è cambiato dalla revisione: controlla di nuovo.",
+      "plan_changed": "Qualcosa è cambiato dopo la verifica: controlla di nuovo i dati.",
       "warnings_unaccepted": "Rivedi nuovamente gli avvisi.",
       "confirmation_required": "Conferma la creazione.",
       "bridge_unavailable": "Il bridge non è disponibile.",
       "cpu_too_old_for_image": "Questo sistema richiede il modello di CPU x86-64-v3 o host.",
-      "image_unavailable": "Non è stato possibile leggere l'immagine o il suo checksum dalla sua distribuzione.",
-      "import_storage_unavailable": "Nessuno spazio di archiviazione può conservare l'immagine scaricata.",
+      "image_unavailable": "Non è stato possibile ottenere l'immagine o il relativo checksum dalla distribuzione.",
+      "import_storage_unavailable": "Nessuno storage può ospitare l'immagine scaricata.",
       "node_not_local": "La macchina viene creata sul nodo su cui gira questo Monitor.",
       "request_conflict": "Questa richiesta è già stata inviata con altri valori.",
-      "storage_unavailable": "Lo spazio di archiviazione non può conservare i dischi della macchina virtuale.",
-      "target_operation_pending": "Un'altra operazione sta creando questo ID VM.",
+      "storage_unavailable": "Lo storage non può ospitare dischi di macchine virtuali.",
+      "target_operation_pending": "Un'altra operazione sta creando una VM con questo ID.",
       "vlan_unsupported": "Questo bridge non supporta VLAN.",
       "vmid_in_use": "Questo ID VM è già in uso.",
       "receipt_invalid": "Questa operazione non può più essere seguita qui.",
-      "storage_unavailable_browser": "Il browser non conserva l'avanzamento di questa operazione; consenti l'archiviazione del sito.",
+      "storage_unavailable_browser": "Il browser non conserva l'avanzamento dell'operazione. Consenti al sito di salvare dati nel browser.",
       "template_unavailable": "Quel modello non è più disponibile.",
       "disk_too_small": "Il disco non può essere più piccolo di quello del modello.",
-      "password_too_weak": "Windows richiede almeno 8 caratteri con tre tipi tra: minuscole, maiuscole, cifre e simboli.",
+      "password_too_weak": "Windows richiede almeno 8 caratteri, con caratteri di almeno tre categorie tra minuscole, maiuscole, cifre e simboli.",
       "vm_running": "La VM è ancora in esecuzione: lascia prima che Sysprep la spenga.",
       "vm_not_prepared": "La VM non è una VM Windows preparata come modello."
     },
     "create": "Crea VM dall'immagine cloud",
-    "description": "Una macchina virtuale, o un modello da cui clonarla, pronta in un minuto: l'immagine cloud ufficiale di una distribuzione Linux, confrontata con il checksum che pubblica e configurata da cloud-init al suo primo avvio.",
+    "description": "Una macchina virtuale o un modello da cui creare cloni, pronti in un minuto. Proxmox usa l'immagine cloud ufficiale della distribuzione Linux e la verifica con il checksum pubblicato; cloud-init configura la macchina al primo avvio.",
     "steps": "Passaggi",
     "system": "Sistema",
     "access": "Accesso",
@@ -9307,18 +9524,18 @@
     "vmid": "VM ID",
     "image": "Immagine cloud",
     "selectImage": "Seleziona un sistema",
-    "imageHelp": "Scaricato dalla sua distribuzione al momento della creazione della macchina; Proxmox lo confronta con il checksum pubblicato.",
+    "imageHelp": "L'immagine viene scaricata dalla distribuzione quando crei la macchina. Proxmox la verifica con il checksum pubblicato.",
     "mode": "Creare",
     "mode_vm": "Una macchina virtuale",
     "mode_template": "Un modello da cui clonare le macchine virtuali",
-    "templateHelp": "Un modello non è avviato: clonalo in Proxmox per creare macchine virtuali in pochi secondi.",
+    "templateHelp": "Il modello non viene avviato: clonalo in Proxmox per creare macchine virtuali in pochi secondi.",
     "template": "Modello",
     "name": "Nome",
     "start": "Avvia dopo la creazione",
     "onboot": "Avvia all'avvio del nodo",
     "agent": "Installa l'agente guest QEMU al primo avvio",
-    "snippetsAdded": "Nessuno spazio di archiviazione conserva gli snippet: verranno aggiunti all'archivio locale per il file cloud-init che lo installa.",
-    "snippetsUnavailable": "Nessuno spazio di archiviazione conserva gli snippet e nessuno può accettarli: la macchina viene creata senza l'agente.",
+    "snippetsAdded": "Nessuno storage è abilitato per gli snippet. Il supporto verrà aggiunto allo storage locale per il file cloud-init che installa l'agente guest.",
+    "snippetsUnavailable": "Nessuno storage attivo è abilitato per gli snippet e la procedura non può abilitarli su local. La VM verrà creata senza l’agente guest.",
     "user": "Utente",
     "access_ssh_key": "Chiave SSH",
     "access_password": "Password",
@@ -9346,9 +9563,9 @@
     "hostDns": "Quelli dell'host",
     "agentInstalled": "installato al primo avvio",
     "agentNotInstalled": "non installato",
-    "contentAdded_import": "L'archiviazione locale conserverà anche i dischi importati, dove Proxmox scarica l'immagine.",
-    "contentAdded_snippets": "L'archiviazione locale manterrà anche gli snippet per il file cloud-init che installa l'agente guest.",
-    "checksumNote": "Proxmox scarica l'immagine e la confronta con il checksum pubblicato dalla sua distribuzione prima che la macchina venga creata; l'immagine viene successivamente rimossa.",
+    "contentAdded_import": "Lo storage locale, dove Proxmox scarica l'immagine, sarà abilitato anche per i dischi importati.",
+    "contentAdded_snippets": "Lo storage locale sarà abilitato anche per gli snippet, per ospitare il file cloud-init che configura l’agente guest o l’accesso SSH con password, oppure entrambi.",
+    "checksumNote": "Prima di creare la macchina, Proxmox scarica l'immagine e la verifica con il checksum pubblicato dalla distribuzione. Al termine tenta di rimuovere l'immagine.",
     "yes": "sì",
     "no": "no",
     "cancel": "Annulla",
@@ -9363,8 +9580,8 @@
     "confirmTemplate": "Crea il modello",
     "newDraft": "Creane un altro",
     "loading": "Caricamento…",
-    "closeHint": "Proxmox continua il lavoro se chiudi questa finestra; si riapre qui con il suo avanzamento.",
-    "partialHelp": "La macchina esiste in Proxmox: rivedila lì e il registro del passaggio che non è stato completato.",
+    "closeHint": "Proxmox continua a lavorare anche se chiudi la finestra. Puoi riaprirla qui per vedere l'avanzamento.",
+    "partialHelp": "La macchina esiste già in Proxmox: controllala lì e consulta il registro del passaggio non completato.",
     "showLog": "Mostra il registro",
     "hideLog": "Nascondi il registro",
     "logUnavailable": "Ancora nessun registro.",
@@ -9380,15 +9597,15 @@
     "noTemplates": "Questo nodo non ha ancora un modello con unità Cloud-Init.",
     "noTemplatesLinux": "Linux: crealo da un'immagine cloud.",
     "templateFromImage": "Crea un modello da un'immagine cloud",
-    "noTemplatesWindows": "Windows: nel menu di ProxMenux, Crea VM > Windows > Prepara VM come modello installa Windows con il disco ProxMenux. Quando il suo script è stato eseguito in Windows, la VM compare qui per essere convertita.",
+    "noTemplatesWindows": "Windows: nel menu di ProxMenux, Crea VM e LXC da modello o script > Crea VM con Windows > Prepara VM come modello installa Windows con il disco ProxMenux. Dopo aver eseguito lo script ProxMenux in Windows, troverai qui la VM da convertire.",
     "preparedTitle": "VM Windows preparate come modelli",
     "preparedHelp": "Quando lo script ProxMenux ha eseguito Sysprep in Windows, la VM si spegne e può diventare un modello.",
-    "preparedRunning": "In esecuzione: esegui ProxMenux-Template.cmd in Windows; si spegne al termine.",
+    "preparedRunning": "In esecuzione: esegui ProxMenux-Template.cmd in Windows. Al termine la VM si spegne.",
     "convert": "Converti in modello",
     "confirmConvert": "Conferma: converti",
     "convertDetail": "Dischi di installazione, VirtIO e ProxMenux rimossi · Unità Cloud-Init aggiunta",
     "windowsUserHelp": "Impostato durante la preparazione del modello: Cloudbase-Init assegna a questo utente la password qui sotto.",
-    "windowsPasswordHelp": "Windows richiede almeno 8 caratteri con tre tipi tra: minuscole, maiuscole, cifre e simboli.",
+    "windowsPasswordHelp": "Windows richiede almeno 8 caratteri, con caratteri di almeno tre categorie tra minuscole, maiuscole, cifre e simboli.",
     "cloneNote": "Il clone è una copia completa del modello; Cloud-Init applica nome, utente, password, chiavi e rete al primo avvio."
   },
   "plugins": {
@@ -9404,15 +9621,15 @@
       "update_failedNote": "L'aggiornamento non è riuscito. Controlla il suo output ed eseguilo di nuovo.",
       "uninstalling": "Disinstallazione in corso",
       "uninstall_failed": "Disinstallazione incompleta",
-      "uninstallingNote": "La disinstallazione non è terminata. Eseguila di nuovo per completarla.",
-      "uninstall_failedNote": "La disinstallazione non è riuscita ed è rimasta incompleta. Controlla il suo output ed eseguila di nuovo."
+      "uninstallingNote": "Il programma di disinstallazione non ha terminato l'esecuzione. Eseguilo di nuovo per completare la disinstallazione.",
+      "uninstall_failedNote": "Il programma di disinstallazione non è andato a buon fine e la disinstallazione è incompleta. Controllane l'output ed eseguilo di nuovo."
     },
     "permissions": {
-      "root": "Viene eseguito come root, senza isolamento",
       "hostService": "Installa un servizio sull'host",
       "lxcApp": "Crea un container LXC per la sua app",
       "networkAny": "Si connette a qualsiasi indirizzo di rete",
-      "monitorApi": "Legge l'API del Monitor con un proprio token di sola lettura, revocato alla disinstallazione"
+      "monitorApi": "Legge l'API del Monitor con un proprio token di sola lettura, revocato alla disinstallazione",
+      "root": "Esegue il servizio o il componente di raccolta dati come root. Il componente di raccolta resta in un ambiente di sola lettura."
     },
     "unsupported": {
       "product": "Questo plugin non è per questo prodotto Proxmox.",
@@ -9425,7 +9642,6 @@
       "updateAvailable": "Aggiornamento disponibile",
       "installed": "Installato",
       "loadFailed": "Impossibile caricare i plugin.",
-      "empty": "I repository aggiunti non hanno plugin validi.",
       "terminalInstall": "Installa {name}",
       "terminalUpdate": "Aggiorna {name}",
       "terminalDescription": "L'installer del plugin, eseguito dalla sua cartella.",
@@ -9441,36 +9657,43 @@
       "runsOnHost": "Esegue la sua app su questo server, sulla porta {port}",
       "keepsData": "Conserva i suoi dati in",
       "homepage": "Sito web",
-      "thirdPartyNote": "ProxMenux non verifica il repository {name}. Installare da esso è una tua responsabilità.",
+      "thirdPartyNote": "ProxMenux non verifica il repository {name}. Se installi plugin da questo repository, lo fai sotto la tua responsabilità.",
       "otherSource": "Un plugin con questo identificativo è già installato da un'altra origine.",
-      "standalone": "App indipendente",
-      "standaloneHint": "Mantiene il proprio indirizzo ({address}) e il proprio accesso.",
-      "showTab": "Mostrala anche in una scheda",
-      "showTabHint": "Nella pagina {page} del Monitor, con il proprio accesso.",
       "updateNote": "È disponibile una nuova versione del plugin: {from} → {to}.",
       "confirmInstall": "Questo plugin chiede l'accesso completo all'host. Scrivi {id} per confermare.",
-      "confirmUpdate": "La nuova versione chiede nuovi permessi o una porta diversa. Scrivi {id} per confermare.",
       "install": "Installa",
       "update": "Aggiorna il plugin a {version}",
       "retry": "Esegui di nuovo",
       "enabled": "Attivato",
       "disabled": "Disattivato",
       "orphan": "Senza origine",
-      "orphanNote": "Il suo repository è stato rimosso o è stato copiato a mano: continua a funzionare, senza aggiornamenti.",
+      "orphanNote": "Il repository è stato rimosso oppure il plugin è stato copiato a mano. Il plugin continua a funzionare, ma non riceve aggiornamenti.",
       "invalidNote": "Il suo manifest non è valido: {problems}",
       "filterAll": "Tutti",
       "pluginVersion": "Versione del plugin",
       "address": "Indirizzo:",
       "uninstall": "Disinstalla",
       "uninstallTitle": "Disinstallare {name}?",
-      "uninstallRemoves": "Rimuove il plugin, la sua scheda e il suo gateway da questo server.",
       "uninstallRuns": "Esegue il programma di disinstallazione della sua app nel terminale.",
       "uninstallKeeps": "Conserva i dati dell'app in",
       "terminalUninstall": "Disinstalla {name}",
       "installsPackages": "Installa i pacchetti",
       "hardware": "Hardware",
       "service": "Servizio",
-      "serviceHint": "Funziona come servizio su questo server, senza una propria interfaccia web."
+      "serviceHint": "Funziona come servizio su questo server, senza una propria interfaccia web.",
+      "program": "Programma su questo server",
+      "programHint": "Il programma di installazione aggiunge al server il software da cui i blocchi del plugin leggono i dati.",
+      "forceRemove": "Rimuovi senza il programma di disinstallazione",
+      "forceRemoveTitle": "Rimuovere {name} senza il suo programma di disinstallazione?",
+      "empty": "Nessun plugin disponibile per questo server.",
+      "standalone": "Autonomo",
+      "standaloneHint": "Mantiene il proprio indirizzo ({address}) e il proprio accesso, senza una scheda nel Monitor.",
+      "confirmUpdate": "La nuova versione richiede nuove autorizzazioni o pacchetti oppure sposta la sua app su un'altra porta. Digita {id} per confermare.",
+      "uninstallRemoves": "Rimuove il plugin e la relativa scheda da questo server.",
+      "forceRemoveNote": "Rimuove il plugin e la relativa scheda dal Monitor senza eseguire di nuovo il programma di disinstallazione. Sul server rimane ciò che l'app ha installato.",
+      "integrated": "Nel Monitor (consigliato)",
+      "integratedHint": "Si apre in una scheda della pagina {page} e usa la tua sessione del Monitor, senza richiedere un accesso separato. È raggiungibile solo dal Monitor.",
+      "integratedInstalled": "Si apre in una scheda della pagina {page} del Monitor."
     },
     "repositories": {
       "title": "Repository di plugin",
@@ -9485,7 +9708,7 @@
       "invalid": "{id} non viene mostrato",
       "remove": "Rimuovi",
       "removeNote": "I suoi plugin installati continuano a funzionare, senza aggiornamenti.",
-      "warning": "ProxMenux non verifica i repository che aggiungi. Installare plugin da essi è una tua responsabilità.",
+      "warning": "ProxMenux non verifica i repository che aggiungi. Se installi plugin da questi repository, lo fai sotto la tua responsabilità.",
       "address": "Indirizzo del repository",
       "add": "Aggiungi",
       "loadFailed": "Impossibile caricare i repository.",
@@ -9507,6 +9730,11 @@
         "error": "Errore",
         "off": "Spento"
       }
+    },
+    "openWindow": "Apri in una nuova finestra",
+    "tab": {
+      "failed": "Impossibile aprire {name}.",
+      "retry": "Riprova"
     }
   }
 }

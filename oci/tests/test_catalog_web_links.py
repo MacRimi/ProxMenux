@@ -20,6 +20,7 @@ import oci_description
 import oci_instance_transaction as transaction
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 class CatalogWebLinks(unittest.TestCase):
     catalog = Catalog(ROOT)
 

@@ -74,18 +74,25 @@ def _issue_terminal_ticket(granted=frozenset(permissions.PERMISSIONS)):
     return ticket
 
 
-def _consume_terminal_ticket(ticket, need):
-    """Validate and atomically consume a ticket. Returns True iff valid, fresh
-    and issued to someone with the permission `need`."""
+def _take_terminal_ticket(ticket):
+    """Atomically consume a ticket and return the permissions it carries, or
+    None when it is missing, expired or already used."""
     if not ticket or not isinstance(ticket, str):
-        return False
+        return None
     now = time.time()
     with _TICKETS_LOCK:
         entry = _TERMINAL_TICKETS.pop(ticket, None)
     if entry is None:
-        return False
+        return None
     issued_at, granted = entry
-    return (now - issued_at) <= _TICKET_TTL and need in granted
+    return granted if (now - issued_at) <= _TICKET_TTL else None
+
+
+def _consume_terminal_ticket(ticket, need):
+    """Validate and atomically consume a ticket. Returns True iff valid, fresh
+    and issued to someone with the permission `need`."""
+    granted = _take_terminal_ticket(ticket)
+    return granted is not None and need in granted
 
 
 def _ws_auth_check(need):
@@ -96,18 +103,121 @@ def _ws_auth_check(need):
     single-use ticket in the `ticket` query parameter is required, and a
     Monitor that is read-only or not yet set up refuses it.
     """
+    granted = _ws_granted()
+    return granted is not None and need in granted
+
+
+def _ws_granted():
+    """The permissions of the current WebSocket handshake: all of them on an
+    open Monitor, those of its ticket otherwise, None when not authorized."""
     try:
         from auth_manager import access_mode
         mode = access_mode()
     except Exception:
         # If auth status can't be loaded (DB error / missing module), fail
         # closed — better to refuse a terminal than to grant root unauth.
-        return False
+        return None
     if mode == 'open':
-        return True
+        return frozenset(permissions.PERMISSIONS)
     if mode not in ('password', 'proxmox'):
-        return False
-    return _consume_terminal_ticket(request.args.get('ticket', ''), need)
+        return None
+    return _take_terminal_ticket(request.args.get('ticket', ''))
+
+
+# The scripts /ws/script runs, each with the parameters it accepts and the
+# permission it needs. No other script is run: a menu reaches every option of
+# ProxMenux, whatever the page that opened it. The parameters become variables
+# of a root bash, so nothing else is passed: a name such as BASH_FUNC_*,
+# BASH_ENV, LD_PRELOAD or PATH would run code of the client's choice.
+_SCRIPT_PARAMS = {
+    'oci/manage_instance.sh': frozenset({'VMID', 'ACTION', 'KEEP_BACKUP'}),
+    'catalog/run_item.sh': frozenset({'KIND', 'ITEM', 'ADVANCED', 'ACTION'}),
+    'post_install/update_post_install_function.sh': frozenset({'FUNCTIONS_BATCH'}),
+    'backup_restore/restore/monitor_apply.sh': frozenset({'STAGING', 'MODE', 'PATHS', 'ROLLBACK_EXECUTE'}),
+    'gpu_tpu/switch_gpu_mode_direct.sh': frozenset({'GPU_SWITCH_PARAMS'}),
+    'gpu_tpu/nvidia_installer.sh': frozenset(),
+    'gpu_tpu/amd_gpu_tools.sh': frozenset(),
+    'gpu_tpu/intel_gpu_tools.sh': frozenset(),
+    'gpu_tpu/install_coral.sh': frozenset(),
+    'security/fail2ban_installer.sh': frozenset(),
+    'security/lynis_installer.sh': frozenset(),
+    'utilities/proxmox_update.sh': frozenset(),
+}
+# What each script needs, as the page that runs it asks; the others need
+# `execute`.
+_SCRIPT_NEEDS = {
+    'post_install/update_post_install_function.sh': 'update',
+    'backup_restore/restore/monitor_apply.sh': 'backup',
+    'utilities/proxmox_update.sh': 'update',
+}
+_SCRIPT_COMMON_PARAMS = frozenset({'EXECUTION_MODE'})
+_SCRIPT_PARAM_NAME_RE = re.compile(r'^[A-Z][A-Z0-9_]{0,63}$')
+_SCRIPT_PARAM_MAX_LEN = 65536
+# What an OCI instance action needs, as the same action needs elsewhere in
+# the Monitor: removing a container is administering, updating is `update`.
+_OCI_ACTION_NEEDS = {
+    'remove': 'admin',
+    'update': 'update',
+    'recreate': 'update',
+    'recover': 'update',
+    'modify': 'guests',
+    # Finishing an installation kept when its start check ran out of time.
+    'check': 'execute',
+}
+_UNSAFE_ENV_NAMES = frozenset({'BASH_ENV', 'ENV', 'SHELLOPTS', 'BASHOPTS', 'PS4'})
+
+
+def _script_params(relative, params):
+    """The validated parameters of a script, as strings, or raise ValueError."""
+    if relative not in _SCRIPT_PARAMS:
+        raise ValueError('This script is not run from the Monitor')
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        raise ValueError('Invalid script parameters')
+    allowed = _SCRIPT_PARAMS[relative] | _SCRIPT_COMMON_PARAMS
+    clean = {}
+    for name, value in params.items():
+        if (not isinstance(name, str) or not _SCRIPT_PARAM_NAME_RE.match(name)
+                or name not in allowed):
+            raise ValueError(f'Parameter not accepted by this script: {str(name)[:64]}')
+        if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+            raise ValueError(f'Invalid value for {name}')
+        value = str(value)
+        if '\x00' in value or len(value) > _SCRIPT_PARAM_MAX_LEN:
+            raise ValueError(f'Invalid value for {name}')
+        clean[name] = value
+    return clean
+
+
+def _script_need(relative, params):
+    """The permission a script run needs, from the script and its action."""
+    if relative == 'oci/manage_instance.sh':
+        return _OCI_ACTION_NEEDS.get(params.get('ACTION', ''), 'admin')
+    if relative == 'catalog/run_item.sh':
+        # Installing an OCI application or running a Community Scripts script
+        # is running a tool. A ProxMenux option opens its menu, which reaches
+        # every option, removing guests and resetting the Monitor's password
+        # among them; a plugin's app is administered as every plugin route is.
+        return 'execute' if params.get('KIND') in ('oci', 'cs') else 'admin'
+    return _SCRIPT_NEEDS.get(relative, 'execute')
+
+
+def _script_env(params, web_log_path, granted=None):
+    """The environment of a script: the Monitor's own, without what changes
+    how bash starts, plus the validated parameters and the permissions of
+    the account, so a menu the script opens offers no more than they allow."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in _UNSAFE_ENV_NAMES and not k.startswith('BASH_FUNC_')
+           and k != 'PROXMENUX_MONITOR_PERMISSIONS'}
+    env.update(params)
+    if granted is not None:
+        env['PROXMENUX_MONITOR_PERMISSIONS'] = ' '.join(sorted(granted))
+    env['EXECUTION_MODE'] = 'web'
+    env['WEB_LOG'] = web_log_path
+    env['PYTHONUNBUFFERED'] = '1'
+    env['TERM'] = 'xterm-256color'
+    return env
 
 terminal_bp = Blueprint('terminal', __name__)
 sock = Sock()
@@ -580,7 +690,8 @@ def script_websocket(ws, session_id):
     # Auth gate first — see /ws/terminal for the rationale. Without this an
     # unauth attacker who can craft an `init_data` payload pointing at any
     # bash script gets remote code execution as root. See audit Tier 1 #2.
-    if not _ws_auth_check("execute"):
+    granted = _ws_granted()
+    if not granted or not granted & {'execute', 'guests', 'update', 'backup', 'admin'}:
         try:
             ws.send('{"type": "error", "message": "Unauthorized"}\r\n')
         except Exception:
@@ -638,6 +749,16 @@ def script_websocket(ws, session_id):
         # between this check and Popen() cannot redirect us elsewhere.
         script_path = real_script
 
+        relative = os.path.relpath(real_script, _SCRIPTS_DIR_REAL)
+        try:
+            params = _script_params(relative, params)
+        except ValueError as e:
+            ws.send(json.dumps({'type': 'error', 'message': str(e)}) + '\r\n')
+            return
+        if _script_need(relative, params) not in granted:
+            ws.send('{"type": "error", "message": "Unauthorized"}\r\n')
+            return
+
     except Exception as e:
         error_msg = f'{{"type": "error", "message": "Invalid init data: {str(e)}"}}\r\n'
         ws.send(error_msg)
@@ -648,14 +769,8 @@ def script_websocket(ws, session_id):
     # Create pseudo-terminal for script execution
     master_fd, slave_fd = pty.openpty()
     
-    env = os.environ.copy()
-    env['EXECUTION_MODE'] = 'web'
-    env['WEB_LOG'] = web_log_path
-    for key, value in params.items():
-        env[key] = str(value)
-    env['PYTHONUNBUFFERED'] = '1'
-    env['TERM'] = 'xterm-256color'
-    
+    env = _script_env(params, web_log_path, granted)
+
     script_started_at = time.monotonic()
     script_process = subprocess.Popen(
         ['/bin/bash', script_path],
@@ -892,6 +1007,13 @@ def gevent_websocket_handler():
     from gevent.pywsgi import WSGIHandler
 
     class WebSocketWSGIHandler(WSGIHandler):
+        def get_environ(self):
+            # The request target as the client sent it, as Werkzeug gives
+            # it: the apps of the plugins receive their path unchanged.
+            environ = super().get_environ()
+            environ['RAW_URI'] = self.path
+            return environ
+
         def handle_one_response(self):
             super().handle_one_response()
             if self.status is None and self.environ.get('HTTP_UPGRADE', '').lower() == 'websocket':

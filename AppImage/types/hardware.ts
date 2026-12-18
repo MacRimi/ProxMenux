@@ -2,11 +2,13 @@ import { fetchApi } from "@/lib/api-config"
 
 export interface Temperature {
   name: string
+  name_key?: string // translation key for fixed names (Motherboard/Chipset, PCI Device...)
   original_name?: string
   current: number
   high?: number
   critical?: number
   adapter?: string
+  adapter_generic?: boolean // the adapter text names no real bus (device-tree boards)
   type?: "cpu" | "gpu" | "nvme" | "hdd" | "ssd" | "storage" | "pci" | "other"
   device?: string
   devices?: string[]
@@ -18,6 +20,30 @@ export interface PowerMeter {
   name: string
   watts: number
   adapter?: string
+  source?: string
+  scope?: PowerScope
+  input_voltage?: number | null
+}
+
+// What a measured power value covers, most complete first.
+export type PowerScope = "system" | "ups" | "cpu" | "soc" | "gpu" | "sensor"
+
+export interface PowerSource {
+  id: string
+  kind: "ipmi" | "sensor" | "ups" | "rapl" | "pmic"
+  scope: PowerScope
+  watts: number
+  label: string
+  chip?: string
+  name?: string
+  model?: string | null
+  input_voltage?: number | null
+}
+
+// Voltage alarms the hardware reports for its own supply (hwmon).
+export interface SupplyVoltage {
+  state: "ok" | "undervoltage" | "overvoltage"
+  sources: Array<{ chip: string; channel: string; label: string; alarm: string; active: boolean }>
 }
 
 export interface NetworkInterface {
@@ -48,6 +74,7 @@ export interface StorageDevice {
   sas_speed?: string // e.g., "12Gb/s"
   link_speed?: string // Generic link speed info
   controller_slot?: string | null // PCI slot of the controller, matches PCIDevice.slot
+  media_kind?: string | null // "eMMC" | "SD" for a card bound by the MMC core
 }
 
 export interface PCIDevice {
@@ -56,6 +83,8 @@ export interface PCIDevice {
   device: string
   vendor: string
   class: string
+  network_subtype?: string
+  interfaces?: string[] // network interfaces backed by this function
   sdevice?: string // Subsystem device name, e.g. "HBA 9400-16i"
   driver?: string
   kernel_module?: string
@@ -164,10 +193,14 @@ export interface UsbDevice {
 }
 
 export interface GPU {
-  slot: string
+  slot: string // PCI slot, or "platform:<device>" for an SoC GPU
   name: string
   vendor: string
   type: string
+  bus?: "platform" // set for SoC GPUs, which are not PCI devices
+  compatible?: string
+  drm_nodes?: string[]
+  render?: boolean
   pci_class?: string
   pci_driver?: string
   pci_kernel_module?: string
@@ -176,6 +209,8 @@ export interface GPU {
   memory_used?: string
   memory_free?: string
   temperature?: number
+  // SoC GPUs: whether the reading is a zone of the GPU or of the whole SoC
+  temperature_source?: "gpu" | "soc"
   power_draw?: string
   power_limit?: string
   utilization_gpu?: number
@@ -187,11 +222,14 @@ export interface GPU {
   shared_memory_free?: string
   utilization_shared_memory?: number
   clock_graphics?: string
+  clock_graphics_max?: string
   clock_memory?: string
   engine_render?: number
   engine_blitter?: number
   engine_video?: number
   engine_video_enhance?: number
+  // SoC GPUs: the busy share of each queue or engine the driver reports
+  engines?: Array<{ name: string; utilization: number }>
   pcie_gen?: string
   pcie_width?: string
   fan_speed?: number
@@ -246,6 +284,22 @@ export interface DiskHardwareInfo {
   sata_version?: string
 }
 
+// A network interface backed by a real device, PCI or not.
+export interface NetworkAdapter {
+  name: string
+  mac?: string
+  state?: string
+  speed_mbps?: number | null
+  driver?: string
+  pci?: string // sysfs device name: PCI address or platform device
+  bus?: string // "pci", "usb", "platform", "sdio"...
+  pci_slot?: string
+  compatible?: string
+  model?: string // readable device-tree model, e.g. "RP1 GEM"
+  vendor?: string
+  wireless?: boolean
+}
+
 export interface NetworkHardwareInfo {
   driver?: string
   kernel_modules?: string
@@ -257,6 +311,40 @@ export interface NetworkHardwareInfo {
   interface_name?: string
   interface_speed?: string
   mac_address?: string
+}
+
+// Installed memory from the most detailed source the hardware publishes.
+export interface MemorySummary {
+  usable_bytes?: number | null
+  installed_bytes?: number | null
+  source?: "smbios" | "edac" | "device-tree" | null
+  type?: string | null
+  speed?: string | null
+  error_correction?: string | null
+  slots_total?: number | null
+  slots_empty?: number | null
+}
+
+export interface ZramDevice {
+  name: string
+  active: boolean
+  capacity_bytes: number
+  swap_used_bytes: number
+  original_bytes: number
+  compressed_bytes: number
+  memory_used_bytes: number
+  algorithm: string | null
+  // null while too little is stored for the figures to mean anything
+  compression_ratio: number | null
+  saved_bytes: number | null
+  backing_device: string | null
+  backing_file: string | null
+  written_back_bytes: number | null
+}
+
+export interface ZramMetrics {
+  available: boolean
+  devices: ZramDevice[]
 }
 
 export interface HardwareData {
@@ -276,6 +364,7 @@ export interface HardwareData {
   motherboard?: {
     manufacturer?: string
     model?: string
+    soc?: string
     bios?: {
       vendor?: string
       version?: string
@@ -284,16 +373,24 @@ export interface HardwareData {
   }
   memory_modules?: Array<{
     slot: string
-    size?: string
+    size?: number | string
     type?: string
     speed?: string
+    configured_speed?: string
+    max_speed?: string
     manufacturer?: string
+    voltage?: string
   }>
+  memory?: MemorySummary
+  zram?: ZramMetrics
   temperatures?: Temperature[]
   power_meter?: PowerMeter
+  power_sources?: PowerSource[]
+  supply_voltage?: SupplyVoltage | null
   network_cards?: NetworkInterface[]
   storage_devices?: StorageDevice[]
   pci_devices?: PCIDevice[]
+  network_adapters?: NetworkAdapter[]
   gpus?: GPU[]
   fans?: Fan[]
   power_supplies?: PowerSupply[]

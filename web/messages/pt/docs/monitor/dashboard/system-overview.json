@@ -38,7 +38,7 @@
       },
       {
         "card": "Temperatura",
-        "what": "Temperatura CPU em °C com estado (baixa / moderada / alta) e minigráfico dos últimos 5 minutos no fundo. Mostra <em>N/A</em> sem sensor. Clique para abrir os detalhes.",
+        "what": "Temperatura da CPU em °C com um selo de estado (Normal / Morno / Quente) e um gráfico dos últimos 5 minutos. O Monitor dá preferência aos sensores da CPU (coretemp, k10temp, zenpower, zonas do pacote ou do SoC) e, na falta deles, usa a zona térmica ACPI (acpitz), que pode não medir a CPU diretamente. Clicar numa leitura abre os detalhes. Sem leitura, o cartão mostra <em>N/D</em> e sugere um módulo quando falta o driver da CPU.",
         "source": "sensors / coretemp"
       }
     ],

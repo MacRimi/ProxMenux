@@ -524,6 +524,13 @@ class ConsoleRenderTests(unittest.TestCase, Invariants):
                 self.assertNotIn("ZRAM", row)
                 self.assertIn("swap 0/8.0 GiB", row)
 
+    def test_zram_without_a_meaningful_ratio_leaves_it_out(self):
+        self.vm["local"]["zram"] = {"capacity_bytes": 2 * 1024 ** 3, "swap_used_bytes": 0,
+                                    "compression_ratio": None}
+        row = lines(render(self.vm, 80, 24))[4]
+        self.assertIn("ZRAM", row)
+        self.assertNotIn("0.0x", row)
+
     def test_cluster_panel_members_and_guests(self):
         grid = render(self.vm, 80, 24)
         rows = lines(grid)

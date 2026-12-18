@@ -53,7 +53,6 @@ class RepositoryTests(unittest.TestCase):
                       mock.patch.object(plugin_repos, "THIRD_PARTY", True)):
             patch.start()
             self.addCleanup(patch.stop)
-        plugins._tabs_cache["entries"] = None
 
     def fake_git(self, args, cwd=None, timeout=None):
         if args[0] == "clone":
@@ -123,22 +122,25 @@ class RepositoryTests(unittest.TestCase):
         plugin_repos.add_repository(URL)
         key = plugin_repos.repositories()[0]["key"]
         with self.assertRaisesRegex(plugins.PluginError, "type the plugin id"):
-            plugin_repos.install(key, "easyzfs", "standalone", True)
+            plugin_repos.install(key, "easyzfs", "standalone")
         with self.assertRaisesRegex(plugins.PluginError, "mode"):
-            plugin_repos.install(key, "easyzfs", "integrated", True, "easyzfs")
+            plugin_repos.install(key, "easyzfs", "docker", "easyzfs")
         self.free_ports.discard(8880)
         with self.assertRaisesRegex(plugins.PluginError, "port 8880 is in use by easyzfs"):
-            plugin_repos.install(key, "easyzfs", "standalone", True, "easyzfs")
+            plugin_repos.install(key, "easyzfs", None, "easyzfs")
         self.free_ports.add(8880)
-        self.assertEqual(plugin_repos.install(key, "easyzfs", "standalone", True, "easyzfs"), "install")
+        # Integrated unless the administrator chooses standalone.
+        self.assertEqual(plugin_repos.install(key, "easyzfs", None, "easyzfs"), "install")
         self.assertTrue((self.root / "easyzfs" / "app" / "install.sh").is_file())
         plugin = plugins.installed()[0]
         self.assertEqual(plugins.status(plugin), "installing")
         self.assertFalse(plugin["state"]["enabled"])
         self.assertEqual(plugin["state"]["source"], {"repository": key, "url": URL, "commit": "c0ffee"})
-        self.assertEqual(plugins.tab_entries(), [])
+        self.assertEqual(plugin["state"]["mode"], "integrated")
+        self.assertEqual(len(plugin["state"]["app_secret"]), 64)
+        self.assertEqual(plugins.page_tabs("storage", lambda area: True), [])
         with self.assertRaisesRegex(plugins.PluginError, "already installed"):
-            plugin_repos.install(key, "easyzfs", "standalone", True, "easyzfs")
+            plugin_repos.install(key, "easyzfs", "standalone", "easyzfs")
         with self.assertRaises(plugins.PluginError):
             plugins.set_enabled("easyzfs", True)
 
@@ -154,15 +156,46 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(plugins.finish_run("easyzfs", "install", 0))
         self.assertFalse(plugins.finish_run("easyzfs", "install", 0))
         state = plugins.installed()[0]["state"]
-        self.assertEqual((state["status"], state["enabled"], state["gateway_port"]), ("installed", True, 8100))
-        self.assertEqual([e["id"] for e in plugins.tab_entries()], ["easyzfs"])
+        self.assertEqual((state["status"], state["enabled"]), ("installed", True))
+        self.assertEqual([t["path"] for t in plugins.page_tabs("storage", lambda area: True)], ["/plugins/easyzfs/"])
         self.assertEqual(self.item()["installed"], {"version": "1.0.0", "status": "installed", "from_here": True,
-                                                    "enabled": True, "tab": True, "error": "", "app_version": ""})
+                                                    "enabled": True, "mode": "integrated", "integrated": True,
+                                                    "error": "", "app_version": ""})
+        # The key of the app never reaches the browser.
+        self.assertNotIn(state["app_secret"], json.dumps(plugin_repos.catalog()))
+
+    def test_an_update_keeps_the_mode_and_the_key(self):
+        plugin_repos.add_repository(URL)
+        key = plugin_repos.repositories()[0]["key"]
+        plugin_repos.install(key, "easyzfs", None, "easyzfs")
+        plugins.finish_run("easyzfs", "install", 0)
+        secret = plugins.installed()[0]["state"]["app_secret"]
+        self.publish(manifest(version="1.1.0"))
+        plugin_repos.refresh()
+        self.assertEqual(plugin_repos.update("easyzfs"), "update")
+        state = plugins.installed()[0]["state"]
+        self.assertEqual((state["mode"], state["app_secret"]), ("integrated", secret))
+        # A new version that drops the installed mode is not installed over it.
+        self.publish(manifest(version="1.2.0", app=dict(manifest()["app"], modes=["standalone"])))
+        plugin_repos.refresh()
+        plugins.finish_run("easyzfs", "update", 0)
+        with self.assertRaisesRegex(plugins.PluginError, "installed mode"):
+            plugin_repos.update("easyzfs")
+
+    def test_standalone_apps_keep_their_own_address(self):
+        plugin_repos.add_repository(URL)
+        key = plugin_repos.repositories()[0]["key"]
+        plugin_repos.install(key, "easyzfs", "standalone", "easyzfs")
+        plugins.finish_run("easyzfs", "install", 0)
+        state = plugins.installed()[0]["state"]
+        self.assertEqual((state["mode"], "app_secret" in state), ("standalone", False))
+        self.assertEqual(plugins.page_tabs("storage", lambda area: True), [])
+        self.assertIsNone(plugins.app_target("easyzfs"))
 
     def test_updates_come_from_the_same_repository(self):
         plugin_repos.add_repository(URL)
         key = plugin_repos.repositories()[0]["key"]
-        plugin_repos.install(key, "easyzfs", "standalone", False, "easyzfs")
+        plugin_repos.install(key, "easyzfs", "standalone", "easyzfs")
         plugins.finish_run("easyzfs", "install", 0)
         self.assertFalse(self.item()["update"])
         with self.assertRaisesRegex(plugins.PluginError, "no newer version"):
@@ -187,13 +220,13 @@ class RepositoryTests(unittest.TestCase):
     def test_uninstall_runs_the_app_command_and_keeps_its_data(self):
         plugin_repos.add_repository(URL)
         key = plugin_repos.repositories()[0]["key"]
-        plugin_repos.install(key, "easyzfs", "standalone", True, "easyzfs")
+        plugin_repos.install(key, "easyzfs", "integrated", "easyzfs")
         plugins.finish_run("easyzfs", "install", 0)
-        self.assertEqual([e["id"] for e in plugins.tab_entries()], ["easyzfs"])
+        self.assertEqual([t["id"] for t in plugins.page_tabs("storage", lambda area: True)], ["easyzfs"])
         self.assertEqual(plugins.uninstall("easyzfs"), "uninstall")
         plugin = plugins.installed()[0]
         self.assertEqual((plugins.status(plugin), plugin["state"]["enabled"]), ("uninstalling", False))
-        self.assertEqual(plugins.tab_entries(), [])
+        self.assertEqual(plugins.page_tabs("storage", lambda area: True), [])
         with self.assertRaises(plugins.PluginError):
             plugins.set_enabled("easyzfs", True)
         # A failed uninstaller leaves it incomplete, to run again.
@@ -215,7 +248,7 @@ class RepositoryTests(unittest.TestCase):
         self.publish(data)
         plugin_repos.add_repository(URL)
         key = plugin_repos.repositories()[0]["key"]
-        plugin_repos.install(key, "easyzfs", "standalone", False, "easyzfs")
+        plugin_repos.install(key, "easyzfs", "standalone", "easyzfs")
         with self.assertRaisesRegex(plugins.PluginError, "busy"):
             plugins.uninstall("easyzfs")
         plugins.finish_run("easyzfs", "install", 0)
@@ -225,7 +258,7 @@ class RepositoryTests(unittest.TestCase):
     def test_a_removed_repository_leaves_its_plugins_installed(self):
         plugin_repos.add_repository(URL)
         key = plugin_repos.repositories()[0]["key"]
-        plugin_repos.install(key, "easyzfs", "standalone", False, "easyzfs")
+        plugin_repos.install(key, "easyzfs", "standalone", "easyzfs")
         plugin_repos.remove_repository(key)
         self.assertEqual(plugin_repos.repositories(), [])
         # It stays in the Catalog, without an origin, to be managed there.
@@ -242,7 +275,7 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual([(r["key"], r["name"], r["official"]) for r in repos], [("official", "ProxMenux", True)])
             item = self.item()
             self.assertTrue(item["official"])
-            self.assertEqual(plugin_repos.install("official", "easyzfs", "standalone", False, "easyzfs"), "install")
+            self.assertEqual(plugin_repos.install("official", "easyzfs", "standalone", "easyzfs"), "install")
             source = plugins.installed()[0]["state"]["source"]
             self.assertEqual(source["repository"], "official")
             with self.assertRaises(plugins.PluginError):
@@ -288,7 +321,7 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(items["aoostar-lcd"]["unsupported"], "hardware")
             self.assertEqual(items["easyzfs"]["unsupported"], "")
             with self.assertRaisesRegex(plugins.PluginError, "hardware"):
-                plugin_repos.install(key, "aoostar-lcd", "standalone", False, "")
+                plugin_repos.install(key, "aoostar-lcd", "standalone", "")
         aoostar = {"dmi_vendor": ["aoostar"], "dmi_product": ["wtr max"]}
         with mock.patch.object(plugin_repos, "_dmi", lambda: aoostar), \
              mock.patch.object(plugin_repos, "_usb_ids", lambda: {"0416:90a1"}):
@@ -296,18 +329,27 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(items["aoostar-lcd"]["unsupported"], "")
             self.assertEqual(items["aoostar-lcd"]["requires"], "AOOSTAR front LCD")
             self.assertIsNone(items["aoostar-lcd"]["app"]["port"])
-            # A service has no web interface: no tab, and no port to check.
+            # A service has no web interface: no integrated mode, and no port to check.
             self.free_ports.clear()
-            with self.assertRaisesRegex(plugins.PluginError, "no web interface"):
-                plugin_repos.install(key, "aoostar-lcd", "standalone", True, "aoostar-lcd")
-            self.assertEqual(plugin_repos.install(key, "aoostar-lcd", "standalone", False, "aoostar-lcd"), "install")
+            with self.assertRaisesRegex(plugins.PluginError, "mode"):
+                plugin_repos.install(key, "aoostar-lcd", "integrated", "aoostar-lcd")
+            self.assertEqual(plugin_repos.install(key, "aoostar-lcd", None, "aoostar-lcd"), "install")
             plugins.finish_run("aoostar-lcd", "install", 0)
-            with self.assertRaisesRegex(plugins.PluginError, "no web interface"):
-                plugins.set_tab("aoostar-lcd", True)
-        # Installed, it stays in the Catalog to be managed even if the panel is unplugged.
+            self.assertEqual(plugins.installed()[0]["state"]["mode"], "standalone")
+        # Installed, it stays in the Catalog to be managed even if the panel is
+        # unplugged, without offering a version it could not install.
+        lcd["version"] = "2.9.32"
+        self.publish(lcd)
+        plugin_repos.refresh()
         with mock.patch.object(plugin_repos, "_dmi", lambda: aoostar), \
              mock.patch.object(plugin_repos, "_usb_ids", lambda: set()):
-            self.assertIn("aoostar-lcd", [i["id"] for i in plugin_repos.catalog()])
+            items = {i["id"]: i for i in plugin_repos.catalog()}
+            self.assertIn("aoostar-lcd", items)
+            self.assertFalse(items["aoostar-lcd"]["update"])
+            self.assertEqual(plugin_repos.available_updates(), {})
+        with mock.patch.object(plugin_repos, "_dmi", lambda: aoostar), \
+             mock.patch.object(plugin_repos, "_usb_ids", lambda: {"0416:90a1"}):
+            self.assertEqual(plugin_repos.available_updates(), {"aoostar-lcd": "2.9.32"})
 
     def test_hardware_is_read_from_the_firmware_and_the_usb_bus(self):
         root = self.root.parent
@@ -330,8 +372,8 @@ class RepositoryTests(unittest.TestCase):
             load_auth_config=lambda: {}, access_mode=lambda config: mode,
             find_user=lambda name, config=None: {"uid": "u1", "username": name} if name == "Pedro" else None,
             _get_jwt_secret=lambda: "secret")
-        auth.store_api_token_metadata = lambda token, name, scope, owner: (
-            auth.stored.append((name, scope, owner)) or {"id": "tok1"})
+        auth.store_api_token_metadata = lambda token, name, scope, plugin: (
+            auth.stored.append((name, scope, plugin)) or {"id": "tok1"})
         auth.revoke_api_token = lambda token_id: auth.revoked.append(token_id)
         return auth
 
@@ -343,13 +385,14 @@ class RepositoryTests(unittest.TestCase):
         auth = self.fake_auth("password")
         with mock.patch.dict(sys.modules, {"auth_manager": auth}), \
              mock.patch.object(plugin_access, "monitor_url", lambda: "http://127.0.0.1:8008"):
-            plugin_repos.install(key, "proxdnx", "standalone", False, "proxdnx", username="Pedro")
-            plugin_repos.install(key, "easyzfs", "standalone", False, "easyzfs", username="Pedro")
+            plugin_repos.install(key, "proxdnx", "standalone", "proxdnx", username="Pedro")
+            plugin_repos.install(key, "easyzfs", "standalone", "easyzfs", username="Pedro")
             state = json.loads((self.root / "state.json").read_text())
             self.assertEqual(state["proxdnx"]["monitor_url"], "http://127.0.0.1:8008")
             self.assertEqual(state["proxdnx"]["monitor_token_id"], "tok1")
             self.assertTrue(state["proxdnx"]["monitor_token"].startswith("ey"))
-            self.assertEqual(auth.stored, [("Plugin proxdnx", "read_only", "Pedro")])
+            # The token belongs to the plugin, not to the account that installed it.
+            self.assertEqual(auth.stored, [("Plugin proxdnx", "read_only", "proxdnx")])
             self.assertNotIn("monitor_token", state["easyzfs"])
             # The token never reaches the browser.
             self.assertNotIn("monitor_token", json.dumps(plugin_repos.catalog()))
@@ -361,9 +404,37 @@ class RepositoryTests(unittest.TestCase):
         # An open Monitor needs no token: only its address.
         with mock.patch.dict(sys.modules, {"auth_manager": self.fake_auth("open")}), \
              mock.patch.object(plugin_access, "monitor_url", lambda: "https://127.0.0.1:8008"):
-            plugin_repos.install(key, "proxdnx", "standalone", False, "proxdnx", username=None)
+            plugin_repos.install(key, "proxdnx", "standalone", "proxdnx", username=None)
             entry = json.loads((self.root / "state.json").read_text())["proxdnx"]
             self.assertEqual((entry["monitor_url"], "monitor_token" in entry), ("https://127.0.0.1:8008", False))
+
+    def test_a_plugin_installed_without_accounts_gets_its_token_once_they_are_on(self):
+        import plugin_access
+        perms = ["host:service", "root", "monitor:api:read"]
+        self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=perms))
+        plugin_repos.add_repository(URL)
+        key = plugin_repos.repositories()[0]["key"]
+        with mock.patch.object(plugin_access, "monitor_url", lambda: "http://127.0.0.1:8008"):
+            with mock.patch.dict(sys.modules, {"auth_manager": self.fake_auth("open")}):
+                plugin_repos.install(key, "proxdnx", "standalone", "proxdnx", username=None)
+                plugins.finish_run("proxdnx", "install", 0)
+            self.assertNotIn("monitor_token", json.loads((self.root / "state.json").read_text())["proxdnx"])
+            # Accounts are turned on: the next update brings the plugin its token.
+            self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=perms, version="1.1.0"))
+            plugin_repos.refresh()
+            auth = self.fake_auth("password")
+            with mock.patch.dict(sys.modules, {"auth_manager": auth}):
+                plugin_repos.update("proxdnx", username="Pedro")
+                entry = json.loads((self.root / "state.json").read_text())["proxdnx"]
+                self.assertEqual(entry["monitor_token_id"], "tok1")
+                self.assertTrue(entry["monitor_token"].startswith("ey"))
+                self.assertEqual(auth.stored, [("Plugin proxdnx", "read_only", "proxdnx")])
+                # Once it has one, later updates keep it instead of issuing another.
+                plugins.finish_run("proxdnx", "update", 0)
+                self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=perms, version="1.2.0"))
+                plugin_repos.refresh()
+                plugin_repos.update("proxdnx", username="Pedro")
+                self.assertEqual(len(auth.stored), 1)
 
     def test_a_failed_refresh_keeps_the_last_copy(self):
         plugin_repos.add_repository(URL)

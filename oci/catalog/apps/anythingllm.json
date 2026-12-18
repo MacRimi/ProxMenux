@@ -255,7 +255,13 @@
         "required_capabilities": [
           "SYS_ADMIN"
         ]
-      }
+      },
+      "volume_files": [
+        {
+          "container_path": "/app/server/.env",
+          "volume_path": "/app/server/storage/.env"
+        }
+      ]
     },
     "adaptations": [
       {

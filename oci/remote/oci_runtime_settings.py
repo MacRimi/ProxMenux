@@ -1,13 +1,17 @@
 """Validate declared volatile mounts and native network sysctl includes."""
 import argparse
 from collections import Counter
+import contextlib
+import fcntl
 import json
 import os
 from pathlib import Path
 import re
 import posixpath
 import stat
+import subprocess
 import tempfile
+import time
 
 import oci_nested_mounts as nested_mounts
 import oci_usb_passthrough as usb_passthrough
@@ -156,10 +160,197 @@ def host_monitor_include(includes):
         return False
 
 
+# The only seccomp profile the installer writes: the one of a container that
+# asks for it relaxed.
+SECCOMP_CONTENT = '2\ndenylist\n[all]\n'
+
+
+def cluster_seccomp_path(vmid):
+    """The relaxed seccomp profile of a container, in the folder every node
+    reads, so a migrated or restored container still finds it."""
+    return CLUSTER_DIR / f'{int(vmid)}.seccomp'
+
+
 def seccomp_path(vmid):
-    """The seccomp profile the installer writes for a container that asks for
-    it relaxed."""
+    """Where installations made before the cluster folder keep the profile:
+    the folder of the node that installed the container."""
     return Path(f'/etc/pve/lxc/{int(vmid)}.proxmenux-seccomp')
+
+
+def seccomp_paths(vmid):
+    return (cluster_seccomp_path(vmid), seccomp_path(vmid))
+
+
+def restore_seccomp(config, deployment, vmid):
+    """Write again the relaxed seccomp profile the configuration names, when
+    the plan asks for it: a container that moved to another node or was
+    restored does not bring it. Returns the profiles written."""
+    if isinstance(config, bytes):
+        config = config.decode()
+    if ((deployment.get('security') or {}).get('options') or {}).get('seccomp_profile') != 'unconfined':
+        return []
+    written = []
+    for line in config.split('\n[', 1)[0].splitlines():
+        key, _, value = line.partition(': ')
+        path = Path(value.strip())
+        if key != 'lxc.seccomp.profile' or path not in seccomp_paths(vmid):
+            continue
+        if path.is_symlink():
+            raise ValueError(translate('The seccomp profile is not restored over a symbolic link'))
+        try:
+            if path.read_text() == SECCOMP_CONTENT:
+                continue
+        except OSError:
+            pass
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # pmxcfs assigns its own permissions.
+        path.write_text(SECCOMP_CONTENT)
+        written.append(path)
+    return written
+
+
+LOCAL_CONFIGS = Path('/etc/pve/lxc')
+GUEST_CONFIGS = Path('/etc/pve/nodes')
+# The lock Proxmox takes around every change to a container's configuration,
+# and how long it waits for it.
+PVE_LOCKS = Path('/run/lock/lxc')
+PVE_LOCK_WAIT = 10
+
+
+def migrate_legacy_seccomp(root):
+    """Move the relaxed seccomp profile of the containers of this node that
+    still name it in the folder of the node that installed them to the folder
+    every node reads, so a migrated container still starts. The configuration
+    and the record change together, under the registry lock; a snapshot or
+    another guest that still names the old profile keeps it. Returns the
+    containers moved."""
+    import oci_instances as instances
+    moved = []
+    with instances.locked(root):
+        for path in sorted(root.glob('*/oci-compose.json')):
+            try:
+                vmid = int(path.parent.name)
+                record = instances.read(root, vmid)
+                options = (record.get('deployment', {}).get('security') or {}).get('options') or {}
+                if (record.get('status') != 'installed' or record.get('pending_transaction')
+                        or record.get('pending_stack_transaction') or options.get('seccomp_profile') != 'unconfined'):
+                    continue
+                if _move_seccomp(root, vmid, record):
+                    moved.append(vmid)
+                else:
+                    # Kept earlier for a clone or a snapshot that named it.
+                    _drop_unused_legacy(vmid)
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
+                continue
+    return moved
+
+
+@contextlib.contextmanager
+def _pve_config_lock(vmid):
+    """Proxmox's lock on the configuration of `vmid`: True while held, False
+    when it was not free within the time Proxmox itself waits."""
+    PVE_LOCKS.mkdir(parents=True, exist_ok=True)
+    with open(PVE_LOCKS / f'pve-config-{int(vmid)}.lock', 'a') as handle:
+        deadline = time.monotonic() + PVE_LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    yield False
+                    return
+                time.sleep(0.1)
+        try:
+            yield True
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _profile_named(path):
+    """Whether a guest configuration of the cluster, in any section, names
+    the profile: a clone or a restored copy keeps the line of its original."""
+    line = f'lxc.seccomp.profile: {path}'
+    try:
+        return any(line in conf.read_text(errors='ignore').split('\n')
+                   for conf in GUEST_CONFIGS.glob('*/lxc/*.conf'))
+    except OSError:
+        return True
+
+
+def _drop_unused_legacy(vmid):
+    """Remove the node-local profile of `vmid` once no guest configuration of
+    the cluster names it any more, in any section."""
+    legacy = seccomp_path(vmid)
+    if legacy.is_symlink() or not legacy.is_file() or _profile_named(legacy):
+        return
+    try:
+        if legacy.read_text() == SECCOMP_CONTENT:
+            legacy.unlink()
+    except OSError:
+        pass
+
+
+def _move_seccomp(root, vmid, record):
+    import oci_instances as instances
+    from oci_installation_state import sha
+    legacy, shared = seccomp_path(vmid), cluster_seccomp_path(vmid)
+    old_line, new_line = f'lxc.seccomp.profile: {legacy}', f'lxc.seccomp.profile: {shared}'
+    conf = LOCAL_CONFIGS / f'{vmid}.conf'
+    if conf.is_symlink() or not conf.is_file():
+        return False
+    observed = record['observed']['config']
+    if (observed.split('\n').count(old_line) != 1
+            or old_line not in conf.read_text().partition('\n[')[0].split('\n')):
+        return False
+    # A start of the watchdog reads the profile the configuration names; the
+    # registry lock held here keeps a new one from beginning.
+    if instances.watchdog_start([vmid]) is not None:
+        return False
+    if shared.is_symlink():
+        raise ValueError(translate('The seccomp profile is not restored over a symbolic link'))
+    with _pve_config_lock(vmid) as held:
+        if not held:
+            return False
+        if instances.identity(instances.command('pct', 'config', str(vmid))) != record['installation_id']:
+            return False
+        baseline = record['observed'].get('api_config_sha256')
+        api_path = f'/nodes/{instances.local_node()}/lxc/{vmid}/config'
+        unchanged = bool(baseline) and instances.api_hash(
+            instances.command('pvesh', 'get', api_path, '--output-format', 'json')) == baseline
+        text = conf.read_text()
+        current, separator, snapshots = text.partition('\n[')
+        lines = current.split('\n')
+        # A backup, migration or snapshot in progress owns the configuration.
+        if lines.count(old_line) != 1 or any(line.startswith('lock:') for line in lines):
+            return False
+        shared.parent.mkdir(parents=True, exist_ok=True)
+        if not shared.is_file() or shared.read_text() != SECCOMP_CONTENT:
+            # pmxcfs assigns its own permissions.
+            shared.write_text(SECCOMP_CONTENT)
+        lines[lines.index(old_line)] = new_line
+        conf.write_text('\n'.join(lines) + separator + snapshots)
+        try:
+            config = '\n'.join(new_line if line == old_line else line for line in observed.split('\n'))
+            updated = dict(record, observed=dict(record['observed'], config=config,
+                                                 config_sha256=sha(config.encode())))
+            if unchanged:
+                updated['observed']['api_config_sha256'] = instances.api_hash(
+                    instances.command('pvesh', 'get', api_path, '--output-format', 'json'))
+            instances.write(instances.location(root, vmid), updated)
+        except BaseException:
+            conf.write_text(text)
+            raise
+        _drop_unused_legacy(vmid)
+    try:
+        import oci_carried_record
+        # An edit in place, as any other change of settings: a container
+        # restored or rolled back is still recognised as such.
+        oci_carried_record.carry(root, vmid, mount_stopped=False)
+    except Exception:
+        # The copies are written again the next time the application is managed.
+        pass
+    return True
 
 
 def rendered_ids(config):
@@ -334,6 +525,10 @@ def restore(deployment, vmid):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--render-tmpfs', nargs=2, metavar=('DEPLOYMENT', 'CONFIG'))
+    parser.add_argument('--migrate-seccomp', action='store_true')
     args = parser.parse_args()
-    if args.render_tmpfs:
+    if args.migrate_seccomp:
+        import oci_instances
+        migrate_legacy_seccomp(oci_instances.ROOT)
+    elif args.render_tmpfs:
         print(render_tmpfs(*args.render_tmpfs), end='')

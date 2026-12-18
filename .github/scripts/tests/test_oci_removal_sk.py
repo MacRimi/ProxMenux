@@ -51,22 +51,27 @@ class RemovalSlovakTests(unittest.TestCase):
         self.records.clear()
         for offset in range(count):
             vmid = 999990 + offset
-            self.records[vmid] = {'vmid': vmid, 'installation_id': 'fixture-' + str(vmid),
+            self.records[vmid] = {'vmid': vmid, 'installation_id': self.identity(vmid),
                 'template': {'catalog_ui': {'title': 'Fixture App'}},
                 'deployment': {'mounts': [{'type': 'host-bind', 'source': '/fixture/saved',
                                           'container_path': '/saved'}]}}
             if offset:
-                self.records[vmid]['stack_member'] = {'primary_vmid': 999990}
+                self.records[vmid]['stack_member'] = {'primary_vmid': 999990, 'stack_id': self.identity(999990)}
         if count > 1:
             self.records[999990]['stack'] = {'members': [{'vmid': vmid} for vmid in self.records],
                 'deployment': {'network': {'private_bridge': 'vmbr999', 'private_subnet': '10.77.99.0/24'}}}
         self.records[999990]['deployment']['host_firewall'] = {'port': 8080}
         self.original = copy.deepcopy(self.records)
 
+    @staticmethod
+    def identity(vmid):
+        return f'00000000-0000-4000-8000-{vmid:012d}'
+
     def config(self, vmid):
         return (f'hostname: fixture-{vmid}\nrootfs: fixture:vm-{vmid}-disk-0,size=8G\n'
                 f'mp0: fixture:vm-{vmid}-disk-1,mp=/data,size=16G\n'
-                'mp1: /fixture/shared,mp=/shared\n').encode()
+                'mp1: /fixture/shared,mp=/shared\n'
+                f'description: proxmenux-instance={self.identity(vmid)}\n').encode()
 
     def tearDown(self):
         self.assertEqual(self.records, self.original)
@@ -204,7 +209,7 @@ class RemovalSlovakTests(unittest.TestCase):
                 self.ui.choose.return_value = 'remove'
                 row = {'vmid': 999990, 'stack': count > 1, 'pending': False,
                        'status': 'installed', 'reason': 'matched'}
-                with patch.object(management, 'carry_records', return_value={}), \
+                with patch.object(management, 'carry_records', side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')), \
                      patch.object(management, 'check_selected', return_value=row):
                     self.assertFalse(management.manage_instance(ROOT / 'oci', self.ui, row))
                 options = self.ui.choose.call_args.args[1]
@@ -217,6 +222,7 @@ class RemovalSlovakTests(unittest.TestCase):
         # Exercise the real backend branch; record cleanup is inert as well.
         with patch.object(removal, 'guest_config', return_value=b'fixture'), \
              patch.object(instances, 'identity', return_value='fixture-other-identity'), \
+             patch.object(instances, 'retire') as retire, \
              patch.object(removal, 'remove_owned_host_firewall', return_value=True), \
              patch.object(removal, 'release_shared_host_files'), \
              patch.object(removal.work_backup, 'forget'), \
@@ -229,6 +235,8 @@ class RemovalSlovakTests(unittest.TestCase):
         self.assertEqual(warning.call_args.args[0],
             'VMID teraz patrí inému kontajneru; ten zostane nedotknutý: CT 999990')
         self.assertNotIn('Odstránený kontajner:', str(ok.mock_calls))
+        # The record of a container that was not destroyed stays as history.
+        retire.assert_called_once()
 
 
 if __name__ == '__main__':

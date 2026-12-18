@@ -15,7 +15,8 @@ import tempfile
 import time
 import uuid
 
-from oci_installation_state import image_from_archive, parse_config, private_directory, save_record, sha
+from oci_installation_state import (guest_identity_override, image_from_archive, parse_config, private_directory,
+                                    save_record, sha)
 from verify_oci_archive import verify_archive, VerificationError
 
 
@@ -187,11 +188,14 @@ def recover(args, journal):
         raise ValueError('No hay backup verificado; recuperar manualmente sin destruir datos')
     vmid = state['vmid']
     path = Path(f'/etc/pve/lxc/{vmid}.conf')
+    identity = []
     if path.exists():
         config = run('pct', 'config', str(vmid))
         cfg = parse_config(config)
         if state['id'] not in config.decode() and cfg.get('rootfs') != state['cfg']['rootfs']:
             raise ValueError('VMID posiblemente reutilizado; recuperacion bloqueada')
+        # Only the container this operation created; the original keeps the identity of its backup.
+        identity = guest_identity_override(config) if state['id'] in config.decode() else []
         stop(vmid)
     if state.get('stage') and Path(f"/etc/pve/lxc/{state['stage']}.conf").exists():
         config = run('pct', 'config', str(state['stage']))
@@ -199,7 +203,8 @@ def recover(args, journal):
             raise ValueError('Staging ajeno; recuperacion bloqueada')
         stop(state['stage'])
     checkpoint(journal, state, 'restoring-backup')
-    run('pct', 'restore', str(vmid), backup, '--force', '1', '--storage', 'local-lvm', '--description', state['id'])
+    run('pct', 'restore', str(vmid), backup, '--force', '1', '--storage', 'local-lvm', '--description', state['id'],
+        *identity)
     run('pct', 'start', str(vmid))
     health(vmid)
     if not state['was_running']:

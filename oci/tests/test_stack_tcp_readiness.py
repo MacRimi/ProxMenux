@@ -78,7 +78,7 @@ class TCPReadinessTests(unittest.TestCase):
              patch.object(native,'container_namespace',return_value=['nsenter','--net=/proc/123/ns/net']), \
              patch.object(native.member_tx,'run',side_effect=run), \
              patch.object(native.member_tx,'space_note',return_value=''), \
-             patch.object(native.time,'monotonic',side_effect=[0,0,2]), \
+             patch.object(native.time,'monotonic',side_effect=[0,0,0,2]), \
              patch.object(native.time,'sleep'), \
              self.assertRaisesRegex(ValueError,'service check'):
             adapter.healthcheck(4800)

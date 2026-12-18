@@ -64,6 +64,8 @@ class OllamaAuthenticationTests(unittest.TestCase):
                                          io.BytesIO(b"sensitive response body"))
         if request.full_url.endswith("/api/tags"):
             data = {"models": [{"name": MODEL}]}
+        elif request.full_url.endswith("/api/show"):
+            data = {"capabilities": ["completion"]}
         elif request.full_url.endswith("/api/chat"):
             data = {"message": {"content": "CONNECTION_OK"}}
         else:
@@ -82,7 +84,8 @@ class OllamaAuthenticationTests(unittest.TestCase):
     def test_connection_authenticates_both_model_lookup_and_generation(self):
         result = OllamaProvider(api_key=TOKEN, model=MODEL).test_connection()
         self.assertTrue(result["success"], result)
-        self.assertEqual([r.get_method() for r in self.requests], ["GET", "POST"])
+        self.assertEqual([r.get_method() for r in self.requests], ["GET", "POST", "POST"])
+        self.assertEqual([r.full_url.rsplit("/", 1)[-1] for r in self.requests], ["tags", "show", "chat"])
         self.assertTrue(all(r.get_header("Authorization") == "Bearer " + TOKEN for r in self.requests))
 
     def test_authentication_failure_is_not_reported_as_an_unreachable_server(self):

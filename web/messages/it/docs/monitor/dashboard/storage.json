@@ -54,6 +54,18 @@
     "calloutTitle": "Escludere uno storage dal monitoraggio",
     "calloutBody": "Il menu di ogni storage permette di marcarlo come <em>escluso dal monitoraggio</em>. L’impostazione è salvata in <code>excluded_storages</code> e rispettata da dashboard e Health Monitor: nessuna notifica né effetto sullo stato generale."
   },
+  "cleanup": {
+    "heading": "Liberare spazio su una macchina",
+    "steps": "Come amministratore, apri <strong>Analizza spazio</strong> per l’host, un LXC locale o una VM Linux e scegli <strong>Libera spazio</strong>. I guest devono essere in esecuzione e senza blocchi. Per una VM, avvia prima l’analisi tramite l’agente guest QEMU. Seleziona le categorie e controlla l’anteprima. Spunta la casella dell’avviso e conferma entro due minuti. La pulizia riguarda solo le categorie disponibili.",
+    "apt": "<code>apt-get clean</code> elimina i file dei pacchetti scaricati.",
+    "images": "<code>docker image prune --force</code> elimina le immagini senza tag che nessun container utilizza.",
+    "builder": "<code>docker builder prune --force</code> elimina gli elementi della cache di compilazione privi di riferimenti.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> elimina i file di journal archiviati la cui prima voce risale a più di 30 giorni fa.",
+    "journalTitle": "Potresti perdere anche voci recenti",
+    "journalWarning": "Il sistema usa la data di inizio del file o una data precedente ricavata dai suoi metadati. Elimina l’intero archivio, anche se contiene voci di ieri.",
+    "kept": "La pulizia conserva i pacchetti installati, i container, le immagini con tag, quelle usate dai container fermi, i volumi e i dati delle applicazioni.",
+    "paths": "I percorsi condivisi sono esclusi. Su un host con Log2RAM di ProxMenux è ammesso il collegamento locale da <code>/var/log/journal</code> a <code>/var/hdd.journal</code>. Su Alpine e sui sistemi con <code>/bin</code> e <code>/usr/bin</code> separati, l’analisi può funzionare anche se mancano strumenti o percorsi necessari alla pulizia."
+  },
   "zfs": {
     "heading": "Scheda Pool ZFS",
     "intro": "Compare solo se ZFS è installato e c’è almeno un pool. Ogni riga mostra un pool con stato, dimensione, spazio allocato e libero e icona di stato:",
@@ -244,6 +256,11 @@
         "section": "Analizza la VM Linux",
         "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
         "source": "L’analisi in sola lettura nella VM Linux si avvia solo su richiesta esplicita di un amministratore. Richiede l’agente guest QEMU con <code>guest-exec</code> abilitato e le utilità GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> e <code>du</code>) in <code>/usr/bin</code>."
+      },
+      {
+        "section": "Libera spazio",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "L’anteprima è in sola lettura. Un trattino indica che non è disponibile una stima affidabile. Docker può includere nella stima immagini che saranno conservate. La variazione dello spazio libero su <code>/</code> può differire dallo spazio fisico recuperato sull’host."
       }
     ],
     "outro": "Verificare la catena di raccolta sull'host:",

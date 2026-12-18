@@ -1156,6 +1156,12 @@ declare -a COMMUNITY_SCRIPTS=(
     "Disable NIC Offloading (Intel e1000e)|Community Scripts|confirm_and_run \"Community Scripts\" \"bash <(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/nic-offloading-fix.sh)\""
 )
 
+# Only the scripts that run on this host are offered, as the menu search does.
+mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)
+for i in "${!COMMUNITY_SCRIPTS[@]}"; do
+    pmx_option_supported "${COMMUNITY_SCRIPTS[i]%%|*}" || unset 'COMMUNITY_SCRIPTS[i]'
+done
+
 # ==========================================================
 format_menu_item() {
     local description="$1"
@@ -1252,8 +1258,10 @@ show_menu() {
         done
         
 
-        menu_items+=("" "")
-        menu_items+=("" "\Z4───────────────────── $(translate "External Scripts") ──────────────────────\Zn")
+        if [[ ${#COMMUNITY_SCRIPTS[@]} -gt 0 ]]; then
+            menu_items+=("" "")
+            menu_items+=("" "\Z4───────────────────── $(translate "External Scripts") ──────────────────────\Zn")
+        fi
 
         for script in "${COMMUNITY_SCRIPTS[@]}"; do
             IFS='|' read -r name source command <<< "$script"

@@ -117,7 +117,7 @@
       {
         "collector": "collect_guests.sh",
         "produces": "vms_lxcs_at_backup",
-        "content": "Enumera VMs (<code>qm list</code>) y LXCs (<code>pct list</code>) presentes en el momento del backup — VMID, nombre, estado actual. Sólo el inventario: los datos reales del invitado son responsabilidad de <code>vzdump</code> / PBS."
+        "content": "Enumera VMs (<code>qm list</code>) y LXCs (<code>pct list</code>) presentes en el momento del backup — VMID, nombre, estado actual. Solo el inventario: los datos de las VM y los LXC son responsabilidad de <code>vzdump</code> / PBS."
       }
     ],
     "schemaTitle": "Validación por esquema",

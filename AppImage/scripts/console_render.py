@@ -642,7 +642,8 @@ def _memory_info(grid, vm, x, width, tall):
     zram = local.get("zram") or {}
     zram_used = zram.get("swap_used_bytes", zram.get("used", 0))
     zram_total = zram.get("capacity_bytes", zram.get("total", 0))
-    ratio = _number(zram.get("compression_ratio"))
+    ratio = zram.get("compression_ratio")
+    ratio_text = f"{_number(ratio):.1f}x " if ratio is not None else ""
     full, short = [], []
     for sizer, target in ((_size, full), (_short_size, short)):
         target.append(f"{label('labels.arc')} {sizer(mem.get('arc'))} {_separator(grid)} "
@@ -650,7 +651,7 @@ def _memory_info(grid, vm, x, width, tall):
         swap = f"{label('labels.swap')} {sizer(mem.get('swap_used'))}/{sizer(mem.get('swap_total'))}"
         if _number(zram_total) > 0:
             swap = (f"{label('labels.zram')} {sizer(zram_used)}/{sizer(zram_total)} "
-                    f"{ratio:.1f}x {_separator(grid)} {swap}")
+                    f"{ratio_text}{_separator(grid)} {swap}")
         target.append(swap)
     if tall:
         _text(grid, x, 3, _fit(width, _join(grid, full), _join(grid, short), short[0]), width)

@@ -201,7 +201,7 @@
     "tryAccessing": "Försök komma åt:",
     "normal": "Normal",
     "warm": "Varm",
-    "hot": "Varm",
+    "hot": "Het",
     "moderate": "Måttlig",
     "high": "Hög",
     "stopped": "Stoppad",
@@ -233,12 +233,6 @@
     "loadAxis": "Belastning",
     "memory": "Minne",
     "memoryUsage": "Minnesanvändning",
-    "zram": "ZRAM",
-    "zramCapacity": "Kapacitet",
-    "zramSwapUsed": "Använt swaputrymme",
-    "zramAlgorithm": "Algoritm",
-    "zramCompressionRatio": "Komprimeringsgrad",
-    "zramPhysicalMemory": "Använt fysiskt minne",
     "user": "Användare",
     "system": "System",
     "cores": "Kärnor",
@@ -330,7 +324,7 @@
     "open": "Analysera utrymme",
     "title": "Lagringsanvändning",
     "host": "Värd",
-    "scope": "Endast läsning. Andra monteringspunkter undantas. Ingenting raderas.",
+    "scope": "Analysen läser bara data och hoppar över andra monteringspunkter.",
     "guest": "Sammanställning från QEMU:s gästagent. Inga kommandon körs i den virtuella maskinen.",
     "vmScan": "Analysera virtuell Linux-maskin",
     "vmHint": "Kör skrivskyddade kontroller i den virtuella Linux-maskinen via QEMU:s gästagent. Andra monteringspunkter hoppas över.",
@@ -348,7 +342,57 @@
     "stopped": "Gästsystemet är stoppat.",
     "agent": "QEMU:s gästagent har inga aktuella diskdata.",
     "target": "Det valda gästsystemet finns inte på den här noden.",
-    "unavailable": "Det går inte att läsa av diskanvändningen."
+    "unavailable": "Det går inte att läsa av diskanvändningen.",
+    "content": {
+      "backup": "Säkerhetskopior av borttagna VM och LXC",
+      "iso": "ISO-avbildningar",
+      "vztmpl": "Containermallar",
+      "import": "Importfiler",
+      "snippets": "Snippets",
+      "other": "Övrigt"
+    },
+    "system": "System (/)",
+    "contentsLoading": "Hämtar lagringens innehåll…",
+    "contentsScope": "Endast läsning. Proxmox listar vad lagringen innehåller; ingenting ändras eller raderas.",
+    "byGuest": "Per VM och LXC",
+    "guestColumn": "VM / LXC",
+    "disks": "Diskar",
+    "snapshots": "Ögonblicksbilder",
+    "backups": "Säkerhetskopior",
+    "otherContent": "Annat innehåll",
+    "empty": "Denna lagring innehåller ingenting ännu.",
+    "thinNote": "Diskarna visar hur mycket utrymme de faktiskt använder av det som tilldelats dem; en thin pool fylls i takt med att det använda utrymmet växer. Proxmox rapporterar inte detta för diskar i stoppade VM och LXC; de visar det tilldelade utrymmet.",
+    "pbsNote": "Säkerhetskopiornas storlek anges före deduplicering: på backupservern tar de mindre plats.",
+    "allocated": "tilldelat",
+    "cleanup": {
+      "title": "Frigör utrymme",
+      "apt": "Paketcache för APT",
+      "journal": "Arkiverade journalfiler som påbörjades för mer än 30 dagar sedan",
+      "images": "Docker-avbilder utan tagg som ingen container använder",
+      "builder": "Docker-byggcache utan referenser",
+      "preview": "Granska rensningen",
+      "cancel": "Avbryt",
+      "confirm": "Ta bort valda objekt permanent",
+      "warning": "Endast tillgängliga kategorier rensas. Åtgärden går inte att ångra. Taggade avbilder, volymer och programdata bevaras.",
+      "estimates": "Uppskattningarna kan överlappa varandra. Den faktiska besparingen kan variera.",
+      "free": "Ledigt utrymme på /",
+      "delta": "Förändring av ledigt utrymme på /",
+      "note": "Förändringen i filsystemet kan skilja sig från det fysiska utrymme som frigörs på värden.",
+      "ok": "Klar",
+      "skipped": "Överhoppad",
+      "failed": "Misslyckades",
+      "unknown": "Okänt resultat. Kör analysen igen innan du försöker på nytt.",
+      "changed": "Förhandsgranskningen har löpt ut eller så har målet ändrats. Kör analysen igen.",
+      "unsupported": "Verktyg saknas eller stöds inte.",
+      "rescan": "Analysera igen",
+      "working": "Rensar…",
+      "journalWarning": "Hela filer tas bort, även nyare poster som finns i dem.",
+      "edit": "Ändra urval",
+      "locked": "Målet är låst. Försök igen senare.",
+      "previous": "Ett tidigare steg slutfördes inte.",
+      "unavailable": "Inte tillgängligt på det här systemet.",
+      "shared": "Delad eller extern sökväg."
+    }
   },
   "storage": {
     "loadingTitle": "Laddar lagringsdata...",
@@ -1059,7 +1103,8 @@
       "slowIos": "Långsamma I/O",
       "via": "via {name}",
       "totalSize": "Total storlek",
-      "fragShort": "Frag."
+      "fragShort": "Frag.",
+      "onlineCount": "{online}/{total} online"
     },
     "storageController": "Storage Controller",
     "noController": "Ingen kontroller upptäckt",
@@ -1139,7 +1184,16 @@
       }
     },
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken."
+    "observationPreviousConnection": "Registrerad via en annan anslutning, till exempel ett tidigare USB-hölje: räknas inte för den här disken.",
+    "activeCount": "{active}/{total} aktiv",
+    "totalCapacity": "total kapacitet",
+    "mountsAccessibleCount": "{ok}/{total} tillgänglig",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Varning",
+      "urgent": "Brådskande"
+    },
+    "emmcReserve": "Reservblock"
   },
   "details": {
     "temperature": {
@@ -1162,7 +1216,7 @@
         "month": "30 dagar"
       },
       "status": {
-        "hot": "Varm",
+        "hot": "Het",
         "warm": "Varm",
         "normal": "Normal"
       }
@@ -1467,6 +1521,7 @@
       "backupStartFailed": "Det gick inte att starta säkerhetskopiering: {message}",
       "controlFailed": "Det gick inte att {action} VM {vmid}: {message}",
       "saveNotesFailed": "Det gick inte att spara anteckningar. Försök igen.",
+      "restoreMarkFailed": "Markeringen kunde inte återställas: containern bekräftas inte längre som sin OCI-applikation, eller så pågår en annan OCI-åtgärd.",
       "appNotFound": "Denna applikation är inte längre tillgänglig. Uppdatera sidan och försök igen.",
       "saveCustomCommandFailed": "Kunde inte spara det anpassade uppdateringskommandot: {message}",
       "removeCustomCommandConfirm": "Ta bort det anpassade uppdateringskommandot för \"{name}\"?",
@@ -1769,10 +1824,13 @@
       "memberNote": "Den här containern ingår i en applikation med flera containrar vars huvud-CT är {primary} och uppdateras inte separat. Uppdateringen görs från huvud-CT:n, som uppdaterar alla {count} containrar tillsammans.",
       "openPrimary": "Öppna huvud-CT:n",
       "pendingNote": "En åtgärd på den här containern avbröts; Återställ öppnar dess återställning.",
+      "unmanagedNetworkNote": "Den andra nätverksenheten (net1) i det här programmet är inte host-managed, så Proxmox ger den ingen adress och den förblir nere. Ändra erbjuder att rätta det.",
+      "busyNote": "En OCI-åtgärd pågår på den här containern eller väntar på återställning.",
       "update": "Uppdatera",
       "modify": "Ändra",
       "recover": "Återställ",
       "registerRestored": "Registrera igen",
+      "restoreMark": "Återställ markeringen",
       "terminalTitleUpdate": "Uppdatera OCI-applikation",
       "terminalTitleRecoverPrevious": "Återställ den tidigare OCI-installationen",
       "terminalTitleModify": "Ändra OCI-applikation",
@@ -1783,7 +1841,13 @@
       "noKeepBackup": "Säkerhetskopian som tas före uppdateringen behålls inte",
       "keepBackupHelp": "Varje uppdatering säkerhetskopierar containern innan dess avbild ersätts, för att återställa den om uppdateringen misslyckas. Med det här alternativet behålls säkerhetskopian i den valda lagringen; på Proxmox Backup Server skrivs en säkerhetskopia före uppdateringen.",
       "scheduleHelp": "Endast avbilden uppdateras, och bara när dess register publicerar en ny.",
-      "releaseDelayHelp": "En ny avbild installeras först när den är minst så här gammal."
+      "releaseDelayHelp": "En ny avbild installeras först när minst så här lång tid har gått sedan ProxMenux först upptäckte den.",
+      "snapshotsNote": "Ögonblicksbilder av denna container i Proxmox: {names}. Uppdatera och Ändra ersätter containern: de visar dessa ögonblicksbilder och tar bort dem först när du godkänner det, efter operationens säkerhetskopia. Schemalagda uppdateringar hoppar över denna applikation.",
+      "incompleteNote": "Installationen av denna applikation slutfördes inte; dess container behölls. Den kan tas bort.",
+      "incompleteCheckNote": "Installationen stoppades eftersom applikationen inte svarade i tid; dess container behölls. Kontrollera igen slutför installationen så snart applikationen svarar.",
+      "checkAgain": "Kontrollera igen",
+      "remove": "Ta bort",
+      "terminalTitleCheck": "Kontrollera OCI-installationen igen"
     },
     "options": {
       "title": "Alternativ",
@@ -1865,7 +1929,8 @@
       ],
       "runSkippedStatus": "körningen hoppades över",
       "reasonStoppedContainer": "Containern är stoppad; den schemalagda uppdateringen hoppades över.",
-      "reasonStoppedContainerHistorical": "Containern var stoppad vid tiden för den schemalagda uppdateringen."
+      "reasonStoppedContainerHistorical": "Containern var stoppad vid tiden för den schemalagda uppdateringen.",
+      "reasonOciSnapshots": "Överhoppad: containern har ögonblicksbilder i Proxmox. Uppdatera den från menyn eller Monitor, som frågar innan de tas bort."
     },
     "cronChip": {
       "detected": "host cron upptäckt",
@@ -1994,6 +2059,13 @@
       "ociBody": "Den här behållaren skapades från en OCI-bild (Docker). Uppdateringshantering för OCI-behållare kommer med den kommande OCI-installationsfunktionen - uppdateringar kommer att bygga om behållaren från en nyare bildtagg snarare än att patcha paket inuti.",
       "ociRestoredTitle": "Återställd OCI-applikation",
       "ociRestoredBody": "Den här behållaren återställdes från en säkerhetskopia och den här värden har ingen post för dess applikation, så den kan ännu inte uppdateras härifrån. Återställ registrerar den igen på den här värden, på samma sätt som OCI manager Apps → Hantera installerade OCI-applikationer.",
+      "ociMarkMissingTitle": "OCI-applikation utan sin markering",
+      "ociMarkMissingConfirmedBody": "Anteckningarna för den här containern har inte längre ProxMenux-markeringen för dess OCI-applikation. Dess diskar, monteringspunkter, nätverk och avbild är fortfarande applikationens: Återställ markeringen lägger tillbaka den i slutet av anteckningarna och behåller deras text.",
+      "ociMarkMissingBody": "Anteckningarna för den här containern har inte längre ProxMenux-markeringen för dess OCI-applikation, och dess konfiguration bekräftar den inte som applikationen. OCI manager Apps → Hantera installerade OCI-applikationer visar markeringen att lägga tillbaka i anteckningarna om den fortfarande är applikationen, och glömmer annars dess OCI-post utan att röra containern.",
+      "ociMarkOtherTitle": "Container som ersatte en OCI-applikation",
+      "ociMarkOtherBody": "Den här containern har ingen ProxMenux-markering, och dess diskar, monteringspunkter, nätverk eller avbild skiljer sig från dem som OCI-applikationen med detta VMID hade, så den räknas inte som den applikationen. Den sparade OCI-posten för den applikationen kan glömmas i OCI manager Apps → Hantera installerade OCI-applikationer; den här containern rörs inte.",
+      "ociCopyTitle": "Kopia av en OCI-applikation",
+      "ociCopyBody": "Den här containern har markeringen för OCI-applikationen i CT {vmid}: den är en klon av den eller en säkerhetskopia som återställts bredvid den. OCI manager Apps hanterar bara CT {vmid} och uppdaterar, återställer eller tar inte bort den här kopian.",
       "dockerImagesTitle": "Docker-avbilder",
       "dockerAppTitle": "Docker",
       "dockerImagesSubheading": "Avbilder",
@@ -2043,7 +2115,9 @@
       "backgroundFinished": "{name} (CT {vmid}): en uppdatering är klar. Visa resultatet.",
       "viewBackgroundJob": "Visa uppdatering",
       "backgroundDetached": "Visningen kopplades från. Uppdateringen fortsätter på servern; anslut igen efter inloggningen.",
-      "backgroundDescription": "Att stänga det här fönstret stoppar inte uppdateringen. Använd Ctrl+C för att avbryta den."
+      "backgroundDescription": "Att stänga det här fönstret stoppar inte uppdateringen. Använd Ctrl+C för att avbryta den.",
+      "ociRestoredRefusedTitle": "Återställd OCI-applikation är inte registrerad",
+      "ociRestoredRefusedBody": "Den här behållaren bär märket av en OCI-applikation, men ProxMenux registrerade den inte på denna värd eftersom dess datavolymer inte finns i den:"
     },
     "bulkUpdate": {
       "title": "Gruppuppdatering",
@@ -2080,6 +2154,8 @@
       "ociImage": "Avbild",
       "ociNewImage": "Ny avbild",
       "ociImageCurrent": "Version",
+      "ociMembersUpdated": "Ny avbild för: {members}",
+      "ociCatalogImage": "Katalogen installerar nu det här programmet från {reference}. Uppdateringar behåller avbilden som den här installationen gjordes med.",
       "refreshData": "Uppdatera data",
       "refreshingData": "Uppdaterar…",
       "dockerDetectedWithWorkloads": "Docker hittades med {count} applikationer i containrar",
@@ -2280,6 +2356,11 @@
       "upstreamErrorNetwork": "Nätverksfel: {detail}",
       "upstreamErrorGithubRateLimit": "GitHubs förfrågningsgräns har nåtts. Konfigurera en valfri token under Inställningar → GitHub API eller försök igen senare.",
       "upstreamErrorRegistry": "Avbildens register kunde inte nås. Det kontrolleras igen om några minuter.",
+      "upstreamErrorPostgresMajor": "Den nya avbilden byter till en annan huvudversion av PostgreSQL. Data måste migreras innan uppdateringen.",
+      "upstreamErrorRegistryRefused": "Avbildens register nekade åtkomst. En privat avbild behöver ett konto för sitt register.",
+      "upstreamErrorImageNotFound": "Registret publicerar inte längre den här avbilden eller dess tagg.",
+      "upstreamErrorPlatform": "Avbilden publiceras inte för den här nodens arkitektur.",
+      "upstreamErrorMember": "{member}: {reason}",
       "upstreamErrorGeneric": "Uppströmskontroll misslyckades: {detail}",
       "notificationsEnabled": "Uppströmsuppdateringsmeddelanden PÅ – klicka för att stänga av ljudet",
       "notificationsMuted": "Uppströmsuppdateringsmeddelanden AVSTÄLLD – klicka för att aktivera",
@@ -2431,7 +2512,12 @@
         "noApps": "inga appar registrerade för detta vmid",
         "appMissing": "app_id '{appId}' hittades inte",
         "appNotFound": "appen hittades inte"
-      }
+      },
+      "detectorRegistryUnreachable": "Kunde inte nå bildregistret. Försök igen senare.",
+      "detectorMissingRecord": "Ingen matchande OCI installationspost hittades för denna behållare.",
+      "detectorEngineUnavailable": "OCI-motorn är inte tillgänglig.",
+      "detectorStackMember": "Den här behållaren tillhör en applikation med flera behållare. Dess uppdateringar kontrolleras från huvudbehållaren.",
+      "detectorMissingDigest": "Registret returnerade inte ett bildsammandrag."
     },
     "statusFilter": {
       "ariaLabel": "Filtrera virtuella maskiner och containrar",
@@ -2511,6 +2597,7 @@
         "bound_directory": "Behållaren har en värdkatalog eller hook konfigurerad.",
         "custom_lxc_configuration": "Behållaren har anpassad LXC-konfiguration.",
         "oci_managed": "Behållaren hanteras av OCI. Använd applikationshanteringsflödet OCI.",
+        "oci_copy": "Containern är en kopia av en OCI-applikation som är installerad i en annan container. Ta bort den i Proxmox.",
         "rootfs_ambiguous": "Rotdisken är inte en entydig lokal LXC-volym.",
         "ha_managed": "Behållaren hanteras av Proxmox HA.",
         "replication_configured": "Behållaren har Proxmox-replikering konfigurerad.",
@@ -2978,6 +3065,11 @@
         "testConnection": "Testa anslutningen",
         "ollamaUrl": "Ollama URL",
         "ollamaApiKeyHint": "Lämna tomt för en vanlig Ollama-server. Om din proxy eller gateway kräver en nyckel skickas den som Authorization: Bearer. Fältet aktiverar inte autentisering på servern.",
+        "ollamaThinkingMode": "Resonemangsläge",
+        "ollamaThinkingAuto": "Automatiskt (modellens standard)",
+        "ollamaThinkingDisabled": "Inaktiverat (rekommenderas)",
+        "ollamaThinkingEnabled": "Aktiverat",
+        "ollamaThinkingHint": "Att inaktivera resonemang kan minska svarstiden och lämna fler token till aviseringen. Modeller som kräver resonemang kan fortfarande resonera. Anslutningstestet använder lägsta tillgängliga resonemangsnivå. Modeller utan stöd för resonemang ignorerar den här inställningen.",
         "getKey": "Få nyckel",
         "loadModelsPlaceholder": "Klicka på Ladda för att hämta modeller",
         "selectModel": "Välj modell",
@@ -3827,7 +3919,10 @@
         "smtpMail": "SMTP-post",
         "icmpPing": "ICMP ping"
       },
-      "rulesOne": "{count} regel"
+      "rulesOne": "{count} regel",
+      "backendUnusableTitle": "Brandväggen kan inte tillämpa regler med denna kärna",
+      "backendUnusableDescription": "Brandväggen tillämpar sina regler med den äldre varianten av {tools}, som den körande kärnan inte stöder. Regler sparas men tillämpas inte. Installera proxmox-brandväggen och aktivera nftables i värdbrandväggsalternativen, eller byt alternativen för iptables, ip6tables och ebtables till deras -nft-varianter.",
+      "enabledNotApplied": "Aktiverad, men inga regler tillämpas med denna kärna."
     },
     "fail2ban": {
       "description": "Blockera upprepade misslyckade inloggningsförsök mot SSH, Proxmox och Monitor.",
@@ -4135,7 +4230,19 @@
         "updateAuthKeyFailed": "Det gick inte att uppdatera autentiseringsnyckeln",
         "couldNotLoadSetupData": "Det gick inte att ladda inställningsdata.",
         "packageInstallFailed": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Behållaren togs bort. Detta betyder vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga; kontrollera det och försök igen.",
-        "packageInstallFailedKept": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Ta bort behållaren {vmid} innan du försöker igen. Detta innebär vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga."
+        "packageInstallFailedKept": "Tailscale kunde inte installeras i gateway-behållaren: {detail}. Ta bort behållaren {vmid} innan du försöker igen. Detta innebär vanligtvis att den inte har någon adress eller internetåtkomst på sin brygga.",
+        "tailscaleLoginFailed": "Tailscale kunde inte logga in: {detail}. Behållaren togs bort; kontrollera autentiseringsnyckeln och distribuera igen.",
+        "tailscaleLoginFailedKept": "Tailscale kunde inte logga in: {detail}. Ta bort behållaren {vmid} innan du försöker igen.",
+        "tailscaleNotConnected": "Autentiseringsnyckeln godkändes och enheten registrerades i tailnet, men gatewayen anslöt inte till Tailscales kontrollserver. Behållaren togs bort. Om nyckeln är en engångsnyckel är den nu förbrukad. Ta bort den frånkopplade enheten från listan Machines i Tailscales administratörskonsol innan du distribuerar igen.",
+        "tailscaleNotConnectedKept": "Autentiseringsnyckeln godkändes och enheten registrerades i tailnet, men gatewayen anslöt inte till Tailscales kontrollserver. Ta bort behållaren {vmid} innan du försöker igen. Om nyckeln är en engångsnyckel är den nu förbrukad. Ta bort den frånkopplade enheten från listan Machines i Tailscales administratörskonsol innan du distribuerar igen.",
+        "startFailed": "Gateway-behållaren kunde inte starta: {detail}. Behållaren togs bort.",
+        "startFailedKept": "Gateway-behållaren kunde inte starta: {detail}. Ta bort behållaren {vmid} innan du försöker igen.",
+        "lxcConfigFailed": "Inställningarna för gateway-behållaren kunde inte skrivas: {detail}. Behållaren togs bort.",
+        "lxcConfigFailedKept": "Inställningarna för gateway-behållaren kunde inte skrivas: {detail}. Ta bort behållaren {vmid} innan du försöker igen.",
+        "identityGone": "Behållaren {vmid} för Secure Gateway finns inte längre. Ta bort Secure Gateway för att rensa dess post.",
+        "identityOther": "Behållaren {vmid} är nu en annan gäst; inget gjordes med den. Ta bort Secure Gateway för att rensa dess post; behållaren lämnas orörd.",
+        "identityUnverified": "Behållaren {vmid} kunde inte verifieras som Secure Gateways behållare; inget gjordes med den. Bekräfta att det är gatewayen för att hantera den igen.",
+        "actionFailed": "Åtgärden kunde inte slutföras."
       },
       "messages": {
         "updateApplied": "Uppdatering tillämpades.",
@@ -4218,7 +4325,8 @@
       },
       "installed": {
         "description": "Secure Gateway distribueras och hanteras av monitorn.",
-        "uptime": "Upptid"
+        "uptime": "Upptid",
+        "unverifiedNotice": "Behållaren {vmid} ({hostname}) stämmer bara delvis med behållaren som Secure Gateway distribuerade: dess värdnamn eller inställningar har ändrats. Inget görs med den förrän du bekräftar att det är gatewayen."
       },
       "actions": {
         "start": "Start",
@@ -4229,7 +4337,8 @@
         "back": "Tillbaka",
         "continue": "Fortsätta",
         "deploying": "Distribuerar...",
-        "deployGateway": "Distribuera gateway"
+        "deployGateway": "Distribuera gateway",
+        "adopt": "Bekräfta att det är gatewayen"
       },
       "updates": {
         "lastChecked": "Senast kontrollerad",
@@ -4245,14 +4354,17 @@
         "newKey": "Ny autentiseringsnyckel",
         "generateAt": "Generera den på",
         "adminKeys": "Tailscale Admin → Knappar",
-        "updateKey": "Uppdatera nyckel"
+        "updateKey": "Uppdatera nyckel",
+        "needsApproval": "Autentiseringsnyckeln uppdaterades. Godkänn enheten i listan Machines i Tailscales administratörskonsol så att den kan ansluta."
       },
       "tailscale": {
         "openAdmin": "Öppna Tailscale Admin"
       },
       "remove": {
         "title": "Ta bort Secure Gateway?",
-        "description": "Detta stoppar och tar bort gateway-behållaren. Tailscale status kan finnas kvar i sparad data om backend bevarar den."
+        "description": "Detta stoppar och tar bort gateway-behållaren. Tailscale status kan finnas kvar i sparad data om backend bevarar den.",
+        "staleDescription": "Behållaren {vmid} är inte längre gateway-behållaren. Bara posten för Secure Gateway tas bort; ingen behållare rörs.",
+        "unverifiedDescription": "Behållaren {vmid} kunde inte verifieras som gatewayen, så den lämnas orörd och bara posten för Secure Gateway tas bort. Bekräfta först att det är gatewayen för att även ta bort behållaren."
       },
       "postDeploy": {
         "title": "Avsluta installationen i Tailscale Admin",
@@ -4275,7 +4387,8 @@
         "accessAfterApproval": "Efter godkännande kan du öppna",
         "or": "eller",
         "fromAnyDevice": "från vilken enhet som helst på ditt tailnet.",
-        "doLater": "Jag ska göra det här senare"
+        "doLater": "Jag ska göra det här senare",
+        "deviceApproval": "Detta tailnet kräver att administratören godkänner nya enheter. Godkänn enheten i listan Machines i Tailscales administratörskonsol så att den kan ansluta."
       },
       "notInstalled": {
         "subtitle": "Tailscale gateway är inte utplacerad än.",
@@ -4593,7 +4706,16 @@
       "arm64": "ARM64 — ProxMenux Monitor körs nativt på ARM64-värdar (bidrag av @domotick och @jcastro), och en ARM-värd erbjuds bara det som fungerar på ARM.",
       "ociEngine": "OCI manager Apps — Uppdatera och Ändra fungerar i Proxmox VE 9.2.33 och senare, uppdateringar går snabbare, en misslyckad uppdatering återställer den tidigare installationen av sig själv, och många nya program kommer till katalogen.",
       "notifications": "Aviseringar — Rich cards för Telegram och ett eget ämne för varje kategori i en supergrupp (bidrag av @devil1210 och @ilopmar), och Formaterade meddelanden för Apprise.",
-      "russian": "Ryska — Monitor, dess aviseringar, konsolmenyerna och dokumentationen finns på ryska (föreslaget av @Umnov91)."
+      "russian": "Ryska — Monitor, dess aviseringar, konsolmenyerna och dokumentationen finns på ryska (föreslaget av @Umnov91).",
+      "pluginsCatalog": "ProxMenux-tillägg — Katalog → ProxMenux-tillägg installerar EasyZFS, ProxDnx och AOOSTAR LCD cards och visar nya versioner på samma ställe, och ett tillägg kan lägga till egna block på en sida i Monitor.",
+      "cloudImageVms": "Virtuella maskiner från molnbilder och mallar — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine eller Arch från deras officiella molnavbildning, eller en klon av en mall med cloud-init eller, på Windows, Cloudbase-Init, redo vid första uppstart utan installationsprogram.",
+      "guestSnapshots": "Ögonblicksbilder av virtuella datorer och LXC — detaljerna i en gästlista dess ögonblicksbilder med deras skapelsetid, och en valfri åldersgräns varnar för varje ögonblicksbild som är äldre än den (bidraget av @jcastro).",
+      "storageTools": "Lagring — en skrivskyddad analys av utrymmet som används på värden, en LXC eller en VM, SAS SMART-tester med deras framsteg (bidraget av @jcastro), och ZFS-startskivorna för Proxmox ersatta eller speglade från Diskhanteraren.",
+      "pendingHostUpdates": "Väntande värduppdateringar — listan över vad en värduppdatering skulle installera, varje paket med sin installerade och nya version och säkerhetsuppdateringarna markerade.",
+      "ociUpdateSafety": "OCI manager Apps — uppdateringar behåller det du ändrar i Proxmox och listar Proxmox-ögonblicksbilderna som de skulle ta bort innan de frågade, Modify lägger till ett privat nätverk och nya applikationer som Unsloth, Penpot och Documenso går med i katalogen.",
+      "notificationDetails": "Meddelanden — höga CPU-varningar namnger de mest trafikerade processerna och Telegram kan leverera meddelanden utan ljud (bidraget av @jcastro), och en misslyckad tjänst kommer som ett meddelande som säger varför.",
+      "hiddenLogEntries": "Systemloggar och GPU — poster kan döljas av en text de innehåller (föreslagna av @V4ler1an), och GPU-detaljerna visar minnet det delar med systemet.",
+      "securityHardening": "Säkerhet — en sparad AI-nyckel skickas bara till adressen den sparades med (rapporterad av Nguyễn Hưng), och skrivskyddade konton ser namnen på variabler utan deras värden."
     }
   },
   "network": {
@@ -4874,7 +4996,8 @@
       "networkSummary": "Nätverkssammanfattning",
       "storageSummary": "Lagringssammanfattning",
       "interfaceInformation": "Gränssnittsinformation",
-      "usbDevices": "USB-enheter"
+      "usbDevices": "USB-enheter",
+      "memory": "Minne"
     },
     "counts": {
       "installed": "{count} installerad",
@@ -4933,7 +5056,7 @@
       "edgeTpuRuntime": "Edge TPU Runtime",
       "thresholds": "Trösklar",
       "hardwareWarnings": "Varningar för maskinvara",
-      "currentDraw": "Aktuell dragning",
+      "currentDraw": "Aktuell förbrukning",
       "currentOutput": "Strömutgång",
       "remote": "Fjärr",
       "batteryCharge": "Batteriladdning",
@@ -4972,7 +5095,11 @@
       "serial": "Serie",
       "storageController": "Storage Controller",
       "attachedDisks": "Attached Disks",
-      "sharedMemory": "Delat minne"
+      "sharedMemory": "Delat minne",
+      "voltage": "Spänning",
+      "gpuUtilization": "GPU-användning",
+      "maxGraphicsClock": "Maximal grafikfrekvens",
+      "socTemperature": "SoC-temperatur"
     },
     "values": {
       "cores": "{count} kärnor",
@@ -5023,7 +5150,8 @@
       "vendorSpecific": "Säljarspecifik",
       "communications": "Kommunikationer",
       "integrated": "Integrerad",
-      "discrete": "Separat"
+      "discrete": "Separat",
+      "systemController": "Systemkontroller"
     },
     "gpu": {
       "monitoringTitle": "GPU realtidsövervakning",
@@ -5043,7 +5171,9 @@
       "switchModeVmTitle": "GPU i Switch Mode VM",
       "switchModeVmDescription": "Denna GPU tilldelas en virtuell maskin via VFIO-passthrough. Realtidsövervakning är inte tillgänglig från värden eftersom grafikprocessorn styrs av den virtuella datorn.",
       "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig",
-      "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här."
+      "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här.",
+      "sharedMemorySoc": "Denna GPU har inget eget minne och använder systemminnet. Så här mycket använder den nu.",
+      "platformNoLiveData": "Drivrutinen för denna GPU rapporterar varken belastning eller frekvens."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5106,6 +5236,27 @@
       "switchModeVm": "VM (VFIO passthrough)",
       "switchModeLxc": "LXC (native drivrutin)"
     },
+    "memory": {
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Kapacitet",
+        "swapUsed": "Använt swaputrymme",
+        "algorithm": "Algoritm",
+        "compressionRatio": "Komprimeringsgrad",
+        "physicalMemory": "Använt fysiskt minne",
+        "stored": "Lagrade data",
+        "notSwap": "Används inte som byte",
+        "writeback": "Återskrivning",
+        "written": "{size} skrivet"
+      },
+      "installed": "Installerad",
+      "usable": "Användbart för systemet",
+      "errorCorrection": "Felkorrigering",
+      "noEcc": "Inga",
+      "slots": "Slots",
+      "slotsInUse": "{used} av {total} används",
+      "noModules": "Det här systemet publicerar inte sina minnesmoduler."
+    },
     "systemInfo": {
       "socket": "{count} uttag",
       "sockets": "{count} socklar",
@@ -5119,7 +5270,50 @@
       "biosVendor": "BIOS-tillverkare",
       "noBoardData": "Inga data från tillverkaren",
       "memoryModules": "{count} minnesmoduler",
-      "schematic": "Schema över moderkortet"
+      "schematic": "Schema över moderkortet",
+      "memoryOnboard": "Minne {size}",
+      "soc": "SoC"
+    },
+    "supplyVoltage": {
+      "title": "Strömförsörjning",
+      "ok": "OK",
+      "undervoltage": "Undervoltage detected",
+      "overvoltage": "Överspänning upptäckt",
+      "description": "Hårdvaran rapporterar när matningsspänningen faller utanför sitt säkra intervall."
+    },
+    "sensors": {
+      "motherboardChipset": "Moderkort/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "PCI-enhet"
+    },
+    "power": {
+      "scopes": {
+        "system": {
+          "title": "Hela maskinen",
+          "covers": "Allt som den här maskinen förbrukar."
+        },
+        "ups": {
+          "title": "UPS-utgång",
+          "covers": "Allt anslutet till denna UPS, vilket kan inkludera andra enheter."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Endast processorn. RAM, diskar, kort och nätaggregat ingår inte."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM och kortets interna matningsledningar. Diskar, PCIe-kort, USB-enheter och nätaggregat ingår inte."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Endast denna GPU."
+        },
+        "sensor": {
+          "title": "Effektsensor",
+          "covers": "Endast den krets som denna sensor är kopplad till."
+        }
+      },
+      "noWholeMachine": "Ingen sensor mäter denna maskin som helhet. Varje värde nedan säger vad det omfattar."
     }
   },
   "backup": {
@@ -5528,7 +5722,19 @@
       "starting": "Startar...",
       "stepOf": "Steg {step} av {total}",
       "summary": "Sammanfattning",
-      "waitingForRunner": "Väntar på att körningen ska starta..."
+      "waitingForRunner": "Väntar på att körningen ska starta...",
+      "columns": {
+        "job": "Jobb",
+        "schedule": "Schema",
+        "retention": "Lagringstid",
+        "nextRun": "Nästa körning",
+        "lastRun": "Senaste körning",
+        "state": "Status"
+      },
+      "activeCount": "{active}/{total} aktiva",
+      "runningNow": "Körs",
+      "stateActive": "Aktiv",
+      "stateDisabled": "Inaktiverad"
     },
     "keyfileActions": {
       "deleteDialogDescription": "Krypterade PBS-säkerhetskopior behöver samma nyckelfil innan de kan återställas.",
@@ -5920,7 +6126,11 @@
         "sunday02": "Varje söndag kl. 02:00",
         "every6h": "Var 6:e timme",
         "hourly": "Varje timme"
-      }
+      },
+      "columnJob": "Jobb",
+      "activeCount": "{active}/{total} aktiva",
+      "stateActive": "Aktiv",
+      "stateDisabled": "Inaktiverad"
     },
     "weekdays": {
       "friday": "fredag",
@@ -6141,7 +6351,9 @@
       "login_attempts": "Inloggningsförsök",
       "fail2ban": "Fail2Ban",
       "proxmox_storages": "Proxmox lagring",
-      "reboot_required": "Omstart krävs"
+      "reboot_required": "Omstart krävs",
+      "power_supply": "Strömförsörjning",
+      "log_known_errors": "Kända fel"
     },
     "details": {
       "allOperational": "Alla system i drift",
@@ -6226,7 +6438,11 @@
       "certificateInconclusive": "Certifikatkontrollen gav inget säkert resultat",
       "noPendingUpdates": "Inga väntande uppdateringar",
       "storageUnconfirmed": "Kontrollerar Proxmox-lagring {storage}: dess status är inte bekräftad ännu",
-      "storageUnconfirmedLasting": "Proxmox-lagringen {storage} har inte svarat på statuskontrollen på {minutes} minuter"
+      "storageUnconfirmedLasting": "Proxmox-lagringen {storage} har inte svarat på statuskontrollen på {minutes} minuter",
+      "supplyVoltageNormal": "Matningsspänning normal",
+      "supplyUndervoltage": "Strömförsörjningsunderspänning upptäckt ({sources})",
+      "supplyOvervoltage": "Överspänning i nätaggregatet upptäckt ({sources})",
+      "supplyUndervoltageLog": "Underspänning upptäckt i kärnloggen ({time})"
     },
     "time": {
       "justNow": "just nu",
@@ -6625,7 +6841,7 @@
     "processing": "Bearbetar...",
     "controlSequences": "Kontrollsekvenser",
     "cancelInterrupt": "Avbryt/avbryt",
-    "exitNano": "Exit (nano)",
+    "exitNano": "Avsluta (nano)",
     "searchHistory": "Sökhistorik",
     "clipboard": "Urklipp",
     "copySelection": "Kopiera markering",
@@ -7228,7 +7444,8 @@
             "bothEnabled": "Brandväggsaktivering är konfigurerad på datacenter- och nodnivå",
             "datacenterOff": "Brandväggen är avstängd på datacenternivå, så nodreglerna tillämpas inte",
             "nodeOff": "Brandväggen är aktiverad på datacenternivå men inte på den här noden",
-            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+            "evaluationFailed": "Kontrollen kunde inte utvärderas",
+            "backendCannotApply": "Brandväggsaktivering är konfigurerad, men kärnan som körs saknar de moduler som dess äldre verktyg behöver, så ingen regel tillämpas"
           }
         },
         "lynis_warnings": {
@@ -9408,11 +9625,11 @@
       "uninstall_failedNote": "Avinstallationsprogrammet misslyckades och avinstallationen är ofullständig. Kontrollera utdata och kör det igen."
     },
     "permissions": {
-      "root": "Körs som root, utan isolering",
       "hostService": "Installerar en tjänst på värden",
       "lxcApp": "Skapar en LXC-container för sin app",
       "networkAny": "Ansluter till valfri nätverksadress",
-      "monitorApi": "Läser Monitor-API:t med en egen skrivskyddad token, som återkallas vid avinstallation"
+      "monitorApi": "Läser Monitor-API:t med en egen skrivskyddad token, som återkallas vid avinstallation",
+      "root": "Kör sin tjänst eller dess samlare som root (samlaren fortfarande i ett skrivskyddat system)"
     },
     "unsupported": {
       "product": "Det här pluginet är inte för den här Proxmox-produkten.",
@@ -9425,7 +9642,6 @@
       "updateAvailable": "Uppdatering tillgänglig",
       "installed": "Installerat",
       "loadFailed": "Det gick inte att läsa in pluginen.",
-      "empty": "De tillagda förråden har inga giltiga plugin.",
       "terminalInstall": "Installera {name}",
       "terminalUpdate": "Uppdatera {name}",
       "terminalDescription": "Pluginets installationsprogram, kört från dess mapp.",
@@ -9443,13 +9659,8 @@
       "homepage": "Webbplats",
       "thirdPartyNote": "ProxMenux granskar inte förrådet {name}. Att installera från det är ditt ansvar.",
       "otherSource": "Ett plugin med det här id:t är redan installerat från en annan källa.",
-      "standalone": "Fristående app",
-      "standaloneHint": "Den behåller sin egen adress ({address}) och sin egen inloggning.",
-      "showTab": "Visa den även i en flik",
-      "showTabHint": "På sidan {page} i Monitor, med sin egen inloggning.",
       "updateNote": "En ny version av pluginet finns: {from} → {to}.",
       "confirmInstall": "Det här pluginet begär full åtkomst till värden. Skriv {id} för att bekräfta.",
-      "confirmUpdate": "Den nya versionen begär nya behörigheter eller en annan port. Skriv {id} för att bekräfta.",
       "install": "Installera",
       "update": "Uppdatera pluginet till {version}",
       "retry": "Kör igen",
@@ -9463,14 +9674,26 @@
       "address": "Adress:",
       "uninstall": "Avinstallera",
       "uninstallTitle": "Avinstallera {name}?",
-      "uninstallRemoves": "Tar bort pluginet, dess flik och dess gateway från den här servern.",
       "uninstallRuns": "Kör appens avinstallationsprogram i terminalen.",
       "uninstallKeeps": "Behåller appens data i",
       "terminalUninstall": "Avinstallera {name}",
       "installsPackages": "Installerar paketen",
       "hardware": "Hårdvara",
       "service": "Tjänst",
-      "serviceHint": "Körs som en tjänst på den här servern, utan eget webbgränssnitt."
+      "serviceHint": "Körs som en tjänst på den här servern, utan eget webbgränssnitt.",
+      "program": "Program på denna server",
+      "programHint": "Dess installationsprogram lägger till programmet som dess block läser deras data från till denna server.",
+      "forceRemove": "Ta bort utan avinstallationsprogrammet",
+      "forceRemoveTitle": "Remove {name} without its uninstaller?",
+      "empty": "Inga plugins finns tillgängliga för den här servern.",
+      "standalone": "Fristående",
+      "standaloneHint": "Den behåller sin egen adress ({address}) och sin egen inloggning, utan en flik i monitorn.",
+      "confirmUpdate": "Den nya versionen ber om nya behörigheter eller paket, eller flyttar sin app till en annan port. Skriv {id} för att bekräfta.",
+      "uninstallRemoves": "Tar bort plugin-programmet och dess flik från den här servern.",
+      "forceRemoveNote": "Tar bort plugin-programmet och dess flik från monitorn utan att köra avinstallationsprogrammet igen. Det som dess app installerat på servern stannar där.",
+      "integrated": "Inuti bildskärmen (rekommenderas)",
+      "integratedHint": "Den öppnas på en flik på {page}-sidan med din monitorsession, utan en egen inloggning, och nås endast via monitorn.",
+      "integratedInstalled": "Den öppnas på en flik på {page}-sidan på monitorn."
     },
     "repositories": {
       "title": "Pluginförråd",
@@ -9507,6 +9730,11 @@
         "error": "Fel",
         "off": "Av"
       }
+    },
+    "openWindow": "Öppna i ett nytt fönster",
+    "tab": {
+      "failed": "{name} kunde inte öppnas.",
+      "retry": "Försök igen"
     }
   }
 }

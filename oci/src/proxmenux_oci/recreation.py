@@ -3,6 +3,7 @@ import copy
 import json
 import os
 import re
+import subprocess
 from pathlib import Path, PurePosixPath
 
 from .i18n import N_, translate
@@ -36,10 +37,31 @@ def edit_network(deployment, ui):
         network['vlan_tag'] = vlan_tag
 
 
+def add_soc_gpu_profile(template):
+    """A Selkies application recorded before its recipe had the profile for
+    the GPU of a SoC gets it on a host with one, also in the images that allow
+    VA-API, the other profile that renders through Mesa."""
+    installer = template.get('proxmox', {}).get('installer_profile', {})
+    hardware = installer.get('hardware_acceleration')
+    if (not installer.get('selkies') or not hardware
+            or any(item.get('id') == 'render' for item in hardware.get('profiles', []))):
+        return
+    from . import host
+    if not host.soc_gpus():
+        return
+    from .gpu import add_selkies_soc_profile
+    add_selkies_soc_profile(hardware)
+    for choice in (installer.get('image_choices') or {}).get('choices', []):
+        allowed = choice.get('hardware_profiles')
+        if isinstance(allowed, list) and 'vaapi' in allowed and 'render' not in allowed:
+            allowed.append('render')
+
+
 def edit_acceleration(candidate, ui, confirm=True):
     from .installer import configure_acceleration
     deployment = candidate['deployment']
     template = candidate.get('template', {})
+    add_soc_gpu_profile(template)
     from .image_choice import restrict
     installer = restrict(template.get('proxmox', {}).get('installer_profile', {}), template)
     hardware = installer.get('hardware_acceleration')
@@ -244,12 +266,14 @@ def apply_path_changes(deployment, changes):
         if 'source' in change:
             mount['source'] = change['source']
             mount['create_if_missing'] = True
+            # An access rule belongs to the directory it was added to.
+            mount.pop('grant_access', None)
         if 'read_only' in change:
             mount['read_only'] = change['read_only']
     deployment['mounts'] = mounts + changes['add']
 
 
-def modification_options(candidate):
+def modification_options(candidate, config=None):
     """Only offer supported settings; never put environment values in the menu."""
     deployment = candidate['deployment']
     resources = deployment['resources']
@@ -266,8 +290,12 @@ def modification_options(candidate):
         ('network', row(translate('Network'),
                         f"{network.get('bridge', '-')} · {'DHCP' if address == 'dhcp' else address}"
                         + (f" · VLAN {network['vlan_tag']}" if network.get('vlan_tag') else ''))),
-        ('paths', row(translate('Paths'), len(editable_paths(deployment)))),
     ]
+    from . import extra_network
+    if extra_network.offered(candidate):
+        shown = config if config is not None else (candidate.get('observed') or {}).get('config')
+        options.append(('network2', row(translate('Second network'), extra_network.summary(shown))))
+    options.append(('paths', row(translate('Paths'), len(editable_paths(deployment)))))
     from . import mount_idmap
     if not candidate.get('stack') and mount_idmap.eligible(deployment) and mount_idmap.backend().supported():
         options.append(('idmap', translate('Mount user mapping (idmap)')))
@@ -291,6 +319,18 @@ def modification_options(candidate):
     return options
 
 
+def offer_new_host_access(candidate, ui, mounts):
+    """The write check and ACL offer for host directories a Modify adds or
+    points elsewhere. Only the installer of a standalone container grants it."""
+    deployment = candidate['deployment']
+    if candidate.get('stack') or candidate.get('stack_member') or deployment.get('stack_managed') or not mounts:
+        return
+    from .host_paths import offer_host_access
+    template = candidate.get('template', {})
+    offer_host_access(ui, template, deployment, template.get('proxmox', {}).get('installer_profile', {}), mounts,
+                      config=candidate.get('observed', {}).get('config') or None)
+
+
 def edit_setting(candidate, ui, setting):
     deployment = candidate['deployment']
     template = candidate.get('template', {})
@@ -312,9 +352,11 @@ def edit_setting(candidate, ui, setting):
                               config=candidate.get('observed', {}).get('config', '').encode())
     elif setting == 'shares':
         from .installer import ask_shared_directories
-        deployment['mounts'] += ask_shared_directories(
+        added = ask_shared_directories(
             ui, template, deployment['mounts'], deployment['rootfs']['storage'], True, optional=True,
             unprivileged=deployment.get('security', {}).get('unprivileged', True))
+        deployment['mounts'] += added
+        offer_new_host_access(candidate, ui, added)
     elif setting == 'paths':
         from .custom_mounts import edit_paths
         shown = editable_paths(deployment)
@@ -323,6 +365,9 @@ def edit_setting(candidate, ui, setting):
                                    'read_only': bool(m.get('read_only')), 'extra': bool(m.get('custom'))}
                                   for m in shown], deployment['rootfs']['storage'])
         apply_path_changes(deployment, changes)
+        touched = {path for path, change in changes['change'].items() if 'source' in change or
+                   change.get('read_only') is False} | {mount['container_path'] for mount in changes['add']}
+        offer_new_host_access(candidate, ui, [m for m in deployment['mounts'] if m['container_path'] in touched])
     elif setting == 'acceleration':
         edit_acceleration(candidate, ui, confirm=False)
     elif setting == 'detector':
@@ -375,9 +420,48 @@ def edit_section(candidate, ui, setting):
         wizard.close()
 
 
-def edit_recreation(record, ui, *, cancelled_result=None):
-    """Keep a draft; optionally distinguish cancellation from an unchanged review."""
+# Modify ended without a proposal after a change of the second network
+# device was applied: the operation completed.
+APPLIED = object()
+
+
+def second_network(ui, record, action=None):
+    """Apply a change of net1 at once. The record as it is afterwards and
+    whether the change was applied, or (None, False) when nothing ran."""
+    from . import extra_network
+    try:
+        result = extra_network.edit(ui, record, action)
+    except UserCancelled:
+        return None, False
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        ui.message(str(error), extra_network.title())
+        return None, False
+    if result is None:
+        return None, False
+    import oci_instances as instances
+    return instances.read(instances.ROOT, record['vmid']), bool(result)
+
+
+def offer_host_managed(ui, record, config):
+    """A net1 that is not host-managed never gets its address in an
+    application container: the fix is offered when Modify opens."""
+    from . import extra_network
+    if not config or not extra_network.offered(record) or not extra_network._engine().unmanaged(config):
+        return None, False
+    if not ui.confirm(translate('The second network device (net1) of this application is not host-managed, so '
+                                'Proxmox does not give it its address and it stays down. Make it host-managed now?'), True):
+        return None, False
+    return second_network(ui, record, 'host-managed')
+
+
+def edit_recreation(record, ui, *, cancelled_result=None, config=None):
+    """Keep a draft; optionally distinguish cancellation from an unchanged review.
+    A change of the second network device is applied at once, on its own;
+    leaving Modify after it returns APPLIED."""
     from .cli import _deployment_summary_text
+    changed, applied = offer_host_managed(ui, record, config)
+    if changed is not None:
+        record, config = changed, None
     candidate = copy.deepcopy(record)
     selected = 'cores'
     while True:
@@ -386,14 +470,16 @@ def edit_recreation(record, ui, *, cancelled_result=None):
         text = (f"CT {record.get('vmid', '-')}: {candidate['deployment'].get('hostname', '')}\n"
                 f"{status}\n\n"
                 + translate('Choose a setting. Changes are applied only after the final review.'))
-        selected = ui.choose(text, modification_options(candidate), selected,
+        selected = ui.choose(text, modification_options(candidate, config), selected,
                              title=translate('Modify OCI'), show_tags=False)
         if selected is None or selected == 'discard':
             if not pending or ui.confirm(translate('Discard unapplied changes?'), False):
-                return cancelled_result
+                return APPLIED if applied else cancelled_result
             selected = 'apply'
         elif selected == 'apply':
             if not pending:
+                if applied:
+                    return APPLIED
                 ui.message(translate('Nothing was changed.'), translate('Modify OCI'))
                 return None
             if ui.review(_deployment_summary_text(candidate['template'], candidate['deployment']),
@@ -402,6 +488,16 @@ def edit_recreation(record, ui, *, cancelled_result=None):
                 if record.get('observed', {}).get('config_sha256'):
                     proposal['base_config_sha256'] = record['observed']['config_sha256']
                 return proposal
+        elif selected == 'network2':
+            if pending:
+                ui.message(translate('Apply or discard the other changes first: the second network device is changed on its own.'),
+                           translate('Modify OCI'))
+                continue
+            changed, done = second_network(ui, record)
+            if changed is not None:
+                record, config = changed, None
+                candidate = copy.deepcopy(record)
+                applied = applied or done
         else:
             candidate = edit_section(candidate, ui, selected)
 
@@ -446,13 +542,15 @@ def refresh_template(candidate, ui):
         latest = catalog.compose(name)
     except ConversionError as error:
         raise ConversionError(_catalog_message(error)) from error
-    # The image the installation uses stays: the one chosen at installation
-    # and the one of its GPU profile.
+    # The image the installation uses stays: the one chosen at installation,
+    # the release an image that follows its versions has reached, and the one
+    # of its GPU profile.
     from .gpu import apply_profile_image
     from .image_choice import keep
-    from .recommended import followed
+    from .recommended import followed, keep_release
     current = followed(old)
     keep(current, latest)
+    keep_release(current, latest)
     apply_profile_image(latest, candidate['deployment'].get('hardware_profile'))
     if latest == current:
         return
@@ -462,15 +560,51 @@ def refresh_template(candidate, ui):
         raise ValueError(translate('The current template changes the template identity or image repository; an explicit migration is required'))
     deployment = candidate['deployment']
     mounted = {m['container_path'] for m in deployment.get('mounts', [])}
+    # A volume of `volumes_from_rootfs` takes what the container keeps at its
+    # path in the rootfs: it is added as an update adds it, and the rebuild
+    # moves that content into it. A mount above or below the path keeps it.
+    from_rootfs = {entry.get('container_path') for entry in
+                   latest.get('proxmox', {}).get('installer_profile', {}).get('volumes_from_rootfs') or []
+                   if isinstance(entry, dict)}
+    held, holds = set(), None
+    if from_rootfs:
+        # What holds a path is decided as an update decides it: mounts, tmpfs
+        # and raw mount lines, at the path, above it or below it.
+        import sys
+        remote = str(Path(__file__).resolve().parents[2] / 'remote')
+        if remote not in sys.path:
+            sys.path.insert(0, remote)
+        import oci_instance_transaction as transaction
+        held = transaction.mount_targets(deployment, (candidate.get('observed') or {}).get('config', ''))
+        holds = transaction.mount_holds
+    storage = next((m['source'] for m in deployment.get('mounts', []) if m.get('type') == 'managed-volume'
+                    and isinstance(m.get('source'), str)), deployment.get('rootfs', {}).get('storage'))
+    added, kept_in_place = [], set()
     for volume in latest['container_contract'].get('volumes', []):
         if not volume.get('required', True) or volume['container_path'] in mounted:
             continue
         target = absolute_path(volume['container_path'])
+        choices = volume.get('installation_choice') or ['managed-volume', 'host-bind']
+        size = volume.get('managed_volume', {}).get('default_size_gb')
+        if target in from_rootfs and 'managed-volume' in choices and isinstance(size, int) and isinstance(storage, str):
+            if holds(held, target):
+                kept_in_place.add(target)
+                continue
+            ui.info(f"{translate('The current template keeps this path in a new volume; what the container holds there is moved into it:')} {target}")
+            deployment.setdefault('mounts', []).append({
+                'type': 'managed-volume', 'container_path': target, 'source': storage, 'size_gb': size,
+                'backup': bool(volume['managed_volume'].get('backup', True)),
+                'read_only': False, 'create_if_missing': True})
+            mounted.add(target)
+            held.add(target)
+            continue
         ui.info(f"{translate('The current template requires a new persistent path:')} {target}. "
                 f"{translate('It is created empty; existing data is not migrated automatically.')}")
-        mode = ui.choose(f"{translate('Persistence for')} {target}",
-                         [('managed-volume', translate('Container volume (included in backups)')),
-                          ('host-bind', translate('Host directory (not included in Proxmox backups)'))],
+        offered = [(mode, label) for mode, label in
+                   (('managed-volume', translate('Container volume (included in backups)')),
+                    ('host-bind', translate('Host directory (not included in Proxmox backups)')))
+                   if mode in choices or not set(choices) & {'managed-volume', 'host-bind'}]
+        mode = ui.choose(f"{translate('Persistence for')} {target}", offered,
                          volume.get('default', 'managed-volume'))
         if mode not in ('managed-volume', 'host-bind'):
             raise UserCancelled(translate('Required new path cancelled'))
@@ -479,8 +613,10 @@ def refresh_template(candidate, ui):
             mount.update(source=ui.ask(translate('Proxmox storage for the volume'), deployment['rootfs']['storage']),
                          size_gb=positive_integer(ui, translate('Volume size in GB'), volume.get('managed_volume', {}).get('default_size_gb', 4)), backup=True)
         else:
-            mount.update(source=absolute_path(ui.ask(translate('Host directory'), '/mnt/oci-shared/' + name + '/' + volume.get('id', 'data'))),
-                         backup=False, size_gb=None, create_if_missing=True)
+            from .host_paths import ask_host_path
+            source = ask_host_path(ui, translate('Host directory'), '/mnt/oci-shared/' + name + '/' + volume.get('id', 'data'))
+            mount.update(source=absolute_path(source), backup=False, size_gb=None, create_if_missing=True)
+            added.append(mount)
         deployment.setdefault('mounts', []).append(mount)
         mounted.add(target)
     for item in latest['container_contract'].get('environment', []):
@@ -515,4 +651,15 @@ def refresh_template(candidate, ui):
         if not any(s['name'] == item['name'] for s in sysctls):
             sysctls.append(copy.deepcopy(item))
             deployment.setdefault('security', {})['sysctls'] = sysctls
+    if kept_in_place:
+        # The mount of the installation keeps that content, as on an update.
+        latest['container_contract']['volumes'] = [
+            volume for volume in latest['container_contract']['volumes']
+            if absolute_path(volume['container_path']) not in kept_in_place]
+        for key in ('volumes_from_rootfs', 'volume_preparations', 'volume_seeds'):
+            if isinstance(profile.get(key), list):
+                profile[key] = [item for item in profile[key] if not isinstance(item, dict)
+                                or item.get('container_path') not in kept_in_place]
     candidate['template'] = latest
+    if added:
+        offer_new_host_access(candidate, ui, added)

@@ -7,9 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Cpu, HardDrive, Thermometer, Zap, Loader2, CpuIcon, Cpu as Gpu, Network, MemoryStick, PowerIcon, FanIcon, Battery, Usb, BrainCircuit, AlertCircle } from "lucide-react"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { getDiskType } from "../lib/disk-type"
+import { getDiskType, diskTypeBadge } from "../lib/disk-type"
 import useSWR from "swr"
-import { useState, useEffect } from "react"
+import { Fragment, useState, useEffect } from "react"
 import {
   type HardwareData,
   type GPU,
@@ -18,6 +18,7 @@ import {
   type Temperature,
   type CoralTPU,
   type UsbDevice,
+  type ZramDevice,
   fetcher as swrFetcher,
 } from "../types/hardware"
 import { fetchApi } from "@/lib/api-config"
@@ -26,7 +27,7 @@ import { GpuSwitchModeIndicator } from "./gpu-switch-mode-indicator"
 import { SystemInformation } from "./system-information"
 import { Settings2, CheckCircle2 } from "lucide-react"
 import { useT } from "../lib/i18n/provider"
-import { cn } from "@/lib/utils"
+import { cn, formatBytes, formatMemory } from "@/lib/utils"
 import { useAccess } from "../lib/access"
 import { useIsPbs } from "../lib/use-platform"
 
@@ -59,33 +60,6 @@ const parseLsblkSize = (sizeStr: string | undefined): number => {
     default:
       return value
   }
-}
-
-const formatMemory = (memoryKB: number | string, t?: TFunction): string => {
-  const kb = typeof memoryKB === "string" ? Number.parseFloat(memoryKB) : memoryKB
-
-  if (isNaN(kb)) return t ? t("common.notAvailable") : "N/A"
-
-  // Convert KB to MB
-  const mb = kb / 1024
-
-  // Convert to TB if >= 1024 GB
-  if (mb >= 1024 * 1024) {
-    const tb = mb / (1024 * 1024)
-    return `${tb.toFixed(1)} TB`
-  }
-
-  if (mb >= 1024) {
-    const gb = mb / 1024
-    // If GB value is greater than 999, convert to TB
-    if (gb > 999) {
-      return `${(gb / 1024).toFixed(2)} TB`
-    }
-    return `${gb.toFixed(1)} GB`
-  }
-
-  // Keep in MB if < 1024 MB
-  return `${mb.toFixed(0)} MB`
 }
 
 const formatClock = (clockString: string | number): string => {
@@ -240,11 +214,17 @@ const translateDeviceType = (type: string | null | undefined, t: TFunction): str
     "communications": "hardware.deviceTypes.communications",
     "integrated": "hardware.deviceTypes.integrated",
     "discrete": "hardware.deviceTypes.discrete",
+    "system controller": "hardware.deviceTypes.systemController",
   }
 
   if (directMap[normalized]) return t(directMap[normalized])
   return text
 }
+
+// Fixed sensor names come with a translation key.
+const temperatureName = (temp: Temperature, t: TFunction): string => (temp.name_key ? t(temp.name_key) : temp.name)
+
+const temperatureCaption = (temp: Temperature): string => (temp.adapter_generic ? "" : temp.adapter || "")
 
 const groupAndSortTemperatures = (temperatures: Temperature[]) => {
   const groups = {
@@ -343,6 +323,161 @@ const StorageTemperatureGroup = ({ title, temperatures }: { title: string; tempe
   )
 }
 
+const MemoryRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="flex justify-between gap-4 text-sm">
+    <span className="shrink-0 text-muted-foreground">{label}</span>
+    <span className="min-w-0 text-right font-medium [overflow-wrap:anywhere]">{children}</span>
+  </div>
+)
+
+function ZramCard({ device, t }: { device: ZramDevice; t: TFunction }) {
+  const writeback = device.backing_file || device.backing_device
+  return (
+    <div className="rounded-lg border border-border/30 bg-background/60 p-4">
+      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+        {t("hardware.memory.zram.title")}
+        <span className="font-mono text-muted-foreground">{device.name}</span>
+      </div>
+      <div className="space-y-1">
+        <MemoryRow label={t("hardware.memory.zram.capacity")}>{formatBytes(device.capacity_bytes)}</MemoryRow>
+        {device.active ? (
+          <MemoryRow label={t("hardware.memory.zram.swapUsed")}>{formatBytes(device.swap_used_bytes)}</MemoryRow>
+        ) : (
+          <div className="text-sm text-muted-foreground">{t("hardware.memory.zram.notSwap")}</div>
+        )}
+        {device.algorithm && <MemoryRow label={t("hardware.memory.zram.algorithm")}>{device.algorithm}</MemoryRow>}
+        <MemoryRow label={t("hardware.memory.zram.stored")}>{formatBytes(device.original_bytes)}</MemoryRow>
+        {device.compression_ratio !== null && (
+          <MemoryRow label={t("hardware.memory.zram.compressionRatio")}>{`${device.compression_ratio.toFixed(2)}:1`}</MemoryRow>
+        )}
+        <MemoryRow label={t("hardware.memory.zram.physicalMemory")}>{formatBytes(device.memory_used_bytes)}</MemoryRow>
+        {writeback && (
+          <MemoryRow label={t("hardware.memory.zram.writeback")}>
+            <span className="font-mono">{writeback}</span>
+            {device.written_back_bytes !== null && (
+              <span className="font-normal text-muted-foreground"> · {t("hardware.memory.zram.written", { size: formatBytes(device.written_back_bytes) })}</span>
+            )}
+          </MemoryRow>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// RAM summary from the best source the hardware publishes, the SMBIOS or
+// EDAC modules when there are any, and compressed swap devices.
+function MemorySection({ data, t }: { data: HardwareData; t: TFunction }) {
+  const memory = data.memory
+  const modules = data.memory_modules ?? []
+  // A device with no disksize was never set up and holds nothing.
+  const zramDevices = data.zram?.available ? data.zram.devices.filter((device) => device.capacity_bytes > 0) : []
+  const installed = memory?.installed_bytes || 0
+  const usable = memory?.usable_bytes || 0
+  if (!installed && !usable && modules.length === 0 && zramDevices.length === 0) return null
+
+  const slotsTotal = memory?.slots_total || 0
+  const errorCorrection = memory?.error_correction
+  const badge = modules.length > 0
+    ? t(modules.length === 1 ? "hardware.counts.installedOne" : "hardware.counts.installed", { count: modules.length })
+    : installed || usable ? formatMemory((installed || usable) / 1024, t) : ""
+
+  return (
+    <Card className="border-border/50 bg-card/50 p-6">
+      <div className="mb-4 flex items-center gap-2">
+        <MemoryStick className="h-5 w-5 shrink-0 text-primary" />
+        <h2 className="text-lg font-semibold">{t("hardware.sections.memory")}</h2>
+        {badge && (
+          <Badge variant="outline" className="ml-auto shrink-0 whitespace-nowrap">{badge}</Badge>
+        )}
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {(installed > 0 || usable > 0) && (
+          <div className="space-y-1 rounded-lg border border-border/30 bg-background/60 p-4">
+            {installed > 0 && (
+              <MemoryRow label={t("hardware.memory.installed")}>
+                <span className="text-green-500">{formatMemory(installed / 1024, t)}</span>
+              </MemoryRow>
+            )}
+            {usable > 0 && <MemoryRow label={t("hardware.memory.usable")}>{formatMemory(usable / 1024, t)}</MemoryRow>}
+            {memory?.type && <MemoryRow label={t("hardware.labels.type")}>{memory.type}</MemoryRow>}
+            {memory?.speed && <MemoryRow label={t("hardware.labels.speed")}>{memory.speed}</MemoryRow>}
+            {errorCorrection && (
+              <MemoryRow label={t("hardware.memory.errorCorrection")}>
+                {errorCorrection === "None" ? t("hardware.memory.noEcc") : errorCorrection}
+              </MemoryRow>
+            )}
+            {slotsTotal > 0 && (
+              <MemoryRow label={t("hardware.memory.slots")}>
+                {t("hardware.memory.slotsInUse", { used: slotsTotal - (memory?.slots_empty || 0), total: slotsTotal })}
+              </MemoryRow>
+            )}
+          </div>
+        )}
+        {zramDevices.map((device) => <ZramCard key={device.name} device={device} t={t} />)}
+      </div>
+
+      {modules.length > 0 ? (
+        <div className="pt-4">
+          <h3 className="mb-3 text-sm font-semibold">{t("hardware.sections.memoryModules")}</h3>
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {modules.map((module, index) => (
+              <div key={index} className="rounded-lg border border-border/30 bg-background/60 p-4">
+                <div className="mb-2 font-medium text-sm">{module.slot}</div>
+                <div className="space-y-1">
+                  {module.size && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">{t("hardware.labels.size")}</span>
+                      <span className="font-medium text-green-500">{formatMemory(module.size, t)}</span>
+                    </div>
+                  )}
+                  {module.type && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">{t("hardware.labels.type")}</span>
+                      <span className="font-medium">{module.type}</span>
+                    </div>
+                  )}
+                  {(module.configured_speed || module.max_speed) && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">{t("hardware.labels.speed")}</span>
+                      <span className="font-medium">
+                        {module.configured_speed && module.max_speed && module.configured_speed !== module.max_speed ? (
+                          <span className="flex items-center gap-1.5">
+                            <span className={module.configured_speed.replace(/[^0-9]/g, '') < module.max_speed.replace(/[^0-9]/g, '') ? "text-orange-500" : "text-blue-500"}>
+                              {module.configured_speed}
+                            </span>
+                            <span className="text-xs text-muted-foreground">{t("hardware.values.max", { value: module.max_speed })}</span>
+                          </span>
+                        ) : (
+                          <span>{module.configured_speed || module.max_speed}</span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {module.voltage && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">{t("hardware.labels.voltage")}</span>
+                      <span className="font-medium">{module.voltage}</span>
+                    </div>
+                  )}
+                  {module.manufacturer && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">{t("hardware.labels.manufacturer")}</span>
+                      <span className="font-medium text-right">{module.manufacturer}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (installed > 0 || usable > 0) && (
+        <p className="pt-4 text-sm text-muted-foreground">{t("hardware.memory.noModules")}</p>
+      )}
+    </Card>
+  )
+}
+
 export default function Hardware() {
   // Installing drivers and switching GPU modes run scripts on the host.
   const { capabilities } = useAccess()
@@ -388,11 +523,13 @@ export default function Hardware() {
         ...staticHardwareData,
         temperatures: dynamicHardwareData?.temperatures ?? staticHardwareData.temperatures,
         fans: dynamicHardwareData?.fans ?? staticHardwareData.fans,
-        power_meter: dynamicHardwareData?.power_meter ?? staticHardwareData.power_meter,
+        power_sources: dynamicHardwareData?.power_sources ?? staticHardwareData.power_sources,
         power_supplies: dynamicHardwareData?.power_supplies ?? staticHardwareData.power_supplies,
+        supply_voltage: dynamicHardwareData?.supply_voltage ?? staticHardwareData.supply_voltage,
         ups: dynamicHardwareData?.ups ?? staticHardwareData.ups,
         coral_tpus: dynamicHardwareData?.coral_tpus ?? staticHardwareData.coral_tpus,
         usb_devices: dynamicHardwareData?.usb_devices ?? staticHardwareData.usb_devices,
+        zram: dynamicHardwareData?.zram ?? staticHardwareData.zram,
       }
     : undefined
 
@@ -484,6 +621,8 @@ export default function Hardware() {
   // PF with active VFs, the slot is in a hardware-partitioned state that
   // ProxMenux does not manage from the UI, so it's surfaced as its own mode.
   const getGpuSwitchMode = (gpu: GPU): "lxc" | "vm" | "sriov" | "unknown" => {
+    // An SoC GPU is part of the chip: it cannot be passed to a VM
+    if (gpu.bus === "platform") return "unknown"
     if (gpu.sriov_role === "vf" || gpu.sriov_role === "pf-active") return "sriov"
 
     const driver = gpu.pci_driver?.toLowerCase() || ""
@@ -651,8 +790,12 @@ export default function Hardware() {
     }
   }
 
-  const networkInterfaceCount =
-    hardwareData?.pci_devices?.filter((d) => d.type.toLowerCase().includes("network")).length ?? 0
+  const networkPciDevices = hardwareData?.pci_devices?.filter((d) => d.type.toLowerCase().includes("network")) ?? []
+  // Network ports that are not PCI functions (SoC Ethernet, SDIO Wi-Fi); USB
+  // adapters are listed with the USB devices.
+  const platformNetworkAdapters =
+    hardwareData?.network_adapters?.filter((adapter) => adapter.bus !== "pci" && adapter.bus !== "usb") ?? []
+  const networkInterfaceCount = networkPciDevices.length + platformNetworkAdapters.length
   const storageDiskCount =
     hardwareData?.storage_devices?.filter(
       (device) => device.type === "disk" && !device.name.startsWith("zd") && !device.name.startsWith("loop"),
@@ -676,63 +819,7 @@ export default function Hardware() {
       {/* System Information - CPU & Motherboard */}
       {hardwareData && <SystemInformation data={hardwareData} />}
 
-      {/* Memory Modules */}
-      {hardwareData?.memory_modules && hardwareData.memory_modules.length > 0 && (
-        <Card className="border-border/50 bg-card/50 p-6">
-          <div className="mb-4 flex items-center gap-2">
-            <MemoryStick className="h-5 w-5 shrink-0 text-primary" />
-            <h2 className="text-lg font-semibold">{t("hardware.sections.memoryModules")}</h2>
-            <Badge variant="outline" className="ml-auto shrink-0 whitespace-nowrap">
-              {t(hardwareData.memory_modules.length === 1 ? "hardware.counts.installedOne" : "hardware.counts.installed", { count: hardwareData.memory_modules.length })}
-            </Badge>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {hardwareData.memory_modules.map((module, index) => (
-              <div key={index} className="rounded-lg border border-border/30 bg-background/60 p-4">
-                <div className="mb-2 font-medium text-sm">{module.slot}</div>
-                <div className="space-y-1">
-                  {module.size && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.size")}</span>
-                      <span className="font-medium text-green-500">{formatMemory(module.size, t)}</span>
-                    </div>
-                  )}
-                  {module.type && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.type")}</span>
-                      <span className="font-medium">{module.type}</span>
-                    </div>
-                  )}
-                  {(module.configured_speed || module.max_speed) && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.speed")}</span>
-                      <span className="font-medium">
-                        {module.configured_speed && module.max_speed && module.configured_speed !== module.max_speed ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className={module.configured_speed.replace(/[^0-9]/g, '') < module.max_speed.replace(/[^0-9]/g, '') ? "text-orange-500" : "text-blue-500"}>
-                              {module.configured_speed}
-                            </span>
-                            <span className="text-xs text-muted-foreground">{t("hardware.values.max", { value: module.max_speed })}</span>
-                          </span>
-                        ) : (
-                          <span>{module.configured_speed || module.max_speed}</span>
-                        )}
-                      </span>
-                    </div>
-                  )}
-                  {module.manufacturer && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.manufacturer")}</span>
-                      <span className="font-medium text-right">{module.manufacturer}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      {hardwareData && <MemorySection data={hardwareData} t={t} />}
 
       {/* Thermal Monitoring */}
       {hardwareData?.temperatures && hardwareData.temperatures.length > 0 && (
@@ -766,7 +853,7 @@ export default function Hardware() {
                     return (
                       <div key={index} className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium">{temp.name}</span>
+                          <span className="text-sm font-medium">{temperatureName(temp, t)}</span>
                           <span
                             className={`text-sm font-semibold ${isCritical ? "text-red-500" : isHot ? "text-orange-500" : "text-green-500"}`}
                           >
@@ -779,7 +866,7 @@ export default function Hardware() {
                             style={{ width: `${Math.min(percentage, 100)}%` }}
                           />
                         </div>
-                        {temp.adapter && <span className="text-xs text-muted-foreground">{temp.adapter}</span>}
+                        {temperatureCaption(temp) && <span className="text-xs text-muted-foreground">{temperatureCaption(temp)}</span>}
                       </div>
                     )
                   })}
@@ -811,7 +898,7 @@ export default function Hardware() {
                     return (
                       <div key={index} className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium">{temp.name}</span>
+                          <span className="text-sm font-medium">{temperatureName(temp, t)}</span>
                           <span
                             className={`text-sm font-semibold ${isCritical ? "text-red-500" : isHot ? "text-orange-500" : "text-green-500"}`}
                           >
@@ -824,7 +911,7 @@ export default function Hardware() {
                             style={{ width: `${Math.min(percentage, 100)}%` }}
                           />
                         </div>
-                        {temp.adapter && <span className="text-xs text-muted-foreground">{temp.adapter}</span>}
+                        {temperatureCaption(temp) && <span className="text-xs text-muted-foreground">{temperatureCaption(temp)}</span>}
                       </div>
                     )
                   })}
@@ -869,7 +956,7 @@ export default function Hardware() {
                     return (
                       <div key={index} className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium">{temp.name}</span>
+                          <span className="text-sm font-medium">{temperatureName(temp, t)}</span>
                           <span
                             className={`text-sm font-semibold ${isCritical ? "text-red-500" : isHot ? "text-orange-500" : "text-green-500"}`}
                           >
@@ -882,7 +969,7 @@ export default function Hardware() {
                             style={{ width: `${Math.min(percentage, 100)}%` }}
                           />
                         </div>
-                        {temp.adapter && <span className="text-xs text-muted-foreground">{temp.adapter}</span>}
+                        {temperatureCaption(temp) && <span className="text-xs text-muted-foreground">{temperatureCaption(temp)}</span>}
                       </div>
                     )
                   })}
@@ -916,7 +1003,7 @@ export default function Hardware() {
                     return (
                       <div key={index} className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium">{temp.name}</span>
+                          <span className="text-sm font-medium">{temperatureName(temp, t)}</span>
                           <span
                             className={`text-sm font-semibold ${isCritical ? "text-red-500" : isHot ? "text-orange-500" : "text-green-500"}`}
                           >
@@ -929,7 +1016,7 @@ export default function Hardware() {
                             style={{ width: `${Math.min(percentage, 100)}%` }}
                           />
                         </div>
-                        {temp.adapter && <span className="text-xs text-muted-foreground">{temp.adapter}</span>}
+                        {temperatureCaption(temp) && <span className="text-xs text-muted-foreground">{temperatureCaption(temp)}</span>}
                       </div>
                     )
                   })}
@@ -937,6 +1024,34 @@ export default function Hardware() {
               </div>
             )}
           </div>
+        </Card>
+      )}
+
+      {/* Supply voltage alarm, only on hardware that reports one */}
+      {hardwareData?.supply_voltage && (
+        <Card className="border-border/50 bg-card/50 p-6">
+          <div className="flex items-center gap-2">
+            <Zap className="h-5 w-5 shrink-0 text-primary" />
+            <h2 className="text-lg font-semibold">{t("hardware.supplyVoltage.title")}</h2>
+            <Badge
+              variant="outline"
+              className={`ml-auto shrink-0 whitespace-nowrap ${
+                hardwareData.supply_voltage.state === "ok"
+                  ? "text-green-500 border-green-500/20"
+                  : "bg-red-500/10 text-red-500 border-red-500/20"
+              }`}
+            >
+              {t(`hardware.supplyVoltage.${hardwareData.supply_voltage.state}`)}
+            </Badge>
+          </div>
+          <p
+            className="mt-2 text-xs text-muted-foreground"
+            title={Array.from(
+              new Set(hardwareData.supply_voltage.sources.map((source) => `${source.chip} ${source.label || source.channel}`)),
+            ).join(", ")}
+          >
+            {t("hardware.supplyVoltage.description")}
+          </p>
         </Card>
       )}
 
@@ -955,6 +1070,8 @@ export default function Hardware() {
             {hardwareData.gpus.map((gpu, index) => {
               const pciDevice = findPCIDeviceForGPU(gpu)
               const fullSlot = pciDevice?.slot || gpu.slot
+              // SoC GPUs have no PCI slot
+              const platformGpu = gpu.bus === "platform"
 
 return (
   <div
@@ -966,7 +1083,7 @@ return (
     }
   }}
   className={`rounded-lg border border-white/10 sm:border-border bg-white/5 sm:bg-card p-4 transition-colors ${
-    editingSwitchModeGpu === fullSlot 
+    editingSwitchModeGpu === fullSlot
       ? "cursor-default" 
       : "cursor-pointer sm:hover:bg-white/5"
   }`}
@@ -982,10 +1099,17 @@ return (
                       <span className="font-medium">{translateDeviceType(gpu.type, t)}</span>
                     </div>
 
-                    {fullSlot && (
+                    {fullSlot && !platformGpu && (
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">{t("hardware.labels.pciSlot")}</span>
                         <span className="font-mono text-xs">{fullSlot}</span>
+                      </div>
+                    )}
+
+                    {gpu.drm_nodes && gpu.drm_nodes.length > 0 && (
+                      <div className="flex justify-between gap-4 text-sm">
+                        <span className="shrink-0 text-muted-foreground">{t("hardware.labels.deviceNodes")}</span>
+                        <span className="min-w-0 text-right font-mono text-xs [overflow-wrap:anywhere]">{gpu.drm_nodes.join(" · ")}</span>
                       </div>
                     )}
 
@@ -1132,12 +1256,23 @@ return (
                       <span className="text-sm text-muted-foreground">{t("hardware.labels.type")}</span>
                       <span className="text-sm font-medium">{translateDeviceType(selectedGPU.type, t)}</span>
                     </div>
-                    <div className="flex justify-between border-b border-border/50 pb-2">
-                      <span className="text-sm text-muted-foreground">{t("hardware.labels.pciSlot")}</span>
-                      <span className="font-mono text-sm">
-                        {findPCIDeviceForGPU(selectedGPU)?.slot || selectedGPU.slot}
-                      </span>
-                    </div>
+                    {selectedGPU.bus === "platform" ? (
+                      selectedGPU.drm_nodes && selectedGPU.drm_nodes.length > 0 && (
+                        <div className="flex justify-between gap-4 border-b border-border/50 pb-2">
+                          <span className="shrink-0 text-sm text-muted-foreground">{t("hardware.labels.deviceNodes")}</span>
+                          <span className="min-w-0 text-right font-mono text-sm [overflow-wrap:anywhere]">
+                            {selectedGPU.drm_nodes.join(" · ")}
+                          </span>
+                        </div>
+                      )
+                    ) : (
+                      <div className="flex justify-between border-b border-border/50 pb-2">
+                        <span className="text-sm text-muted-foreground">{t("hardware.labels.pciSlot")}</span>
+                        <span className="font-mono text-sm">
+                          {findPCIDeviceForGPU(selectedGPU)?.slot || selectedGPU.slot}
+                        </span>
+                      </div>
+                    )}
                     {(findPCIDeviceForGPU(selectedGPU)?.driver || selectedGPU.pci_driver) && (
                       <div className="flex justify-between border-b border-border/50 pb-2">
                         <span className="text-sm text-muted-foreground">{t("hardware.labels.driver")}</span>
@@ -1268,6 +1403,11 @@ return (
                       <span>{t("hardware.gpu.updatingEverySeconds", { seconds: 3 })}</span>
                     </div>
 
+                    {(realtimeGPUData.clock_graphics ||
+                      realtimeGPUData.clock_graphics_max ||
+                      realtimeGPUData.clock_memory ||
+                      (realtimeGPUData.power_draw && realtimeGPUData.power_draw !== "0.00 W") ||
+                      (realtimeGPUData.temperature !== undefined && realtimeGPUData.temperature !== null)) && (
                     <div>
                       <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
                         {t("hardware.gpu.realTimeMetrics")}
@@ -1277,6 +1417,12 @@ return (
                           <div className="flex justify-between border-b border-border/50 pb-2">
                             <span className="text-sm text-muted-foreground">{t("hardware.labels.graphicsClock")}</span>
                             <span className="text-sm font-medium">{formatClock(realtimeGPUData.clock_graphics)}</span>
+                          </div>
+                        )}
+                        {realtimeGPUData.clock_graphics_max && (
+                          <div className="flex justify-between border-b border-border/50 pb-2">
+                            <span className="text-sm text-muted-foreground">{t("hardware.labels.maxGraphicsClock")}</span>
+                            <span className="text-sm font-medium">{formatClock(realtimeGPUData.clock_graphics_max)}</span>
                           </div>
                         )}
                         {realtimeGPUData.clock_memory && (
@@ -1293,7 +1439,11 @@ return (
                         )}
                         {realtimeGPUData.temperature !== undefined && realtimeGPUData.temperature !== null && (
                           <div className="flex justify-between border-b border-border/50 pb-2">
-                            <span className="text-sm text-muted-foreground">{t("hardware.labels.temperature")}</span>
+                            <span className="text-sm text-muted-foreground">
+                              {realtimeGPUData.temperature_source === "soc"
+                                ? t("hardware.labels.socTemperature")
+                                : t("hardware.labels.temperature")}
+                            </span>
                             <span className="text-sm font-semibold text-green-500">
                               {realtimeGPUData.temperature}°C
                             </span>
@@ -1301,6 +1451,37 @@ return (
                         )}
                       </div>
                     </div>
+                    )}
+
+                    {/* Load of SoC GPUs: the whole GPU, then each queue or engine */}
+                    {Array.isArray(realtimeGPUData.engines) &&
+                      (realtimeGPUData.utilization_gpu != null || realtimeGPUData.engines.length > 0) && (
+                      <div>
+                        <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
+                          {t("hardware.gpu.engineUtilizationTotal")}
+                        </h3>
+                        <div className="grid gap-3">
+                          {realtimeGPUData.utilization_gpu != null && (
+                            <div className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-sm text-muted-foreground">{t("hardware.labels.gpuUtilization")}</span>
+                                <span className="text-sm font-medium">{Number(realtimeGPUData.utilization_gpu).toFixed(1)}%</span>
+                              </div>
+                              <Progress value={Number(realtimeGPUData.utilization_gpu) || 0} className="h-2 [&>div]:bg-blue-500" />
+                            </div>
+                          )}
+                          {realtimeGPUData.engines.map((engine: { name: string; utilization: number }) => (
+                            <div key={engine.name} className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-sm text-muted-foreground">{engine.name}</span>
+                                <span className="text-sm font-medium">{Number(engine.utilization).toFixed(1)}%</span>
+                              </div>
+                              <Progress value={Number(engine.utilization) || 0} className="h-2 [&>div]:bg-blue-500" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Engine Utilization (Intel/AMD) */}
                     {(realtimeGPUData.engine_render !== undefined ||
@@ -1424,18 +1605,21 @@ return (
                                 )}
                               </div>
 
-                              {proc.engines && Object.keys(proc.engines).length > 0 && (
-                                <div className="space-y-2">
-                                  <p className="text-xs text-muted-foreground mb-1">{t("hardware.gpu.engineUtilization")}:</p>
-                                  {Object.entries(proc.engines).map(([engineName, engineData]: [string, any]) => {
+                              {(() => {
+                                // Only the engines the process is using; the heading goes with them
+                                const busyEngines = Object.entries(proc.engines || {})
+                                  .map(([engineName, engineData]: [string, any]) => {
                                     const utilization =
                                       typeof engineData === "object" ? engineData.busy || 0 : engineData
                                     const utilizationNum =
                                       typeof utilization === "string" ? Number.parseFloat(utilization) : utilization
-
-                                    if (utilizationNum === 0 || isNaN(utilizationNum)) return null
-
-                                    return (
+                                    return [engineName, utilizationNum] as [string, number]
+                                  })
+                                  .filter(([, utilizationNum]) => utilizationNum !== 0 && !isNaN(utilizationNum))
+                                return busyEngines.length > 0 && (
+                                  <div className="space-y-2">
+                                    <p className="text-xs text-muted-foreground mb-1">{t("hardware.gpu.engineUtilization")}:</p>
+                                    {busyEngines.map(([engineName, utilizationNum]) => (
                                       <div key={engineName} className="space-y-1">
                                         <div className="flex justify-between">
                                           <span className="text-xs text-muted-foreground">{engineName}</span>
@@ -1443,10 +1627,10 @@ return (
                                         </div>
                                         <Progress value={utilizationNum} className="h-2 [&>div]:bg-blue-500" />
                                       </div>
-                                    )
-                                  })}
-                                </div>
-                              )}
+                                    ))}
+                                  </div>
+                                )
+                              })()}
                             </div>
                           ))}
                         </div>
@@ -1533,6 +1717,9 @@ return (
                           {realtimeGPUData.shared_memory_total && (
                             <p className="text-xs text-muted-foreground">{t("hardware.gpu.sharedMemoryGtt")}</p>
                           )}
+                          {selectedGPU.bus === "platform" && (
+                            <p className="text-xs text-muted-foreground">{t("hardware.gpu.sharedMemorySoc")}</p>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1598,6 +1785,10 @@ return (
                         </div>
                       )}
                   </>
+                ) : selectedGPU.bus === "platform" ? (
+                  <div className="rounded-lg bg-muted/50 p-4 text-center">
+                    <p className="text-sm text-muted-foreground">{t("hardware.gpu.platformNoLiveData")}</p>
+                  </div>
                 ) : (findPCIDeviceForGPU(selectedGPU)?.driver === 'vfio-pci' || selectedGPU.pci_driver === 'vfio-pci') ? (
                   <div className="rounded-lg bg-purple-500/10 p-4 border border-purple-500/20">
                     <div className="flex gap-3">
@@ -1952,26 +2143,46 @@ return (
       </Dialog>
 
       {/* Power Consumption */}
-      {hardwareData?.power_meter && (
+      {hardwareData?.power_sources && hardwareData.power_sources.length > 0 && (
         <Card className="border-border/50 bg-card/50 p-6">
           <div className="mb-4 flex items-center gap-2">
             <Zap className="h-5 w-5 shrink-0 text-blue-500" />
             <h2 className="text-lg font-semibold">{t("hardware.sections.powerConsumption")}</h2>
           </div>
 
+          {!hardwareData.power_sources.some((source) => source.scope === "system") && (
+            <p className="mb-4 text-sm text-muted-foreground">{t("hardware.power.noWholeMachine")}</p>
+          )}
+
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-lg border border-border/30 bg-background/60 p-4">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">{hardwareData.power_meter.name}</p>
-                {hardwareData.power_meter.adapter && (
-                  <p className="text-xs text-muted-foreground">{hardwareData.power_meter.adapter}</p>
-                )}
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-blue-500">{hardwareData.power_meter.watts.toFixed(1)} W</p>
-                <p className="text-xs text-muted-foreground">{t("hardware.labels.currentDraw")}</p>
-              </div>
-            </div>
+            {hardwareData.power_sources.map((source) => {
+              const primary = source.scope === "system"
+              return (
+                <Fragment key={source.id}>
+                  <div className="flex items-center justify-between gap-4 rounded-lg border border-border/30 bg-background/60 p-4">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-medium break-words">
+                        {t(`hardware.power.scopes.${source.scope}.title`)}
+                        {source.label && <span className="text-muted-foreground"> · {source.label}</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{t(`hardware.power.scopes.${source.scope}.covers`)}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={primary ? "text-2xl font-bold text-blue-500" : "text-lg font-semibold"}>
+                        {source.watts.toFixed(1)} W
+                      </p>
+                      <p className="text-xs text-muted-foreground">{t("hardware.labels.currentDraw")}</p>
+                    </div>
+                  </div>
+                  {typeof source.input_voltage === "number" && (
+                    <div className="flex items-center justify-between rounded-lg border border-border/30 bg-background/60 p-4">
+                      <p className="text-sm font-medium">{t("hardware.labels.inputVoltage")}</p>
+                      <p className="text-sm font-semibold">{source.input_voltage.toFixed(2)} V</p>
+                    </div>
+                  )}
+                </Fragment>
+              )
+            })}
           </div>
         </Card>
       )}
@@ -2455,8 +2666,7 @@ return (
       </Dialog>
 
       {/* Network Summary - Clickable */}
-      {hardwareData?.pci_devices &&
-        hardwareData.pci_devices.filter((d) => d.type.toLowerCase().includes("network")).length > 0 && (
+      {networkInterfaceCount > 0 && (
           <Card className="border-border/50 bg-card/50 p-6">
             <div className="mb-4 flex items-center gap-2">
               <Network className="h-5 w-5 shrink-0 text-primary" />
@@ -2469,9 +2679,7 @@ return (
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {hardwareData.pci_devices
-                .filter((d) => d.type.toLowerCase().includes("network"))
-                .map((device, index) => (
+              {networkPciDevices.map((device, index) => (
                   <div
                     key={index}
                     onClick={() => setSelectedNetwork(device)}
@@ -2493,8 +2701,50 @@ return (
                     {device.driver && (
                       <p className="mt-1 font-mono text-xs text-green-500 truncate">{t("hardware.labels.driver")}: {device.driver}</p>
                     )}
+                    {device.interfaces && device.interfaces.length > 0 && (
+                      <p className="mt-1 font-mono text-xs text-muted-foreground truncate">{device.interfaces.join(" · ")}</p>
+                    )}
                   </div>
                 ))}
+              {platformNetworkAdapters.map((adapter) => (
+                <div
+                  key={adapter.name}
+                  className="rounded-lg border border-white/10 sm:border-border bg-white/5 sm:bg-card p-3"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className={`text-sm font-medium truncate flex-1 ${adapter.model ? "" : "font-mono"}`}>
+                      {adapter.model || adapter.name}
+                    </span>
+                    <Badge
+                      className={
+                        adapter.wireless
+                          ? "bg-purple-500/10 text-purple-500 border-purple-500/20 px-2.5 py-0.5 shrink-0"
+                          : "bg-blue-500/10 text-blue-500 border-blue-500/20 px-2.5 py-0.5 shrink-0"
+                      }
+                    >
+                      {translateDeviceType(adapter.wireless ? "Wireless" : "Ethernet", t)}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {[
+                      adapter.model ? adapter.vendor : adapter.compatible || adapter.pci,
+                      adapter.speed_mbps
+                        ? adapter.speed_mbps >= 1000
+                          ? `${adapter.speed_mbps / 1000} Gb/s`
+                          : `${adapter.speed_mbps} Mb/s`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  {adapter.driver && (
+                    <p className="mt-1 font-mono text-xs text-green-500 truncate">{t("hardware.labels.driver")}: {adapter.driver}</p>
+                  )}
+                  {adapter.model && (
+                    <p className="mt-1 font-mono text-xs text-muted-foreground truncate">{adapter.name}</p>
+                  )}
+                </div>
+              ))}
             </div>
           </Card>
         )}
@@ -2566,29 +2816,9 @@ return (
                 (device) => device.type === "disk" && !device.name.startsWith("zd") && !device.name.startsWith("loop"),
               )
               .map((device, index) => {
-                const getDiskTypeBadge = (diskName: string, rotationRate: number | string | undefined) => {
-                  // Classifier lives in lib/disk-type.ts — same rules
-                  // the Storage page uses, so a drive can't show up as
-                  // HDD here while showing as SSD there.
-                  const diskType = getDiskType(diskName, rotationRate)
-                  const badgeStyles: Record<string, { className: string; label: string }> = {
-                    NVMe: {
-                      className: "bg-purple-500/10 text-purple-500 border-purple-500/20",
-                      label: "NVMe SSD",
-                    },
-                    SSD: {
-                      className: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
-                      label: "SSD",
-                    },
-                    HDD: {
-                      className: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-                      label: "HDD",
-                    },
-                  }
-                  return badgeStyles[diskType]
-                }
-
-                const diskBadge = getDiskTypeBadge(device.name, device.rotation_rate)
+                // Classifier and colours live in lib/disk-type.ts, shared
+                // with the Storage page.
+                const diskBadge = diskTypeBadge(getDiskType(device.name, device.rotation_rate, device.media_kind), "NVMe SSD")
 
                 const getLinkSpeedInfo = (device: StorageDevice) => {
                   // NVMe PCIe information
@@ -2692,22 +2922,7 @@ return (
               <div className="flex justify-between border-b border-border/50 pb-2">
                 <span className="text-sm font-medium text-muted-foreground">{t("hardware.labels.type")}</span>
                 {(() => {
-                  const diskType = getDiskType(selectedDisk.name, selectedDisk.rotation_rate)
-                  const badgeStyles: Record<string, { className: string; label: string }> = {
-                    NVMe: {
-                      className: "bg-purple-500/10 text-purple-500 border-purple-500/20",
-                      label: "NVMe SSD",
-                    },
-                    SSD: {
-                      className: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
-                      label: "SSD",
-                    },
-                    HDD: {
-                      className: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-                      label: "HDD",
-                    },
-                  }
-                  const diskBadge = badgeStyles[diskType]
+                  const diskBadge = diskTypeBadge(getDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind), "NVMe SSD")
                   return <Badge className={diskBadge.className}>{diskBadge.label}</Badge>
                 })()}
               </div>

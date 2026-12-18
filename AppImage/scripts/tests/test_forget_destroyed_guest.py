@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -66,6 +67,24 @@ class ForgetDestroyedGuestTests(unittest.TestCase):
         lxc_apps.forget_missing_guests()
         self.assertTrue((self.apps / "112.json").exists())
 
+    def test_a_container_an_oci_operation_is_recreating_keeps_its_applications(self):
+        from oci_marks_fixture import Marks
+        instances = self.root / "instances"
+        marks = Marks(self, self.root / "markers", instances)
+        records = {114: {"status": "updating"}, 115: {"status": "installed", "pending_stack_transaction": "/j"},
+                   116: {"status": "installed"}}
+        for vmid, record in records.items():
+            (instances / str(vmid)).mkdir(parents=True)
+            (instances / str(vmid) / "oci-compose.json").write_text(json.dumps(record))
+        marks.write(117)
+        for vmid in (114, 115, 116, 117, 118):
+            self.register(vmid)
+        self.guest(113)
+        with mock.patch.object(lxc_apps, "_OCI_INSTANCE_ROOT", str(instances)):
+            lxc_apps.forget_missing_guests()
+        self.assertEqual(sorted(p.name for p in self.apps.glob("*.json")),
+                         ["114.json", "115.json", "117.json"])
+
     def test_the_task_watcher_publishes_destroy_tasks(self):
         source = (SCRIPTS_DIR / "notification_events.py").read_text()
         self.assertIn("if task_type in ('vzdestroy', 'qmdestroy'):", source)
@@ -75,7 +94,24 @@ class ForgetDestroyedGuestTests(unittest.TestCase):
     def test_the_monitor_keeps_the_applications_of_an_oci_operation(self):
         source = (SCRIPTS_DIR / "flask_server.py").read_text()
         self.assertIn("if action == 'destroy' and not _oci_operation_running(guest_id):", source)
-        self.assertIn("/run/proxmenux/oci-operations/", source)
+        self.assertIn("return oci_operations.active(guest_id, grace=120)", source)
+
+    def test_the_destroy_hook_reads_the_mark_through_the_engine(self):
+        from oci_marks_fixture import Marks
+        marks = Marks(self, self.root / "markers")
+        scope = {}
+        source = (SCRIPTS_DIR / "flask_server.py").read_text()
+        start = source.index("def _oci_operation_running(")
+        exec(source[start:source.index("\n\n", start)], scope)
+        running = scope["_oci_operation_running"]
+        marks.write(120)
+        self.assertTrue(running(120))
+        marks.write(120, running=False)
+        self.assertFalse(running(120))
+        marks.write(120, ended=time.time() - 60)
+        self.assertTrue(running(120))
+        marks.write(120, ended=time.time() - 600)
+        self.assertFalse(running(120))
 
 
 if __name__ == "__main__":

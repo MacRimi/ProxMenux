@@ -10,14 +10,20 @@ sda on one boot and sdb on the next, so anything the user attaches to a
 disk has to follow the disk, not the letter it happened to get.
 """
 
+import os
 import re
 import subprocess
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 _LSBLK_TIMEOUT = 5
 _SYS_BLOCK = "/sys/block"
 _FIELD_RE = re.compile(r'(\w+)="([^"]*)"')
-_SKIP_PREFIXES = ("loop", "zd", "nbd", "ram", "sr")
+# Block devices that are never hardware: loop files, ZFS volumes, compressed
+# RAM, network and RAM disks, optical drives and device-mapper targets.
+_SKIP_PREFIXES = ("loop", "zd", "zram", "nbd", "ram", "sr", "dm-")
+# The kind the MMC core reports in device/type for a card it bound
+# (SDcombo is an SD card that also carries SDIO functions).
+_MEDIA_KINDS = {"MMC": "eMMC", "SD": "SD", "SDcombo": "SD"}
 
 
 def disk_key(serial: str, wwn: str, name: str) -> str:
@@ -30,6 +36,101 @@ def disk_key(serial: str, wwn: str, name: str) -> str:
     if wwn:
         return f"wwn:{wwn}"
     return f"name:{name}"
+
+
+def _sys_text(name: str, field: str) -> str:
+    try:
+        with open(f"{_SYS_BLOCK}/{name}/{field}") as value:
+            return value.read().strip()
+    except OSError:
+        return ""
+
+
+def is_nested_block_device(name: str) -> bool:
+    """A hardware area of another block device, such as the boot partitions
+    of an eMMC: its sysfs parent is itself a disk. A normal disk sits under
+    a ``block`` directory and an NVMe namespace under its controller."""
+    parent = os.path.basename(os.path.dirname(os.path.realpath(f"{_SYS_BLOCK}/{name}")))
+    return bool(parent) and parent not in ("block", name) and os.path.isdir(f"{_SYS_BLOCK}/{parent}")
+
+
+def is_physical_disk(name: str, size_bytes: Optional[int] = None) -> bool:
+    """Whether a whole-disk block device is a disk the host really has.
+
+    Leaves out virtual devices, the hardware areas of another disk and a
+    removable slot with no medium in it (an empty card reader or USB bay).
+    A fixed disk that reports no capacity stays: it is failing, not absent.
+    ``size_bytes`` is read from /sys when the caller does not have it."""
+    if not name or name.startswith(_SKIP_PREFIXES):
+        return False
+    if is_nested_block_device(name):
+        return False
+    if size_bytes is None:
+        sectors = _sys_text(name, "size")
+        size_bytes = int(sectors) * 512 if sectors.isdigit() else None
+    if size_bytes == 0 and _sys_text(name, "removable") == "1":
+        return False
+    return True
+
+
+def physical_disk_names() -> List[str]:
+    """Every disk under /sys/block that ``is_physical_disk`` accepts, sorted."""
+    try:
+        names = os.listdir(_SYS_BLOCK)
+    except OSError:
+        return []
+    return sorted(name for name in names if is_physical_disk(name))
+
+
+def media_kind(name: str) -> str:
+    """The card kind, eMMC or SD, when the kernel's MMC core bound one; else empty."""
+    return _MEDIA_KINDS.get(_sys_text(name, "device/type"), "")
+
+
+def _emmc_life_range(code: int) -> tuple:
+    """JEDEC DEVICE_LIFE_TIME_EST: 1-10 are steps of 10% of the rated life
+    used, 11 means it is exceeded and 0 that the card does not say."""
+    if 1 <= code <= 10:
+        return f"{(code - 1) * 10}-{code * 10}%", code * 10
+    if code == 11:
+        return ">100%", 100
+    return None, None
+
+
+def emmc_health(name: str) -> Dict[str, Any]:
+    """Wear an eMMC reports to the kernel, which smartctl cannot read.
+
+    ``life_used`` is the range of rated life used (the worse of the card's
+    two estimates), ``reserve`` the state of its spare blocks (normal,
+    warning or urgent) and ``health`` what both mean together. Empty when
+    the card exposes neither, as SD cards and eMMC before 5.0 do."""
+    result: Dict[str, Any] = {}
+    worst = 0
+    for token in _sys_text(name, "device/life_time").split():
+        try:
+            code = int(token, 16)
+        except ValueError:
+            continue
+        if _emmc_life_range(code)[0] and code > worst:
+            worst = code
+    if worst:
+        result["life_used"], result["life_used_pct"] = _emmc_life_range(worst)
+    try:
+        eol = int(_sys_text(name, "device/pre_eol_info"), 16)
+    except ValueError:
+        eol = 0
+    reserve = {1: "normal", 2: "warning", 3: "urgent"}.get(eol)
+    if reserve:
+        result["reserve"] = reserve
+    if not result:
+        return result
+    if reserve == "urgent" or worst >= 11:
+        result["health"] = "critical"
+    elif reserve == "warning" or worst >= 9:
+        result["health"] = "warning"
+    else:
+        result["health"] = "healthy"
+    return result
 
 
 def list_physical_disks() -> List[Dict[str, Any]]:
@@ -50,7 +151,7 @@ def list_physical_disks() -> List[Dict[str, Any]]:
     for line in proc.stdout.splitlines():
         fields = dict(_FIELD_RE.findall(line))
         name = fields.get("NAME", "")
-        if fields.get("TYPE") != "disk" or not name or name.startswith(_SKIP_PREFIXES):
+        if fields.get("TYPE") != "disk":
             continue
         serial = fields.get("SERIAL", "").strip()
         wwn = fields.get("WWN", "").strip()
@@ -58,14 +159,17 @@ def list_physical_disks() -> List[Dict[str, Any]]:
             size = int(fields.get("SIZE") or 0)
         except ValueError:
             size = 0
+        if not is_physical_disk(name, size):
+            continue
         disks.append({
             "name": name,
             "key": disk_key(serial, wwn, name),
-            "model": fields.get("MODEL", "").strip(),
+            "model": fields.get("MODEL", "").strip() or mmc_card(name).get("model", ""),
             "serial": serial,
             "size_bytes": size,
             "transport": fields.get("TRAN", "").strip(),
             "rotational": fields.get("ROTA", "").strip() == "1",
+            "media_kind": media_kind(name),
         })
     return disks
 
@@ -85,7 +189,11 @@ def rotation_rate(name: str, reported: Any = None) -> int:
 
 
 def media_type(name: str, rate: int) -> str:
-    """NVMe, SSD or HDD, from a rotation as ``rotation_rate`` returns it."""
+    """NVMe, eMMC, SD, SSD or HDD, from a rotation as ``rotation_rate``
+    returns it."""
+    kind = media_kind(name)
+    if kind:
+        return kind
     if name.startswith("nvme"):
         return "NVMe"
     return "HDD" if rate else "SSD"

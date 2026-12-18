@@ -55,7 +55,12 @@ import uuid
 import disk_identity
 import ovs_topology
 import system_board_info
+import memory_info
 import hardware_monitor
+import hardware_sysfs
+import soc_gpu_stats
+import cpu_sensors
+import net_if_status
 from health_persistence import health_persistence
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -94,7 +99,6 @@ from smartctl_resolver import (  # noqa: E402
 )
 from temperature_sensor_resolver import get_storage_temperatures  # noqa: E402
 from zram_metrics import read_zram_metrics  # noqa: E402
-from flask_script_runner import script_runner
 import threading
 from proxmox_storage_monitor import classify_storage_state, proxmox_storage_monitor
 from flask_terminal_routes import (  # noqa: E402
@@ -275,14 +279,6 @@ def _apply_security_headers(response):
             "base-uri 'self'; "
             "form-action 'self'"
         )
-        # Plugin app tabs: only their gateways may be framed.
-        try:
-            import plugins
-            sources = plugins.frame_sources(request.scheme, request.host)
-        except Exception:
-            sources = []
-        if sources:
-            response.headers['Content-Security-Policy'] += "; frame-src 'self' " + " ".join(sources)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('X-Frame-Options', 'DENY')
@@ -387,10 +383,75 @@ _UNDECIDED_ROUTES = frozenset({
 })
 
 
+# Headers a reverse proxy adds. A request that carries one came through a
+# proxy on this host, not from this host, whatever its loopback peer says.
+_PROXY_HEADERS = ('X-Forwarded-For', 'X-Real-IP', 'Forwarded')
+# A secret only root of this host can read, sent by the scripts that report
+# to the internal routes. A proxy on this host that adds none of the headers
+# above still cannot reach them.
+_INTERNAL_TOKEN_FILE = '/run/proxmenux/monitor-internal.token'
+_INTERNAL_TOKEN_HEADER = 'X-ProxMenux-Internal-Token'
+_INTERNAL_TOKEN_LOCK = threading.Lock()
+
+
+def _internal_token():
+    """The token of the internal routes, written anew when it is missing or
+    readable by anyone but root. None when it cannot be written."""
+    import secrets
+    import stat
+    with _INTERNAL_TOKEN_LOCK:
+        try:
+            fd = os.open(_INTERNAL_TOKEN_FILE, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(fd)
+                token = os.read(fd, 256).decode('ascii', 'ignore').strip()
+            finally:
+                os.close(fd)
+            if (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid() and not info.st_mode & 0o077
+                    and len(token) >= 32):
+                return token
+        except OSError:
+            pass
+        token = secrets.token_hex(32)
+        temporary = f'{_INTERNAL_TOKEN_FILE}.{os.getpid()}.tmp'
+        try:
+            os.makedirs(os.path.dirname(_INTERNAL_TOKEN_FILE), mode=0o755, exist_ok=True)
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            try:
+                os.write(fd, (token + '\n').encode())
+            finally:
+                os.close(fd)
+            os.replace(temporary, _INTERNAL_TOKEN_FILE)
+        except OSError:
+            return None
+        return token
+
+
+def _internal_request_allowed():
+    """Whether a request to an internal route comes from a script of this
+    host: no proxy header, and the token only root can read."""
+    import hmac
+    if any(header in request.headers for header in _PROXY_HEADERS):
+        return False
+    sent = request.headers.get(_INTERNAL_TOKEN_HEADER, '')
+    token = _internal_token()
+    return bool(token and sent) and hmac.compare_digest(sent.encode(), token.encode())
+
+
 @app.before_request
 def require_access_decision():
     path = request.path or '/'
     if not (path.startswith('/api/') or path.startswith('/ws/')):
+        return None
+    if path.startswith('/api/internal/'):
+        if not _internal_request_allowed():
+            return jsonify({'error': 'forbidden', 'detail': 'localhost only'}), 403
+        return None
+    if path in _UNDECIDED_ROUTES:
         return None
     try:
         from auth_manager import access_mode
@@ -402,7 +463,7 @@ def require_access_decision():
             return None
         return jsonify({"error": "auth_config_invalid",
                         "message": "Authentication configuration (auth.json) is invalid"}), 403
-    if path in _UNDECIDED_ROUTES or path.startswith('/api/internal/'):
+    if path in _UNDECIDED_ROUTES:
         return None
     if mode == 'undecided':
         return jsonify({"error": "setup_required",
@@ -615,8 +676,9 @@ def parse_lxc_hardware_config(vmid, node):
         gpu_types = []
         
         if '/dev/dri' in config_content or 'renderD128' in config_content:
-            if 'Intel/AMD GPU' not in gpu_types:
-                gpu_types.append('Intel/AMD GPU')
+            # Each GPU by what it is: Intel, AMD or the GPU of a SoC
+            gpu_types = hardware_sysfs.dri_gpu_labels(config_content, vendor_names=system_board_info.vendor_name) \
+                or ['Intel/AMD GPU']
         
         # NVIDIA GPU detection
         if 'nvidia' in config_content.lower():
@@ -2376,6 +2438,11 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
             _vm_cache_invalidate(guest_id, _vm_schedule_cache)
         except Exception as exc:
             print(f'[ProxMenux] could not forget the applications of {guest_type} {guest_id}: {exc}', flush=True)
+        try:
+            import oci_manager
+            oci_manager.forget_destroyed_container(guest_id)
+        except Exception as exc:
+            print(f'[ProxMenux] could not forget the managed app of {guest_type} {guest_id}: {exc}', flush=True)
         if guest_type == 'lxc':
             with _guest_lifecycle_lock:
                 _guest_app_sources.pop(guest_id, None)
@@ -2385,12 +2452,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
 
 def _oci_operation_running(guest_id: int) -> bool:
     """An OCI operation on the guest is running or ended moments ago."""
-    try:
-        with open(f'/run/proxmenux/oci-operations/{int(guest_id)}', encoding='utf-8') as handle:
-            mark = json.load(handle)
-        return mark.get('ended') is None or time.time() - float(mark['ended']) < 120
-    except (OSError, ValueError, TypeError, KeyError):
-        return False
+    import oci_operations
+    return oci_operations.active(guest_id, grace=120)
 
 # Filesystem types that never count towards VM disk usage:
 # read-only image / CD formats, ram-backed pseudo-fs, kernel virtual
@@ -4584,16 +4647,9 @@ def get_storage_info():
                     parts = line.split()
                     if len(parts) >= 3 and parts[2] == 'disk':
                         disk_name = parts[0]
-                        
-                        # Skip virtual/RAM-based block devices
-                        if disk_name.startswith('zd'):
-                            # ZFS zvol devices
-                            continue
-                        if disk_name.startswith('zram'):
-                            # zram compressed RAM devices (used by log2ram, etc.)
-                            continue
-                        
                         disk_size_bytes = int(parts[1])
+                        if not disk_identity.is_physical_disk(disk_name, disk_size_bytes):
+                            continue
                         disk_size_gb = disk_size_bytes / (1024**3)
                         disk_size_tb = disk_size_bytes / (1024**4)
                         
@@ -4635,6 +4691,13 @@ def get_storage_info():
                             in_excluded = disk_name in _dth.excluded_disk_names()
                         except Exception:
                             pass
+                        # eMMC and SD cards report no SMART; an eMMC tells
+                        # the kernel its own wear instead.
+                        media_kind = disk_identity.media_kind(disk_name)
+                        emmc = disk_identity.emmc_health(disk_name) if media_kind else {}
+                        disk_health = smart_data.get('health', 'unknown')
+                        if emmc.get('health') and disk_health in ('unknown', '', None):
+                            disk_health = emmc['health']
                         physical_disks[disk_name] = {
                             'name': disk_name,
                             'size': disk_size_kb,  # In KB for formatMemory() in Storage Summary
@@ -4643,15 +4706,17 @@ def get_storage_info():
                             'temperature': smart_data.get('temperature', 0),
                             'standby': in_standby,
                             'excluded': in_excluded,
-                            'health': smart_data.get('health', 'unknown'),
+                            'health': disk_health,
                             'power_on_hours': smart_data.get('power_on_hours', 0),
                             'smart_status': smart_data.get('smart_status', 'unknown'),
                             'model': smart_data.get('model', 'Unknown'),
                             'serial': smart_data.get('serial', 'Unknown'),
-                            'reallocated_sectors': smart_data.get('reallocated_sectors', 0),
-                            'pending_sectors': smart_data.get('pending_sectors', 0),
-                            'crc_errors': smart_data.get('crc_errors', 0),
+                            'reallocated_sectors': smart_data.get('reallocated_sectors'),
+                            'pending_sectors': smart_data.get('pending_sectors'),
+                            'crc_errors': smart_data.get('crc_errors'),
                             'rotation_rate': smart_data.get('rotation_rate', 0),
+                            'media_kind': media_kind or None,
+                            'emmc_health': emmc or None,
                             'power_cycles': smart_data.get('power_cycles', 0),
                             'percentage_used': smart_data.get('percentage_used'),
                             'media_wearout_indicator': smart_data.get('media_wearout_indicator'),
@@ -4788,6 +4853,7 @@ def get_storage_info():
                 storage_data['critical_disks'] += 1
         
         storage_data['total'] = round(total_disk_size_bytes / (1024**4), 1)
+        storage_data['total_bytes'] = total_disk_size_bytes
         
         # Get disk usage for mounted partitions
         try:
@@ -5316,6 +5382,13 @@ def _lvm_device_args():
     return lvm_device_args(_hdd_in_standby)
 
 
+def _smart_counters_unread(data: dict) -> None:
+    """Counters smartctl never reported are unknown, not zero."""
+    if not data.get('_details_found'):
+        for key in ('reallocated_sectors', 'pending_sectors', 'crc_errors'):
+            data[key] = None
+
+
 def _smart_identity_payload(disk_name):
     """The empty payload with what the host knows of the disk without sending
     it any command: its model, its serial and whether it spins."""
@@ -5336,7 +5409,12 @@ def _smart_identity_payload(disk_name):
                 base['serial'] = value.strip()
     except OSError:
         pass
+    card = disk_identity.mmc_card(disk_name)
+    for key in ('model', 'serial'):
+        if card.get(key) and base.get(key) in (None, '', 'Unknown'):
+            base[key] = card[key]
     base['rotation_rate'] = disk_identity.rotation_rate(disk_name)
+    _smart_counters_unread(base)
     return base
 
 
@@ -5382,6 +5460,10 @@ def get_smart_data(disk_name):
         base['temperature'] = 0
         base['excluded'] = True
         return base
+
+    # A device smartctl cannot address, such as an eMMC or SD card.
+    if not smartctl_probe_types(disk_name):
+        return _smart_identity_payload(disk_name)
 
     if _hdd_in_standby(disk_name):
         # Keep serving the last known values (temperature blanked, since
@@ -5920,6 +6002,7 @@ def _get_smart_data_uncached(disk_name):
 
     # These fields only guide transport selection internally.  Keep them out
     # of the public API even when smartctl is missing or a probe raises.
+    _smart_counters_unread(smart_data)
     smart_data.pop('_rotation_known', None)
     smart_data.pop('_details_found', None)
     return smart_data
@@ -6094,6 +6177,33 @@ def storage_usage_analysis(kind, vmid):
     return jsonify(result), code.get(result.get("error"), 200)
 
 
+@app.route('/api/storage/cleanup/<kind>/<int:vmid>', methods=['POST'])
+@require_admin_scope
+def storage_cleanup_request(kind, vmid):
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_cleanup
+    actor = (getattr(g, 'identity', None) or {}).get('username')
+    result = storage_cleanup.cleanup(kind, vmid, request.get_json(silent=True), actor,
+                                     _detect_vm_type_local, _fast_guest_status)
+    codes = {"target": 404, "invalid": 400, "stopped": 409, "busy": 409, "changed": 409, "locked": 409,
+             "unsupported": 422, "unavailable": 503}
+    return jsonify(result), codes.get(result.get("error"), 200)
+
+
+@app.route('/api/storage/contents/<storage>', methods=['POST'])
+@require_admin_scope
+def storage_contents(storage):
+    """What a Proxmox storage holds, by guest and by content. Read-only, but
+    it lists every volume, so it runs only when asked."""
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_usage
+    result = storage_usage.contents(storage)
+    code = {"target": 404, "busy": 409, "unavailable": 503}
+    return jsonify(result), code.get(result.get("error"), 200)
+
+
 @app.route('/api/storage/summary', methods=['GET'])
 @require_auth
 def api_storage_summary():
@@ -6116,18 +6226,14 @@ def api_storage_summary():
                 parts = line.split()
                 if len(parts) >= 3 and parts[2] == 'disk':
                     disk_name = parts[0]
-                    
-                    # Skip virtual/RAM-based block devices
-                    if disk_name.startswith('zd'):
-                        continue
-                    if disk_name.startswith('zram'):
-                        continue
-                    
                     disk_size_bytes = int(parts[1])
+                    if not disk_identity.is_physical_disk(disk_name, disk_size_bytes):
+                        continue
                     total_disk_size_bytes += disk_size_bytes
                     storage_data['disk_count'] += 1
         
         storage_data['total'] = round(total_disk_size_bytes / (1024**4), 1)
+        storage_data['total_bytes'] = total_disk_size_bytes
         
         # Get disk usage for mounted partitions (without ZFS)
         disk_partitions = psutil.disk_partitions()
@@ -6639,7 +6745,7 @@ def get_bridge_info(bridge_name):
                     # Get duplex from bond's active slave
                     if bond_info['active_slave']:
                         try:
-                            net_if_stats = psutil.net_if_stats()
+                            net_if_stats = net_if_status.net_if_stats()
                             if bond_info['active_slave'] in net_if_stats:
                                 stats = net_if_stats[bond_info['active_slave']]
                                 bridge_info['physical_duplex'] = 'full' if stats.duplex == 2 else 'half' if stats.duplex == 1 else 'unknown'
@@ -6659,7 +6765,7 @@ def get_bridge_info(bridge_name):
 
                     # Get duplex from physical interface
                     try:
-                        net_if_stats = psutil.net_if_stats()
+                        net_if_stats = net_if_status.net_if_stats()
                         if base in net_if_stats:
                             stats = net_if_stats[base]
                             bridge_info['physical_duplex'] = 'full' if stats.duplex == 2 else 'half' if stats.duplex == 1 else 'unknown'
@@ -6731,7 +6837,7 @@ def get_network_info():
         
         # Get network interfaces
         net_if_addrs = psutil.net_if_addrs()
-        net_if_stats = psutil.net_if_stats()
+        net_if_stats = net_if_status.net_if_stats()
         
         try:
             net_io_per_nic = psutil.net_io_counters(pernic=True)
@@ -7454,6 +7560,11 @@ def get_ipmi_fans():
     
     return fans
 
+# BMC sensors that report the draw of the whole machine.
+_IPMI_SYSTEM_POWER_RE = re.compile(
+    r'power meter|pwr consumption|power consumption|total power|sys(tem)? power', re.I)
+
+
 def get_ipmi_power():
     """Get power supply information from IPMI (uses cached sensor output)."""
     power_supplies = []
@@ -7463,36 +7574,35 @@ def get_ipmi_power():
         output = get_cached_ipmi_sensors()
         if output:
             for line in output.split('\n'):
-                if ('power supply' in line.lower() or 'power meter' in line.lower()) and '|' in line:
-                    parts = [p.strip() for p in line.split('|')]
-                    if len(parts) >= 3:
-                        name = parts[0]
-                        value_str = parts[1]
-                        unit = parts[2] if len(parts) > 2 else ''
-                        
-                        try:
-                            value = float(value_str)
-                            
-                            if 'power meter' in name.lower():
-                                power_meter = {
-                                    'name': name,
-                                    'watts': value,
-                                    'unit': unit
-                                }
-                                # print(f"[v0] IPMI Power Meter: {value} {unit}")
-                                pass
-                            else:
-                                power_supplies.append({
-                                    'name': name,
-                                    'watts': value,
-                                    'unit': unit,
-                                    'status': 'ok' if value > 0 else 'off'
-                                })
-                                # print(f"[v0] IPMI PSU: {name} = {value} {unit}")
-                                pass
-                        except ValueError:
-                            continue
-        
+                if '|' not in line:
+                    continue
+                parts = [p.strip() for p in line.split('|')]
+                if len(parts) < 3:
+                    continue
+                name = parts[0]
+                unit = parts[2]
+                system_meter = 'power meter' in name.lower() or (
+                    bool(_IPMI_SYSTEM_POWER_RE.search(name)) and unit.lower().startswith('watt'))
+                if not system_meter and 'power supply' not in line.lower():
+                    continue
+                try:
+                    value = float(parts[1])
+                except ValueError:
+                    continue
+                if system_meter:
+                    power_meter = {
+                        'name': name,
+                        'watts': value,
+                        'unit': unit
+                    }
+                else:
+                    power_supplies.append({
+                        'name': name,
+                        'watts': value,
+                        'unit': unit,
+                        'status': 'ok' if value > 0 else 'off'
+                    })
+
         # print(f"[v0] Found {len(power_supplies)} IPMI power supplies")
         pass
     except FileNotFoundError:
@@ -7665,7 +7775,35 @@ def get_ups_info():
 # END OF CHANGES FOR get_ups_info
 
 
-def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
+# Fixed sensor names the Hardware page translates.
+_SENSOR_NAME_KEYS = {
+    "Motherboard/Chipset": "hardware.sensors.motherboardChipset",
+    "Chipset": "hardware.sensors.chipset",
+    "PCI Device": "hardware.sensors.pciDevice",
+}
+
+_SENSOR_CHIP_TTL = 60
+_sensor_chip_cache = {}
+
+
+def _sensor_chip_facts(chip):
+    """hardware_sysfs.chip_facts, kept for a minute: devices do not move
+    between two polls of the Hardware page."""
+    if not chip:
+        return {}
+    now = time.time()
+    cached = _sensor_chip_cache.get(chip)
+    if cached and now - cached[0] < _SENSOR_CHIP_TTL:
+        return cached[1]
+    try:
+        facts = hardware_sysfs.chip_facts(chip)
+    except Exception:
+        facts = {}
+    _sensor_chip_cache[chip] = (now, facts)
+    return facts
+
+
+def identify_temperature_sensor(sensor_name, adapter, chip_name=None, device_tree=False):
     """Identify what a temperature sensor corresponds to"""
     sensor_lower = sensor_name.lower()
     adapter_lower = adapter.lower() if adapter else ""
@@ -7689,8 +7827,9 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
             return f"DDR5 DIMM {dimm_num}"
         return "DDR5 Memory"   
     
-    # Motherboard/Chipset
-    if "temp1" in sensor_lower and ("isa" in adapter_lower or "acpi" in adapter_lower):
+    # Motherboard/Chipset: Super I/O and ACPI chips of x86 boards. lm-sensors
+    # also calls every device-tree platform device "ISA adapter".
+    if "temp1" in sensor_lower and ("isa" in adapter_lower or "acpi" in adapter_lower) and not device_tree:
         return "Motherboard/Chipset"
     if "pch" in sensor_lower or "chipset" in sensor_lower:
         return "Chipset"
@@ -7741,6 +7880,19 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
         return "PCI Device"
     
     return sensor_name
+
+
+def _name_temperature(sensor_name, adapter, chip_name, facts, pci_names=None):
+    """(name, type) of a temperature reading: the label and adapter rules
+    first, then what sysfs tells about the readings they leave unnamed."""
+    identified_name = identify_temperature_sensor(
+        sensor_name, adapter, chip_name, device_tree=bool(facts.get('of_node')),
+    )
+    if identified_name == sensor_name:
+        named = hardware_sysfs.platform_sensor(sensor_name, facts, cpu_sensors.measures_cpu, pci_names)
+        if named:
+            return named
+    return identified_name, classify_temperature_sensor(sensor_name, adapter, chip_name, identified_name)
 
 
 def classify_temperature_sensor(sensor_name, adapter, chip_name=None, identified_name=None):
@@ -7828,35 +7980,56 @@ def _parse_sensor_fans(sensors_output):
     fans = []
     if not sensors_output:
         return fans
-    current_adapter = None
-    current_chip = None
-    for line in sensors_output.split('\n'):
-        line = line.strip()
-        if not line:
-            continue
-        if not ':' in line and not line.startswith(' ') and not line.startswith('Adapter'):
-            current_chip = line
-            continue
-        if line.startswith('Adapter:'):
-            current_adapter = line.replace('Adapter:', '').strip()
-            continue
-        if ':' in line and not line.startswith(' '):
-            parts = line.split(':', 1)
-            sensor_name = parts[0].strip()
-            value_part = parts[1].strip()
-            if 'RPM' in value_part:
-                rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-                if rpm_match:
-                    fan_speed = int(float(rpm_match.group(1)))
-                    identified_name = identify_fan(sensor_name, current_adapter, current_chip)
-                    fans.append({
-                        'name': identified_name,
-                        'original_name': sensor_name,
-                        'speed': fan_speed,
-                        'unit': 'RPM',
-                        'adapter': current_adapter
-                    })
+    for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
+        if 'RPM' in value_part:
+            rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
+            if rpm_match:
+                fan_speed = int(float(rpm_match.group(1)))
+                identified_name = identify_fan(sensor_name, current_adapter, current_chip)
+                fans.append({
+                    'name': identified_name,
+                    'original_name': sensor_name,
+                    'speed': fan_speed,
+                    'unit': 'RPM',
+                    'adapter': current_adapter
+                })
     return fans
+
+
+def _power_gpu_name(chip):
+    """GPU name behind an lm-sensors PCI chip such as amdgpu-pci-0400."""
+    parts = (chip or '').split('-')
+    if len(parts) < 3 or parts[1] != 'pci':
+        return None
+    try:
+        number = int(parts[-1], 16)
+    except ValueError:
+        return None
+    slot = f"{number >> 16:04x}:{(number >> 8) & 0xFF:02x}:{(number >> 3) & 0x1F:02x}.{number & 7}"
+    try:
+        return hardware_sysfs.pci_device_names(get_cached_lspci_vmm()).get(slot)
+    except Exception:
+        return None
+
+
+def get_power_sources(power_readings, ipmi_power, ups_list):
+    """Measured power values of this host: sensors, IPMI, UPS, RAPL and PMIC."""
+    try:
+        rapl = hardware_monitor.get_power_info()
+    except Exception:
+        rapl = None
+    try:
+        pmic = hardware_monitor.get_pmic_power()
+    except Exception:
+        pmic = None
+    return hardware_monitor.build_power_sources(
+        readings=power_readings,
+        ipmi_meter=(ipmi_power or {}).get('power_meter'),
+        ups_list=ups_list,
+        rapl=rapl,
+        pmic=pmic,
+        gpu_name=_power_gpu_name,
+    )
 
 
 def get_hardware_live_info():
@@ -7869,16 +8042,25 @@ def get_hardware_live_info():
         'temperatures': [],
         'fans': [],
         'power_meter': None,
+        'power_sources': [],
         'power_supplies': [],
+        'supply_voltage': None,
         'ups': None,
         'coral_tpus': [],
         'usb_devices': [],
+        'zram': {'available': False, 'devices': []},
     }
 
+    power_readings = []
     try:
         temp_info = get_temperature_info()
         result['temperatures'] = temp_info.get('temperatures', [])
-        result['power_meter'] = temp_info.get('power_meter')
+        power_readings = temp_info.get('power_readings', [])
+    except Exception:
+        pass
+
+    try:
+        result['supply_voltage'] = hardware_monitor.get_supply_voltage_status()
     except Exception:
         pass
 
@@ -7894,13 +8076,11 @@ def get_hardware_live_info():
 
     result['fans'] = sensor_fans + ipmi_fans
 
+    ipmi_power = None
     try:
         ipmi_power = get_ipmi_power()
         if ipmi_power:
             result['power_supplies'] = ipmi_power.get('power_supplies', [])
-            # Fallback: if sensors didn't provide a power_meter, use IPMI's
-            if result['power_meter'] is None and ipmi_power.get('power_meter'):
-                result['power_meter'] = ipmi_power['power_meter']
     except Exception:
         pass
 
@@ -7908,6 +8088,12 @@ def get_hardware_live_info():
         ups_info = get_ups_info()
         if ups_info:
             result['ups'] = ups_info
+    except Exception:
+        pass
+
+    try:
+        result['power_sources'] = get_power_sources(power_readings, ipmi_power, result['ups'])
+        result['power_meter'] = hardware_monitor.primary_power_meter(result['power_sources'])
     except Exception:
         pass
 
@@ -7924,13 +8110,19 @@ def get_hardware_live_info():
     except Exception:
         pass
 
+    try:
+        result['zram'] = read_zram_metrics()
+    except Exception:
+        pass
+
     return result
 
 
 def get_temperature_info():
     """Get detailed temperature information from sensors command"""
     temperatures = []
-    power_meter = None
+    power_readings = []
+    sensors_output = ''
     covered_storage_kinds = set()
 
     try:
@@ -7942,101 +8134,81 @@ def get_temperature_info():
     try:
         sensors_output = get_cached_sensors_output()
         if sensors_output:
-            current_adapter = None
-            current_chip = None
-            current_sensor = None
-            
-            for line in sensors_output.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                
-                # Detect chip name (e.g., "nouveau-pci-0200")
-                if not ':' in line and not line.startswith(' ') and not line.startswith('Adapter'):
-                    current_chip = line
-                    continue
+            pci_names = None
 
-                # Detect adapter line
-                if line.startswith('Adapter:'):
-                    current_adapter = line.replace('Adapter:', '').strip()
-                    continue
+            for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
+                if 'power' in sensor_name.lower() and 'W' in value_part:
+                    try:
+                        power_match = re.match(r'([\d.]+)\s*(m?)W\b', value_part)
+                        if power_match:
+                            power_value = float(power_match.group(1))
+                            if power_match.group(2):
+                                power_value /= 1000
+                            power_readings.append({
+                                'chip': current_chip,
+                                'label': sensor_name,
+                                'watts': round(power_value, 2),
+                                'adapter': current_adapter,
+                            })
+                    except ValueError:
+                        pass
 
-                # Detect sensor name (lines without ':' at the start are sensor names)
-                if ':' in line and not line.startswith(' '):
-                    parts = line.split(':', 1)
-                    sensor_name = parts[0].strip()
-                    value_part = parts[1].strip()
-                    
-                    if 'power' in sensor_name.lower() and 'W' in value_part:
-                        try:
-                            # Extract power value (e.g., "182.00 W" -> 182.00)
-                            power_match = re.search(r'([\d.]+)\s*W', value_part)
-                            if power_match:
-                                power_value = float(power_match.group(1))
-                                power_meter = {
-                                    'name': sensor_name,
-                                    'watts': power_value,
-                                    'adapter': current_adapter
-                                }
-                                # print(f"[v0] Power meter sensor: {sensor_name} = {power_value}W")
-                                pass
-                        except ValueError:
-                            pass
-                    
-                    # Parse temperature sensors
-                    elif '°C' in value_part or 'C' in value_part:
-                        try:
-                            chip_lower = current_chip.lower() if current_chip else ""
-                            if (
-                                ("nvme" in chip_lower and "nvme" in covered_storage_kinds)
-                                or ("drivetemp" in chip_lower and "drivetemp" in covered_storage_kinds)
-                            ):
-                                continue
+                # Parse temperature sensors
+                elif '°C' in value_part or 'C' in value_part:
+                    try:
+                        chip_lower = current_chip.lower() if current_chip else ""
+                        if (
+                            ("nvme" in chip_lower and "nvme" in covered_storage_kinds)
+                            or ("drivetemp" in chip_lower and "drivetemp" in covered_storage_kinds)
+                        ):
+                            continue
 
-                            # Extract temperature value
-                            temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                            if temp_match:
-                                temp_value = float(temp_match.group(1))
-                                
-                                # Extract high and critical values if present
-                                high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
-                                crit_match = re.search(r'crit\s*=\s*([+-]?[\d.]+)', value_part)
-                                
-                                high_value = float(high_match.group(1)) if high_match else 0
-                                crit_value = float(crit_match.group(1)) if crit_match else 0
-                                # Skip internal NVMe sensors (only keep Composite)
-                                if current_chip and 'nvme' in current_chip.lower():
-                                    sensor_lower_check = sensor_name.lower()
-                                    # Skip "Sensor 1", "Sensor 2", "Sensor 8", etc. (keep only "Composite")
-                                    if sensor_lower_check.startswith('sensor') and sensor_lower_check.replace('sensor', '').strip().split()[0].isdigit():
-                                        continue                                
-                                
-                                identified_name = identify_temperature_sensor(sensor_name, current_adapter, current_chip)
-                                sensor_type = classify_temperature_sensor(
-                                    sensor_name,
-                                    current_adapter,
-                                    current_chip,
-                                    identified_name,
-                                )
-                                
-                                temperatures.append({
-                                    'name': identified_name,
-                                    'original_name': sensor_name,
-                                    'current': temp_value,
-                                    'high': high_value,
-                                    'critical': crit_value,
-                                    'adapter': current_adapter,
-                                    'type': sensor_type
-                                })
-                        except ValueError:
-                            pass
+                        # Extract temperature value
+                        temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
+                        if temp_match:
+                            temp_value = float(temp_match.group(1))
+
+                            # Extract high and critical values if present
+                            high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
+                            crit_match = re.search(r'crit\s*=\s*([+-]?[\d.]+)', value_part)
+
+                            high_value = float(high_match.group(1)) if high_match else 0
+                            crit_value = float(crit_match.group(1)) if crit_match else 0
+                            # Skip internal NVMe sensors (only keep Composite)
+                            if current_chip and 'nvme' in current_chip.lower():
+                                sensor_lower_check = sensor_name.lower()
+                                # Skip "Sensor 1", "Sensor 2", "Sensor 8", etc. (keep only "Composite")
+                                if sensor_lower_check.startswith('sensor') and sensor_lower_check.replace('sensor', '').strip().split()[0].isdigit():
+                                    continue
+
+                            facts = _sensor_chip_facts(current_chip)
+                            if facts.get('interface') and pci_names is None:
+                                pci_names = hardware_sysfs.pci_device_names(get_cached_lspci_vmm())
+                            identified_name, sensor_type = _name_temperature(
+                                sensor_name, current_adapter, current_chip, facts, pci_names,
+                            )
+
+                            entry = {
+                                'name': identified_name,
+                                'original_name': sensor_name,
+                                'current': temp_value,
+                                'high': high_value,
+                                'critical': crit_value,
+                                'adapter': current_adapter,
+                                'type': sensor_type
+                            }
+                            if identified_name in _SENSOR_NAME_KEYS:
+                                entry['name_key'] = _SENSOR_NAME_KEYS[identified_name]
+                            if facts.get('isa_on_device_tree'):
+                                # The adapter text says nothing about this sensor
+                                entry['adapter_generic'] = True
+                            temperatures.append(entry)
+                    except ValueError:
+                        pass
         
         # print(f"[v0] Found {len(temperatures)} temperature sensors")
         pass
-        if power_meter:
-            # print(f"[v0] Found power meter: {power_meter['watts']}W")
-            pass
-            
+
     except FileNotFoundError:
         # print("[v0] sensors command not found")
         pass
@@ -8044,18 +8216,13 @@ def get_temperature_info():
         # print(f"[v0] Error getting temperature info: {e}")
         pass
 
-    if power_meter is None:
+    # lm-sensors already prints hwmon power inputs; read sysfs only without it.
+    if not sensors_output:
         try:
-            rapl_power = hardware_monitor.get_power_info()
-            if rapl_power:
-                power_meter = rapl_power
-                # print(f"[v0] Power meter from RAPL: {power_meter.get('watts', 0)}W")
-                pass
-        except Exception as e:
-            # print(f"[v0] Error getting RAPL power info: {e}")
-            pass   
-    
-    
+            power_readings = hardware_monitor.get_hwmon_power_readings()
+        except Exception:
+            power_readings = []
+
     try:
         hba_temps = hardware_monitor.get_hba_temperatures()
         for hba_temp in hba_temps:
@@ -8069,7 +8236,7 @@ def get_temperature_info():
 
     return {
         'temperatures': temperatures,
-        'power_meter': power_meter
+        'power_readings': power_readings,
     }
 
 
@@ -9566,6 +9733,7 @@ def _get_hardware_info_uncached():
             'cpu': {},
             'motherboard': {},
             'memory_modules': [],
+            'memory': {},
             'storage_devices': [],
             'network_cards': [],
             'graphics_cards': [],
@@ -9587,7 +9755,7 @@ def _get_hardware_info_uncached():
             result = subprocess.run(['lscpu'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
                 # Tolerant parsing: lscpu prints "-" for Socket(s) on ARM.
-                hardware_data['cpu'] = system_board_info.parse_lscpu(result.stdout)
+                hardware_data['cpu'] = system_board_info.read_cpu(result.stdout)
         except Exception as e:
             # print(f"[v0] Error getting CPU info: {e}")
             pass
@@ -9616,8 +9784,7 @@ def _get_hardware_info_uncached():
             pass
         
         # Boards without DMI (Raspberry Pi, SBCs) describe themselves in the device tree
-        if not hardware_data['motherboard']:
-            hardware_data['motherboard'] = system_board_info.read_device_tree_board()
+        hardware_data['motherboard'] = system_board_info.board_identity(hardware_data['motherboard'])
         
         # BIOS Information
         try:
@@ -9640,76 +9807,21 @@ def _get_hardware_info_uncached():
             # print(f"[v0] Error getting BIOS info: {e}")
             pass
         
-        # Memory Modules
+        # Memory: SMBIOS modules first, then EDAC, the device tree and /proc/meminfo
+        dmidecode_memory = ''
         try:
             result = subprocess.run(['dmidecode', '-t', 'memory'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
-                current_module = {}
-                for line in result.stdout.split('\n'):
-                    line = line.strip()
-                    
-                    if line.startswith('Memory Device'):
-                        # Ensure only modules with size and not 'No Module Installed' are appended
-                        if current_module and current_module.get('size') and current_module.get('size') != 'No Module Installed' and current_module.get('size') != 0:
-                            hardware_data['memory_modules'].append(current_module)
-                        current_module = {}
-                    elif line.startswith('Size:'):
-                        size_str = line.split(':', 1)[1].strip()
-                        if size_str and size_str != 'No Module Installed' and size_str != 'Not Specified':
-                            try:
-                                # Parse size like "32768 MB" or "32 GB"
-                                parts = size_str.split()
-                                if len(parts) >= 2:
-                                    value = float(parts[0])
-                                    unit = parts[1].upper()
-                                    
-                                    # Convert to KB
-                                    if unit == 'GB':
-                                        size_kb = value * 1024 * 1024
-                                    elif unit == 'MB':
-                                        size_kb = value * 1024
-                                    elif unit == 'KB':
-                                        size_kb = value
-                                    else:
-                                        size_kb = value  # Assume KB if no unit
-                                    
-                                    current_module['size'] = size_kb
-                                    # print(f"[v0] Parsed memory size: {size_str} -> {size_kb} KB")
-                                    pass
-                                else:
-                                    # Handle cases where unit might be missing but value is present
-                                    current_module['size'] = float(size_str) if size_str else 0
-                                    # print(f"[v0] Parsed memory size (no unit): {size_str} -> {current_module['size']} KB")
-                                    pass
-                            except (ValueError, IndexError) as e:
-                                # print(f"[v0] Error parsing memory size '{size_str}': {e}")
-                                pass
-                                current_module['size'] = 0 # Default to 0 if parsing fails
-                        else:
-                            current_module['size'] = 0 # Default to 0 if no size or explicitly 'No Module Installed'
-                    elif line.startswith('Type:'):
-                        current_module['type'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Configured Memory Speed:'):
-                        current_module['configured_speed'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Speed:'):
-                        current_module['max_speed'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Manufacturer:'):
-                        current_module['manufacturer'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Serial Number:'):
-                        current_module['serial'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Locator:'):
-                        current_module['slot'] = line.split(':', 1)[1].strip()
-                
-                # Append the last module if it's valid
-                if current_module and current_module.get('size') and current_module.get('size') != 'No Module Installed' and current_module.get('size') != 0:
-                    hardware_data['memory_modules'].append(current_module)
-                
-                # print(f"[v0] Memory modules: {len(hardware_data['memory_modules'])} installed")
-                pass
-        except Exception as e:
-            # print(f"[v0] Error getting memory info: {e}")
+                dmidecode_memory = result.stdout
+        except Exception:
             pass
-        
+        try:
+            memory = memory_info.read_memory(dmidecode_memory)
+            hardware_data['memory_modules'] = memory.pop('modules')
+            hardware_data['memory'] = memory
+        except Exception:
+            pass
+
         # Storage Devices - simplified version without hardware info
         try:
             result = subprocess.run(['lsblk', '-J', '-o', 'NAME,SIZE,TYPE,MOUNTPOINT,MODEL'], 
@@ -9719,7 +9831,7 @@ def _get_hardware_info_uncached():
                 lsblk_data = json.loads(result.stdout)
                 storage_devices = []
                 for device in lsblk_data.get('blockdevices', []):
-                    if device.get('type') == 'disk':
+                    if device.get('type') == 'disk' and disk_identity.is_physical_disk(device.get('name', '')):
                         storage_devices.append({
                             'name': device.get('name', ''),
                             'size': device.get('size', ''),
@@ -9742,7 +9854,7 @@ def _get_hardware_info_uncached():
                 lsblk_data = json.loads(result.stdout)
                 storage_devices = []
                 for device in lsblk_data.get('blockdevices', []):
-                    if device.get('type') == 'disk':
+                    if device.get('type') == 'disk' and disk_identity.is_physical_disk(device.get('name', '')):
                         disk_name = device.get('name', '')
                         
                         # Get SMART data for this disk
@@ -9826,6 +9938,9 @@ def _get_hardware_info_uncached():
                                 storage_device[key] = card[key]
                         if card.get('interface'):
                             storage_device['interface'] = card['interface']
+                        media_kind = disk_identity.media_kind(disk_name)
+                        if media_kind:
+                            storage_device['media_kind'] = media_kind
                         
                         storage_devices.append(storage_device)
                 
@@ -10046,6 +10161,23 @@ def _get_hardware_info_uncached():
                                     if current_module:
                                         device['kernel_module'] = current_module
                                     break
+
+            # Network adapters as the kernel sees them, PCI or not. A
+            # network-class PCI function that backs none of them (an SoC I/O
+            # controller) is listed as a controller, not as a network card.
+            adapters = hardware_sysfs.network_adapters()
+            hardware_data['network_adapters'] = adapters
+            for device in hardware_data['pci_devices']:
+                if device.get('type') != 'Network Controller':
+                    continue
+                if not hardware_sysfs.pci_function_is_nic(device['slot'], device.get('driver', ''), adapters):
+                    device['type'] = 'System Controller'
+                    device.pop('network_subtype', None)
+                    continue
+                address = hardware_sysfs.full_pci_address(device['slot'])
+                interfaces = [a['name'] for a in adapters if a.get('pci_slot') == address]
+                if interfaces:
+                    device['interfaces'] = interfaces
             
             # print(f"[v0] Total PCI devices found: {len(hardware_data['pci_devices'])}")
             pass
@@ -10096,7 +10228,6 @@ def _get_hardware_info_uncached():
         
         temp_info = get_temperature_info()
         hardware_data['sensors']['temperatures'] = temp_info['temperatures']
-        hardware_data['power_meter'] = temp_info['power_meter']
         
         ipmi_fans = get_ipmi_fans()
         if ipmi_fans:
@@ -10109,8 +10240,19 @@ def _get_hardware_info_uncached():
         ups_info = get_ups_info()
         if ups_info:
             hardware_data['ups'] = ups_info
+
+        try:
+            hardware_data['power_sources'] = get_power_sources(temp_info['power_readings'], ipmi_power, ups_info)
+            hardware_data['power_meter'] = hardware_monitor.primary_power_meter(hardware_data['power_sources'])
+        except Exception:
+            hardware_data['power_sources'] = []
         
         hardware_data['gpus'] = get_gpu_info()
+        # SoC GPUs are not PCI devices: they come from their DRM nodes
+        try:
+            hardware_data['gpus'].extend(hardware_sysfs.platform_gpus(vendor_names=system_board_info.vendor_name))
+        except Exception:
+            pass
 
         # Enrich PCI devices with GPU info where applicable
         for pci_device in hardware_data['pci_devices']:
@@ -10198,11 +10340,6 @@ def api_system():
         # Get temperature sparkline (last 1h) for overview mini chart
         temp_sparkline = get_temperature_sparkline(60)
 
-        try:
-            zram = read_zram_metrics()
-        except Exception:
-            zram = {'available': False, 'devices': []}
-
         return jsonify({
             'cpu_usage': round(cpu_usage, 1),
             'cpu_user': cpu_user_pct,
@@ -10211,7 +10348,6 @@ def api_system():
             'memory_total': round(memory_total_gb, 1),
             'memory_used': round(memory_used_gb, 1),
             'memory_cached': memory_cached_gb,
-            'zram': zram,
             'temperature': temp,
             'temperature_sensor': temp_sensor,
             'temperature_driver_hint': temp_driver_hint,
@@ -12312,7 +12448,7 @@ def api_network_summary():
     """Optimized network summary endpoint - returns basic network info without detailed analysis"""
     try:
         net_io = psutil.net_io_counters()
-        net_if_stats = psutil.net_if_stats()
+        net_if_stats = net_if_status.net_if_stats()
         net_if_addrs = psutil.net_if_addrs()
         
         # Count active interfaces by type
@@ -15284,6 +15420,7 @@ def _finalize_lxc_update(
     before_snapshot: dict | None = None,
     reboot_required: bool | None = None,
     reboot_packages=None,
+    notify: bool = True,
 ) -> dict:
     safe_run_id = _normalise_lxc_update_run_id(run_id)
     key = (int(vmid), safe_run_id)
@@ -15417,36 +15554,37 @@ def _finalize_lxc_update(
         reboot_packages=list(reboot_packages or []),
     )
     try:
-        notification_manager.emit_event(
-            event_type='lxc_update_applied',
-            severity='WARNING' if status in {'failure', 'partial'} else 'INFO',
-            data={
-                'hostname': get_proxmox_node_name(),
-                'vmid': vmid,
-                'ct_name': resolved_name,
-                'target': ', '.join(labels),
-                'result': result_words[status],
-                'duration': duration,
-                'details': details,
-                'lxc_update': {
-                    'status': status,
-                    'source': source,
-                    'targets': executed,
-                    'labels': labels,
-                    'deferred_targets': deferred,
+        if notify:
+            notification_manager.emit_event(
+                event_type='lxc_update_applied',
+                severity='WARNING' if status in {'failure', 'partial'} else 'INFO',
+                data={
+                    'hostname': get_proxmox_node_name(),
+                    'vmid': vmid,
+                    'ct_name': resolved_name,
+                    'target': ', '.join(labels),
+                    'result': result_words[status],
                     'duration': duration,
-                    'reason': str(reason)[:500] if reason else None,
-                    'before': before,
-                    'after': after,
-                    'verification_pending': verification_pending,
-                    'verification_errors': verification_errors,
-                    'reboot_required': reboot_required,
+                    'details': details,
+                    'lxc_update': {
+                        'status': status,
+                        'source': source,
+                        'targets': executed,
+                        'labels': labels,
+                        'deferred_targets': deferred,
+                        'duration': duration,
+                        'reason': str(reason)[:500] if reason else None,
+                        'before': before,
+                        'after': after,
+                        'verification_pending': verification_pending,
+                        'verification_errors': verification_errors,
+                        'reboot_required': reboot_required,
+                    },
                 },
-            },
-            source=source,
-            entity='ct',
-            entity_id=f'{vmid}:{safe_run_id}',
-        )
+                source=source,
+                entity='ct',
+                entity_id=f'{vmid}:{safe_run_id}',
+            )
     except Exception as exc:
         verification_errors.append(f'notification failed: {exc}')
         print(f'[ProxMenux] lxc_update_applied notification failed: {exc}', flush=True)
@@ -15971,12 +16109,16 @@ def api_hardware():
             'motherboard': hardware_info.get('motherboard', {}), # Corrected: use hardware_info
             'bios': hardware_info.get('motherboard', {}).get('bios', {}), # Extract BIOS info
             'memory_modules': hardware_info.get('memory_modules', []),
+            'memory': hardware_info.get('memory', {}),
             'storage_devices': hardware_info.get('storage_devices', []), # Fixed: use hardware_info
             'pci_devices': hardware_info.get('pci_devices', []),  # Fixed: use hardware_info
+            'network_adapters': hardware_info.get('network_adapters', []),
             'temperatures': hardware_info.get('sensors', {}).get('temperatures', []),
             'fans': all_fans, # Return combined fans (sensors + IPMI)
             'power_supplies': hardware_info.get('ipmi_power', {}).get('power_supplies', []),
             'power_meter': hardware_info.get('power_meter'),
+            'power_sources': hardware_info.get('power_sources', []),
+            'supply_voltage': hardware_monitor.get_supply_voltage_status(),
             'ups': hardware_info.get('ups') if hardware_info.get('ups') else None,
             'gpus': hardware_info.get('gpus', []),
             'coral_tpus': hardware_info.get('coral_tpus', []),
@@ -16031,6 +16173,15 @@ def api_gpu_realtime(slot):
             hit = _gpu_realtime_cache.get(slot)
         if hit and (now - hit[0]) < _GPU_REALTIME_TTL:
             return jsonify(hit[1])
+
+        if slot.startswith('platform:'):
+            gpu = next((g for g in hardware_sysfs.platform_gpus() if g.get('slot') == slot), None)
+            if not gpu:
+                return jsonify({'error': 'GPU not found'}), 404
+            platform_data = soc_gpu_stats.realtime(gpu)
+            with _gpu_realtime_cache_lock:
+                _gpu_realtime_cache[slot] = (time.time(), platform_data)
+            return jsonify(platform_data)
 
         gpus = get_gpu_info()
 
@@ -16148,7 +16299,8 @@ def api_vms_modal_cache_all():
             entry = {
                 'vmid': vmid,
                 'type': vm_type,
-                'details': _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL),
+                'details': _guest_details_for_reader(
+                    _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL)),
                 'backups': _vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL),
             }
             if vm_type == 'lxc':
@@ -16166,12 +16318,41 @@ def api_vms_modal_cache_all():
 # The endpoint returns the complete IP information.
 # Guest settings that hold credentials: left out for read-only access.
 _GUEST_SECRET_KEYS = ('cipassword', 'sshkeys')
+_MASKED = '********'
+
+
+def _masked_variable(text):
+    """A KEY=VALUE variable with its name and without its value."""
+    name, separator, _ = str(text).partition('=')
+    return f'{name}={_MASKED}' if separator else _MASKED
+
+
+def _masked_lxc_line(entry):
+    """An `lxc.environment*` line keeps the name of its variable, never its
+    value: an OCI application passes its passwords there."""
+    if not (isinstance(entry, (list, tuple)) and len(entry) == 2 and isinstance(entry[0], str)
+            and entry[0].startswith('lxc.environment')):
+        return entry
+    return [entry[0], _masked_variable(entry[1])]
+
+
+def _masked_env(value):
+    """Proxmox's `env` setting of a container, its variables separated by NUL,
+    with their names and without their values."""
+    if not value:
+        return value
+    separator = '\0' if '\0' in value else '\\0'
+    return separator.join(_masked_variable(item) for item in value.split(separator))
 
 
 def _guest_details_for_reader(details):
-    if has_full_access() or not isinstance(details.get('config'), dict):
+    if has_full_access() or not isinstance(details, dict) or not isinstance(details.get('config'), dict):
         return details
     config = {key: value for key, value in details['config'].items() if key not in _GUEST_SECRET_KEYS}
+    if isinstance(config.get('lxc'), list):
+        config['lxc'] = [_masked_lxc_line(entry) for entry in config['lxc']]
+    if isinstance(config.get('env'), str):
+        config['env'] = _masked_env(config['env'])
     return dict(details, config=config)
 
 
@@ -16316,6 +16497,26 @@ def api_lxc_oci_instance(vmid):
     try:
         import oci_instance_info
         return jsonify(oci_instance_info.info(vmid))
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/lxc/<int:vmid>/oci-mark', methods=['POST'])
+@require_auth
+def api_lxc_oci_restore_mark(vmid):
+    """Put the ProxMenux mark back in the Notes of an OCI container that
+    lost it. The container and its current Notes are read live here, so
+    only a container its configuration confirms as the application's
+    gets the mark of its own installation."""
+    try:
+        import oci_instance_info
+        if not oci_instance_info.restore_mark(vmid):
+            return jsonify({"ok": False, "error": "The container is not confirmed as its OCI application"}), 409
+        _vm_cache_invalidate(vmid, _vm_details_cache, _vm_mounts_cache)
+        _invalidate_vm_list_search_notes()
+        return jsonify({"ok": True})
+    except BlockingIOError:
+        return jsonify({"ok": False, "error": "Another OCI operation is in progress"}), 409
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -17720,6 +17921,10 @@ def api_vm_control(vmid):
             vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
             node = vm_info.get('node', 'pve')
             if vm_type == 'lxc':
+                import oci_instance_info
+                if oci_instance_info.operation_in_progress(vmid):
+                    return jsonify({'error': 'An OCI operation is working on this container or waits '
+                                             'for its recovery in OCI manager Apps'}), 409
                 import lxc_check_job
                 try:
                     operation_lock = lxc_check_job.acquire(vmid)
@@ -17935,6 +18140,23 @@ def api_vm_config_update(vmid):
             
             vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
             node = vm_info.get('node', 'pve')
+            if vm_type == 'lxc':
+                # The mark of an OCI application stays in its Notes.
+                current = subprocess.run(
+                    ['pvesh', 'get', f'/nodes/{node}/lxc/{vmid}/config', '--output-format', 'json'],
+                    capture_output=True, text=True, timeout=30)
+                previous = None
+                if current.returncode == 0:
+                    try:
+                        value = json.loads(current.stdout)
+                        previous = (value.get('description') or '') if isinstance(value, dict) else None
+                    except ValueError:
+                        pass
+                if previous is None:
+                    return jsonify({'success': False, 'error': 'The current notes could not be read'}), 502
+                import oci_instance_info
+                description = oci_instance_info.keep_mark(
+                    previous, description, oci_instance_info.notes_of_copy(vmid, previous))
             
             # Update configuration with description
             config_result = subprocess.run(
@@ -17950,6 +18172,7 @@ def api_vm_config_update(vmid):
                 return jsonify({
                     'success': True,
                     'vmid': vmid,
+                    'description': description,
                     'message': f'Successfully updated configuration for {vm_info.get("name")}'
                 })
             else:
@@ -17963,92 +18186,6 @@ def api_vm_config_update(vmid):
         # print(f"Error updating VM configuration: {e}")
         pass
         return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/scripts/execute', methods=['POST'])
-@require_auth
-def execute_script():
-    """Execute a script with real-time logging"""
-    try:
-        data = request.json
-        script_name = data.get('script_name')
-        script_params = data.get('params', {})
-        
-
-        script_relative_path = data.get('script_relative_path')
-
-        if not script_relative_path:
-            return jsonify({'error': 'script_relative_path is required'}), 400
-
-
-        BASE_SCRIPTS_DIR = '/usr/local/share/proxmenux/scripts'
-        script_path = os.path.join(BASE_SCRIPTS_DIR, script_relative_path)
-
-
-        # Inside the scripts folder only: a sibling such as `scripts-other`
-        # shares the prefix, and a symlink could point anywhere.
-        script_path = os.path.realpath(script_path)
-        if os.path.commonpath([script_path, os.path.realpath(BASE_SCRIPTS_DIR)]) != os.path.realpath(BASE_SCRIPTS_DIR):
-            return jsonify({'error': 'Invalid script path'}), 403
-
-        
-        if not os.path.exists(script_path):
-            return jsonify({'success': False, 'error': 'Script file not found'}), 404
-        
-        # Create session and start execution in background thread
-        session_id = script_runner.create_session(script_name)
-        
-        def run_script():
-            script_runner.execute_script(script_path, session_id, script_params)
-        
-        thread = threading.Thread(target=run_script, daemon=True)
-        thread.start()
-        
-        return jsonify({
-            'success': True,
-            'session_id': session_id
-        })
-        
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/status/<session_id>', methods=['GET'])
-@require_auth
-def get_script_status(session_id):
-    """Get status of a running script"""
-    try:
-        status = script_runner.get_session_status(session_id)
-        return jsonify(status)
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/respond', methods=['POST'])
-@require_auth
-def respond_to_script():
-    """Respond to script interaction"""
-    try:
-        data = request.json
-        session_id = data.get('session_id')
-        interaction_id = data.get('interaction_id')
-        value = data.get('value')
-        
-        result = script_runner.respond_to_interaction(session_id, interaction_id, value)
-        return jsonify(result)
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/logs/<session_id>', methods=['GET'])
-@require_auth
-def stream_script_logs(session_id):
-    """Stream logs from a running script"""
-    try:
-        def generate():
-            for log_entry in script_runner.stream_logs(session_id):
-                yield f"data: {log_entry}\n\n"
-        
-        return Response(generate(), mimetype='text/event-stream')
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
 
 
 # ── Host Backup (Sprint 13D, 1.3.0 preview) ──────────────────
@@ -24353,6 +24490,15 @@ _DOCKER_ENGINE_INTEGRATED_COMMAND = (
     'update_docker_engine.py --vmid "$VMID"'
 )
 _scheduled_fired_this_minute: set = set()
+# Scheduled OCI updates share the engine's registry lock: they run one after
+# another, and one that finds the registry busy waits and tries again. Each
+# waits for the runs queued before it, however long they take: a container
+# whose previous run is still queued or running is not queued again.
+_SCHEDULED_OCI_LOCK = threading.Lock()
+_SCHEDULED_OCI_QUEUED: set = set()
+_SCHEDULED_OCI_QUEUED_LOCK = threading.Lock()
+_SCHEDULED_OCI_BUSY_ATTEMPTS = 3
+_SCHEDULED_OCI_BUSY_WAIT = 120
 _LXC_UPDATE_LOG_DIR = "/usr/local/share/proxmenux/logs/lxc-updates"
 _LXC_UPDATE_LOG_RE = re.compile(r'^[1-9][0-9]*-scheduled-[a-f0-9]{32}\.log$')
 _LXC_UPDATE_LOG_KEEP_PER_CT = 10
@@ -24807,7 +24953,7 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
     reboot_packages: list[str] = []
     reboot_check_error: str | None = None
 
-    def finish(status: str, actual_target: str, executed: list[str]) -> dict:
+    def finish(status: str, actual_target: str, executed: list[str], notify: bool = True) -> dict:
         reason = '; '.join(dict.fromkeys(value for value in reasons if value)) or None
         duration_seconds = max(0, int(time.monotonic() - started_at))
         labels = _lxc_update_target_labels(requested_targets, [], before)
@@ -24849,6 +24995,7 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
             before_snapshot=before,
             reboot_required=reboot_required,
             reboot_packages=reboot_packages,
+            **({} if notify else {'notify': False}),
         )
         return {
             'status': status,
@@ -24879,40 +25026,83 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
         # may have intentionally stopped the CT after the scheduler's first
         # observation, and the OCI transaction can start a replacement CT
         # while validating its new image.
-        if _fast_guest_status(vmid, 'lxc') != 'running':
-            reason_code = 'stopped_container'
-            reasons.append('container was stopped before scheduled update could begin')
+        with _SCHEDULED_OCI_QUEUED_LOCK:
+            already_queued = vmid in _SCHEDULED_OCI_QUEUED
+            if not already_queued:
+                _SCHEDULED_OCI_QUEUED.add(vmid)
+        if already_queued:
+            reasons.append('the previous scheduled update of this container is still running')
             return finish('skipped', 'oci_image', [])
-        command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
-                   'manage', str(vmid), '--action', 'update', '--unattended']
-        storage = (sched.get('backup_storage') or '').strip()
-        if sched.get('backup') and storage:
-            command += ['--keep-backup', storage]
-        command.append('--acknowledge-external-data')
-        delay = int(sched.get('release_delay_days') or 0)
-        if delay > 0:
-            command += ['--min-image-age-days', str(delay)]
         try:
-            proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                  timeout=4 * 3600, env=dict(os.environ, TERM='dumb'))
-        except subprocess.TimeoutExpired:
-            reasons.append('the OCI image update did not finish in time')
-            return finish('failure', 'oci_image', [])
-        output = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\r', '', (proc.stdout or '') + (proc.stderr or ''))
-        _append_lxc_update_log(log_path, output)
+            _SCHEDULED_OCI_LOCK.acquire()
+            try:
+                started_at = time.monotonic()
+                before = _lxc_update_snapshot(vmid)
+                if _fast_guest_status(vmid, 'lxc') != 'running':
+                    reason_code = 'stopped_container'
+                    reasons.append('container was stopped before scheduled update could begin')
+                    return finish('skipped', 'oci_image', [])
+                command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
+                           'manage', str(vmid), '--action', 'update', '--unattended']
+                storage = (sched.get('backup_storage') or '').strip()
+                if sched.get('backup') and storage:
+                    command += ['--keep-backup', storage]
+                command.append('--acknowledge-external-data')
+                delay = int(sched.get('release_delay_days') or 0)
+                if delay > 0:
+                    command += ['--min-image-age-days', str(delay)]
+                # No time limit: the update runs in a scope of its own and this run
+                # waits for its result, however long the image takes to download.
+                for attempt in range(1, _SCHEDULED_OCI_BUSY_ATTEMPTS + 1):
+                    proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                          env=dict(os.environ, TERM='dumb'))
+                    output = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\r', '', (proc.stdout or '') + (proc.stderr or ''))
+                    _append_lxc_update_log(log_path, output)
+                    if proc.returncode != 3 or attempt == _SCHEDULED_OCI_BUSY_ATTEMPTS:
+                        break
+                    _append_lxc_update_log(log_path, f'Another OCI operation was running; trying again in {_SCHEDULED_OCI_BUSY_WAIT}s\n')
+                    time.sleep(_SCHEDULED_OCI_BUSY_WAIT)
+            finally:
+                _SCHEDULED_OCI_LOCK.release()
+        finally:
+            with _SCHEDULED_OCI_QUEUED_LOCK:
+                _SCHEDULED_OCI_QUEUED.discard(vmid)
+        # The exit codes of `manage --unattended`.
         if proc.returncode == 0:
             return finish('success', 'oci_image', ['oci_image'])
-        if proc.returncode == 5:
+        if proc.returncode == 11:
+            reasons.append('the image is already up to date')
+            return finish('skipped', 'oci_image', [], notify=False)
+        if proc.returncode in (5, 8, 13):
             deferred_targets.append('oci_image')
-            reasons.append(f'the new image is younger than {delay} days')
+            reasons.append({
+                5: f'the new image was first seen less than {delay} days ago',
+                8: 'the registry could not be read to check the age of the new image',
+                13: f'the image tag keeps moving to new images; none was first seen at least {delay} days ago',
+            }[proc.returncode])
             return finish('deferred', 'oci_image', [])
-        if proc.returncode == 4:
-            reasons.append('the container has changes made outside ProxMenux; review them in OCI manager Apps')
+        if proc.returncode == 14:
+            # Replacing the container deletes its snapshots in Proxmox: only a
+            # person agrees to lose them, from the menu or the Monitor.
+            reason_code = 'oci_snapshots'
+            reasons.append('has Proxmox snapshots; update it from the menu or the Monitor')
             return finish('skipped', 'oci_image', [])
-        if proc.returncode == 3:
-            reasons.append('another OCI operation was running')
+        skipped = {
+            2: 'the container is no longer a registered OCI application',
+            3: 'another OCI operation was running',
+            4: 'the update needs a decision that a scheduled run cannot take; run it from OCI manager Apps',
+            7: 'an interrupted OCI operation needs recovery; recover it in OCI manager Apps',
+            10: 'the container no longer matches its OCI record; it was not modified',
+        }
+        if proc.returncode in skipped:
+            reasons.append(skipped[proc.returncode])
             return finish('skipped', 'oci_image', [])
-        reasons.append('the OCI image update failed; the previous installation is restored when the update started')
+        if proc.returncode == 12:
+            reasons.append('the OCI image update failed; the previous installation was restored')
+        elif proc.returncode == 9:
+            reasons.append('the OCI image update failed and left an operation that needs recovery; recover it in OCI manager Apps')
+        else:
+            reasons.append('the OCI image update failed; the log of this run shows what was done')
         return finish('failure', 'oci_image', [])
     if not os.path.isfile(_APPLY_UPDATES_SCRIPT):
         reasons.append('update runner is not installed')
@@ -25206,6 +25396,14 @@ def _scheduler_loop():
 if __name__ == '__main__':
     import sys
     import logging
+
+    # A new token on every start, ready before any script reports.
+    try:
+        os.unlink(_INTERNAL_TOKEN_FILE)
+    except OSError:
+        pass
+    if _internal_token() is None:
+        print("[startup] internal route token could not be written", file=sys.stderr)
 
     # The root terminal menu shares the Monitor's checker and sidecar cache.
     # This local socket changes neither the web API nor its authentication.
@@ -25593,12 +25791,10 @@ if __name__ == '__main__':
             ssl_ctx = None
     
     try:
-        import plugin_gateway
-        if ssl_ctx and ssl_loaded:
-            plugin_gateway.configure(ssl_cert, ssl_key)
-        plugin_gateway.reconcile()
+        import plugin_access
+        plugin_access.configure(bool(ssl_ctx and ssl_loaded))
     except Exception as e:
-        print(f"[ProxMenux] Plugin gateways not started: {e}")
+        print(f"[ProxMenux] Plugin access not configured: {e}")
     try:
         import plugin_collector
         plugin_collector.start()

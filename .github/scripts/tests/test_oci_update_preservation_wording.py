@@ -137,9 +137,11 @@ class UpdateWording(unittest.TestCase):
                  'translate': lambda text: text, 'check_selected': lambda project, row: row,
                  '_selected_configuration': lambda vmid: instances.command('pct', 'config', str(vmid)),
                  'images': SimpleNamespace(offer_removal=lambda *args: None),
-                 'carry_records': lambda project, **options: {},
-                 '_work_backup_ready': lambda project, ui, vmid: True,
+                 'carry_records': lambda project, vmids=None, **options: dict.fromkeys(vmids or (), 'current'),
+                 '_work_backup_ready': lambda project, ui, vmid, update=False: True,
                  '_apply_recommended': lambda project, ui, vmid, record: True,
+                 '_replaces_container': lambda project, vmid, proposal=None, config=None: True,
+                 '_snapshots_consent': lambda project, ui, vmids, title, replaced=True: [],
                  '_run_lifecycle': lambda command, title: events.append(('run', command, title)) or True}
         row = {'vmid': 101, 'reason': 'matched', 'stack': False, 'pending': False, 'status': 'installed'}
         decision = False
@@ -160,11 +162,12 @@ class UpdateWording(unittest.TestCase):
     def test_noop_image_digest_returns_before_any_backup_or_apply(self):
         events = []
         record = {'status': 'installed', 'observed': {'image': {'manifest_digest': 'sha256:current'}}}
-        instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root: nullcontext(),
-                                    read=lambda root, vmid: record, command=lambda *args: b'arch: amd64')
+        instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root, timeout=0: nullcontext(), OPERATION_WAIT=0,
+                                    read=lambda root, vmid: record, command=lambda *args: b'arch: amd64',
+                                    await_watchdog_start=lambda vmids, timeout=None: None)
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
-                                      external_changes=lambda *args: {}, preflight=lambda *args: None,
-                                      warn_nearly_full=lambda *args: [],
+                                      external_changes=lambda *args: {}, preflight=lambda *args, **kwargs: None,
+                                      warn_nearly_full=lambda *args: [], report_result=events.append,
                                       require_backup_space=lambda *args: self.fail('backup space checked on no-op'),
                                       apply=lambda *args, **kwargs: self.fail('apply on no-op'))
         scope = {'instances': instances, 'transaction': transaction,
@@ -172,6 +175,8 @@ class UpdateWording(unittest.TestCase):
                  'translate': lambda text: text,
                  'msg_info': lambda text: events.append(text), 'msg_ok': lambda text: events.append(text),
                  'adopt_proxmox_changes': lambda record, config, vmid: (record, config),
+                 'in_place_changes': lambda record, desired, config, operation: (None, None),
+                 'next_version': lambda desired, **kwargs: None,
                  'resolve_archive': lambda desired, config, current, check, **kwargs: (None, current),
                  'kept_settings': lambda *args: self.fail('kept settings on no-op')}
         for enabled in (False, True):
@@ -179,6 +184,7 @@ class UpdateWording(unittest.TestCase):
                 scope['layer_cache'] = SimpleNamespace(enabled=lambda: enabled)
                 extracted(UPDATE, 'update', scope)(101, keep_backup='not-a-real-storage')
         self.assertIn('The image is already up to date; nothing was changed.', events)
+        self.assertIn('up-to-date', events)
 
     def test_new_keys_extracted_and_shipped_and_missing_locale_fallback(self):
         generator = runpy.run_path(str(ROOT / '.github/scripts/build_translation_cache.py'))

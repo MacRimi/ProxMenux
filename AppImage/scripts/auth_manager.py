@@ -438,7 +438,9 @@ def delete_user(username):
 
 def _token_owner(entry, config):
     """The user an API token belongs to: tokens from before users existed
-    belong to the legacy user."""
+    belong to the legacy user, and the token of a plugin to nobody."""
+    if entry.get("plugin"):
+        return None
     uid = entry.get("owner_uid")
     users = config.get("users") or []
     if uid:
@@ -515,6 +517,8 @@ def profile_for(mode, username=None, scope=None, config=None, user=None):
         return "observer"
     if mode not in ("password", "proxmox") or not username:
         return None
+    if username.startswith(PLUGIN_PREFIX):
+        return "observer"
     if username.startswith(OIDC_PREFIX):
         import oidc_manager
         return _stored_profile(oidc_manager.subject_choice(username[len(OIDC_PREFIX):]), scope)
@@ -868,6 +872,8 @@ def _maybe_rehash_password(password, current_hash):
 
 
 OIDC_PREFIX = "oidc:"
+# The identity a plugin token reads the Monitor API with (plugin_access.py).
+PLUGIN_PREFIX = "plugin:"
 
 # Stable owner keys of the server-side state kept per account (catalog
 # collections, and any future state that follows the same rule). They are
@@ -1022,6 +1028,13 @@ def verify_token_full(token, config=None):
             payload = jwt.decode(token, _get_jwt_secret(config), algorithms=[JWT_ALGORITHM])
         if not _session_is_current(payload):
             return None, None
+        if payload.get('plugin'):
+            # The token of an installed plugin: valid while it is listed,
+            # and it only ever reads.
+            if not _plugin_token_listed(token_hash, payload['plugin']):
+                _log_auth_failure_throttled("Session rejected: unknown plugin token")
+                return None, None
+            return PLUGIN_PREFIX + str(payload['plugin']), 'read_only'
         if payload.get('auth_method') == 'oidc':
             # Its subject, whatever local account a session from before
             # subjects had their own profile named.
@@ -1087,6 +1100,11 @@ def _log_auth_failure_throttled(msg):
             _AUTH_LOG_RATE['last_msg'] = msg
 
 
+def _plugin_token_listed(token_hash, plugin_id):
+    return any(t.get("token_hash") == token_hash and t.get("plugin") == plugin_id
+               for t in load_auth_config().get("api_tokens", []))
+
+
 def _session_is_current(payload):
     if payload.get('auth_method') != 'oidc':
         return True
@@ -1117,7 +1135,7 @@ def _jwt_secret_fingerprint(secret: str = None) -> str:
     return hashlib.sha256(sec.encode()).hexdigest()[:16]
 
 
-def store_api_token_metadata(token, token_name="API Token", scope="read_only", owner=None):
+def store_api_token_metadata(token, token_name="API Token", scope="read_only", owner=None, plugin=None):
     """
     Store API token metadata (hash, name, scope, owner, creation date) for
     listing and revocation. The actual token is never stored - only a hash
@@ -1128,11 +1146,14 @@ def store_api_token_metadata(token, token_name="API Token", scope="read_only", o
     fingerprint so the UI can flag tokens whose signing secret has been
     rotated since — those JWTs no longer verify and the operator needs
     to regenerate them (see `list_api_tokens`).
+
+    The token of a plugin belongs to the plugin, not to a user, and lasts
+    until the plugin is uninstalled.
     """
     config = load_auth_config()
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     token_id = token_hash[:16]
-    user = find_user(owner, config)
+    user = None if plugin else find_user(owner, config)
 
     token_entry = {
         "id": token_id,
@@ -1142,9 +1163,11 @@ def store_api_token_metadata(token, token_name="API Token", scope="read_only", o
         "scope": scope,
         "owner_uid": user["uid"] if user else None,
         "created_at": datetime.utcnow().isoformat() + "Z",
-        "expires_at": (datetime.utcnow() + timedelta(days=365)).isoformat() + "Z",
+        "expires_at": None if plugin else (datetime.utcnow() + timedelta(days=365)).isoformat() + "Z",
         "signed_with": _jwt_secret_fingerprint(),
     }
+    if plugin:
+        token_entry["plugin"] = plugin
 
     config.setdefault("api_tokens", [])
     config["api_tokens"].append(token_entry)
@@ -1208,6 +1231,7 @@ def list_api_tokens(owner=None):
             "token_prefix": t.get("token_prefix", "***"),
             "created_at": t.get("created_at"),
             "expires_at": t.get("expires_at"),
+            "plugin": t.get("plugin"),
             "revoked": t.get("token_hash") in revoked,
             "valid": valid,
         }

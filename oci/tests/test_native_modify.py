@@ -166,7 +166,7 @@ class NativeApplyTests(unittest.TestCase):
             self.commands.append(args)
             if args[:2]==('pct','status'):return b'status: running' if self.state['running'] else b'status: stopped'
             if args[:2]==('pct','start'):self.state['running']=True
-            if args[:3]==('pvesh','get','/cluster/ha/resources'):return b'[]'
+            if args[:3]==('pvesh','get','/cluster/ha/resources'):return self.state.get('ha',b'[]')
             return b''
         def stop(vmid):self.state['running']=False
         def setter(vmid,identity,expected,values,delete=()):
@@ -334,6 +334,36 @@ class NativeApplyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'API failed'):self.apply()
         self.assertEqual(instances.read(self.root,115)['status'],'updating')
         self.assertIn('could not be fully rolled back',warning.call_args.args[0])
+
+    def test_a_restart_of_a_container_ha_manages_is_refused_before_it_is_stopped(self):
+        self.state['ha']=b'[{"sid": "ct:115", "state": "started"}]'
+        with self.assertRaisesRegex(ValueError,r'ha-manager remove ct:115'):self.apply()
+        self.assertTrue(self.state['running'])
+        native.transaction.stop.assert_not_called()
+        native.transaction.learn_before_stop.assert_not_called()
+        self.assertEqual(self.state['config'],CONFIG)
+        self.assertEqual(instances.read(self.root,115)['status'],'installed')
+        self.assertFalse(list(instances.location(self.root,115).parent.glob('modifications/*')))
+
+    def test_a_stopped_container_ha_manages_is_changed_without_a_restart(self):
+        self.state.update(running=False,ha=b'[{"sid": "ct:115", "state": "stopped"}]')
+        self.apply()
+        self.assertIn(b'A=changed',self.state['config'])
+        self.assertNotIn(('pct','start','115'),self.commands)
+
+    def test_a_recovery_that_restarts_a_container_ha_manages_is_refused(self):
+        folder=self.apply()
+        path=folder/'before.json';state=json.loads(path.read_text());state['phase']='configured'
+        instances.write(path,state)
+        pending=copy.deepcopy(self.record)
+        pending.update(status='updating',transaction_id=folder.name,pending_transaction=str(path))
+        instances.write(instances.location(self.root,115),pending)
+        self.state['ha']=b'[{"sid": "ct:115", "state": "started"}]'
+        stops=native.transaction.stop.call_count
+        with self.assertRaisesRegex(ValueError,r'ha-manager remove ct:115'):native.transaction.recover(self.root,path)
+        self.assertEqual(native.transaction.stop.call_count,stops)
+        self.assertIn(b'A=changed',self.state['config'])
+        self.assertEqual(instances.read(self.root,115)['status'],'updating')
 
     def test_stopped_guest_stays_stopped(self):
         self.state['running']=False

@@ -17,12 +17,14 @@ import sys
 import time
 
 import oci_instances as instances
-from oci_installation_state import moved_reference, parse_config
+from oci_installation_state import TAG, moved_reference, parse_config
 from oci_ui import translate
 
 APPS = Path('/etc/proxmenux/apps')
 SOCKET = Path('/run/proxmenux-monitor/oci-check.sock')
-MAX_AGE = 24 * 60 * 60
+# The Monitor checks once a day; a result is kept a while longer, so the menu
+# does not show it as unknown just before the next check.
+MAX_AGE = 36 * 60 * 60
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 
 
@@ -129,7 +131,11 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
                 raise ValueError('Unusable result')
             result['checked'] = True
             if state['update_available']:
-                result['available'].append({'vmid': app['vmid'], 'title': app['title']})
+                entry = {'vmid': app['vmid'], 'title': app['title']}
+                # The release an image that follows its versions moves to.
+                if isinstance(state.get('latest_tag'), str) and TAG.fullmatch(state['latest_tag']):
+                    entry['version'] = state['latest_tag']
+                result['available'].append(entry)
             if state.get('registry_retry'):
                 result['unknown'] += 1  # Same retained result and retry as the Monitor.
         except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):

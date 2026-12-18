@@ -284,6 +284,31 @@ class LxcRemoveTests(unittest.TestCase):
         response = self.call("GET", f"/api/vms/{VMID}/remove-preview")
         self.assertEqual(response.json, {"error": "oci_identity_unavailable"})
 
+    def oci_record(self, vmid, installation):
+        record = self.oci / str(vmid) / "oci-compose.json"
+        record.parent.mkdir()
+        record.write_text(json.dumps({"schema_version": 1, "vmid": vmid, "installation_id": installation,
+                                      "status": "installed"}))
+
+    def test_an_application_whose_notes_lost_the_mark_is_removed_with_oci(self):
+        self.oci_record(VMID, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+        self.write_config("lxc.environment.runtime: TZ=UTC\n")
+        preview = self.preview()
+        self.assertIn("oci_managed", preview["reasons"])
+        self.assertFalse(preview["eligible"])
+
+    def test_a_copy_of_another_application_is_not_offered_to_oci(self):
+        mark = "#%3C!-- proxmenux-instance=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa --%3E\n"
+        self.oci_record(VMID + 1, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+        (self.conf / f"{VMID + 1}.conf").write_text(mark + "arch: amd64\n")
+        self.write_config(mark)
+        preview = self.preview()
+        self.assertIn("oci_copy", preview["reasons"])
+        self.assertNotIn("oci_managed", preview["reasons"])
+        self.assertFalse(preview["eligible"])
+        (self.conf / f"{VMID + 1}.conf").write_text("arch: amd64\n")
+        self.assertIn("oci_managed", self.preview()["reasons"])
+
     def test_oci_journal_appearing_after_review_blocks_remove_and_protection(self):
         self.write_config("protection: 1\n")
         protection_check = self.preview()["protection_check"]

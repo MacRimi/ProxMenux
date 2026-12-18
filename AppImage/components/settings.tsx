@@ -334,8 +334,8 @@ export function Settings() {
   const [updateModalOpen, setUpdateModalOpen] = useState(false)
   const [selectedUpdates, setSelectedUpdates] = useState<Set<string>>(new Set())
   // Sprint 12B: script terminal modal — running one or many post-install
-  // function updates. `params` is what gets handed to flask_script_runner
-  // (becomes env vars for update_post_install_function.sh).
+  // function updates. `params` is what /ws/script hands to
+  // update_post_install_function.sh as its variables.
   const [updateTerminal, setUpdateTerminal] = useState<{
     open: boolean
     title: string

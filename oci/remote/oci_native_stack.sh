@@ -9,6 +9,7 @@ oci_native_begin() {
   chmod 600 "$root/.lock"
   flock -n 8 || die "$(translate "Another OCI operation is using the instance registry")"
   export PROXMENUX_INSTANCE_LOCK_FD=8
+  export PROXMENUX_INSTANCE_LOCK_OWNER=$$
   oci_quiet python3 "$SCRIPT_DIR/oci_native_stack.py" begin "$OCI_NATIVE_PRIMARY" \
     --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE" \
     --adapter "$0" "$@"
@@ -24,12 +25,46 @@ pct() {
       return 1
     fi
   fi
-  if [[ ${1:-} == create && ${OCI_NATIVE_ACTIVE:-0} == 1 ]]; then
-    shift
-    python3 "$SCRIPT_DIR/oci_native_stack.py" create "$@" || return
-  else
-    command pct "$@" 8>&- 9>&- || return
-  fi
+  command pct "$@" 8>&- 9>&- || return
+}
+
+# The installation the registry prepared for a member.
+oci_native_instance() {
+  local record="/usr/local/share/proxmenux/oci/instances/${1}/oci-compose.json" id
+  id=$(jq -r '.installation_id // empty' "$record" 2>/dev/null) || id=""
+  [[ $id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
+    || die "$(translate "The stack registry is incomplete; review the private contracts.") (CT $1)"
+  printf '%s' "$id"
+}
+
+# The pct create options of a member, from oci_create_container: its Notes
+# name its installation from the start, so the start hook recognises it
+# before the installation ends. Sets OCI_NATIVE_OPTIONS.
+oci_native_create_options() {
+  local vmid=$1 archive=$2 record="/usr/local/share/proxmenux/oci/instances/${1}/oci-compose.json" installation
+  shift 2
+  jq -e --arg archive "$archive" '.status == "installing" and .deployment.archive_volume == $archive' \
+    "$record" >/dev/null 2>&1 \
+    || die "$(translate "The container creation does not match the prepared instance") (CT $vmid)"
+  installation=$(oci_native_instance "$vmid") || return 1
+  OCI_NATIVE_OPTIONS=()
+  while (($#)); do
+    case $1 in
+      --description) shift; (($#)) && shift ;;
+      --description=*) shift ;;
+      *) OCI_NATIVE_OPTIONS+=("$1"); shift ;;
+    esac
+  done
+  OCI_NATIVE_OPTIONS+=(--description "proxmenux-instance=${installation}")
+}
+
+# A member once created, before it starts: its console is kept as its log and
+# opens a shell, and a host directory shows what the host mounts inside it.
+oci_native_created() {
+  python3 "$SCRIPT_DIR/oci_nested_mounts.py" follow "$1" >>"${OCI_LOG:-/dev/null}" 2>&1 \
+    || die "$(translate "Could not add the mount point:") CT $1"
+  python3 "$SCRIPT_DIR/oci_console.py" configure "$1" >>"${OCI_LOG:-/dev/null}" 2>&1 \
+    || die "$(translate "The console of the container could not be configured") (CT $1)"
 }
 
 oci_native_finalize() {

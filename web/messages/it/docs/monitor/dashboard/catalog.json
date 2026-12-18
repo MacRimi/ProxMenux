@@ -83,7 +83,7 @@
               ],
               [
                 "Strumenti di ProxMenux",
-                "Un riquadro per ogni sezione del menu della console. <strong>Plugin di ProxMenux</strong> è mostrato come <strong>Prossimamente</strong>."
+                "Un riquadro per ogni sezione del menu della console, più il riquadro <strong>Plugin di ProxMenux</strong>, visibile solo a chi ha il profilo <strong>Amministratore</strong>."
               ],
               [
                 "Strumenti di Community Scripts",
@@ -97,7 +97,7 @@
           }
         },
         {
-          "p": "Un riquadro apre la sua sezione o categoria: un elenco di card con un pulsante <strong>Catalogo</strong> per tornare indietro e il numero di elementi. Una sezione del menu mantiene l’ordine del menu ed elenca a parte, sotto <strong>Script esterni</strong>, gli script di altri progetti che il menu esegue. Una categoria è ordinata per nome. <strong>Nuove negli ultimi 30 giorni</strong> elenca le applicazioni OCI nuove su questo host, dalla più recente. Ciascuna esce dall’elenco 30 giorni dopo essere diventata nuova: dal giorno in cui è entrata nel catalogo o, se successivo, dal giorno in cui questo host l’ha ricevuta."
+          "p": "Seleziona un riquadro per aprire la sezione o la categoria corrispondente. Sopra l’elenco delle schede trovi il pulsante <strong>Catalogo</strong> per tornare indietro e il numero di elementi. Le sezioni seguono l’ordine del menu e raggruppano sotto <strong>Script esterni</strong> gli script di altri progetti eseguiti dal menu. Nelle categorie le applicazioni sono in ordine alfabetico. <strong>Nuove negli ultimi 30 giorni</strong> mostra le applicazioni OCI nuove per questo host, dalla più recente. Ogni applicazione rimane nell’elenco per 30 giorni dalla data di inserimento nel catalogo o, se successiva, dalla data in cui l’host l’ha ricevuta."
         },
         {
           "figure": {
@@ -346,6 +346,11 @@
                 "href": "/docs/monitor/dashboard/settings#navigation-order",
                 "label": "Scheda Impostazioni",
                 "tail": "l’ordine delle schede nella barra superiore."
+              },
+              {
+                "href": "/docs/monitor/plugins",
+                "label": "Plugin",
+                "tail": "le applicazioni di altri progetti installate tramite i plugin di ProxMenux."
               }
             ]
           }

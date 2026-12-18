@@ -193,7 +193,7 @@
           "p": "No se pueden usar rutas del sistema dentro del contenedor (<code>/etc</code>, <code>/usr</code>, <code>/proc</code> y similares), ni directorios del host como <code>/root</code> o las carpetas de Proxmox. Los directorios del host y sus permisos en contenedores sin privilegios se explican en <mountPointsLink>Mount points de LXC (host ↔ CT)</mountPointsLink>."
         },
         {
-          "p": "<strong>Hardware</strong> lista los dispositivos del host que se pueden pasar al contenedor: GPU Intel y AMD por dirección PCI, NVIDIA (todas las GPU del host con el runtime de su driver), Coral TPU, NPU, y dispositivos USB y serie por número de serie. Los dispositivos USB se pasan por su identidad, así que el contenedor los conserva tras un reinicio. Un dispositivo ya asignado a otro invitado se rechaza. Los drivers no se instalan dentro del contenedor: se tratan en <igpuLink>Añadir GPU a LXC</igpuLink>, <nvidiaLink>Instalar drivers NVIDIA (host)</nvidiaLink> y <coralLink>Añadir Coral TPU a LXC</coralLink>."
+          "p": "<strong>Hardware</strong> lista los dispositivos del host que se pueden pasar al contenedor: GPU Intel y AMD por dirección PCI, NVIDIA (todas las GPU del host con el runtime de su driver), Coral TPU, NPU, y dispositivos USB y serie por número de serie. Los dispositivos USB se pasan por su identidad, así que el contenedor los conserva tras un reinicio. Se rechaza un dispositivo que ya está asignado a otra VM u otro LXC. Los drivers no se instalan dentro del contenedor: se tratan en <igpuLink>Añadir GPU a LXC</igpuLink>, <nvidiaLink>Instalar drivers NVIDIA (host)</nvidiaLink> y <coralLink>Añadir Coral TPU a LXC</coralLink>."
         },
         {
           "figure": {

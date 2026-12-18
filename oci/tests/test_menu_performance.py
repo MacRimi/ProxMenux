@@ -12,6 +12,8 @@ import oci_instance_reconcile as reconcile
 import oci_remove as remover
 import oci_work_backup as backup
 
+OWNER='0f8e7d6c-5b4a-4321-9876-0123456789ab'
+
 
 class UpdateEntryTests(unittest.TestCase):
     def run_update(self,approved,ready):
@@ -20,14 +22,17 @@ class UpdateEntryTests(unittest.TestCase):
         row={'vmid':110,'reason':'matched','stack':False,'pending':False,'status':'installed'}
         ui=Mock();ui.unattended=True
         ui.review.side_effect=lambda *a,**kw:events.append('review') or approved
-        with patch.object(menu,'carry_records',return_value={}) as carry, \
+        with patch.object(menu,'carry_records',side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current')) as carry, \
                 patch.object(menu,'check_selected',return_value=row), \
                 patch.object(menu,'_selected_configuration',return_value=b'current config'), \
                 patch.object(instances,'read',return_value=record),patch.object(reconcile,'propose',return_value=None), \
-                patch.object(menu,'_work_backup_ready',side_effect=lambda *a:events.append('backup') or ready), \
+                patch.object(menu,'_work_backup_ready',side_effect=lambda *a:events.append('backup') or ready) as backup_ready, \
                 patch.object(menu,'_run_lifecycle',side_effect=lambda *a:events.append('lifecycle') or True):
             result=menu.manage_instance(ROOT,ui,row,action='update')
         carry.assert_called_once_with(ROOT,vmids=[110],verify=True)
+        if backup_ready.called:
+            # An update counts what it carries from the rootfs next to the backup.
+            self.assertEqual(backup_ready.call_args.args[2:],(110,True))
         return result,events
 
     def test_declining_update_does_not_probe_disks_or_storages(self):
@@ -55,7 +60,7 @@ class BackupDestinationTests(unittest.TestCase):
                     patch.object(backup,'storage_path',return_value=saved if saved_free is not None else None) as path, \
                     patch.object(backup,'file_storages',return_value=[{'storage':'enough','free':200},{'storage':'small','free':50}]) as alternatives:
                 result=backup.status(root,110,only_needed=only_needed)
-            required.assert_called_once_with([110,111])
+            required.assert_called_once_with([110,111],0)
             return result,path.call_count,alternatives.call_count
 
     def test_local_room_avoids_saved_storage_and_alternative_queries(self):
@@ -86,17 +91,20 @@ class BackupDestinationTests(unittest.TestCase):
 
 class RemovalPreviewTests(unittest.TestCase):
     def preview(self,reader):
-        record={'vmid':110,'deployment':{},'template':{'catalog_ui':{'title':'Example'}}}
+        record={'schema_version':1,'vmid':110,'installation_id':OWNER,'deployment':{},
+                'template':{'catalog_ui':{'title':'Example'}}}
         with patch.object(remover,'members_of',return_value=(110,record,[110])), \
                 patch.object(instances,'read',return_value=record), \
                 patch.object(menu,'_selected_configuration',side_effect=reader), \
                 patch.object(remover,'guest_config',side_effect=AssertionError('Duplicate pct process')), \
-                patch.object(remover,'host_directories',return_value=[]), \
-                patch.object(remover,'private_bridge',return_value=None):
+                patch.object(remover,'guest_node',return_value=None), \
+                patch.object(remover,'host_directories_of',return_value=[]), \
+                patch.object(remover,'private_network',return_value=None):
             return menu._removal_summary(ROOT,110)
 
     def test_preview_reuses_verified_config_and_keeps_volume_and_host_path_details(self):
-        config=b'hostname: example\nrootfs: local:subvol-110-disk-0,size=8G\nmp0: /mnt/media,mp=/media,backup=0\n'
+        config=(b'hostname: example\nrootfs: local:subvol-110-disk-0,size=8G\nmp0: /mnt/media,mp=/media,backup=0\n'
+                b'description: proxmenux-instance='+OWNER.encode()+b'\n')
         text=self.preview(lambda v:config)
         self.assertIn('8G',text);self.assertIn('/mnt/media',text)
         self.assertIn('not targeted for removal',text)

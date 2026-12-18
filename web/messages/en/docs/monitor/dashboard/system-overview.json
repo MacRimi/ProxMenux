@@ -38,7 +38,7 @@
       },
       {
         "card": "Temperature",
-        "what": "CPU temperature in °C with status badge (cool / warm / hot) and a 5-minute sparkline behind it. Read only from a CPU sensor (coretemp, k10temp, zenpower, the package or SoC zone, or acpitz), never from another device. Shows <em>N/A</em> when there is none, with the module to load when the CPU's driver is missing. Click to open the temperature detail modal.",
+        "what": "CPU temperature in °C with a status badge (Normal / Warm / Hot) and a 5-minute sparkline. The Monitor prefers CPU sensors (coretemp, k10temp, zenpower, package or SoC zones) and falls back to the ACPI thermal zone (acpitz), which may not measure the CPU directly. Click a reading to open the details. Without a reading, the card shows <em>N/A</em> and suggests a module when the CPU driver is missing.",
         "source": "sensors / coretemp"
       }
     ],

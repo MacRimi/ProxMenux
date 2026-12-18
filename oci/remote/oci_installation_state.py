@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import datetime
 import decimal
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -23,8 +25,17 @@ import oci_native_reads as native_reads
 
 # A registry login saved by ProxMenux lets skopeo read private images.
 REGISTRY_AUTH_FILE = '/etc/pve/priv/proxmenux/registry-auth.json'
-if not os.environ.get('REGISTRY_AUTH_FILE') and os.path.isfile(REGISTRY_AUTH_FILE):
-    os.environ['REGISTRY_AUTH_FILE'] = REGISTRY_AUTH_FILE
+
+
+def registry_environment():
+    """The environment skopeo runs with: the registry logins saved by
+    ProxMenux, looked up at every call, so a long-running process uses an
+    account added after it started. An auth file chosen by the caller is kept."""
+    environment = dict(os.environ)
+    if not environment.get('REGISTRY_AUTH_FILE') and os.path.isfile(REGISTRY_AUTH_FILE):
+        environment['REGISTRY_AUTH_FILE'] = REGISTRY_AUTH_FILE
+    return environment
+
 
 ROOT = Path('/var/lib/proxmenux/oci-installations')
 FIELDS = ('Entrypoint', 'Cmd', 'Env', 'User', 'WorkingDir', 'StopSignal', 'Volumes', 'ExposedPorts', 'Healthcheck')
@@ -68,28 +79,43 @@ REGISTRY_ERRORS = (
      'The registry refused access to the image.'),
     (('manifest unknown', 'name unknown', '404 not found'),
      'The image or its tag does not exist in the registry.'),
+    (('no image found in manifest list',),
+     'A single matching image platform cannot be resolved'),
     (('no such host', 'i/o timeout', 'connection refused', 'connection reset', 'network is unreachable',
       'tls handshake timeout', 'context deadline exceeded', ': eof'),
      'The registry could not be reached. Check the connection and try again.'),
 )
 
 
-def registry_error(errors):
-    text = errors.decode(errors='replace').casefold()
+REGISTRY_UNREACHABLE = REGISTRY_ERRORS[-1][1]
+REGISTRY_RATE_LIMITED = REGISTRY_ERRORS[0][1]
+# Causes that pass on their own: the registry did not refuse the image.
+REGISTRY_TRANSIENT = (REGISTRY_RATE_LIMITED, REGISTRY_UNREACHABLE)
+
+
+def registry_cause(errors):
+    """The untranslated cause of a registry failure; None when unknown."""
+    text = (errors.decode(errors='replace') if isinstance(errors, bytes) else str(errors)).casefold()
     for patterns, message in REGISTRY_ERRORS:
         if any(pattern in text for pattern in patterns):
-            return translate(message)
+            return message
     return None
+
+
+def registry_error(errors):
+    cause = registry_cause(errors)
+    return translate(cause) if cause else None
 
 
 def command(*args):
     fresh = native_reads.read(args)
     if fresh is not None:
         return fresh
-    if args[:2] == ('skopeo', 'inspect'):
+    if args[:2] in (('skopeo', 'inspect'), ('skopeo', 'list-tags')):
         # A registry that fails for a moment is asked again before giving up.
         args = args[:2] + ('--retry-times', '3', '--retry-delay', '5s') + args[2:]
-    result = subprocess.run(args, capture_output=True, timeout=300)
+    result = subprocess.run(args, capture_output=True, timeout=300,
+                            env=registry_environment() if args[0] == 'skopeo' else None)
     if result.returncode:
         # Tool errors may contain credentials or environment values.
         reason = registry_error(result.stderr) if args[0] == 'skopeo' else None
@@ -139,6 +165,55 @@ def without_guest_identity(config):
     time and identity of the guest, which Proxmox writes and renews on its own.
     It is never a setting of the application."""
     return b''.join(line for line in config.splitlines(keepends=True) if not line.startswith(b'meta: '))
+
+
+GUEST_UID = re.compile(r'(?:^|,)uid=[a-z0-9]+(?:,|$)')
+
+
+@functools.lru_cache(maxsize=1)
+def restore_knows_identity():
+    """Whether `pct restore` of this host has the identity override. The
+    identity is written by the guest library and the option belongs to `pct`:
+    Proxmox VE upgrades them as separate packages."""
+    try:
+        result = subprocess.run(['pct', 'help', 'restore', '--verbose'], capture_output=True, timeout=60,
+                                check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return b'allow-identity-mismatch' in result.stdout
+
+
+def guest_identity_override(config):
+    """The `pct restore` option to restore a verified backup of an
+    installation over its own container `config`. Proxmox VE refuses a backup
+    whose guest identity differs from the container's: a container the
+    operation created again has a new one, and a guest created before
+    identities existed gets its first one with a later configuration write,
+    such as the backup itself. A `pct` without the option does not check
+    identities, and restores without it."""
+    meta = parse_config(config.split(b'\n[', 1)[0]).get('meta', '')
+    if not GUEST_UID.search(meta) or not restore_knows_identity():
+        return []
+    return ['--allow-identity-mismatch', '1']
+
+
+def listed_snapshots(config):
+    """The snapshots of the user a configuration file lists, newest first,
+    with the time each was taken. The one a backup leaves while it runs is
+    not the user's, nor are the pending changes of Proxmox."""
+    if isinstance(config, bytes):
+        config = config.decode(errors='replace')
+    found, current = [], None
+    for line in config.splitlines():
+        if line.startswith('['):
+            match = re.fullmatch(r'\[([A-Za-z][A-Za-z0-9_-]*)\]', line.strip())
+            current = None
+            if match and match.group(1) != 'vzdump':
+                current = {'name': match.group(1), 'time': None}
+                found.append(current)
+        elif current is not None and line.startswith('snaptime: ') and line[10:].strip().isdigit():
+            current['time'] = int(line[10:].strip())
+    return sorted(found, key=lambda snapshot: snapshot['time'] or 0, reverse=True)
 
 
 def parse_config(data):
@@ -337,6 +412,8 @@ def image_repository(reference):
 # Images their publisher serves now from another repository: the same image,
 # with the same digests, under another name. The previous address no longer
 # answers anonymous requests, so saved recipes follow the image to the new one.
+# Kept in the engine: a move rewrites every saved recipe that names the old
+# repository, so it is reviewed with the code and not taken from catalog data.
 MOVED_IMAGE_REPOSITORIES = {
     'docker.stirlingpdf.com/stirlingtools/stirling-pdf': 'ghcr.io/stirling-tools/stirling-pdf',
 }
@@ -374,9 +451,456 @@ def follow_moved_image(template):
         source['image_repository_url'] = 'https://' + new
 
 
+def catalog_directories():
+    """The catalog shipped with the engine and the reviewed ones it downloaded."""
+    engine = Path(__file__).resolve().parent
+    cache = engine.parent.parent / 'catalog-cache' if engine.parent.name == 'engine' else engine.parent / '.catalog-cache'
+    snapshots = sorted(path for path in (cache / 'snapshots').glob('*') if path.is_dir()) \
+        if (cache / 'snapshots').is_dir() else []
+    return [engine.parent / 'catalog', *snapshots]
+
+
+TAG = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}')
+NUMBER = re.compile(r'[0-9]{1,9}')
+
+
+def tracking_entry(entry):
+    """A version tracking declaration of a recipe, checked: None when it is
+    not one the engine can follow."""
+    if not isinstance(entry, dict):
+        return None
+    repository, pattern, sequential = entry.get('repository'), entry.get('pattern'), entry.get('sequential')
+    if (not isinstance(repository, str) or not repository or not isinstance(pattern, str)
+            or not 0 < len(pattern) <= 256 or sequential not in (None, 'branch')):
+        return None
+    try:
+        groups = re.compile(pattern).groups
+    except re.error:
+        return None
+    if groups < (2 if sequential == 'branch' else 1):
+        return None
+    return {'repository': image_repository(moved_reference(repository)), 'pattern': pattern,
+            'sequential': sequential}
+
+
+def declared_version_tracking(template, repository):
+    """The version tracking a recipe declares for one image repository."""
+    lifecycle = (template or {}).get('lifecycle') if isinstance(template, dict) else None
+    entries = lifecycle.get('version_tracking') if isinstance(lifecycle, dict) else None
+    for entry in entries if isinstance(entries, list) else ():
+        checked = tracking_entry(entry)
+        if checked and checked['repository'] == repository:
+            return checked
+    return None
+
+
+def active_catalog():
+    """The catalog the menu installs and modifies from: the snapshot its
+    channel points to when the engine accepts it, otherwise the one shipped
+    with the engine."""
+    root = Path(__file__).resolve().parent.parent
+    source = str(root / 'src')
+    try:
+        if source not in sys.path:
+            sys.path.append(source)
+        from proxmenux_oci.catalog_refresh import current_catalog
+        return Path(current_catalog(root))
+    except (ImportError, OSError, ValueError):
+        return root / 'catalog'
+
+
+def stacked(recipe):
+    """Whether a recipe installs as a stack of several containers."""
+    services = (recipe.get('compose_stack') or {}).get('services') if isinstance(recipe, dict) else None
+    return isinstance(services, list) and len(services) > 1
+
+
+@functools.lru_cache(maxsize=4)
+def _catalog_tracking(directory, _stamp):
+    found = {}
+    for path in sorted([*Path(directory).glob('curated/*.json'), *Path(directory).glob('apps/*.json')]):
+        try:
+            text = path.read_text(encoding='utf-8')
+            if '"version_tracking"' not in text:
+                continue
+            template = json.loads(text)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(template, dict) or not isinstance(template.get('id'), str):
+            continue
+        lifecycle = template.get('lifecycle')
+        entries = lifecycle.get('version_tracking') if isinstance(lifecycle, dict) else None
+        for entry in entries if isinstance(entries, list) else ():
+            checked = tracking_entry(entry)
+            if checked:
+                found.setdefault((template['id'], stacked(template), checked['repository']), checked)
+    return found
+
+
+def catalog_version_tracking(recipe, repository):
+    """The version tracking the active catalog declares now for an image of
+    the recipe an installation was made from, the stack's for its members:
+    installations made before their recipe declared it follow it too. None
+    for a definition the user wrote, which keeps the tags it was given."""
+    proxmox = recipe.get('proxmox') if isinstance(recipe, dict) else None
+    if (not isinstance(recipe, dict) or not isinstance(recipe.get('id'), str)
+            or isinstance(proxmox, dict) and proxmox.get('custom_definition')):
+        return None
+    directory = active_catalog()
+    try:
+        stamp = max(item.stat().st_mtime_ns for item in (directory, directory / 'apps', directory / 'curated')
+                    if item.exists())
+    except (OSError, ValueError):
+        return None
+    found = _catalog_tracking(str(directory), stamp).get((recipe['id'], stacked(recipe), repository))
+    return dict(found) if found else None
+
+
+@functools.lru_cache(maxsize=4)
+def _catalog_volume_files(directory, _stamp):
+    """The files each application of the catalog keeps in a data volume, read
+    from its recipe composed as an installation is made: with its overlay,
+    which is where the catalog declares them."""
+    from proxmenux_oci.catalog import Catalog
+    catalog = Catalog(Path(__file__).resolve().parent.parent, catalog_dir=Path(directory))
+    found = {}
+    for item in catalog.load_index().get('applications') or []:
+        if not isinstance(item, dict) or not isinstance(item.get('id'), str):
+            continue
+        sources = [catalog.catalog_dir / 'overlays' / f"{item['id']}.json",
+                   catalog.catalog_dir / 'apps' / f"{item['id']}.json"]
+        if isinstance(item.get('curated_path'), str):
+            sources.append(catalog._curated_path(item))
+        try:
+            if not any(path.is_file() and '"volume_files"' in path.read_text(encoding='utf-8')
+                       for path in sources):
+                continue
+            template = catalog._compose_item(item)
+        except Exception:
+            # An application of the catalog that cannot be read says nothing
+            # about the installations of another one.
+            continue
+        if not isinstance(template, dict) or not isinstance(template.get('id'), str):
+            continue
+        image = (template.get('container_contract') or {}).get('image') or {}
+        entries = ((template.get('proxmox') or {}).get('installer_profile') or {}).get('volume_files')
+        if isinstance(image.get('reference'), str) and isinstance(entries, list) and entries:
+            key = (template['id'], stacked(template), image_repository(moved_reference(image['reference'])))
+            found.setdefault(key, json.dumps(entries))
+    return found
+
+
+def follow_catalog_volume_files(template):
+    """Give a saved recipe the files the active catalog now keeps in a data
+    volume for the same application and image, when the recipe says nothing
+    of them: installations made before their recipe declared a file, such as
+    a settings file the application writes next to its code, keep it from
+    their next update on. A definition the user wrote is left as it is."""
+    proxmox = template.get('proxmox') if isinstance(template, dict) else None
+    profile = proxmox.get('installer_profile') if isinstance(proxmox, dict) else None
+    image = (template.get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    if (not isinstance(template.get('id') if isinstance(template, dict) else None, str)
+            or not isinstance(proxmox, dict) or proxmox.get('custom_definition')
+            or isinstance(profile, dict) and 'volume_files' in profile
+            or not isinstance(image, dict) or not isinstance(image.get('reference'), str)):
+        return
+    directory = active_catalog()
+    try:
+        stamp = max(item.stat().st_mtime_ns for item in (directory, directory / 'index.json', directory / 'apps',
+                                                         directory / 'curated', directory / 'overlays')
+                    if item.exists())
+        found = _catalog_volume_files(str(directory), stamp).get(
+            (template['id'], stacked(template), image_repository(moved_reference(image['reference']))))
+    except Exception:
+        # A catalog that cannot be read leaves the recipe as it was saved.
+        return
+    if not found:
+        return
+    # Only when they fit the volumes of the saved recipe.
+    import oci_volume_files
+    candidate = {'container_contract': template.get('container_contract'),
+                 'proxmox': {'installer_profile': {'volume_files': json.loads(found)}}}
+    try:
+        oci_volume_files.entries(candidate)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return
+    proxmox.setdefault('installer_profile', {})['volume_files'] = json.loads(found)
+
+
+def version_tracking(template, recipe=None):
+    """How updates follow the versions of the image of a saved recipe: the
+    declaration the recipe kept, or the one the catalog makes now for the
+    recipe the installation was made from (`recipe`, the stack's for its
+    members; the template itself when not given). None for an image that
+    follows its tag."""
+    image = ((template or {}).get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    reference = moved_reference((image or {}).get('reference'))
+    if not isinstance(reference, str) or not reference or '@' in reference:
+        return None
+    repository = image_repository(reference)
+    return (declared_version_tracking(template, repository)
+            or catalog_version_tracking(template if recipe is None else recipe, repository))
+
+
+@functools.lru_cache(maxsize=2)
+def _catalog_items(directory, _stamp):
+    from proxmenux_oci.catalog import Catalog
+    catalog = Catalog(Path(__file__).resolve().parent.parent, catalog_dir=Path(directory))
+    found = {}
+    for item in catalog.load_index().get('applications') or []:
+        if isinstance(item, dict) and isinstance(item.get('template_id'), str):
+            found.setdefault(item['template_id'], []).append(item)
+    return found
+
+
+@functools.lru_cache(maxsize=64)
+def _catalog_recipe(directory, stamp, template_id):
+    """The recipe the catalog installs for a template id, composed as an
+    installation is made: with its overlay. None when the id names no single
+    application."""
+    matching = _catalog_items(directory, stamp).get(template_id) or []
+    if len(matching) != 1:
+        return None
+    from proxmenux_oci.catalog import Catalog
+    catalog = Catalog(Path(__file__).resolve().parent.parent, catalog_dir=Path(directory))
+    return json.dumps(catalog._compose_item(matching[0]))
+
+
+def catalog_image_change(template, recipe=None):
+    """The image the active catalog installs now for the recipe an
+    installation was made from, when it is not the one the installation
+    keeps: another repository, or another tag for an image that follows its
+    tag. An update keeps the image of the installation, so this is what tells
+    the user the catalog moved on. None when both agree, for a definition the
+    user wrote, for a stack and for an image pinned by digest."""
+    recipe = template if recipe is None else recipe
+    image = ((template or {}).get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    reference = moved_reference((image or {}).get('reference'))
+    proxmox = recipe.get('proxmox') if isinstance(recipe, dict) else None
+    if (not isinstance(reference, str) or not reference or '@' in reference or not isinstance(recipe, dict)
+            or not isinstance(recipe.get('id'), str) or stacked(recipe) or stacked(template)
+            or isinstance(proxmox, dict) and proxmox.get('custom_definition')):
+        return None
+    directory = active_catalog()
+    try:
+        stamp = max(item.stat().st_mtime_ns for item in (directory / 'index.json', directory / 'apps',
+                                                         directory / 'curated', directory / 'overlays')
+                    if item.exists())
+        composed = _catalog_recipe(str(directory), stamp, recipe['id'])
+        current = json.loads(composed) if composed else None
+        latest = moved_reference(current['container_contract']['image']['reference']) if current else None
+    except Exception:
+        # A catalog that cannot be read says nothing about the installation.
+        return None
+    if not isinstance(latest, str) or '@' in latest or current.get('id') != recipe['id'] or stacked(current):
+        return None
+    if image_repository(latest) != image_repository(reference):
+        return latest
+    # One of the images the recipe offers to choose from at installation.
+    choices = (((current.get('proxmox') or {}).get('installer_profile') or {}).get('image_choices') or {})
+    offered = {item.get('tag') for item in choices.get('choices') or [] if isinstance(item, dict)} \
+        if isinstance(choices, dict) else set()
+    if image_tag(latest) == image_tag(reference) or image_tag(reference) in offered:
+        return None
+    return None if version_tracking(template, recipe) else latest
+
+
+ROOTFS_VOLUMES = 'volumes_from_rootfs'
+
+
+def rootfs_volume_targets(template):
+    """The paths of the volumes a recipe declares in `volumes_from_rootfs`:
+    volumes it added after installations were made without them, which kept
+    that path in their rootfs."""
+    profile = ((template or {}).get('proxmox') or {}).get('installer_profile') if isinstance(template, dict) else None
+    entries = profile.get(ROOTFS_VOLUMES) if isinstance(profile, dict) else None
+    return {entry['container_path'] for entry in entries if isinstance(entry, dict)
+            and isinstance(entry.get('container_path'), str)} if isinstance(entries, list) else set()
+
+
+def catalog_rootfs_volumes(template):
+    """The volumes of `volumes_from_rootfs` the active catalog declares now for
+    the recipe an installation was made from, same application and image,
+    that the saved recipe does not have: each with its preparations, ready to
+    be added to that recipe. Nothing for a definition the user wrote or a
+    stack."""
+    proxmox = template.get('proxmox') if isinstance(template, dict) else None
+    image = (template.get('container_contract') or {}).get('image') if isinstance(template, dict) else None
+    reference = moved_reference(image.get('reference')) if isinstance(image, dict) else None
+    if (not isinstance(template.get('id') if isinstance(template, dict) else None, str)
+            or not isinstance(proxmox, dict) or proxmox.get('custom_definition') or stacked(template)
+            or not isinstance(reference, str) or not reference):
+        return []
+    directory = active_catalog()
+    try:
+        # Docker Hub names are compared in their full form.
+        from oci_image_cache import normalized_reference
+        stamp = max(item.stat().st_mtime_ns for item in (directory / 'index.json', directory / 'apps',
+                                                         directory / 'curated', directory / 'overlays',
+                                                         directory / 'volume-policy.json')
+                    if item.exists())
+        composed = _catalog_recipe(str(directory), stamp, template['id'])
+        current = json.loads(composed) if composed else None
+        if (not isinstance(current, dict) or current.get('id') != template['id'] or stacked(current)
+                or image_repository(normalized_reference(current['container_contract']['image']['reference']))
+                != image_repository(normalized_reference(reference))):
+            return []
+        wanted = rootfs_volume_targets(current)
+        profile = (current.get('proxmox') or {}).get('installer_profile') or {}
+        saved = {volume.get('container_path') for volume in (template.get('container_contract') or {}).get('volumes') or []
+                 if isinstance(volume, dict)}
+        found = []
+        for volume in current['container_contract'].get('volumes') or []:
+            path = volume.get('container_path') if isinstance(volume, dict) else None
+            if (path not in wanted or path in saved or 'managed-volume' not in (volume.get('installation_choice') or [])
+                    or not isinstance((volume.get('managed_volume') or {}).get('default_size_gb'), int)):
+                continue
+            found.append({'volume': copy.deepcopy(volume),
+                          'profile': {key: [copy.deepcopy(item) for item in profile.get(key) or []
+                                            if isinstance(item, dict) and item.get('container_path') == path]
+                                      for key in (ROOTFS_VOLUMES, 'volume_preparations', 'volume_seeds')}})
+        return found
+    except Exception:
+        # A catalog that cannot be read leaves the recipe as it was saved.
+        return []
+
+
+def installed_recipe(record, primary=None):
+    """The recipe an installation was made from: the stack's for a member of
+    one, read from its main container (`primary`); {} when that is unknown."""
+    if not isinstance(record, dict):
+        return {}
+    for holder in (record, primary):
+        stack = holder.get('stack') if isinstance(holder, dict) else None
+        if isinstance(stack, dict) and isinstance(stack.get('template'), dict):
+            return stack['template']
+    member = record.get('stack_member')
+    if isinstance(member, dict) and member.get('primary_vmid') not in (None, record.get('vmid')):
+        return {}
+    return record.get('template') if isinstance(record.get('template'), dict) else {}
+
+
+def image_tag(reference):
+    name = reference.split('@', 1)[0].rsplit('/', 1)[-1]
+    return name.split(':', 1)[1] if ':' in name else 'latest'
+
+
+def release(tag, tracking):
+    """The numeric components of a release tag, compared as integers; None
+    for any other tag, such as a candidate, a variant or a moving tag."""
+    match = re.fullmatch(tracking['pattern'], tag) if isinstance(tag, str) and TAG.fullmatch(tag) else None
+    if not match or not all(isinstance(group, str) and NUMBER.fullmatch(group) for group in match.groups()):
+        return None
+    return tuple(int(group) for group in match.groups())
+
+
+def next_release(installed, tags, tracking):
+    """The tag an update of the installed release moves to, or None when no
+    newer release is published. An image updated by branch (every component
+    but the last) takes the newest release of its own branch first, and only
+    then the newest release of the next branch: it never skips one."""
+    current = release(installed, tracking)
+    if current is None:
+        return None
+    newer = {}
+    for tag in sorted(tag for tag in tags if isinstance(tag, str)):
+        value = release(tag, tracking)
+        if value is not None and value > current:
+            newer.setdefault(value, tag)
+    if not newer:
+        return None
+    if tracking.get('sequential') == 'branch':
+        same = [value for value in newer if value[:-1] == current[:-1]]
+        branch = current[:-1] if same else min(value[:-1] for value in newer)
+        return newer[max(value for value in newer if value[:-1] == branch)]
+    return newer[max(newer)]
+
+
+def list_tags(repository):
+    """The tags the registry publishes for an image repository."""
+    data = json.loads(command('skopeo', 'list-tags', 'docker://' + repository))
+    tags = data.get('Tags') if isinstance(data, dict) else None
+    if not isinstance(tags, list):
+        raise RuntimeError(translate('Could not query the image registry'))
+    return [tag for tag in tags if isinstance(tag, str)]
+
+
+def update_reference(template, published=None, after=None, recipe=None):
+    """The reference an update installs for an image that follows its
+    versions: the next release the registry publishes. None when the image
+    follows its tag, its tag names no release, or no newer one exists.
+    `published` keeps the tags read, by repository, for the next calls.
+    `after` is a newer release that serves the installed image: the release
+    taken is the one that follows it. `recipe` is the one the installation
+    was made from, as for version_tracking()."""
+    tracking = version_tracking(template, recipe)
+    if not tracking:
+        return None
+    reference = moved_reference(template['container_contract']['image']['reference'])
+    if after is not None:
+        if not isinstance(after, str) or image_repository(after) != image_repository(reference):
+            raise ValueError(translate('Invalid image tag.'))
+        reference = after
+    installed = image_tag(reference)
+    if release(installed, tracking) is None:
+        return None
+    repository = image_repository(reference)
+    published = {} if published is None else published
+    if repository not in published:
+        published[repository] = list_tags(repository)
+    target = next_release(installed, published[repository], tracking)
+    return f'{repository}:{target}' if target else None
+
+
+def update_references(templates, published=None, recipe=None):
+    """The reference each recipe of the members of a stack updates to, by
+    key. The members that run the same image move together, from the oldest
+    release any of them has, and none of them moves back. `recipe` is the
+    stack's, the one the installation was made from."""
+    published = {} if published is None else published
+    groups = {}
+    for key, template in templates.items():
+        tracking = version_tracking(template, {} if recipe is None else recipe)
+        if not tracking:
+            continue
+        reference = moved_reference(template['container_contract']['image']['reference'])
+        value = release(image_tag(reference), tracking)
+        if value is not None:
+            groups.setdefault(image_repository(reference), []).append((value, key, tracking))
+    result = {}
+    for members in groups.values():
+        _, oldest, tracking = min(members, key=lambda member: member[0])
+        target = update_reference(templates[oldest], published, recipe={} if recipe is None else recipe)
+        if not target:
+            continue
+        wanted = release(image_tag(target), tracking)
+        result.update({key: target for value, key, _ in members if wanted is not None and wanted > value})
+    return result
+
+
+def with_image_reference(template, reference):
+    """Point a recipe at another tag of the same image repository: the
+    release an update of an image that follows its versions moved to."""
+    image = template['container_contract']['image']
+    current = moved_reference(image['reference'])
+    if (not isinstance(reference, str) or '@' in reference or image_repository(reference) != image_repository(current)
+            or not TAG.fullmatch(image_tag(reference)) or not reference.endswith(':' + image_tag(reference))):
+        raise ValueError(translate('Invalid image tag.'))
+    image['reference'] = reference
+    image['tag'] = image_tag(reference)
+    return template
+
+
 def postgres_major(image):
     return next((value.split('=', 1)[1] for value in (image or {}).get('defaults', {}).get('Env') or []
                  if isinstance(value, str) and value.startswith('PG_MAJOR=')), None)
+
+
+def validate_database_transition(previous, candidate):
+    """The data of one PostgreSQL major version does not start on another."""
+    old = postgres_major(previous)
+    if old is not None and old != postgres_major(candidate):
+        raise ValueError(translate('The new image changes the PostgreSQL major version; the data must be migrated before updating'))
 
 
 def same_major_reference(reference, current, candidate):

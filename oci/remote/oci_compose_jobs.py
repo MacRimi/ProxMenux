@@ -223,12 +223,23 @@ def _socket_name(lxcpath=LXC_PATH):
     return f'lxc/{value:016x}/{lxcpath}'
 
 
+def check_monitor_abi():
+    """The LXC monitor version this helper can read, without subscribing.
+    Raises JobError when the end of a job could not be read on this host."""
+    try:
+        version = subprocess.run([MONITOR, '--version'], capture_output=True, text=True,
+                                 check=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError) as error:
+        raise JobError('The native LXC monitor version cannot be read') from error
+    if version not in SUPPORTED_VERSIONS or FRAME.size != 264:
+        raise JobError('Unsupported native LXC monitor ABI; refusing to guess job completion'
+                       + (f' (lxc-monitor {version})' if version else ''))
+    return version
+
+
 @contextlib.contextmanager
 def _subscription():
-    version = subprocess.run([MONITOR, '--version'], capture_output=True, text=True,
-                             check=True, timeout=10).stdout.strip()
-    if version not in SUPPORTED_VERSIONS or FRAME.size != 264:
-        raise JobError('Unsupported native LXC monitor ABI; refusing to guess job completion')
+    version = check_monitor_abi()
     # This CLI only bootstraps monitord when no other container has started it.
     # Its lossy textual exit status is NEVER consumed.
     primer = subprocess.Popen([MONITOR, '-n', '^$'], stdin=subprocess.DEVNULL,

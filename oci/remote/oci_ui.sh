@@ -41,9 +41,11 @@ _oci_spinner() {
   done
 }
 
+# SIGKILL: a rollback that ignores the terminal signals passes that on to the
+# spinner it starts.
 stop_spinner() {
   if [[ -n $_OCI_SPINNER_PID ]]; then
-    kill "$_OCI_SPINNER_PID" 2>/dev/null || true
+    kill -KILL "$_OCI_SPINNER_PID" 2>/dev/null || true
     wait "$_OCI_SPINNER_PID" 2>/dev/null || true
     _OCI_SPINNER_PID=""
   fi
@@ -106,6 +108,12 @@ oci_log() {
   return 0
 }
 
+# $1: VMID. What an s6-overlay image printed inside the container while its
+# console is a terminal, into the log before a recovery destroys it.
+oci_uncaught_output() {
+  python3 "${SCRIPT_DIR}/oci_uncaught_log.py" "$1" >>"${OCI_LOG:-/dev/stderr}" 2>/dev/null || true
+}
+
 # Runs a command with its output in the log instead of the terminal.
 oci_quiet() {
   if [[ -n $OCI_LOG ]]; then
@@ -143,6 +151,10 @@ oci_create_container() {
   shift 2
   local path=$archive rootfs="/var/lib/lxc/${vmid}/rootfs" log=${OCI_LOG:-/dev/null}
   local total_mib=0 base_mib="" used_mib extracted_mib percentage pid status=0 elapsed=0 mounted=0 extracting=0
+  if [[ ${OCI_NATIVE_ACTIVE:-0} == 1 ]]; then
+    oci_native_create_options "$vmid" "$archive" "$@" || return 1
+    set -- "${OCI_NATIVE_OPTIONS[@]}"
+  fi
   [[ $path == /* ]] || path=$(pvesm path "$archive" 2>/dev/null || true)
   if [[ -n ${VERIFY_OCI_ARCHIVE:-} && -f $path ]]; then
     total_mib=$(python3 "$VERIFY_OCI_ARCHIVE" --extracted-mib "$path" 2>/dev/null || printf '0')
@@ -223,9 +235,11 @@ oci_apply_extra_mounts() {
 
 # The USB, serial or GPU nodes the user added to the application container of
 # a multi-container application, from `.extra_devices` of the deployment.
-# Argument: VMID. Each node keeps its path, with the group it has on the host.
+# Arguments: VMID and the installation of the container, which the udev rule
+# of its USB devices names. Each node keeps its path, with the group it has on
+# the host.
 oci_apply_extra_devices() {
-  local vmid=$1 path mode deny_write gid index count=0
+  local vmid=$1 instance=${2:-} path mode deny_write gid index count=0
   while IFS=$'\t' read -r path mode deny_write; do
     [[ -n $path ]] || continue
     [[ $path == /dev/* && $path != *","* && $path != *[[:space:]]* && $path != *".."* ]] \
@@ -248,7 +262,8 @@ oci_apply_extra_devices() {
   if (( usb_count > 0 )); then
     usb_file=$(mktemp)
     jq '{devices: [.extra_devices[] | select(.kind == "usb")]}' "$DEPLOYMENT_FILE" >"$usb_file"
-    if ! oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" apply "$vmid" "$usb_file"; then
+    if ! oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" apply "$vmid" "$usb_file" \
+        ${instance:+--instance "$instance"}; then
       rm -f "$usb_file"
       die "$(translate "Could not add the USB devices to the container")"
     fi

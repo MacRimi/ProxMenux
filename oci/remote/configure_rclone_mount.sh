@@ -86,7 +86,8 @@ STATUS=$(pct status "$VMID" | awk '{print $2}')
 if [[ $STATUS != running ]]; then
   oci_log "Starting CT $VMID temporarily to check the remote"
   oci_quiet pct start "$VMID"
-  for _ in $(seq 1 30); do
+  STARTED=$SECONDS
+  while (( SECONDS - STARTED < 60 )); do
     pct exec "$VMID" -- /usr/local/bin/rclone version >/dev/null 2>&1 && break
     sleep 1
   done
@@ -189,14 +190,15 @@ msg_info "$(translate "Starting Rclone and waiting for the FUSE mount...")"
 oci_quiet pct start "$VMID"
 PUBLISHED_RW="$SHARED_RW/$MOUNT_NAME"
 PUBLISHED_RO="$SHARED_RO/$MOUNT_NAME"
-for attempt in $(seq 1 120); do
+STARTED=$SECONDS
+while (( SECONDS - STARTED < 120 )); do
   if mountpoint -q "$PUBLISHED_RW" && mountpoint -q "$PUBLISHED_RO"; then
     break
   fi
   [[ $(pct status "$VMID" 2>/dev/null) == 'status: running' ]] \
     || die "$(translate "The container stopped before publishing the mount")"
-  msg_progress "$(translate "Waiting for the FUSE mount:") ${attempt}/120 s"
   sleep 1
+  msg_progress "$(translate "Waiting for the FUSE mount:") $((SECONDS - STARTED))/120 s"
 done
 mountpoint -q "$PUBLISHED_RW" || die "$(translate "The read/write view was not published")"
 mountpoint -q "$PUBLISHED_RO" || die "$(translate "The read-only view was not published")"

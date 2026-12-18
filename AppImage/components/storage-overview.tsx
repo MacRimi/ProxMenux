@@ -1,7 +1,6 @@
 "use client"
 
-import { StorageUsage } from "./storage-usage"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties, type KeyboardEvent } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { HardDrive, Database, AlertTriangle, CheckCircle2, XCircle, Square, Thermometer, Archive, Info, Clock, Usb, Server, Activity, FileText, Play, Loader2, Download, Plus, Trash2, Settings, Power, EyeOff } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -13,12 +12,16 @@ import { fetchApi } from "../lib/api-config"
 import { formatStorage as sharedFormatStorage } from "../lib/utils"
 import { DiskTemperatureDetailModal } from "./disk-temperature-detail-modal"
 import { DiskTemperatureCard } from "./disk-temperature-card"
-import { getDiskType as resolveDiskType } from "../lib/disk-type"
+import { DiskTempSparkline } from "./disk-temp-sparkline"
+import { getDiskType as resolveDiskType, diskTemperatureClass, diskHasSmart, diskTypeBadge, type DiskType } from "../lib/disk-type"
 import { APP_VERSION } from "../lib/version"
 import { useT } from "@/lib/i18n/provider"
 import { useGroupDisksByController } from "../lib/storage-display"
 import { useAccess } from "../lib/access"
 import { ZfsBootDisks } from "./zfs-boot-disks"
+import { measureText } from "../lib/measure-text"
+import { LIST_ROW_BG, LIST_ROW_HOVER, LIST_TRACK } from "./list-rows"
+import { STORAGE_ANALYSIS_EVENT } from "./storage-usage"
 import {
   useDiskTempThresholds,
   loadDiskTempThresholds,
@@ -87,10 +90,20 @@ interface DiskInfo {
   used?: number
   available?: number
   usage_percent?: number
-  reallocated_sectors?: number
-  pending_sectors?: number
-  crc_errors?: number
+  // null when smartctl never read them (no SMART, or the read failed).
+  reallocated_sectors?: number | null
+  pending_sectors?: number | null
+  crc_errors?: number | null
   rotation_rate?: number
+  // "eMMC" | "SD" for a card bound by the kernel's MMC core.
+  media_kind?: string | null
+  // Wear an eMMC reports itself: rated life used and spare blocks state.
+  emmc_health?: {
+    life_used?: string
+    life_used_pct?: number
+    reserve?: "normal" | "warning" | "urgent"
+    health?: string
+  } | null
   power_cycles?: number
   percentage_used?: number // NVMe: Percentage Used (0-100)
   media_wearout_indicator?: number // SSD: Media Wearout Indicator
@@ -196,6 +209,7 @@ interface StorageController {
 
 interface StorageData {
   total: number
+  total_bytes?: number
   used: number
   available: number
   disks: DiskInfo[]
@@ -217,6 +231,7 @@ interface ProxmoxStorage {
   available: number
   percent: number
   capacity_known?: boolean
+  excluded?: boolean
   node: string // Added node property for detailed debug logging
 }
 
@@ -587,6 +602,11 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     if (n < 10) return "warn"
     return "fail"
   }
+  // Spare blocks of an eMMC, as its pre-EOL indicator reports them.
+  const reserveTone = (reserve: string): "ok" | "warn" | "fail" =>
+    reserve === "urgent" ? "fail" : reserve === "warning" ? "warn" : "ok"
+  const reserveToneClass = (reserve: string) =>
+    ({ ok: "text-green-500", warn: "text-yellow-500", fail: "text-red-500" })[reserveTone(reserve)]
   const smartStatusTone = (s: string | undefined): "ok" | "warn" | "fail" => {
     const v = (s || "").toLowerCase()
     if (v === "passed" || v === "ok") return "ok"
@@ -652,7 +672,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
   // footer with serial + "Ver detalles →". Replaces the previous
   // duplicated mobile/desktop full-width rows.
   const renderDiskCardV2 = (disk: DiskInfo) => {
-    const type = getDiskTypeBadge(disk.name, disk.rotation_rate)
+    const type = getDiskTypeBadge(disk.name, disk.rotation_rate, disk.media_kind)
     // Pick the most relevant wear metric for the device class.
     // Wear values are percentages used, while SSD life is percentage remaining.
     const wearPct = getWearIndicator(disk)?.value ?? null
@@ -712,13 +732,15 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           {renderNoReadingBadge(disk) ? (
             renderNoReadingBadge(disk)
           ) : disk.temperature > 0 ? (
+            // The last day of its temperature beside the current reading.
             <span
-              className={`text-base font-semibold ${getTempColor(
+              className={`flex items-center gap-2.5 text-base font-semibold ${getTempColor(
                 disk.temperature,
                 disk.name,
                 disk.rotation_rate,
               )}`}
             >
+              <DiskTempSparkline diskName={disk.name} className="text-blue-500" />
               {disk.temperature}°C
             </span>
           ) : null}
@@ -788,7 +810,26 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
               <span className="font-medium">{formatHours(disk.power_on_hours)}</span>
             </div>
           )}
-          {disk.crc_errors !== undefined && (
+          {disk.emmc_health?.life_used && (
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                {t("storage.wear.lifeUsed")}
+              </span>
+              <span className="font-medium">{disk.emmc_health.life_used}</span>
+            </div>
+          )}
+          {disk.emmc_health?.reserve && (
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                {t("storage.emmcReserve")}
+              </span>
+              <span className={`font-medium flex items-center gap-1.5 ${reserveToneClass(disk.emmc_health.reserve)}`}>
+                <StatusDot tone={reserveTone(disk.emmc_health.reserve)} />
+                {t(`storage.emmcReserveStates.${disk.emmc_health.reserve}`)}
+              </span>
+            </div>
+          )}
+          {disk.crc_errors != null && (
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {t("storage.crcErrors")}
@@ -808,7 +849,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
             </div>
           )}
           {/* Reallocated only meaningful on rotating disks. */}
-          {disk.reallocated_sectors !== undefined && resolveDiskType(disk.name, disk.rotation_rate) === "HDD" && (
+          {disk.reallocated_sectors != null && resolveDiskType(disk.name, disk.rotation_rate, disk.media_kind) === "HDD" && (
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 {t("storage.reallocatedShort")}
@@ -858,13 +899,13 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     )
   }
 
-  const getTempColor = (temp: number, diskName?: string, rotationRate?: number) => {
+  const getTempColor = (temp: number, diskName?: string, rotationRate?: number, mediaKind?: string | null) => {
     if (temp === 0) return "text-gray-500"
 
     // Resolve disk class → threshold pair from the user-configurable
     // backend (single source of truth). The semantics: temp BELOW warn
     // is green, between warn and hot is amber, hot or above is red.
-    const cls: keyof DiskTempMap = resolveDiskType(diskName ?? "", rotationRate)
+    const cls: keyof DiskTempMap = diskTemperatureClass(resolveDiskType(diskName ?? "", rotationRate, mediaKind))
     const t = dtThresholds[cls]
     if (temp >= t.hot) return "text-red-500"
     if (temp >= t.warn) return "text-yellow-500"
@@ -895,8 +936,10 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     return t("storage.duration.daysShort", { days: totalDays })
   }
 
-  const formatRotationRate = (diskName: string, rpm: number | undefined) => {
-    if (getDiskType(diskName, rpm) !== "HDD") return "SSD"
+  const formatRotationRate = (diskName: string, rpm: number | undefined, mediaKind?: string | null) => {
+    const diskType = getDiskType(diskName, rpm, mediaKind)
+    if (diskType === "eMMC" || diskType === "SD") return diskType
+    if (diskType !== "HDD") return "SSD"
     return rpm && rpm > 0 ? `${rpm.toLocaleString()} RPM` : t("common.notAvailable")
   }
 
@@ -904,27 +947,11 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
   // doesn't need to be touched. The actual rules live in
   // lib/disk-type.ts (single source of truth across Storage page,
   // Hardware page, and any future consumer).
-  const getDiskType = (diskName: string, rotationRate: number | undefined): string =>
-    resolveDiskType(diskName, rotationRate)
+  const getDiskType = (diskName: string, rotationRate: number | undefined, mediaKind?: string | null): DiskType =>
+    resolveDiskType(diskName, rotationRate, mediaKind)
 
-  const getDiskTypeBadge = (diskName: string, rotationRate: number | undefined) => {
-    const diskType = getDiskType(diskName, rotationRate)
-    const badgeStyles: Record<string, { className: string; label: string }> = {
-      NVMe: {
-        className: "bg-purple-500/10 text-purple-500 border-purple-500/20",
-        label: "NVMe",
-      },
-      SSD: {
-        className: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
-        label: "SSD",
-      },
-      HDD: {
-        className: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-        label: "HDD",
-      },
-    }
-    return badgeStyles[diskType]
-  }
+  const getDiskTypeBadge = (diskName: string, rotationRate: number | undefined, mediaKind?: string | null) =>
+    diskTypeBadge(resolveDiskType(diskName, rotationRate, mediaKind))
 
   const handleDiskClick = async (disk: DiskInfo) => {
     setSelectedDisk(disk)
@@ -1042,7 +1069,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
   }
 
   const getWearIndicator = (disk: DiskInfo): { value: number; label: string } | null => {
-    const diskType = getDiskType(disk.name, disk.rotation_rate)
+    const diskType = getDiskType(disk.name, disk.rotation_rate, disk.media_kind)
 
     // An NVMe drive behind a USB bridge is named sdX but still reports its NVMe wear.
     if (typeof disk.percentage_used === "number") {
@@ -1114,18 +1141,19 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     let unavailable = 0
 
     storageData.disks.forEach((disk) => {
+      const diskType = getDiskType(disk.name, disk.rotation_rate, disk.media_kind)
+      const hasReading = typeof disk.temperature === "number" && Number.isFinite(disk.temperature) && disk.temperature > 0
+      // eMMC and SD cards have no temperature sensor: not a missing reading.
+      if (!hasReading && !diskHasSmart(diskType)) return
       // Match disk rows: policy-suppressed cached readings are not live temperatures.
-      if (disk.standby || disk.excluded || typeof disk.temperature !== "number" ||
-          !Number.isFinite(disk.temperature) || disk.temperature <= 0) {
+      if (disk.standby || disk.excluded || !hasReading) {
         unavailable++
         return
       }
 
       // Only usable readings enter the existing configurable threshold lookup.
       // Keep the resolver and defaults shared with the per-disk temperature badge.
-      const diskType = getDiskType(disk.name, disk.rotation_rate)
-      const cls: keyof DiskTempMap =
-        diskType === "NVMe" ? "NVMe" : diskType === "SSD" ? "SSD" : "HDD"
+      const cls: keyof DiskTempMap = diskTemperatureClass(diskType)
       const t = dtThresholds[cls]
       if (disk.temperature >= t.hot) critical++
       else if (disk.temperature >= t.warn) warning++
@@ -1137,12 +1165,14 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
 
   const getDiskTypesBreakdown = () => {
     if (!storageData || !Array.isArray(storageData.disks)) {
-      return { nvme: 0, ssd: 0, hdd: 0, usb: 0 }
+      return { nvme: 0, ssd: 0, hdd: 0, emmc: 0, sd: 0, usb: 0 }
     }
 
     let nvme = 0
     let ssd = 0
     let hdd = 0
+    let emmc = 0
+    let sd = 0
     let usb = 0
 
     storageData.disks.forEach((disk) => {
@@ -1150,13 +1180,15 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
         usb++
         return
       }
-      const diskType = getDiskType(disk.name, disk.rotation_rate)
+      const diskType = getDiskType(disk.name, disk.rotation_rate, disk.media_kind)
       if (diskType === "NVMe") nvme++
       else if (diskType === "SSD") ssd++
       else if (diskType === "HDD") hdd++
+      else if (diskType === "eMMC") emmc++
+      else if (diskType === "SD") sd++
     })
 
-    return { nvme, ssd, hdd, usb }
+    return { nvme, ssd, hdd, emmc, sd, usb }
   }
 
   const getWearProgressColor = (wearPercent: number): string => {
@@ -1271,9 +1303,37 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     )
   }
 
+  // Proxmox storage, ZFS pools and remote mounts share their columns: the bar,
+  // its figures and the state fall at the same place in every list. The first
+  // column is measured in the browser: the longest name in the font of the
+  // rows and the longest type in the font of the badges, so no name is cut and
+  // no space is left over.
+  const listNames = [
+    ...(proxmoxStorage?.storage ?? []).map((storage) => storage?.name || ""),
+    ...(storageData.zfs_pools ?? []).map((pool) => pool.name),
+    ...remoteMounts.map((mount) => mount.target),
+  ]
+  const listTypes = [
+    ...(proxmoxStorage?.storage ?? []).map((storage) => storage?.type || ""),
+    ...remoteMounts.map((mount) => mount.fstype || ""),
+  ]
+  const nameWidth = measureText(listNames, 500, 14)
+  const typeWidth = measureText(listTypes, 600, 12)
+  const listColumns = {
+    // A name longer than 22rem is cut, with the whole name in its tooltip.
+    "--name-w": nameWidth ? `min(${Math.ceil(nameWidth) + 2}px, 22rem)` : "10rem",
+    "--type-w": typeWidth ? `${Math.ceil(typeWidth) + 22}px` : "5rem",
+    "--name-col": "calc(var(--name-w) + var(--type-w) + 0.75rem)",
+  } as CSSProperties
+  // Rows as the VM and LXC list: a background a little lighter than the card,
+  // lighter still under the pointer, and a translucent track for the bars.
+  const listRowBg = `border-0 ${LIST_ROW_BG}`
+  const listRowHover = LIST_ROW_HOVER
+  const listTrack = LIST_TRACK
+  const listRowColumns = "md:grid-cols-[var(--name-col)_minmax(8rem,1fr)_9.5rem_8.5rem_6.5rem]"
+
   return (
     <div className="space-y-6">
-      {!disksOnly && <div className="flex justify-end"><StorageUsage /></div>}
       {/* Storage Summary */}
       {!disksOnly && <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 xl:gap-6">
         {/* ── Total Storage (preview restyle: headline + stacked bar Local·Remote·Free) ── */}
@@ -1440,7 +1500,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
         {(() => {
           const total = Math.max(1, storageData.disk_count || 0)
           const seg = 100 / total
-          const allTemperaturesNormal = storageData.disks.length > 0 && diskHealthBreakdown.unavailable === 0 && diskHealthBreakdown.warning === 0 && diskHealthBreakdown.critical === 0
+          const allTemperaturesNormal = diskHealthBreakdown.normal > 0 && diskHealthBreakdown.unavailable === 0 && diskHealthBreakdown.warning === 0 && diskHealthBreakdown.critical === 0
           const healthBadge = storageData.disks.length === 0
             ? <Badge variant="outline" className="bg-muted text-muted-foreground border-border">{t("storage.temperatureNoDisks")}</Badge>
             : allTemperaturesNormal
@@ -1454,10 +1514,14 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           const seg_cyan = '#06b6d4'
           const seg_blue = '#3b82f6'
           const seg_orange = '#f97316'
+          const seg_teal = '#14b8a6'
+          const seg_pink = '#ec4899'
           const segments: Array<{ color: string }> = []
           for (let i = 0; i < diskTypesBreakdown.nvme; i++) segments.push({ color: seg_purple })
           for (let i = 0; i < diskTypesBreakdown.ssd; i++) segments.push({ color: seg_cyan })
           for (let i = 0; i < diskTypesBreakdown.hdd; i++) segments.push({ color: seg_blue })
+          for (let i = 0; i < diskTypesBreakdown.emmc; i++) segments.push({ color: seg_teal })
+          for (let i = 0; i < diskTypesBreakdown.sd; i++) segments.push({ color: seg_pink })
           for (let i = 0; i < diskTypesBreakdown.usb; i++) segments.push({ color: seg_orange })
           return (
             <Card>
@@ -1466,11 +1530,22 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                 <HardDrive className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="flex items-end justify-between mb-3">
+                <div className="flex items-end justify-between gap-3 mb-3">
                   <div>
                     <span className="text-3xl font-bold leading-none">{storageData.disk_count}</span>
                     <span className="text-base font-medium ml-1 text-muted-foreground">{diskCountLabel(storageData.disk_count)}</span>
                   </div>
+                  {/* The raw capacity of every physical disk together. */}
+                  {(storageData.total_bytes ?? storageData.total) > 0 && (
+                    <div className="text-right leading-tight">
+                      <p className="text-xl font-semibold">
+                        {formatStorage(
+                          storageData.total_bytes != null ? storageData.total_bytes / 1024 ** 3 : storageData.total * 1024,
+                        )}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{t("storage.totalCapacity")}</p>
+                    </div>
+                  )}
                 </div>
                 <div className="mb-3 flex flex-col items-start gap-1 [&>div]:max-w-full [&>div]:whitespace-normal [&>div]:break-words">
                   {healthBadge}
@@ -1490,6 +1565,8 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                   {diskTypesBreakdown.nvme > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_purple }}></span>{diskTypesBreakdown.nvme} NVMe</span>}
                   {diskTypesBreakdown.ssd > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_cyan }}></span>{diskTypesBreakdown.ssd} SSD</span>}
                   {diskTypesBreakdown.hdd > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_blue }}></span>{diskTypesBreakdown.hdd} HDD</span>}
+                  {diskTypesBreakdown.emmc > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_teal }}></span>{diskTypesBreakdown.emmc} eMMC</span>}
+                  {diskTypesBreakdown.sd > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_pink }}></span>{diskTypesBreakdown.sd} SD</span>}
                   {diskTypesBreakdown.usb > 0 && <span className="flex items-center gap-1 whitespace-nowrap"><span className="w-1.5 h-1.5 rounded-full" style={{ background: seg_orange }}></span>{diskTypesBreakdown.usb} USB</span>}
                 </div>
               </CardContent>
@@ -1498,154 +1575,128 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
         })()}
       </div>}
 
-      {!disksOnly && proxmoxStorage && proxmoxStorage.storage && proxmoxStorage.storage.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Database className="h-5 w-5" />
-              {t("storage.proxmoxStorage")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {proxmoxStorage.storage
-                .filter((storage) => storage && storage.name && storage.used >= 0 && storage.available >= 0)
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((storage) => {
-                  // Check if storage is excluded from monitoring
-                  const isExcluded = storage.excluded === true
-                  const hasError = storage.status === "error" && !isExcluded
-                  const capacityKnown = storage.capacity_known ?? storage.total > 0
-                  
-                  return (
-                  <div
-                    key={storage.name}
-                    className={`border rounded-lg p-4 ${
-                      hasError 
-                        ? "border-red-500/50 bg-red-500/5" 
-                        : isExcluded 
-                          ? "border-purple-500/30 bg-purple-500/5 opacity-75" 
-                          : ""
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      {/* Desktop: Icon + Name + Badge tipo alineados horizontalmente */}
-                      <div className="hidden md:flex items-center gap-3">
-                        <Database className="h-5 w-5 text-muted-foreground" />
-                        <h3 className="font-semibold text-lg">{storage.name}</h3>
-                        <Badge className={getStorageTypeBadge(storage.type)}>{storage.type}</Badge>
-                        {/* Sprint 13: hint that this PVE storage also
-                            shows up below in Remote Mounts where the
-                            user can inspect mount options + health.
-                            Uses the default Badge size to match the
-                            adjacent type / status badges — earlier
-                            versions used text-[10px] which looked
-                            shrunken next to them. */}
-                        {/^(nfs|cifs|smb)/i.test(storage.type) && (
-                          <Badge className="bg-cyan-500/10 text-cyan-400 border-cyan-500/20">
-                            {t("storage.remoteMount")}
-                          </Badge>
-                        )}
-                        {isExcluded && (
-                          <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/20">
-                            {t("storage.excluded")}
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="flex md:hidden items-center gap-2 flex-1">
-                        <Database className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                        <Badge className={getStorageTypeBadge(storage.type)}>{storage.type}</Badge>
-                        {/^(nfs|cifs|smb)/i.test(storage.type) && (
-                          <Badge className="bg-cyan-500/10 text-cyan-400 border-cyan-500/20">
-                            {t("storage.remote")}
-                          </Badge>
-                        )}
-                        <h3 className="font-semibold text-base flex-1 min-w-0 truncate">{storage.name}</h3>
-                        {isExcluded ? (
-                          <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/20 text-[10px]">
-                            {t("storage.excluded")}
-                          </Badge>
-                        ) : (
-                          getStatusIcon(storage.status)
-                        )}
-                      </div>
-
-                      {/* Desktop: Badge active + Porcentaje */}
-                      <div className="hidden md:flex items-center gap-2">
-                        <Badge
-                          className={
-                            isExcluded
-                              ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
-                              : storage.status === "active"
-                                ? "bg-green-500/10 text-green-500 border-green-500/20"
-                                : storage.status === "namespace_restricted"
-                                  ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                                  : storage.status === "error"
-                                    ? "bg-red-500/10 text-red-500 border-red-500/20"
-                                    : "bg-gray-500/10 text-gray-500 border-gray-500/20"
-                          }
-                          title={
-                            storage.status === "namespace_restricted"
-                              ? t("storage.namespaceRestrictedTitle")
-                              : undefined
-                          }
+      {!disksOnly && proxmoxStorage && proxmoxStorage.storage && proxmoxStorage.storage.length > 0 && (() => {
+        const storages = proxmoxStorage.storage
+          .filter((storage) => storage && storage.name && storage.used >= 0 && storage.available >= 0)
+          .sort((a, b) => a.name.localeCompare(b.name))
+        // One list, ordered by what each storage is used for: disks of this
+        // node first, then storage shared over the network, then backup servers.
+        const kindOrder = (type: string) => {
+          const lower = (type || "").toLowerCase()
+          if (lower === "pbs") return 2
+          if (["dir", "lvm", "lvmthin", "zfspool", "btrfs"].includes(lower)) return 0
+          return 1
+        }
+        const items = [...storages].sort((a, b) => kindOrder(a.type) - kindOrder(b.type) || a.name.localeCompare(b.name))
+        const active = storages.filter((storage) => storage.status === "active" || storage.status === "namespace_restricted").length
+        const usageColor = (percent: number) => percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
+        const nameColumn = listColumns
+        const rowColumns = listRowColumns
+        const statusBadge = (storage: ProxmoxStorage, isExcluded: boolean) => (
+          <Badge
+            className={`whitespace-nowrap ${
+              isExcluded
+                ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
+                : storage.status === "active"
+                  ? "bg-green-500/10 text-green-500 border-green-500/20"
+                  : storage.status === "namespace_restricted"
+                    ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                    : storage.status === "error"
+                      ? "bg-red-500/10 text-red-500 border-red-500/20"
+                      : "bg-gray-500/10 text-gray-500 border-gray-500/20"
+            }`}
+            title={storage.status === "namespace_restricted" ? t("storage.namespaceRestrictedTitle") : undefined}
+          >
+            {isExcluded ? t("storage.notMonitored") : storageStatusLabel(storage.status)}
+          </Badge>
+        )
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Database className="h-5 w-5" />
+                {t("storage.proxmoxStorage")}
+                <Badge variant="outline" className="ml-1 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
+                  {t("storage.activeCount", { active, total: storages.length })}
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                  <div className="space-y-1">
+                    {items.map((storage) => {
+                      const isExcluded = storage.excluded === true
+                      const hasError = storage.status === "error" && !isExcluded
+                      const capacityKnown = storage.capacity_known ?? storage.total > 0
+                      const color = usageColor(storage.percent)
+                      return (
+                        <div
+                          key={storage.name}
+                          style={nameColumn}
+                          // An administrator opens what the storage holds.
+                          {...(capabilities.admin && !isExcluded ? {
+                            role: "button", tabIndex: 0, title: t("storageAnalysis.open"),
+                            onClick: () => window.dispatchEvent(new CustomEvent(STORAGE_ANALYSIS_EVENT, { detail: { storage: storage.name } })),
+                            onKeyDown: (event: KeyboardEvent) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault()
+                                window.dispatchEvent(new CustomEvent(STORAGE_ANALYSIS_EVENT, { detail: { storage: storage.name } }))
+                              }
+                            },
+                          } : {})}
+                          // Each storage is a card; the one an administrator can open
+                          // gets the contrast of a clickable card, as the VM rows.
+                          className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 rounded-lg px-3 py-2.5 text-sm md:gap-y-0 ${rowColumns} ${
+                            hasError ? "border border-red-500/50 bg-red-500/5" : isExcluded ? `${listRowBg} opacity-75` : listRowBg
+                          } ${capabilities.admin && !isExcluded
+                            ? `cursor-pointer transition-colors ${hasError ? "hover:bg-red-500/10" : listRowHover} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`
+                            : ""}`}
                         >
-                          {isExcluded
-                            ? t("storage.notMonitored")
-                            : storageStatusLabel(storage.status)}
-                        </Badge>
-                        {capacityKnown && <span className="text-sm font-medium">{storage.percent}%</span>}
-                      </div>
-                    </div>
-
-                    {capacityKnown ? (
-                      <div className="space-y-2">
-                        <Progress
-                          value={storage.percent}
-                          className={`h-2 ${
-                            storage.percent > 90
-                              ? "[&>div]:bg-red-500"
-                              : storage.percent > 75
-                                ? "[&>div]:bg-yellow-500"
-                                : "[&>div]:bg-blue-500"
-                          }`}
-                        />
-                        <div className="grid grid-cols-3 gap-4 text-sm">
-                          <div>
-                            <p className="text-muted-foreground">{t("storage.total")}</p>
-                            <p className="font-medium">{formatStorage(storage.total)}</p>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={storage.name}>{storage.name}</span>
+                            <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${getStorageTypeBadge(storage.type)}`}>{storage.type}</Badge>
                           </div>
-                          <div>
-                            <p className="text-muted-foreground">{t("storage.used")}</p>
-                            <p
-                              className={`font-medium ${
-                                storage.percent > 90
-                                  ? "text-red-400"
-                                  : storage.percent > 75
-                                    ? "text-yellow-400"
-                                    : "text-blue-400"
-                              }`}
-                            >
-                              {formatStorage(storage.used)}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground">{t("storage.available")}</p>
-                            <p className="font-medium text-green-400">{formatStorage(storage.available)}</p>
-                          </div>
+                          {/* On a phone the status goes up beside the name. */}
+                          <div className="flex justify-end md:order-last">{statusBadge(storage, isExcluded)}</div>
+                          {capacityKnown ? (
+                            <div className="col-span-2 flex items-center gap-2 md:col-span-1">
+                              <Progress
+                                value={storage.percent}
+                                className={`h-1.5 flex-1 ${listTrack} ${
+                                  color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"
+                                }`}
+                              />
+                              <span className="w-14 text-right tabular-nums font-medium">{Number(storage.percent).toFixed(1)}%</span>
+                            </div>
+                          ) : (
+                            <p className="col-span-2 text-muted-foreground md:col-span-3">{t("storage.capacityNotReported")}</p>
+                          )}
+                          {capacityKnown && (
+                            <>
+                              <div className="tabular-nums text-muted-foreground md:text-right">
+                                <span className={color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"}>
+                                  {formatStorage(storage.used)}
+                                </span>
+                                {" / "}{formatStorage(storage.total)}
+                              </div>
+                              <div
+                                className={`text-right tabular-nums ${
+                                  color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-green-400"
+                                }`}
+                                title={t("storage.available")}
+                              >
+                                {formatStorage(storage.available)}
+                                <span className="ml-1 text-muted-foreground">{t("storage.free").toLowerCase()}</span>
+                              </div>
+                            </>
+                          )}
                         </div>
-                      </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">{t("storage.capacityNotReported")}</p>
-                    )}
+                      )
+                    })}
                   </div>
-                  )
-                })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardContent>
+          </Card>
+        )
+      })()}
 
       {/* Sprint 13 — Remote Mounts (NFS/CIFS/SMB) detected on the
           host. Renders only when at least one is present so a
@@ -1658,13 +1709,98 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
             <CardTitle className="flex items-center gap-2">
               <Database className="h-5 w-5" />
               {t("storage.remoteMounts")}
-              <Badge variant="outline" className="ml-2 text-[10px]">
-                {remoteMounts.length}
+              <Badge variant="outline" className="ml-1 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
+                {t("storage.mountsAccessibleCount", {
+                  ok: remoteMounts.filter((mount) => mount.status !== "stale").length,
+                  total: remoteMounts.length,
+                })}
               </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
+            {/* From a tablet up: one row per mount, on the columns of the
+                Proxmox storage list, with its source below. */}
+            <div className="hidden space-y-1 md:block">
+              {remoteMounts
+                .slice()
+                .sort((a, b) => a.target.localeCompare(b.target))
+                .map((mount) => {
+                  const isStale = mount.status === "stale"
+                  const isReadonly = mount.status === "readonly"
+                  const statusClass = isStale
+                    ? "bg-red-500/10 text-red-500 border-red-500/20"
+                    : isReadonly
+                      ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                      : "bg-green-500/10 text-green-500 border-green-500/20"
+                  const total = mount.total_bytes ?? 0
+                  const used = mount.used_bytes ?? 0
+                  const free = mount.available_bytes ?? Math.max(total - used, 0)
+                  const percent = total > 0 ? (used / total) * 100 : null
+                  const color = percent === null ? "blue" : percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
+                  const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
+                  const gib = (bytes: number) => formatStorage(bytes / 1024 ** 3)
+                  return (
+                    <button
+                      key={mount.target}
+                      type="button"
+                      style={listColumns}
+                      onClick={() => setMountDetail(mount)}
+                      className={`grid w-full items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${listRowColumns} ${
+                        isStale
+                          ? "border border-red-500/50 bg-red-500/5 hover:bg-red-500/10"
+                          : isReadonly
+                            ? "border border-amber-500/40 bg-amber-500/5 hover:bg-amber-500/10"
+                            : `${listRowBg} ${listRowHover}`
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={mount.target}>{mount.target}</span>
+                        <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${getStorageTypeBadge(mount.fstype)}`}>{mount.fstype}</Badge>
+                      </div>
+                      {percent !== null ? (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <Progress
+                              value={percent}
+                              className={`h-1.5 flex-1 ${listTrack} ${color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"}`}
+                            />
+                            <span className="w-14 text-right tabular-nums font-medium">{percent.toFixed(1)}%</span>
+                          </div>
+                          <div className="text-right tabular-nums text-muted-foreground">
+                            <span className={tone}>{gib(used)}</span>{" / "}{gib(total)}
+                          </div>
+                          <div className={`text-right tabular-nums ${color === "blue" ? "text-green-400" : tone}`} title={t("storage.available")}>
+                            {gib(free)}<span className="ml-1 text-muted-foreground">{t("storage.free").toLowerCase()}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <p className={`col-span-3 ${isStale ? "text-red-400" : "text-muted-foreground"}`}>
+                          {isStale && mount.error ? mount.error : t("storage.capacityNotReported")}
+                        </p>
+                      )}
+                      <div className="flex justify-end">
+                        <Badge className={`whitespace-nowrap ${statusClass}`}>{remoteMountStatusLabel(mount.status)}</Badge>
+                      </div>
+                      <p className="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground">
+                        <span className="font-medium text-foreground">{t("storage.source")}</span>
+                        <span className="truncate font-mono text-xs">{mount.source || "—"}</span>
+                        {mount.proxmox_managed && (
+                          <Badge className="bg-blue-500/10 text-blue-400 border-blue-500/20 whitespace-nowrap">
+                            {t("storage.managedByProxmox")}
+                          </Badge>
+                        )}
+                        {mount.readonly && (
+                          <Badge className={isReadonly ? "bg-amber-500/10 text-amber-500 border-amber-500/20" : "bg-gray-500/10 text-gray-400 border-gray-500/20"}>
+                            {t("storage.readOnlyShort")}
+                          </Badge>
+                        )}
+                      </p>
+                    </button>
+                  )
+                })}
+            </div>
+            {/* On a phone each mount keeps its own card. */}
+            <div className="space-y-3 md:hidden">
               {remoteMounts
                 .slice()
                 .sort((a, b) => a.target.localeCompare(b.target))
@@ -1730,6 +1866,33 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                           {remoteMountStatusLabel(mount.status)}
                         </Badge>
                       </div>
+                      {/* Its space, as the storage list shows it on a phone. */}
+                      {(mount.total_bytes ?? 0) > 0 && (() => {
+                        const total = mount.total_bytes ?? 0
+                        const used = mount.used_bytes ?? 0
+                        const free = mount.available_bytes ?? Math.max(total - used, 0)
+                        const percent = (used / total) * 100
+                        const color = percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
+                        const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
+                        const gib = (bytes: number) => formatStorage(bytes / 1024 ** 3)
+                        return (
+                          <div className="mt-3 space-y-1.5 text-sm tabular-nums">
+                            <div className="flex items-center gap-2">
+                              <Progress
+                                value={percent}
+                                className={`h-1.5 flex-1 ${listTrack} ${color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"}`}
+                              />
+                              <span className="w-14 text-right font-medium">{percent.toFixed(1)}%</span>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <span className="text-muted-foreground"><span className={tone}>{gib(used)}</span>{" / "}{gib(total)}</span>
+                              <span className={color === "blue" ? "text-green-400" : tone}>
+                                {gib(free)}<span className="ml-1 text-muted-foreground">{t("storage.free").toLowerCase()}</span>
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })()}
                       <div className="text-xs text-muted-foreground mt-2 break-all sm:truncate">
                         <span className="font-medium text-foreground">{t("storage.source")}</span>{" "}
                         <span className="font-mono">{mount.source || "—"}</span>
@@ -1908,17 +2071,24 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
         </DialogContent>
       </Dialog>
 
-      {/* ZFS Pools */}
+      {/* ZFS Pools: one row each, opening its details. */}
       {storageData.zfs_pools && storageData.zfs_pools.length > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Database className="h-5 w-5" />
               {t("storage.zfsPools")}
+              <Badge variant="outline" className="ml-1 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
+                {t("storage.zfs.onlineCount", {
+                  online: storageData.zfs_pools.filter((pool) => (pool.health || "").toUpperCase() === "ONLINE").length,
+                  total: storageData.zfs_pools.length,
+                })}
+              </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            {/* On a phone each pool keeps its own card. */}
+            <div className="space-y-4 md:hidden">
               {storageData.zfs_pools.map((pool) => (
                 <div
                   key={pool.name}
@@ -1988,6 +2158,62 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                   </div>
                 </div>
               ))}
+            </div>
+            {/* From a tablet up: one clickable row per pool, on the columns of
+                the Proxmox storage list. */}
+            <div className="hidden space-y-1 md:block">
+              {storageData.zfs_pools.map((pool) => {
+                const color = pool.capacity == null ? "blue" : pool.capacity > 90 ? "red" : pool.capacity > 75 ? "yellow" : "blue"
+                const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
+                const dataDevices = (pool.vdevs ?? [])
+                  .filter((v) => v.class === "normal")
+                  .reduce((n, v) => n + v.devices.length, 0)
+                const problems = (pool.vdevs ?? []).some(
+                  (v) => v.devices.some((d) => zfsDeviceErrors(d) > 0) || zfsDeviceErrors(v) > 0,
+                ) || (pool.error_count ?? 0) > 0
+                return (
+                  <button
+                    key={pool.name}
+                    type="button"
+                    style={listColumns}
+                    onClick={() => setSelectedPool(pool)}
+                    className={`grid w-full items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${listRowBg} ${listRowHover} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${listRowColumns}`}
+                  >
+                    <span className="truncate font-medium" title={pool.name}>{pool.name}</span>
+                    {pool.capacity != null ? (
+                      <div className="flex items-center gap-2">
+                        <Progress
+                          value={pool.capacity}
+                          className={`h-1.5 flex-1 ${listTrack} ${color === "red" ? "[&>div]:bg-red-500" : color === "yellow" ? "[&>div]:bg-yellow-500" : "[&>div]:bg-blue-500"}`}
+                        />
+                        <span className="w-14 text-right tabular-nums font-medium">{Number(pool.capacity).toFixed(1)}%</span>
+                      </div>
+                    ) : <span />}
+                    <div className="text-right tabular-nums text-muted-foreground" title={t("storage.allocated")}>
+                      <span className={tone}>{pool.allocated}</span>{" / "}{pool.size}
+                    </div>
+                    <div className={`text-right tabular-nums ${color === "blue" ? "text-green-400" : tone}`} title={t("storage.free")}>
+                      {pool.free}<span className="ml-1 text-muted-foreground">{t("storage.free").toLowerCase()}</span>
+                    </div>
+                    <div className="flex justify-end">{getHealthBadge(pool.health)}</div>
+                    {pool.details_available && (
+                      <p className="col-span-full flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                        <span className="font-medium text-foreground">{getZfsLayoutSummary(pool)}</span>
+                        <span>|</span>
+                        <span>{t(dataDevices === 1 ? "storage.zfs.diskCountOne" : "storage.zfs.diskCountMany", { count: dataDevices })}</span>
+                        <span>|</span>
+                        <span>{getZfsScanSummary(pool.scan)}</span>
+                        {problems && (
+                          <span className="flex items-center gap-1 text-red-500">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            {t("storage.zfs.errorsReported")}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                  </button>
+                )
+              })}
             </div>
           </CardContent>
         </Card>
@@ -2330,45 +2556,49 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                 {t("storage.overview")}
               </span>
             </button>
-            <button
-              onClick={() => setActiveModalTab("smart")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
-                activeModalTab === "smart"
-                  ? "border-green-500 text-green-500"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Activity className="h-4 w-4" />
-              <span className={activeModalTab === "smart" ? "" : "hidden sm:inline"}>
-                {t("storage.smart")}
-              </span>
-            </button>
-            <button
-              onClick={() => setActiveModalTab("history")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
-                activeModalTab === "history"
-                  ? "border-orange-500 text-orange-500"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Archive className="h-4 w-4" />
-              <span className={activeModalTab === "history" ? "" : "hidden sm:inline"}>
-                {t("storage.history")}
-              </span>
-            </button>
-            <button
-              onClick={() => setActiveModalTab("schedule")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
-                activeModalTab === "schedule"
-                  ? "border-purple-500 text-purple-500"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Clock className="h-4 w-4" />
-              <span className={activeModalTab === "schedule" ? "" : "hidden sm:inline"}>
-                {t("storage.schedule")}
-              </span>
-            </button>
+            {(!selectedDisk || diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind))) && (
+              <>
+              <button
+                onClick={() => setActiveModalTab("smart")}
+                className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                  activeModalTab === "smart"
+                    ? "border-green-500 text-green-500"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Activity className="h-4 w-4" />
+                <span className={activeModalTab === "smart" ? "" : "hidden sm:inline"}>
+                  {t("storage.smart")}
+                </span>
+              </button>
+              <button
+                onClick={() => setActiveModalTab("history")}
+                className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                  activeModalTab === "history"
+                    ? "border-orange-500 text-orange-500"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Archive className="h-4 w-4" />
+                <span className={activeModalTab === "history" ? "" : "hidden sm:inline"}>
+                  {t("storage.history")}
+                </span>
+              </button>
+              <button
+                onClick={() => setActiveModalTab("schedule")}
+                className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                  activeModalTab === "schedule"
+                    ? "border-purple-500 text-purple-500"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Clock className="h-4 w-4" />
+                <span className={activeModalTab === "schedule" ? "" : "hidden sm:inline"}>
+                  {t("storage.schedule")}
+                </span>
+              </button>
+              </>
+            )}
           </div>
           
           {/* Tab Content — the wrapper is a flex-col so each tab
@@ -2619,12 +2849,13 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                   with an inline 1-hour mini chart. The remaining attributes
                   flow below in the same 2-col grid as before.
                 */}
-                {selectedDisk.connection_type !== 'usb' && (
+                {selectedDisk.connection_type !== 'usb' &&
+                  diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
                   <div className="mb-4">
                     <DiskTemperatureCard
                       diskName={selectedDisk.name}
                       liveTemperature={selectedDisk.temperature}
-                      diskType={getDiskTypeBadge(selectedDisk.name, selectedDisk.rotation_rate).label}
+                      diskType={getDiskTypeBadge(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind).label}
                       onOpenDetail={selectedDisk.temperature > 0 ? () => setTempHistoryDisk(selectedDisk) : undefined}
                     />
                   </div>
@@ -2640,7 +2871,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t("storage.rotationRate")}</p>
-                    <p className="font-medium">{formatRotationRate(selectedDisk.name, selectedDisk.rotation_rate)}</p>
+                    <p className="font-medium">{formatRotationRate(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t("storage.powerCycles")}</p>
@@ -2663,45 +2894,66 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                       {healthLabel(selectedDisk.smart_status)}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("storage.reallocatedSectors")}</p>
-                    <p className={`font-medium flex items-center gap-1.5 ${
-                      counterTone(selectedDisk.reallocated_sectors) === "ok"
-                        ? "text-green-500"
-                        : counterTone(selectedDisk.reallocated_sectors) === "warn"
-                          ? "text-yellow-500"
-                          : "text-red-500"
-                    }`}>
-                      <StatusDot tone={counterTone(selectedDisk.reallocated_sectors)} />
-                      {selectedDisk.reallocated_sectors ?? 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("storage.pendingSectors")}</p>
-                    <p className={`font-medium flex items-center gap-1.5 ${
-                      counterTone(selectedDisk.pending_sectors) === "ok"
-                        ? "text-green-500"
-                        : counterTone(selectedDisk.pending_sectors) === "warn"
-                          ? "text-yellow-500"
-                          : "text-red-500"
-                    }`}>
-                      <StatusDot tone={counterTone(selectedDisk.pending_sectors)} />
-                      {selectedDisk.pending_sectors ?? 0}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t("storage.crcErrors")}</p>
-                    <p className={`font-medium flex items-center gap-1.5 ${
-                      counterTone(selectedDisk.crc_errors) === "ok"
-                        ? "text-green-500"
-                        : counterTone(selectedDisk.crc_errors) === "warn"
-                          ? "text-yellow-500"
-                          : "text-red-500"
-                    }`}>
-                      <StatusDot tone={counterTone(selectedDisk.crc_errors)} />
-                      {selectedDisk.crc_errors ?? 0}
-                    </p>
-                  </div>
+                  {selectedDisk.reallocated_sectors != null && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.reallocatedSectors")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${
+                        counterTone(selectedDisk.reallocated_sectors) === "ok"
+                          ? "text-green-500"
+                          : counterTone(selectedDisk.reallocated_sectors) === "warn"
+                            ? "text-yellow-500"
+                            : "text-red-500"
+                      }`}>
+                        <StatusDot tone={counterTone(selectedDisk.reallocated_sectors)} />
+                        {selectedDisk.reallocated_sectors}
+                      </p>
+                    </div>
+                  )}
+                  {selectedDisk.pending_sectors != null && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.pendingSectors")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${
+                        counterTone(selectedDisk.pending_sectors) === "ok"
+                          ? "text-green-500"
+                          : counterTone(selectedDisk.pending_sectors) === "warn"
+                            ? "text-yellow-500"
+                            : "text-red-500"
+                      }`}>
+                        <StatusDot tone={counterTone(selectedDisk.pending_sectors)} />
+                        {selectedDisk.pending_sectors}
+                      </p>
+                    </div>
+                  )}
+                  {selectedDisk.crc_errors != null && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.crcErrors")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${
+                        counterTone(selectedDisk.crc_errors) === "ok"
+                          ? "text-green-500"
+                          : counterTone(selectedDisk.crc_errors) === "warn"
+                            ? "text-yellow-500"
+                            : "text-red-500"
+                      }`}>
+                        <StatusDot tone={counterTone(selectedDisk.crc_errors)} />
+                        {selectedDisk.crc_errors}
+                      </p>
+                    </div>
+                  )}
+                  {selectedDisk.emmc_health?.life_used && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.wear.lifeUsed")}</p>
+                      <p className="font-medium">{selectedDisk.emmc_health.life_used}</p>
+                    </div>
+                  )}
+                  {selectedDisk.emmc_health?.reserve && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">{t("storage.emmcReserve")}</p>
+                      <p className={`font-medium flex items-center gap-1.5 ${reserveToneClass(selectedDisk.emmc_health.reserve)}`}>
+                        <StatusDot tone={reserveTone(selectedDisk.emmc_health.reserve)} />
+                        {t(`storage.emmcReserveStates.${selectedDisk.emmc_health.reserve}`)}
+                      </p>
+                    </div>
+                  )}
                   {/* USB drives lose the chart card; show plain temperature here. */}
                   {selectedDisk.connection_type === 'usb' && (
                     <div>
@@ -2802,17 +3054,17 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           )}
           
           {/* SMART Test Tab */}
-          {selectedDisk && activeModalTab === "smart" && (
+          {selectedDisk && activeModalTab === "smart" && diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
             <SmartTestTab disk={selectedDisk} observations={diskObservations} lastTestDate={smartJsonData?.timestamp || undefined} />
           )}
           
           {/* History Tab */}
-          {selectedDisk && activeModalTab === "history" && (
+          {selectedDisk && activeModalTab === "history" && diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
             <HistoryTab disk={selectedDisk} />
           )}
 
           {/* Schedule Tab */}
-          {selectedDisk && activeModalTab === "schedule" && (
+          {selectedDisk && activeModalTab === "schedule" && diskHasSmart(resolveDiskType(selectedDisk.name, selectedDisk.rotation_rate, selectedDisk.media_kind)) && (
             <ScheduleTab disk={selectedDisk} />
           )}
           </div>
@@ -2826,7 +3078,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
           diskName={tempHistoryDisk.name}
           diskModel={tempHistoryDisk.model}
           liveTemperature={tempHistoryDisk.temperature}
-          diskType={getDiskTypeBadge(tempHistoryDisk.name, tempHistoryDisk.rotation_rate).label}
+          diskType={getDiskTypeBadge(tempHistoryDisk.name, tempHistoryDisk.rotation_rate, tempHistoryDisk.media_kind).label}
         />
       )}
     </div>
@@ -3282,11 +3534,11 @@ function openSmartReport(disk: DiskInfo, testStatus: SmartTestStatus, smartAttri
   }
   
   if ((disk.reallocated_sectors ?? 0) > 0) {
-    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.reallocatedTitle", { count: disk.reallocated_sectors })}</strong><p>${t("storage.smartReport.recommendations.reallocatedText")}</p></div></div>`)
+    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.reallocatedTitle", { count: disk.reallocated_sectors ?? 0 })}</strong><p>${t("storage.smartReport.recommendations.reallocatedText")}</p></div></div>`)
   }
   
   if ((disk.pending_sectors ?? 0) > 0) {
-    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.pendingTitle", { count: disk.pending_sectors })}</strong><p>${t("storage.smartReport.recommendations.pendingText")}</p></div></div>`)
+    recommendations.push(`<div class="rec-item rec-warn"><div class="rec-icon">&#9888;</div><div><strong>${t("storage.smartReport.recommendations.pendingTitle", { count: disk.pending_sectors ?? 0 })}</strong><p>${t("storage.smartReport.recommendations.pendingText")}</p></div></div>`)
   }
   
   if (disk.temperature > 55 && diskType === 'HDD') {
@@ -3897,15 +4149,15 @@ function pmxPrint(){
   ${!isNvmeDisk ? `
   <div class="grid-3" style="margin-top:8px;">
     <div class="card card-c">
-      <div class="card-value" style="color:${(disk.pending_sectors ?? 0) > 0 ? '#dc2626' : '#16a34a'}">${disk.pending_sectors ?? 0}</div>
+      <div class="card-value" style="color:${disk.pending_sectors == null ? '#94a3b8' : disk.pending_sectors > 0 ? '#dc2626' : '#16a34a'}">${disk.pending_sectors ?? na}</div>
       <div class="card-label">${isSasDisk ? tSmart("labels.uncorrectedErrors") : tSmart("labels.pendingSectors")}</div>
     </div>
     <div class="card card-c">
-      <div class="card-value" style="color:${isSasDisk ? '#94a3b8' : (disk.crc_errors ?? 0) > 0 ? '#ca8a04' : '#16a34a'}">${isSasDisk ? na : (disk.crc_errors ?? 0)}</div>
+      <div class="card-value" style="color:${isSasDisk || disk.crc_errors == null ? '#94a3b8' : disk.crc_errors > 0 ? '#ca8a04' : '#16a34a'}">${isSasDisk ? na : (disk.crc_errors ?? na)}</div>
       <div class="card-label">${tSmart("labels.crcErrors")}</div>
     </div>
     <div class="card card-c">
-      <div class="card-value" style="color:${(disk.reallocated_sectors ?? 0) > 0 ? '#dc2626' : '#16a34a'}">${disk.reallocated_sectors ?? 0}</div>
+      <div class="card-value" style="color:${disk.reallocated_sectors == null ? '#94a3b8' : disk.reallocated_sectors > 0 ? '#dc2626' : '#16a34a'}">${disk.reallocated_sectors ?? na}</div>
       <div class="card-label">${isSasDisk ? tSmart("labels.grownDefects") : tSmart("labels.reallocatedSectors")}</div>
     </div>
   </div>

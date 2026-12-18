@@ -29,7 +29,7 @@ class CancellationFixture(unittest.TestCase):
             (menu.os, 'geteuid', dict(return_value=0)), (menu.shutil, 'which', dict(return_value='/fixture/pct')),
             (native_ui, 'interactive_ui', dict(return_value=self.ui)),
             (menu, 'recover_automatically', dict(return_value=None)),
-            (menu, 'carry_records', dict(return_value={})),
+            (menu, 'carry_records', dict(side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current'))),
             (menu, 'check_selected', dict(side_effect=lambda project, row: row)),
             (menu, 'saved_inventory', dict(return_value=[self.row])),
             (menu, '_selected_configuration', dict(return_value=b'fixture configuration')),

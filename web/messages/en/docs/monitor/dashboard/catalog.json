@@ -76,7 +76,7 @@
               ],
               [
                 "ProxMenux tools",
-                "One tile per section of the console menu. <strong>ProxMenux plugins</strong> is shown as <strong>Coming soon</strong>."
+                "One tile per section of the console menu, and <strong>ProxMenux plugins</strong>, shown only to the <strong>Administrator</strong> profile."
               ],
               [
                 "Community Scripts tools",
@@ -308,7 +308,8 @@
               { "href": "/docs/monitor/dashboard/apps", "label": "Apps tab", "tail": "the applications already installed, with their links and updates." },
               { "href": "/docs/create-vm/lxc", "label": "Create LXC from template", "tail": "the wizard opened from the Menux tab." },
               { "href": "/docs/external-repositories", "label": "External Repositories", "tail": "the third-party projects ProxMenux runs, Community Scripts among them, and where to report their problems." },
-              { "href": "/docs/monitor/dashboard/settings#navigation-order", "label": "Settings tab", "tail": "the order of the tabs in the top bar." }
+              { "href": "/docs/monitor/dashboard/settings#navigation-order", "label": "Settings tab", "tail": "the order of the tabs in the top bar." },
+              { "href": "/docs/monitor/plugins", "label": "Plugins", "tail": "the apps of other projects installed from ProxMenux plugins." }
             ]
           }
         }

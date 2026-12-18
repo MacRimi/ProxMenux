@@ -14,7 +14,7 @@ import plugins  # noqa: E402
 
 def manifest(**changes):
     data = {
-        "schema": 1, "id": "silux", "name": "Silux", "version": "1.0.0", "monitor_api": ">=1 <2",
+        "schema": 1, "id": "sample", "name": "Sample", "version": "1.0.0", "monitor_api": ">=1 <2",
         "products": ["pve"], "architectures": ["amd64"], "page": "hardware", "area": "node",
         "collector": {"command": ["collector/run.py"], "interval": 60, "timeout": 20},
         "contributes": [{"type": "block", "id": "power", "title": "power.title", "layout": [
@@ -52,16 +52,16 @@ class CollectorTests(unittest.TestCase):
         (self.root / "state.json").write_text(json.dumps(state))
 
     def test_blocks_are_validated(self):
-        self.assertEqual(plugins.validate(manifest(), "silux"), [])
+        self.assertEqual(plugins.validate(manifest(), "sample"), [])
         bad_piece = manifest(contributes=[{"type": "block", "id": "x", "title": "X", "layout": [{"piece": "html", "value": "a"}]}])
-        self.assertIn("invalid contributes", plugins.validate(bad_piece, "silux"))
+        self.assertIn("invalid contributes", plugins.validate(bad_piece, "sample"))
         self.assertIn("invalid contributes", plugins.validate(
             manifest(contributes=[{"type": "block", "id": "x", "title": "X",
-                                   "layout": [{"piece": "stat", "label": "a", "value": "b", "format": "html"}]}]), "silux"))
-        self.assertIn("invalid collector", plugins.validate(manifest(collector={"command": ["/bin/sh"], "interval": 60}), "silux"))
+                                   "layout": [{"piece": "stat", "label": "a", "value": "b", "format": "html"}]}]), "sample"))
+        self.assertIn("invalid collector", plugins.validate(manifest(collector={"command": ["/bin/sh"], "interval": 60}), "sample"))
         self.assertIn("invalid collector", plugins.validate(
-            manifest(collector={"command": ["collector/run.py"], "interval": 5}), "silux"))
-        self.assertIn("blocks need a collector", plugins.validate(manifest(collector=None), "silux"))
+            manifest(collector={"command": ["collector/run.py"], "interval": 5}), "sample"))
+        self.assertIn("blocks need a collector", plugins.validate(manifest(collector=None), "sample"))
 
     def test_results_are_parsed_strictly(self):
         result = plugin_collector.parse(json.dumps({
@@ -75,11 +75,11 @@ class CollectorTests(unittest.TestCase):
 
     def test_the_collector_runs_isolated(self):
         plugin = plugins.installed()[0]
-        props = plugin_collector._properties("silux", plugin["manifest"], "/x", 20)
+        props = plugin_collector._properties("sample", plugin["manifest"], "/x", 20)
         self.assertIn("DynamicUser=yes", props)
         self.assertIn("PrivateNetwork=yes", props)
         self.assertIn("ProtectSystem=strict", props)
-        root = plugin_collector._properties("silux", manifest(permissions=["root", "network:any"]), "/x", 20)
+        root = plugin_collector._properties("sample", manifest(permissions=["root", "network:any"]), "/x", 20)
         self.assertNotIn("DynamicUser=yes", root)
         self.assertNotIn("PrivateNetwork=yes", root)
         self.assertIn("ProtectSystem=strict", root)
@@ -91,13 +91,34 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(plugin_collector.collect(plugin)["values"], {"package_w": 9.5})
             argv = run.call_args[0][1]
             self.assertTrue(argv[-1].endswith("collector/run.py"))
-        with mock.patch.object(plugin_collector, "_run_command", return_value=(1, b"", b"boom\nsilux not found")):
+        with mock.patch.object(plugin_collector, "_run_command", return_value=(1, b"", b"boom\nsensors not found")):
             result = plugin_collector.collect(plugin)
         self.assertEqual((result["status"], result["values"]), ("error", {"package_w": 9.5}))
-        self.assertIn("silux not found", result["message"])
+        self.assertIn("sensors not found", result["message"])
         # Kept on disk for the next start of the Monitor.
         plugin_collector._results.clear()
-        self.assertEqual(plugin_collector.result("silux")["values"], {"package_w": 9.5})
+        self.assertEqual(plugin_collector.result("sample")["values"], {"package_w": 9.5})
+
+    def test_the_last_reading_survives_repeated_failures_and_a_restart(self):
+        plugin = plugins.installed()[0]
+        good = (0, json.dumps({"schema": 1, "values": {"package_w": 9.5}}).encode(), b"")
+        with mock.patch.object(plugin_collector, "_run_command", return_value=good):
+            read_at = plugin_collector.collect(plugin)["at"]
+        failed = (1, b"", b"sensors not found")
+        with mock.patch.object(plugin_collector, "_run_command", return_value=failed):
+            plugin_collector.collect(plugin)
+            second = plugin_collector.collect(plugin)
+            self.assertEqual((second["status"], second["values"], second["at"]), ("error", {"package_w": 9.5}, read_at))
+            # A restart of the Monitor: only what is on disk is left.
+            plugin_collector._results.clear()
+            third = plugin_collector.collect(plugin)
+        self.assertEqual((third["status"], third["values"]), ("error", {"package_w": 9.5}))
+        self.assertIn("sensors not found", third["message"])
+
+    def test_a_first_failure_has_no_values(self):
+        with mock.patch.object(plugin_collector, "_run_command", return_value=(1, b"", b"boom")):
+            result = plugin_collector.collect(plugins.installed()[0])
+        self.assertEqual((result["status"], result["values"]), ("error", {}))
 
     def test_page_blocks_in_the_language_of_the_user(self):
         with mock.patch.object(plugin_collector, "_run_command",
@@ -112,7 +133,7 @@ class CollectorTests(unittest.TestCase):
 
     def test_only_enabled_plugins_are_collected_on_their_interval(self):
         self.install(manifest(id="other"), enabled=False)
-        self.assertEqual([p["id"] for p in plugin_collector._due()], ["silux"])
+        self.assertEqual([p["id"] for p in plugin_collector._due()], ["sample"])
         self.assertEqual(plugin_collector._due(), [])
 
 

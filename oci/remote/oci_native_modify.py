@@ -97,6 +97,10 @@ def changes(record, candidate, config):
             # The installer also regenerates the recursive bind entries and
             # hooks associated with these mounts.
             return None
+        # A volume that takes what the rootfs keeps at its path is made by a
+        # rebuild, which carries that content into it.
+        if transaction.rootfs_volume_paths(record, candidate['template'], after):
+            return None
         old_mounts = {m['container_path']: m for m in before.get('mounts', [])}
         for mount in after.get('mounts', []):
             original = old_mounts.get(mount['container_path'])
@@ -140,7 +144,8 @@ def plan(record, candidate, config):
             raise ValueError(translate('Unsupported network settings'))
         if not re.fullmatch(r'[A-Za-z0-9_.:-]+', network['bridge']):
             raise ValueError(translate('Invalid bridge'))
-        if not Path('/sys/class/net', network['bridge'], 'bridge').is_dir():
+        import oci_extra_network
+        if not oci_extra_network.bridge_exists(network['bridge']):
             raise ValueError(translate('The selected bridge does not exist'))
         address = network['ipv4']
         if address not in ('dhcp', 'manual'):
@@ -294,6 +299,14 @@ def untouched(before, after, keys):
     return keep(before) == keep(after)
 
 
+def refuse_high_availability(vmid, operation, running):
+    """Proxmox leaves the stop and start of a container that HA manages to
+    the HA manager, which acts later: an edit that needs a restart would reach
+    the running container."""
+    if operation['restart'] and running:
+        transaction.refuse_high_availability(vmid)
+
+
 def restore_settings(root, record, before, now, operation):
     vmid = record['vmid']
     keys = set(operation['values']) | set(operation['delete'])
@@ -344,6 +357,9 @@ def recover(root, journal):
         # planned edit is present. Refuse unknown partial/concurrent changes.
         verify_values(now, operation)
     host_mounts.verify_sources(state.get('original_host_sources', {}))
+    if now != before:
+        refuse_high_availability(vmid, operation,
+                                 transaction.run('pct', 'status', str(vmid)).strip() == b'status: running')
     tx_record = restore_settings(root, record, before, now, operation) if now != before else copy.deepcopy(record)
     if state['was_running']:
         restored_healthcheck(vmid, record, state.get('probed_healthcheck'))
@@ -402,11 +418,15 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
     operation = plan(record, candidate, config)
     if not operation:
         raise ValueError(translate('The changes need the application installer'))
+    for mount in candidate['deployment'].get('mounts', []):
+        if mount['type'] == 'host-bind' and mount.get('create_if_missing'):
+            host_mounts.refuse_unmounted(mount['source'])
     original_sources, desired_sources = transaction.freeze_host_sources(
         record, candidate, acknowledge_external_data)
     vmid = record['vmid']
     folder = instances.location(root, vmid).parent / 'modifications' / uuid.uuid4().hex
     running = transaction.run('pct', 'status', str(vmid)).strip() == b'status: running'
+    refuse_high_availability(vmid, operation, running)
     base = probed = None
     if operation['restart'] and running:
         # Asked before it is stopped: the way it answers now is how it is

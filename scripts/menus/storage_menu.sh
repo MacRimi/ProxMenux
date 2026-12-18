@@ -28,14 +28,18 @@ fi
 load_language
 initialize_cache
 
+# Only the options that run on this host are offered, as the menu search does.
+mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)
+VM_OPTIONS=("1" "$(translate "Import Disk to VM")" "2" "$(translate "Import Disk Image to VM")")
+pmx_option_supported "Add Controller or NVMe PCIe to VM" \
+    && VM_OPTIONS+=("3" "$(translate "Add Controller or NVMe PCIe to VM")")
+
 while true; do
     OPTION=$(dialog --colors --backtitle "ProxMenux" \
         --title "$(translate "Disk Manager")" \
         --menu "\n$(translate "Select an option:")" 24 78 16 \
             ""  "\Zb\Z4                           VM\Zn" \
-            "1" "$(translate "Import Disk to VM")" \
-            "2" "$(translate "Import Disk Image to VM")" \
-            "3" "$(translate "Add Controller or NVMe PCIe to VM")" \
+            "${VM_OPTIONS[@]}" \
             ""  "" \
             ""  "\Zb\Z4                          LXC\Zn" \
             "4" "$(translate "Import Disk to LXC")" \

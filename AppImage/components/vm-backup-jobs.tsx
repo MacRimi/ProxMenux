@@ -3,7 +3,7 @@
 // The backup jobs of Proxmox for VMs and CTs (Datacenter > Backup).
 // Based on the contribution of MattiaC46 (PR #421).
 
-import { useState } from "react"
+import { useState, type CSSProperties } from "react"
 import useSWR from "swr"
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { Badge } from "./ui/badge"
@@ -15,14 +15,18 @@ import { Label } from "./ui/label"
 import { Checkbox } from "./ui/checkbox"
 import { ScrollArea } from "./ui/scroll-area"
 import {
-  AlertTriangle, Archive, Calendar, CalendarClock, CheckCircle2, ChevronRight, DatabaseBackup, FileText, HardDrive,
-  Layers, Loader2, Pencil, PlayCircle, Plus, Power, Server, Trash2,
+  AlertTriangle, Calendar, CalendarClock, CheckCircle2, DatabaseBackup, FileText, HardDrive, Loader2, Pencil, PlayCircle, Plus, Power, Server, Trash2,
 } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { cancelButtonClass } from "../lib/utils"
 import { useT } from "../lib/i18n/provider"
 import { RETENTION, parseRetention, buildRetention } from "../lib/backup-retention"
+import { measureText } from "../lib/measure-text"
+import { LIST_ROW_BG, LIST_ROW_HOVER } from "./list-rows"
 import { useAccess } from "../lib/access"
+
+// Job, schedule, storage, mode, retention and state, as the host jobs table.
+const VM_JOB_COLUMNS = "md:grid-cols-[var(--name-w)_minmax(7rem,0.8fr)_minmax(7rem,0.8fr)_minmax(8rem,1fr)_minmax(10rem,1.4fr)_6.5rem]"
 
 interface VmBackupJob {
   id: string
@@ -239,6 +243,17 @@ export function VmBackupJobs() {
     })
   }
 
+  // The retention as one line of text: "daily 7 · last 7 · weekly 4".
+  const retentionText = (job: VmBackupJob) => {
+    const parts = retentionOf(job)
+    if (parts.length === 0) return t("backup.vmJobs.storageDefault")
+    return parts.map((part) => {
+      const [label, value] = part.split("=")
+      const name = label.replace(/^keep-/, "")
+      return `${(RETENTION as readonly string[]).includes(name) ? t(`backup.retention.${name}`).toLowerCase() : name} ${value}`
+    }).join(" · ")
+  }
+
   const badges = (job: VmBackupJob) => (
     <>
       {!jobEnabled(job) && (
@@ -265,7 +280,9 @@ export function VmBackupJobs() {
           <div className="flex items-center gap-2 min-w-0">
             <CalendarClock className="h-5 w-5 text-blue-500 shrink-0" />
             <CardTitle className="text-base font-semibold max-sm:break-words sm:truncate">{t("backup.vmJobs.title")}</CardTitle>
-            <Badge variant="outline" className="ml-1 shrink-0">{jobs.length}</Badge>
+            <Badge variant="outline" className="ml-1 shrink-0 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
+              {t("backup.vmJobs.activeCount", { active: jobs.filter((job) => jobEnabled(job)).length, total: jobs.length })}
+            </Badge>
           </div>
           {capabilities.backup && (<Button
             size="sm"
@@ -300,43 +317,60 @@ export function VmBackupJobs() {
           ) : jobs.length === 0 ? (
             <div className="text-sm text-muted-foreground py-4">{t("backup.vmJobs.empty")}</div>
           ) : (
-            <div className="space-y-2">
-              {jobs.map((job) => (
-                <button
-                  key={job.id}
-                  type="button"
-                  onClick={() => { setMessage(null); setViewingId(job.id) }}
-                  className="w-full text-left flex items-start gap-3 p-3 rounded-md border border-border bg-card hover:bg-white/5 transition-colors group"
-                  title={t("backup.jobs.openJobTitle")}
-                >
-                  <div className="min-w-0 flex-1 w-full">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-base truncate" title={job.id}>{job.id}</span>
-                      {badges(job)}
+            // One row per job on columns every row shares, as the other lists.
+            <div className="space-y-1" style={{ "--name-w": `min(${Math.ceil(measureText(jobs.map((job) => job.id), 600, 14)) + 2 || 128}px, 16rem)` } as CSSProperties}>
+              <div className={`hidden gap-x-4 px-3 pb-1 text-xs text-muted-foreground md:grid ${VM_JOB_COLUMNS}`}>
+                <span>{t("backup.vmJobs.columnJob")}</span>
+                <span>{t("backup.vmJobs.labelSchedule")}</span>
+                <span>{t("backup.vmJobs.labelStorage")}</span>
+                <span>{t("backup.vmJobs.labelMode")}</span>
+                <span>{t("backup.vmJobs.labelRetention")}</span>
+                <span className="text-right">{t("backup.jobs.columns.state")}</span>
+              </div>
+              {jobs.map((job) => {
+                const label = (text: string) => <span className="text-muted-foreground md:hidden">{text}</span>
+                const state = jobEnabled(job) ? (
+                  <Badge className="whitespace-nowrap bg-green-500/10 text-green-500 border-green-500/20">{t("backup.vmJobs.stateActive")}</Badge>
+                ) : (
+                  <Badge className="whitespace-nowrap bg-amber-500/10 text-amber-500 border-amber-500/20">{t("backup.vmJobs.stateDisabled")}</Badge>
+                )
+                return (
+                  <button
+                    key={job.id}
+                    type="button"
+                    onClick={() => { setMessage(null); setViewingId(job.id) }}
+                    className={`grid w-full grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:gap-y-0 ${VM_JOB_COLUMNS} ${LIST_ROW_BG} ${LIST_ROW_HOVER}`}
+                    title={t("backup.jobs.openJobTitle")}
+                  >
+                    <div className="col-span-2 flex min-w-0 items-center gap-2 md:col-span-1">
+                      <span className="truncate font-semibold md:w-[var(--name-w)] md:shrink-0" title={job.id}>{job.id}</span>
+                      <span className="ml-auto md:hidden">{state}</span>
                     </div>
-                    <div className="mt-1 text-sm text-muted-foreground line-clamp-2 break-words">{describeGuests(job)}</div>
-                    <div className="mt-2 text-xs text-foreground flex items-center gap-x-4 gap-y-1 flex-wrap">
-                      <span className="inline-flex items-center gap-1" title={t("backup.vmJobs.labelSchedule")}>
-                        <Calendar className="h-3.5 w-3.5 text-green-500" />
-                        <span className="font-mono">{job.schedule || "—"}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1" title={t("backup.vmJobs.labelStorage")}>
-                        <HardDrive className="h-3.5 w-3.5 text-green-500" />
-                        <span>{job.storage || "—"}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1" title={t("backup.vmJobs.labelMode")}>
-                        <Layers className="h-3.5 w-3.5 text-green-500" />
-                        <span>{job.mode ?? "snapshot"} · {compressionOf(job)}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 flex-wrap" title={t("backup.vmJobs.labelRetention")}>
-                        <Archive className="h-3.5 w-3.5 text-green-500" />
-                        {retentionChips(job)}
-                      </span>
-                    </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-400 transition-colors shrink-0 mt-1" />
-                </button>
-              ))}
+                    {label(t("backup.vmJobs.labelSchedule"))}
+                    <span className="min-w-0 break-words font-mono text-xs md:truncate">{job.schedule || "—"}</span>
+                    {label(t("backup.vmJobs.labelStorage"))}
+                    <span className="min-w-0 break-words md:truncate">{job.storage || "—"}</span>
+                    {label(t("backup.vmJobs.labelMode"))}
+                    <span className="min-w-0 break-words md:truncate">{job.mode ?? "snapshot"} · {compressionOf(job)}</span>
+                    {label(t("backup.vmJobs.labelRetention"))}
+                    <span className="min-w-0 break-words tabular-nums md:truncate">{retentionText(job)}</span>
+                    <span className="hidden justify-end md:flex">{state}</span>
+                    {/* The guests it backs up, below. */}
+                    <p className="col-span-full flex min-w-0 items-center gap-2 text-muted-foreground">
+                      <span className="min-w-0 break-words md:truncate">{describeGuests(job)}</span>
+                      {(job.host_backups ?? []).length > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 whitespace-nowrap text-blue-400 border-blue-400/40 bg-blue-500/5"
+                          title={t("backup.vmJobs.attachedHost", { ids: (job.host_backups ?? []).join(", ") })}
+                        >
+                          {t("backup.vmJobs.hostBackup")}
+                        </Badge>
+                      )}
+                    </p>
+                  </button>
+                )
+              })}
             </div>
           )}
         </CardContent>

@@ -782,8 +782,8 @@
         "amd64",
         "arm64"
       ],
-      "updated_at": "2026-10-21",
-      "main_image": "ghcr.io/goauthentik/server:2026.8.5",
+      "updated_at": "2026-12-13",
+      "main_image": "ghcr.io/goauthentik/server:2026.11.0",
       "category": "security",
       "category_label": "Authentication & Security",
       "replaces_discovered_ids": [],

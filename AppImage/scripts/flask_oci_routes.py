@@ -338,6 +338,22 @@ def restart_app(app_id: str):
         }), 500
 
 
+@oci_bp.route("/installed/<app_id>/adopt", methods=["POST"])
+@require_auth
+def adopt_app(app_id: str):
+    """Confirm that the container of an installed app is its own."""
+    try:
+        result = oci_manager.adopt_app(app_id)
+        status_code = 200 if result.get("success") else 400
+        return jsonify(result), status_code
+    except Exception as e:
+        logger.error(f"Failed to adopt app: {e}")
+        return jsonify({
+            "success": False,
+            "message": str(e)
+        }), 500
+
+
 @oci_bp.route("/installed/<app_id>", methods=["DELETE"])
 @require_auth
 def remove_app(app_id: str):

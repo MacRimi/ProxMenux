@@ -16,6 +16,7 @@ import uuid
 
 import managed_installs
 import lxc_update_observation
+import oci_manager
 
 LOCK_DIR = Path(os.environ.get('PROXMENUX_LOCK_DIR', '/run/lock'))
 CONF_DIR = Path('/etc/pve/lxc')
@@ -192,20 +193,28 @@ def guard(vmid):
     config = (CONF_DIR / f'{int(vmid)}.conf').read_text()
     # The normal collector tolerates broken OCI metadata. An action must
     # instead fail closed: an unreadable registry is not an empty registry.
+    # An entry whose container is gone or is another guest does not claim
+    # the guest that now holds its VMID.
+    foreign = False
     if OCI_REGISTRY.exists():
         registry = json.loads(OCI_REGISTRY.read_text())
         instances = registry.get('instances')
         if not isinstance(instances, dict) or any(not isinstance(item, dict) for item in instances.values()):
             raise RuntimeError('OCI registry could not be verified')
-        if any(str(item.get('vmid')) == str(vmid) for item in instances.values()):
+        entries = [item for item in instances.values() if str(item.get('vmid')) == str(vmid)]
+        if any(oci_manager.identity_verdict(item, config)
+               not in (oci_manager.IDENTITY_GONE, oci_manager.IDENTITY_OTHER) for item in entries):
             raise RuntimeError('OCI containers require their own updater')
+        foreign = bool(entries)
     if any(line.lstrip().startswith(managed_installs._OCI_LXC_MARKERS)
-           for line in config.splitlines()) or str(vmid) in managed_installs._get_oci_managed_vmids():
+           for line in config.splitlines()):
+        raise RuntimeError('OCI containers require their own updater')
+    if not foreign and str(vmid) in managed_installs._get_oci_managed_vmids():
         raise RuntimeError('OCI containers require their own updater')
     # Retain the independent registered-OCI boundary if its collector is
     # temporarily unavailable. These hints can only forbid an action.
-    if any(str(item.get('_vmid')) == str(vmid) and item.get('_managed_oci_app')
-           for item in managed_installs.get_active_items()):
+    if not foreign and any(str(item.get('_vmid')) == str(vmid) and item.get('_managed_oci_app')
+                           for item in managed_installs.get_active_items()):
         raise RuntimeError('OCI containers require their own updater')
     if any(line.startswith('lock:') for line in config.splitlines()):
         raise RuntimeError('Container is locked by Proxmox')

@@ -73,9 +73,11 @@ rollback() {
     for ((index=${#created_ids[@]}-1; index>=0; index--)); do
       id=${created_ids[index]}
       pct stop "$id" --skiplock 1 >/dev/null 2>&1 || true
-      pct destroy "$id" --force 1 --purge 1 >/dev/null 2>&1 \
-        || pct destroy "$id" --purge 1 >/dev/null 2>&1 \
-        || true
+      if pct destroy "$id" --force 1 --purge 1 >/dev/null 2>&1 \
+          || pct destroy "$id" --purge 1 >/dev/null 2>&1; then
+        # The udev rule of its USB devices would act on the next container given this VMID.
+        oci_quiet python3 "$SCRIPT_DIR/oci_usb_passthrough.py" remove "$id" || true
+      fi
     done
     if (( PRIVATE_BRIDGE_CREATED == 1 )); then
       oci_log "Removing the private bridge created by this installation"
@@ -196,6 +198,7 @@ if [[ $DRY_RUN == 1 ]]; then
 fi
 
 NODE=$(hostname)
+NODE=${NODE%%.*}
 if ! pvesh get "/nodes/${NODE}/network/${PRIVATE_BRIDGE}" >/dev/null 2>&1; then
   oci_log "Creating the persistent configuration for $PRIVATE_BRIDGE"
   oci_quiet pvesh create "/nodes/${NODE}/network" --iface "$PRIVATE_BRIDGE" --type bridge \
@@ -257,6 +260,12 @@ resolve_image_manifest() {
   rm -f "$manifest_file" "$error_file"
 }
 
+# The archive holds the image that was inspected: the same manifest, or the
+# same layers when the copy rewrote a Docker manifest.
+archive_is_image() {
+  python3 "${SCRIPT_DIR}/oci_image_cache.py" matches "$1" "$ARCH" <<<"$2" 2>>"${OCI_LOG:-/dev/null}"
+}
+
 ensure_image() {
   local key=$1 image=$2 transport_image inspect digest short archive_name archive_volume archive_path
   local partial log pid bytes elapsed status process_bytes pull_name attempt
@@ -276,7 +285,7 @@ ensure_image() {
   archive_volume="${TEMPLATE_STORAGE}:vztmpl/${archive_name}"
   archive_path=$(pvesm path "$archive_volume")
   mkdir -p "$(dirname "$archive_path")"
-  if [[ -s $archive_path ]] && oci_verify_archive "$archive_path"; then
+  if [[ -s $archive_path ]] && archive_is_image "$archive_path" "$inspect" && oci_verify_archive "$archive_path"; then
     oci_log "Reusing ${archive_volume}"
   else
     rm -f "$archive_path"
@@ -313,6 +322,13 @@ ensure_image() {
         msg_warn "$(translate "The image download did not complete correctly; downloading it again...")"
         continue
       fi
+      if ! archive_is_image "$partial" "$inspect"; then
+        oci_log "The downloaded archive of ${key} is not the inspected image ${digest}"
+        rm -f "$partial"
+        (( attempt < 2 )) || die "$(translate "The downloaded image is corrupt:") $image"
+        msg_warn "$(translate "The image download did not complete correctly; downloading it again...")"
+        continue
+      fi
       if ! oci_verify_archive "$partial"; then
         rm -f "$partial"
         (( attempt < 2 )) || die "$(translate "The downloaded image is corrupt:") $image"
@@ -344,6 +360,12 @@ oci_native_begin "$SERVER_ID" \
   --member machine-learning "$ML_ID" "$ML_IMAGE" "$ML_ARCHIVE" \
   --member database "$DB_ID" "$DB_IMAGE" "$DB_ARCHIVE" \
   --member valkey "$VALKEY_ID" "$VALKEY_IMAGE" "$VALKEY_ARCHIVE"
+# The installation of each member: the udev rule of its USB devices and the
+# start hook name it.
+SERVER_INSTANCE=$(oci_native_instance "$SERVER_ID")
+ML_INSTANCE=$(oci_native_instance "$ML_ID")
+DB_INSTANCE=$(oci_native_instance "$DB_ID")
+VALKEY_INSTANCE=$(oci_native_instance "$VALKEY_ID")
 
 DB_PASSWORD=$(openssl rand -hex 24)
 if [[ $MEDIA_MODE == host-bind ]]; then
@@ -363,6 +385,7 @@ oci_create_container "$DB_ID" "$DB_ARCHIVE" --rootfs "${ROOTFS_STORAGE}:8" \
   --startup order=10,up=10,down=30 --tags "$TAGS" \
   --description 'Immich PostgreSQL VectorChord native OCI'
 created_ids+=("$DB_ID")
+oci_native_created "$DB_ID"
 oci_quiet pct set "$DB_ID" --entrypoint "/usr/local/bin/immich-docker-entrypoint.sh postgres -c config_file=/etc/postgresql/postgresql.conf -c listen_addresses=127.0.0.1,${DB_IP}"
 set_lxc_directive "$DB_ID" lxc.init.cwd /
 set_lxc_directive "$DB_ID" lxc.signal.halt SIGINT
@@ -391,6 +414,7 @@ oci_create_container "$VALKEY_ID" "$VALKEY_ARCHIVE" --rootfs "${ROOTFS_STORAGE}:
   --unprivileged 1 --features nesting=1 --cmode console --onboot "$ONBOOT" \
   --startup order=20,up=5,down=15 --tags "$TAGS" --description 'Immich Valkey native OCI'
 created_ids+=("$VALKEY_ID")
+oci_native_created "$VALKEY_ID"
 oci_quiet pct mount "$VALKEY_ID"
 VALKEY_FACTORY_DIR="/var/lib/lxc/${VALKEY_ID}/rootfs/data/lost+found"
 # Only remove the empty directory created by formatting this new managed disk.
@@ -414,6 +438,7 @@ oci_create_container "$ML_ID" "$ML_ARCHIVE" --rootfs "${ROOTFS_STORAGE}:${ML_ROO
   --unprivileged 1 --features nesting=1 --cmode console --onboot "$ONBOOT" \
   --startup order=30,up=10,down=30 --tags "$TAGS" --description "Immich machine learning ${ML_ACCELERATION} native OCI"
 created_ids+=("$ML_ID")
+oci_native_created "$ML_ID"
 unset_runtime_env "$ML_ID" LD_PRELOAD
 oci_quiet pct set "$ML_ID" --entrypoint 'env LD_PRELOAD=/usr/lib/libmimalloc.so.2 tini -- python -m immich_ml'
 set_lxc_directive "$ML_ID" lxc.init.cwd /usr/src
@@ -454,8 +479,9 @@ oci_create_container "$SERVER_ID" "$SERVER_ARCHIVE" --rootfs "${ROOTFS_STORAGE}:
   --onboot "$ONBOOT" --startup order=40,up=10,down=30 --tags "$TAGS" \
   --description 'Immich server native OCI'
 created_ids+=("$SERVER_ID")
+oci_native_created "$SERVER_ID"
 oci_apply_extra_mounts "$SERVER_ID"
-oci_apply_extra_devices "$SERVER_ID"
+oci_apply_extra_devices "$SERVER_ID" "$SERVER_INSTANCE"
 # NVENC needs the video capability on top of what recognition uses.
 [[ $VIDEO_ACCELERATION != nvenc ]] || configure_immich_nvidia "$SERVER_ID" "compute,video,utility"
 
@@ -501,22 +527,22 @@ msg_ok "$(translate "Container created:") CT $SERVER_ID (Immich)"
 
 msg_info "$(translate "Installing the stack startup hook...")"
 LIFECYCLE_SPEC=$(mktemp /tmp/proxmenux-stack-lifecycle.XXXXXX)
-jq -nc --arg stack "$STACK_NAME" --argjson db "$DB_ID" --arg db_ip "$DB_IP" \
-  --argjson valkey "$VALKEY_ID" --arg valkey_ip "$VALKEY_IP" \
-  --argjson ml "$ML_ID" --arg ml_ip "$ML_IP" '
+jq -nc --arg stack "$STACK_NAME" --argjson db "$DB_ID" --arg db_instance "$DB_INSTANCE" --arg db_ip "$DB_IP" \
+  --argjson valkey "$VALKEY_ID" --arg valkey_instance "$VALKEY_INSTANCE" --arg valkey_ip "$VALKEY_IP" \
+  --argjson ml "$ML_ID" --arg ml_instance "$ML_INSTANCE" --arg ml_ip "$ML_IP" '
   {
     schema: 1,
     stack: $stack,
     dependencies: [
-      {vmid: $db, label: "PostgreSQL", healthcheck: {
+      {vmid: $db, label: "PostgreSQL", installation_id: $db_instance, healthcheck: {
         type: "exec", timeout_seconds: 90,
         argv: ["pg_isready", "-h", $db_ip, "-p", "5432", "-U", "postgres", "-d", "immich"]
       }},
-      {vmid: $valkey, label: "Valkey", healthcheck: {
+      {vmid: $valkey, label: "Valkey", installation_id: $valkey_instance, healthcheck: {
         type: "exec", timeout_seconds: 60,
         argv: ["valkey-cli", "-h", $valkey_ip, "ping"]
       }},
-      {vmid: $ml, label: "Immich Machine Learning", healthcheck: {
+      {vmid: $ml, label: "Immich Machine Learning", installation_id: $ml_instance, healthcheck: {
         type: "http", timeout_seconds: 180, url: ("http://" + $ml_ip + ":3003/ping")
       }}
     ]
@@ -529,12 +555,15 @@ fi
 rm -f "$LIFECYCLE_SPEC"
 msg_ok "$(translate "Stack startup hook installed")"
 
+# $2: the number of attempts, about 3 seconds each: the probe and a 2-second step.
 wait_command() {
   local label=$1 retries=$2
   shift 2
-  local attempt
-  for attempt in $(seq 1 "$retries"); do
-    "$@" >/dev/null 2>&1 && return 0
+  local deadline=$((SECONDS + retries * 3)) left
+  while :; do
+    left=$((deadline - SECONDS))
+    timeout "$(( left > 1 ? left : 1 ))" "$@" </dev/null >/dev/null 2>&1 && return 0
+    (( SECONDS < deadline )) || break
     sleep 2
   done
   die "$(translate "Health check failed:") $label"

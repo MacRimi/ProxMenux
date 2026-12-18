@@ -90,6 +90,7 @@
       "aiAssistant": "Assistant IA",
       "apiReference": "Référence de l’API",
       "integrations": "Intégrations",
+      "monitorPlugins": "Plugins",
       "ociManager": "OCI manager Apps",
       "ociOverview": "Vue d’ensemble",
       "ociArchitecture": "Comment une image OCI est adaptée",

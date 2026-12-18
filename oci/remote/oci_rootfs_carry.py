@@ -85,11 +85,15 @@ def save(rootfs, paths, archive):
     return present
 
 
-def restore(rootfs, archive, paths):
+def restore(rootfs, archive, paths, volumes=()):
     """Replace what the new image ships at each path with the archived
-    content. Missing parents are created for root of the container."""
+    content. Missing parents are created for root of the container. A path
+    a new volume of the container is mounted on (`volumes`) is not removed:
+    the content goes into that volume, which must hold nothing yet but the
+    folder its filesystem makes."""
     root = Path(rootfs)
     owner = os.lstat(root)
+    volumes = {'/' + '/'.join(components(volume)) for volume in volumes}
     for path in paths:
         parts = components(path)
         current = root
@@ -108,6 +112,13 @@ def restore(rootfs, archive, paths):
             info = os.lstat(target)
         except FileNotFoundError:
             continue
+        if '/' + '/'.join(parts) in volumes:
+            if not stat.S_ISDIR(info.st_mode):
+                raise ValueError(f'The volume of {path} is not mounted on a folder')
+            with os.scandir(target) as entries:
+                if any(entry.name != 'lost+found' for entry in entries):
+                    raise ValueError(f'The new volume of {path} already holds data')
+            continue
         if stat.S_ISDIR(info.st_mode):
             shutil.rmtree(target)
         else:
@@ -124,9 +135,11 @@ def main():
     put.add_argument('deployment', type=Path)
     args = parser.parse_args()
     try:
-        carry = json.loads(args.deployment.read_text()).get('transaction_rootfs_carry')
+        deployment = json.loads(args.deployment.read_text())
+        carry = deployment.get('transaction_rootfs_carry')
         if carry:
-            restore(args.rootfs, carry['archive'], carry['paths'])
+            restore(args.rootfs, carry['archive'], carry['paths'],
+                    [mount['container_path'] for mount in deployment.get('mounts') or []])
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         print(f'rootfs carry: {error}', file=sys.stderr)
         return 1

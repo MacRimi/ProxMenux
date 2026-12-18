@@ -29,7 +29,9 @@ def extracted(name, **dependencies):
         if isinstance(n, (ast.If, ast.With)):
             n.body = [x for x in n.body if not (isinstance(x, ast.Import) and
                       any(a.name in ('oci_instances', 'oci_stack_replay') for a in x.names))]
-    scope = dict(dependencies)
+    node.body = [n for n in node.body if not (isinstance(n, ast.ImportFrom) and n.module == 'stack_recreation'
+                 and [a.name for a in n.names] == ['host_directories_notice'])]
+    scope = {'host_directories_notice': lambda *args: '', **dependencies}
     exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])),
                  str(MENU), 'exec'), scope)
     return scope[name]
@@ -41,7 +43,8 @@ class SelectionSetupWording(TestCase):
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: [],
             _clean_orphans=lambda project: None,
-            recover_automatically=lambda project: None, offer_recovery=lambda project, ui: None,
+            recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
+            offer_recovery=lambda project, ui: None,
             carry_records=lambda project, **options: {}, _records_unread=lambda project: False,
             translate=lambda s: s)
         fn(Path('/fixture'), ui)
@@ -56,7 +59,8 @@ class SelectionSetupWording(TestCase):
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: next(rows),
             _clean_orphans=lambda project: None,
-            recover_automatically=lambda project: None, offer_recovery=lambda project, ui: None,
+            recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
+            offer_recovery=lambda project, ui: None,
             carry_records=refresh, _records_unread=lambda project: unread,
             manage_instance=manage, menu_size=lambda: 10,
             STATUS_LABELS={}, translate=lambda s: s)
@@ -99,7 +103,7 @@ class SelectionSetupWording(TestCase):
             def __enter__(self): return None
             def __exit__(self, *_): return False
         fake = SimpleNamespace(ROOT=SimpleNamespace(iterdir=lambda: [Entry()]),
-            locked=lambda _: Lock(), has_contract=lambda *args: True,
+            locked=lambda _, timeout=0: Lock(), OPERATION_WAIT=0, has_contract=lambda *args: True,
             guest_exists=lambda _: False, read=Mock())
         fn = extracted('saved_inventory', sys=SimpleNamespace(path=[]),
             instances=fake, public_row=Mock(), on_this_node=lambda _: False)
@@ -117,7 +121,8 @@ class SelectionSetupWording(TestCase):
 
     def _stack(self, stack, expected):
         record = {'stack': stack}
-        fake = SimpleNamespace(ROOT=Path('/fixture'), read=lambda *args: record)
+        fake = SimpleNamespace(ROOT=Path('/fixture'), read=lambda *args: record,
+                               stack_primary=lambda _root, selected: selected)
         replay = SimpleNamespace(**{n + '_menu_ready': lambda _: False
             for n in ('nextcloud', 'paperless', 'tandoor', 'immich')})
         ui = SimpleNamespace(message=Mock(), choose=Mock(return_value=None), review=Mock())
@@ -144,6 +149,7 @@ curl() { return 7; }
 oci_curl() { shift; curl "$@"; }
 translate() { printf '%s' "$1"; }
 print_first_boot_diagnostics() { :; }
+oci_uncaught_output() { :; }
 die() { printf 'ERROR:%s\\n' "$1"; }
 ''' + command + '\n'
                 run = subprocess.run(['bash', '-c', harness], text=True,

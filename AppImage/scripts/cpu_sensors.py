@@ -21,6 +21,12 @@ def rank(name):
     return None
 
 
+def measures_cpu(name):
+    """Whether a sensor measures the CPU itself; the ACPI thermal zone stands
+    in for it only when nothing else does."""
+    return rank(name) is not None and (name or '').strip().lower() != 'acpitz'
+
+
 def driver_to_load(cpuinfo, sensor_names):
     """The kernel module that gives the CPU's own sensor when it is missing:
     k10temp on AMD, coretemp on Intel. None when it is there, on a virtual

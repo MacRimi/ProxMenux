@@ -237,7 +237,7 @@
       {
         "href": "/docs/utils/UUp-Dump-ISO-Creator",
         "label": "Creatore di ISO UUP Dump",
-        "tail": "— generare ISO di installazione di Windows aggiornate sull'host Proxmox."
+        "tail": " — generare ISO di installazione di Windows aggiornate sull'host Proxmox."
       },
       {
         "href": "/docs/disk-manager/import-disk-image-vm",
@@ -247,12 +247,12 @@
       {
         "href": "/docs/hardware/gpu-vm-passthrough",
         "label": "Aggiungi GPU a VM (Passthrough)",
-        "tail": "— per le VM Windows con GPU ad accelerazione hardware."
+        "tail": " — per le VM Windows con GPU ad accelerazione hardware."
       },
       {
         "href": "/docs/help-info/vm-ct-commands",
         "label": "Comandi di gestione VM e CT",
-        "tail": "— riferimento qm CLI."
+        "tail": " — riferimento per il comando qm."
       },
       {
         "href": "/docs/create-vm",

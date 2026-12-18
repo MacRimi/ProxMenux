@@ -59,8 +59,11 @@ case "${KIND:-}" in
     plugin)
         # The command of the plugin manifest that installs, updates or
         # removes its app, run from the plugin folder with the mode the
-        # Monitor recorded and, for a plugin that reads the Monitor API, the
-        # address of the Monitor and the token it was given.
+        # Monitor recorded. In integrated mode it also gets the path the
+        # Monitor serves the app under, the local address the app listens on
+        # and the key that signs who opens it; a plugin that reads the
+        # Monitor API gets the address of the Monitor and the token it was
+        # given.
         PLUGIN_DIR="$BASE_DIR/plugins/$ITEM"
         if [[ ! ${ACTION:-} =~ ^(install|update|uninstall)$ || ! -f "$PLUGIN_DIR/plugin.json" ]]; then
             msg_error "$(translate "Invalid application")"
@@ -70,7 +73,8 @@ case "${KIND:-}" in
 import json, os, sys
 folder, action = os.path.realpath(sys.argv[1]), sys.argv[2]
 with open(os.path.join(folder, "plugin.json")) as handle:
-    command = (json.load(handle).get("app") or {}).get(action)
+    app = json.load(handle).get("app") or {}
+command = app.get(action)
 if not isinstance(command, list) or not command or not all(isinstance(p, str) and p for p in command):
     sys.exit(1)
 program = os.path.realpath(os.path.join(folder, command[0]))
@@ -82,17 +86,23 @@ try:
 except (OSError, ValueError):
     entry = {}
 context = [entry.get(key) or "" for key in ("mode", "monitor_url", "monitor_token")]
+integrated = entry.get("mode") == "integrated" and isinstance(app.get("port"), int)
+plugin_id = os.path.basename(folder)
+context += [f"/plugins/{plugin_id}/" if integrated else "",
+            f"127.0.0.1:{app['port']}" if integrated else "",
+            (entry.get("app_secret") or "") if integrated else ""]
 runner = {".sh": ["bash"], ".py": ["python3"]}.get(os.path.splitext(program)[1], [])
 sys.stdout.write("\0".join(context + runner + [program] + command[1:]) + "\0")
 PY
 )
-        if (( ${#command[@]} < 4 )); then
+        if (( ${#command[@]} < 7 )); then
             msg_error "$(translate "Invalid application")"
             exit 1
         fi
         cd "$PLUGIN_DIR" || exit 1
         PROXMENUX_PLUGIN_ID="$ITEM" PROXMENUX_MODE="${command[0]}" PROXMENUX_MONITOR_URL="${command[1]}" \
-            PROXMENUX_MONITOR_TOKEN="${command[2]}" "${command[@]:3}"
+            PROXMENUX_MONITOR_TOKEN="${command[2]}" PROXMENUX_BASE_PATH="${command[3]}" \
+            PROXMENUX_LISTEN="${command[4]}" PROXMENUX_PLUGIN_SECRET="${command[5]}" "${command[@]:6}"
         exit $?
         ;;
     *)

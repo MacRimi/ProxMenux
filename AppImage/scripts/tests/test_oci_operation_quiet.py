@@ -1,16 +1,17 @@
 """While the OCI manager updates or recreates an application, the stop, the
 backup and the start of its containers are steps of that operation."""
-import json
 import sys
 import tempfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import oci_operations
+from oci_marks_fixture import Marks
 
 
 def event(kind, vmid=None, severity='INFO', **data):
@@ -23,10 +24,11 @@ class OperationQuietTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = tmp.name
+        self.root = str(Path(tmp.name) / 'markers')
+        self.marks = Marks(self, self.root, Path(tmp.name) / 'instances')
 
-    def mark(self, vmid, started, ended=None):
-        Path(self.root, str(vmid)).write_text(json.dumps({'started': started, 'ended': ended}))
+    def mark(self, vmid, started, ended=None, running=True):
+        self.marks.write(vmid, started, ended, running)
 
     def test_the_steps_of_a_running_operation_are_quiet(self):
         self.mark(115, time.time())
@@ -54,6 +56,15 @@ class OperationQuietTests(unittest.TestCase):
     def test_a_mark_left_by_a_dead_operation_expires(self):
         self.mark(115, time.time() - 7 * 3600)
         self.assertFalse(oci_operations.quiet(event('ct_stop', 115), self.root))
+
+    def test_a_mark_of_a_killed_operation_is_not_a_running_one(self):
+        self.mark(115, time.time(), running=False)
+        self.assertFalse(oci_operations.quiet(event('ct_stop', 115), self.root))
+
+    def test_without_the_engine_nothing_is_quiet(self):
+        with mock.patch.object(oci_operations, 'ENGINE', str(Path(self.root) / 'missing.py')):
+            self.mark(115, time.time())
+            self.assertFalse(oci_operations.quiet(event('ct_stop', 115), self.root))
 
     def test_the_working_copy_of_an_update_is_recognised_by_its_path(self):
         archive = ('/usr/local/share/proxmenux/oci/instances/115/stack-transactions/abc/backup-117/'

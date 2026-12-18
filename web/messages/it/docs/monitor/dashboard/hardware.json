@@ -30,8 +30,8 @@
       "<strong>CPU</strong> — modello, microarchitettura, socket/core/thread, frequenze base e boost, funzionalità di virtualizzazione (VT-x / AMD-V) e topologia della cache.",
       "<strong>Scheda madre</strong> — produttore, modello, versione e data BIOS, UUID SMBIOS. Aiuta a trovare la pagina corretta del produttore per gli aggiornamenti firmware."
     ],
-    "memoryTitle": "Moduli memoria",
-    "memoryBody": "Una riga per slot occupato da <code>dmidecode</code>: etichetta, capacità del modulo, tipo (DDR4 / DDR5 / varianti ECC), velocità configurata e nominale, produttore, codice prodotto e numero di serie. Gli slot vuoti sono attenuati per mostrare le possibilità di espansione.",
+    "memorySectionTitle": "Memoria",
+    "memorySectionBody": "Il Monitor rileva la memoria installata dalla fonte più dettagliata disponibile sull’host: i dati SMBIOS dei moduli letti con <code>dmidecode</code>, i controller di memoria EDAC o, sulle schede senza SMBIOS, il device tree. Il riepilogo indica la memoria installata e quella utilizzabile e, se disponibili, tipo, velocità, correzione degli errori e numero di slot occupati. Per ogni dispositivo ZRAM una scheda mostra capacità, utilizzo dello swap, algoritmo, dati memorizzati, rapporto di compressione e memoria fisica occupata. Se è configurato il writeback, indica anche il dispositivo di destinazione e la quantità di dati scritti. Sotto il riepilogo trovi una scheda per ogni modulo installato, con slot, capacità, tipo, velocità configurata e massima, tensione e produttore. Se il sistema non fornisce informazioni sui moduli, compare solo il riepilogo.",
     "thermalTitle": "Monitoraggio termico",
     "thermalIntro": "Sette blocchi con dati da <code>lm-sensors</code>, <code>sysfs</code> e lettori specifici per strumento. I sensori hwmon di storage sono associati al dispositivo a blocchi fisico, con modello e percorso <code>/dev/...</code>. Un blocco si nasconde se la categoria non contiene sensori.",
     "thermalItems": [
@@ -52,7 +52,7 @@
     "lxcImageAlt": "Schede grafiche: iGPU Intel UHD Graphics con i915 e NVIDIA Quadro P1000 con nvidia, entrambe pronte per container LXC",
     "lxcImageCaption": "Stesso nodo dopo aver cambiato la scheda NVIDIA al driver nativo — entrambe le GPU ora pronte per contenitori LXC.",
     "realtimeTitle": "Finestra di monitoraggio in tempo reale",
-    "realtimeBody": "Un clic apre il monitoraggio per slot, che interroga lo strumento del produttore ogni tre secondi. Mostra produttore, tipo, slot PCI, driver, moduli del kernel, utilizzo dei motori (Render/3D, Video, Blitter, VideoEnhance), frequenze grafiche e di memoria, temperatura, consumo se disponibile, VRAM e processi attivi con carico per processo. Dati da <code>/api/gpu/&lt;slot&gt;/realtime</code>.",
+    "realtimeBody": "Fai clic su una scheda GPU per aprire il monitoraggio dello slot. Ogni tre secondi il Monitor interroga lo strumento del produttore. La finestra mostra produttore, tipo, slot PCI, driver, moduli del kernel, utilizzo in tempo reale dei motori (Render/3D, Video, Blitter, VideoEnhance), frequenze di GPU e memoria, temperatura, consumo energetico se disponibile, uso della VRAM e memoria condivisa. Per le GPU AMD indica la memoria GTT totale, usata e libera; per le GPU integrate Intel, la memoria di sistema occupata dai processi della GPU. La tabella dei processi attivi riporta il carico sui motori per ciascun processo. I dati provengono da <code>/api/gpu/&lt;slot&gt;/realtime</code>.",
     "toolsIntro": "Lo strumento del fornitore utilizzato per GPU:",
     "headerVendor": "Produttore",
     "headerTool": "Strumento",

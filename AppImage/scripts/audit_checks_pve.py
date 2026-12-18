@@ -567,6 +567,16 @@ def _host_firewall(ctx):
     # warning; a firewall simply not turned on is a stated fact unless
     # the site declared it should be on.
     declared = ctx.policy.host_expectation("firewall")
+    if dc_on and node_on:
+        # Switched on but unable to apply anything: the administrator
+        # believes the host is filtered and it is not.
+        backend = ctx.firewall_backend
+        if backend.get("usable") is False:
+            missing = ", ".join(f"{tool} ({module})" for tool, module
+                                in zip(backend.get("tools", []), backend.get("modules", [])))
+            return {"classification": CLASS_WARNING,
+                    "summary_key": "backendCannotApply",
+                    "evidence": evidence + f"\nbackend {backend.get('backend')} without kernel support: {missing}"}
     overridden = bool(written) and node_on and not dc_on
     gravity = (CLASS_CONFORMANT if dc_on and node_on
                else CLASS_WARNING if overridden or declared == audit_policy.REQUIRED

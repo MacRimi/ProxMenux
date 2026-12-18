@@ -184,6 +184,13 @@ class LocalSamplerTests(unittest.TestCase):
         (self.root / "sys/block/zram0/mm_stat").unlink()
         self.assertIsNone(self.sampler().sample(1.0)["zram"])
 
+    def test_zram_ratio_needs_meaningful_data(self):
+        self.write("sys/block/zram0/disksize", "2147483648\n")
+        self.write("sys/block/zram0/mm_stat", "4096 64 20480 0 20480 0 0 0 0\n")
+        self.write("sys/block/zram0/comp_algorithm", "lzo [zstd] lz4\n")
+        self.write("proc/swaps", "Filename Type Size Used Priority\n/dev/zram0 partition 2097148 0 100\n")
+        self.assertIsNone(self.sampler().sample(1.0)["zram"]["compression_ratio"])
+
     def test_counter_decrease_resets_without_negative_rates(self):
         sampler = self.sampler()
         sampler.sample(1.0)

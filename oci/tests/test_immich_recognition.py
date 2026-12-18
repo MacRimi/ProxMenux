@@ -301,6 +301,24 @@ class ChoicesTests(unittest.TestCase):
         self.assertEqual((native[2]["experimental"], native[2]["override"]), (False, None))
         self.assertNotIn("experimental", native[1])
 
+    def test_a_host_with_only_the_gpu_of_a_soc_names_it(self):
+        from proxmenux_oci import stack_recreation
+        v3d = {"render": "/dev/dri/renderD128", "cards": [], "driver": "v3d", "name": "V3D",
+               "compatible": "brcm,2712-v3d", "device": "/sys/devices/platform/v3d", "capabilities": ["render"]}
+        member = {"vmid": 101, "deployment": {"machine_learning": {"acceleration": "cpu"}}}
+        for found, expected, absent in (
+                ({"intel": [], "amd": [], "nvidia": False, "soc": [v3d]}, "V3D (v3d)", "No usable GPU"),
+                ({"intel": [], "amd": [], "nvidia": False}, "No usable GPU", "V3D")):
+            messages = []
+            ui = type("UI", (), {"message": lambda self, text, title=None: messages.append(text)})()
+            with patch("proxmenux_oci.host.gpus", return_value=found), \
+                    patch("proxmenux_oci.host.rocm_blocker", return_value=None), \
+                    patch.object(stack_recreation, "_config", return_value={"rootfs": "local-lvm:vm-101-disk-0"}):
+                self.assertFalse(stack_recreation.change_recognition(None, ui, {}, member, None))
+            self.assertEqual(len(messages), 1)
+            self.assertIn(expected, messages[0])
+            self.assertNotIn(absent, messages[0])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -139,8 +139,8 @@ class RouteClassification(unittest.TestCase):
                 ("/api/vms/<int:vmid>/bulk-update/plan", "POST", "update"),
                 ("/api/oci/installed/<app_id>/update", "POST", "update"),
                 ("/api/oci/installed/<app_id>/update-auth-key", "POST", "guests"),
+                ("/api/oci/installed/<app_id>/adopt", "POST", "guests"),
                 ("/api/oci/deploy", "POST", "execute"),
-                ("/api/scripts/execute", "POST", "execute"),
                 ("/api/host-backups/pbs-encryption/download-keyfile", "GET", "backup"),
                 ("/api/notifications/settings", "GET", "admin"),
                 ("/api/system/power/reboot", "POST", "admin"),
@@ -204,7 +204,7 @@ class Enforcement(unittest.TestCase):
 
         tickets = functions(SCRIPTS / "flask_terminal_routes.py", "_TERMINAL_TICKETS", "_TICKETS_LOCK",
                             "_TICKET_TTL", "_TICKET_MAX_INFLIGHT", "_issue_terminal_ticket",
-                            "_consume_terminal_ticket", "_ws_auth_check",
+                            "_take_terminal_ticket", "_consume_terminal_ticket", "_ws_auth_check", "_ws_granted",
                             permissions=permissions, secrets=__import__("secrets"),
                             threading=__import__("threading"), time=__import__("time"))
         self.tickets = tickets

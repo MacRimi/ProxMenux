@@ -211,7 +211,8 @@ class TheVolumeFollowsAUserChangedInProxmox(unittest.TestCase):
         # The fixture fails on any command that would stop or back up the container.
         for kind, value in (('variables', 'abc'), ('variables', '70000'), ('init', '70000')):
             name = 'PUID=' if kind == 'variables' else 'lxc.init.uid: '
-            refused = f'The application user or group is outside the supported range: {name}{value}'
+            reason = 'is not numeric' if not value.isdigit() else 'is outside the supported range'
+            refused = f'The application user or group {reason}: {name}{value}'
             with self.subTest(entry='update', kind=kind, value=value):
                 self.install(kind)
                 self.change_in_proxmox(kind, value)

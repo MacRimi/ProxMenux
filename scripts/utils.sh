@@ -662,6 +662,25 @@ pmx_offer_reboot() {
     fi
 }
 
+# What the menus leave out on this host, as the menu search does: the English
+# titles of their options, "menu:<name>" for a menu none of whose options
+# runs here, and "cs:<slug>" for each Community Scripts script named that does
+# not. Nothing on an amd64 host.
+pmx_unsupported() {
+    [[ "$(uname -m)" == "aarch64" ]] || return 0
+    python3 "$LOCAL_SCRIPTS/menus/search_menu.py" --unsupported "$@" 2>/dev/null
+}
+
+# Whether an option, by its English title, runs on this host. The menu reads
+# the list once into PMX_UNSUPPORTED (mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)).
+pmx_option_supported() {
+    local title
+    for title in "${PMX_UNSUPPORTED[@]}"; do
+        [[ "$title" == "$1" ]] && return 1
+    done
+    return 0
+}
+
 # An item of the Monitor's Catalog tab ends where its own flow does: a menu
 # other than the one the item opened, such as the one it returns to or the
 # main menu, ends instead of being drawn (see catalog/run_item.sh). Every menu

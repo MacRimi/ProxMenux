@@ -1507,9 +1507,10 @@ _rs_preview_diff() {
             src="$staging_root/rootfs/$rel"
             dst="/$rel"
             [[ -e "$src" ]] || continue
+            _rs_oci_kept_excludes "$rel" >/dev/null || continue
             echo "══════ /$rel ══════"
             if [[ -d "$src" ]]; then
-                diff -qr "$dst" "$src" 2>/dev/null || true
+                diff -qr "$dst" "$src" 2>/dev/null | _rs_drop_kept_oci_paths "$dst" "$src" "$rel" || true
             else
                 diff -u "$dst" "$src" 2>/dev/null || true
             fi
@@ -1688,6 +1689,177 @@ EOF
     chmod +x "$helper" 2>/dev/null || true
 }
 
+# OCI app records describe the containers of this host as they are now, with
+# their journals and work backups. A restore never deletes nor replaces them,
+# nor the rest of the OCI state that goes with them: the Secure Gateway
+# registry and its key, job completions and installation evidence. It only
+# adds what this host is missing (_rs_oci_fill_missing). The installed OCI
+# engine is code and is never restored.
+# Same list as OCI_KEPT_PATHS in apply_pending_restore.sh; a trailing slash
+# marks a directory.
+RS_OCI_RECORDS_REL="usr/local/share/proxmenux/oci/instances"
+RS_OCI_KEPT_PATHS=(
+    "$RS_OCI_RECORDS_REL/"
+    usr/local/share/proxmenux/oci/engine/
+    usr/local/share/proxmenux/oci/installed.json
+    usr/local/share/proxmenux/oci/.encryption_key
+    var/lib/proxmenux/oci/jobs/
+    var/lib/proxmenux/oci-installations/
+)
+
+# Brings back from a restore source the OCI state this host is missing, never
+# replacing what it has: each record, job or installation entry absent here,
+# and the Secure Gateway registry with its key when this host has no key. The
+# OCI engine is code and is never restored. $1 and $2 are the source and
+# destination of the restored path $3, relative to the root.
+_rs_oci_fill_missing() {
+    local src="${1%/}" dst="${2%/}" rel="${3%/}" kept k sub s d entry name
+    for kept in "${RS_OCI_KEPT_PATHS[@]}"; do
+        k="${kept%/}"
+        if [[ "$k" == "$rel" ]]; then
+            sub=""
+        elif [[ "$k" == "$rel"/* ]]; then
+            sub="/${k#"$rel"/}"
+        else
+            continue
+        fi
+        s="$src$sub" d="$dst$sub"
+        case "$k" in
+            */oci/engine|*/oci/installed.json) continue ;;
+            */oci/.encryption_key)
+                if [[ -e "$s" && ! -e "$d" ]]; then
+                    mkdir -p "$(dirname "$d")" && cp -a "$s" "$d" || continue
+                    [[ -e "${s%/*}/installed.json" ]] && cp -a "${s%/*}/installed.json" "${d%/*}/installed.json"
+                fi
+                continue ;;
+        esac
+        [[ -d "$s" ]] || continue
+        mkdir -p "$d" || continue
+        for entry in "$s"/* "$s"/.[!.]*; do
+            [[ -e "$entry" || -L "$entry" ]] || continue
+            name="${entry##*/}"
+            [[ "$name" == .lock ]] && continue
+            [[ -e "$d/$name" || -L "$d/$name" ]] || cp -a "$entry" "$d/$name"
+        done
+    done
+    return 0
+}
+
+# Prints the rsync excludes that keep the OCI state of this host out of a sync
+# of $1. Fails when $1 is part of that state.
+_rs_oci_kept_excludes() {
+    local rel="${1%/}" kept
+    for kept in "${RS_OCI_KEPT_PATHS[@]}"; do
+        [[ "$rel" == "${kept%/}" || "$rel" == "${kept%/}"/* ]] && return 1
+    done
+    for kept in "${RS_OCI_KEPT_PATHS[@]}"; do
+        [[ "$kept" == "$rel"/* ]] && printf -- '--exclude=/%s\n' "${kept#"$rel"/}"
+    done
+    return 0
+}
+
+# 0 when $1, relative to the root, is kept OCI state; 2 when it holds some.
+_rs_oci_kept_state() {
+    local path="${1%/}" kept
+    for kept in "${RS_OCI_KEPT_PATHS[@]}"; do
+        [[ "$path" == "${kept%/}" || "$path" == "${kept%/}"/* ]] && return 0
+    done
+    for kept in "${RS_OCI_KEPT_PATHS[@]}"; do
+        [[ "$kept" == "$path"/* ]] && return 2
+    done
+    return 1
+}
+
+# Lists what the restore of $3 removes from $1/$4, a folder found only on this
+# host that holds kept OCI state.
+_rs_preview_host_only() {
+    local dst="$1" rel="$3" sub="$4" entry name state
+    for entry in "$dst/$sub"/* "$dst/$sub"/.[!.]* "$dst/$sub"/..?*; do
+        [[ -e "$entry" || -L "$entry" ]] || continue
+        name="${entry##*/}"
+        _rs_oci_kept_state "$rel/$sub/$name"
+        state=$?
+        if (( state == 2 )); then
+            _rs_preview_host_only "$1" "$2" "$rel" "$sub/$name"
+        elif (( state == 1 )); then
+            echo "Only in $dst/$sub: $name"
+        fi
+    done
+}
+
+# Filters a diff -qr listing of $1 (this host) against $2 (the backup copy of
+# $3) to what the restore changes: kept OCI state is left out.
+_rs_drop_kept_oci_paths() {
+    local dst="${1%/}" src="${2%/}" rel="${3%/}" line rest dir name sub side state
+    while IFS= read -r line; do
+        sub="" side=""
+        case "$line" in
+            "Only in "*)
+                rest="${line#Only in }"
+                dir="${rest%: *}" name="${rest##*: }"
+                if [[ "$dir" == "$dst" || "$dir" == "$dst"/* ]]; then
+                    side=host sub="${dir#"$dst"}/$name"
+                elif [[ "$dir" == "$src" || "$dir" == "$src"/* ]]; then
+                    side=backup sub="${dir#"$src"}/$name"
+                fi
+                ;;
+            "Files $dst/"*|"File $dst/"*)
+                rest="${line#Files }" rest="${rest#File }" rest="${rest#"$dst"/}"
+                sub="/${rest%% and "$src"/*}" sub="${sub%% is a *}"
+                ;;
+        esac
+        if [[ -z "$sub" ]]; then
+            echo "$line"
+            continue
+        fi
+        sub="${sub#/}"
+        _rs_oci_kept_state "$rel/$sub"
+        state=$?
+        if (( state == 0 )); then
+            continue
+        elif (( state == 2 )) && [[ "$side" == host ]]; then
+            _rs_preview_host_only "$dst" "$src" "$rel" "$sub"
+        else
+            echo "$line"
+        fi
+    done
+}
+
+# True when the backup copy $1 of $2 holds any OCI app record.
+_rs_has_oci_records() {
+    local src="${1%/}" rel="${2%/}" dir
+    if [[ "$rel" == "$RS_OCI_RECORDS_REL"/* ]]; then
+        rel="${rel#"$RS_OCI_RECORDS_REL"/}"
+        [[ "$rel" != .* ]]
+        return
+    elif [[ "$rel" == "$RS_OCI_RECORDS_REL" ]]; then
+        dir="$src"
+    elif [[ "$RS_OCI_RECORDS_REL" == "$rel"/* ]]; then
+        dir="$src/${RS_OCI_RECORDS_REL#"$rel"/}"
+    else
+        return 1
+    fi
+    compgen -G "$dir/*/oci-compose.json" >/dev/null || compgen -G "$dir/*/config.json" >/dev/null
+}
+
+# Tells the user, after a live restore, that the backup's records were left out.
+_rs_note_kept_oci_records() {
+    msg_info2 "$(translate "OCI app records already on this host were kept; from the backup, only those this host does not have were added.")"
+}
+
+# Same note when a restore of the paths $2... from the staging root $1 is
+# scheduled for the next boot and the backup holds OCI app records.
+_rs_note_scheduled_oci_records() {
+    local staging_root="$1" rel
+    shift
+    for rel in "$@"; do
+        if _rs_has_oci_records "$staging_root/rootfs/$rel" "$rel"; then
+            msg_info2 "$(translate "OCI app records already on this host will be kept; from the backup, only those this host does not have will be added.")"
+            return 0
+        fi
+    done
+}
+
 _rs_apply() {
     local staging_root="$1"
     local group="$2"    # hot | reboot | all
@@ -1707,6 +1879,7 @@ _rs_apply() {
     mkdir -p "$backup_root"
 
     local applied=0 skipped=0 t_start elapsed jobs_restored=0 jobs_reconcile_failed=0
+    local records_in_backup=0
     local cluster_recovery_root="" CLUSTER_DATA_EXTRACTED=""
     t_start=$SECONDS
 
@@ -1722,6 +1895,9 @@ _rs_apply() {
         # in $RS_SKIP_PATHS is one absolute path per line. Matching is
         # exact-or-descendant so "/etc/zfs/zpool.cache" listed in the
         # skip set covers itself when rel == "etc/zfs/zpool.cache".
+        # A skipped path inside a restored directory is excluded from
+        # the copy, and the host keeps its own file.
+        local -a skip_excludes=()
         if [[ -n "${RS_SKIP_PATHS:-}" ]]; then
             local _abs="/$rel" _skip=""
             while IFS= read -r _skip; do
@@ -1730,6 +1906,7 @@ _rs_apply() {
                     ((skipped++))
                     continue 2
                 fi
+                [[ "$_skip" == "$_abs"/* ]] && skip_excludes+=(--exclude="/${_skip#"$_abs"/}")
             done <<<"$RS_SKIP_PATHS"
         fi
 
@@ -1766,14 +1943,26 @@ _rs_apply() {
             [[ "${HB_RESTORE_INCLUDE_ZFS:-0}" != "1" ]] && { ((skipped++)); continue; }
         fi
 
-        local -a state_excludes=()
-        [[ "$rel" == "var/lib/proxmenux" ]] && mapfile -t state_excludes < <(hb_state_dir_excludes)
+        local -a state_excludes=("${skip_excludes[@]}")
+        [[ "$rel" == "var/lib/proxmenux" ]] && mapfile -t -O "${#state_excludes[@]}" state_excludes < <(hb_state_dir_excludes)
+
+        _rs_has_oci_records "$src" "$rel" && records_in_backup=1
+        local kept_list kept_exclude
+        if ! kept_list=$(_rs_oci_kept_excludes "$rel"); then
+            _rs_oci_fill_missing "$src" "$dst" "$rel"
+            ((skipped++))
+            continue
+        fi
+        while IFS= read -r kept_exclude; do
+            [[ -n "$kept_exclude" ]] && state_excludes+=("$kept_exclude")
+        done <<<"$kept_list"
 
         # Save current before overwriting
         if [[ -e "$dst" ]]; then
             mkdir -p "$backup_root/$(dirname "$rel")"
             if (( ${#state_excludes[@]} )); then
-                # backup_root lives inside /var/lib/proxmenux/pre-restore.
+                # Only what the restore may change: backup_root lives inside
+                # /var/lib/proxmenux/pre-restore, and the kept OCI state stays.
                 mkdir -p "$backup_root/$rel"
                 rsync -aAXH --filter='-x security.selinux' "${state_excludes[@]}" "$dst/" "$backup_root/$rel/" 2>/dev/null || true
             else
@@ -1810,6 +1999,7 @@ _rs_apply() {
             fi
             rsync_extra+=("${state_excludes[@]}")
             if rsync -aAXH --filter='-x security.selinux' --delete "${rsync_extra[@]}" "$src/" "$dst/" 2>/dev/null; then
+                _rs_oci_fill_missing "$src" "$dst" "$rel"
                 ((applied++))
                 [[ "$rel" == "var/lib/proxmenux/backup-jobs" || "$rel" == "var/lib/proxmenux/backup-jobs/"* ]] && jobs_restored=1
                 [[ "$rel" == "var/lib/proxmenux" && -d "$src/backup-jobs" ]] && jobs_restored=1
@@ -1861,6 +2051,8 @@ _rs_apply() {
     else
         msg_warn "$(translate "Changes applied. A system reboot is recommended for them to take full effect.")"
     fi
+
+    (( records_in_backup )) && _rs_note_kept_oci_records
 
     if (( jobs_restored )); then
         if (( jobs_reconcile_failed )); then
@@ -2337,7 +2529,8 @@ _rs_prepare_pending_restore() {
     if ! (
         mkdir -p "$pending_dir/rootfs" "$pending_dir/metadata" || exit 1
 
-        local rel src dst
+        local rel src dst kept
+        local -a kept_excludes
         : > "$pending_dir/apply-on-boot.list" || exit 1
         for rel in "${pending_paths[@]}"; do
             src="$staging_root/rootfs/$rel"
@@ -2345,11 +2538,14 @@ _rs_prepare_pending_restore() {
                 msg_error "$(translate "Pending restore source is missing:") $rel"
                 exit 1
             }
+            # The kept OCI state is staged too: the boot apply only adds what
+            # this host is missing from it.
+            kept_excludes=()
             dst="$pending_dir/rootfs/$rel"
             mkdir -p "$(dirname "$dst")" || exit 1
             if [[ -d "$src" ]]; then
                 mkdir -p "$dst" || exit 1
-                if ! rsync -aAXH --filter='-x security.selinux' --delete "$src/" "$dst/" 2>/dev/null; then
+                if ! rsync -aAXH --filter='-x security.selinux' --delete "${kept_excludes[@]}" "$src/" "$dst/" 2>/dev/null; then
                     msg_error "$(translate "Could not stage pending restore path:") $rel"
                     exit 1
                 fi
@@ -2464,6 +2660,7 @@ _rs_handle_ssh_network_risk() {
         show_proxmenux_logo
         msg_title "$(translate "Preparing pending restore (network-safe)")"
         if _rs_prepare_pending_restore "$staging_root" "${pending_paths[@]}"; then
+            _rs_note_scheduled_oci_records "$staging_root" "${pending_paths[@]}"
             msg_warn "$(translate "Reboot is required to apply the scheduled restore.")"
         fi
         _rs_finish_flow
@@ -2828,6 +3025,9 @@ _rs_run_complete_guided() {
             ["/etc/zfs/zpool.cache"]=1
             ["/etc/kernel/proxmox-boot-uuids"]=1
             ["/etc/fstab"]=1
+            ["/boot/firmware/cmdline.txt"]=1
+            ["/boot/cmdline.txt"]=1
+            ["/boot/extlinux/extlinux.conf"]=1
         )
         local dialog_signal=0
         local line key action reason
@@ -3090,6 +3290,7 @@ _rs_run_complete_guided() {
     local pending_ok=0
     if _rs_prepare_pending_restore "$staging_root" "${pending_paths[@]}"; then
         pending_ok=1
+        _rs_note_scheduled_oci_records "$staging_root" "${pending_paths[@]}"
     fi
     # /etc/pve is in the pending set → defer guest configs to the
     # post-boot dispatcher (same as the old Strategy 3).
@@ -3110,7 +3311,7 @@ _rs_component_paths() {
         host_identity) printf '%s\n' etc/hostname etc/hosts ;;
         cron_jobs)     printf '%s\n' etc/cron.d etc/cron.daily etc/cron.hourly etc/cron.weekly etc/cron.monthly etc/cron.allow etc/cron.deny var/spool/cron/crontabs ;;
         apt_repos)     printf '%s\n' etc/apt ;;
-        kernel_boot)   printf '%s\n' etc/modules etc/modules-load.d etc/modprobe.d etc/default/grub etc/kernel etc/udev/rules.d etc/fstab etc/iscsi etc/multipath ;;
+        kernel_boot)   printf '%s\n' etc/modules etc/modules-load.d etc/modprobe.d etc/default/grub etc/kernel etc/udev/rules.d etc/fstab etc/iscsi etc/multipath boot/firmware/config.txt boot/firmware/cmdline.txt boot/config.txt boot/cmdline.txt boot/extlinux/extlinux.conf ;;
         systemd_custom) printf '%s\n' etc/systemd/system ;;
         scripts)       printf '%s\n' usr/local/bin usr/local/share/proxmenux root/bin root/scripts ;;
         root_config)   printf '%s\n' root/.bashrc root/.profile root/.bash_aliases root/.config ;;
@@ -3376,6 +3577,25 @@ _rs_run_custom_restore() {
     local -a selected_paths=()
 
     _rs_select_component_paths "$staging_root" selected_paths || return 1
+
+    # A boot command line naming a root device this host lacks would
+    # leave it unbootable: same skip as the complete restore.
+    export RS_SKIP_PATHS=""
+    local boot_skips="" boot_line boot_key boot_action boot_reason boot_sel
+    while IFS= read -r boot_line; do
+        [[ -z "$boot_line" ]] && continue
+        IFS=$'\t' read -r boot_key boot_action boot_reason <<<"$boot_line"
+        for boot_sel in "${selected_paths[@]}"; do
+            if [[ "$boot_key" == "/$boot_sel" || "$boot_key" == "/$boot_sel"/* ]]; then
+                RS_SKIP_PATHS+="${boot_key}"$'\n'
+                boot_skips+="  \Z1•\Zn \Zb${boot_key}\ZB"$'\n'"    ${boot_reason}"$'\n'
+                break
+            fi
+        done
+    done < <(hb_boot_cmdline_drift "$staging_root/rootfs" 2>/dev/null)
+    RS_SKIP_PATHS="${RS_SKIP_PATHS%$'\n'}"
+    export RS_SKIP_PATHS
+
     _rs_collect_stats_for_paths "${selected_paths[@]}"
 
     # ── Smart auto-strategy (no 6-option menu any more) ──
@@ -3430,6 +3650,9 @@ _rs_run_custom_restore() {
     if [[ -n "${RS_HYDRATION_SUMMARY:-}" ]]; then
         body+=$'\n'"${RS_HYDRATION_SUMMARY}"
     fi
+    if [[ -n "$boot_skips" ]]; then
+        body+=$'\n'"$(translate "The backup metadata was compared against this host. The following items will be SKIPPED to keep the boot safe:")"$'\n'"${boot_skips}"
+    fi
     if (( pending_count > 0 )); then
         body+=$'\n'"\Zb\Z4$(translate "A reboot will be required to complete the restore.")\Zn"$'\n'
         body+="$(translate "Follow post-restore progress live from ProxMenux Monitor → Backups tab after the reboot.")"$'\n'
@@ -3460,6 +3683,7 @@ _rs_run_custom_restore() {
         local -a pending_paths=()
         mapfile -t pending_paths < <(_rs_collect_pending_paths remaining_after_hot "${selected_paths[@]}")
         if _rs_prepare_pending_restore "$staging_root" "${pending_paths[@]}"; then
+            _rs_note_scheduled_oci_records "$staging_root" "${pending_paths[@]}"
             msg_warn "$(translate "Reboot is required to complete the pending restore.")"
         fi
     elif [[ "${HB_HYDRATION_APPLIED:-0}" == "1" ]]; then

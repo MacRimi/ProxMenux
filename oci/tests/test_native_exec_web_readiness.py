@@ -53,7 +53,7 @@ class NativeExecWebReadinessTests(unittest.TestCase):
                  patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
                  patch.object(native.member_tx, 'run', side_effect=execute), \
                  patch.object(native.member_tx, 'probe_http', side_effect=probe), \
-                 patch.object(native.time, 'monotonic', side_effect=[0, 0, 2]), \
+                 patch.object(native.time, 'monotonic', side_effect=[0, 0, 0, 2]), \
                  patch.object(native.time, 'sleep'):
                 if status >= 400:
                     with self.assertRaisesRegex(ValueError, 'service check'):

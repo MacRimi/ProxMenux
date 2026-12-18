@@ -17,7 +17,7 @@ import { AvailableUpdatesModal } from "./available-updates-modal"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
-import { formatBytes as formatByteSize, formatStorage } from "../lib/utils"
+import { formatStorage } from "../lib/utils"
 import { getCountFormKey, useI18n, useT } from "../lib/i18n/provider"
 import { isOciGuest } from "../lib/guest-type"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
@@ -25,19 +25,6 @@ import { Area, AreaChart, ResponsiveContainer } from "recharts"
 interface TempDataPoint {
   timestamp: number
   value: number
-}
-
-interface ZramDevice {
-  name: string
-  active: boolean
-  capacity_bytes: number
-  swap_used_bytes: number
-  original_bytes: number
-  compressed_bytes: number
-  memory_used_bytes: number
-  algorithm: string | null
-  compression_ratio: number | null
-  saved_bytes: number
 }
 
 interface SystemData {
@@ -48,7 +35,6 @@ interface SystemData {
   memory_total: number
   memory_used: number
   memory_cached?: number  // preview restyle
-  zram?: { available: boolean; devices: ZramDevice[] }
   temperature: number
   // The sensor the temperature comes from, and the module that would give
   // the CPU's own sensor when it is not loaded (k10temp, coretemp).
@@ -83,6 +69,7 @@ interface VMData {
 
 interface StorageData {
   total: number
+  total_bytes?: number
   used: number
   available: number
   disk_count: number
@@ -542,27 +529,6 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                 </div>
               </div>
             </div>
-            {systemData.zram?.available && systemData.zram.devices.length > 0 && (
-              <div className="mt-4 border-t border-border pt-3 space-y-3">
-                {systemData.zram.devices.map((device) => (
-                  <div key={device.name} className="text-xs">
-                    <div className="font-medium mb-2">{t("overview.zram")} <span className="font-mono text-muted-foreground">{device.name}</span></div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                      <span className="text-muted-foreground">{t("overview.zramCapacity")}</span>
-                      <span className="text-right font-mono">{formatByteSize(device.capacity_bytes)}</span>
-                      <span className="text-muted-foreground">{t("overview.zramSwapUsed")}</span>
-                      <span className="text-right font-mono">{formatByteSize(device.swap_used_bytes)}</span>
-                      <span className="text-muted-foreground">{t("overview.zramAlgorithm")}</span>
-                      <span className="text-right font-mono">{device.algorithm ?? "—"}</span>
-                      <span className="text-muted-foreground">{t("overview.zramCompressionRatio")}</span>
-                      <span className="text-right font-mono">{device.compression_ratio === null ? "—" : `${device.compression_ratio.toFixed(2)}:1`}</span>
-                      <span className="text-muted-foreground">{t("overview.zramPhysicalMemory")}</span>
-                      <span className="text-right font-mono">{formatByteSize(device.memory_used_bytes)}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -796,7 +762,11 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                 <div className="space-y-2 pb-3 border-b border-border">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.totalCapacity")}</span>
-                    <span className="text-lg font-semibold text-foreground">{storageData.total} TB</span>
+                    <span className="text-lg font-semibold text-foreground">
+                      {storageData.total_bytes != null
+                        ? formatStorage(storageData.total_bytes / 1024 ** 3)
+                        : `${storageData.total} TB`}
+                    </span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.physicalDisks")}</span>

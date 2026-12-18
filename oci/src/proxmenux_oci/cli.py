@@ -230,6 +230,12 @@ def _app_detail_text(catalog: Catalog, item: dict[str, Any], template: dict[str,
                 lines.append(translate("The installation asks which one to use for these paths."))
 
     hardware = profile.get("hardware_acceleration", {}).get("profiles", [])
+    soc_profile = lambda item: any(request.get("gpu_capability") for request in item.get("device_requests", []))
+    if any(soc_profile(item) for item in hardware):
+        # The options for the GPU of a SoC are listed on a host that has one.
+        from . import host
+        if not host.soc_gpus():
+            hardware = [item for item in hardware if not soc_profile(item)]
     if hardware:
         lines += ["", translate("Hardware acceleration options:")]
         lines += [f"  {' '.join(translate(p.get('label', p['id'])).split())}" for p in hardware]
@@ -505,8 +511,17 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
             except (ValueError, InstallError) as error:
                 # A mistyped value asks that question again instead of
                 # sending the user back to the start of the wizard.
-                if not wizard.retry_last(error):
+                if wizard.retry_last(error):
+                    continue
+                if mode != DEFAULT_MODE:
                     raise
+                # What the default plan cannot do on this host may be chosen
+                # by hand in the advanced installation.
+                if not ui.confirm(f"{error}\n\n{translate('Continue with the advanced installation?')}", True):
+                    return None
+                mode = ADVANCED_MODE
+                wizard.answers.clear()
+                wizard.restart()
     finally:
         wizard.close()
     if not approved:
@@ -516,6 +531,10 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
     watchdog = bool(deployment.pop("watchdog", False))
     console.show_logo()
     console.msg_title(f"{source_text(template['catalog_ui']['title']) or identifier} · {APP_TITLE}")
+    # A container kept when its start check runs out of time remembers the
+    # watchdog asked for, for when it is checked again.
+    import os
+    os.environ["PROXMENUX_OCI_WATCHDOG_REQUESTED"] = "1" if watchdog else "0"
     try:
         result = run_remote_install(PROJECT_ROOT, template, deployment, "auto")
     except InstallError as exc:
@@ -675,7 +694,7 @@ def _installed_count() -> int | None:
     records. None while another operation holds the registry."""
     from .management import saved_inventory
     try:
-        return len(saved_inventory(PROJECT_ROOT))
+        return len(saved_inventory(PROJECT_ROOT, wait=False))
     except (BlockingIOError, OSError, ValueError):
         return None
 
@@ -840,7 +859,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("recover", help=translate("Register again the OCI applications restored from a backup"))
     manage_parser = subparsers.add_parser("manage", help=translate("Update, modify, recreate or remove one installed OCI instance"))
     manage_parser.add_argument("vmid", type=int)
-    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove"), required=True)
+    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove", "check"), required=True)
     manage_parser.add_argument("--keep-backup", metavar="STORAGE",
                                help=translate("Keep the backup taken before the update in this Proxmox storage"))
     manage_parser.add_argument("--unattended", action="store_true",

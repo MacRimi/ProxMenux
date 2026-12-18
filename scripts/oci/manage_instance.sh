@@ -14,10 +14,11 @@
 # container, without the list:
 #
 #   VMID         - the container (required for every action but recover)
-#   ACTION       - "update", "modify", "recreate", "remove" or "recover"
-#                  (required); "remove" shows what is deleted and asks first;
-#                  "recover" registers again the applications
-#                  restored from a backup
+#   ACTION       - "update", "modify", "recreate", "remove", "check" or
+#                  "recover" (required); "remove" shows what is deleted and
+#                  asks first; "check" checks again an installation kept
+#                  when its start check ran out of time; "recover"
+#                  registers again the applications restored from a backup
 #   KEEP_BACKUP  - storage where the backup taken before the
 #                  update is kept (optional)
 # ==========================================================
@@ -39,7 +40,8 @@ if [[ ! ${VMID:-} =~ ^[0-9]{1,9}$ ]]; then
     msg_error "$(translate "Invalid VMID")"
     exit 1
 fi
-if [[ ${ACTION:-} != "update" && ${ACTION:-} != "modify" && ${ACTION:-} != "recreate" && ${ACTION:-} != "remove" ]]; then
+if [[ ${ACTION:-} != "update" && ${ACTION:-} != "modify" && ${ACTION:-} != "recreate" && ${ACTION:-} != "remove"
+      && ${ACTION:-} != "check" ]]; then
     msg_error "$(translate "Invalid action")"
     exit 1
 fi

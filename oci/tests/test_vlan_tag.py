@@ -124,10 +124,17 @@ class Carried(unittest.TestCase):
         saved, config = record("name=eth0,bridge=vmbr0")
         self.assertEqual(transaction.external_changes(saved, config + b"parent: vzdump\n"), {})
 
+    def test_a_snapshot_of_the_user_is_not_a_change(self):
+        saved, config = record("name=eth0,bridge=vmbr0")
+        self.assertEqual(transaction.external_changes(saved, config + b"parent: before-upgrade\n"), {})
+
     def test_a_snapshot_of_the_user_is_not_discarded(self):
         saved, config = record("name=eth0,bridge=vmbr0")
-        with self.assertRaises(ValueError):
-            transaction.external_changes(saved, config + b"parent: before-upgrade\n")
+        snapshot = config + b"parent: before-upgrade\n[before-upgrade]\narch: amd64\nsnaptime: 1700000000\n"
+        with self.assertRaisesRegex(ValueError, "before-upgrade"):
+            transaction.refuse_snapshots(snapshot)
+        transaction.refuse_snapshots(config + b"parent: vzdump\n")
+        self.assertEqual(transaction.settings(snapshot), transaction.settings(config))
 
     def test_raw_lines_of_the_user_are_told_from_those_of_the_engine(self):
         before = "lxc.init.cwd: /\nlxc.cgroup2.devices.allow: c 1:1 rwm\n"

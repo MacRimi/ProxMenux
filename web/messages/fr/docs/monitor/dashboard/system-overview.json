@@ -38,7 +38,7 @@
       },
       {
         "card": "Température",
-        "what": "Température CPU en °C avec état (basse / modérée / élevée) et mini-courbe des 5 dernières minutes en arrière-plan. Affiche <em>N/A</em> sans capteur. Cliquez pour ouvrir les détails.",
+        "what": "Température du CPU en °C avec un badge d’état (Normal / Tiède / Chaud) et une courbe des 5 dernières minutes. Le Monitor privilégie les capteurs du CPU (coretemp, k10temp, zenpower, zones du package ou du SoC) et se rabat sur la zone thermique ACPI (acpitz), qui peut ne pas mesurer directement le CPU. Un clic sur une valeur ouvre les détails. Sans valeur, la carte affiche <em>N/A</em> et suggère un module lorsque le pilote du CPU est absent.",
         "source": "sensors / coretemp"
       }
     ],

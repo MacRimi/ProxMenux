@@ -124,7 +124,12 @@ class CarriedConfigCacheTests(unittest.TestCase):
                            (os.getuid(), os.getgid()))
         stamp = self.root / '120' / carried.STAMP
         stamp.write_text(json.dumps({'generation': 'host-generation'}))
-        with patch.object(carried, '_run', side_effect=AssertionError('cached config expected')), \
+        # Proxmox restored the container after this host wrote its copy.
+        tasks = Path(self.tmp.name) / 'index'
+        started = format(int(stamp.stat().st_mtime) + 5, 'X')
+        tasks.write_text(f'UPID:pve:00001234:00005678:{started}:vzrestore:120:root@pam: {started} OK\n')
+        with patch.object(carried, 'TASKS', (tasks,)), \
+                patch.object(carried, '_run', side_effect=AssertionError('cached config expected')), \
                 patch.object(carried, 'read_cluster', return_value=None), \
                 patch.object(carried, 'running_pid', return_value=123), \
                 patch.object(carried, 'container_root', return_value=contextlib.nullcontext(rootfs)):

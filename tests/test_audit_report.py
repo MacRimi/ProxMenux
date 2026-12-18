@@ -39,6 +39,7 @@ class Context:
     apt_sources = {}
     monitor_snapshot = {}
     storage_snapshot = {"rows": [], "source": "fixture", "collected_at": 123, "units": "bytes"}
+    firewall_backend = {"backend": "iptables-nft", "usable": True, "issue": None, "tools": [], "modules": []}
 
     def __init__(self, **values):
         for key, value in type(self).__dict__.items():
@@ -283,6 +284,17 @@ class CheckTests(unittest.TestCase):
     def test_firewall_default_host_enable(self):
         ctx = Context(files={"/etc/pve/firewall/cluster.fw": "[OPTIONS]\nenable: 1\n"})
         self.assertEqual(evaluate(checks._host_firewall, ctx)["classification"], "conformant")
+
+    def test_firewall_that_cannot_apply_rules_is_not_conformant(self):
+        backend = {"backend": "iptables-legacy", "usable": False, "issue": "missing_kernel_modules",
+                   "tools": ["iptables", "ip6tables"], "modules": ["ip_tables", "ip6_tables"]}
+        ctx = Context(files={"/etc/pve/firewall/cluster.fw": "[OPTIONS]\nenable: 1\n"}, firewall_backend=backend)
+        result = evaluate(checks._host_firewall, ctx)
+        self.assertEqual((result["classification"], result["summary_key"]), ("warning", "backendCannotApply"))
+        self.assertIn("ip6tables (ip6_tables)", result["evidence"])
+        # A firewall switched off is judged as before, whatever the kernel.
+        ctx = Context(firewall_backend=backend)
+        self.assertEqual(evaluate(checks._host_firewall, ctx)["summary_key"], "datacenterOff")
 
     def test_firewall_other_section_not_an_enable_option(self):
         ctx = Context(files={"/etc/pve/firewall/cluster.fw": "[RULES]\nenable: 1\n"})

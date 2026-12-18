@@ -163,6 +163,85 @@ def _pve_firewall_apply():
     return _run_cmd(["pve-firewall", "restart"])
 
 
+# The legacy tools pve-firewall runs, each with the kernel module it needs
+# and the paths that show the module is present.
+FIREWALL_TOOLS = (
+    ("iptables", "/usr/sbin/iptables", "ip_tables",
+     ("/sys/module/ip_tables", "/proc/net/ip_tables_names")),
+    ("ip6tables", "/usr/sbin/ip6tables", "ip6_tables",
+     ("/sys/module/ip6_tables", "/proc/net/ip6_tables_names")),
+    ("ebtables", "/usr/sbin/ebtables", "ebtables", ("/sys/module/ebtables",)),
+)
+
+
+def _fw_option(path, name, read=None):
+    """Value of an [OPTIONS] entry of a firewall file, or None."""
+    try:
+        if read is not None:
+            content = read(path) or ""
+        else:
+            with open(path, 'r') as f:
+                content = f.read()
+    except OSError:
+        return None
+    section = ""
+    value = None
+    for line in content.splitlines():
+        line = line.strip()
+        if line.startswith('['):
+            section = line.upper()
+            continue
+        if section == "[OPTIONS]" and line.lower().startswith(name + ":"):
+            value = line.split(":", 1)[1].strip()
+    return value
+
+
+def _kernel_module_available(module, markers, exists, run):
+    if any(exists(path) for path in markers):
+        return True
+    # modprobe also resolves modules built into the kernel.
+    return run(["modprobe", "-n", "-q", module]) == 0
+
+
+def _modprobe_rc(argv):
+    return _run_cmd(argv, timeout=5)[0]
+
+
+def get_firewall_backend(read=None, exists=os.path.exists,
+                         realpath=os.path.realpath, run=_modprobe_rc):
+    """Which backend applies the rules, and whether it works on this kernel.
+
+    pve-firewall applies its rules through the iptables, ip6tables and
+    ebtables alternatives. A legacy alternative needs its kernel module;
+    kernels built without it make every update fail, so no rule is applied.
+    The nftables firewall and the -nft alternatives do not need them.
+
+    Returns {"backend", "usable", "issue", "tools", "modules"}; "tools" and
+    "modules" name the legacy tools whose module is missing.
+    """
+    result = {"backend": None, "usable": True, "issue": None, "tools": [], "modules": []}
+    host_fw = os.path.join(HOST_FW_DIR, "host.fw")
+    if _fw_option(host_fw, "nftables", read) == "1":
+        result["backend"] = "nftables"
+        return result
+    ebtables_enabled = _fw_option(CLUSTER_FW, "ebtables", read) != "0"
+    for tool, binary, module, markers in FIREWALL_TOOLS:
+        if tool == "ebtables" and not ebtables_enabled:
+            continue
+        if not exists(binary):
+            continue
+        legacy = "legacy" in os.path.basename(realpath(binary))
+        if tool == "iptables":
+            result["backend"] = "iptables-legacy" if legacy else "iptables-nft"
+        if legacy and not _kernel_module_available(module, markers, exists, run):
+            result["tools"].append(tool)
+            result["modules"].append(module)
+    if result["tools"]:
+        result["usable"] = False
+        result["issue"] = "missing_kernel_modules"
+    return result
+
+
 def get_firewall_status():
     """
     Get the overall Proxmox firewall status.
@@ -176,6 +255,10 @@ def get_firewall_status():
         "rules_count": 0,
         "rules": [],
         "monitor_port_open": False,
+        "backend": None,
+        "backend_usable": True,
+        "backend_issue": None,
+        "backend_missing_tools": [],
     }
 
     # Check if pve-firewall service exists
@@ -217,6 +300,13 @@ def get_firewall_status():
                     break
         except Exception:
             pass
+
+    if result["pve_firewall_installed"]:
+        backend = get_firewall_backend()
+        result["backend"] = backend["backend"]
+        result["backend_usable"] = backend["usable"]
+        result["backend_issue"] = backend["issue"]
+        result["backend_missing_tools"] = backend["tools"]
 
     # Get rules
     rules = _parse_firewall_rules()

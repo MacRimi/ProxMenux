@@ -18,6 +18,7 @@ PROMPT = "Hardware acceleration for Frigate"
 
 
 # Every profile is offered: what the host has is checked in its own test.
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 @patch("proxmenux_oci.installer.host.gpus", return_value={"intel": ["/dev/dri/renderD128"], "amd": ["/dev/dri/renderD128"], "nvidia": True})
 @patch("proxmenux_oci.installer._profile_usable", return_value=True)
 @patch("proxmenux_oci.i18n.language", return_value="en")
@@ -128,6 +129,7 @@ class FrigateAmdGenerationTests(unittest.TestCase):
                 self.assertEqual(host.amd_gpu_name(), name)
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 @patch("proxmenux_oci.i18n.language", return_value="en")
 @patch("proxmenux_oci.installer.host.storages", side_effect=storages)
 @patch("proxmenux_oci.installer.host.bridges", return_value=[{"iface": "vmbr0", "cidr": "192.0.2.10/24"}])

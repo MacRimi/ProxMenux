@@ -22,9 +22,12 @@ STICK = {"id": "manual-ttyACM0", "kind": "usb", "container_path": "/dev/ttyACM0"
 CHANGES = {"remove_mounts": [], "add_mounts": [], "change_mounts": {}, "remove_devices": [], "add_devices": []}
 
 
+INSTANCE = "5d0c1f7e-3b2a-4c55-9e61-0a1b2c3d4e5f"
+
+
 def member_record(*devices, extra_config=""):
     config = "arch: amd64\n" + "\n".join(usb.lines({"devices": list(devices)})) + "\n" + extra_config
-    return {"vmid": 140, "stack_member": {"name": "server"},
+    return {"vmid": 140, "installation_id": INSTANCE, "stack_member": {"name": "server"},
             "deployment": {"devices": [copy.deepcopy(device) for device in devices], "mounts": []},
             "observed": {"config": config}}
 
@@ -81,7 +84,7 @@ class ModifyApplyTests(unittest.TestCase):
                    patch.object(stack_modify.instances, "write",
                                 side_effect=lambda _, record: self.written.append(copy.deepcopy(record))),
                    patch.object(stack_modify.usb_passthrough, "apply",
-                                side_effect=lambda vmid, plan: self.applied.append(copy.deepcopy(plan))),
+                                side_effect=lambda vmid, plan, instance: self.applied.append((copy.deepcopy(plan), instance))),
                    patch.object(stack_modify, "msg_ok")]
         for item in patches:
             item.start()
@@ -90,7 +93,9 @@ class ModifyApplyTests(unittest.TestCase):
     def test_added_and_removed_devices_reach_the_record_and_the_container(self):
         stack_modify.apply_usb(Path("/registry"), 140, changes(remove_devices=["usb:manual-bus-usb-003-004"],
                                                                add_devices=[copy.deepcopy(STICK)]))
-        self.assertEqual(self.applied[0]["devices"], [STICK])
+        self.assertEqual(self.applied[0][0]["devices"], [STICK])
+        # The udev rule names the member: a reconnection restarts only it.
+        self.assertEqual(self.applied[0][1], INSTANCE)
         self.assertEqual(self.written[0]["deployment"]["devices"], [STICK])
 
     def test_an_id_already_taken_gets_another(self):

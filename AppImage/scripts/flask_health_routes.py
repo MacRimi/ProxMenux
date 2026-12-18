@@ -653,9 +653,10 @@ def get_network_interfaces():
     """Get all network interfaces with their exclusion status."""
     try:
         import psutil
+        from net_if_status import net_if_stats as all_if_stats
         
         # Get all interfaces
-        net_if_stats = psutil.net_if_stats()
+        net_if_stats = all_if_stats()
         net_if_addrs = psutil.net_if_addrs()
         
         # Get current exclusions

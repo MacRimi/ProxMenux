@@ -21,6 +21,7 @@ from proxmenux_oci.stack import assess
 from test_advanced_flow_order import RecordingUI, storages, addresses
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 class NextcloudMariaDBTests(unittest.TestCase):
     def setUp(self):
         self.catalog = Catalog(ROOT)

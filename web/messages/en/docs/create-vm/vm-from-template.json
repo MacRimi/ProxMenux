@@ -174,7 +174,7 @@
       "title": "Turning the prepared VM into a template",
       "blocks": [
         {
-          "p": "A prepared VM appears, once it is stopped, under <strong>Windows VMs prepared as templates</strong> in the first step of the Monitor wizard, with a <strong>Convert to template</strong> button that asks for a second click to confirm. In the console it is <strong>Create VM System Windows</strong> → <strong>Convert prepared VM into template</strong>. A VM still running is listed but cannot be converted until Sysprep has shut it down."
+          "p": "The first step of the Monitor wizard lists prepared VMs under <strong>Windows VMs prepared as templates</strong>, even while they are running. Once Sysprep has shut down the VM, click <strong>Convert to template</strong>, then confirm the conversion. In the console, choose <strong>Create VM System Windows</strong> → <strong>Convert prepared VM into template</strong>."
         },
         {
           "table": {
@@ -262,12 +262,12 @@
           "p": "With a Linux template, <strong>User</strong> starts with the user of the template and can be changed, and the access is an SSH key, a password or both, as in <cloudImageLink>VM from cloud image</cloudImageLink>. The password reaches Proxmox as a SHA-512 hash."
         },
         {
-          "p": "With a Windows template the user is the one the template was prepared with and cannot be changed. The password is required by Windows to have at least 8 characters with three of these kinds: lowercase, uppercase, digits and symbols; the wizard checks it before the clone is created. SSH keys are given to the user only when OpenSSH Server is installed in the template."
+          "p": "Windows clones use the user chosen when the template was prepared. The Monitor allows SSH keys alone, while the console requires a password. If you set a password, the wizard checks for at least 8 characters from at least three categories: lowercase letters, uppercase letters, digits and symbols. SSH keys are assigned to the user only if the template includes OpenSSH Server."
         },
         {
           "calloutWarning": {
             "title": "The password of a Windows clone",
-            "body": "Cloudbase-Init needs the password itself, not a hash, so Proxmox keeps it as typed in the configuration of the VM, readable by the administrators of Proxmox. The review shows this as a warning before the clone is created."
+            "body": "If you set a password, Cloudbase-Init needs the password itself, not a hash, so Proxmox keeps it as typed in the configuration of the VM, readable by the administrators of Proxmox. The review shows this as a warning before the clone is created."
           }
         },
         {

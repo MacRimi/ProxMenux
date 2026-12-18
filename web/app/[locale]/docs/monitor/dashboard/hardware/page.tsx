@@ -154,9 +154,9 @@ export default async function HardwareTabPage({
         ))}
       </ul>
 
-      <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("sections.memoryTitle")}</h3>
+      <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("sections.memorySectionTitle")}</h3>
       <p className="mb-4 text-gray-800 leading-relaxed">
-        {t.rich("sections.memoryBody", { code })}
+        {t.rich("sections.memorySectionBody", { code })}
       </p>
 
       <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("sections.thermalTitle")}</h3>

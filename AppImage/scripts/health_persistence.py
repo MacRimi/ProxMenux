@@ -1081,7 +1081,7 @@ class HealthPersistence:
                                     ('storage', 'zfs_pool_full_'),
                                     ('disks', 'disk_smart_'), ('disks', 'disk_'), ('disks', 'smart_'), ('disks', 'zfs_pool_'),
                                     ('logs', 'log_'), ('network', 'net_'),
-                                    ('temperature', 'temp_')]:
+                                    ('temperature', 'temp_'), ('temperature', 'power_supply_')]:
                     if error_key == prefix or error_key.startswith(prefix):
                         category = cat
                         break
@@ -1666,8 +1666,8 @@ class HealthPersistence:
             nonlocal _network_interfaces_cache
             if _network_interfaces_cache is None:
                 try:
-                    import psutil
-                    _network_interfaces_cache = set(psutil.net_if_stats().keys())
+                    from net_if_status import net_if_stats
+                    _network_interfaces_cache = set(net_if_stats().keys())
                 except Exception:
                     _network_interfaces_cache = set()
             return _network_interfaces_cache

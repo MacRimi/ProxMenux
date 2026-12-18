@@ -17,12 +17,16 @@ import logging
 import os
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
+import threading
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import unquote
 
 # Note: We use a simple XOR-based encryption for local token storage
 # This avoids the cryptography dependency which has Python version compatibility issues
@@ -58,6 +62,20 @@ DEFAULT_ROOTFS_STORAGE = "local-lvm"
 # VMID range for OCI containers (9000-9999 to avoid conflicts)
 OCI_VMID_START = 9000
 OCI_VMID_END = 9999
+
+# Container configs of this node, read straight from pmxcfs
+LXC_CONF_DIR = "/etc/pve/lxc"
+
+# Identity of a container deployed here, kept in its Notes and in the
+# registry. A VMID alone can be reused by another guest.
+IDENTITY_RE = re.compile(r"proxmenux-managed-app=([0-9a-f-]{36})(?![0-9a-f-])")
+IDENTITY_OK = "ok"          # the container carries the identity of the entry
+IDENTITY_ADOPT = "adopt"    # no identity yet, but hostname and config match
+IDENTITY_GONE = "gone"      # no container with the VMID on this node
+IDENTITY_OTHER = "other"    # another guest holds the VMID
+IDENTITY_UNVERIFIED = "unverified"  # only hostname or config match: the user decides
+IDENTITY_UNKNOWN = "unknown"
+_IDENTITY_LOCK = threading.Lock()
 
 
 # =================================================================
@@ -208,10 +226,10 @@ def check_proxmox_version() -> Dict[str, Any]:
     return result
 
 
-def _run_pve_cmd(cmd: List[str], timeout: int = 60) -> Tuple[int, str, str]:
+def _run_pve_cmd(cmd: List[str], timeout: int = 60, input_text: Optional[str] = None) -> Tuple[int, str, str]:
     """Run a Proxmox VE command."""
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=input_text)
         return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
     except subprocess.TimeoutExpired:
         return -1, "", "Command timed out"
@@ -257,11 +275,217 @@ def _get_next_vmid() -> int:
         return OCI_VMID_START + int(time.time()) % 1000
 
 
-def _get_vmid_for_app(app_id: str) -> Optional[int]:
-    """Get the VMID for an installed app."""
+# =================================================================
+# Container identity
+# =================================================================
+def _identity_comment(identity: str) -> str:
+    return f"<!-- proxmenux-managed-app={identity} -->"
+
+
+def _read_lxc_config(vmid: Any) -> Optional[str]:
+    """Live config text of a container of this node, or None when no
+    container has the VMID here. Raises OSError when it cannot be read."""
+    if not os.path.isdir(LXC_CONF_DIR):
+        raise OSError("the Proxmox configuration is not available")
+    try:
+        with open(os.path.join(LXC_CONF_DIR, f"{int(vmid)}.conf"), encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except FileNotFoundError:
+        return None
+
+
+def _parse_lxc_config(text: str) -> Dict[str, Any]:
+    """Hostname, Notes and setting lines of the live section of a config."""
+    hostname, notes, lines = "", [], set()
+    for line in text.splitlines():
+        if line.startswith("["):
+            break
+        if line.startswith("#"):
+            notes.append(unquote(line[1:]))
+            continue
+        key, sep, value = line.partition(":")
+        if not sep:
+            continue
+        key, value = key.strip(), value.strip()
+        if key == "hostname":
+            hostname = value
+        lines.add(f"{key}: {value}")
+    return {"hostname": hostname, "description": "\n".join(notes), "lines": lines}
+
+
+def _app_config_lines(app_id: str) -> Optional[List[str]]:
+    """Raw LXC lines every deployment of the app carries, or None when the
+    catalog cannot be read."""
+    try:
+        container_def = (get_app_definition(app_id) or {}).get("container", {})
+    except Exception:
+        return None
+    result = []
+    for line in container_def.get("lxc_config", []):
+        key, _, value = str(line).partition(":")
+        result.append(f"{key.strip()}: {value.strip()}")
+    return result
+
+
+def identity_verdict(entry: Dict[str, Any], config_text: Optional[str]) -> str:
+    """Whether the container whose config is given is the one the registry
+    entry describes. Without an identity in its Notes, it must keep the
+    hostname it was deployed with and the LXC lines of its app. When only
+    one of them matches, only the user can tell whether it is the app."""
+    if config_text is None:
+        return IDENTITY_GONE
+    config = _parse_lxc_config(config_text)
+    marks = set(IDENTITY_RE.findall(config["description"]))
+    expected = entry.get("identity")
+    if expected and expected in marks:
+        return IDENTITY_OK
+    if expected and marks:
+        return IDENTITY_OTHER
+    hostname = entry.get("instance_name")
+    required = _app_config_lines(entry.get("app_id") or "")
+    hostname_match = bool(hostname) and config["hostname"] == hostname
+    lines_match = all(line in config["lines"] for line in (required or []))
+    if hostname_match and lines_match:
+        return IDENTITY_ADOPT
+    if not marks and (hostname_match or (required and lines_match)):
+        return IDENTITY_UNVERIFIED
+    return IDENTITY_OTHER
+
+
+def _entry_identity(entry: Dict[str, Any]) -> Tuple[str, str, Optional[str]]:
+    """(verdict, detail, config text) for the container of an entry."""
+    vmid = entry.get("vmid")
+    if not vmid:
+        return IDENTITY_GONE, "", None
+    try:
+        text = _read_lxc_config(vmid)
+    except (OSError, ValueError) as e:
+        return IDENTITY_UNKNOWN, str(e), None
+    return identity_verdict(entry, text), "", text
+
+
+def _app_name(app_id: str) -> str:
+    try:
+        return (get_app_definition(app_id) or {}).get("name") or app_id
+    except Exception:
+        return app_id
+
+
+def _identity_refusal(app_id: str, vmid: Any, verdict: str, detail: str) -> Dict[str, Any]:
+    """Message, code and VMID of an action refused for the identity of the
+    app's container."""
+    name = _app_name(app_id)
+    if verdict == IDENTITY_GONE:
+        message = f"Container {vmid} of {name} no longer exists. Remove {name} to clear its entry."
+    elif verdict == IDENTITY_OTHER:
+        message = (f"Container {vmid} is no longer {name}; nothing was done to it. "
+                   f"Remove {name} to clear its entry, the container is left untouched.")
+    elif verdict == IDENTITY_UNVERIFIED:
+        message = (f"Container {vmid} could not be verified as {name}; nothing was done to it. "
+                   f"Confirm that it is {name} to manage it again.")
+    else:
+        message = f"Container {vmid} could not be verified as {name}: {detail or 'unknown error'}"
+    return {"message": message, "code": f"identity_{verdict}", "vmid": vmid}
+
+
+def _record_identity(app_id: str, vmid: int, confirmed: bool = False) -> bool:
+    """Write the identity into the Notes of a container that matches by
+    hostname and config, or that the user ``confirmed``, keeping what the
+    Notes already say."""
+    with _IDENTITY_LOCK:
+        entry = _load_installed().get("instances", {}).get(app_id) or {}
+        try:
+            config_text = _read_lxc_config(vmid)
+        except (OSError, ValueError):
+            return False
+        verdict = identity_verdict(entry, config_text)
+        if verdict == IDENTITY_OK:
+            return True
+        if verdict != IDENTITY_ADOPT and not (confirmed and verdict == IDENTITY_UNVERIFIED):
+            return False
+        return _write_identity(app_id, vmid, config_text)
+
+
+def _write_identity(app_id: str, vmid: int, config_text: str) -> bool:
     installed = _load_installed()
-    instance = installed.get("instances", {}).get(app_id)
-    return instance.get("vmid") if instance else None
+    entry = installed.get("instances", {}).get(app_id)
+    if not entry or entry.get("vmid") != vmid:
+        return False
+    config = _parse_lxc_config(config_text)
+    marks = sorted(set(IDENTITY_RE.findall(config["description"])))
+    # Derived from the entry, so concurrent readers write the same identity.
+    identity = entry.get("identity") or (marks[0] if len(marks) == 1 else str(uuid.uuid5(
+        uuid.NAMESPACE_URL, f"proxmenux-managed-app:{app_id}:{vmid}:{entry.get('installed_at', '')}")))
+    if identity not in marks:
+        notes = config["description"].rstrip("\n")
+        notes = f"{notes}\n{_identity_comment(identity)}" if notes else _identity_comment(identity)
+        rc, _, err = _run_pve_cmd(["pct", "set", str(vmid), "--description", notes])
+        if rc != 0:
+            logger.warning(f"Could not write the identity into the Notes of CT {vmid}: {err}")
+            return False
+    changed = entry.get("identity") != identity
+    entry["identity"] = identity
+    if config["hostname"] and entry.get("instance_name") != config["hostname"]:
+        entry["instance_name"] = config["hostname"]
+        changed = True
+    return _save_installed(installed) if changed else True
+
+
+def _verified_vmid(app_id: str, adopt: bool = False) -> Tuple[Optional[int], Dict[str, Any]]:
+    """VMID of the app's container once it is known to be that container,
+    or None with the refusal. ``adopt`` records the identity of a
+    container that matched by hostname and config."""
+    entry = _load_installed().get("instances", {}).get(app_id)
+    if not entry or not entry.get("vmid"):
+        return None, {"message": f"App '{app_id}' not found"}
+    vmid = entry["vmid"]
+    verdict, detail, _ = _entry_identity(entry)
+    if verdict not in (IDENTITY_OK, IDENTITY_ADOPT):
+        return None, _identity_refusal(app_id, vmid, verdict, detail)
+    if verdict == IDENTITY_ADOPT and adopt:
+        _record_identity(app_id, vmid)
+    return vmid, {}
+
+
+def adopt_app(app_id: str) -> Dict[str, Any]:
+    """Record the identity of a container the user confirmed is the app's
+    own. Only a container without the identity of another deployment can
+    be confirmed."""
+    result: Dict[str, Any] = {"success": False, "message": "", "app_id": app_id}
+    entry = _load_installed().get("instances", {}).get(app_id)
+    if not entry or not entry.get("vmid"):
+        result["message"] = f"App '{app_id}' not found"
+        return result
+    vmid = entry["vmid"]
+    verdict, detail, text = _entry_identity(entry)
+    if verdict not in (IDENTITY_OK, IDENTITY_ADOPT, IDENTITY_UNVERIFIED) or text is None:
+        result.update(_identity_refusal(app_id, vmid, verdict, detail))
+        return result
+    if verdict != IDENTITY_OK and not _record_identity(app_id, vmid, confirmed=True):
+        result["message"] = f"The identity could not be written into the Notes of container {vmid}."
+        return result
+    result.update(success=True, vmid=vmid, message=f"Container {vmid} is managed as {_app_name(app_id)}.")
+    return result
+
+
+def forget_destroyed_container(vmid: Any) -> List[str]:
+    """Drop the entries of a container Proxmox destroyed. Returns the app ids."""
+    try:
+        if _read_lxc_config(vmid) is not None:
+            return []
+        vmid = int(vmid)
+    except (OSError, ValueError, TypeError):
+        return []
+    installed = _load_installed()
+    instances = installed.get("instances", {})
+    gone = [app_id for app_id, entry in instances.items()
+            if isinstance(entry, dict) and str(entry.get("vmid")) == str(vmid)]
+    for app_id in gone:
+        del instances[app_id]
+        _app_update_cache.pop(app_id, None)
+    if gone:
+        _save_installed(installed)
+    return gone
 
 
 def get_available_storages() -> List[Dict[str, Any]]:
@@ -580,44 +804,261 @@ def _enable_services_in_lxc(vmid: int, services: List[str], install_method: str 
     return True
 
 
-def _configure_tailscale(vmid: int, config: Dict[str, Any]) -> bool:
-    """Configure Tailscale inside the container."""
-    auth_key = config.get("auth_key", "")
-    if not auth_key:
-        logger.warning("No auth_key provided for Tailscale")
-        return False
-    
-    print(f"[*] Configuring Tailscale...")
-    
-    # Build tailscale up command
-    ts_cmd = ["tailscale", "up", f"--authkey={auth_key}"]
-    
+# The auth key reaches tailscale through a file, never a command line
+# that other processes of the host or the container can read.
+TAILSCALE_KEY_FILE = "/run/proxmenux-tailscale-authkey"
+
+
+def _tailscale_flags(config: Dict[str, Any]) -> List[str]:
+    flags = []
     hostname = config.get("hostname")
     if hostname:
-        ts_cmd.append(f"--hostname={hostname}")
-    
+        flags.append(f"--hostname={hostname}")
     advertise_routes = config.get("advertise_routes")
     if advertise_routes:
         if isinstance(advertise_routes, list):
             advertise_routes = ",".join(advertise_routes)
-        ts_cmd.append(f"--advertise-routes={advertise_routes}")
-    
+        flags.append(f"--advertise-routes={advertise_routes}")
     if config.get("exit_node"):
-        ts_cmd.append("--advertise-exit-node")
-    
+        flags.append("--advertise-exit-node")
     if config.get("accept_routes"):
-        ts_cmd.append("--accept-routes")
-    
-    # Run tailscale up
-    rc, out, err = _run_pve_cmd(["pct", "exec", str(vmid), "--"] + ts_cmd, timeout=60)
-    
+        flags.append("--accept-routes")
+    return flags
+
+
+# A node waiting for the tailnet admin to approve it is logged in.
+TAILSCALE_NEEDS_APPROVAL = "NeedsMachineAuth"
+# What tailscale prints, with the flags that keep every current setting,
+# when "tailscale up" would change a setting it was not given.
+TAILSCALE_KEEP_SETTINGS = "requires mentioning all"
+# Flags of "tailscale up" that are not settings of the node.
+TAILSCALE_PREFLESS_FLAGS = {"auth-key", "authkey", "force-reauth", "reset", "timeout", "json",
+                            "qr", "qr-format", "accept-risk"}
+# Status reads, two seconds apart, for a node to connect to its control server.
+TAILSCALE_CONNECT_CHECKS = 10
+TAILSCALE_OFFLINE = "not connected to the control server"
+# Health items about the login or the control connection; the others are
+# about unrelated settings of the tailnet.
+TAILSCALE_CONTROL_HEALTH = ("coordination server", "control", "login")
+
+
+def _tailscale_status(vmid: int) -> Dict[str, Any]:
+    """``tailscale status --json`` of the container, or an empty dict."""
+    _, out, _ = _run_pve_cmd(["pct", "exec", str(vmid), "--", "tailscale", "status", "--json"], timeout=30)
+    try:
+        data = json.loads(out) if out else {}
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _tailscale_disconnection(status: Dict[str, Any]) -> str:
+    """Why the node is not connected to its control server, or "". A
+    rejected key leaves it in BackendState Running, offline and logged out."""
+    if str(status.get("BackendState") or "") != "Running":
+        return f"state: {status.get('BackendState') or 'unknown'}"
+    logged_out = _tailscale_logged_out(status)
+    node = status.get("Self")
+    if not logged_out and isinstance(node, dict) and node.get("Online") is True:
+        return ""
+    control = [item for item in _tailscale_health(status)
+               if any(word in item.lower() for word in TAILSCALE_CONTROL_HEALTH)]
+    return (logged_out or control or [TAILSCALE_OFFLINE])[0][:300]
+
+
+def _tailscale_health(status: Dict[str, Any]) -> List[str]:
+    return [str(item) for item in status.get("Health") or [] if item]
+
+
+def _tailscale_logged_out(status: Dict[str, Any]) -> List[str]:
+    return [item for item in _tailscale_health(status) if "logged out" in item.lower()]
+
+
+def _tailscale_registered_offline(status: Dict[str, Any]) -> bool:
+    """Logged in with its key, but not connected to its control server."""
+    return (str(status.get("BackendState") or "") == "Running" and not _tailscale_logged_out(status)
+            and bool(_tailscale_disconnection(status)))
+
+
+def _disconnection_detail(disconnection: str) -> str:
+    return "" if disconnection in ("", TAILSCALE_OFFLINE) else f" ({disconnection})"
+
+
+def _tailscale_await_connection(vmid: int) -> Dict[str, Any]:
+    """Status of the node once it is connected, or its last status when it
+    does not connect in time."""
+    status = _tailscale_status(vmid)
+    for _ in range(TAILSCALE_CONNECT_CHECKS):
+        if not _tailscale_disconnection(status):
+            break
+        time.sleep(2)
+        status = _tailscale_status(vmid)
+    return status
+
+
+def _tailscale_node_key(status: Dict[str, Any]) -> str:
+    """The node key the node is logged in with, or "". Until the control
+    server answers, the node reports an all-zero key."""
+    node = status.get("Self")
+    key = str(node.get("PublicKey") or "") if isinstance(node, dict) else ""
+    return key if key.rsplit(":", 1)[-1].strip("0") else ""
+
+
+def _tailscale_control_unreachable(status: Dict[str, Any]) -> bool:
+    """The node has not heard from its control server: it never got past
+    starting, or it is up without a connection to the server."""
+    state = str(status.get("BackendState") or "")
+    return state in ("NoState", "Starting") or (
+        state == "Running" and not _tailscale_logged_out(status)
+        and any("coordination server" in item.lower() for item in _tailscale_health(status)))
+
+
+def _pass_tailscale_key(vmid: int, auth_key: str) -> str:
+    rc, _, err = _run_pve_cmd(
+        ["pct", "exec", str(vmid), "--", "sh", "-c", f"umask 077 && cat > {TAILSCALE_KEY_FILE}"],
+        timeout=30, input_text=auth_key)
+    return "" if rc == 0 else f"the auth key could not be passed to the container: {err.strip()[:200]}"
+
+
+def _drop_tailscale_key(vmid: int) -> None:
+    _run_pve_cmd(["pct", "exec", str(vmid), "--", "rm", "-f", TAILSCALE_KEY_FILE], timeout=30)
+
+
+def _tailscale_login_result(vmid: int, rc: int, out: str, err: str,
+                            previous_key: str = "") -> Tuple[str, bool]:
+    """(reason it failed or "", waits for approval) once ``tailscale up``
+    returned. With a ``previous_key``, the login must have replaced it."""
+    def renewed_in(status: Dict[str, Any]) -> bool:
+        node_key = _tailscale_node_key(status)
+        return not previous_key or bool(node_key and node_key != previous_key)
+
+    status = _tailscale_status(vmid)
+    if str(status.get("BackendState") or "") == "Running" and renewed_in(status):
+        status = _tailscale_await_connection(vmid)
+    state = str(status.get("BackendState") or "")
+    renewed = renewed_in(status)
+    disconnection = _tailscale_disconnection(status)
+    if renewed and not disconnection:
+        return "", False
+    if renewed and state == TAILSCALE_NEEDS_APPROVAL:
+        return "", True
     if rc != 0:
-        logger.error(f"Tailscale configuration failed: {err}")
-        print(f"[!] Tailscale error: {err}")
-        return False
-    
-    print(f"[OK] Tailscale configured")
-    return True
+        return (err.strip() or out.strip())[:300] or "tailscale up failed", False
+    if state == "Running" and not renewed:
+        return "the new auth key was not used", False
+    if state == "Running":
+        return f"Tailscale is not connected to its control server{_disconnection_detail(disconnection)}", False
+    return f"Tailscale is not logged in (state: {state or 'unknown'})", False
+
+
+def _tailscale_up(vmid: int, config: Dict[str, Any], auth_key: str) -> Tuple[str, bool, bool]:
+    """Log the tailscale of a new container in with the settings of the
+    deployment. Returns (reason it failed or "", waits for approval,
+    the key was accepted but the node did not connect)."""
+    failure = _pass_tailscale_key(vmid, auth_key)
+    if failure:
+        return failure, False, False
+    command = ["tailscale", "up", "--reset", "--timeout=60s", f"--authkey=file:{TAILSCALE_KEY_FILE}",
+               *_tailscale_flags(config)]
+    try:
+        rc, out, err = _run_pve_cmd(["pct", "exec", str(vmid), "--", *command], timeout=90)
+    finally:
+        _drop_tailscale_key(vmid)
+    failure, pending = _tailscale_login_result(vmid, rc, out, err)
+    if failure and _tailscale_registered_offline(_tailscale_status(vmid)):
+        if _tailscale_resume(vmid):
+            return "", False, False
+        return _tailscale_disconnection(_tailscale_status(vmid)) or TAILSCALE_OFFLINE, False, True
+    return failure, pending, False
+
+
+def _settings_flags(message: str) -> Optional[List[str]]:
+    """The setting flags of the command tailscale suggests to keep every
+    current setting, or None when the message names none."""
+    for line in message.splitlines():
+        line = line.strip()
+        if not line.startswith("tailscale up"):
+            continue
+        try:
+            args = shlex.split(line)[2:]
+        except ValueError:
+            return None
+        return [arg for arg in args
+                if arg.startswith("--") and arg[2:].split("=", 1)[0] not in TAILSCALE_PREFLESS_FLAGS]
+    return None
+
+
+def _tailscale_reauth(vmid: int, auth_key: str, previous_key: str) -> Tuple[str, bool, bool]:
+    """Log tailscale in again with a new key, keeping every setting it has
+    now, also those changed in the container. Returns (reason it failed
+    or "", waits for approval, whether tailscale was touched)."""
+    failure = _pass_tailscale_key(vmid, auth_key)
+    if failure:
+        return failure, False, False
+    command = ["pct", "exec", str(vmid), "--", "tailscale", "up", "--force-reauth", "--timeout=60s",
+               f"--authkey=file:{TAILSCALE_KEY_FILE}"]
+    try:
+        rc, out, err = _run_pve_cmd(command, timeout=90)
+        if rc != 0 and TAILSCALE_KEEP_SETTINGS in f"{err}\n{out}":
+            # Refused before changing anything: repeat with the flags that
+            # keep the current settings.
+            flags = _settings_flags(f"{err}\n{out}")
+            if not flags:
+                return "the current Tailscale settings could not be read; nothing was changed", False, False
+            rc, out, err = _run_pve_cmd(command + flags, timeout=90)
+            if rc != 0 and TAILSCALE_KEEP_SETTINGS in f"{err}\n{out}":
+                return "the current Tailscale settings could not be kept; nothing was changed", False, False
+    finally:
+        _drop_tailscale_key(vmid)
+    failure, pending = _tailscale_login_result(vmid, rc, out, err, previous_key)
+    return failure, pending, True
+
+
+def _tailscale_resume(vmid: int) -> Dict[str, Any]:
+    """Bring the login the node holds back up with its settings unchanged.
+    Returns the status once it is connected, or an empty dict."""
+    status = _tailscale_status(vmid)
+    if not _tailscale_disconnection(status):
+        return status
+    # A rejected key leaves tailscaled offline; a restart reconnects it with
+    # the login kept in its state.
+    _run_pve_cmd(["pct", "exec", str(vmid), "--", "rc-service", "tailscale", "restart"], timeout=60)
+    status = _tailscale_await_connection(vmid)
+    if not _tailscale_disconnection(status):
+        return status
+    if str(status.get("BackendState") or "") != "Running":
+        # A bare "tailscale up" changes no setting.
+        _run_pve_cmd(["pct", "exec", str(vmid), "--", "tailscale", "up"], timeout=60)
+        status = _tailscale_await_connection(vmid)
+    return {} if _tailscale_disconnection(status) else status
+
+
+def _configure_tailscale(vmid: int, config: Dict[str, Any]) -> Tuple[str, bool, bool]:
+    """Log tailscale in with the auth key of the deployment. Returns
+    (reason it failed or "", waits for approval in the tailnet, the key
+    was accepted but the node did not connect)."""
+    auth_key = config.get("auth_key", "")
+    if not auth_key:
+        return "no auth key was provided", False, False
+    print(f"[*] Configuring Tailscale...")
+    failure, pending, registered = _tailscale_up(vmid, config, auth_key)
+    if failure:
+        logger.error(f"Tailscale configuration failed: {failure}")
+        print(f"[!] Tailscale error: {failure}")
+        return failure, False, registered
+    print("[OK] Tailscale logged in; approve the device in the Tailscale admin console" if pending
+          else "[OK] Tailscale configured")
+    return "", pending, False
+
+
+def _discard_new_container(vmid: int) -> bool:
+    """Remove a container this deploy created moments ago. It holds nothing
+    yet; leaving it would make every retry add another untracked one."""
+    _run_pve_cmd(["pct", "stop", str(vmid)], timeout=60)
+    rc, _, err = _run_pve_cmd(["pct", "destroy", str(vmid), "--purge"], timeout=120)
+    if rc != 0:
+        logger.warning(f"Could not remove CT {vmid} after the failed deployment: {err}")
+    return rc == 0
 
 
 # =================================================================
@@ -791,8 +1232,10 @@ def _load_installed() -> Dict[str, Any]:
 def _save_installed(data: Dict[str, Any]) -> bool:
     """Save the installed apps registry."""
     try:
-        with open(INSTALLED_FILE, 'w') as f:
+        temp = f"{INSTALLED_FILE}.tmp.{os.getpid()}"
+        with open(temp, 'w') as f:
             json.dump(data, f, indent=2)
+        os.replace(temp, INSTALLED_FILE)
         return True
     except Exception as e:
         logger.error(f"Failed to save installed: {e}")
@@ -844,14 +1287,30 @@ def get_app_status(app_id: str) -> Dict[str, Any]:
         "last_check": datetime.now().isoformat()
     }
     
-    if not is_installed(app_id):
+    entry = _load_installed().get("instances", {}).get(app_id)
+    if not entry:
         return result
     
-    vmid = _get_vmid_for_app(app_id)
+    vmid = entry.get("vmid")
     if not vmid:
         result["state"] = "error"
         result["health"] = "unknown"
         return result
+
+    verdict, _, text = _entry_identity(entry)
+    if verdict in (IDENTITY_GONE, IDENTITY_OTHER):
+        # Another guest, or none, holds the VMID: never report it as the app.
+        result.update(state="error", health="unhealthy", stale=True,
+                      **_identity_refusal(app_id, vmid, verdict, ""))
+        return result
+    if verdict == IDENTITY_ADOPT:
+        _record_identity(app_id, vmid)
+    unverified = verdict == IDENTITY_UNVERIFIED and text is not None
+    if unverified:
+        # Possibly the app with a setting changed in Proxmox: shown, never
+        # acted on until the user confirms it.
+        result.update(unverified=True, hostname=_parse_lxc_config(text)["hostname"],
+                      **_identity_refusal(app_id, vmid, verdict, ""))
     
     # Get LXC status using pct
     rc, out, _ = _run_pve_cmd(["pct", "status", str(vmid)])
@@ -867,7 +1326,8 @@ def get_app_status(app_id: str) -> Dict[str, Any]:
         result["health"] = "healthy"
         
         # Get uptime
-        rc, out, _ = _run_pve_cmd(["pct", "exec", str(vmid), "--", "cat", "/proc/uptime"])
+        rc, out, _ = (1, "", "") if unverified else _run_pve_cmd(
+            ["pct", "exec", str(vmid), "--", "cat", "/proc/uptime"])
         if rc == 0:
             try:
                 uptime = float(out.split()[0])
@@ -1014,7 +1474,7 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
     # Step 3: Apply extra LXC configuration (for unprivileged containers)
     lxc_config = container_def.get("lxc_config", [])
     if lxc_config:
-        conf_file = f"/etc/pve/lxc/{vmid}.conf"
+        conf_file = os.path.join(LXC_CONF_DIR, f"{vmid}.conf")
         try:
             with open(conf_file, 'a') as f:
                 f.write("\n# ProxMenux OCI extra config\n")
@@ -1022,16 +1482,23 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
                     f.write(f"{config_line}\n")
             logger.info(f"Applied extra LXC config to {conf_file}")
         except Exception as e:
-            logger.warning(f"Could not apply extra LXC config: {e}")
+            logger.error(f"Could not apply extra LXC config: {e}")
+            removed = _discard_new_container(vmid)
+            result.update(code="lxc_config_failed", detail=str(e), removed=removed,
+                          message=f"The container settings could not be written: {e}"
+                                  + ("" if removed else f". Container {vmid} could not be removed; remove it in Proxmox."))
+            return result
     
-    # Step 3.1: Set HTML description for Proxmox Notes panel
+    # Step 3.1: Set HTML description for Proxmox Notes panel, with the
+    # identity that tells this container apart from a later one with its VMID
+    identity = str(uuid.uuid4())
     html_desc = _generate_html_description(app_def, container_def, hostname)
-    if html_desc:
-        rc, _, err = _run_pve_cmd(["pct", "set", str(vmid), "-description", html_desc])
-        if rc == 0:
-            logger.info(f"Set HTML description for container {vmid}")
-        else:
-            logger.warning(f"Could not set description: {err}")
+    notes = f"{html_desc}\n{_identity_comment(identity)}" if html_desc else _identity_comment(identity)
+    rc, _, err = _run_pve_cmd(["pct", "set", str(vmid), "-description", notes])
+    if rc == 0:
+        logger.info(f"Set HTML description for container {vmid}")
+    else:
+        logger.warning(f"Could not set description: {err}")
     
     # Step 4: Configure environment variables (only for OCI containers)
     if use_oci:
@@ -1056,8 +1523,11 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
     rc, _, err = _run_pve_cmd(["pct", "start", str(vmid)])
     
     if rc != 0:
-        result["message"] = f"Container created but failed to start: {err}"
         logger.error(f"pct start failed: {err}")
+        removed = _discard_new_container(vmid)
+        result.update(code="start_failed", detail=err.strip()[:300], removed=removed,
+                      message=f"The container could not start: {err}"
+                              + ("" if removed else f". Container {vmid} could not be removed; remove it in Proxmox."))
         return result
     
     # Step 6: For LXC containers, install packages and configure
@@ -1068,14 +1538,8 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
         if packages:
             failure = _install_packages_in_lxc(vmid, packages, install_method)
             if failure:
-                # The container was created by this deploy moments ago and
-                # holds nothing yet; leaving it would make every retry add
-                # another one the Monitor does not track.
-                _run_pve_cmd(["pct", "stop", str(vmid)], timeout=60)
-                rc, _, err = _run_pve_cmd(["pct", "destroy", str(vmid), "--purge"], timeout=120)
-                if rc != 0:
-                    logger.warning(f"Could not remove CT {vmid} after the failed installation: {err}")
-                result.update(code="package_install_failed", detail=failure, removed=rc == 0,
+                removed = _discard_new_container(vmid)
+                result.update(code="package_install_failed", detail=failure, removed=removed,
                               message=f"The packages could not be installed in the container: {failure}")
                 return result
         
@@ -1088,7 +1552,27 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
 
         # Special handling for Tailscale
         if "tailscale" in packages:
-            _configure_tailscale(vmid, config)
+            failure, needs_approval, registered = _configure_tailscale(vmid, config)
+            if needs_approval:
+                result["needs_approval"] = True
+            if failure and registered:
+                removed = _discard_new_container(vmid)
+                result.update(code="tailscale_not_connected", detail=failure, removed=removed,
+                              message="The auth key was accepted and the machine was registered in the tailnet, "
+                                      "but the gateway did not connect to the Tailscale control server"
+                                      f"{_disconnection_detail(failure)}. "
+                                      + ("The container was removed. " if removed
+                                         else f"Container {vmid} could not be removed; remove it in Proxmox. ")
+                                      + "If the key is single-use, it is now used up. Remove the offline machine "
+                                        "from the Machines list of the Tailscale admin console before deploying again.")
+                return result
+            if failure:
+                removed = _discard_new_container(vmid)
+                result.update(code="tailscale_login_failed", detail=failure, removed=removed,
+                              message=f"Tailscale could not log in: {failure}. "
+                                      + ("The container was removed; check the auth key and deploy again."
+                                         if removed else f"Container {vmid} could not be removed; remove it in Proxmox."))
+                return result
     
     # Step 7: Save instance data
     instance_dir = os.path.join(INSTANCES_DIR, app_id)
@@ -1116,12 +1600,15 @@ def deploy_app(app_id: str, config: Dict[str, Any], installed_by: str = "web") -
         "installed_at": datetime.now().isoformat(),
         "installed_by": installed_by,
         "template": template,
-        "container_type": container_type
+        "container_type": container_type,
+        "identity": identity
     }
     _save_installed(installed)
     
     result["success"] = True
     result["message"] = f"App deployed successfully as LXC {vmid}"
+    if result.get("needs_approval"):
+        result["message"] += ". Approve the device in the Tailscale admin console to connect it."
     print(f"[OK] Container {vmid} ({hostname}) deployed successfully!")
     
     return result
@@ -1283,9 +1770,9 @@ def start_app(app_id: str) -> Dict[str, Any]:
     """Start an app's LXC container."""
     result = {"success": False, "message": ""}
     
-    vmid = _get_vmid_for_app(app_id)
+    vmid, refusal = _verified_vmid(app_id, adopt=True)
     if not vmid:
-        result["message"] = f"App '{app_id}' not found"
+        result.update(refusal)
         return result
     
     rc, _, err = _run_pve_cmd(["pct", "start", str(vmid)])
@@ -1304,9 +1791,9 @@ def stop_app(app_id: str) -> Dict[str, Any]:
     """Stop an app's LXC container."""
     result = {"success": False, "message": ""}
     
-    vmid = _get_vmid_for_app(app_id)
+    vmid, refusal = _verified_vmid(app_id, adopt=True)
     if not vmid:
-        result["message"] = f"App '{app_id}' not found"
+        result.update(refusal)
         return result
     
     rc, _, err = _run_pve_cmd(["pct", "stop", str(vmid)])
@@ -1324,9 +1811,9 @@ def restart_app(app_id: str) -> Dict[str, Any]:
     """Restart an app's LXC container."""
     result = {"success": False, "message": ""}
     
-    vmid = _get_vmid_for_app(app_id)
+    vmid, refusal = _verified_vmid(app_id, adopt=True)
     if not vmid:
-        result["message"] = f"App '{app_id}' not found"
+        result.update(refusal)
         return result
     
     rc, _, err = _run_pve_cmd(["pct", "reboot", str(vmid)])
@@ -1345,16 +1832,46 @@ def remove_app(app_id: str, remove_data: bool = True) -> Dict[str, Any]:
     """Remove an app's LXC container."""
     result = {"success": False, "message": ""}
     
-    vmid = _get_vmid_for_app(app_id)
-    if not vmid:
+    entry = _load_installed().get("instances", {}).get(app_id)
+    if not entry or not entry.get("vmid"):
+        if entry:
+            _forget_app(app_id, remove_data)
+            result.update(success=True, message=f"App {app_id} removed successfully")
+            return result
         result["message"] = f"App '{app_id}' not found"
+        return result
+    vmid = entry["vmid"]
+    verdict, detail, _ = _entry_identity(entry)
+    if verdict == IDENTITY_UNKNOWN:
+        result.update(_identity_refusal(app_id, vmid, verdict, detail))
+        return result
+    if verdict in (IDENTITY_GONE, IDENTITY_OTHER, IDENTITY_UNVERIFIED):
+        # Only a container known to be the app's is destroyed; any other
+        # guest that holds the VMID is not touched.
+        _forget_app(app_id, remove_data)
+        name = _app_name(app_id)
+        messages = {
+            IDENTITY_GONE: f"{name} removed. Container {vmid} no longer existed.",
+            IDENTITY_OTHER: f"{name} removed. Container {vmid} is another guest and was left untouched.",
+            IDENTITY_UNVERIFIED: (f"{name} removed. Container {vmid} could not be verified as {name} "
+                                  f"and was left untouched."),
+        }
+        result.update(success=True, container_removed=False, code=f"identity_{verdict}", vmid=vmid,
+                      message=messages[verdict])
         return result
     
     logger.info(f"Removing app {app_id} (VMID: {vmid})")
     
-    # Stop if running
-    _run_pve_cmd(["pct", "stop", str(vmid)])
-    time.sleep(2)
+    rc, out, err = _run_pve_cmd(["pct", "status", str(vmid)])
+    if rc != 0:
+        result["message"] = f"Failed to read the container state: {err or out}"
+        return result
+    if "running" in out.lower():
+        rc, _, err = _run_pve_cmd(["pct", "stop", str(vmid)])
+        if rc != 0:
+            result["message"] = f"Failed to stop container: {err}"
+            return result
+        time.sleep(2)
     
     # Destroy container
     rc, _, err = _run_pve_cmd(["pct", "destroy", str(vmid), "--purge"])
@@ -1363,31 +1880,34 @@ def remove_app(app_id: str, remove_data: bool = True) -> Dict[str, Any]:
         result["message"] = f"Failed to destroy container: {err}"
         return result
     
-    # Remove from installed registry
+    _forget_app(app_id, remove_data)
+    result["success"] = True
+    result["container_removed"] = True
+    result["message"] = f"App {app_id} removed successfully"
+
+    return result
+
+
+def _forget_app(app_id: str, remove_data: bool) -> None:
+    """Drop the registry entry of an app and, if asked, its saved settings."""
     installed = _load_installed()
     if app_id in installed.get("instances", {}):
         del installed["instances"][app_id]
         _save_installed(installed)
-    
-    # Remove instance data
+    _app_update_cache.pop(app_id, None)
     if remove_data:
         instance_dir = os.path.join(INSTANCES_DIR, app_id)
         if os.path.exists(instance_dir):
             shutil.rmtree(instance_dir)
-    
-    result["success"] = True
-    result["message"] = f"App {app_id} removed successfully"
-    
-    return result
 
 
 def get_app_logs(app_id: str, lines: int = 100) -> Dict[str, Any]:
     """Get logs from an app's LXC container."""
     result = {"success": False, "message": "", "logs": ""}
     
-    vmid = _get_vmid_for_app(app_id)
+    vmid, refusal = _verified_vmid(app_id)
     if not vmid:
-        result["message"] = f"App '{app_id}' not found"
+        result.update(refusal)
         return result
     
     # Try to get logs from inside container
@@ -1527,12 +2047,12 @@ _APP_UPDATE_CACHE_TTL = 86400  # 24h — Tailscale ships maybe twice a month
 _app_update_cache: Dict[str, Dict[str, Any]] = {}
 
 
-def _check_running(app_id: str) -> Tuple[bool, Optional[int], str]:
+def _check_running(app_id: str, adopt: bool = False) -> Tuple[bool, Optional[int], str]:
     """Resolve vmid + check the CT is running. Shared prelude for the
     update helpers below — both bail with the same message shape."""
-    vmid = _get_vmid_for_app(app_id)
+    vmid, refusal = _verified_vmid(app_id, adopt=adopt)
     if not vmid:
-        return False, None, f"App {app_id} not found or not installed"
+        return False, None, refusal["message"]
     status = get_app_status(app_id)
     if status.get("state") != "running":
         return False, vmid, "Container must be running"
@@ -1679,7 +2199,7 @@ def update_app(app_id: str) -> Dict[str, Any]:
         "tailscale_restarted": False,
     }
 
-    ok, vmid, msg = _check_running(app_id)
+    ok, vmid, msg = _check_running(app_id, adopt=True)
     if not ok:
         result["message"] = msg
         return result
@@ -1758,13 +2278,16 @@ def update_app(app_id: str) -> Dict[str, Any]:
 
 
 def update_auth_key(app_id: str, auth_key: str) -> Dict[str, Any]:
-    """Update the Tailscale auth key for a running gateway."""
+    """Log a running gateway in again with a new Tailscale auth key. Every
+    Tailscale setting of the container is kept, also those changed in it
+    after the deployment. Logging in again drops the connection for a
+    moment; when the new key is rejected, the previous login is brought
+    back up if the node still holds it."""
     result = {"success": False, "message": "", "app_id": app_id}
     
-    # Get VMID for the app
-    vmid = _get_vmid_for_app(app_id)
+    vmid, refusal = _verified_vmid(app_id, adopt=True)
     if not vmid:
-        result["message"] = f"App {app_id} not found or not installed"
+        result.update(refusal)
         return result
     
     # Check if container is running
@@ -1777,57 +2300,56 @@ def update_auth_key(app_id: str, auth_key: str) -> Dict[str, Any]:
     _gateway_forwarding(app_id, vmid, restart_tailscale=False)
     print(f"[*] Updating auth key for {app_id}...")
     
-    # Run tailscale logout first to clear existing state
-    print(f"[*] Logging out of Tailscale...")
-    _run_pve_cmd(["pct", "exec", str(vmid), "--", "tailscale", "logout"], timeout=30)
-    
-    # Wait a moment for logout to complete
-    import time
-    time.sleep(2)
-    
-    # Run tailscale up with new auth key
+    before = _tailscale_status(vmid)
+    previous_key = _tailscale_node_key(before)
+    was_running = before.get("BackendState") == "Running"
+    was_connected = not _tailscale_disconnection(before)
     print(f"[*] Authenticating with new key...")
-    
-    # Load saved config to get original settings
-    config_file = os.path.join(INSTANCES_DIR, app_id, "config.json")
-    config = {}
-    if os.path.exists(config_file):
-        try:
-            with open(config_file) as f:
-                saved_config = json.load(f)
-                config = saved_config.get("values", {})
-        except:
-            pass
-    
-    # Build tailscale up command
-    ts_cmd = ["tailscale", "up", f"--authkey={auth_key}"]
-    
-    hostname = config.get("hostname")
-    if hostname:
-        ts_cmd.append(f"--hostname={hostname}")
-    
-    advertise_routes = config.get("advertise_routes")
-    if advertise_routes:
-        if isinstance(advertise_routes, list):
-            advertise_routes = ",".join(advertise_routes)
-        ts_cmd.append(f"--advertise-routes={advertise_routes}")
-    
-    if config.get("exit_node"):
-        ts_cmd.append("--advertise-exit-node")
-    
-    if config.get("accept_routes"):
-        ts_cmd.append("--accept-routes")
-    
-    rc, out, err = _run_pve_cmd(["pct", "exec", str(vmid), "--"] + ts_cmd, timeout=60)
-    
-    if rc != 0:
-        logger.error(f"Failed to update auth key: {err}")
-        result["message"] = f"Failed to authenticate: {err}"
+    failure, needs_approval, touched = _tailscale_reauth(vmid, auth_key, previous_key)
+    if failure:
+        logger.error(f"Failed to update auth key: {failure}")
+        restored = _tailscale_resume(vmid) if was_running and touched else {}
+        renewed = _tailscale_node_key(restored)
+        if renewed and renewed != previous_key:
+            failure = ""
+    if failure:
+        last = (restored or _tailscale_status(vmid)) if touched else before
+        current_key = _tailscale_node_key(last)
+        if current_key and current_key != previous_key:
+            # The key was accepted and replaced the previous login; only the
+            # connection is missing.
+            replaced = " and replaced the previous login" if previous_key else ""
+            result["message"] = (f"The new auth key was accepted{replaced}, but the gateway did not connect "
+                                 "to the Tailscale control server"
+                                 f"{_disconnection_detail(_tailscale_disconnection(last))}.")
+            result["previous_login_kept"] = False
+            return result
+        if previous_key and touched and was_running and _tailscale_control_unreachable(last):
+            # The restart dropped the new key before it reached the server;
+            # the node still holds its previous login.
+            result["message"] = (f"Failed to authenticate: {failure}. The Tailscale control server could not "
+                                 "be reached, so the new auth key was not used and nothing was changed; the "
+                                 "gateway connects again with its previous login once the server is reachable.")
+            result["previous_login_kept"] = True
+            return result
+        kept = bool(restored) if touched else was_connected
+        if kept:
+            note = "The gateway keeps its previous login."
+        elif not touched:
+            note = "Nothing was changed; the gateway is still not connected to Tailscale."
+        elif was_running:
+            note = "The previous login could not be brought back; the gateway is not connected to Tailscale."
+        else:
+            note = "The gateway is not logged in to Tailscale."
+        result["message"] = f"Failed to authenticate: {failure}. {note}"
+        result["previous_login_kept"] = kept
         return result
     
     print(f"[OK] Auth key updated successfully")
     result["success"] = True
-    result["message"] = "Auth key updated successfully"
+    result["needs_approval"] = needs_approval
+    result["message"] = ("Auth key updated. Approve the device in the Tailscale admin console to connect it."
+                         if needs_approval else "Auth key updated successfully")
     return result
 
 

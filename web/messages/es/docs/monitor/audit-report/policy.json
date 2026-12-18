@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Política | Auditoría e informes",
-    "description": "Política del nodo en Auditoría e informes: backups, arranque automático y objetivo de recuperación de cada invitado, función de cada almacenamiento y umbrales de comprobación."
+    "description": "Política del nodo en Auditoría e informes: backups, arranque automático y objetivo de recuperación de cada VM o LXC, función de cada almacenamiento y umbrales de comprobación."
   },
   "header": {
     "title": "Política",
@@ -15,14 +15,14 @@
         {
           "calloutInfo": {
             "title": "Sin declaración, el informe describe; con ella, evalúa",
-            "body": "Una evaluación ve lo que hace el host, no para qué sirve. Un invitado sin backup cuya finalidad no está declarada se presenta como observación. Si su backup se declara obligatorio, la misma ausencia se presenta como advertencia. No es obligatorio declarar nada."
+            "body": "Una evaluación ve lo que hace el host, no para qué sirve. Una VM o un LXC sin backup cuya finalidad no está declarada se presenta como observación. Si su backup se declara obligatorio, la misma ausencia se presenta como advertencia. No es obligatorio declarar nada."
           }
         }
       ]
     },
     {
       "id": "guests",
-      "title": "Invitados",
+      "title": "VM y LXC",
       "intro": "Cada VM y LXC del nodo tiene tres campos. Un valor que se deja por defecto toma el valor general, que se muestra a su lado.",
       "blocks": [
         {
@@ -41,7 +41,7 @@
               [
                 "Arranque automático",
                 "Obligatorio, No obligatorio, Sin especificar",
-                "Si el invitado debe arrancar con el host."
+                "Si la VM o el LXC debe arrancar con el host."
               ],
               [
                 "Objetivo de recuperación",
@@ -58,7 +58,7 @@
       "title": "Almacenamiento",
       "blocks": [
         {
-          "p": "Un almacenamiento inaccesible se presenta como crítico cuando se declara esencial o sirve a un invitado en marcha, como advertencia cuando su papel no se especifica, y como observación cuando se declara opcional."
+          "p": "Un almacenamiento inaccesible se presenta como crítico cuando se declara esencial o lo usa una VM o un LXC en marcha, como advertencia cuando su papel no se especifica, y como observación cuando se declara opcional."
         }
       ],
       "intro": "Cada almacenamiento del nodo se declara Esencial, Opcional o Sin especificar."

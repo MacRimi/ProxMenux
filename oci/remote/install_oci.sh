@@ -11,6 +11,10 @@ DRY_RUN=${3:-0}
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/oci_ui.sh"
+# An installation kept when its start check ran out of time, checked again:
+# its container exists, and the installation goes on from that check.
+RESUME_STATE=${PROXMENUX_OCI_RESUME:-}
+RESUME_CHANGED=""
 # A transaction captures this output in a private file: no spinner there.
 [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || OCI_SPINNER=0
 
@@ -64,6 +68,13 @@ mount_ct_rootfs() {
   oci_quiet pct mount "$VMID" || die "$(translate "Could not mount the container filesystem:") CT $VMID"
 }
 
+# $1: the mounted rootfs, $2: a path inside the container, [$3: --no-follow-last].
+# The host path it names, with any link of the image followed inside the
+# rootfs, never out of it.
+rootfs_path() {
+  python3 "${SCRIPT_DIR}/oci_rootfs_paths.py" resolve "$@" 2>>"${OCI_LOG:-/dev/stderr}"
+}
+
 merge_json_defaults() {
   jq -n --slurpfile existing "$1" --slurpfile defaults "$2" '
     def fill($d):
@@ -101,18 +112,38 @@ validate_gpu_vendors() {
       || die "$(translate "The GPU vendor does not match the selected GPU profile:") $path ($vendor)"
     msg_ok "$(translate "GPU verified:") $path ($(gpu_vendor_name "$vendor"), GID $(stat -c '%g' "$path"))"
   done < <(jq -c '.devices[]? | select(.drm_vendor_ids != null)' "$DEPLOYMENT_FILE")
+  # The GPU of a SoC has no PCI vendor: its kernel driver identifies it.
+  local driver
+  while IFS= read -r device; do
+    path=$(jq -er '.host_path' <<<"$device")
+    [[ $path =~ ^/dev/dri/renderD[0-9]+$ && -c $path ]] \
+      || die "$(translate "The selected render device does not exist:") $path"
+    node=${path##*/}
+    driver=$(readlink -e "/sys/class/drm/${node}/device/driver" 2>/dev/null) \
+      || die "$(translate "Cannot identify the driver of the device:") $path"
+    driver=${driver##*/}
+    jq -e --arg driver "$driver" '.drm_drivers | index($driver) != null' <<<"$device" >/dev/null \
+      || die "$(translate "The GPU driver does not match the selected GPU profile:") $path ($driver)"
+    msg_ok "$(translate "GPU verified:") $path ($driver, GID $(stat -c '%g' "$path"))"
+  done < <(jq -c '.devices[]? | select(.drm_drivers != null)' "$DEPLOYMENT_FILE")
 }
 
 show_gpu_inventory() {
   jq -e '.devices[]? | select(.kind == "nvidia-runtime" or
     ((.host_path // "") | startswith("/dev/dri")) or .host_path == "/dev/kfd")' \
     "$DEPLOYMENT_FILE" >/dev/null || return 0
-  local node vendor kind
+  local node vendor kind driver identity
   oci_log "Host DRM inventory (additional GPUs are not passed through automatically):"
   for node in /dev/dri/renderD*; do
     [[ -c $node ]] || continue
     vendor=$(cat "/sys/class/drm/${node##*/}/device/vendor" 2>/dev/null || true)
-    oci_log "  $node vendor=${vendor:-unknown} uid=$(stat -c '%u' "$node") gid=$(stat -c '%g' "$node") mode=$(stat -c '%a' "$node")"
+    identity="vendor=${vendor:-unknown}"
+    if [[ -z $vendor ]]; then
+      # The GPU of a SoC is named by its kernel driver.
+      driver=$(readlink -e "/sys/class/drm/${node##*/}/device/driver" 2>/dev/null || true)
+      [[ -n $driver ]] && identity="driver=${driver##*/}"
+    fi
+    oci_log "  $node $identity uid=$(stat -c '%u' "$node") gid=$(stat -c '%g' "$node") mode=$(stat -c '%a' "$node")"
   done
   while IFS=$'\t' read -r node kind; do
     if [[ $kind == character-device-tree ]]; then
@@ -140,6 +171,8 @@ apply_native_device_permissions() {
   rm -f "$temporary"
 }
 
+# Runs once the installation is complete: what it finds is told, and the
+# application stays installed and manageable.
 check_native_device_permissions() {
   [[ $(jq -r '.device_permissions.strategy // empty' "$DEPLOYMENT_FILE") == linuxserver-native-init ]] || return 0
   (( ${#RESOLVED_CHARACTER_DEVICES[@]} > 0 )) || return 0
@@ -147,8 +180,10 @@ check_native_device_permissions() {
   msg_info "$(translate "Checking the device permissions for the application user...")"
   oci_log "Checking device access as abc (this is not a codec test)."
   for (( attempt=0; attempt<60; attempt++ )); do
-    container_is_running \
-      || die "$(translate "The container stopped before the GPU permissions were verified:") CT $VMID"
+    if ! container_is_running; then
+      msg_warn "$(translate "The container stopped before the GPU permissions were verified:") CT $VMID"
+      return 0
+    fi
     if pct exec "$VMID" -- s6-setuidgid abc sh -c \
       'for path do test -r "$path" && test -w "$path" || exit 1; done' \
       check "${RESOLVED_CHARACTER_DEVICES[@]}" >/dev/null 2>&1; then
@@ -157,7 +192,7 @@ check_native_device_permissions() {
     fi
     sleep 2
   done
-  die "$(translate "The image did not grant the application user access to the devices; check its native init. Host permissions were not relaxed.")"
+  msg_warn "$(translate "The image did not grant the application user access to the devices; check its native init. Host permissions were not relaxed.")"
 }
 
 configure_cpu_allocation() {
@@ -219,8 +254,8 @@ validate_host_monitor() {
   HOST_MONITOR_IP=$(ip -4 -o addr show dev "$BRIDGE" scope global | awk 'NR==1 {split($4,a,"/"); print a[1]}')
   [[ -n $HOST_MONITOR_IP ]] || die "$(translate "The host has no IPv4 address on the selected bridge")"
   # Checked before an update stops the container, the port is still the one
-  # of the running monitor.
-  [[ $DRY_RUN == check ]] && return 0
+  # of the running monitor, as it is when a kept monitor is checked again.
+  [[ $DRY_RUN == check || -n ${RESUME_STATE:-} ]] && return 0
   require_command ss
   [[ -z $(ss -H -ltn "sport = :${port}") ]] || die "$(translate "The host port is already in use:") ${port}"
 }
@@ -316,17 +351,26 @@ apply_host_monitor_firewall() {
     oci_log "Host firewall plan retained without changing firewall during an OCI transaction"
     return 0
   fi
-  local node comment rules existing
-  node=$(hostname)
+  local node=localhost comment rules existing=""
   # This UUID makes removal safe even after a VMID is reused.  Only a rule
   # carrying this exact marker belongs to this installation.
   comment="ProxMenux OCI firewall ${INSTANCE_ID}"
-  rules=$(pvesh get "/nodes/${node}/firewall/rules" --output-format json) \
-    || die "$(translate "Could not read the host firewall rules")"
-  existing=$(jq -r --arg source "$HOST_FIREWALL_SOURCE" --arg port "$HOST_FIREWALL_PORT" '
-    [.[]? | select((.type | ascii_downcase) == "in" and (.action | ascii_upcase) == "ACCEPT"
-      and (.proto | ascii_downcase) == "tcp" and (.source // "") == $source
-      and ((.dport | tostring) == $port))] | length' <<<"$rules")
+  # The container is complete by now: a rule that cannot be added is told,
+  # never a reason to roll the installation back.
+  # Only an enabled rule with no other restriction already lets the subnet in;
+  # a disabled or narrower one does not, and the confirmed rule is added.
+  if rules=$(pvesh get "/nodes/${node}/firewall/rules" --output-format json); then
+    existing=$(jq -r --arg source "$HOST_FIREWALL_SOURCE" --arg port "$HOST_FIREWALL_PORT" '
+      [.[]? | select(((.type // "") | ascii_downcase) == "in" and ((.action // "") | ascii_upcase) == "ACCEPT"
+        and ((.proto // "") | ascii_downcase) == "tcp" and (.source // "") == $source
+        and ((.dport | tostring) == $port) and ((.enable // 0) | tostring) == "1"
+        and (.iface // "") == "" and (.dest // "") == "" and (.sport // "") == "")] | length' <<<"$rules" 2>/dev/null) || existing=""
+  fi
+  if [[ ! $existing =~ ^[0-9]+$ ]]; then
+    oci_log "Could not read the host firewall rules"
+    msg_warn "$(translate "Could not add the confirmed host firewall rule")"
+    return 0
+  fi
   if (( existing > 0 )); then
     msg_ok "$(translate "Host firewall already allows:") TCP ${HOST_FIREWALL_PORT} $(translate "from") ${HOST_FIREWALL_SOURCE}"
     return 0
@@ -387,6 +431,9 @@ SECCOMP_PROFILE_FILE=""
 CT_CREATED=0
 INSTALL_COMPLETE=0
 PRESERVE_FAILED_CT=0
+# Set once the container is created and started: from here on, a kept
+# container can be checked again.
+READINESS_STAGE=0
 VOLUME_SEED_STAGE_ROOT=""
 VOLUME_SEED_TARGETS=()
 # The volumes that have just been filled with what the image has at their path.
@@ -394,6 +441,34 @@ VOLUME_SEEDED_NOW=()
 VOLUME_SEED_STAGES=()
 VOLUME_SEED_MOUNT_TYPES=()
 CANONICAL_INPUT_DIR=""
+
+# The image download runs in the background, where a signal from the terminal
+# does not reach it: stop it and remove what it wrote, including the private
+# directory where skopeo assembles the archive.
+DOWNLOAD_PID=""
+DOWNLOAD_PARTIAL=""
+DOWNLOAD_TMPDIR=""
+stop_image_download() {
+  local waited=0
+  if [[ -n $DOWNLOAD_PID ]]; then
+    kill "$DOWNLOAD_PID" 2>/dev/null || true
+    while kill -0 "$DOWNLOAD_PID" 2>/dev/null && (( waited < 20 )); do
+      sleep 0.5
+      waited=$((waited + 1))
+    done
+    kill -9 "$DOWNLOAD_PID" 2>/dev/null || true
+    wait "$DOWNLOAD_PID" 2>/dev/null || true
+    DOWNLOAD_PID=""
+  fi
+  if [[ -n $DOWNLOAD_PARTIAL ]]; then
+    rm -f -- "$DOWNLOAD_PARTIAL" "${DOWNLOAD_PARTIAL}.log"
+    DOWNLOAD_PARTIAL=""
+  fi
+  if [[ -n $DOWNLOAD_TMPDIR ]]; then
+    rm -rf -- "$DOWNLOAD_TMPDIR"
+    DOWNLOAD_TMPDIR=""
+  fi
+}
 
 cleanup_runtime_console_log() {
   # The console log is the container's own log from here on, and its line in
@@ -414,12 +489,17 @@ cleanup_canonical_inputs() {
 # A derived check accepts any HTTP answer below 500: the application is up,
 # even when its first page is a redirect or asks for a login.
 healthcheck_probe_url() {
-  local url=$1 code status=0
+  local url=$1 code status=0 left limit=()
+  # No request runs past the time the check has left.
+  if [[ -n ${HC_DEADLINE:-} ]]; then
+    left=$((HC_DEADLINE - SECONDS))
+    (( left >= HC_REQUEST_TIMEOUT )) || limit=(--max-time "$(( left > 1 ? left : 1 ))")
+  fi
   if [[ ${HC_ANY_STATUS:-false} == true ]]; then
-    code=$(oci_curl "$VMID" "${CURL_ARGS[@]}" "$url" 2>/dev/null) || status=$?
+    code=$(oci_curl "$VMID" "${CURL_ARGS[@]}" ${limit[@]+"${limit[@]}"} "$url" 2>/dev/null) || status=$?
     (( status == 0 )) && [[ $code =~ ^[1-4][0-9][0-9]$ ]] && return 0
   else
-    oci_curl "$VMID" "${CURL_ARGS[@]}" "$url" >/dev/null 2>&1 || status=$?
+    oci_curl "$VMID" "${CURL_ARGS[@]}" ${limit[@]+"${limit[@]}"} "$url" >/dev/null 2>&1 || status=$?
     (( status == 0 )) && return 0
   fi
   # A port taken from the compose file may serve a database or SSH: an answer
@@ -440,10 +520,29 @@ healthcheck_url() {
   fi
 }
 
+# With HC_LEARN=1, the check is first asked every way an update learns how a
+# running application answers: the first way that answers becomes the check.
+HC_LEARN=0
+HC_DEADLINE=""
+healthcheck_learn() {
+  local found limit=()
+  [[ -z ${HC_DEADLINE:-} ]] || limit=(timeout "$(( HC_DEADLINE - SECONDS > 1 ? HC_DEADLINE - SECONDS : 1 ))")
+  found=$(${limit[@]+"${limit[@]}"} python3 "${SCRIPT_DIR}/oci_halt_relay.py" answer "$VMID" \
+    --check "$STARTUP_HEALTHCHECK" </dev/null 2>>"${OCI_LOG:-/dev/stderr}") || return 1
+  [[ -n $found ]] || return 1
+  oci_log "The application answers the check as: $found"
+  STARTUP_HEALTHCHECK=$found
+  prepare_startup_healthcheck
+  HC_LEARN=0
+}
+
 # Any of the addresses answering means the application is up; HC_URL keeps the
 # one that answered.
 healthcheck_probe() {
   local url
+  if [[ $HC_LEARN == 1 ]]; then
+    healthcheck_learn || return 1
+  fi
   for url in "${HC_URLS[@]}"; do
     if healthcheck_probe_url "$url"; then
       HC_URL=$url
@@ -453,19 +552,202 @@ healthcheck_probe() {
   return 1
 }
 
+# What a new installation changes on the host, undone by its rollback once
+# its container is gone: the directories it created, while they are empty,
+# the access rules it added to existing ones and the ACL setting it turned on
+# in ZFS datasets.
+HOST_UNDO_DIR=""
+CREATED_HOST_DIRECTORIES=()
+ACL_SNAPSHOTS=()
+ACL_SNAPSHOT_SOURCES=()
+ZFS_ACL_SETTINGS=()
+
+# $1: a host directory about to be created, with its missing parents.
+note_created_directories() {
+  local path=$1
+  [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  while [[ $path == /?* && ! -e $path && ! -L $path ]]; do
+    CREATED_HOST_DIRECTORIES+=("$path")
+    path=$(dirname -- "$path")
+  done
+  return 0
+}
+
+created_by_this_install() {
+  local path
+  for path in ${CREATED_HOST_DIRECTORIES[@]+"${CREATED_HOST_DIRECTORIES[@]}"}; do
+    [[ ${path%/} == "${1%/}" ]] && return 0
+  done
+  return 1
+}
+
+# $1: an existing directory about to get the access rules of the application.
+snapshot_access_rules() {
+  local source=$1 snapshot
+  [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  created_by_this_install "$source" && return 0
+  if [[ -z $HOST_UNDO_DIR ]]; then
+    HOST_UNDO_DIR=$(mktemp -d "/var/tmp/proxmenux-oci-host-${VMID}.XXXXXX") || { HOST_UNDO_DIR=""; return 1; }
+  fi
+  snapshot="${HOST_UNDO_DIR}/acl-${#ACL_SNAPSHOTS[@]}.gz"
+  # Owners stay out: a rollback puts back only the access rules, and only on
+  # the files they were saved from.
+  if getfacl -R -P -p -n -- "$source" 2>>"${OCI_LOG:-/dev/null}" \
+      | python3 "${SCRIPT_DIR}/oci_acl_snapshot.py" save "$source" "$snapshot" 2>>"${OCI_LOG:-/dev/null}"; then
+    ACL_SNAPSHOTS+=("$snapshot")
+    ACL_SNAPSHOT_SOURCES+=("$source")
+    return 0
+  fi
+  rm -f -- "$snapshot"
+  return 1
+}
+
+# $1: a ZFS dataset whose ACL setting is about to be turned on.
+note_zfs_acl_setting() {
+  local property value source
+  [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 0
+  while IFS=$'\t' read -r property value source; do
+    [[ -z $property ]] || ZFS_ACL_SETTINGS+=("$1"$'\t'"$property"$'\t'"$value"$'\t'"$source")
+  done < <(zfs get -H -o property,value,source acltype,xattr "$1" 2>/dev/null)
+  return 0
+}
+
+undo_host_changes() {
+  local index dataset property value source path
+  for (( index=${#ACL_SNAPSHOTS[@]}-1; index>=0; index-- )); do
+    python3 "${SCRIPT_DIR}/oci_acl_snapshot.py" restore "${ACL_SNAPSHOT_SOURCES[index]}" \
+      "${ACL_SNAPSHOTS[index]}" 2>>"${OCI_LOG:-/dev/null}" \
+      || oci_log "Some access rules could not be put back from ${ACL_SNAPSHOTS[index]}"
+  done
+  for (( index=${#ZFS_ACL_SETTINGS[@]}-1; index>=0; index-- )); do
+    IFS=$'\t' read -r dataset property value source <<<"${ZFS_ACL_SETTINGS[index]}"
+    case "$source" in
+      local) zfs set "${property}=${value}" "$dataset" ;;
+      received) zfs inherit -S "$property" "$dataset" ;;
+      *) zfs inherit "$property" "$dataset" ;;
+    esac >>"${OCI_LOG:-/dev/null}" 2>&1 \
+      || oci_log "The $property setting of the ZFS dataset $dataset could not be put back"
+  done
+  # Deepest first; a directory something was written to stays.
+  while IFS= read -r path; do
+    [[ -n $path && -d $path && ! -L $path ]] || continue
+    if rmdir -- "$path" 2>/dev/null; then
+      oci_log "Directory created by the installation removed: $path"
+    else
+      oci_log "Directory created by the installation kept, it is not empty: $path"
+    fi
+  done < <(printf '%s\n' ${CREATED_HOST_DIRECTORIES[@]+"${CREATED_HOST_DIRECTORIES[@]}"} | LC_ALL=C sort -r -u)
+  ACL_SNAPSHOTS=()
+  ACL_SNAPSHOT_SOURCES=()
+  ZFS_ACL_SETTINGS=()
+  CREATED_HOST_DIRECTORIES=()
+}
+
+discard_host_undo() {
+  [[ -n $HOST_UNDO_DIR ]] || return 0
+  if [[ $HOST_UNDO_DIR == "/var/tmp/proxmenux-oci-host-${VMID}."* && -d $HOST_UNDO_DIR && ! -L $HOST_UNDO_DIR ]]; then
+    rm -rf -- "$HOST_UNDO_DIR"
+  fi
+  HOST_UNDO_DIR=""
+}
+
+# What a check of the kept container needs to finish the installation as
+# this run would have: the inputs, the image and what the start learned.
+save_resume_state() {
+  (( ${READINESS_STAGE:-0} == 1 )) && [[ -n ${INSTANCE_ID:-} && -z ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 1
+  [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE" 2>/dev/null) != true ]] || return 1
+  local state
+  state=$(jq -cn --arg installation_id "$INSTANCE_ID" --arg archive "${ARCHIVE_PATH:-}" \
+    --arg digest "${DIGEST:-}" --arg created "${CREATED:-}" --arg image_version "${IMAGE_VERSION:-}" \
+    --arg halt_relay "${HALT_RELAY_STATE:-}" --argjson credentials "${CREDENTIALS:-[]}" \
+    --arg password_state "${PASSWORD_STATE:-}" --arg own_address "${OWN_ADDRESS:-}" \
+    --arg console_log "${RUNTIME_CONSOLE_LOG:-}" \
+    --argjson watchdog "$([[ ${PROXMENUX_OCI_WATCHDOG_REQUESTED:-0} == 1 ]] && echo true || echo false)" \
+    '{installation_id:$installation_id, archive:$archive, digest:$digest, created:$created,
+      image_version:$image_version, halt_relay:$halt_relay, credentials:$credentials,
+      password_state:$password_state, own_address:$own_address, console_log:$console_log,
+      watchdog:$watchdog, character_devices:$ARGS.positional}' \
+    --args ${RESOLVED_CHARACTER_DEVICES[@]+"${RESOLVED_CHARACTER_DEVICES[@]}"}) || return 1
+  printf '%s' "$state" | python3 "${SCRIPT_DIR}/oci_instances.py" --root "${INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}" \
+    keep-resume "$VMID" --instance "$INSTANCE_ID" --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE" \
+    >>"${OCI_LOG:-/dev/null}" 2>&1
+}
+
+# The inputs and the state the kept installation saved, read back.
+resume_inputs() {
+  local saved inputs
+  INSTANCE_ID=$(jq -er '.installation_id' "$RESUME_STATE") || die "$(translate "The saved state of this installation cannot be read")"
+  # Settings changed in Proxmox since it was kept stay as they are.
+  RESUME_CHANGED=$(python3 "${SCRIPT_DIR}/oci_instances.py" --root "$INSTANCE_ROOT" resumable "$VMID" \
+    --instance "$INSTANCE_ID" 2>>"${OCI_LOG:-/dev/null}") \
+    || die "$(translate "This installation can no longer be checked again; its container was not modified.")"
+  inputs=$(mktemp -d "/var/tmp/proxmenux-oci-inputs-${VMID}.XXXXXX") \
+    || die "$(translate "Could not prepare canonical installation inputs")"
+  CANONICAL_INPUT_DIR=$inputs
+  cp -- "$TEMPLATE_FILE" "${CANONICAL_INPUT_DIR}/template.json"
+  cp -- "$DEPLOYMENT_FILE" "${CANONICAL_INPUT_DIR}/deployment.json"
+  TEMPLATE_FILE="${CANONICAL_INPUT_DIR}/template.json"
+  DEPLOYMENT_FILE="${CANONICAL_INPUT_DIR}/deployment.json"
+  ARCHIVE_PATH=$(jq -r '.archive' "$RESUME_STATE")
+  DIGEST=$(jq -er '.digest' "$RESUME_STATE") || die "$(translate "The saved state of this installation cannot be read")"
+  CREATED=$(jq -r '.created // empty' "$RESUME_STATE")
+  IMAGE_VERSION=$(jq -r '.image_version // empty' "$RESUME_STATE")
+  HALT_RELAY_STATE=$(jq -r '.halt_relay // empty' "$RESUME_STATE")
+  CREDENTIALS=$(jq -c '.credentials // []' "$RESUME_STATE")
+  PASSWORD_STATE=$(jq -r '.password_state // empty' "$RESUME_STATE")
+  OWN_ADDRESS=$(jq -r '.own_address // empty' "$RESUME_STATE")
+  RUNTIME_CONSOLE_LOG=$(jq -r '.console_log // empty' "$RESUME_STATE")
+  # Kept for a check that fails again.
+  PROXMENUX_OCI_WATCHDOG_REQUESTED=$([[ $(jq -r '.watchdog // false' "$RESUME_STATE") == true ]] && echo 1 || echo 0)
+  RESOLVED_CHARACTER_DEVICES=()
+  while IFS= read -r saved; do
+    [[ -z $saved ]] || RESOLVED_CHARACTER_DEVICES+=("$saved")
+  done < <(jq -r '.character_devices[]?' "$RESUME_STATE")
+}
+
+# The kept container, started again when it was stopped since, and its address.
+resume_start() {
+  pct config "$VMID" 2>/dev/null | grep -F "proxmenux-instance=${INSTANCE_ID}" >/dev/null \
+    || die "$(translate "The container at this VMID is no longer this installation; it was not modified.")"
+  [[ -z ${RESUME_CHANGED:-} ]] \
+    || msg_info2 "$(translate "Settings changed in Proxmox while the installation was kept; they stay as they are, and the next update or Modify keeps them:") $RESUME_CHANGED"
+  if ! container_is_running; then
+    msg_info "$(translate "Starting the kept container...")"
+    oci_quiet pct start "$VMID" || die "$(translate "The container could not be started:") CT $VMID"
+  fi
+  IP=""
+  if [[ $START_AFTER == 1 ]]; then
+    detect_container_ipv4 "$(translate "Container running")"
+  fi
+  if [[ -z $IP && -n $STATIC_IPV4 ]]; then
+    IP=$STATIC_IPV4
+  fi
+}
+
 cleanup_failed_install() {
   local status=$?
+  # The rollback runs to its end: a second Ctrl-C, a closed terminal or a
+  # front end that is gone must not cut it short.
+  trap '' PIPE INT HUP TERM
+  set +e
   stop_spinner
+  stop_image_download
   cleanup_volume_seed_staging || true
-  cleanup_canonical_inputs || true
+  # A kept container saves its inputs to be checked again first.
+  (( status != 0 && CT_CREATED == 1 && INSTALL_COMPLETE == 0 && PRESERVE_FAILED_CT == 1 )) \
+    || cleanup_canonical_inputs || true
   [[ -z ${USER_DATABASES_ARCHIVE:-} ]] || rm -f "$USER_DATABASES_ARCHIVE" "${USER_DATABASES_ARCHIVE}.partial"
   if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
     # The transaction owns recovery. Destroying this CT could destroy reused data.
     cleanup_runtime_console_log || true
     return "$status"
   fi
-  if (( status != 0 )) && [[ -n ${INSTANCE_ID:-} ]]; then
-    oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" failed "$VMID" || true
+  # A complete installation keeps its record whatever stops the run after it.
+  if (( status != 0 && INSTALL_COMPLETE == 0 )) && [[ -n ${INSTANCE_ID:-} ]]; then
+    # A container never created leaves the VMID to the guest that took it meanwhile.
+    local failed_args=(--root "${INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}" failed "$VMID" --instance "$INSTANCE_ID")
+    (( CT_CREATED == 1 )) || failed_args+=(--not-created)
+    oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" "${failed_args[@]}" || true
   fi
   # A step may fail while the rootfs is mounted; the mount lock would block
   # both keeping the CT usable and destroying it.
@@ -476,6 +758,12 @@ cleanup_failed_install() {
     oci_log "Container kept for inspection; console log: $RUNTIME_CONSOLE_LOG"
     msg_warn "$(translate "Container kept with its data; the installation was not validated:") CT $VMID · $(translate "Full log:") ${OCI_LOG:-$RUNTIME_CONSOLE_LOG}"
     [[ -z $RUNTIME_CONSOLE_LOG ]] || msg_info2 "$(translate "Console log:") $RUNTIME_CONSOLE_LOG"
+    if save_resume_state; then
+      msg_info2 "$(translate "To check whether the application answers now and finish the installation, select it in Manage installed OCI applications and choose Check again.")"
+    fi
+    cleanup_canonical_inputs || true
+    msg_info2 "$(translate "To remove it, select it in Manage installed OCI applications and choose Remove.")"
+    discard_host_undo
     return "$status"
   fi
   cleanup_runtime_console_log || true
@@ -488,11 +776,18 @@ cleanup_failed_install() {
       msg_warn "$(translate "The container could not be removed automatically:") CT $VMID"
     fi
   fi
-  # The include files belong to the CT: only remove them once it is gone.
-  if (( status != 0 )) && ! { [[ -n ${VMID:-} ]] && pct config "$VMID" >/dev/null 2>&1; }; then
+  # The include files belong to the CT: only remove them once it is gone. A
+  # guest at the VMID that this run did not create is not this installation's.
+  if (( status != 0 )) && ! { (( CT_CREATED == 1 )) && [[ -n ${VMID:-} ]] && pct config "$VMID" >/dev/null 2>&1; }; then
     [[ -z $SYSCTL_INCLUDE ]] || rm -f "$SYSCTL_INCLUDE"
     [[ -z $SECCOMP_PROFILE_FILE ]] || rm -f "$SECCOMP_PROFILE_FILE"
+    # The udev rule of its USB devices would act on the next container given this VMID.
+    if (( CT_CREATED == 1 )); then
+      oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" remove "$VMID" || true
+    fi
+    undo_host_changes
   fi
+  discard_host_undo
   return "$status"
 }
 
@@ -520,6 +815,17 @@ is_reused_managed_mount() {
   [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]] || return 1
   jq -e --arg path "$target" \
     '[.transaction_reuse_mounts[]? | select(.container_path == $path)] | length > 0' \
+    "$DEPLOYMENT_FILE" >/dev/null
+}
+
+# A new volume an update fills with what the old container kept at its path
+# in the rootfs: it is not filled from the image, and that content keeps its
+# owners, as a reused volume does.
+is_carried_volume() {
+  local target=$1
+  [[ -n ${PROXMENUX_OCI_TRANSACTION:-} && -n $target ]] || return 1
+  jq -e --arg path "$target" \
+    'any(.transaction_rootfs_carry.paths[]?; . == $path) and any(.mounts[]?; .container_path == $path)' \
     "$DEPLOYMENT_FILE" >/dev/null
 }
 
@@ -635,6 +941,10 @@ capture_volume_seeds() {
       oci_log "Keeping the reused persistent disk without seeding it: $target"
       continue
     fi
+    if is_carried_volume "$target"; then
+      oci_log "Filling the new volume with the data of the previous container: $target"
+      continue
+    fi
     [[ ! -L "${rootfs}${source_path}" ]] \
       || { oci_log "The image volume seed source must not be a link: $source_path"; failed=1; break; }
     source=$(readlink -e -- "${rootfs}${source_path}") \
@@ -656,6 +966,7 @@ capture_volume_seeds() {
     [[ -n $target && -z ${declared_seeds[$target]:-} ]] || continue
     [[ $target == /* && $target != *[[:space:]]* && $target != *","* ]] || continue
     is_reused_managed_mount "$target" && continue
+    is_carried_volume "$target" && continue
     [[ -d "${rootfs}${target}" && ! -L "${rootfs}${target}" ]] || continue
     source=$(readlink -e -- "${rootfs}${target}") || continue
     [[ $source == "${rootfs}"/* ]] || continue
@@ -883,7 +1194,7 @@ run_pre_start_repair() {
 }
 
 apply_post_start_configuration() {
-  local configuration=$1 type configuration_id timeout required path found=0 elapsed=0
+  local configuration=$1 type configuration_id timeout required path found=0 elapsed=0 started
   local rootfs="/var/lib/lxc/${VMID}/rootfs" mounted=0 failed=0
   configuration_id=$(jq -er '.id' <<<"$configuration")
   type=$(jq -er '.type' <<<"$configuration")
@@ -895,6 +1206,7 @@ apply_post_start_configuration() {
   case "$type" in
     jellyfin-encoding-xml)
       msg_info "$(translate "Waiting for the initial Jellyfin configuration...")"
+      started=$SECONDS
       while (( elapsed < timeout )); do
         while IFS= read -r path; do
           [[ $path == /* && $path != *[[:space:]]* ]] \
@@ -906,7 +1218,7 @@ apply_post_start_configuration() {
         done < <(jq -r '.candidate_paths[]?' <<<"$configuration")
         (( found == 1 )) && break
         sleep 2
-        elapsed=$((elapsed + 2))
+        elapsed=$((SECONDS - started))
         msg_progress "$(translate "Waiting for the initial Jellyfin configuration...") ${elapsed}/${timeout} s"
       done
       if (( found == 0 )); then
@@ -918,12 +1230,8 @@ apply_post_start_configuration() {
       fi
 
       msg_info "$(translate "Applying the Jellyfin configuration:") $configuration_id..."
-      if ! pct shutdown "$VMID" --timeout "$SHUTDOWN_TIMEOUT" >/dev/null 2>&1; then
-        if [[ $(pct status "$VMID" 2>/dev/null || true) == "status: running" ]]; then
-          oci_quiet pct stop "$VMID" \
-            || die "$(translate "The container did not stop to update its persistent configuration:") CT $VMID"
-        fi
-      fi
+      oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" stop "$VMID" --timeout "$SHUTDOWN_TIMEOUT" \
+        || die "$(translate "The container did not stop to update its persistent configuration:") CT $VMID"
       [[ $(pct status "$VMID" 2>/dev/null || true) == "status: stopped" ]] \
         || die "$(translate "The container did not stop to update its persistent configuration:") CT $VMID"
       mount_ct_rootfs
@@ -961,20 +1269,236 @@ own_ipv4() {
 die_container_stopped() {
   oci_log "The container stopped during its first start. Last console messages:"
   [[ -s ${RUNTIME_CONSOLE_LOG:-} ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+  oci_uncaught_output "$VMID"
   die "$1"
+}
+
+# The checks of the first start, run again when the application is restarted
+# behind its init. Each returns 1 with READY_ERROR set, READY_STOPPED=1 when
+# the container stopped and READY_TIMED_OUT=1 when the application did not
+# answer in time.
+READY_ERROR=""
+READY_STOPPED=0
+READY_TIMED_OUT=0
+ready_failed() {
+  if (( READY_STOPPED == 1 )); then
+    die_container_stopped "$READY_ERROR"
+  fi
+  # Still running when its check ran out of time, the application may only be
+  # slow: its container is kept for the user, not destroyed. A stack rolls
+  # back its own containers.
+  if (( READY_TIMED_OUT == 1 )) && [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") != true ]] \
+      && container_is_running; then
+    PRESERVE_FAILED_CT=1
+  fi
+  die "$READY_ERROR"
+}
+
+first_start_steady() {
+  local attempt
+  READY_TIMED_OUT=0
+  for attempt in 1 2 3 4 5; do
+    if ! container_is_running; then
+      READY_STOPPED=1
+      READY_ERROR="$(translate "The application stopped during its first start:") CT $VMID"
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+startup_healthcheck() {
+  local started=$SECONDS
+  READY_TIMED_OUT=0
+  HC_OK=0
+  HC_ELAPSED=0
+  HC_STABLE_ELAPSED=0
+  HC_STABLE_SINCE=""
+  HC_DEADLINE=$((started + HC_TIMEOUT))
+  oci_log "Waiting for the service: $HC_URL"
+  msg_info "$(translate "Waiting for the application to respond...")"
+  while (( HC_ELAPSED < HC_TIMEOUT )); do
+    if ! container_is_running; then
+      HC_DEADLINE=""
+      READY_STOPPED=1
+      READY_ERROR="$(translate "The container stopped before the application responded:") CT $VMID"
+      return 1
+    fi
+    if healthcheck_probe; then
+      if (( HC_STABILITY == 0 )); then
+        HC_OK=1
+        break
+      fi
+      HC_NOW=$SECONDS
+      [[ -n $HC_STABLE_SINCE ]] || HC_STABLE_SINCE=$HC_NOW
+      HC_STABLE_ELAPSED=$((HC_NOW - HC_STABLE_SINCE))
+      if (( HC_STABLE_ELAPSED >= HC_STABILITY )); then
+        HC_OK=1
+        break
+      fi
+    else
+      HC_STABLE_ELAPSED=0
+      HC_STABLE_SINCE=""
+    fi
+    HC_ELAPSED=$((SECONDS - started))
+    (( HC_ELAPSED < HC_TIMEOUT )) || break
+    sleep $(( HC_TIMEOUT - HC_ELAPSED < 2 ? HC_TIMEOUT - HC_ELAPSED : 2 ))
+    HC_ELAPSED=$((SECONDS - started))
+    if (( HC_STABLE_ELAPSED > 0 )); then
+      msg_progress "$(translate "Application responding; checking its stability...") ${HC_STABLE_ELAPSED}/${HC_STABILITY} s"
+    else
+      msg_progress "$(translate "Waiting for the application to respond...") ${HC_ELAPSED}/${HC_TIMEOUT} s"
+    fi
+  done
+  HC_DEADLINE=""
+  if [[ $HC_OK != 1 ]]; then
+    oci_log "The service did not pass the healthcheck. Last console messages:"
+    [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+    oci_uncaught_output "$VMID"
+    READY_STOPPED=0
+    READY_TIMED_OUT=1
+    READY_ERROR="$(translate "The application did not respond in time:") $HC_URL"
+    return 1
+  fi
+}
+
+# The check in STARTUP_HEALTHCHECK, asked on the address of the container.
+prepare_startup_healthcheck() {
+  require_command curl
+  HC_SCHEME=$(jq -er '.scheme' <<<"$STARTUP_HEALTHCHECK")
+  HC_PORT=$(jq -er '.port' <<<"$STARTUP_HEALTHCHECK")
+  HC_PATH=$(jq -er '.path' <<<"$STARTUP_HEALTHCHECK")
+  HC_TIMEOUT=$(jq -er '.timeout_seconds' <<<"$STARTUP_HEALTHCHECK")
+  HC_REQUEST_TIMEOUT=$(jq -r '.request_timeout_seconds // 5' <<<"$STARTUP_HEALTHCHECK")
+  HC_STABILITY=$(jq -r '.stability_seconds // 0' <<<"$STARTUP_HEALTHCHECK")
+  HC_VERIFY_TLS=$(jq -r '.verify_tls // false' <<<"$STARTUP_HEALTHCHECK")
+  [[ $HC_SCHEME == http || $HC_SCHEME == https ]] || die "$(translate "Invalid healthcheck scheme")"
+  [[ $HC_PORT =~ ^[0-9]+$ && $HC_PORT -ge 1 && $HC_PORT -le 65535 ]] \
+    || die "$(translate "Invalid healthcheck port")"
+  [[ $HC_PATH == /* && $HC_PATH != *[[:space:]]* ]] || die "$(translate "Invalid healthcheck path")"
+  [[ $HC_TIMEOUT =~ ^[0-9]+$ && $HC_TIMEOUT -gt 0 ]] || die "$(translate "Invalid healthcheck timeout")"
+  [[ $HC_REQUEST_TIMEOUT =~ ^[0-9]+$ && $HC_REQUEST_TIMEOUT -gt 0 ]] \
+    || die "$(translate "Invalid healthcheck request timeout")"
+  [[ $HC_STABILITY =~ ^[0-9]+$ ]] || die "$(translate "Invalid healthcheck stability period")"
+  (( HC_STABILITY < HC_TIMEOUT )) \
+    || die "$(translate "The stability period must be shorter than the healthcheck timeout")"
+  # Without a usable address, the check asks the loopback of the container
+  # from inside its network. Only the check uses it: the notes and the result
+  # keep the address of the container.
+  HC_HOST=$IP
+  if [[ ! $IP =~ ^[0-9]+(\.[0-9]+){3}$ ]] && grep -Eq '^net[0-9]+:' "/etc/pve/lxc/${VMID}.conf" 2>/dev/null \
+      && [[ $(lxc-info -n "$VMID" -pH 2>/dev/null) =~ ^[0-9]+$ ]]; then
+    HC_HOST=127.0.0.1
+  fi
+  [[ -n $HC_HOST ]] || die "$(translate "The healthcheck cannot run without an IP address")"
+  HC_URL=$(healthcheck_url "$HC_PORT")
+  HC_URLS=("$HC_URL")
+  while IFS= read -r HC_ALT_PORT; do
+    [[ $HC_ALT_PORT =~ ^[0-9]+$ && $HC_ALT_PORT -ge 1 && $HC_ALT_PORT -le 65535 ]] \
+      || die "$(translate "Invalid healthcheck port")"
+    HC_URLS+=("$(healthcheck_url "$HC_ALT_PORT")")
+  done < <(jq -r '.alternative_ports[]? | tostring' <<<"$STARTUP_HEALTHCHECK")
+  HC_ANY_STATUS=$(jq -r '.accept_any_status // false' <<<"$STARTUP_HEALTHCHECK")
+  HC_ACCEPT_NON_HTTP=$(jq -r '.accept_non_http // false' <<<"$STARTUP_HEALTHCHECK")
+  if [[ $HC_ANY_STATUS == true ]]; then
+    CURL_ARGS=(-sS --noproxy '*' -o /dev/null -w '%{http_code}' --max-time "$HC_REQUEST_TIMEOUT")
+  else
+    CURL_ARGS=(-fsS --noproxy '*' -o /dev/null --max-time "$HC_REQUEST_TIMEOUT")
+  fi
+  [[ $HC_VERIFY_TLS == true ]] || CURL_ARGS+=(-k)
+}
+
+prepare_running_check() {
+  RC_STABILITY=$(jq -r '.stability_seconds // 20' <<<"$STARTUP_HEALTHCHECK")
+  [[ $RC_STABILITY =~ ^[0-9]+$ && $RC_STABILITY -le 600 ]] || die "$(translate "Invalid healthcheck stability period")"
+}
+
+running_check() {
+  local started
+  READY_TIMED_OUT=0
+  msg_info "$(translate "Checking that the container keeps running...")"
+  started=$(date +%s)
+  while (( $(date +%s) - started < RC_STABILITY )); do
+    if ! container_is_running; then
+      oci_log "The container stopped after starting. Last console messages:"
+      [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
+      oci_uncaught_output "$VMID"
+      READY_STOPPED=0
+      READY_ERROR="$(translate "The container stopped after starting:") CT $VMID"
+      return 1
+    fi
+    sleep 2
+  done
+}
+
+# A first start behind the stop signal init that does not come up goes back
+# to the own start command of the application, and the checks passed so far
+# are run again.
+READY_PASSED=()
+halt_relay_fallback() {
+  HALT_RELAY_STATE=fallback
+  msg_info "$(translate "Restarting container...")"
+  oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" switch "$VMID" --unwrap --timeout "$SHUTDOWN_TIMEOUT" \
+    || die "$(translate "The container could not be started:") CT $VMID"
+}
+
+ready_step() {
+  if "$1"; then
+    READY_PASSED+=("$1")
+    return 0
+  fi
+  halt_relay_retry "$1"
+}
+
+ready_passed() {
+  [[ " ${READY_PASSED[*]-} " == *" $1 "* ]]
+}
+
+# $@: the failed check, if any, to run after those passed so far.
+halt_relay_retry() {
+  local step
+  [[ $HALT_RELAY_STATE == wrapped ]] || ready_failed
+  oci_log "The application did not come up behind the init: $READY_ERROR"
+  halt_relay_fallback
+  for step in ${READY_PASSED[@]+"${READY_PASSED[@]}"} "$@"; do
+    "$step" || ready_failed
+  done
+  (( $# == 0 )) || READY_PASSED+=("$@")
+}
+
+wait_until_ready() {
+  READY_ERROR=""
+  READY_STOPPED=0
+  if [[ $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
+    startup_healthcheck || return 1
+    msg_ok "$(translate "Application responding:") $HC_URL"
+  else
+    first_start_steady || return 1
+  fi
+  if [[ $HAS_RUNNING_CHECK == 1 ]]; then
+    running_check || return 1
+    msg_ok "$(translate "Container running steadily")"
+  fi
 }
 
 # $1: optional result label shown before the address.
 detect_container_ipv4() {
-  local attempt addresses label=${1:-}
+  local addresses label=${1:-} started paused
   if [[ -n ${HOST_MONITOR:-} ]]; then
     IP=$HOST_MONITOR_IP
     msg_ok "${label:+$label · }$(translate "IP address:") $IP"
     return 0
   fi
   IP=""
-  for attempt in $(seq 1 15); do
-    container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
+  started=$SECONDS
+  while :; do
+    if ! container_is_running; then
+      READY_STOPPED=1
+      READY_ERROR="$(translate "The application stopped during its first start:") CT $VMID"
+      paused=$SECONDS
+      halt_relay_retry
+      started=$((started + SECONDS - paused))
+    fi
     if ! IP=$(own_ipv4); then
       IP=$(lxc-info -n "$VMID" -iH 2>/dev/null | grep -m1 -E '^[0-9]+\.' || true)
       if [[ -z $IP ]]; then
@@ -983,8 +1507,9 @@ detect_container_ipv4() {
       fi
     fi
     [[ -n $IP ]] && break
-    msg_progress "$(translate "Waiting for the network address...") $((attempt * 2))/30 s"
+    (( SECONDS - started < 30 )) || break
     sleep 2
+    msg_progress "$(translate "Waiting for the network address...") $((SECONDS - started))/30 s"
   done
   if [[ -n $IP ]]; then
     msg_ok "${label:+$label · }$(translate "IP address:") $IP"
@@ -995,12 +1520,17 @@ detect_container_ipv4() {
 }
 
 trap cleanup_failed_install EXIT
+# A signal ends the run with its own status, so the rollback above sees a
+# failure instead of the status of the last command.
+trap 'exit 130' INT
+trap 'exit 129' HUP
+trap 'exit 143' TERM
 
 # A credential the image prints on its boot console, captured with the regular
 # expression of the template (one capture group, the last match wins).
 capture_console_credential() {
   local logfile=$1 pattern=$2 timeout=$3
-  local elapsed=0 password=""
+  local elapsed=0 password="" started=$SECONDS
   while (( elapsed < timeout )); do
     if [[ -s $logfile ]]; then
       password=$(tr -d '\r' <"$logfile" | python3 -c 'import re, sys
@@ -1009,7 +1539,7 @@ print(matches[-1] if matches else "")' "$pattern")
       [[ -n $password ]] && break
     fi
     sleep 1
-    elapsed=$((elapsed + 1))
+    elapsed=$((SECONDS - started))
     msg_progress "$(translate "Waiting for the temporary password...") ${elapsed}/${timeout} s" >&2
   done
   printf '%s' "$password"
@@ -1018,7 +1548,7 @@ print(matches[-1] if matches else "")' "$pattern")
 # A credential that the application writes into a file of its own container.
 capture_container_file_credential() {
   local vmid=$1 path=$2 pattern=$3 timeout=$4
-  local elapsed=0 content="" value=""
+  local elapsed=0 content="" value="" started=$SECONDS
   while (( elapsed < timeout )); do
     content=$(pct exec "$vmid" -- cat "$path" 2>/dev/null) || content=""
     if [[ -n $content ]]; then
@@ -1033,7 +1563,7 @@ print(match.group(1) if match else "")' "$pattern")
       [[ -n $value ]] && { printf '%s' "$value"; return 0; }
     fi
     sleep 3
-    elapsed=$((elapsed + 3))
+    elapsed=$((SECONDS - started))
     msg_progress "$(translate "Waiting for the password of the application...") ${elapsed}/${timeout} s" >&2
   done
   return 1
@@ -1045,6 +1575,28 @@ require_command() {
 
 json_value() {
   jq -er "$1" "$2"
+}
+
+# Whether a guest of the cluster holds the VMID: a VM, or a container on any node.
+vmid_taken() {
+  local status=0
+  python3 "${SCRIPT_DIR}/oci_instances.py" in-use "$1" || status=$?
+  (( status == 3 )) && return 0
+  (( status == 0 )) && return 1
+  die "$(translate "Could not read the cluster VMIDs")"
+}
+
+# The values a new installation asks for, checked before anything is
+# downloaded. Updates carry what the container already runs with.
+validate_requested_settings() {
+  [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]] && return 0
+  local label='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+  [[ ${#HOSTNAME} -le 253 && $HOSTNAME =~ ^($label\.)*$label$ ]] \
+    || die "$(translate "Invalid hostname (letters, digits and hyphens; each part up to 63 characters, not starting or ending with a hyphen):") $HOSTNAME"
+  [[ $CORES =~ ^[1-9][0-9]{0,3}$ ]] || die "$(translate "CPU cores"): $CORES"
+  [[ $MEMORY =~ ^[1-9][0-9]*$ ]] && (( MEMORY >= 16 )) || die "$(translate "Memory in MB"): $MEMORY"
+  [[ $SWAP =~ ^[0-9]+$ ]] || die "$(translate "Swap in MB"): $SWAP"
+  [[ $ROOTFS_SIZE =~ ^[1-9][0-9]*$ ]] || die "$(translate "Rootfs size in GB"): $ROOTFS_SIZE"
 }
 
 append_deployment_environment_csv() {
@@ -1201,14 +1753,14 @@ apply_extra_hosts() {
   count=$(jq '.extra_hosts? // [] | length' "$DEPLOYMENT_FILE")
   (( count > 0 )) || return 0
   rootfs="/var/lib/lxc/${VMID}/rootfs"
-  hosts_file="${rootfs}/etc/hosts"
   bridge_address=$(host_gateway_address)
   mount_ct_rootfs
-  if [[ ! -e $hosts_file ]]; then
+  hosts_file=$(rootfs_path "$rootfs" /etc/hosts) || failed=1
+  if (( failed == 0 )) && [[ ! -e $hosts_file ]]; then
     install -D -m 0644 /dev/null "$hosts_file" || failed=1
   fi
   temporary=$(mktemp)
-  awk '
+  (( failed == 0 )) && awk '
     $0 == "# BEGIN PROXMENUX EXTRA HOSTS" {skip=1; next}
     $0 == "# END PROXMENUX EXTRA HOSTS" {skip=0; next}
     !skip {print}
@@ -1240,13 +1792,13 @@ apply_extra_hosts() {
 }
 
 # Settings an update gives back to the rebuilt container before it starts:
-# the LAN leg of a suite or stack member, its start order and current tags,
-# and what the user set in Proxmox.
+# the LAN leg of a suite or stack member, any other network device the user
+# added, its start order and current tags, and what the user set in Proxmox.
 apply_kept_settings() {
   local key value
   while IFS=$'\t' read -r key value; do
     [[ -n $key ]] || continue
-    [[ $key =~ ^(net[01]|startup|tags|features|nameserver|searchdomain|timezone|cpulimit|cmode|console|tty|hookscript|entrypoint)$ ]] \
+    [[ $key =~ ^(net(0|[1-9][0-9]?)|startup|tags|features|nameserver|searchdomain|timezone|cpulimit|cmode|console|tty|hookscript|entrypoint)$ ]] \
       || die "$(translate "Unsupported kept setting:") $key"
     if [[ ( $key == tags || $key == features ) && -z $value ]]; then
       oci_quiet pct set "$VMID" --delete "$key"
@@ -1254,6 +1806,10 @@ apply_kept_settings() {
       oci_quiet pct set "$VMID" "--$key" "$value"
     fi || die "$(translate "Could not restore the container setting:") $key"
   done < <(jq -r '.kept_proxmox_settings // {} | to_entries[] | [.key, .value] | @tsv' "$DEPLOYMENT_FILE")
+  # Raw lines the user added in Proxmox, hooks and includes among them, taken
+  # from the live configuration (a recovered copy keeps only those Proxmox
+  # restored), so any kind is written back: refusing one would undo a change
+  # the user made.
   while IFS= read -r value; do
     [[ -n $value ]] || continue
     [[ $value =~ ^lxc\.[A-Za-z0-9._-]+:\  ]] \
@@ -1374,7 +1930,8 @@ apply_installer_profile() {
   local generated_count preparation_count tls_count seeded_volumes mounted=0 failed=0
   local rootfs="/var/lib/lxc/${VMID}/rootfs"
   local encoded item path mode owner destination target remove_lost_found owner_strategy
-  local only_when_mount_type selected_mount_type preparation_mode
+  local only_when_mount_type selected_mount_type preparation_mode target_path
+  local preparation_mount_type preparation_mount_source preparation_created created_source preparation_mount_path
   local entrypoint working_directory halt_signal command_json compose_entrypoint_json user_spec
   local supplemental_groups tls_config cert_path key_path cert_destination key_destination
   local tls_directory valid_days common_name san
@@ -1405,7 +1962,8 @@ apply_installer_profile() {
       || { oci_log "Invalid generated file path: $path"; failed=1; break; }
     [[ $mode =~ ^0?[0-7]{3}$ ]] \
       || { oci_log "Invalid generated file mode: $mode"; failed=1; break; }
-    destination="${rootfs}${path}"
+    destination=$(rootfs_path "$rootfs" "$path" --no-follow-last) \
+      || { oci_log "Invalid generated file path: $path"; failed=1; break; }
     [[ ! -L $destination ]] \
       || { oci_log "A generated file is not written over a link: $path"; failed=1; break; }
     [[ ! -e $destination || -f $destination ]] \
@@ -1485,7 +2043,9 @@ apply_installer_profile() {
           continue
         fi
       fi
-      [[ -d ${rootfs}${target} ]] \
+      target_path=$(rootfs_path "$rootfs" "$target") \
+        || { oci_log "Invalid volume preparation path: $target"; failed=1; break; }
+      [[ -d $target_path ]] \
         || { oci_log "The volume to prepare does not exist: $target"; failed=1; break; }
       # A reused volume may intentionally be mounted read-only (for example,
       # /run/secrets). Do not remove files or change ownership/mode on it.
@@ -1498,6 +2058,29 @@ apply_installer_profile() {
         oci_log "Skipping preparation of read-only volume: $target"
         continue
       fi
+      # A host directory that was there before this installation belongs to
+      # the user: its owner, its mode and what is in it stay. Only an owner
+      # still the one of the previous application user follows a new one.
+      read -r preparation_mount_type preparation_mount_source < <(jq -r --arg target "$target" '
+        [.mounts[]? | select(.container_path as $path |
+          $target == $path or ($target | startswith($path + "/")))]
+        | sort_by(.container_path | length) | last
+        | [(.type // "none"), (.source // "")] | @tsv' "$DEPLOYMENT_FILE")
+      if [[ $preparation_mount_type == host-bind ]]; then
+        preparation_created=0
+        for created_source in ${CREATED_HOST_SOURCES[@]+"${CREATED_HOST_SOURCES[@]}"}; do
+          [[ $created_source == "$preparation_mount_source" ]] && preparation_created=1
+        done
+        if (( preparation_created == 0 )); then
+          if [[ $owner_strategy == mapped-application-user ]] && owned_by_previous_application_user "$target_path"; then
+            chown "$HOST_BIND_UID:$HOST_BIND_GID" "$target_path" || { failed=1; break; }
+            oci_log "The host directory follows the new application user: $target"
+          else
+            oci_log "Keeping the owner of the existing host directory: $target"
+          fi
+          continue
+        fi
+      fi
       if [[ $remove_lost_found == true ]]; then
         oci_quiet python3 "${SCRIPT_DIR}/oci_managed_volumes.py" prepare \
           "$rootfs" "$DEPLOYMENT_FILE" --target "$target" || { failed=1; break; }
@@ -1506,11 +2089,12 @@ apply_installer_profile() {
       # owner and mode it has: it was prepared when it was created, and may
       # have been changed since by the user or the application. Only an owner
       # still the one of the previous application user follows a new one.
-      if is_reused_managed_mount "$(jq -r --arg target "$target" '
+      preparation_mount_path=$(jq -r --arg target "$target" '
         [.mounts[]? | select(.container_path as $path |
           $target == $path or ($target | startswith($path + "/")))]
         | sort_by(.container_path | length) | last | .container_path // empty' \
-        "$DEPLOYMENT_FILE")"; then
+        "$DEPLOYMENT_FILE")
+      if is_reused_managed_mount "$preparation_mount_path" || is_carried_volume "$preparation_mount_path"; then
         if [[ $owner_strategy == mapped-application-user ]] && owned_by_previous_application_user "${rootfs}${target}"; then
           follow_previous_application_user "${rootfs}${target}" "$target" || { failed=1; break; }
         else
@@ -1519,9 +2103,9 @@ apply_installer_profile() {
         continue
       fi
       case "$owner_strategy" in
-        mapped-root) chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "${rootfs}${target}" || failed=1 ;;
+        mapped-root) chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "$target_path" || failed=1 ;;
         mapped-application-user)
-          chown "$HOST_BIND_UID:$HOST_BIND_GID" "${rootfs}${target}" || failed=1
+          chown "$HOST_BIND_UID:$HOST_BIND_GID" "$target_path" || failed=1
           ;;
         *) oci_log "Unsupported owner strategy: $owner_strategy"; failed=1 ;;
       esac
@@ -1531,7 +2115,7 @@ apply_installer_profile() {
       if [[ -n $preparation_mode ]]; then
         [[ $preparation_mode =~ ^[0-7]{3,4}$ ]] \
           || { oci_log "Invalid volume preparation mode: $preparation_mode"; failed=1; break; }
-        chmod "$preparation_mode" "${rootfs}${target}" || { failed=1; break; }
+        chmod "$preparation_mode" "$target_path" || { failed=1; break; }
       fi
       oci_log "Volume prepared before the first start: $target"
       volumes_prepared=$((volumes_prepared + 1))
@@ -1548,10 +2132,12 @@ apply_installer_profile() {
       || { oci_log "The TLS paths must be absolute"; failed=1; }
     [[ $valid_days =~ ^[0-9]+$ && $valid_days -ge 1 ]] \
       || { oci_log "Invalid TLS validity"; failed=1; }
-    cert_destination="${rootfs}${cert_path}"
-    key_destination="${rootfs}${key_path}"
+    if (( failed == 0 )); then
+      cert_destination=$(rootfs_path "$rootfs" "$cert_path") || failed=1
+      key_destination=$(rootfs_path "$rootfs" "$key_path") || failed=1
+    fi
     tls_directory=$(dirname "$cert_destination")
-    install -d -m 0700 "$tls_directory" || failed=1
+    (( failed == 0 )) && install -d -m 0700 "$tls_directory" || failed=1
     if (( failed == 0 )); then
       chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "$tls_directory" || failed=1
     fi
@@ -1688,6 +2274,11 @@ if (( HOST_MODULE_COUNT > 0 )); then
   while IFS= read -r HOST_MODULE; do
     [[ $HOST_MODULE =~ ^[A-Za-z0-9_-]+$ ]] \
       || die "$(translate "Invalid host kernel module name:") $HOST_MODULE"
+    # A dry run only checks that the module can be found; nothing is loaded.
+    if [[ $DRY_RUN == 1 ]]; then
+      oci_quiet modprobe --dry-run "$HOST_MODULE" || die "$(translate "Could not load the host kernel module:") $HOST_MODULE"
+      continue
+    fi
     msg_info "$(translate "Loading the host kernel module:") $HOST_MODULE..."
     oci_quiet modprobe "$HOST_MODULE" || die "$(translate "Could not load the host kernel module:") $HOST_MODULE"
     MODULE_SYSFS=${HOST_MODULE//-/_}
@@ -1696,12 +2287,15 @@ if (( HOST_MODULE_COUNT > 0 )); then
     msg_ok "$(translate "Host kernel module loaded:") $HOST_MODULE"
   done < <(jq -r '.security.host_modules[]?' "$DEPLOYMENT_FILE")
 fi
+INSTANCE_ROOT=${PROXMENUX_OCI_INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}
 VMID=$(jq -r '.vmid // empty' "$DEPLOYMENT_FILE")
 if [[ -z $VMID ]]; then
-  VMID=$(pvesh get /cluster/nextid)
+  # The first VMID free in the whole cluster that no record still holds.
+  VMID=$(python3 "${SCRIPT_DIR}/oci_instances.py" --root "$INSTANCE_ROOT" next-free) \
+    || die "$(translate "Could not read the cluster VMIDs")"
 fi
 [[ $VMID =~ ^[0-9]+$ ]] || die "$(translate "Invalid VMID:") $VMID"
-pct config "$VMID" >/dev/null 2>&1 && die "$(translate "The CT already exists:") $VMID"
+[[ -n $RESUME_STATE ]] || ! vmid_taken "$VMID" || die "$(translate "This VMID is already in use in the cluster.") $VMID"
 
 HOSTNAME=$(json_value '.hostname' "$DEPLOYMENT_FILE")
 ROOTFS_STORAGE=$(json_value '.rootfs.storage' "$DEPLOYMENT_FILE")
@@ -1712,6 +2306,7 @@ CPU_UNITS=$(jq -r '.resources.cpu_units // empty' "$DEPLOYMENT_FILE")
 MEMORY=$(json_value '.resources.memory_mb' "$DEPLOYMENT_FILE")
 validate_rlimits
 SWAP=$(json_value '.resources.swap_mb' "$DEPLOYMENT_FILE")
+validate_requested_settings
 validate_host_network
 ONBOOT=$(json_value '.onboot | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
 START_AFTER=$(json_value '.start_after_create | if . then 1 else 0 end' "$DEPLOYMENT_FILE")
@@ -1751,7 +2346,9 @@ if [[ $DRY_RUN == 1 ]]; then
 fi
 
 # Hold the registry lock through installation so reconciliation cannot race it.
-INSTANCE_ROOT=${PROXMENUX_OCI_INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}
+if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} && -n $RESUME_STATE ]]; then
+  die "$(translate "An installation is checked again outside any update")"
+fi
 if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
   INSTANCE_ID=$(python3 "${SCRIPT_DIR}/oci_instance_transaction.py" --root "$INSTANCE_ROOT" \
     authorize-candidate "$VMID" --journal "$PROXMENUX_OCI_TRANSACTION" \
@@ -1763,8 +2360,17 @@ exec 9>>"$INSTANCE_ROOT/.lock"
 chmod 600 "$INSTANCE_ROOT/.lock"
 flock -n 9 || die "$(translate "Another OCI operation is using the instance registry")"
 export PROXMENUX_INSTANCE_LOCK_FD=9
+export PROXMENUX_INSTANCE_LOCK_OWNER=$$
 # pct start spawns long-lived monitors; they must not retain our registry lock.
 pct() { command pct "$@" 9>&-; }
+if [[ -n $RESUME_STATE ]]; then
+  # The kept container is never removed by a check that fails again.
+  CT_CREATED=1
+  PRESERVE_FAILED_CT=1
+  resume_inputs
+else
+SWEEP_LEFTOVERS=1
+python3 "${SCRIPT_DIR}/oci_image_cache.py" leftovers >>"${OCI_LOG:-/dev/null}" 2>&1 || true
 INSTANCE_ID=$(python3 "${SCRIPT_DIR}/oci_instances.py" prepare "$VMID" \
   --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE")
 INSTANCE_CONTRACT="$INSTANCE_ROOT/$VMID/oci-compose.json"
@@ -1776,6 +2382,7 @@ jq '.template' "$INSTANCE_CONTRACT" >"${CANONICAL_INPUT_DIR}/template.json"
 jq '.deployment' "$INSTANCE_CONTRACT" >"${CANONICAL_INPUT_DIR}/deployment.json"
 TEMPLATE_FILE="${CANONICAL_INPUT_DIR}/template.json"
 DEPLOYMENT_FILE="${CANONICAL_INPUT_DIR}/deployment.json"
+fi
 fi
 
 skopeo_transport_reference() {
@@ -1791,7 +2398,7 @@ skopeo_transport_reference() {
 }
 
 resolve_image_manifest() {
-  local image=$1 manifest_file error_file pid elapsed=0 status=0
+  local image=$1 errors_copy=${2:-} manifest_file error_file pid elapsed=0 status=0
   manifest_file=$(mktemp /tmp/proxmenux-oci-inspect.XXXXXX)
   error_file="${manifest_file}.err"
   oci_log "Querying the registry for ${image} (${ARCH})"
@@ -1805,6 +2412,7 @@ resolve_image_manifest() {
   wait "$pid" || status=$?
   if (( status != 0 )); then
     [[ -z ${OCI_LOG:-} ]] || cat "$error_file" >>"$OCI_LOG"
+    [[ -z $errors_copy ]] || cat "$error_file" >"$errors_copy"
     rm -f "$manifest_file" "$error_file"
     return "$status"
   fi
@@ -1813,6 +2421,9 @@ resolve_image_manifest() {
   rm -f "$manifest_file" "$error_file"
 }
 
+if [[ -n $RESUME_STATE ]]; then
+  resume_start
+else
 if [[ -n ${PROXMENUX_OCI_TRANSACTION:-} ]]; then
   ARCHIVE_PATH=$(jq -er '.archive' "$PROXMENUX_OCI_TRANSACTION")
   ARCHIVE_VOLUME=$ARCHIVE_PATH
@@ -1828,19 +2439,29 @@ fi
 msg_info "$(translate "Checking the image in the registry...")"
 SAFE_APP=$(tr -cs 'a-zA-Z0-9._-' '_' <<<"$APP_ID" | sed 's/_$//')
 SAVED_IMAGE=0
-if INSPECT=$(resolve_image_manifest "$SKOPEO_IMAGE_REF"); then
+INSPECT_ERRORS=$(mktemp /tmp/proxmenux-oci-inspect-errors.XXXXXX)
+if INSPECT=$(resolve_image_manifest "$SKOPEO_IMAGE_REF" "$INSPECT_ERRORS"); then
+  rm -f "$INSPECT_ERRORS"
   DIGEST=$(jq -er '.Digest' <<<"$INSPECT")
   CREATED=$(jq -r '.Created // empty' <<<"$INSPECT")
   IMAGE_VERSION=$(jq -r '.Labels["org.opencontainers.image.version"] // .Labels.build_version // empty' <<<"$INSPECT")
   TOTAL_LAYER_BYTES=$(jq -r '[.LayersData[]?.Size] | add // 0' <<<"$INSPECT")
   TOTAL_LAYER_COUNT=$(jq -r '[.LayersData[]?] | length' <<<"$INSPECT")
 else
+  # A registry that answered and refused the image is reported as it is; only
+  # one that cannot be reached lets a kept image stand in for it.
+  REGISTRY_REFUSAL=""
+  REGISTRY_REFUSAL=$(python3 "${SCRIPT_DIR}/oci_image_cache.py" registry-refusal "$INSPECT_ERRORS" \
+    2>>"${OCI_LOG:-/dev/null}") || REGISTRY_REFUSAL=""
+  rm -f "$INSPECT_ERRORS"
+  [[ -z $REGISTRY_REFUSAL ]] \
+    || die "$(translate "Could not resolve the OCI manifest of the image:") $IMAGE_REF. $REGISTRY_REFUSAL"
   # Without the registry, the image kept from an earlier installation of this
-  # application is installed, if there is one.
+  # application and reference is installed, if there is one.
   PINNED_DIGEST=""
   [[ $SKOPEO_IMAGE_REF != *@sha256:* ]] || PINNED_DIGEST="sha256:${SKOPEO_IMAGE_REF##*@sha256:}"
   ARCHIVE_DIR=$(dirname "$(pvesm path "${TEMPLATE_STORAGE}:vztmpl/${SAFE_APP}_${ARCH}_0000000000000000.tar")")
-  SAVED=$(python3 "${SCRIPT_DIR}/oci_image_cache.py" saved "$ARCHIVE_DIR" "$APP_ID" "$ARCH" \
+  SAVED=$(python3 "${SCRIPT_DIR}/oci_image_cache.py" saved "$ARCHIVE_DIR" "$APP_ID" "$ARCH" "$IMAGE_REF" \
     ${PINNED_DIGEST:+"$PINNED_DIGEST"} 2>>"${OCI_LOG:-/dev/null}") \
     || die "$(translate "Could not resolve the OCI manifest of the image:") $IMAGE_REF"
   SAVED_IMAGE=1
@@ -1863,6 +2484,18 @@ fi
 ARCHIVE_VOLUME="${TEMPLATE_STORAGE}:vztmpl/${ARCHIVE_NAME}"
 ARCHIVE_PATH=$(pvesm path "$ARCHIVE_VOLUME")
 mkdir -p "$(dirname "$ARCHIVE_PATH")"
+# A killed installation that saved no record names no folder to the sweep:
+# the folder this one uses is swept as well.
+[[ ${SWEEP_LEFTOVERS:-0} != 1 ]] \
+  || python3 "${SCRIPT_DIR}/oci_image_cache.py" leftovers "$(dirname "$ARCHIVE_PATH")" >>"${OCI_LOG:-/dev/null}" 2>&1 || true
+# The image is copied by the digest that was inspected, never by a tag that
+# may have moved since.
+PULL_NAME=${SKOPEO_IMAGE_REF%@sha256:*}
+[[ ${PULL_NAME##*/} != *:* ]] || PULL_NAME=${PULL_NAME%:*}
+
+archive_is_inspected_image() {
+  python3 "${SCRIPT_DIR}/oci_image_cache.py" matches "$1" "$ARCH" <<<"$INSPECT" 2>>"${OCI_LOG:-/dev/null}"
+}
 
 download_and_verify_archive() {
   local attempt=$1
@@ -1874,11 +2507,14 @@ download_and_verify_archive() {
 
   rm -f "$partial_path" "$download_log"
   oci_log "Downloading $IMAGE_REF by digest $DIGEST (attempt $attempt/2)"
-  skopeo copy --override-os linux --override-arch "$ARCH" \
+  DOWNLOAD_PARTIAL=$partial_path
+  DOWNLOAD_TMPDIR=$(mktemp -d "/var/tmp/proxmenux-oci-download-${VMID}.XXXXXX") || return 1
+  TMPDIR=$DOWNLOAD_TMPDIR skopeo copy --override-os linux --override-arch "$ARCH" \
     --retry-times 3 --retry-delay 5s --image-parallel-copies 1 \
-    "docker://$SKOPEO_IMAGE_REF" "oci-archive:${partial_path}:${APP_ID}" \
+    "docker://${PULL_NAME}@${DIGEST}" "oci-archive:${partial_path}:${APP_ID}" \
     >"$download_log" 2>&1 &
   copy_pid=$!
+  DOWNLOAD_PID=$copy_pid
   elapsed=0
   total_mib=$(( (TOTAL_LAYER_BYTES + 1048575) / 1048576 ))
   while kill -0 "$copy_pid" 2>/dev/null; do
@@ -1926,6 +2562,9 @@ download_and_verify_archive() {
 
   copy_status=0
   wait "$copy_pid" || copy_status=$?
+  DOWNLOAD_PID=""
+  rm -rf -- "$DOWNLOAD_TMPDIR"
+  DOWNLOAD_TMPDIR=""
   if (( copy_status != 0 )); then
     [[ -z ${OCI_LOG:-} ]] || cat "$download_log" >>"$OCI_LOG"
     rm -f "$partial_path" "$download_log"
@@ -1935,18 +2574,28 @@ download_and_verify_archive() {
   [[ -z ${OCI_LOG:-} ]] || cat "$download_log" >>"$OCI_LOG"
   rm -f "$download_log"
   msg_ok "$(translate "Image downloaded") ($(( ($(stat -c %s "$partial_path") + 1048575) / 1048576 )) MiB)"
+  if ! archive_is_inspected_image "$partial_path"; then
+    oci_log "The downloaded archive is not the inspected image $DIGEST"
+    rm -f "$partial_path"
+    return 1
+  fi
   if ! oci_verify_archive "$partial_path"; then
     rm -f "$partial_path"
     return 1
   fi
   mv -f "$partial_path" "$ARCHIVE_PATH"
+  DOWNLOAD_PARTIAL=""
   msg_ok "$(translate "Image integrity verified")"
   return 0
 }
 
 if [[ -s $ARCHIVE_PATH ]]; then
   oci_log "Verifying the cached image: $ARCHIVE_VOLUME"
-  if oci_verify_archive "$ARCHIVE_PATH"; then
+  if [[ $SAVED_IMAGE == 0 ]] && ! archive_is_inspected_image "$ARCHIVE_PATH"; then
+    oci_log "The cached archive is not the inspected image $DIGEST"
+    msg_warn "$(translate "The cached image is damaged; it will be downloaded again.")"
+    rm -f "$ARCHIVE_PATH"
+  elif oci_verify_archive "$ARCHIVE_PATH"; then
     msg_ok "$(translate "Using the verified image from the cache")"
   else
     msg_warn "$(translate "The cached image is damaged; it will be downloaded again.")"
@@ -1965,6 +2614,8 @@ if [[ ! -s $ARCHIVE_PATH ]]; then
     msg_warn "$(translate "The image download did not complete correctly; downloading it again...")"
   done
 fi
+python3 "${SCRIPT_DIR}/oci_image_cache.py" note "$ARCHIVE_PATH" "$IMAGE_REF" 2>>"${OCI_LOG:-/dev/null}" \
+  || oci_log "The image reference of the archive could not be noted"
 fi
 
 DESCRIPTION="proxmenux-instance=${INSTANCE_ID}"
@@ -2000,6 +2651,11 @@ if [[ $UNPRIVILEGED_FLAG == 0 ]]; then
   # Proxmox 9.2 cannot extract OCI archives directly as privileged LXCs.
   # Import with the standard idmap, unshift once while stopped, then switch the config.
   CREATE_UNPRIVILEGED_FLAG=1
+fi
+# Files kept in a volume are checked before anything is made.
+if jq -e '(.proxmox.installer_profile.volume_files // []) | length > 0' "$TEMPLATE_FILE" >/dev/null; then
+  oci_quiet python3 "$SCRIPT_DIR/oci_volume_files.py" check "$TEMPLATE_FILE" "$DEPLOYMENT_FILE" \
+    || die "$(translate "Could not keep the files of the application in its data volume")"
 fi
 if jq -e 'any(.mounts[]?; .idmap != null and .idmap != "")' "$DEPLOYMENT_FILE" >/dev/null; then
   oci_quiet python3 "$SCRIPT_DIR/oci_mount_idmap.py" validate --deployment "$DEPLOYMENT_FILE" --template "$TEMPLATE_FILE" --archive "$ARCHIVE_PATH" \
@@ -2040,6 +2696,8 @@ if [[ -n $FEATURES ]]; then
   CREATE_ARGS+=(--features "$FEATURES")
 fi
 
+# A guest created elsewhere while the image was downloaded takes the VMID first.
+vmid_taken "$VMID" && die "$(translate "The VMID was taken during the installation:") $VMID"
 # pct keeps the OCI Entrypoint/Cmd/Env/User/WorkingDir/StopSignal metadata.
 msg_info "$(translate "Creating the container...")"
 # Proxmox resolves the image User through /etc/passwd and /etc/group, even a
@@ -2201,9 +2859,11 @@ fi
 if [[ -n $SECCOMP_PROFILE ]]; then
   [[ $SECCOMP_PROFILE == unconfined ]] \
     || die "$(translate "Unsupported OCI-LXC seccomp profile:") $SECCOMP_PROFILE"
-  SECCOMP_PROFILE_FILE="/etc/pve/lxc/${VMID}.proxmenux-seccomp"
+  # Every node reads this folder: a migrated container still finds its profile.
+  SECCOMP_PROFILE_FILE="/etc/pve/proxmenux/${VMID}.seccomp"
+  mkdir -p /etc/pve/proxmenux || die "$(translate "Could not create the ProxMenux folder in /etc/pve")"
+  # pmxcfs assigns its own permissions.
   printf '2\ndenylist\n[all]\n' >"$SECCOMP_PROFILE_FILE"
-  chmod 0640 "$SECCOMP_PROFILE_FILE"
   set_lxc_directive "lxc.seccomp.profile" "$SECCOMP_PROFILE_FILE"
 fi
 if [[ $SELINUX_LABEL_DISABLED == true ]]; then
@@ -2253,9 +2913,12 @@ grant_shared_access() {
   # A ZFS dataset keeps no ACL until it is told to; the installer said so
   # before the user granted the access. The modes of its files stay. Access
   # granted already leaves the datasets as they are.
+  snapshot_access_rules "$source" \
+    || oci_log "The access rules of $source could not be saved; a rollback cannot put them back"
   while IFS= read -r dataset; do
     [[ -n $dataset ]] || continue
     oci_log "Turning on POSIX ACLs on the ZFS dataset $dataset"
+    note_zfs_acl_setting "$dataset"
     zfs set acltype=posixacl xattr=sa "$dataset" >>"${OCI_LOG:-/dev/null}" 2>&1 || return 1
     ACL_DATASETS+=("$dataset")
   done < <(zfs_datasets_without_acl "$source")
@@ -2278,6 +2941,9 @@ grant_shared_access() {
 MOUNT_ENTRIES=$(jq '.mounts | if type == "array" then length else 0 end' "$DEPLOYMENT_FILE")
 MOUNT_NOTES=()
 MOUNT_WARNINGS=()
+# Host directories this run creates: only these take the owner and mode of a
+# volume preparation. One that was there keeps its own.
+CREATED_HOST_SOURCES=()
 if (( MOUNT_ENTRIES > 0 )); then
   msg_info "$(translate "Adding the mount points...")"
 fi
@@ -2327,8 +2993,14 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
     MP_VALUE="${SOURCE}:${SIZE},mp=${TARGET},backup=${BACKUP}${RO_OPT}${PROXMOX_OPT}"
   elif [[ $TYPE == host-bind ]]; then
     [[ $SOURCE == /* && $SOURCE != *","* ]] || die "$(translate "Invalid host path:") $SOURCE"
+    SOURCE_CREATED=0
     if [[ ! -e $SOURCE && $CREATE_IF_MISSING == true ]]; then
+      REFUSAL=$(python3 "${SCRIPT_DIR}/oci_host_mounts.py" refuse-unmounted "$SOURCE" 2>&1) \
+        || die "${REFUSAL:-$(translate "Could not check the host directory:") $SOURCE}"
+      note_created_directories "$SOURCE"
       install -d -m 0775 -o "$MOUNT_BIND_UID" -g "$MOUNT_BIND_GID" "$SOURCE"
+      CREATED_HOST_SOURCES+=("$SOURCE")
+      SOURCE_CREATED=1
       oci_log "Shared directory created: $SOURCE (uid=$MOUNT_BIND_UID gid=$MOUNT_BIND_GID)"
       MOUNT_NOTES+=("$(translate "Shared directory created:") $SOURCE")
     fi
@@ -2344,6 +3016,26 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
       if (( ${#ACL_DATASETS[@]} )); then
         MOUNT_NOTES+=("$(translate "ACL support turned on for the ZFS dataset:") ${ACL_DATASETS[*]}")
         ACL_DATASETS=()
+      fi
+    elif [[ -d $SOURCE && $SOURCE_CREATED == 0 && $READ_ONLY != true && -z $IDMAP ]]; then
+      # An existing directory keeps its owner: tell when the application
+      # cannot write to it as the user it runs as, known only here.
+      WRITE_UID=$HOST_BIND_UID
+      WRITE_GID=$HOST_BIND_GID
+      WRITE_STRATEGY=$(jq -r --arg target "$TARGET" '[.proxmox.installer_profile.volume_preparations[]?
+          | select(.container_path == $target and ((.only_when_mount_type // "host-bind") == "host-bind"))
+          | .owner_strategy] | first // empty' "$TEMPLATE_FILE")
+      if [[ $WRITE_STRATEGY == mapped-root ]]; then
+        WRITE_UID=$HOST_ROOT_UID
+        WRITE_GID=$HOST_ROOT_GID
+      fi
+      # One the previous application user owns follows the new one with its
+      # volume preparation.
+      if ! { [[ $WRITE_STRATEGY == mapped-application-user ]] && owned_by_previous_application_user "$SOURCE"; } \
+          && WRITE_WARNING=$(python3 "${SCRIPT_DIR}/oci_host_mounts.py" unwritable "$SOURCE" "$TARGET" \
+          "$WRITE_UID" "$WRITE_GID" 2>>"${OCI_LOG:-/dev/null}"); then
+        oci_log "The application cannot write to the existing host directory: $SOURCE (uid=$WRITE_UID gid=$WRITE_GID)"
+        MOUNT_WARNINGS+=("$WRITE_WARNING")
       fi
     fi
     if [[ -d $SOURCE ]]; then
@@ -2448,7 +3140,7 @@ while IFS= read -r DEVICE_ENCODED; do
   esac
 done < <(jq -r '.devices[]? | @base64' "$DEPLOYMENT_FILE")
 if (( USB_DEVICE_COUNT > 0 )); then
-  oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" apply "$VMID" "$DEPLOYMENT_FILE" \
+  oci_quiet python3 "${SCRIPT_DIR}/oci_usb_passthrough.py" apply "$VMID" "$DEPLOYMENT_FILE" --instance "$INSTANCE_ID" \
     || die "$(translate "Could not add the USB devices to the container")"
 fi
 if (( DEVICE_INDEX - NVIDIA_DEVICE_COUNT + USB_DEVICE_COUNT > 0 )); then
@@ -2490,12 +3182,42 @@ restore_carried_rootfs() {
     || die "$(translate "The data of the rootfs could not be kept for the new container")"
 }
 
+# A file the recipe keeps in a data volume, such as a settings file the
+# application writes next to its code, is reached through a link. The volume
+# starts with the file of the image, or with the one the old container kept.
+# A volume the host cannot write to leaves the file in the rootfs.
+# It runs once the new volumes hold the data of the image, so the file is
+# never what makes a new volume look used.
+link_volume_files() {
+  local link_failed=0 notices kind path target
+  local -a filled=()
+  jq -e '(.proxmox.installer_profile.volume_files // []) | length > 0' "$TEMPLATE_FILE" >/dev/null || return 0
+  for target in "${VOLUME_SEEDED_NOW[@]}"; do
+    filled+=(--filled-from-image "$target")
+  done
+  mount_ct_rootfs
+  notices=$(python3 "${SCRIPT_DIR}/oci_volume_files.py" link "${filled[@]}" "/var/lib/lxc/${VMID}/rootfs" \
+    "$TEMPLATE_FILE" "$DEPLOYMENT_FILE" 2>>"${OCI_LOG:-/dev/null}") || link_failed=1
+  oci_quiet pct unmount "$VMID" || link_failed=1
+  (( link_failed == 0 )) \
+    || die "$(translate "Could not keep the files of the application in its data volume")"
+  while IFS=$'\t' read -r kind path; do
+    case $kind in
+      kept-previous)
+        msg_warn "$(translate "The data volume already held a different copy of a settings file. The application uses the file of its container, and the copy found in the volume is kept at:") $path" ;;
+      not-linked)
+        msg_warn "$(translate "The data volume cannot be written to from the host, so this file stays inside the container:") $path" ;;
+    esac
+  done <<<"$notices"
+}
+
 restore_carried_rootfs
 prepare_managed_format_directories "/var/lib/lxc/${VMID}/rootfs"
 prepare_unmanaged_network_files
 apply_extra_hosts
 apply_installer_profile
 apply_lxc_overrides
+link_volume_files
 # Render tmpfs entries after the image and installer profile have set the
 # effective LXC init uid/gid. The same renderer validates and records them.
 TMPFS_CONFIG=$(mktemp)
@@ -2560,7 +3282,7 @@ RUNTIME_CONSOLE_LOG=$(jq -r '.log' <<<"$CONSOLE_STATE")
 OWN_ADDRESS_MARK='@CONTAINER_ADDRESS@'
 OWN_ADDRESS=""
 apply_own_address() {
-  local names name value original inert="" candidate attempt
+  local names name value original inert="" candidate started
   names=$(jq -r --arg mark "$OWN_ADDRESS_MARK" \
     '.environment[]? | select(.value | contains($mark)) | .name' "$DEPLOYMENT_FILE")
   [[ -n $names ]] || return 0
@@ -2586,7 +3308,8 @@ apply_own_address() {
     oci_quiet pct set "$VMID" --entrypoint "$inert 120" \
       || die "$(translate "Could not set the container entrypoint")"
     oci_quiet pct start "$VMID" || die "$(translate "The container could not be started:") CT $VMID"
-    for attempt in $(seq 1 60); do
+    started=$SECONDS
+    while (( SECONDS - started < 60 )); do
       OWN_ADDRESS=$(own_ipv4 2>/dev/null) \
         || OWN_ADDRESS=$(lxc-info -n "$VMID" -iH 2>/dev/null | grep -m1 -E '^[0-9]+\.' || true)
       [[ -n $OWN_ADDRESS ]] && break
@@ -2608,12 +3331,44 @@ apply_own_address() {
 }
 apply_own_address
 
+# An application whose first process does not handle the stop signal of
+# Proxmox starts behind a minimal init that does, when the operation that
+# rebuilds it found so; otherwise with its own start command. The state tells
+# the check after the first start what it can still do.
+HALT_RELAY_STATE=not-applicable
+apply_halt_relay() {
+  local shell=no sh_path="" current
+  current=$(pct config "$VMID" | sed -n 's/^entrypoint: //p')
+  [[ -n $current ]] || return 0
+  if [[ $(jq -r '.halt_relay // false' "$DEPLOYMENT_FILE") == true ]] \
+      || [[ $START_AFTER == 1 && $HAOS_HEALTHCHECK == 0 && $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") != true ]]; then
+    mount_ct_rootfs
+    sh_path=$(rootfs_path "/var/lib/lxc/${VMID}/rootfs" /bin/sh) || sh_path=""
+    if [[ -n $sh_path && -f $sh_path && -x $sh_path ]]; then
+      shell=yes
+    fi
+    oci_quiet pct unmount "$VMID" || true
+  fi
+  HALT_RELAY_STATE=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" prepare "$VMID" \
+    --deployment "$DEPLOYMENT_FILE" --shell "$shell" 2>>"${OCI_LOG:-/dev/stderr}") \
+    || die "$(translate "Could not set the container entrypoint")"
+  oci_log "Stop signal init: $HALT_RELAY_STATE"
+}
+apply_halt_relay
+
 oci_log "Configuration created for CT $VMID"
 PASSWORD_STATE=""
 if [[ $START_AFTER == 1 ]]; then
   [[ $HAOS_HEALTHCHECK == 0 ]] || PRESERVE_FAILED_CT=1
   msg_info "$(translate "Starting the container...")"
-  oci_quiet pct start "$VMID" || die "$(translate "The container could not be started:") CT $VMID"
+  if ! oci_quiet pct start "$VMID"; then
+    [[ $HALT_RELAY_STATE == wrapped ]] || die "$(translate "The container could not be started:") CT $VMID"
+    oci_log "The container did not start behind the init"
+    halt_relay_fallback
+  fi
+  # Behind the init, an application that stops at once starts again with its
+  # own command before anything is read from it.
+  [[ $HALT_RELAY_STATE != wrapped ]] || ready_step first_start_steady
   verify_host_monitor
   if (( RUNTIME_CREDENTIALS > 0 )); then
     while IFS= read -r encoded; do
@@ -2677,11 +3432,8 @@ if [[ $START_AFTER == 1 ]]; then
   fi
   detect_container_ipv4 "$(translate "Container started")"
   # Without a health check, the application at least has to stay up.
-  if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]]; then
-    for attempt in 1 2 3 4 5; do
-      container_is_running || die_container_stopped "$(translate "The application stopped during its first start:") CT $VMID"
-      sleep 1
-    done
+  if [[ $HAS_STARTUP_HEALTHCHECK == 0 && $HAOS_HEALTHCHECK == 0 ]] && ! ready_passed first_start_steady; then
+    ready_step first_start_steady
   fi
   case "$PASSWORD_STATE" in
     retrieved) msg_ok "$(translate "Temporary password retrieved")" ;;
@@ -2711,105 +3463,19 @@ if (( POST_START_CONFIGURATION_COUNT > 0 )); then
   fi
 fi
 
+fi
+
+READINESS_STAGE=1
 if [[ $START_AFTER == 1 && $HAS_STARTUP_HEALTHCHECK == 1 ]]; then
-  HC_SCHEME=$(jq -er '.scheme' <<<"$STARTUP_HEALTHCHECK")
-  HC_PORT=$(jq -er '.port' <<<"$STARTUP_HEALTHCHECK")
-  HC_PATH=$(jq -er '.path' <<<"$STARTUP_HEALTHCHECK")
-  HC_TIMEOUT=$(jq -er '.timeout_seconds' <<<"$STARTUP_HEALTHCHECK")
-  HC_REQUEST_TIMEOUT=$(jq -r '.request_timeout_seconds // 5' <<<"$STARTUP_HEALTHCHECK")
-  HC_STABILITY=$(jq -r '.stability_seconds // 0' <<<"$STARTUP_HEALTHCHECK")
-  HC_VERIFY_TLS=$(jq -r '.verify_tls // false' <<<"$STARTUP_HEALTHCHECK")
-  [[ $HC_SCHEME == http || $HC_SCHEME == https ]] || die "$(translate "Invalid healthcheck scheme")"
-  [[ $HC_PORT =~ ^[0-9]+$ && $HC_PORT -ge 1 && $HC_PORT -le 65535 ]] \
-    || die "$(translate "Invalid healthcheck port")"
-  [[ $HC_PATH == /* && $HC_PATH != *[[:space:]]* ]] || die "$(translate "Invalid healthcheck path")"
-  [[ $HC_TIMEOUT =~ ^[0-9]+$ && $HC_TIMEOUT -gt 0 ]] || die "$(translate "Invalid healthcheck timeout")"
-  [[ $HC_REQUEST_TIMEOUT =~ ^[0-9]+$ && $HC_REQUEST_TIMEOUT -gt 0 ]] \
-    || die "$(translate "Invalid healthcheck request timeout")"
-  [[ $HC_STABILITY =~ ^[0-9]+$ ]] || die "$(translate "Invalid healthcheck stability period")"
-  (( HC_STABILITY < HC_TIMEOUT )) \
-    || die "$(translate "The stability period must be shorter than the healthcheck timeout")"
-  # Without a usable address, the check asks the loopback of the container
-  # from inside its network. Only the check uses it: the notes and the result
-  # keep the address of the container.
-  HC_HOST=$IP
-  if [[ ! $IP =~ ^[0-9]+(\.[0-9]+){3}$ ]] && grep -Eq '^net[0-9]+:' "/etc/pve/lxc/${VMID}.conf" 2>/dev/null \
-      && [[ $(lxc-info -n "$VMID" -pH 2>/dev/null) =~ ^[0-9]+$ ]]; then
-    HC_HOST=127.0.0.1
-  fi
-  [[ -n $HC_HOST ]] || die "$(translate "The healthcheck cannot run without an IP address")"
-  HC_URL=$(healthcheck_url "$HC_PORT")
-  HC_URLS=("$HC_URL")
-  while IFS= read -r HC_ALT_PORT; do
-    [[ $HC_ALT_PORT =~ ^[0-9]+$ && $HC_ALT_PORT -ge 1 && $HC_ALT_PORT -le 65535 ]] \
-      || die "$(translate "Invalid healthcheck port")"
-    HC_URLS+=("$(healthcheck_url "$HC_ALT_PORT")")
-  done < <(jq -r '.alternative_ports[]? | tostring' <<<"$STARTUP_HEALTHCHECK")
-  HC_ANY_STATUS=$(jq -r '.accept_any_status // false' <<<"$STARTUP_HEALTHCHECK")
-  HC_ACCEPT_NON_HTTP=$(jq -r '.accept_non_http // false' <<<"$STARTUP_HEALTHCHECK")
-  if [[ $HC_ANY_STATUS == true ]]; then
-    CURL_ARGS=(-sS --noproxy '*' -o /dev/null -w '%{http_code}' --max-time "$HC_REQUEST_TIMEOUT")
-  else
-    CURL_ARGS=(-fsS --noproxy '*' -o /dev/null --max-time "$HC_REQUEST_TIMEOUT")
-  fi
-  [[ $HC_VERIFY_TLS == true ]] || CURL_ARGS+=(-k)
-  HC_OK=0
-  HC_ELAPSED=0
-  HC_STABLE_ELAPSED=0
-  HC_STABLE_SINCE=0
-  oci_log "Waiting for the service: $HC_URL"
-  msg_info "$(translate "Waiting for the application to respond...")"
-  while (( HC_ELAPSED < HC_TIMEOUT )); do
-    container_is_running \
-      || die_container_stopped "$(translate "The container stopped before the application responded:") CT $VMID"
-    if healthcheck_probe; then
-      if (( HC_STABILITY == 0 )); then
-        HC_OK=1
-        break
-      fi
-      HC_NOW=$(date +%s)
-      if (( HC_STABLE_SINCE == 0 )); then
-        HC_STABLE_SINCE=$HC_NOW
-      fi
-      HC_STABLE_ELAPSED=$((HC_NOW - HC_STABLE_SINCE))
-      if (( HC_STABLE_ELAPSED >= HC_STABILITY )); then
-        HC_OK=1
-        break
-      fi
-    else
-      HC_STABLE_ELAPSED=0
-      HC_STABLE_SINCE=0
-    fi
-    sleep 2
-    HC_ELAPSED=$((HC_ELAPSED + 2))
-    if (( HC_STABLE_ELAPSED > 0 )); then
-      msg_progress "$(translate "Application responding; checking its stability...") ${HC_STABLE_ELAPSED}/${HC_STABILITY} s"
-    else
-      msg_progress "$(translate "Waiting for the application to respond...") ${HC_ELAPSED}/${HC_TIMEOUT} s"
-    fi
-  done
-  if [[ $HC_OK != 1 ]]; then
-    oci_log "The service did not pass the healthcheck. Last console messages:"
-    [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-    die "$(translate "The application did not respond in time:") $HC_URL"
-  fi
+  prepare_startup_healthcheck
+  ready_step startup_healthcheck
   msg_ok "$(translate "Application responding:") $HC_URL"
 fi
 
 # Applications without a web address: the container must keep running.
 if [[ $START_AFTER == 1 && $HAS_RUNNING_CHECK == 1 ]]; then
-  RC_STABILITY=$(jq -r '.stability_seconds // 20' <<<"$STARTUP_HEALTHCHECK")
-  [[ $RC_STABILITY =~ ^[0-9]+$ && $RC_STABILITY -le 600 ]] || die "$(translate "Invalid healthcheck stability period")"
-  msg_info "$(translate "Checking that the container keeps running...")"
-  RC_START=$(date +%s)
-  while (( $(date +%s) - RC_START < RC_STABILITY )); do
-    if ! container_is_running; then
-      oci_log "The container stopped after starting. Last console messages:"
-      [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
-      die "$(translate "The container stopped after starting:") CT $VMID"
-    fi
-    sleep 2
-  done
+  prepare_running_check
+  ready_step running_check
   msg_ok "$(translate "Container running steadily")"
 fi
 
@@ -2823,6 +3489,88 @@ if [[ $START_AFTER == 1 && $HAOS_HEALTHCHECK != 0 ]]; then
     || die "$(translate "Home Assistant OS did not pass the Supervisor, Core and Observer checks")"
   msg_ok "$(translate "Home Assistant OS ready: Supervisor, Core and Observer running")"
 fi
+
+# Once the application is ready, whether its first process handles the stop
+# signal is read from the host. One that does not is restarted behind the init
+# when a web check of the application has passed, before it is handed over, and
+# goes back to its own start command if it does not come up that way. One that
+# only has to keep running may still be doing its first-start work: it is left
+# as it started, and its next update while it runs starts it behind the init.
+halt_relay_unwrap() {
+  oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" switch "$VMID" --unwrap --timeout "$SHUTDOWN_TIMEOUT" \
+    || die "$(translate "The container could not be started:") CT $VMID"
+  wait_until_ready || ready_failed
+  msg_warn "$(translate "The application does not answer the stop request of Proxmox; stop it with Stop.")"
+}
+
+# Without a web check in its recipe, the application is checked on the web
+# address an update checks it on, asked the ways its update learns, and keeps
+# the way it answered. Its first-start work is over once that check passes and
+# PID 1 is still the same process running the same program, or now handles the
+# stop signal (SETTLED_STOP_SIGNAL=handles). An application that only has to
+# keep running gives no such sign. Fails when no web check can be read, the
+# application is up but does not answer, or PID 1 changed meanwhile.
+SETTLED_STOP_SIGNAL=""
+settle_readiness() {
+  local first=$1 status=0
+  STARTUP_HEALTHCHECK=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" readiness \
+    --template "$TEMPLATE_FILE" --deployment "$DEPLOYMENT_FILE" 2>>"${OCI_LOG:-/dev/stderr}") || return 1
+  oci_log "Readiness check before the init: $STARTUP_HEALTHCHECK"
+  [[ $(jq -r '.type // "http"' <<<"$STARTUP_HEALTHCHECK") == http ]] || return 1
+  prepare_startup_healthcheck
+  HC_LEARN=1
+  startup_healthcheck || status=$?
+  HC_LEARN=0
+  if (( status != 0 )); then
+    (( READY_STOPPED == 0 )) || ready_failed
+    return 1
+  fi
+  HAS_STARTUP_HEALTHCHECK=1
+  msg_ok "$(translate "Application responding:") $HC_URL"
+  SETTLED_STOP_SIGNAL=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" probe "$VMID" --identity \
+    2>>"${OCI_LOG:-/dev/stderr}") || return 1
+  oci_log "Stop signal of PID 1 once ready: $SETTLED_STOP_SIGNAL"
+  [[ $SETTLED_STOP_SIGNAL == handles || $SETTLED_STOP_SIGNAL == "$first" ]]
+}
+
+settle_halt_relay() {
+  local found
+  [[ $START_AFTER == 1 && $HAOS_HEALTHCHECK == 0 ]] || return 0
+  [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") != true ]] || return 0
+  if [[ $HALT_RELAY_STATE == fallback ]]; then
+    msg_warn "$(translate "The application does not answer the stop request of Proxmox; stop it with Stop.")"
+    return 0
+  fi
+  [[ $HALT_RELAY_STATE == unwrapped || $HALT_RELAY_STATE == no-shell ]] || return 0
+  found=$(python3 "${SCRIPT_DIR}/oci_halt_relay.py" probe "$VMID" --identity 2>>"${OCI_LOG:-/dev/stderr}") || return 0
+  oci_log "Stop signal of PID 1: $found"
+  [[ $found == "drops "* ]] || return 0
+  if [[ $HALT_RELAY_STATE == no-shell ]]; then
+    oci_log "The image has no /bin/sh to run the application behind an init"
+    msg_warn "$(translate "The application does not answer the stop request of Proxmox; stop it with Stop.")"
+    return 0
+  fi
+  if [[ $HAS_STARTUP_HEALTHCHECK != 1 ]]; then
+    if [[ $HAS_RUNNING_CHECK == 1 ]] || ! settle_readiness "$found"; then
+      msg_warn "$(translate "The application does not answer the stop request of Proxmox yet; stop it with Stop. Its next update while it runs starts it behind an init that passes on the request.")"
+      return 0
+    fi
+    [[ $SETTLED_STOP_SIGNAL != handles ]] || return 0
+  fi
+  msg_info "$(translate "Restarting the application behind an init that passes on the stop request...")"
+  if ! oci_quiet python3 "${SCRIPT_DIR}/oci_halt_relay.py" switch "$VMID" --wrap --timeout "$SHUTDOWN_TIMEOUT"; then
+    oci_log "The application could not be restarted behind the init"
+    halt_relay_unwrap
+    return 0
+  fi
+  if wait_until_ready; then
+    msg_ok "$(translate "The application now stops when Proxmox asks it to")"
+    return 0
+  fi
+  oci_log "The application did not come up behind the init: $READY_ERROR"
+  halt_relay_unwrap
+}
+settle_halt_relay
 
 cleanup_runtime_console_log
 
@@ -2851,14 +3599,19 @@ elif [[ $HAOS_HEALTHCHECK != 0 ]]; then
 fi
 apply_host_monitor_firewall
 INSTALL_COMPLETE=1
+if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] && ! oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" complete "$VMID" \
+  --archive "$ARCHIVE_PATH" --digest "$DIGEST" ${OWN_ADDRESS:+--address "$OWN_ADDRESS"}; then
+  if [[ -n $RESUME_STATE ]]; then
+    # A check again finishes the installation with its record, or not at all.
+    INSTALL_COMPLETE=0
+    die "$(translate "The application record could not be completed; the container was kept.")"
+  fi
+  msg_warn "$(translate "Container installed, but without a verifiable record for future updates.")"
+fi
 if [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") == true ]]; then
   msg_ok "$(translate "Container prepared for the stack:") CT $VMID ($HOSTNAME)"
 elif [[ $START_AFTER == 1 ]]; then
   check_native_device_permissions
-fi
-if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] && ! oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" complete "$VMID" \
-  --archive "$ARCHIVE_PATH" --digest "$DIGEST" ${OWN_ADDRESS:+--address "$OWN_ADDRESS"}; then
-  msg_warn "$(translate "Container installed, but without a verifiable record for future updates.")"
 fi
 # The template's notes, then those of this installation's choices, such as the
 # detector configuration for a device the user attached.

@@ -30,6 +30,9 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         self.backup=Path(temp.name)/'backup.tar.zst';self.backup.write_bytes(b'verified backup')
         self.saved,config=installation()
         self.base_config=config
+        # A pct restore that knows the identity override, as the hosts that write identities have.
+        knows=patch('oci_installation_state.restore_knows_identity',return_value=True);knows.start()
+        self.addCleanup(knows.stop)
         config+=b'unused0: local-zfs:subvol-115-disk-1\nunused2: local-zfs:subvol-115-disk-2\n'
         self.saved['observed'].update(config=config.decode(),config_sha256=transaction.sha(config))
         self.saved['observed']['archive_path']=str(self.archive)
@@ -161,6 +164,7 @@ class UpdateRetainedDiskTests(unittest.TestCase):
             patch.object(transaction,'container_uptime',side_effect=lambda vmid:self.uptime),
             patch.object(transaction,'candidate_host_sources',return_value={}),
             patch.object(transaction,'prune_backups'),patch.object(transaction.image_cache,'prune',return_value=[]),
+            patch.object(transaction,'carry_record',return_value=True),
             patch.object(transaction,'cleanup_restored_format_dirs'),patch.object(transaction.runtime_settings,'restore'),
             patch.object(transaction.work_backup,'locate',side_effect=lambda directory,*a:directory),
             patch.object(instances,'observe',side_effect=observe),patch.object(Path,'exists',exists)]
@@ -237,6 +241,35 @@ class UpdateRetainedDiskTests(unittest.TestCase):
     def test_recovery_after_parking_data_returns_the_original_unused_disks(self):
         with self.assertRaisesRegex(RuntimeError,'Lab interruption'):self.apply(interrupt_after='data-parked')
         transaction.recover(self.root,self.journal());self.assert_retained()
+
+    def onboot(self):return transaction.parse_config(self.configs[115]).get('onboot','0')
+
+    def test_the_container_is_not_started_at_boot_while_its_data_is_moved_aside(self):
+        with self.assertRaisesRegex(RuntimeError,'Lab interruption'):self.apply(interrupt_after='data-parked')
+        self.assertEqual(self.onboot(),'0')
+        self.assertTrue(json.loads(self.journal().read_text())['start_at_boot_held'])
+        transaction.recover(self.root,self.journal())
+        self.assertEqual(self.onboot(),'1')
+
+    def test_an_interruption_before_any_data_moved_gives_the_start_at_boot_back_without_a_restore(self):
+        self.interrupt=lambda args:args==('pct','set','115','--onboot','0')
+        with self.assertRaisesRegex(RuntimeError,'interrupted after'):self.apply()
+        self.assertEqual(self.onboot(),'0')
+        transaction.recover(self.root,self.journal())
+        self.assertEqual(self.onboot(),'1')
+        self.assertEqual(self.restores,[])
+        self.assertEqual(json.loads(self.journal().read_text())['phase'],'rolled-back')
+
+    def test_the_automatic_recovery_accepts_a_container_whose_start_at_boot_is_held(self):
+        self.interrupt=lambda args:args==('pct','set','115','--onboot','0')
+        with self.assertRaisesRegex(RuntimeError,'interrupted after'):self.apply()
+        self.assertTrue(transaction.recover_untouched(self.root,self.journal()))
+        self.assertEqual(self.onboot(),'1')
+        self.assertEqual(instances.read(self.root,115)['status'],'installed')
+
+    def test_a_completed_update_keeps_the_start_at_boot_of_the_record(self):
+        self.apply()
+        self.assertEqual(self.onboot(),'1')
 
     def test_recovery_handles_an_interruption_while_returning_unused_disks(self):
         self.interrupt_return=True
@@ -315,6 +348,113 @@ class UpdateRetainedDiskTests(unittest.TestCase):
         self.assertEqual(restore[-2:], ('--allow-identity-mismatch', '1'))
         self.assert_retained()
         self.assertEqual(json.loads(self.journal().read_text())['phase'], 'rolled-back')
+
+    def test_a_pct_without_the_identity_option_restores_without_it(self):
+        """The identity comes with the guest library and the option with pct,
+        which Proxmox VE upgrades apart: an older pct neither knows the option
+        nor checks identities, and restores the backup without it."""
+        self.configs[115] += b'meta: ctime=1,uid=original\n'
+        self.base_config += b'meta: ctime=1,uid=original\n'
+        self.saved['observed'].update(config=self.configs[115].decode(),
+                                      config_sha256=transaction.sha(self.configs[115]))
+        instances.write(instances.location(self.root, 115), self.saved)
+        pve = transaction.run.side_effect
+
+        def run(*args):
+            if args[:2] == ('pct', 'restore') and '--allow-identity-mismatch' in args:
+                raise RuntimeError('Unknown option: allow-identity-mismatch')
+            return pve(*args)
+
+        transaction.run.side_effect = run
+        with patch('oci_installation_state.restore_knows_identity', return_value=False), \
+                patch.object(transaction.gpu_devices, 'validate_runtime',
+                             side_effect=[RuntimeError('invalid runtime'), None]):
+            with self.assertRaisesRegex(RuntimeError, 'invalid runtime'):
+                self.apply()
+            self.assertTrue(transaction.recover_failed_update(self.root, self.journal()))
+        restore, = (args for args in self.commands if args[:2] == ('pct', 'restore'))
+        self.assertNotIn('--allow-identity-mismatch', restore)
+        self.assert_retained()
+        self.assertEqual(json.loads(self.journal().read_text())['phase'], 'rolled-back')
+
+    def pve_93_guest_identities(self):
+        """A guest created before Proxmox VE 9.3 has no identity until its
+        next configuration write, the backup itself; the container created
+        again gets another one. Proxmox then refuses to restore the backup
+        over it without the override."""
+        backup_uid = 'ts6nhe6vdfexc3cxi4do'
+        backup = transaction.verified_backup.return_value
+
+        def back_up(*args, **kwargs):
+            self.configs[115] += f'meta: rtime=1,uid={backup_uid}\n'.encode()
+            return backup
+
+        install = transaction.install_candidate.side_effect
+
+        def recreate(*args, **kwargs):
+            install(*args, **kwargs)
+            self.configs[115] += b'meta: ctime=2,rtime=2,uid=2yz5wagwiyyuaf4ljn7s\n'
+
+        pve = transaction.run.side_effect
+
+        def run(*args):
+            if args[:2] == ('pct', 'restore'):
+                meta = transaction.parse_config(self.configs.get(int(args[2]), b'')).get('meta', '')
+                found = re.search(r'uid=([a-z0-9]+)', meta)
+                if found and found[1] != backup_uid and '--allow-identity-mismatch' not in args:
+                    self.commands.append(args)
+                    raise RuntimeError('pct failed with exit code 255')
+            return pve(*args)
+
+        transaction.verified_backup.side_effect = back_up
+        transaction.install_candidate.side_effect = recreate
+        transaction.run.side_effect = run
+
+    def test_recovery_restores_over_a_recreated_guest_whose_identity_came_with_the_backup(self):
+        self.pve_93_guest_identities()
+        self.assertNotIn(b'meta:', self.configs[115])
+        with patch.object(transaction.gpu_devices, 'validate_runtime',
+                          side_effect=[RuntimeError('invalid runtime'), None]):
+            with self.assertRaisesRegex(RuntimeError, 'invalid runtime'):
+                self.apply()
+            self.assertNotIn('uid=', json.loads(self.journal().read_text())['before_config'])
+            self.assertTrue(transaction.recover_failed_update(self.root, self.journal()))
+        restore, = (args for args in self.commands if args[:2] == ('pct', 'restore'))
+        self.assertEqual(restore[-2:], ('--allow-identity-mismatch', '1'))
+        self.assert_retained()
+        self.assertEqual(instances.read(self.root, 115)['status'], 'installed')
+        self.assertEqual(json.loads(self.journal().read_text())['phase'], 'rolled-back')
+
+    def test_a_recovery_refused_for_the_guest_identity_can_be_run_again(self):
+        self.pve_93_guest_identities()
+        with patch.object(transaction.gpu_devices, 'validate_runtime',
+                          side_effect=[RuntimeError('invalid runtime'), None]):
+            with self.assertRaisesRegex(RuntimeError, 'invalid runtime'):
+                self.apply()
+            # The recovery of an engine that did not pass the override.
+            with patch.object(transaction, 'guest_identity_override', return_value=[]):
+                self.assertFalse(transaction.recover_failed_update(self.root, self.journal()))
+            self.assertEqual(json.loads(self.journal().read_text())['phase'], 'restoring-backup')
+            self.assertEqual(instances.read(self.root, 115)['status'], 'updating')
+            self.assertTrue(self.backup.is_file())
+            transaction.recover(self.root, self.journal())
+        refused, restored = (args for args in self.commands if args[:2] == ('pct', 'restore'))
+        self.assertNotIn('--allow-identity-mismatch', refused)
+        self.assertEqual(restored[-2:], ('--allow-identity-mismatch', '1'))
+        self.assert_retained()
+        self.assertEqual(instances.read(self.root, 115)['status'], 'installed')
+        self.assertEqual(json.loads(self.journal().read_text())['phase'], 'rolled-back')
+
+    def test_a_guest_of_another_installation_is_never_restored_over(self):
+        self.pve_93_guest_identities()
+        with patch.object(transaction.gpu_devices, 'validate_runtime',
+                          side_effect=[RuntimeError('invalid runtime'), None]):
+            with self.assertRaisesRegex(RuntimeError, 'invalid runtime'):
+                self.apply()
+        self.configs[115] = self.configs[115].replace(self.saved['installation_id'].encode(), b'another-guest')
+        with self.assertRaisesRegex(ValueError, 'VMID was reused'):
+            transaction.recover(self.root, self.journal())
+        self.assertFalse(any(args[:2] == ('pct', 'restore') for args in self.commands))
 
     # A volume the user left out of backups: vzdump does not hold its content,
     # so every path must give the same volume back, still with backup=0.
@@ -651,6 +791,19 @@ class RestoreArgumentTests(unittest.TestCase):
             transaction.check_restore_room(115,config)
         self.assertIn('not checked',log.call_args.args[0])
 
+class StartAtBootTests(unittest.TestCase):
+    def test_only_the_start_at_boot_of_the_current_settings_may_differ(self):
+        before=b'arch: amd64\nonboot: 1\nmemory: 512\n[snap]\nonboot: 1\n'
+        state={'before_config':before.decode(),'start_at_boot_held':True}
+        self.assertTrue(transaction.as_found(state,before))
+        self.assertTrue(transaction.as_found(state,b'arch: amd64\nonboot: 0\nmemory: 512\n[snap]\nonboot: 1\n'))
+        self.assertTrue(transaction.as_found(state,b'arch: amd64\nmemory: 512\n[snap]\nonboot: 1\n'))
+        self.assertFalse(transaction.as_found(state,b'arch: amd64\nonboot: 0\nmemory: 1024\n[snap]\nonboot: 1\n'))
+        self.assertFalse(transaction.as_found(state,b'arch: amd64\nonboot: 1\nmemory: 512\n[snap]\nonboot: 0\n'))
+        self.assertFalse(transaction.as_found({'before_config':before.decode()},
+                                              b'arch: amd64\nonboot: 0\nmemory: 512\n[snap]\nonboot: 1\n'))
+
+
 class AutomaticRecoveryGuardTests(unittest.TestCase):
     def test_committed_rolled_back_and_coordinated_journals_are_not_recovered(self):
         for state in ({'phase':'committed'}, {'phase':'rolled-back'},
@@ -683,8 +836,8 @@ class AutomaticRecoveryGuardTests(unittest.TestCase):
                 self.assertFalse(transaction.recover_untouched(root,journal))
             recover.assert_not_called()
             run.assert_not_called()
-            # The untouched recovery waits a short hold out instead of giving up at once.
-            self.assertIn(unittest.mock.call(root,timeout=30),locked.call_args_list)
+            # Both recoveries wait a short hold out instead of giving up at once.
+            self.assertEqual(locked.call_args_list,[unittest.mock.call(root,timeout=instances.OPERATION_WAIT)]*2)
 
 
 if __name__=='__main__':unittest.main()

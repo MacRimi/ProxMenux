@@ -5,6 +5,7 @@ import copy
 import json
 import ipaddress
 import os
+import re
 from pathlib import Path
 import socket
 import stat
@@ -19,6 +20,7 @@ import oci_image_cache as image_cache
 import oci_carried_record as carried
 import oci_stack_public_routes as public_routes
 import oci_compose_jobs as compose_jobs
+import oci_halt_relay as halt_relay
 import oci_instances as instances
 import oci_native_reads as native_reads
 import oci_instance_reconcile as reconcile
@@ -26,12 +28,15 @@ import oci_instance_transaction as member_tx
 import oci_stack_plan
 import oci_stack_modify as modify
 import oci_stack_transaction as stack_tx
+import oci_uncaught_log as uncaught_log
 import oci_stack_adapters as adapters
 import oci_stack_replay as replay
 import oci_work_backup as work_backup
 import oci_zfs_recovery as zfs_recovery
-from oci_installation_state import (container_curl, container_namespace, image_from_archive, parse_config,
-                                    private_directory, sha, transient_image_volumes, unmounted_image_volumes)
+from oci_installation_state import (container_curl, container_namespace, image_from_archive, image_tag,
+                                    installed_recipe, parse_config, private_directory, sha, transient_image_volumes,
+                                    unmounted_image_volumes, update_reference, update_references,
+                                    validate_database_transition)
 from oci_update_current import resolve_archive
 from oci_ui import translate, msg_info, msg_info2, msg_ok, msg_warn, msg_error
 import oci_mount_lock
@@ -49,7 +54,7 @@ def tcp_target(check):
 
 
 # A connection to a dependency from inside the network of its container.
-TCP_PROBE = 'import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 5).close()'
+TCP_PROBE = 'import socket, sys; socket.create_connection((sys.argv[2], int(sys.argv[3])), int(sys.argv[1])).close()'
 
 
 def url_check(url, check):
@@ -108,16 +113,6 @@ def current_web_url(vmid, url):
     return urllib.parse.urlunsplit(parts._replace(netloc=now + (f':{parts.port}' if parts.port else '')))
 
 
-def validate_database_transition(previous, candidate):
-    def major(image):
-        values = image.get('defaults', {}).get('Env') or []
-        return next((value.split('=', 1)[1] for value in values
-                     if isinstance(value, str) and value.startswith('PG_MAJOR=')), None)
-    old, new = major(previous), major(candidate)
-    if old is not None and old != new:
-        raise ValueError(translate('The new image changes the PostgreSQL major version; the data must be migrated before updating'))
-
-
 def adapter_plan(script, primary, records, inventory, lifecycle, operation):
     """Translate the members of a stack its adapter installed and keep the
     contracts a rollback needs. What differs between adapters (its members, their
@@ -153,6 +148,34 @@ def adapter_plan(script, primary, records, inventory, lifecycle, operation):
     return plan
 
 
+def hook_contract_path(primary_id):
+    return Path('/etc/pve/priv/proxmenux-stack-%s.json' % primary_id)
+
+
+def hook_dependencies(services, primary_id, identities):
+    """The dependencies the start hook of a stack starts and checks, each with
+    the installation its container must carry."""
+    result = []
+    for service in services:
+        if service['vmid'] == primary_id or service.get('deferred_setup'):
+            continue
+        item = {'vmid': service['vmid'], 'label': service['name'], 'healthcheck': service['healthcheck']}
+        if identities.get(service['vmid']):
+            item['installation_id'] = identities[service['vmid']]
+        result.append(item)
+    return result
+
+
+def without_identities(dependencies):
+    return [{key: value for key, value in item.items() if key != 'installation_id'} for item in dependencies]
+
+
+def hook_contract_matches(found, expected):
+    """A saved contract matches with the installation of each dependency or,
+    written before the hook checked them, without any."""
+    return found == expected or found == without_identities(expected)
+
+
 def write_hook_contract(path, value):
     """Atomically replace a pmxcfs private file without changing its directory mode.
 
@@ -175,8 +198,17 @@ def write_hook_contract(path, value):
             os.unlink(temporary)
 
 
+def start_at_boot(config):
+    """The start at boot of the current settings of a configuration."""
+    return parse_config(config.split(b'\n[', 1)[0]).get('onboot', '0')
+
+
+class NotReady(ValueError):
+    """A member that stopped or did not pass its service check."""
+
+
 class NativeAdapter:
-    def __init__(self, root, journal, plan, acknowledge_external_data=False):
+    def __init__(self, root, journal, plan, acknowledge_external_data=False, acknowledge_snapshots=None):
         self.root, self.journal, self.plan = root, Path(journal), plan
         self.records = {m['vmid']: copy.deepcopy(m) for m in plan['members']}
         self.original_records = {m['vmid']: copy.deepcopy(m)
@@ -184,6 +216,8 @@ class NativeAdapter:
         primary = self.records[plan['primary_vmid']]
         self.services = {s['vmid']: s for s in primary['stack']['deployment']['services']}
         self.acknowledge = acknowledge_external_data
+        # The snapshots of each member the user agreed to lose.
+        self.snapshots = acknowledge_snapshots or {}
         # Storage where the verified backups of this update are kept.
         self.keep_backup = None
         self.zfs_backups = None
@@ -196,6 +230,8 @@ class NativeAdapter:
         self.learned = None
         # Members rebuilt even when their image is unchanged.
         self.forced = set()
+        # The next release of each member whose image follows its versions.
+        self.releases = None
 
     def state(self):
         return json.loads(self.journal.read_text())
@@ -204,7 +240,10 @@ class NativeAdapter:
         name = self.services.get(vmid, {}).get('name')
         return f'{name} (CT {vmid})' if name else f'CT {vmid}'
 
-    def validate(self, plan, vmids=None):
+    def validate(self, plan, vmids=None, compare=True):
+        """Each member is the guest of its record on this node. With
+        `compare`, a member not replaced yet still has its recorded
+        configuration too."""
         resources = json.loads(instances.command('pvesh', 'get', '/cluster/resources',
             '--type', 'vm', '--output-format', 'json'))
         if not isinstance(resources, list):
@@ -223,14 +262,15 @@ class NativeAdapter:
             record = self.records[vmid]
             row = inventory.get(vmid)
             if row:
-                if row['type'] != 'lxc' or row.get('node') != socket.gethostname().split('.')[0]:
+                if row['type'] != 'lxc' or row.get('node') != instances.local_node():
                     raise ValueError(translate('A member VMID is in use by another guest or is on another node'))
                 config = instances.command('pct', 'config', str(vmid))
                 checked_configs[vmid] = config
-                public_routes.check(config, record['deployment'], vmid, record['installation_id'])
+                if compare:
+                    public_routes.check(config, record['deployment'], vmid, record['installation_id'])
                 if instances.identity(config) != record['installation_id']:
                     raise ValueError(translate('The identity of a member was replaced'))
-                if not state.get('replacement_intent') and not instances.same_config_except_notes(record, config, ignore_tags=True):
+                if compare and not state.get('replacement_intent') and not self.as_recorded(vmid, record, config, state):
                     changed = instances.changed_settings(record, config, ignore_tags=True)
                     raise ValueError('%s (CT %s: %s)' % (translate('A member configuration changed during the preparation'),
                                                         vmid, ', '.join(changed) or 'description'))
@@ -246,6 +286,57 @@ class NativeAdapter:
             if pending and pending != str(self.journal):
                 raise ValueError(translate('Another stack operation is pending'))
         return checked_configs
+
+    def check_untouched(self, plan):
+        """An operation that stopped no member closes whatever was changed
+        in Proxmox meanwhile: only who each member is is checked."""
+        self.validate(plan, compare=False)
+
+    def release_stale_locks(self, state):
+        """The Proxmox locks, and the containers being created, that a step
+        killed with a power loss left on the members of this operation."""
+        for vmid, record in self.records.items():
+            if not Path('/etc/pve/lxc/%s.conf' % vmid).exists():
+                continue
+            _, child = self.member_journal(vmid, state['id']) if state.get('replacement_intent') else (None, None)
+            steps = {child['phase'], *child.get('interrupted_phases', [])} if child else {state['phase']}
+            if child and child['phase'] == 'rolled-back':
+                # Its recovery mounts it again to prepare its volumes.
+                steps.add('checking-recovery')
+            dead = member_tx.dead_locks(steps) if child else frozenset()
+            if dead and member_tx.discard_dead_creation(vmid, dead):
+                continue
+            member_tx.release_stale_lock(vmid, steps, record['installation_id'])
+
+    def as_recorded(self, vmid, record, config, state=None):
+        """Whether the configuration of a member is the one of its record, but
+        for the start at boot this operation turned off."""
+        if instances.same_config_except_notes(record, config, ignore_tags=True):
+            return True
+        if state is None:
+            state = self.state() if self.journal.exists() else {}
+        if vmid not in state.get('start_at_boot_held', []) or start_at_boot(config) != '0':
+            return False
+        plain = copy.deepcopy(record)
+        plain['observed']['config'] = member_tx.without_start_at_boot(
+            record['observed']['config'].encode()).decode()
+        return instances.same_config_except_notes(plain, member_tx.without_start_at_boot(config), ignore_tags=True)
+
+    def starts_at_boot(self):
+        """The members Proxmox starts when the host boots."""
+        return [vmid for vmid in self.plan['start_order']
+                if start_at_boot(member_tx.owned(vmid, self.records[vmid]['installation_id'])) == '1']
+
+    def hold_start_at_boot(self, vmids):
+        for vmid in vmids:
+            if start_at_boot(member_tx.owned(vmid, self.records[vmid]['installation_id'])) == '1':
+                member_tx.run('pct', 'set', str(vmid), '--onboot', '0')
+
+    def give_back_start_at_boot(self, vmids):
+        for vmid in vmids:
+            if (Path('/etc/pve/lxc/%s.conf' % vmid).exists()
+                    and start_at_boot(member_tx.owned(vmid, self.records[vmid]['installation_id'])) != '1'):
+                member_tx.run('pct', 'set', str(vmid), '--onboot', '1')
 
     def _migration_backups(self):
         if not any(self.is_job(vmid) for vmid in self.services):
@@ -267,7 +358,20 @@ class NativeAdapter:
             if external and (database or unknown_backend):
                 raise ValueError(translate('Migration jobs cannot safely restore database or unclassified backend data from host directories'))
 
+    def check_job_monitor(self):
+        """Refuses before any member is stopped when the end of a one-time job
+        of the stack could not be read on this host."""
+        if any(self.is_job(vmid) for vmid in self.services):
+            try:
+                compose_jobs.check_monitor_abi()
+            except compose_jobs.JobError as error:
+                raise ValueError(f"{translate('The end of a one-time job of this stack cannot be read with the LXC version of this host; nothing was changed:')} {error}") from error
+
     def preflight(self):
+        # An update checks it once a new image is found: one that finds none
+        # touches no member and needs no monitor.
+        if self.plan.get('operation') != 'update':
+            self.check_job_monitor()
         checked_configs = self.validate(self.plan) or {}
         self._migration_backups()
         ha = json.loads(instances.command('pvesh', 'get', '/cluster/ha/resources', '--output-format', 'json'))
@@ -280,7 +384,8 @@ class NativeAdapter:
                 raise ValueError(translate('The recipe requires configuration at startup; its coordinated replay is not available'))
             # Reuse this read-only preflight snapshot, never destructive checks.
             config = checked_configs.get(vmid) or instances.command('pct', 'config', str(vmid))
-            member_tx.preflight(record, record, config, coordinated=True)
+            # Its snapshots matter once the members that are replaced are known.
+            member_tx.preflight(record, record, config, coordinated=True, snapshots=None)
             member_tx.check_host_network(record['template'], record['deployment'])
             member_tx.freeze_host_sources(record, record, self.acknowledge)
             check = self.services[vmid].get('healthcheck', {})
@@ -300,7 +405,10 @@ class NativeAdapter:
             if check['type'] == 'completed':
                 oci_stack_plan.validate_job_check(check, record)
                 expected = compose_jobs.job_spec_from_record(record, config.decode(), check['timeout_seconds'])
-                if (check['job'] != expected or record['deployment'].get('onboot')
+                if check['job'] != expected:
+                    raise ValueError(f"{translate('The completed job is bound to another configuration of its container:')} "
+                                     f"{self.describe(vmid)}")
+                if (record['deployment'].get('onboot')
                         or record['deployment'].get('watchdog')
                         or record['deployment'].get('execution_mode') != 'one-shot'
                         or parse_config(config).get('onboot', '0') != '0' or self.is_running(vmid)):
@@ -317,17 +425,34 @@ class NativeAdapter:
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022
                 or hook.read_bytes() != Path(__file__).with_name('stack_dependency_hook.sh').read_bytes()):
             raise ValueError(translate('The dependency hook was modified; review it before updating'))
-        lifecycle = Path('/etc/pve/priv/proxmenux-stack-%s.json' % primary_id)
+        lifecycle = hook_contract_path(primary_id)
         info = lifecycle.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
             raise ValueError(translate('Unsafe dependency hook contract'))
         spec = json.loads(lifecycle.read_text())
-        expected = [{'vmid': s['vmid'], 'label': s['name'], 'healthcheck': s['healthcheck']}
-                    for s in self.services.values() if s['vmid'] != primary_id and not s.get('deferred_setup')]
-        if spec.get('schema') != 1 or spec.get('dependencies') != expected:
+        expected = hook_dependencies(self.services.values(), primary_id, self.identities())
+        if spec.get('schema') != 1 or not hook_contract_matches(spec.get('dependencies'), expected):
             raise ValueError(translate('The dependency hook and the stack recipe differ'))
         self.work_base()
         member_tx.warn_nearly_full(list(self.records), self.describe)
+
+    def identities(self):
+        return {vmid: record.get('installation_id') for vmid, record in self.records.items()}
+
+    def identify_hook_contract(self):
+        """A contract written before the hook checked the installation of each
+        dependency gets it, so the hook never starts another container that
+        takes the VMID of a removed one."""
+        primary_id = self.plan['primary_vmid']
+        path = hook_contract_path(primary_id)
+        try:
+            current = json.loads(path.read_text())
+            expected = hook_dependencies(self.services.values(), primary_id, self.identities())
+            if (isinstance(current, dict) and current.get('dependencies') != expected
+                    and current.get('dependencies') == without_identities(expected)):
+                write_hook_contract(path, dict(current, dependencies=expected))
+        except (OSError, ValueError) as error:
+            member_tx.log(f'dependency hook contract kept as it is: {error}')
 
     def work_base(self):
         """Where the backups of this operation go. It is decided, and checked
@@ -342,6 +467,34 @@ class NativeAdapter:
     def is_running(self, vmid):
         return instances.command('pct', 'status', str(vmid)).strip() == b'status: running'
 
+    def next_release(self, vmid):
+        """The release a member moves to when its image follows its versions:
+        decided once for the whole stack, so the members that run the same
+        image move to the same one."""
+        if getattr(self, 'releases', None) is None:
+            self.published = {}
+            # The main container keeps the recipe of the stack.
+            self.recipe = installed_recipe(next((record for record in self.records.values()
+                                                 if isinstance(record.get('stack'), dict)), {}))
+            self.releases = update_references({member: record.get('template') for member, record in self.records.items()},
+                                              self.published, self.recipe)
+            for member, reference in sorted(self.releases.items()):
+                member_tx.log(f'next release of CT {member}: {reference}')
+                msg_info2(f"{translate('New version:')} {image_tag(reference)} ({self.describe(member)})")
+        return self.releases.get(int(vmid))
+
+    def following_release(self, vmid, reference):
+        """The release after one that serves the image a member runs: a newer
+        tag of the installed image is no update. None when none follows."""
+        member_tx.log(f'{reference} serves the image of CT {vmid}')
+        following = update_reference(self.records[int(vmid)].get('template'), self.published, after=reference,
+                                     recipe=self.recipe)
+        if following:
+            self.releases[int(vmid)] = following
+            member_tx.log(f'next release of CT {vmid}: {following}')
+            msg_info2(f"{translate('New version:')} {image_tag(following)} ({self.describe(vmid)})")
+        return following
+
     def prepare(self, record, operation, force=False, required_digest=None):
         if not getattr(self, '_marked_pending', False):
             for vmid in self.records:
@@ -351,16 +504,33 @@ class NativeAdapter:
             self._marked_pending = True
         config = instances.command('pct', 'config', str(record['vmid']))
         local_archives = (record.get('observed', {}).get('archive_path'),)
+        reference = None
         if operation == 'recreate':
             digest = record.get('observed', {}).get('resolved_registry_digest')
             archive, digest = resolve_archive(record, config, required_digest=digest,
                                               local_archives=local_archives)
         else:
+            # A scheduled run installs the image it checked, never what the
+            # tag moved to since.
+            pin = None if force else (getattr(self, 'pinned', None) or {}).get(int(record['vmid']))
+            if pin:
+                required_digest, reference = pin
+                local_archives = ()
+            else:
+                reference = self.next_release(record['vmid'])
             kwargs = {'local_archives': local_archives,
                       'current': None if force else record['observed']['image']}
+            if reference:
+                kwargs['reference'] = reference
             if required_digest:
                 kwargs['required_digest'] = required_digest
             archive, digest = resolve_archive(record, config, **kwargs)
+            while archive is None and reference and kwargs['current'] is not None and not required_digest:
+                reference = self.following_release(record['vmid'], reference)
+                if not reference:
+                    break
+                kwargs['reference'] = reference
+                archive, digest = resolve_archive(record, config, **kwargs)
             if archive is None:
                 if int(record['vmid']) in self.forced:
                     # The same image, for a container that runs with
@@ -394,9 +564,31 @@ class NativeAdapter:
             config_hash = record.get('observed', {}).get('config_sha256')
             if config_hash:
                 proposal['base_config_sha256'] = config_hash
-        return {'archive': str(archive), 'digest': digest, 'proposal': proposal, 'import_image': import_image}
+        prepared = {'archive': str(archive), 'digest': digest, 'proposal': proposal, 'import_image': import_image}
+        if reference:
+            prepared['reference'] = reference
+        return prepared
+
+    def check_snapshots(self, state):
+        """A member that is replaced loses its snapshots in Proxmox, and a
+        rollback restores every member from its backup, which deletes the
+        snapshots of those that kept their image too: every member has only
+        those the user agreed to lose, before any member is stopped."""
+        recreate = self.plan.get('operation') == 'recreate'
+        for vmid in self.plan['start_order']:
+            config = instances.command('pct', 'config', str(vmid))
+            found = member_tx.refuse_snapshots(config, self.snapshots.get(vmid, ()), vmid)
+            if not found:
+                continue
+            names = ', '.join(snapshot['name'] for snapshot in found)
+            if not recreate and state['prepared'][str(vmid)].get('unchanged') is True:
+                member_tx.log(f'snapshots lost only if the stack is rolled back: CT {vmid} {names}')
+                continue
+            msg_info2(f"{translate('Snapshots of the container that are removed after its backup:')} "
+                      f"{names} ({self.describe(vmid)})")
 
     def prepare_changed_stack(self, state):
+        self.check_job_monitor()
         for vmid in self.records:
             prepared = state['prepared'][str(vmid)]
             if prepared.get('unchanged') is True and self.is_job(vmid):
@@ -405,7 +597,7 @@ class NativeAdapter:
 
     def probe_nextcloud_image(self, record, archive, image):
         """Import but never start a disposable rootfs before stopping the stack."""
-        vmid = int(instances.command('pvesh', 'get', '/cluster/nextid').strip())
+        vmid = instances.next_free(self.root)
         marker = 'proxmenux-image-probe=' + uuid.uuid4().hex
         directory = self.journal.parent / 'image-probes'
         private_directory(directory)
@@ -431,10 +623,33 @@ class NativeAdapter:
         finally:
             if mounted:
                 oci_mount_lock.release(vmid, member_tx.run)
-            if Path('/etc/pve/lxc/%s.conf' % vmid).exists():
-                member_tx.owned(vmid, marker)
+            if self.own_probe(vmid, marker):
+                self.unmount_probe(vmid)
                 member_tx.run('pct', 'destroy', str(vmid))
             descriptor.unlink()
+
+    @staticmethod
+    def own_probe(vmid, marker):
+        """Whether the guest at the VMID of an image probe is still that
+        probe. What a killed creation or removal of the probe left there is
+        removed; another guest there is never touched."""
+        if not Path('/etc/pve/lxc/%s.conf' % vmid).exists() or member_tx.discard_dead_creation(vmid):
+            return False
+        config = member_tx.run('pct', 'config', str(vmid))
+        if marker in parse_config(config).get('description', ''):
+            return True
+        member_tx.log(f'image probe CT {vmid}: the guest there is without the probe mark; it is left as it is')
+        msg_warn(f"{translate('The container at the VMID of an image probe does not carry the probe mark; it is left as it is:')} CT {vmid}")
+        return False
+
+    @staticmethod
+    def unmount_probe(vmid):
+        """A probe is never started: its `mounted` lock is the one of the
+        prerequisites check, also when a power loss left nothing mounted."""
+        lock = member_tx.main_settings(member_tx.run('pct', 'config', str(vmid))).get('lock')
+        if os.path.ismount('/var/lib/lxc/%s/rootfs' % vmid) or (
+                lock == 'mounted' and not member_tx.lock_holder_alive(vmid)):
+            oci_mount_lock.release(vmid, member_tx.run)
 
     def check_restore_room(self):
         """Room on each storage for the restore of every member, added up,
@@ -448,7 +663,24 @@ class NativeAdapter:
     def stop(self, vmid):
         self.validate(self.plan, [vmid])
         if Path('/etc/pve/lxc/%s.conf' % vmid).exists():
-            member_tx.stop(vmid, self.records[vmid]['deployment'].get('shutdown_timeout_seconds', 60))
+            timeout = self.records[vmid]['deployment'].get('shutdown_timeout_seconds', 60)
+            if self.is_job(vmid):
+                # A one-shot job is never read: it keeps the shutdown of
+                # Proxmox to finish its work.
+                member_tx.stop(vmid, timeout, 'unknown')
+                return
+            found = None
+            if not hasattr(self, 'halt_hints'):
+                self.halt_hints = {}
+            first = vmid not in self.halt_hints
+            if self.is_running(vmid):
+                # Read before the first stop: the rebuilt member starts behind
+                # the init from its first second when its application needs it.
+                found = halt_relay.probe(vmid)
+                if first:
+                    self.halt_hints[vmid] = halt_relay.running_hint(vmid, found)
+            if member_tx.stop(vmid, timeout, found) == 'drops' and first:
+                self.halt_hints[vmid] = True
 
     def backup(self, vmid, transaction_id):
         self.validate(self.plan, [vmid])
@@ -494,10 +726,17 @@ class NativeAdapter:
         for flag in adapters.REPLAY_FLAGS:
             if self.plan.get(flag):
                 context.update({flag: True, 'effective_record': self.records[vmid]})
+        if vmid in state.get('start_at_boot_held', []):
+            context['start_at_boot_held'] = True
+        hint = getattr(self, 'halt_hints', {}).get(vmid)
+        if hint is not None:
+            context['halt_relay'] = hint
         operation = self.plan['operation']
         member_tx.apply(self.root, vmid, Path(prepared['archive']), operation,
             proposal=prepared.get('proposal'), registry_digest=prepared['digest'],
+            **({'reference': prepared['reference']} if prepared.get('reference') else {}),
             acknowledge_external_data=self.acknowledge, coordinated=context,
+            acknowledge_snapshots=self.snapshots.get(vmid, ()),
             progress=f"{translate('Recreating') if operation == 'recreate' else translate('Updating')} "
                      f"{self.describe(vmid)}:")
 
@@ -509,7 +748,7 @@ class NativeAdapter:
         if not any(self.is_job(vmid) for vmid in self.services):
             return
         primary = self.plan['primary_vmid']
-        path = Path('/etc/pve/priv/proxmenux-stack-%s.json' % primary)
+        path = hook_contract_path(primary)
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
             raise ValueError(translate('Unsafe dependency hook contract'))
@@ -532,9 +771,8 @@ class NativeAdapter:
         intent = state.get('job_hook_contract_intent')
         if expected is None:
             expected = {'schema': 1, 'stack': original['stack']['deployment'].get('stack_name', '')}
-            expected['dependencies'] = [{'vmid': s['vmid'], 'label': s['name'], 'healthcheck': s['healthcheck']}
-                                        for s in original_services if s['vmid'] != primary and not s.get('deferred_setup')]
-        accepted = [expected]
+            expected['dependencies'] = hook_dependencies(original_services, primary, self.identities())
+        accepted = [expected, dict(expected, dependencies=without_identities(expected['dependencies']))]
         if intent is not None:
             accepted.extend([intent['before'], intent['after']])
         if current not in accepted:
@@ -550,8 +788,7 @@ class NativeAdapter:
             service['healthcheck'] = {'type': 'completed', 'timeout_seconds': timeout,
                                      'job': compose_jobs.job_spec_from_record(record, config, timeout)}
         rebuilt = copy.deepcopy(current)
-        rebuilt['dependencies'] = [{'vmid': s['vmid'], 'label': s['name'], 'healthcheck': s['healthcheck']}
-                                   for s in self.services.values() if s['vmid'] != primary and not s.get('deferred_setup')]
+        rebuilt['dependencies'] = hook_dependencies(self.services.values(), primary, self.identities())
         if current != rebuilt or intent is not None:
             state['job_hook_contract_intent'] = {'before': current, 'after': rebuilt}
             instances.write(marker, state)
@@ -572,7 +809,38 @@ class NativeAdapter:
         if vmid == self.plan['primary_vmid']:
             self._job_contract()
         if not self.is_running(vmid):
-            member_tx.run('pct', 'start', str(vmid))
+            try:
+                member_tx.run('pct', 'start', str(vmid))
+            except RuntimeError:
+                if not self.leave_init(vmid):
+                    raise
+
+    def leave_init(self, vmid):
+        """A member this operation started behind the stop signal init that
+        does not come up that way starts again with its own command. Returns
+        whether it did."""
+        if (getattr(self, 'halt_hints', {}).get(vmid) is not True or self.is_job(vmid)
+                or self.state().get('phase') != 'starting'):
+            return False
+        config = instances.command('pct', 'config', str(vmid)).decode(errors='replace')
+        if not halt_relay.is_wrapped(halt_relay.config_value(config, 'entrypoint')):
+            return False
+        self.halt_hints[vmid] = False
+        member_tx.log(f'{self.describe(vmid)} did not come up behind the stop signal init; '
+                      'starting it with its own command')
+        try:
+            halt_relay.switch(vmid, False, self.records[vmid]['deployment'].get('shutdown_timeout_seconds', 60))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            member_tx.log(f'{self.describe(vmid)} could not start with its own command: {error}')
+            raise ValueError(f"{translate('The container could not be started:')} {self.describe(vmid)}") from None
+        # The configuration the stack checks is the one the member now has.
+        journal = Path(instances.read(self.root, vmid)['pending_transaction'])
+        child = json.loads(journal.read_text())
+        child['staged_config_sha256'] = sha(instances.command('pct', 'config', str(vmid)))
+        instances.write(journal, child)
+        msg_warn(f"{translate('The application does not answer the stop request of Proxmox; stop it with Stop.')} "
+                 f"({self.describe(vmid)})")
+        return True
 
     def in_hook_contract(self, vmid):
         """A dependency the native hook starts and checks with its own saved
@@ -583,14 +851,24 @@ class NativeAdapter:
         """The check of a member: the one learned from its running application
         before the operation, when it answered another way, or its own."""
         own = self.services[vmid]['healthcheck']
+        # A dependency is checked by the native hook with its own check when
+        # the main container starts, so it keeps that check here too.
         if self.in_hook_contract(vmid):
             return own
+        if self.stopped_before(vmid):
+            return dict(member_tx.RUNNING_CHECK)
         if self.learned is None:
             self.learned = {}
             if self.journal.exists():
                 self.learned = self.state().get('learned_checks') or {}
         learned = self.learned.get(str(vmid))
         return learned if learned_fits(own, learned) else own
+
+    def stopped_before(self, vmid):
+        """A member stopped before the operation could not be asked how its
+        application answers: after the operation, and after a rollback, it
+        only has to keep running, as a single application does."""
+        return self.journal.exists() and self.state().get('running', {}).get(str(vmid)) is False
 
     def learn_healthchecks(self, running):
         """How each web application of the stack answers while it still runs,
@@ -600,6 +878,9 @@ class NativeAdapter:
         are. Returns the checks that changed, by member."""
         learned = {}
         for vmid, service in self.services.items():
+            if running.get(str(vmid)) is False and not self.is_job(vmid) and not self.in_hook_contract(vmid):
+                member_tx.log(f'{self.describe(vmid)} stopped before the operation; it only has to keep running')
+                msg_warn(f"{self.describe(vmid)}: {translate('The container is stopped and the application cannot be checked; when it starts again, the container only has to keep running')}")
             check = service.get('healthcheck') or {}
             web = check.get('type') == 'http' or (
                 check.get('type') == 'exec' and (service.get('frontend') or check.get('endpoint')))
@@ -644,26 +925,35 @@ class NativeAdapter:
         msg_warn(translate('The application does not answer now; when it starts again, the container only has to keep running'))
         return dict(member_tx.RUNNING_CHECK)
 
-    def web_answers(self, vmid, check):
+    def web_answers(self, vmid, check, left=None):
         """One request to the web address of a member, from inside its network
-        when it can be entered. A certificate the image generated is accepted
-        unless the check asks to verify it."""
+        when it can be entered, within the seconds left. A certificate the
+        image generated is accepted unless the check asks to verify it."""
         url = current_web_url(vmid, check['url'])
-        if not member_tx.probe_url(check, container_curl(vmid, member_tx.run), url):
+        if not member_tx.probe_url(member_tx.within(check, left), container_curl(vmid, member_tx.run), url):
             raise RuntimeError(f'no answer: {url}')
 
-    def tcp_answers(self, vmid, check):
+    def tcp_answers(self, vmid, check, left=None):
         """A connection to a dependency, from inside the network of its
-        container when it can be entered."""
+        container when it can be entered, within the seconds left."""
         host, port = tcp_target(check)
+        limit = 5 if left is None else max(1, min(5, int(left)))
         namespace = container_namespace(vmid, member_tx.run)
         if namespace:
-            member_tx.run(*namespace, sys.executable, '-I', '-c', TCP_PROBE, host, str(port))
+            member_tx.run(*namespace, sys.executable, '-I', '-c', TCP_PROBE, str(limit), host, str(port))
             return
-        with socket.create_connection((host, port), timeout=5):
+        with socket.create_connection((host, port), timeout=limit):
             pass
 
     def healthcheck(self, vmid):
+        try:
+            self.service_ready(vmid)
+        except NotReady:
+            if not self.leave_init(vmid):
+                raise
+            self.service_ready(vmid)
+
+    def service_ready(self, vmid):
         if self.is_job(vmid):
             self._ensure_job(vmid)
             return
@@ -672,8 +962,8 @@ class NativeAdapter:
         if not 0 < timeout <= 3600:
             raise ValueError(translate('Invalid service check timeout'))
         def stopped():
-            return ValueError(f"{translate('A member stopped:')} {self.describe(vmid)}"
-                              + member_tx.space_note(list(self.records), self.describe))
+            return NotReady(f"{translate('A member stopped:')} {self.describe(vmid)}"
+                            + member_tx.space_note(list(self.records), self.describe))
         if check['type'] == 'running':
             settled = time.monotonic() + int(check.get('stability_seconds', 0))
             while time.monotonic() < settled:
@@ -690,11 +980,11 @@ class NativeAdapter:
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
-                        self.web_answers(vmid, check)
+                        self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'http':
-                    self.web_answers(vmid, check)
+                    self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'tcp':
-                    self.tcp_answers(vmid, check)
+                    self.tcp_answers(vmid, check, deadline - time.monotonic())
                 member_tx.gpu_devices.validate_runtime(vmid, self.records[vmid]['deployment'])
                 deployment = self.records[vmid]['deployment']
                 if deployment.get('replay_profile') == {'adapter': 'install_immich_stack.sh', 'role': 'machine-learning'}:
@@ -717,15 +1007,16 @@ class NativeAdapter:
                 if member_tx.init_ended(vmid):
                     raise stopped() from None
                 time.sleep(2)
-        raise ValueError(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
-                         + member_tx.space_note(list(self.records), self.describe))
+        uncaught_log.report(vmid, member_tx.log)
+        raise NotReady(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
+                       + member_tx.space_note(list(self.records), self.describe))
 
     def validate_candidates(self, state):
         self.validate(self.plan)
         for vmid, original in self.records.items():
             if state['prepared'][str(vmid)].get('unchanged') is True:
                 config = member_tx.owned(vmid, original['installation_id'])
-                if not instances.same_config_except_notes(original, config, ignore_tags=True):
+                if not self.as_recorded(vmid, original, config, state):
                     raise ValueError(translate('A member configuration changed after the stack was checked'))
                 rendered_ids = member_tx.runtime_settings.rendered_ids(config)
                 member_tx.check_runtime_mounts(config, original['deployment'], *rendered_ids)
@@ -795,11 +1086,16 @@ class NativeAdapter:
         for vmid, original in self.records.items():
             if state['prepared'][str(vmid)].get('unchanged') is True:
                 config = member_tx.owned(vmid, original['installation_id'])
-                if not instances.same_config_except_notes(original, config, ignore_tags=True):
+                if not self.as_recorded(vmid, original, config, state):
                     raise ValueError(translate('A member configuration changed after the stack was checked'))
                 rendered_ids = member_tx.runtime_settings.rendered_ids(config)
                 member_tx.check_runtime_mounts(config, original['deployment'], *rendered_ids)
                 member_tx.gpu_devices.check(config, original['deployment'], *rendered_ids)
+                if vmid in state.get('start_at_boot_held', []):
+                    self.give_back_start_at_boot([vmid])
+                    after = member_tx.owned(vmid, original['installation_id'])
+                    if member_tx.without_start_at_boot(after) != member_tx.without_start_at_boot(config):
+                        raise ValueError(translate('Concurrent change while restoring the start at boot setting'))
                 continue
             current = instances.read(self.root, vmid)
             journal = Path(current['pending_transaction'])
@@ -913,9 +1209,11 @@ class NativeAdapter:
                 instances.write(journal, child)
             instances.write(self.journal.parent / ('member-%s.json' % vmid), {'journal': str(journal)})
         if not child.get('stage'):
-            child['stage'] = int(instances.command('pvesh', 'get', '/cluster/nextid').strip())
+            child['stage'] = instances.next_free(self.root)
             instances.write(journal, child)
         stage = child['stage']
+        if Path('/etc/pve/lxc/%s.conf' % stage).exists():
+            member_tx.discard_dead_creation(stage)
         if not Path('/etc/pve/lxc/%s.conf' % stage).exists():
             member_tx.create_data_holder(stage, original['deployment']['rootfs']['storage'],
                 child['id'], journal.parent, original['observed']['image']['architecture'])
@@ -926,12 +1224,18 @@ class NativeAdapter:
         child['record'] = copy.deepcopy(child['record'])
         child['record']['pending_stack_transaction'] = str(self.journal)
         child.update(backup=backup['archive'], backup_sha256=backup['sha256'], backup_compression='zstd')
+        # The step it was in still tells which Proxmox locks it can have left.
+        child['interrupted_phases'] = sorted(set(child.get('interrupted_phases', [])) | {child['phase']})
         child['phase'] = 'backup-ready'
         instances.write(journal, child)
         member_tx.recover(self.root, journal)
 
     def restore_contracts(self, plan, identity):
         checked = self.validate(plan)
+        if self.keep_current:
+            # Every member is checked before any record takes a change.
+            for vmid in self.original_records:
+                reconcile.refuse_pending(vmid)
         recovered = {}
         for vmid, original in self.original_records.items():
             record = copy.deepcopy(original)
@@ -1005,7 +1309,10 @@ class NativeAdapter:
     def finalize(self, state):
         if state['phase'] not in stack_tx.TERMINAL:
             raise ValueError(translate('The stack operation has not finished yet'))
-        self.validate(self.plan)
+        # Only members this operation stopped must be as it left them; the
+        # others keep what was changed in Proxmox meanwhile.
+        touched = bool(state.get('stop_intent'))
+        self.validate(self.plan, compare=touched)
         probes = self.journal.parent / 'image-probes'
         if probes.exists():
             for descriptor in probes.glob('*.json'):
@@ -1013,12 +1320,10 @@ class NativeAdapter:
                 vmid, marker = probe['vmid'], probe['marker']
                 if type(vmid) is not int or not marker.startswith('proxmenux-image-probe='):
                     raise ValueError(translate('Invalid image probe descriptor'))
-                if Path('/etc/pve/lxc/%s.conf' % vmid).exists():
-                    member_tx.owned(vmid, marker)
+                if self.own_probe(vmid, marker):
                     if self.is_running(vmid):
                         raise ValueError(translate('An image probe container was started externally'))
-                    if os.path.ismount('/var/lib/lxc/%s/rootfs' % vmid):
-                        oci_mount_lock.release(vmid, member_tx.run)
+                    self.unmount_probe(vmid)
                     member_tx.run('pct', 'destroy', str(vmid))
                 descriptor.unlink()
         # Clear the primary last so interrupted cleanup remains discoverable.
@@ -1028,6 +1333,16 @@ class NativeAdapter:
             record = instances.read(self.root, vmid)
             record.pop('pending_stack_transaction', None)
             instances.write(instances.location(self.root, vmid), record)
+        if not touched:
+            for vmid in order:
+                try:
+                    modify.adopt(self.root, vmid)
+                except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
+                    # The next operation on the stack adopts it or says why not.
+                    member_tx.log(f'CT {vmid}: changes made in Proxmox not adopted yet: {error}')
+        if state['phase'] == 'committed':
+            for vmid in order:
+                member_tx.carry_record(self.root, vmid)
         try:
             self.release_stages(recovered=state['phase'] == 'rolled-back')
             member_tx.release_local_recovery(self.journal.parent)
@@ -1121,14 +1436,15 @@ def follow_frontend_addresses(root, primary_id):
     return stale
 
 
-def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False):
+def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False,
+        pinned=None, acknowledge_snapshots=None):
     if operation not in ('update', 'recreate'):
         raise ValueError(translate('Invalid stack operation'))
     root = instances.ROOT
     msg_info(translate('Checking the interrupted stack operation...') if recover
              else (translate('Checking the stack before recreating...') if operation == 'recreate'
                    else translate('Checking the stack before the update...')))
-    with native_reads.session(log=member_tx.log), instances.locked(root):
+    with native_reads.session(log=member_tx.log), instances.locked(root, timeout=instances.OPERATION_WAIT):
         selected = instances.read(root, vmid)
         primary_id = selected.get('stack_member', {}).get('primary_vmid', vmid)
         primary = instances.read(root, primary_id)
@@ -1142,34 +1458,47 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
             state = json.loads(journal.read_text())
             if state.get('plan', {}).get('primary_vmid') != primary_id:
                 raise ValueError(translate('The journal belongs to another stack'))
-            if any(mount['type'] == 'host-bind' for member in state['plan']['members']
-                   for mount in member.get('deployment', {}).get('mounts', [])) and not acknowledge_external_data:
-                raise ValueError(translate('Confirm that host data is not reverted'))
-            adapter = NativeAdapter(root, journal, state['plan'], acknowledge_external_data)
-            if state.get('phase') not in stack_tx.TERMINAL:
-                recovered = adapter.recovered_members()
-                changed = [adapter.describe(m) for m, was_changed in recovered.items() if was_changed]
-                if keep_current:
-                    if (state.get('phase') not in ('recovering', 'recovery-failed')
-                            or set(recovered) != set(adapter.records)):
-                        raise ValueError(translate('The current state can only be kept when every member was already recovered'))
-                    adapter.keep_current = True
-                elif changed:
-                    # Checked before anything is stopped: the stack stays as it is.
-                    raise ValueError(f"{translate('Changed in Proxmox after the recovery:')} {', '.join(changed)}. "
-                                     f"{translate('Recover the stack again from the OCI management menu and keep its current state, or undo those changes.')}")
-            if state.get('phase') in stack_tx.TERMINAL:
-                msg_ok(translate('The stack operation had already finished'))
-                msg_info(translate('Completing its final cleanup...'))
+            import oci_operation_notice
+            with oci_operation_notice.resumed([member['vmid'] for member in state['plan']['members']]):
+                if any(mount['type'] == 'host-bind' for member in state['plan']['members']
+                       for mount in member.get('deployment', {}).get('mounts', [])) and not acknowledge_external_data:
+                    raise ValueError(translate('Confirm that host data is not reverted'))
+                adapter = NativeAdapter(root, journal, state['plan'], acknowledge_external_data)
+                if state.get('phase') not in stack_tx.TERMINAL:
+                    # A lock left on a recovered member is not a change of the user.
+                    adapter.release_stale_locks(state)
+                    recovered = adapter.recovered_members()
+                    changed = [adapter.describe(m) for m, was_changed in recovered.items() if was_changed]
+                    if keep_current:
+                        if (state.get('phase') not in ('recovering', 'recovery-failed')
+                                or set(recovered) != set(adapter.records)):
+                            raise ValueError(translate('The current state can only be kept when every member was already recovered'))
+                        adapter.keep_current = True
+                    elif changed:
+                        # Checked before anything is stopped: the stack stays as it is.
+                        raise ValueError(f"{translate('Changed in Proxmox after the recovery:')} {', '.join(changed)}. "
+                                         f"{translate('Recover the stack again from the OCI management menu and keep its current state, or undo those changes.')}")
+                if state.get('phase') in stack_tx.TERMINAL:
+                    msg_ok(translate('The stack operation had already finished'))
+                    msg_info(translate('Completing its final cleanup...'))
+                    result = stack_tx.execute(journal, adapter)
+                    msg_ok(translate('Final cleanup of the stack operation completed'))
+                    return result
+                msg_ok(translate('Interrupted stack operation found'))
                 result = stack_tx.execute(journal, adapter)
-                msg_ok(translate('Final cleanup of the stack operation completed'))
+                if keep_current:
+                    msg_ok(translate('Stack operation closed; every member keeps its current state.'))
+                elif not result.get('stop_intent'):
+                    msg_ok(translate('No container of the stack was modified.'))
+                else:
+                    msg_ok(translate('Stack recovery completed; every member is back to its previous installation.'))
                 return result
-            msg_ok(translate('Interrupted stack operation found'))
-            result = stack_tx.execute(journal, adapter)
-            msg_ok(translate('Stack operation closed; every member keeps its current state.') if keep_current
-                   else translate('Stack recovery completed; every member is back to its previous installation.'))
-            return result
+        instances.await_watchdog_start([primary_id] + [member['vmid'] for member in primary['stack']['members']])
+        import oci_instance_reconcile
         import oci_stack_modify
+        # Every member is checked before any record takes a change.
+        for member in primary['stack']['members']:
+            oci_instance_reconcile.refuse_pending(member['vmid'])
         for member in primary['stack']['members']:
             oci_stack_modify.adopt(root, member['vmid'])
         followed = follow_frontend_addresses(root, primary_id)
@@ -1181,7 +1510,7 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
             inventory[member_id] = instances.identity(instances.command('pct', 'config', str(member_id)))
         adapter_name = primary.get('native_stack_intent', {}).get('adapter', {}).get('name')
         if adapter_name in adapters.ADAPTERS:
-            lifecycle = Path('/etc/pve/priv/proxmenux-stack-%s.json' % primary_id)
+            lifecycle = hook_contract_path(primary_id)
             info = lifecycle.lstat()
             if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
                 raise ValueError(translate('Unsafe dependency contract'))
@@ -1194,10 +1523,12 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
         member_tx.open_log(directory)
         journal = directory / 'transaction.json'
         _current['journal'] = journal
-        adapter = NativeAdapter(root, journal, plan, acknowledge_external_data)
+        adapter = NativeAdapter(root, journal, plan, acknowledge_external_data, acknowledge_snapshots)
         adapter.keep_backup_requested = bool(keep_backup)
         adapter.forced = followed
+        adapter.pinned = pinned if operation == 'update' else None
         adapter.preflight()
+        adapter.identify_hook_contract()
         msg_ok(f"{translate('Stack checked:')} {len(plan['members'])} {translate('containers')}")
         if keep_backup:
             import oci_keep_backup
@@ -1223,10 +1554,14 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
 
 
 def failure_summary(recovering):
-    """What state the stack was left in after a failure, and what to do next."""
+    """What state the stack was left in after a failure, and what to do next.
+    Returns the outcome it reported."""
     journal = _current['journal']
     if journal is None or not journal.exists():
-        return
+        if not recovering:
+            member_tx.report_result('not-modified')
+            return 'not-modified'
+        return None
     try:
         state = json.loads(journal.read_text())
     except (OSError, ValueError):
@@ -1236,18 +1571,28 @@ def failure_summary(recovering):
         pending = instances.read(instances.ROOT, _current['primary']).get('pending_stack_transaction') == str(journal)
     except (OSError, ValueError, KeyError):
         pending = True
+    outcome = None
     if phase == 'rolled-back':
-        if recovering or state.get('stop_intent'):
+        if state.get('stop_intent'):
             msg_warn(translate('Every member of the stack is back to its previous installation.'))
+            outcome = 'restored'
         else:
             msg_warn(translate('No container of the stack was modified.'))
+            outcome = 'not-modified'
     elif phase == 'committed':
         msg_warn(translate('The stack update was saved.'))
+    elif phase in ('prepared', 'preparing') and not state.get('stop_intent'):
+        # Still preparing: no member was stopped or changed.
+        msg_warn(translate('No container of the stack was modified.'))
+        outcome = 'not-modified'
     else:
         msg_warn(translate('The stack operation stopped halfway. Select the stack again in the OCI management menu to recover it.'))
-        return
+        return None
+    if outcome:
+        member_tx.report_result(outcome)
     if pending:
         msg_warn(translate('Its final cleanup did not complete. Select the stack again in the OCI management menu to complete it.'))
+    return outcome
 
 
 def main():
@@ -1256,27 +1601,43 @@ def main():
     parser.add_argument('--recover', action='store_true')
     parser.add_argument('--operation', choices=['update', 'recreate'], default='update')
     parser.add_argument('--acknowledge-external-data', action='store_true')
+    parser.add_argument('--acknowledge-snapshots', action='append', default=[], metavar='VMID:NAME,...')
     parser.add_argument('--keep-backup', metavar='STORAGE')
     parser.add_argument('--recovery-backend', choices=['backup', 'auto'])
     parser.add_argument('--keep-current', action='store_true',
                         help='close a recovery whose members were all restored, keeping their current state')
+    parser.add_argument('--pinned', nargs=2, action='append', default=[], metavar=('VMID', 'DIGEST'))
+    parser.add_argument('--pinned-release', nargs=2, action='append', default=[], metavar=('VMID', 'REFERENCE'))
     args = parser.parse_args()
     if args.recovery_backend:
         os.environ['PROXMENUX_OCI_RECOVERY'] = args.recovery_backend
     if os.geteuid() != 0:
         parser.error(translate('Root privileges on the Proxmox node are required'))
     try:
-        run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
-            keep_current=args.keep_current)
+        releases = {int(member): reference for member, reference in args.pinned_release}
+        pinned = {}
+        for member, digest in args.pinned:
+            if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
+                raise ValueError(translate('Invalid registry digest'))
+            pinned[int(member)] = (digest, releases.get(int(member)))
+        result = run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
+                     keep_current=args.keep_current, pinned=pinned or None,
+                     acknowledge_snapshots=member_tx.acknowledged_snapshots(args.acknowledge_snapshots))
+        if not args.recover and isinstance(result, dict) and result.get('no_change'):
+            member_tx.report_result('up-to-date')
         return 0
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the registry. This operation was not started.'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(
+            error, translate('Another OCI operation is using the registry. This operation was not started.')))
+        member_tx.report_result('busy')
         return 1
     except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as error:
         # An error that started an automatic recovery was already shown before it.
         if not getattr(error, 'oci_reported', False):
             member_tx.report_error(error, f'stack-{args.vmid}')
-        failure_summary(args.recover)
+        # Skipped for its snapshots only when no member was stopped or changed.
+        if failure_summary(args.recover) == 'not-modified' and isinstance(error, member_tx.SnapshotsPresent):
+            member_tx.report_result('snapshots')
         return 1
 
 

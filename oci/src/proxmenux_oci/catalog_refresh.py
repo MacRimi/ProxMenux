@@ -35,8 +35,8 @@ SHA = re.compile(r"[0-9a-f]{40}")
 ROOT_FILES = {"index.json", "categories.json", "volume-policy.json",
               "exclusions.json", "verification.json", "compatibility.json"}
 # The translations of the catalog texts travel with each snapshot, taken from
-# the lang/<language>.json files of the same commit. Raising the version
-# downloads them once on installations whose catalog did not change.
+# the lang/<language>.json files of the latest commit that changed them. Raising
+# the version downloads them once on installations whose catalog did not change.
 TRANSLATIONS = 1
 LANGUAGE_FILE = re.compile(r"lang/([a-z]{2}(?:_[A-Z]{2})?)\.json")
 MAX_LANGUAGES = 16
@@ -353,37 +353,35 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
     capabilities = hashlib.sha256(json.dumps(sorted(supported_profile_keys(root))).encode()).hexdigest()
     force = (force or previous.get("profile_capabilities") != capabilities
              or previous.get("translations") != TRANSLATIONS)
-    etag = previous.get("etag") if active != root / "catalog" and not force else None
-    url = f"https://api.github.com/repos/{REPOSITORY}/commits?sha={channel}&path=oci/catalog&per_page=1"
+    cached = active != root / "catalog" and not force
     report(5, N_("Checking the catalog version..."))
-    body, etag = fetch(url, etag)
-    if body is None:
+    # The translations of the catalog texts reach lang/ in later commits than
+    # the catalog itself, so each path is followed on its own.
+    body, etag = fetch(f"https://api.github.com/repos/{REPOSITORY}/commits?sha={channel}&path=oci/catalog&per_page=1",
+                       previous.get("etag") if cached else None)
+    lang_body, lang_etag = fetch(f"https://api.github.com/repos/{REPOSITORY}/commits?sha={channel}&path=lang&per_page=1",
+                                 previous.get("lang_etag") if cached else None)
+    if body is None and lang_body is None:
         return False
-    commits = json.loads(body)
-    revision = commits[0]["sha"]
+    revision = previous.get("revision") if body is None else json.loads(body)[0]["sha"]
+    lang_revision = previous.get("lang_revision") if lang_body is None else json.loads(lang_body)[0]["sha"]
     if not isinstance(revision, str) or not SHA.fullmatch(revision):
         raise ValueError("Invalid catalog revision")
-    if previous.get("revision") == revision and active != root / "catalog" and not force:
-        write_json(pointer, {**previous, "etag": etag})
+    if not isinstance(lang_revision, str) or not SHA.fullmatch(lang_revision):
+        raise ValueError("Invalid translation revision")
+    if (previous.get("revision") == revision and previous.get("lang_revision") == lang_revision
+            and active != root / "catalog" and not force):
+        write_json(pointer, {**previous, "etag": etag, "lang_etag": lang_etag})
         return False
     report(15, N_("Reading the list of catalog files..."))
-    body, _ = fetch(f"https://api.github.com/repos/{REPOSITORY}/git/trees/{revision}?recursive=1")
-    tree = json.loads(body)
-    if tree.get("truncated"):
-        raise ValueError("GitHub returned an incomplete catalog manifest")
+    tree = repository_tree(revision, fetch)
+    languages = language_entries(tree if lang_revision == revision else repository_tree(lang_revision, fetch))
     entries = {}
-    languages = {}
     schema = None
     for entry in tree["tree"]:
         name = entry["path"]
         if name == "oci/schemas/oci-template.schema.json":
             schema = entry["sha"]
-        language = LANGUAGE_FILE.fullmatch(name)
-        if language and entry.get("type") == "blob":
-            if (entry.get("mode") != "100644" or not SHA.fullmatch(entry.get("sha", ""))
-                    or type(entry.get("size")) is not int or not 0 <= entry["size"] <= MAX_FILE):
-                raise ValueError("Invalid translation manifest entry")
-            languages[language[1]] = entry
         if not name.startswith("oci/catalog/") or entry.get("type") != "blob":
             continue
         relative = name.removeprefix("oci/catalog/")
@@ -403,8 +401,6 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
         raise ValueError("Catalog exceeds the size limit")
     if not {"index.json", "categories.json", "volume-policy.json", "verification.json"} <= entries.keys():
         raise ValueError("Catalog manifest is incomplete")
-    if len(languages) > MAX_LANGUAGES:
-        raise ValueError("Too many translation files")
     snapshots = cache / "snapshots"
     snapshots.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".download-", dir=snapshots) as name:
@@ -444,7 +440,7 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
         filter_compatible_recipes(root, staging, active)
         validate_snapshot(root, staging, allow_empty=True)
         report(90, N_("Updating the translations of the catalog..."))
-        raw_languages = translations(cache, revision, languages, staging, fetch, deadline)
+        raw_languages = translations(cache, lang_revision, languages, staging, fetch, deadline)
         destination = (active if previous.get("revision") == revision and active != root / "catalog"
                        else snapshots / revision)
         if destination.exists():
@@ -462,6 +458,7 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
             if not destination.exists():
                 os.replace(staging, destination)
             write_json(pointer, {"revision": revision, "snapshot": destination.name, "etag": etag,
+                       "lang_revision": lang_revision, "lang_etag": lang_etag,
                        "schema_hash": schema_hash(root), "engine_api": CATALOG_API,
                        "bundle_hash": bundle_hash(root), "profile_capabilities": capabilities,
                        "translations": TRANSLATIONS})
@@ -474,6 +471,29 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
             temporary.write_bytes(data)
             os.replace(temporary, target)
     return destination != active
+
+
+def repository_tree(revision, fetch):
+    body, _ = fetch(f"https://api.github.com/repos/{REPOSITORY}/git/trees/{revision}?recursive=1")
+    tree = json.loads(body)
+    if tree.get("truncated"):
+        raise ValueError("GitHub returned an incomplete catalog manifest")
+    return tree
+
+
+def language_entries(tree):
+    """The lang/<language>.json files of a repository tree."""
+    languages = {}
+    for entry in tree["tree"]:
+        language = LANGUAGE_FILE.fullmatch(entry["path"])
+        if language and entry.get("type") == "blob":
+            if (entry.get("mode") != "100644" or not SHA.fullmatch(entry.get("sha", ""))
+                    or type(entry.get("size")) is not int or not 0 <= entry["size"] <= MAX_FILE):
+                raise ValueError("Invalid translation manifest entry")
+            languages[language[1]] = entry
+    if len(languages) > MAX_LANGUAGES:
+        raise ValueError("Too many translation files")
+    return languages
 
 
 def translations(cache, revision, languages, staging, fetch, deadline):

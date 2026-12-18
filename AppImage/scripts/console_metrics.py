@@ -5,7 +5,7 @@ from collections import deque
 from pathlib import Path
 
 import cpu_sensors
-from zram_metrics import read_zram_metrics
+from zram_metrics import compression_ratio, read_zram_metrics
 
 
 def _read_text(path):
@@ -197,7 +197,7 @@ def _zram(root):
         "devices": devices,
         "capacity_bytes": sum(device["capacity_bytes"] for device in devices),
         "swap_used_bytes": sum(device["swap_used_bytes"] for device in devices),
-        "compression_ratio": original / compressed if compressed else None,
+        "compression_ratio": compression_ratio(original, compressed),
     }
 
 

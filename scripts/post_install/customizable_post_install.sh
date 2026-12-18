@@ -2915,12 +2915,24 @@ configure_fastfetch() {
     # hang the menu indefinitely. `FASTFETCH_PIN_TAG` env var lets the
     # caller pin to a known release if upstream introduces a breaking
     # change. Audit Tier 6 — recursos remotos sin pinning de versión.
+    # Upstream names its Debian packages after the machine: amd64, aarch64, armv7l.
+    local fastfetch_arch
+    case "$(dpkg --print-architecture 2>/dev/null || uname -m)" in
+        amd64|x86_64) fastfetch_arch="amd64" ;;
+        arm64|aarch64) fastfetch_arch="aarch64" ;;
+        armhf|armv7l) fastfetch_arch="armv7l" ;;
+        *)
+            msg_error "$(translate "Fastfetch has no package for this architecture.")"
+            return 1
+            ;;
+    esac
+    local fastfetch_deb="fastfetch-linux-${fastfetch_arch}.deb"
     local fastfetch_deb_url=""
     if [[ -n "${FASTFETCH_PIN_TAG:-}" ]]; then
-        fastfetch_deb_url="https://github.com/fastfetch-cli/fastfetch/releases/download/${FASTFETCH_PIN_TAG}/fastfetch-linux-amd64.deb"
+        fastfetch_deb_url="https://github.com/fastfetch-cli/fastfetch/releases/download/${FASTFETCH_PIN_TAG}/${fastfetch_deb}"
     else
         fastfetch_deb_url=$(curl -s --connect-timeout 5 --max-time 15 https://api.github.com/repos/fastfetch-cli/fastfetch/releases/latest |
-            jq -r '.assets[] | select(.name | test("fastfetch-linux-amd64.deb")) | .browser_download_url')
+            jq -r --arg name "$fastfetch_deb" '.assets[] | select(.name == $name) | .browser_download_url')
     fi
 
     if [[ -z "$fastfetch_deb_url" ]]; then
@@ -3759,6 +3771,17 @@ main_menu() {
       [[ -n "${pve_only[$option_key]:-}" ]] || pbs_options+=("$option")
     done
     options=("${pbs_options[@]}")
+  fi
+
+  # The AMD fixes and the IOMMU kernel parameters exist only for x86 CPUs.
+  if [[ "$(dpkg --print-architecture 2>/dev/null)" != "amd64" ]]; then
+    local -A x86_only=([AMDFIXES]=1 [VFIO_IOMMU]=1)
+    local arch_options=() arch_key
+    for option in "${options[@]}"; do
+      arch_key="${option##*|}"
+      [[ -n "${x86_only[$arch_key]:-}" ]] || arch_options+=("$option")
+    done
+    options=("${arch_options[@]}")
   fi
 
   IFS=$'\n' sorted_options=($(for option in "${options[@]}"; do

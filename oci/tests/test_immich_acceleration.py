@@ -22,6 +22,9 @@ INTEL = {"intel": [NODE], "amd": [], "nvidia": False}
 AMD = {"intel": [], "amd": [NODE], "nvidia": False}
 BOTH = {"intel": [NODE], "amd": [], "nvidia": True}
 NOTHING = {"intel": [], "amd": [], "nvidia": False}
+SOC = {**NOTHING, "arch": "arm64", "soc": [{"render": NODE, "cards": [], "driver": "v3d", "name": "V3D",
+                                             "compatible": "brcm,2712-v3d", "device": "/sys/devices/platform/v3d",
+                                             "capabilities": ["render", "vulkan"]}]}
 
 
 class OptionsUI(RecordingUI):
@@ -91,6 +94,14 @@ class ImmichAccelerationTests(unittest.TestCase):
             self.assertEqual(len(ui.messages), 1, mode)
             self.assertIn("No usable GPU", ui.messages[0])
             self.assertEqual(result, ("cpu", "cpu"), mode)
+
+    def test_the_gpu_of_a_soc_is_named_and_immich_installs_on_the_cpu(self, *_):
+        ui, result, _ = self.plan(SOC, DEFAULT_MODE)
+        self.assertNotIn(PROMPT, ui.options)
+        self.assertEqual(len(ui.messages), 1)
+        self.assertIn("V3D (v3d)", ui.messages[0])
+        self.assertNotIn("No usable GPU", ui.messages[0])
+        self.assertEqual(result, ("cpu", "cpu"))
 
     def test_an_amd_host_that_cannot_run_rocm_offers_video_only(self, *_):
         # What the host can fix is said; a GPU generation ROCm does not run is not.

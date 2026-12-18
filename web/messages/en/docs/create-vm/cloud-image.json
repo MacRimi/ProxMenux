@@ -251,7 +251,7 @@
       "title": "The console wizard",
       "blocks": [
         {
-          "p": "The console asks the same questions as dialogs, in this order: the system, <strong>A virtual machine</strong> or <strong>A template</strong>, and <strong>Default settings</strong> or <strong>Advanced settings</strong>. With the default settings it uses the next free VM ID, 2 cores, 2048 MiB of RAM, a 16 GB disk, the <code>vmbr0</code> bridge and the <code>x86-64-v2-AES</code> CPU model; the advanced settings ask for each of them, the VLAN and whether to start the machine. Then it asks for the storage, the user, the SSH key, the password and the network."
+          "p": "The console asks the same questions as dialogs, in this order: the system, <strong>A virtual machine</strong> or <strong>A template to clone virtual machines from</strong>, and <strong>Default settings</strong> or <strong>Advanced settings</strong>. With the default settings it uses the next free VM ID, 2 cores, 2048 MiB of RAM, a 16 GB disk and the <code>vmbr0</code> bridge. On amd64 the CPU model defaults to <code>x86-64-v2-AES</code> unless the image specifies another model, such as x86-64-v3 for Rocky Linux 10 and AlmaLinux 10. On arm64 the wizard does not set a CPU model. Advanced settings let you adjust the defaults, set a VLAN and choose whether to start the VM. Then it asks for the storage, the user, the SSH key, the password and the network."
         },
         {
           "table": {
@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "When no storage has Import or Snippets content, the console asks whether to add it to the local storage. A summary shows the whole plan before it is created, and the steps are shown as they run. At the end, the console shows the <code>ssh</code> command to sign in to a virtual machine, or the <code>qm clone</code> command to clone a template. The console does not ask for DNS servers, which are those of the host, nor for starting the machine at boot."
+          "p": "When no storage has Import or Snippets content, the console asks whether to add it to the local storage. A summary shows the whole plan before it is created, and the steps are shown as they run. At the end, the console shows the <code>ssh</code> command to sign in to a virtual machine, or the menu path to clone a template instead of a <code>qm clone</code> command. The console does not ask for DNS servers, which are those of the host, nor for starting the machine at boot."
         }
       ]
     },
@@ -273,7 +273,7 @@
       "title": "Signing in to the machine",
       "blocks": [
         {
-          "p": "The first boot takes a few minutes longer than the next ones: cloud-init upgrades the installed packages and installs the QEMU guest agent. Running <code>cloud-init status --wait</code> in the machine waits until it has finished."
+          "p": "The first boot can take a few extra minutes while cloud-init upgrades the installed packages. It also installs the QEMU guest agent if you leave that option enabled and storage for snippets is available. To wait for cloud-init to finish, run <code>cloud-init status --wait</code> inside the VM."
         },
         {
           "table": {
@@ -295,7 +295,7 @@
       "title": "Changing the configuration later",
       "blocks": [
         {
-          "p": "What cloud-init applies stays in the <strong>Cloud-Init</strong> tab of the machine in Proxmox: the user, the password, the DNS domain and servers, the SSH keys, the package upgrade and the IP configuration. To change any of them, edit it there, click <strong>Regenerate Image</strong> and restart the machine: cloud-init applies the new values at the next boot."
+          "p": "What cloud-init applies stays in the <strong>Cloud-Init</strong> tab of the machine in Proxmox: the user, the password, the DNS domain and servers, the SSH keys, the package upgrade and the IP configuration. To change any of them, edit it there, click <strong>Regenerate Image</strong> and restart the machine: some settings only take effect on first boot, so verify the changes inside the VM."
         },
         {
           "figure": {

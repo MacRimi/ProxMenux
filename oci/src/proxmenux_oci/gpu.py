@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .i18n import translate
+from .i18n import N_, translate
 
 
 LSIO_DEVICE_INIT = {"boinc", "emby", "jellyfin", "plex", "tvheadend"}
@@ -114,8 +114,10 @@ def apply_selkies_contract(template):
             ],
         }
 
-    # NVIDIA needs the host driver/Toolkit and is unsupported by Alpine Selkies images.
     hardware = profile.get('hardware_acceleration')
+    if hardware:
+        add_selkies_soc_profile(hardware)
+    # NVIDIA needs the host driver/Toolkit and is unsupported by Alpine Selkies images.
     if not hardware or 'alpine' in profile['selkies'].get('base', '').lower():
         return
     profile['selkies']['nvidia'] = 'available-in-advanced-mode-with-compatible-host-driver-and-toolkit'
@@ -134,6 +136,29 @@ def apply_selkies_contract(template):
             {'name': 'NVIDIA_VISIBLE_DEVICES', 'value': 'all'},
             {'name': 'NVIDIA_DRIVER_CAPABILITIES', 'value': 'compute,video,graphics,utility,display'},
         ],
+    })
+
+
+def add_selkies_soc_profile(hardware):
+    """The GPU of a SoC (V3D, Mali, Adreno...) renders the desktop through
+    Mesa. It has no video encoder Selkies uses, so the stream stays on the
+    CPU; the LinuxServer init points DRI_NODE at the render node itself."""
+    profiles = hardware.setdefault('profiles', [])
+    if any(item.get('id') == 'render' for item in profiles):
+        return
+    position = next((index + 1 for index, item in enumerate(profiles) if item.get('id') == 'vaapi'), len(profiles))
+    profiles.insert(position, {
+        'id': 'render',
+        'label': N_('SoC GPU (desktop rendering; video encoded by the CPU)'),
+        'device_requests': [{'id': 'selkies-render', 'kind': 'character-device',
+                             'path_prompt': N_('GPU render node'), 'host_path_default': '/dev/dri/renderD128',
+                             'container_path_strategy': 'same-as-host', 'mode': '0660',
+                             'deny_write': False, 'gid_strategy': 'host-device-gid',
+                             'gpu_capability': 'render'}],
+        'environment': [{'name': 'PIXELFLUX_WAYLAND', 'value': 'true'},
+                        {'name': 'AUTO_GPU', 'value': 'false'}],
+        'environment_from_devices': {'DRINODE': ['selkies-render'],
+                                     'ATTACHED_DEVICES_PERMS': ['selkies-render']},
     })
 
 

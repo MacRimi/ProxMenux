@@ -275,6 +275,22 @@ class RecordTests(unittest.TestCase):
         observe.assert_called_once()
         self.assertEqual((result["vmid"], result["deployment"]["vmid"]), (141, 141))
 
+    def test_a_container_restored_with_another_id_keeps_its_seccomp_profile(self):
+        value = record(119, APP)
+        value["deployment"]["security"] = {"options": {"seccomp_profile": "unconfined"}}
+        seccomp = "lxc.seccomp.profile: /etc/pve/proxmenux/119.seccomp\n"
+        value["observed"]["config"] = config(APP, seccomp)
+        found = entry(141, APP, value, config(APP, seccomp).replace("vm-119-disk-0", "vm-141-disk-0"))
+        found["trusted"] = True
+        with patch.object(recovery, "local_guests", return_value={141: saved(APP, "app")}), \
+                patch.object(recovery, "registered_identities", return_value={}):
+            plan = recovery.applications(Path("/nonexistent"), [found])[0]
+        recovery.secure_copies(Path("/nonexistent"), plan)
+        recovery.check_host_resources(plan)
+        self.assertEqual((plan["blockers"], plan["renumbered"]), ([], {119: 141}))
+        self.assertEqual(plan["restored"][0]["copy"]["record"]["deployment"]["security"]["options"],
+                         {"seccomp_profile": "unconfined"})
+
     def test_the_copy_cannot_add_a_host_directory_or_a_device(self):
         value = record(119, APP)
         value["deployment"]["mounts"] = [

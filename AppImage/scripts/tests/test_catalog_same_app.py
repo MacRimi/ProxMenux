@@ -59,7 +59,6 @@ class SameApplicationTests(unittest.TestCase):
                 mock.patch.object(catalog_tab, "_options", return_value=MENU_VMS),
                 mock.patch.object(catalog_tab, "_catalog_recipes", return_value=({}, {}, {})),
                 mock.patch.object(catalog_tab, "_shot", return_value=""),
-                mock.patch.object(catalog_tab, "_pocketbase", return_value={}),
                 mock.patch.object(catalog_tab, "_refresh_catalog", return_value=False)):
             patch.start()
             self.addCleanup(patch.stop)

@@ -13,7 +13,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { ArrowLeft, BadgeCheck, Bookmark, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Pencil, Plus, Search, Settings2, Trash2, X } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useI18n, useT } from "../lib/i18n/provider"
-import { useAccess } from "../lib/access"
+import { useAccess, type Capabilities } from "../lib/access"
 import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/category-color"
 import { getCategoryLabel } from "../lib/category-label"
 import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
@@ -176,6 +176,10 @@ const sameKey = (item: CatalogItem) => item.same || appKey(item.name)
 const PUBLISHER_ORDER: Record<string, number> = { official: 0, linuxserver: 1, other: 2 }
 const publisherRank = (item: CatalogItem) => item.publisher ? PUBLISHER_ORDER[item.publisher.kind] ?? 3 : 3
 const RUN_SCRIPT = "/usr/local/share/proxmenux/scripts/catalog/run_item.sh"
+// What running an item needs, as the Monitor asks: a ProxMenux option opens
+// its menu, which reaches every option of ProxMenux.
+const canRun = (item: CatalogItem, capabilities: Capabilities) =>
+  item.kind === "pmx" ? capabilities.admin : capabilities.execute
 const SETTINGS_KEY = "proxmenux-catalog-settings"
 
 const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }>()
@@ -563,7 +567,7 @@ function Sheet({ item, saved, canSaveCollections, onBookmark, onClose, onRun, re
   const { language } = useI18n()
   const isLight = useIsLightTheme()
   // Installing or running opens a terminal on the host: a session that
-  // cannot run anything reads the sheet without those buttons.
+  // cannot run the item reads the sheet without those buttons.
   const { capabilities } = useAccess()
   // A session that cannot change its own collections (a read-only Monitor or
   // a read-only token) cannot open the picker from the bookmark.
@@ -879,7 +883,7 @@ function Sheet({ item, saved, canSaveCollections, onBookmark, onClose, onRun, re
                   )}
                 </dl>
 
-                {capabilities.execute && <div className="grid gap-2">
+                {canRun(item, capabilities) && <div className="grid gap-2">
                   {item.kind === "oci" ? (
                     <>
                       <button type="button" disabled={d.installable === false} onClick={() => onRun(false)}
@@ -1163,7 +1167,7 @@ export function CatalogTab() {
     if (item.opens === "plain-lxc" && capabilities.admin) setLxcWizard(true)
     else if (item.opens === "cloud-vm" && capabilities.admin) setVmWizard("image")
     else if (item.opens === "cloud-vm-template" && capabilities.admin) setVmWizard("template")
-    else if (item.opens === "terminal" && capabilities.execute) setRun({ item, advanced: false })
+    else if (item.opens === "terminal" && canRun(item, capabilities)) setRun({ item, advanced: false })
     else setOpen(item)
   }
 

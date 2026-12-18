@@ -1,16 +1,16 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Panel: VMs y LXCs | Documentación de ProxMenux",
-    "description": "Inventario de todos los invitados con CPU, memoria y disco en vivo. Los detalles incluyen configuración, recursos, backups, el log de consola de los contenedores OCI, notas y controles Iniciar / Apagar / Reiniciar / Forzar parada."
+    "description": "Inventario de todas las VM y todos los LXC del host con CPU, memoria y disco en vivo. Los detalles de cada VM o LXC incluyen configuración, recursos, backups, el log de consola de los contenedores OCI, notas y controles Iniciar / Apagar / Reiniciar / Forzar parada."
   },
   "header": {
     "title": "Panel: VMs y LXCs",
-    "description": "Inventario completo de invitados del nodo: cuatro métricas arriba, lista ordenable de VM y LXC abajo y detalles por invitado con configuración, recursos, backups, el log de consola de los contenedores OCI y cuatro controles de ciclo de vida (Iniciar / Apagar / Reiniciar / Forzar parada).",
+    "description": "Inventario completo de las VM y los LXC del nodo: cuatro métricas arriba, la lista ordenable debajo y el detalle de cada VM o LXC con configuración, recursos, backups, el log de consola de los contenedores OCI y cuatro controles de ciclo de vida (Iniciar / Apagar / Reiniciar / Forzar parada).",
     "section": "ProxMenux Monitor · Panel"
   },
   "intro": {
     "title": "Controles de los invitados",
-    "body": "Controla el ciclo de vida de los invitados desde esta pestaña. Las acciones pasan por <code>POST /api/vms/&lt;vmid&gt;/control</code>; Reiniciar y Forzar parada piden escribir el VMID para confirmar, y la respuesta se refleja en la fila del invitado. El apagado forzado requiere el botón específico Forzar parada."
+    "body": "Controla el ciclo de vida de las VM y los LXC desde esta pestaña. Las acciones pasan por <code>POST /api/vms/&lt;vmid&gt;/control</code>; Reiniciar y Forzar parada piden escribir el VMID para confirmar, y la respuesta se refleja en su fila. El apagado forzado requiere el botón específico Forzar parada."
   },
   "topRow": {
     "heading": "Fila superior: cuatro tarjetas de estadísticas",
@@ -111,8 +111,8 @@
     "logsBody": "Solo para contenedores de OCI manager Apps. Muestra la consola del proceso principal de la imagen, guardada en <code>/var/log/proxmenux/oci/VMID.console.log</code>: últimas 100, 500 o 1000 líneas, seguimiento en vivo mientras está activo, filtro y descarga. Relee el archivo al abrir y funciona detenido. Más en <ociLink>Contenedores OCI en ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Pestaña 6 — Backups",
     "backupsImageAlt": "Modal de vista en detalle por guest — pestaña Backups con la lista de backups disponibles, etiqueta de destino, tamaños y el botón Create Backup",
-    "backupsImageCaption": "Todos los backups del invitado en almacenamientos Proxmox configurados, de más nueva a más antigua. La cabecera muestra su número.",
-    "backupsIntro": "Lista los backups del invitado en almacenamientos Proxmox, empezando por la más reciente. El contador del título permite comprobar si tiene backups. Cada fila muestra:",
+    "backupsImageCaption": "Todos los backups de la VM o el LXC guardados en los almacenamientos de Proxmox configurados, del más reciente al más antiguo. La cabecera de la pestaña muestra su número.",
+    "backupsIntro": "Lista todos los backups de esta VM o este LXC guardados en los almacenamientos de Proxmox configurados, empezando por el más reciente. El contador del título de la pestaña permite comprobar de un vistazo si tiene backups. Cada fila muestra:",
     "backupsItems": [
       "<strong>Fecha y hora</strong>: momento de la ejecución.",
       "<strong>Etiqueta de destino</strong> — el almacenamiento donde vive (PBS-Cloud, PBS-Local, NFS-Backup, …) coloreada por estado.",

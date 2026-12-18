@@ -695,12 +695,6 @@
     "loadAxis": "Load",
     "memory": "Memory",
     "memoryUsage": "Memory Usage",
-    "zram": "ZRAM",
-    "zramCapacity": "Capacity",
-    "zramSwapUsed": "Swap used",
-    "zramAlgorithm": "Algorithm",
-    "zramCompressionRatio": "Compression ratio",
-    "zramPhysicalMemory": "Physical memory used",
     "user": "User",
     "system": "System",
     "cores": "Cores",
@@ -792,7 +786,7 @@
     "open": "Analyze space",
     "title": "Storage usage",
     "host": "Host",
-    "scope": "Read-only. Directory sizes exclude other mounts. Nothing will be deleted.",
+    "scope": "The scan is read-only and excludes other mounts.",
     "guest": "Filesystem totals reported by the QEMU guest agent. No commands run inside the VM.",
     "vmScan": "Inspect Linux VM",
     "vmHint": "Run read-only checks inside this Linux VM through the QEMU guest agent. Other mounts are excluded.",
@@ -810,7 +804,57 @@
     "stopped": "The guest is stopped.",
     "agent": "No recent disk data from the QEMU guest agent.",
     "target": "The selected guest is not on this node.",
-    "unavailable": "Disk usage is unavailable."
+    "unavailable": "Disk usage is unavailable.",
+    "system": "System (/)",
+    "contentsLoading": "Listing what this storage holds…",
+    "contentsScope": "Read-only. Proxmox lists what the storage holds; nothing is changed or deleted.",
+    "byGuest": "By VM and LXC",
+    "guestColumn": "VM / LXC",
+    "disks": "Disks",
+    "snapshots": "Snapshots",
+    "backups": "Backups",
+    "otherContent": "Other content",
+    "content": {
+      "backup": "Backups of removed guests",
+      "iso": "ISO images",
+      "vztmpl": "Container templates",
+      "import": "Import files",
+      "snippets": "Snippets",
+      "other": "Other"
+    },
+    "empty": "This storage holds nothing yet.",
+    "thinNote": "Disks show the space they really take up out of the space assigned to them; a thin pool fills up as that space grows. Proxmox gives no reading for the disks of stopped guests, which show the space assigned.",
+    "pbsNote": "Backup sizes are before deduplication: the space they take up on the backup server is smaller.",
+    "allocated": "assigned",
+    "cleanup": {
+      "title": "Free up space",
+      "apt": "APT package cache",
+      "journal": "Archived journal files started more than 30 days ago",
+      "images": "Untagged Docker images unused by any container",
+      "builder": "Dangling Docker build cache",
+      "preview": "Preview cleanup",
+      "cancel": "Cancel",
+      "confirm": "Permanently delete selected items",
+      "warning": "Only available categories will be cleaned. This cannot be undone. Tagged images, volumes and application data are preserved.",
+      "estimates": "Estimates may overlap. Actual savings can vary.",
+      "free": "Free space on /",
+      "delta": "Change in free space on /",
+      "note": "The change in filesystem space may differ from the physical space recovered on the host.",
+      "ok": "Completed",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "unknown": "Outcome unknown. Scan again before retrying.",
+      "changed": "The preview expired or the target changed. Scan again.",
+      "unsupported": "Missing or unsupported tools.",
+      "rescan": "Scan again",
+      "working": "Cleaning up…",
+      "journalWarning": "Entire files are deleted, including any recent entries they contain.",
+      "edit": "Change selection",
+      "locked": "The target is locked. Try again later.",
+      "previous": "An earlier step did not finish.",
+      "unavailable": "Unavailable on this target.",
+      "shared": "Shared or external path."
+    }
   },
   "storage": {
     "loadingTitle": "Loading storage data...",
@@ -879,7 +923,8 @@
         "log": "Log",
         "cache": "Cache",
         "spare": "Spare"
-      }
+      },
+      "onlineCount": "{online}/{total} online"
     },
     "zfsBoot": {
       "title": "Boot disks",
@@ -1005,6 +1050,12 @@
     "powerCycles": "Power Cycles",
     "powerOn": "Power On",
     "crcErrors": "CRC Errors",
+    "emmcReserve": "Spare Blocks",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Warning",
+      "urgent": "Urgent"
+    },
     "reallocatedShort": "Realloc. Sectors",
     "serialShort": "S/N:",
     "viewDetails": "View details",
@@ -1601,7 +1652,10 @@
     "diskExcluded": "Excluded",
     "diskExcludedTitle": "Excluded from periodic reads in Settings.",
     "observationVia": "via {bridge}",
-    "observationPreviousConnection": "Recorded through another connection, such as an earlier USB enclosure: not counted for this disk."
+    "observationPreviousConnection": "Recorded through another connection, such as an earlier USB enclosure: not counted for this disk.",
+    "activeCount": "{active}/{total} active",
+    "totalCapacity": "total capacity",
+    "mountsAccessibleCount": "{ok}/{total} accessible"
   },
   "details": {
     "temperature": {
@@ -1977,6 +2031,7 @@
         "bound_directory": "The container has a host directory or hook configured.",
         "custom_lxc_configuration": "The container has custom LXC configuration.",
         "oci_managed": "The container is managed by OCI. Use the OCI application management flow.",
+        "oci_copy": "The container is a copy of an OCI application installed in another container. Remove it in Proxmox.",
         "rootfs_ambiguous": "The root disk is not an unambiguous local LXC volume.",
         "ha_managed": "The container is managed by Proxmox HA.",
         "replication_configured": "The container has Proxmox replication configured.",
@@ -2066,6 +2121,7 @@
       "controlNotConfirmed": "The operation has not been confirmed complete. Check the guest status before trying again.",
       "controlWarning": "Proxmox completed the action with warnings ({count}). See the task log in Proxmox for details.",
       "saveNotesFailed": "Error saving notes. Please try again.",
+      "restoreMarkFailed": "The mark could not be restored: the container is no longer confirmed as its OCI application, or another OCI operation is under way.",
       "appNotFound": "This application is no longer available. Refresh the page and try again.",
       "saveCustomCommandFailed": "Could not save the custom update command: {message}",
       "removeCustomCommandConfirm": "Remove the custom update command for \"{name}\"?",
@@ -2366,10 +2422,13 @@
       "memberNote": "This container belongs to a multi-container application whose main container is {primary}, and it is not updated on its own. Updates are applied from the main container, which updates all {count} containers together.",
       "openPrimary": "Open the main container",
       "pendingNote": "An operation on this container was interrupted; Recover opens its recovery.",
+      "unmanagedNetworkNote": "The second network device (net1) of this application is not host-managed, so Proxmox does not give it its address and it stays down. Modify offers to fix it.",
+      "busyNote": "An OCI operation is working on this container or waits for its recovery.",
       "update": "Update",
       "modify": "Modify",
       "recover": "Recover",
       "registerRestored": "Register again",
+      "restoreMark": "Restore the mark",
       "terminalTitleUpdate": "Update OCI application",
       "terminalTitleRecoverPrevious": "Recover the previous OCI installation",
       "terminalTitleModify": "Modify OCI application",
@@ -2380,7 +2439,13 @@
       "noKeepBackup": "The backup taken before updating is not kept",
       "keepBackupHelp": "Every update backs up the container before replacing its image, to restore it if the update fails. With this option that backup is kept in the chosen storage; on Proxmox Backup Server a backup is written before the update.",
       "scheduleHelp": "Only the image is updated, and only when its registry publishes a new one.",
-      "releaseDelayHelp": "A new image is installed only once it is at least this old."
+      "releaseDelayHelp": "A new image is installed only once this much time has passed since ProxMenux first detected it.",
+      "snapshotsNote": "Snapshots of this container in Proxmox: {names}. Update and Modify replace the container: they list these snapshots and remove them only once you agree, after the backup of the operation. Scheduled updates skip this application.",
+      "incompleteNote": "The installation of this application did not complete; its container was kept. It can be removed.",
+      "incompleteCheckNote": "The installation stopped because the application did not answer in time; its container was kept. Check again finishes the installation once the application answers.",
+      "checkAgain": "Check again",
+      "remove": "Remove",
+      "terminalTitleCheck": "Check the OCI installation again"
     },
     "options": {
       "title": "Options",
@@ -2462,7 +2527,8 @@
         "Thursday",
         "Friday",
         "Saturday"
-      ]
+      ],
+      "reasonOciSnapshots": "Skipped: the container has snapshots in Proxmox. Update it from the menu or the Monitor, which ask before removing them."
     },
     "cronChip": {
       "detected": "host cron detected",
@@ -2612,6 +2678,15 @@
       "ociBody": "This container was created from an OCI image outside OCI manager Apps. It is updated by replacing its image, which ProxMenux does not manage for it.",
       "ociRestoredTitle": "Restored OCI application",
       "ociRestoredBody": "This container was restored from a backup and this host has no record of its OCI application, so it cannot be updated here yet. Register again opens the registration of restored OCI applications on this node, as in OCI manager Apps → Manage installed OCI applications.",
+      "ociRestoredRefusedTitle": "Restored OCI application not registered",
+      "ociRestoredRefusedBody": "This container carries the mark of an OCI application, but ProxMenux did not register it on this host:",
+      "ociMarkMissingTitle": "OCI application without its mark",
+      "ociMarkMissingConfirmedBody": "The Notes of this container no longer carry the ProxMenux mark of its OCI application. Its disks, mount points, network and image are still those of the application: Restore the mark adds it back at the end of the Notes and keeps their text.",
+      "ociMarkMissingBody": "The Notes of this container no longer carry the ProxMenux mark of its OCI application, and its configuration cannot confirm it as the application. OCI manager Apps → Manage installed OCI applications shows the mark to add back to its Notes if it is still the application, and otherwise forgets its OCI record without touching the container.",
+      "ociMarkOtherTitle": "Container that replaced an OCI application",
+      "ociMarkOtherBody": "This container carries no ProxMenux mark, and its disks, mount points, network or image differ from those of the OCI application that had this VMID, so it is not taken for that application. The saved OCI record of that application can be forgotten in OCI manager Apps → Manage installed OCI applications; this container is not touched.",
+      "ociCopyTitle": "Copy of an OCI application",
+      "ociCopyBody": "This container carries the mark of the OCI application in CT {vmid}: it is a clone of it or a backup restored beside it. OCI manager Apps manages only CT {vmid} and does not update, recover or remove this copy.",
       "dockerImagesTitle": "Docker images",
       "dockerAppTitle": "Docker",
       "dockerImagesSubheading": "Images",
@@ -2890,6 +2965,11 @@
       "upstreamErrorNetwork": "Network error: {detail}",
       "upstreamErrorGithubRateLimit": "GitHub's request limit has been reached. Configure an optional token in Settings → GitHub API, or try again later.",
       "upstreamErrorRegistry": "The image registry could not be reached. It is checked again in a few minutes.",
+      "upstreamErrorPostgresMajor": "The new image moves to another PostgreSQL major version. The data must be migrated before updating.",
+      "upstreamErrorRegistryRefused": "The image registry refused access to the image. A private image needs an account for its registry.",
+      "upstreamErrorImageNotFound": "The registry no longer publishes this image or its tag.",
+      "upstreamErrorPlatform": "The image is not published for the architecture of this node.",
+      "upstreamErrorMember": "{member}: {reason}",
       "upstreamErrorGeneric": "Upstream check failed: {detail}",
       "portDescriptionPlaceholder": "Description (e.g. Web UI, go2rtc, admin)",
       "portPortPlaceholder": "port",
@@ -2970,6 +3050,11 @@
       "detectorTestNoVersion": "No version was detected",
       "detectorTestNoUpstream": "No upstream source configured",
       "detectorTestFailed": "Detector test failed",
+      "detectorRegistryUnreachable": "Could not reach the image registry. Try again later.",
+      "detectorMissingRecord": "No matching OCI installation record was found for this container.",
+      "detectorEngineUnavailable": "The OCI engine is unavailable.",
+      "detectorStackMember": "This container belongs to a multi-container application. Its updates are checked from the main container.",
+      "detectorMissingDigest": "The registry did not return an image digest.",
       "deleteFailed": "Delete failed",
       "dismissFailed": "Could not dismiss detection",
       "restoreFailed": "Could not restore detection",
@@ -3027,6 +3112,8 @@
       "ociImage": "Image",
       "ociNewImage": "New image",
       "ociImageCurrent": "Version",
+      "ociMembersUpdated": "New image for: {members}",
+      "ociCatalogImage": "The catalog now installs this application from {reference}. Updates keep the image this installation was made with.",
       "refreshData": "Refresh data",
       "refreshingData": "Refreshing…"
     }
@@ -3445,6 +3532,11 @@
         "testConnection": "Test connection",
         "ollamaUrl": "Ollama URL",
         "ollamaApiKeyHint": "Leave empty for a standard Ollama server. If your proxy or gateway requires a key, it is sent as Authorization: Bearer. This field does not enable authentication on the server.",
+        "ollamaThinkingMode": "Thinking mode",
+        "ollamaThinkingAuto": "Automatic (model default)",
+        "ollamaThinkingDisabled": "Disabled (recommended)",
+        "ollamaThinkingEnabled": "Enabled",
+        "ollamaThinkingHint": "Disabling thinking can reduce latency and leave more tokens for the notification. Models that require thinking may still reason. The connection test uses the lowest available reasoning mode. Models without thinking support ignore this setting.",
         "getKey": "Get key",
         "loadModelsPlaceholder": "Click Load to fetch models",
         "selectModel": "Select model",
@@ -4222,6 +4314,9 @@
       "hostTitle": "Host firewall",
       "hostActive": "Host firewall is active for this node.",
       "clusterRequiredHint": "Enable the cluster firewall first, then enable the host firewall.",
+      "backendUnusableTitle": "The firewall cannot apply rules with this kernel",
+      "backendUnusableDescription": "The firewall applies its rules with the legacy variant of {tools}, which the running kernel does not support. Rules are saved but not applied. Install proxmox-firewall and enable nftables in the host firewall options, or switch the iptables, ip6tables and ebtables alternatives to their -nft variants.",
+      "enabledNotApplied": "Enabled, but no rules are applied with this kernel.",
       "quickAccessRules": "Quick access rules",
       "port8008": "Monitor port 8008",
       "port8006AlwaysAllowed": "Proxmox port 8006 is always allowed.",
@@ -4597,7 +4692,19 @@
         "updateAuthKeyFailed": "Failed to update auth key",
         "couldNotLoadSetupData": "Could not load setup data.",
         "packageInstallFailed": "Tailscale could not be installed in the gateway container: {detail}. The container was removed. This usually means it got no address or Internet access on its bridge; check that and try again.",
-        "packageInstallFailedKept": "Tailscale could not be installed in the gateway container: {detail}. Remove container {vmid} before trying again. This usually means it got no address or Internet access on its bridge."
+        "packageInstallFailedKept": "Tailscale could not be installed in the gateway container: {detail}. Remove container {vmid} before trying again. This usually means it got no address or Internet access on its bridge.",
+        "tailscaleLoginFailed": "Tailscale could not log in: {detail}. The container was removed; check the auth key and deploy again.",
+        "tailscaleLoginFailedKept": "Tailscale could not log in: {detail}. Remove container {vmid} before trying again.",
+        "tailscaleNotConnected": "The auth key was accepted and the machine was registered in the tailnet, but the gateway did not connect to the Tailscale control server. The container was removed. If the key is single-use, it is now used up. Remove the offline machine from the Machines list of the Tailscale admin console before deploying again.",
+        "tailscaleNotConnectedKept": "The auth key was accepted and the machine was registered in the tailnet, but the gateway did not connect to the Tailscale control server. Remove container {vmid} before trying again. If the key is single-use, it is now used up. Remove the offline machine from the Machines list of the Tailscale admin console before deploying again.",
+        "startFailed": "The gateway container could not start: {detail}. The container was removed.",
+        "startFailedKept": "The gateway container could not start: {detail}. Remove container {vmid} before trying again.",
+        "lxcConfigFailed": "The settings of the gateway container could not be written: {detail}. The container was removed.",
+        "lxcConfigFailedKept": "The settings of the gateway container could not be written: {detail}. Remove container {vmid} before trying again.",
+        "identityGone": "Container {vmid} of Secure Gateway no longer exists. Remove Secure Gateway to clear its entry.",
+        "identityOther": "Container {vmid} is now another guest; nothing was done to it. Remove Secure Gateway to clear its entry; the container is left untouched.",
+        "identityUnverified": "Container {vmid} could not be verified as the Secure Gateway container; nothing was done to it. Confirm that it is the gateway to manage it again.",
+        "actionFailed": "The action could not be completed."
       },
       "messages": {
         "updateApplied": "Update was applied.",
@@ -4680,7 +4787,8 @@
       },
       "installed": {
         "description": "Secure Gateway is deployed and managed by the Monitor.",
-        "uptime": "Uptime"
+        "uptime": "Uptime",
+        "unverifiedNotice": "Container {vmid} ({hostname}) only partly matches the container Secure Gateway deployed: its hostname or its settings were changed. Nothing is done to it until you confirm that it is the gateway."
       },
       "actions": {
         "start": "Start",
@@ -4691,7 +4799,8 @@
         "back": "Back",
         "continue": "Continue",
         "deploying": "Deploying...",
-        "deployGateway": "Deploy gateway"
+        "deployGateway": "Deploy gateway",
+        "adopt": "Confirm it is the gateway"
       },
       "updates": {
         "lastChecked": "Last checked",
@@ -4707,14 +4816,17 @@
         "newKey": "New auth key",
         "generateAt": "Generate it at",
         "adminKeys": "Tailscale Admin → Keys",
-        "updateKey": "Update key"
+        "updateKey": "Update key",
+        "needsApproval": "Auth key updated. Approve the machine in the Machines list of the Tailscale admin console so it can connect."
       },
       "tailscale": {
         "openAdmin": "Open Tailscale Admin"
       },
       "remove": {
         "title": "Remove Secure Gateway?",
-        "description": "This stops and removes the gateway container. Tailscale state may remain in saved data if the backend preserves it."
+        "description": "This stops and removes the gateway container. Tailscale state may remain in saved data if the backend preserves it.",
+        "staleDescription": "Container {vmid} is no longer the gateway container. Only the entry of Secure Gateway is removed; no container is touched.",
+        "unverifiedDescription": "Container {vmid} could not be verified as the gateway, so it is left untouched and only the entry of Secure Gateway is removed. To remove the container too, first confirm that it is the gateway."
       },
       "postDeploy": {
         "title": "Finish setup in Tailscale Admin",
@@ -4737,7 +4849,8 @@
         "accessAfterApproval": "After approval, you can open",
         "or": "or",
         "fromAnyDevice": "from any device on your tailnet.",
-        "doLater": "I'll do this later"
+        "doLater": "I'll do this later",
+        "deviceApproval": "This tailnet asks its admin to approve new devices. Approve the machine in the Machines list of the Tailscale admin console so it can connect."
       },
       "notInstalled": {
         "subtitle": "Tailscale gateway is not deployed yet.",
@@ -5055,7 +5168,16 @@
       "arm64": "ARM64 — ProxMenux Monitor runs natively on ARM64 hosts (contributed by @domotick and @jcastro), and an ARM host is offered only what runs on ARM.",
       "ociEngine": "OCI manager Apps — Update and Modify work on Proxmox VE 9.2.33 and later, updates are faster, a failed update restores the previous installation by itself, and many new applications join the catalog.",
       "notifications": "Notifications — Telegram rich cards and a topic for each category in a supergroup (contributed by @devil1210 and @ilopmar), and Rich messages for Apprise.",
-      "russian": "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91)."
+      "russian": "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91).",
+      "pluginsCatalog": "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
+      "cloudImageVms": "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
+      "guestSnapshots": "Snapshots of VMs and LXC — the details of a guest list its snapshots with their creation time, and an optional age limit warns about each snapshot older than it (contributed by @jcastro).",
+      "storageTools": "Storage — a read-only analysis of the space used on the host, an LXC or a VM, SAS SMART tests with their progress (contributed by @jcastro), and the ZFS boot disks of Proxmox replaced or mirrored from Disk Manager.",
+      "pendingHostUpdates": "Pending host updates — the list of what a host update would install, each package with its installed and new version, and the security updates marked.",
+      "ociUpdateSafety": "OCI manager Apps — updates keep what you change in Proxmox and list the Proxmox snapshots they would remove before asking, Modify adds a private network, and new applications such as Unsloth, Penpot and Documenso join the catalog.",
+      "notificationDetails": "Notifications — high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro), and a failed service arrives as one message that says why.",
+      "hiddenLogEntries": "System Logs and GPU — entries can be hidden by a text they contain (suggested by @V4ler1an), and the GPU details show the memory it shares with the system.",
+      "securityHardening": "Security — a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values."
     }
   },
   "network": {
@@ -5310,12 +5432,49 @@
     }
   },
   "hardware": {
+    "supplyVoltage": {
+      "title": "Power supply",
+      "ok": "OK",
+      "undervoltage": "Undervoltage detected",
+      "overvoltage": "Overvoltage detected",
+      "description": "The hardware reports when the supply voltage falls outside its safe range."
+    },
+    "power": {
+      "noWholeMachine": "No sensor measures this machine as a whole. Each value below says what it covers.",
+      "scopes": {
+        "system": {
+          "title": "Whole machine",
+          "covers": "Everything this machine draws."
+        },
+        "ups": {
+          "title": "UPS output",
+          "covers": "Everything plugged into this UPS, which can include other devices."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Processor package only. RAM, disks, cards and the power supply are not included."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM and the board's internal rails. Disks, PCIe cards, USB devices and the power supply are not included."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "This GPU only."
+        },
+        "sensor": {
+          "title": "Power sensor",
+          "covers": "Only the circuit this sensor is wired to."
+        }
+      }
+    },
     "loading": {
       "title": "Loading hardware data...",
       "description": "Detecting CPU, GPU, storage and PCI devices",
       "realtimeData": "Loading real-time data..."
     },
     "sections": {
+      "memory": "Memory",
       "systemInformation": "System Information",
       "motherboard": "Motherboard",
       "memoryModules": "Memory Modules",
@@ -5338,7 +5497,29 @@
       "interfaceInformation": "Interface Information",
       "usbDevices": "USB Devices"
     },
+    "memory": {
+      "installed": "Installed",
+      "usable": "Usable by the system",
+      "errorCorrection": "Error correction",
+      "noEcc": "None",
+      "slots": "Slots",
+      "slotsInUse": "{used} of {total} in use",
+      "noModules": "This system does not publish its memory modules.",
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Capacity",
+        "swapUsed": "Swap used",
+        "algorithm": "Algorithm",
+        "compressionRatio": "Compression ratio",
+        "physicalMemory": "Physical memory used",
+        "stored": "Data stored",
+        "notSwap": "Not used as swap",
+        "writeback": "Writeback",
+        "written": "{size} written"
+      }
+    },
     "systemInfo": {
+      "memoryOnboard": "Memory {size}",
       "socket": "{count} socket",
       "sockets": "{count} sockets",
       "socketsLabel": "Sockets",
@@ -5351,7 +5532,13 @@
       "biosVendor": "BIOS vendor",
       "noBoardData": "No data from the manufacturer",
       "memoryModules": "{count} memory modules",
-      "schematic": "Mainboard schematic"
+      "schematic": "Mainboard schematic",
+      "soc": "SoC"
+    },
+    "sensors": {
+      "motherboardChipset": "Motherboard/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "PCI Device"
     },
     "counts": {
       "installed": "{count} installed",
@@ -5394,6 +5581,9 @@
       "currentDriver": "Current Driver",
       "consumer": "Consumer",
       "graphicsClock": "Graphics Clock",
+      "gpuUtilization": "GPU Utilization",
+      "maxGraphicsClock": "Max Graphics Clock",
+      "socTemperature": "SoC Temperature",
       "memoryClock": "Memory Clock",
       "powerDraw": "Power Draw",
       "temperature": "Temperature",
@@ -5449,7 +5639,8 @@
       "rotationRate": "Rotation Rate",
       "classCode": "Class Code",
       "serial": "Serial",
-      "sharedMemory": "Shared memory"
+      "sharedMemory": "Shared memory",
+      "voltage": "Voltage"
     },
     "values": {
       "cores": "{count} cores",
@@ -5500,7 +5691,8 @@
       "vendorSpecific": "Vendor Specific",
       "communications": "Communications",
       "integrated": "Integrated",
-      "discrete": "Discrete"
+      "discrete": "Discrete",
+      "systemController": "System Controller"
     },
     "gpu": {
       "monitoringTitle": "GPU Real-Time Monitoring",
@@ -5520,7 +5712,9 @@
       "switchModeVmTitle": "GPU in Switch Mode VM",
       "switchModeVmDescription": "This GPU is assigned to a virtual machine via VFIO passthrough. Real-time monitoring is not available from the host because the GPU is controlled by the VM.",
       "extendedMonitoringUnavailable": "Extended Monitoring Not Available",
-      "sharedMemoryGtt": "GTT: system memory the GPU can use besides its own. On an integrated Radeon most of what the GPU uses is here."
+      "sharedMemoryGtt": "GTT: system memory the GPU can use besides its own. On an integrated Radeon most of what the GPU uses is here.",
+      "sharedMemorySoc": "This GPU has no memory of its own and uses system memory. This is what it is using now.",
+      "platformNoLiveData": "The driver of this GPU does not report its load or its clock."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -6128,7 +6322,19 @@
       "starting": "starting...",
       "stepOf": "Step {step} of {total}",
       "summary": "Summary",
-      "waitingForRunner": "Waiting for runner to start..."
+      "waitingForRunner": "Waiting for runner to start...",
+      "activeCount": "{active}/{total} active",
+      "runningNow": "Running",
+      "stateActive": "Active",
+      "stateDisabled": "Disabled",
+      "columns": {
+        "job": "Job",
+        "schedule": "Schedule",
+        "retention": "Retention",
+        "nextRun": "Next run",
+        "lastRun": "Last run",
+        "state": "State"
+      }
     },
     "keyfileActions": {
       "deleteDialogDescription": "Encrypted PBS backups will need the same keyfile before they can be restored.",
@@ -6520,7 +6726,11 @@
         "sunday02": "Every Sunday at 02:00",
         "every6h": "Every 6 hours",
         "hourly": "Every hour"
-      }
+      },
+      "columnJob": "Job",
+      "activeCount": "{active}/{total} active",
+      "stateActive": "Active",
+      "stateDisabled": "Disabled"
     },
     "weekdays": {
       "friday": "Friday",
@@ -6618,6 +6828,7 @@
     "checks": {
       "cpu_usage": "CPU usage",
       "cpu_temperature": "Temperature",
+      "power_supply": "Power supply",
       "ram_usage": "RAM usage",
       "swap_usage": "Swap usage",
       "root_filesystem": "Root filesystem",
@@ -6636,6 +6847,7 @@
       "log_error_spike": "Error spike",
       "log_persistent_errors": "Persistent errors",
       "log_critical_errors": "Critical errors",
+      "log_known_errors": "Known errors",
       "pve_version": "Proxmox VE version",
       "security_updates": "Security updates",
       "system_age": "System age",
@@ -6652,6 +6864,10 @@
       "noTemperatureSensor": "No temperature sensor detected - install lm-sensors if hardware supports it",
       "cpuHighSustained": "Sustained high CPU usage",
       "temperatureElevated": "Temperature elevated",
+      "supplyVoltageNormal": "Supply voltage normal",
+      "supplyUndervoltage": "Power supply undervoltage detected ({sources})",
+      "supplyOvervoltage": "Power supply overvoltage detected ({sources})",
+      "supplyUndervoltageLog": "Undervoltage detected in the kernel log ({time})",
       "cpuSustained": "CPU >{threshold}% sustained for {seconds}s",
       "cpuCheckFailed": "CPU check failed: {error}",
       "sensorHighSamplesSpan": "Sensor temperature {temperature}°C >80°C; high samples span {duration}",
@@ -7694,6 +7910,7 @@
           "rationale": "The `enable` option in the datacenter firewall and in the node's own, and how many rules are written. Proxmox applies the node's rules only while the datacenter switch is on. These options do not say what any rule filters.",
           "summary": {
             "bothEnabled": "Datacenter and node firewall activation is configured",
+            "backendCannotApply": "Firewall activation is configured, but the running kernel lacks the modules its legacy tools need, so no rule is applied",
             "datacenterOff": "The firewall is disabled at datacenter level, so node rules are not applied",
             "nodeOff": "The firewall is enabled at datacenter level but not on this node",
             "evaluationFailed": "The check could not be evaluated"
@@ -9392,6 +9609,7 @@
   },
   "plugins": {
     "back": "Back",
+    "openWindow": "Open in a new window",
     "status": {
       "installing": "Installing",
       "updating": "Updating",
@@ -9407,7 +9625,7 @@
       "uninstall_failedNote": "The uninstaller failed, so the uninstall is incomplete. Check its output and run it again."
     },
     "permissions": {
-      "root": "Runs as root, without isolation",
+      "root": "Runs its service or its collector as root (the collector still in a read-only system)",
       "hostService": "Installs a service on the host",
       "lxcApp": "Creates an LXC container for its app",
       "networkAny": "Connects to any network address",
@@ -9424,7 +9642,7 @@
       "updateAvailable": "Update available",
       "installed": "Installed",
       "loadFailed": "Could not load the plugins.",
-      "empty": "The added repositories have no valid plugins.",
+      "empty": "No plugins are available for this server.",
       "terminalInstall": "Install {name}",
       "terminalUpdate": "Update {name}",
       "terminalDescription": "The installer of the plugin, run from its folder.",
@@ -9442,13 +9660,11 @@
       "homepage": "Website",
       "thirdPartyNote": "ProxMenux does not review the repository {name}. Installing from it is your responsibility.",
       "otherSource": "A plugin with this id is already installed from another source.",
-      "standalone": "Standalone app",
-      "standaloneHint": "It keeps its own address ({address}) and its own sign-in.",
-      "showTab": "Also show it in a tab",
-      "showTabHint": "On the {page} page of the Monitor, with its own sign-in.",
+      "standalone": "Standalone",
+      "standaloneHint": "It keeps its own address ({address}) and its own sign-in, without a tab in the Monitor.",
       "updateNote": "A new version of the plugin is available: {from} → {to}.",
       "confirmInstall": "This plugin asks for full access to the host. Type {id} to confirm.",
-      "confirmUpdate": "The new version asks for new permissions or a different port. Type {id} to confirm.",
+      "confirmUpdate": "The new version asks for new permissions or packages, or moves its app to another port. Type {id} to confirm.",
       "install": "Install",
       "update": "Update the plugin to {version}",
       "retry": "Run it again",
@@ -9462,14 +9678,22 @@
       "address": "Address:",
       "uninstall": "Uninstall",
       "uninstallTitle": "Uninstall {name}?",
-      "uninstallRemoves": "Removes the plugin, its tab and its gateway from this server.",
+      "uninstallRemoves": "Removes the plugin and its tab from this server.",
       "uninstallRuns": "Runs the uninstaller of its app in the terminal.",
       "uninstallKeeps": "Keeps the data of the app in",
       "terminalUninstall": "Uninstall {name}",
       "installsPackages": "Installs the packages",
       "hardware": "Hardware",
       "service": "Service",
-      "serviceHint": "It runs as a service on this server, without a web interface of its own."
+      "serviceHint": "It runs as a service on this server, without a web interface of its own.",
+      "program": "Program on this server",
+      "programHint": "Its installer adds to this server the program its blocks read their data from.",
+      "forceRemove": "Remove without the uninstaller",
+      "forceRemoveTitle": "Remove {name} without its uninstaller?",
+      "forceRemoveNote": "Removes the plugin and its tab from the Monitor without running the uninstaller again. What its app installed on the server stays there.",
+      "integrated": "Inside the Monitor (recommended)",
+      "integratedHint": "It opens in a tab of the {page} page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.",
+      "integratedInstalled": "It opens in a tab of the {page} page of the Monitor."
     },
     "repositories": {
       "title": "Plugin repositories",
@@ -9506,6 +9730,10 @@
         "error": "Error",
         "off": "Off"
       }
+    },
+    "tab": {
+      "failed": "{name} could not be opened.",
+      "retry": "Try again"
     }
   }
 }

@@ -99,6 +99,10 @@ def application_ids(deployment, template=None, config=None):
     Proxmox and PUID/PGID-style variables, each taking the place of the one
     before. What the user set wins over what the recipe says."""
     import oci_runtime_settings as runtime
+    # The user map of an unprivileged container covers IDs 0-65535 only; a
+    # privileged one runs with the host's IDs.
+    privileged=deployment.get('security',{}).get('unprivileged',True) is False
+    upper=LIMIT if privileged else CONTAINER_IDS
     uid,gid=runtime._config_ids(config)
     runtime_user=str((template or {}).get('proxmox',{}).get('installer_profile',{}).get('runtime',{}).get('user') or '')
     if re.fullmatch(r'[0-9]+:[0-9]+', runtime_user):
@@ -112,7 +116,7 @@ def application_ids(deployment, template=None, config=None):
         key,_,value=line.partition(':')
         value=value.strip()
         if key.strip() in ('lxc.init.uid','lxc.init.gid') and re.fullmatch(r'[0-9]{1,10}',value):
-            if int(value)>=CONTAINER_IDS:
+            if int(value)>=upper:
                 raise ValueError(f"{translate('The application user or group is outside the supported range')}: {key.strip()}: {value}")
             if key.strip()=='lxc.init.uid': uid=int(value)
             else: gid=int(value)
@@ -122,11 +126,13 @@ def application_ids(deployment, template=None, config=None):
         if selected:
             name=[n for n in names if env.get(n) not in (None,'')][-1]
             text=str(selected[-1])
-            if not re.fullmatch(r'[0-9]{1,10}',text) or int(text)>=CONTAINER_IDS:
+            if not re.fullmatch(r'[0-9]{1,10}',text):
+                raise ValueError(f"{translate('The application user or group is not numeric')}: {name}={text}")
+            if int(text)>=upper:
                 raise ValueError(f"{translate('The application user or group is outside the supported range')}: {name}={text}")
             if kind=='u': uid=int(text)
             else: gid=int(text)
-    if not (0<=uid<CONTAINER_IDS and 0<=gid<CONTAINER_IDS):
+    if not (0<=uid<upper and 0<=gid<upper):
         raise ValueError(translate('The application user or group is outside the supported range'))
     return uid,gid
 
@@ -242,6 +248,8 @@ def create_host_directory(mount,deployment,template=None,config=None):
             raise ValueError(translate('The host directory does not exist'))
         return False
     owners=mapped_host_ids(mount,*application_ids(deployment,template,config)) if mount.get('idmap') else None
+    import oci_host_mounts as host_mounts
+    host_mounts.refuse_unmounted(str(path))
     try:
         path.mkdir(parents=True,exist_ok=False,mode=0o775)
     except FileExistsError:

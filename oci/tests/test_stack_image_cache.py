@@ -133,7 +133,9 @@ class StackImageCacheTests(unittest.TestCase):
 
     def test_recreate_pins_the_saved_registry_digest_and_reuses_the_original_archive(self):
         result = self.prepare("recreate")
-        self.assertEqual(self.lookups, ["example/app@" + INDEX])
+        # The verified archive of the saved image needs no registry.
+        self.assertEqual(self.lookups, [])
+        self.assertEqual(result["digest"], INDEX)
         self.assertEqual(result["archive"], str(self.saved))
         self.assertEqual(result["proposal"]["operation"], "recreate")
         self.assertEqual(self.downloads, [])

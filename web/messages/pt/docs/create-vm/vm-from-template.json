@@ -174,7 +174,7 @@
       "title": "Converter a VM preparada em modelo",
       "blocks": [
         {
-          "p": "Uma VM preparada aparece, quando está desligada, em <strong>VMs Windows preparadas como modelos</strong> na primeira etapa do assistente do Monitor, com um botão <strong>Converter em modelo</strong> que pede um segundo clique para confirmar. No console, é <strong>Criar VM com Windows</strong> → <strong>Converter VM preparada em modelo</strong>. Uma VM ainda ligada é listada, mas não pode ser convertida até que o Sysprep a desligue."
+          "p": "A primeira etapa do assistente do Monitor lista as VMs preparadas em <strong>VMs Windows preparadas como modelos</strong>, mesmo enquanto estão ligadas. Quando o Sysprep tiver desligado a VM, clique em <strong>Converter em modelo</strong> e confirme a conversão. No console, escolha <strong>Criar VM com Windows</strong> → <strong>Converter VM preparada em modelo</strong>."
         },
         {
           "table": {
@@ -262,12 +262,12 @@
           "p": "Com um modelo Linux, <strong>Usuário</strong> começa com o usuário do modelo e pode ser alterado, e o acesso é uma chave SSH, uma senha ou ambos, como em <cloudImageLink>VM a partir de imagem cloud</cloudImageLink>. A senha chega ao Proxmox como um hash SHA-512."
         },
         {
-          "p": "Com um modelo Windows, o usuário é aquele com que o modelo foi preparado e não pode ser alterado. O Windows exige que a senha tenha pelo menos 8 caracteres com três destes tipos: minúsculas, maiúsculas, números e símbolos; o assistente a verifica antes de o clone ser criado. As chaves SSH são atribuídas ao usuário apenas quando o OpenSSH Server está instalado no modelo."
+          "p": "Os clones Windows usam o usuário escolhido quando o modelo foi preparado. O Monitor permite usar apenas chaves SSH, enquanto o console exige uma senha. Se for definida uma senha, o assistente verifica se ela tem pelo menos 8 caracteres de pelo menos três destes tipos: minúsculas, maiúsculas, números e símbolos. As chaves SSH são atribuídas ao usuário apenas se o modelo incluir o OpenSSH Server."
         },
         {
           "calloutWarning": {
             "title": "A senha de um clone Windows",
-            "body": "O Cloudbase-Init precisa da própria senha, não de um hash, por isso o Proxmox a guarda como foi digitada na configuração da VM, legível pelos administradores do Proxmox. A revisão mostra isso como um aviso antes de o clone ser criado."
+            "body": "Se for definida uma senha, o Cloudbase-Init precisa da própria senha, não de um hash, por isso o Proxmox a guarda como foi digitada na configuração da VM, legível pelos administradores do Proxmox. A revisão mostra isso como um aviso antes de o clone ser criado."
           }
         },
         {
