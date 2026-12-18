@@ -188,11 +188,10 @@ def _is_legacy_owner(owner):
 
 
 def _valid_migration_config(config):
-    """Migra nombres solo tras confirmar que auth.json tiene la estructura esperada.
+    """Valida la configuración leída directamente de auth.json.
 
-    ``load_auth_config`` marca como inválida una configuración que no se puede
-    leer o no tiene la estructura esperada. Esto permite que el Monitor falle
-    cerrado, pero aquí sería inseguro tratarla como una instalación vacía: un
+    Aquí nunca se pasa el diccionario vacío de respaldo de ``load_auth_config``:
+    la migración lee, analiza y valida una única instantánea del archivo. Un
     JSON válido con una estructura incorrecta no debe hacer que las filas
     existentes parezcan pertenecer a cuentas eliminadas.
     """
@@ -234,22 +233,57 @@ def _auth_config_fingerprint(path):
         return "unreadable"
 
 
-def _load_migration_config(auth_manager):
-    """Carga una configuración válida o devuelve None sin poner filas en orfandad."""
+def _migration_config_needs_normalization(config):
+    """Detecta configuraciones cuya lista de cuentas solo es concluyente después
+    de la normalización que hace auth_manager al cargarlas y guardarlas.
+
+    Por ejemplo, un auth.json antiguo con la cuenta solo en los campos de nivel
+    superior todavía no tiene uid estable, y uno con la contraseña desactivada
+    conserva usuarios que auth_manager eliminaría. Hasta que el archivo se
+    normalice no hay certeza sobre las cuentas y no se debe migrar a ciegas.
+    """
+    users = config.get("users") or []
+    if not config.get("enabled"):
+        return bool(users)
+    top_username, top_hash = config.get("username"), config.get("password_hash")
+    if top_username and top_hash:
+        return not any(user.get("username") == top_username for user in users)
+    return False
+
+
+_MIGRATION_CONFIG_MISSING = "missing"
+_MIGRATION_CONFIG_INVALID = "invalid"
+_MIGRATION_CONFIG_VALID = "valid"
+
+
+def _read_migration_config(auth_manager):
+    """Lee auth.json una sola vez y distingue archivo ausente, archivo ilegible
+    o JSON inválido, y configuración válida.
+
+    Devuelve ``(estado, config)``; solo el estado válido lleva un diccionario.
+    No llama a ``load_auth_config`` para evitar una segunda lectura y para no
+    aceptar su configuración vacía de respaldo como si no hubiera cuentas.
+    """
     path = auth_manager.AUTH_CONFIG_FILE
     try:
-        try:
-            raw_config = json.loads(path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            if path.is_symlink():
-                return None
-        else:
-            if not _valid_migration_config(raw_config):
-                return None
-        config = auth_manager.load_auth_config()
-        return config if _valid_migration_config(config) else None
-    except Exception:
-        return None
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return _MIGRATION_CONFIG_MISSING, None
+    except (OSError, UnicodeError):
+        return _MIGRATION_CONFIG_INVALID, None
+    try:
+        config = json.loads(raw)
+    except (ValueError, TypeError):
+        return _MIGRATION_CONFIG_INVALID, None
+    if not _valid_migration_config(config) or _migration_config_needs_normalization(config):
+        return _MIGRATION_CONFIG_INVALID, None
+    return _MIGRATION_CONFIG_VALID, config
+
+
+def _load_migration_config(auth_manager):
+    """Carga una configuración válida o devuelve None sin poner filas en orfandad."""
+    status, config = _read_migration_config(auth_manager)
+    return config if status == _MIGRATION_CONFIG_VALID else None
 
 
 def _legacy_owner_target(owner, config, auth_manager):
@@ -321,23 +355,22 @@ def migrate_owners(conn):
         if marker and marker[0] == "complete":
             return
         import auth_manager
-        fingerprint = _auth_config_fingerprint(auth_manager.AUTH_CONFIG_FILE)
-        if marker and marker[0] == f"blocked:{fingerprint}":
-            return
         owners = [row[0] for row in conn.execute(
             "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
         legacy = [owner for owner in owners if _is_legacy_owner(owner)]
-        named_legacy = [owner for owner in legacy
-                        if owner != LOCAL_OWNER and not _PROXMOX_LEGACY_OWNER.match(owner)]
-        config = _load_migration_config(auth_manager) if named_legacy else None
-        if named_legacy and config is None:
-            # Este traslado no necesita datos de cuenta e impide que las filas
-            # ambiguas sigan visibles para el propietario local compartido.
+        # Los IDs de Proxmox tienen un destino determinista que no depende de
+        # auth.json; el resto necesita conocer las cuentas actuales.
+        needs_config = any(not _PROXMOX_LEGACY_OWNER.match(owner) for owner in legacy)
+        config = _load_migration_config(auth_manager) if needs_config else None
+        if needs_config and config is None:
+            # Sin certeza sobre las cuentas (archivo ausente, ilegible o JSON
+            # inválido) no se mueven propietarios locales ni nombrados ni se da
+            # la migración por completada: se reintentará en una conexión
+            # posterior. Solo los IDs de Proxmox se normalizan ya.
             for old_owner in legacy:
-                if old_owner == LOCAL_OWNER:
-                    _merge_owner_rows(conn, old_owner, AMBIGUOUS_LOCAL_OWNER)
-                elif _PROXMOX_LEGACY_OWNER.match(old_owner):
+                if _PROXMOX_LEGACY_OWNER.match(old_owner):
                     _merge_owner_rows(conn, old_owner, PROXMOX_ACCOUNT_PREFIX + old_owner)
+            fingerprint = _auth_config_fingerprint(auth_manager.AUTH_CONFIG_FILE)
             conn.execute(
                 "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, ?) "
                 "ON CONFLICT(name) DO UPDATE SET value = excluded.value",

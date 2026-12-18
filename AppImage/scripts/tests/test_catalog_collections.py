@@ -548,6 +548,10 @@ class OwnerMigrationTests(CollectionTestCase):
                          {"oidc:subject-1", "proxmox:root@pam"})
 
     def test_a_deleted_accounts_rows_are_orphaned_and_never_claimed_later(self):
+        # Un auth.json válido sin cuentas confirma que la cuenta ya no existe;
+        # un archivo ausente no lo confirma y deja las filas sin tocar.
+        auth_manager.AUTH_CONFIG_FILE.write_text(
+            json.dumps({"enabled": False, "users": []}), encoding="utf-8")
         self.legacy_rows([("ghost", "Saved", True, ["oci:jellyfin"]),
                           ("ghost", "Work", False, ["cs:plex"])])
         # The account does not exist at migration time: keep the rows, but not
@@ -627,6 +631,85 @@ class OwnerMigrationTests(CollectionTestCase):
         listed = collections.list_collections(target)
         self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
         self.assertNotIn("alice", self.owners_in_db())
+
+    def migration_marker(self):
+        conn = sqlite3.connect(self.db)
+        try:
+            row = conn.execute(
+                "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+                (collections.OWNER_MIGRATION_NAME,)).fetchone()
+            return row[0] if row else None
+        finally:
+            conn.close()
+
+    def test_a_missing_auth_config_keeps_legacy_collections_in_place(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        auth_path = auth_manager.AUTH_CONFIG_FILE
+        valid_config = auth_path.read_text(encoding="utf-8")
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"]),
+                          ("local", "Saved", True, ["cs:plex"])])
+        auth_path.unlink()
+
+        conn = sqlite3.connect(self.db)
+        try:
+            collections.migrate_owners(conn)
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertIn("alice", self.owners_in_db())
+        self.assertIn(collections.LOCAL_OWNER, self.owners_in_db())
+        self.assertNotIn(collections.ORPHAN_OWNER_PREFIX + hashlib.sha256(b"alice").hexdigest(),
+                         self.owners_in_db())
+        self.assertNotIn(collections.AMBIGUOUS_LOCAL_OWNER, self.owners_in_db())
+        self.assertNotEqual(self.migration_marker(), "complete")
+
+        # Cuando el archivo vuelve, la migración se reintenta y conserva todo.
+        auth_path.write_text(valid_config, encoding="utf-8")
+        listed = collections.list_collections(target)
+        self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
+        self.assertNotIn("alice", self.owners_in_db())
+        self.assertEqual(self.migration_marker(), "complete")
+
+    def test_an_auth_config_read_error_keeps_legacy_collections_in_place(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"]),
+                          ("local", "Saved", True, ["cs:plex"])])
+        with mock.patch.object(Path, "read_text", side_effect=OSError("disk error")):
+            conn = sqlite3.connect(self.db)
+            try:
+                collections.migrate_owners(conn)
+                conn.commit()
+            finally:
+                conn.close()
+        self.assertIn("alice", self.owners_in_db())
+        self.assertIn(collections.LOCAL_OWNER, self.owners_in_db())
+        self.assertNotIn(collections.ORPHAN_OWNER_PREFIX + hashlib.sha256(b"alice").hexdigest(),
+                         self.owners_in_db())
+        self.assertNotIn(collections.AMBIGUOUS_LOCAL_OWNER, self.owners_in_db())
+        self.assertNotEqual(self.migration_marker(), "complete")
+
+        # El error fue transitorio: el siguiente intento migra sin perder nada.
+        listed = collections.list_collections(target)
+        self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
+        self.assertNotIn("alice", self.owners_in_db())
+        self.assertIn(collections.AMBIGUOUS_LOCAL_OWNER, self.owners_in_db())
+        self.assertEqual(self.migration_marker(), "complete")
+
+    def test_a_change_between_reads_uses_the_single_validated_snapshot(self):
+        alice = self.local_account("alice")
+        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
+        valid_config = auth_manager.AUTH_CONFIG_FILE.read_text(encoding="utf-8")
+        empty_config = json.dumps(auth_manager._empty_auth_config())
+        with mock.patch.object(Path, "read_text",
+                               side_effect=[valid_config, empty_config]) as read:
+            listed = collections.list_collections(target)
+        self.assertEqual(read.call_count, 1)
+        self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
+        self.assertNotIn("alice", self.owners_in_db())
+        self.assertEqual(self.migration_marker(), "complete")
 
     def test_completed_owner_migration_does_not_rescan_legacy_owners(self):
         alice = self.local_account("alice")
