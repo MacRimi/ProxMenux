@@ -117,6 +117,7 @@ class MonitorWebSocketTransport(unittest.TestCase):
         app.add_url_rule('/api/vms', view_func=lambda: jsonify([{'vmid': 100, 'type': 'lxc'}]))
         auth = ModuleType('auth_manager')
         auth.access_mode = lambda: 'open'
+        auth.account_owner_key = lambda username, config=None: None
         options = {'ssl_context': server_context} if server_context else {}
         options['handler_class'] = terminal.gevent_websocket_handler()
         server = pywsgi.WSGIServer(('127.0.0.1', 0), app, log=None, **options)

@@ -184,8 +184,9 @@ class RouteTests(unittest.TestCase):
         auth.load_auth_config = lambda: {"enabled": True}
         auth.access_mode = lambda config=None: "password"
         auth.verify_token = lambda token: "tester" if token == "admin" else None
-        auth.verify_token_full = lambda token: ("tester", "full_admin" if token == "admin" else "read_only")
-        auth.profile_for = lambda mode, username=None, scope=None: {"full_admin": "admin", "read_only": "observer"}.get(scope)
+        auth.verify_token_full = lambda token, config=None: ("tester", "full_admin" if token == "admin" else "read_only")
+        auth.profile_for = lambda mode, username=None, scope=None, config=None: {"full_admin": "admin", "read_only": "observer"}.get(scope)
+        auth.account_owner_key = lambda username, config=None: "fixture-owner" if username else None
         spec = importlib.util.spec_from_file_location("guest_backup_test_middleware", SCRIPTS / "jwt_middleware.py")
         middleware = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, auth_manager=auth):

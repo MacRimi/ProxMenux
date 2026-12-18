@@ -467,10 +467,11 @@ class RouteTests(unittest.TestCase):
         self.auth.load_auth_config = lambda: {"enabled": True}
         self.auth.access_mode = lambda config=None: "password"
         self.auth.verify_token = lambda token: "fixture" if token == "valid" else None
-        self.auth.verify_token_full = lambda token: (
+        self.auth.verify_token_full = lambda token, config=None: (
             ("fixture", "full_admin") if token == "valid" else
             ("fixture", "read_only") if token == "read-only" else (None, None))
-        self.auth.profile_for = lambda mode, username=None, scope=None: {"full_admin": "admin", "read_only": "observer"}.get(scope)
+        self.auth.profile_for = lambda mode, username=None, scope=None, config=None: {"full_admin": "admin", "read_only": "observer"}.get(scope)
+        self.auth.account_owner_key = lambda username, config=None: "fixture-owner" if username else None
         self.auth_patch = patch.dict(sys.modules, {"auth_manager": self.auth})
         self.auth_patch.start()
         self.addCleanup(self.auth_patch.stop)

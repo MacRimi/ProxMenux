@@ -25,8 +25,8 @@ class AuthReasons(unittest.TestCase):
                      and n.targets[0].id in {'TOKEN_EXPIRATION_HOURS', 'JWT_ALGORITHM', 'JWT_ISSUER', 'JWT_AUDIENCE'}}
         self.revoked = set()
         self.scope = dict(jwt=jwt, JWT_AVAILABLE=True, hashlib=hashlib, time=time,
-                          _get_jwt_secret=lambda: 'fixture-only-secret-for-offline-auth-tests',
-                          _get_revoked_tokens_cached=lambda: self.revoked,
+                          _get_jwt_secret=lambda config=None: 'fixture-only-secret-for-offline-auth-tests',
+                          _get_revoked_tokens_cached=lambda config=None: self.revoked,
                           # These are Monitor JWTs, never Proxmox VE tickets.
                           _pve_ticket_session=lambda token: None,
                           # The account of the Monitor as it was before users existed:

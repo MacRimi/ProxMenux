@@ -173,7 +173,7 @@ class Jobs(unittest.TestCase):
 
     def test_symlink_response_is_not_overwritten(self):
         job = self.start()
-        wait(self.events.exists)
+        wait(lambda: self.events.exists() and job.state == 'running')
         identity = 'host-fixture-' + os.urandom(8).hex()
         target = Path('/tmp/proxmenux_response_' + identity)
         target.symlink_to(self.events)
@@ -231,8 +231,9 @@ class Routes(unittest.TestCase):
         auth.load_auth_config = lambda: {'enabled':True}
         auth.access_mode = lambda config=None: 'password'
         auth.verify_token = lambda token: 'fixture' if token=='valid' else None
-        auth.verify_token_full = lambda token: ('fixture','full_admin') if token=='valid' else ('fixture','read_only') if token=='read-only' else (None,None)
-        auth.profile_for = lambda mode, username=None, scope=None: {'full_admin': 'admin', 'read_only': 'observer'}.get(scope)
+        auth.verify_token_full = lambda token, config=None: ('fixture','full_admin') if token=='valid' else ('fixture','read_only') if token=='read-only' else (None,None)
+        auth.profile_for = lambda mode, username=None, scope=None, config=None: {'full_admin': 'admin', 'read_only': 'observer'}.get(scope)
+        auth.account_owner_key = lambda username, config=None: 'fixture-owner' if username else None
         modules = patch.dict(sys.modules, {'auth_manager':auth})
         modules.start()
         self.addCleanup(modules.stop)

@@ -10,12 +10,20 @@ TRANSLATE=re.search(r'(?ms)^translate\(\) \{.*?^\}',(ROOT/'scripts/utils.sh').re
 FILES=('scripts/vm/synology.sh','scripts/utilities/uup_dump_iso_creator.sh')
 DISPLAY=re.compile(r'^\s*(?:msg_(?:info2?|ok|warn|error|success|title)|echo -[en])\s+".*"\s*(?:>&2)?\s*$')
 
+def install_jq_fixture(binary):
+    binary.mkdir(parents=True,exist_ok=True)
+    jq=binary/'jq'
+    jq.write_text('#!/usr/bin/env python3\nimport json,sys\ntry:\n index=sys.argv.index("--arg")\n key=sys.argv[index+2]\n with open(sys.argv[-1],encoding="utf-8") as source: catalog=json.load(source)\n value=catalog.get(key,catalog.get(key.replace("\\\\n","\\n"),""))\n if value: print(value)\nexcept Exception:\n sys.exit(2)\n')
+    jq.chmod(0o755)
+    return binary
+
 def display_calls(source):
     return [line for line in source.splitlines() if DISPLAY.fullmatch(line) and not re.search(r'\$\((?!(?:translate|printf|basename)\b)',line)]
 
 def render(calls,language):
     with tempfile.TemporaryDirectory(prefix='remaining-sk-display-') as tmp:
         blocked=Path(tmp)/'blocked';blocked.write_text('')
+        binary=install_jq_fixture(Path(tmp)/'bin')
         definitions='\n'.join(name+'() { printf "%s\\n" "$1"; }' for name in ('msg_info','msg_info2','msg_ok','msg_warn','msg_error','msg_success','msg_title'))
         forbidden='\n'.join(name+'() { echo '+shlex.quote(name)+' >> '+shlex.quote(str(blocked))+'; return 97; }' for name in ('qm','pct','pvesh','apt-get','curl','wget','mount','reboot','systemctl','rm','touch','mkdir','chmod'))
         values={'NAME':'Synology VM','VMID':'999','IMAGES_DIR':'/fixture/images','EFI_STORAGE':'efi-store','LOADER_STORAGE':'loader-store','STORAGE':'data-store','STORAGE_TYPE':'zfspool','LOADER_NAME':'Arc','LOADER_FILE':'/fixture/loader.img','FILE':'loader.img','DISK_NUM':'2','SATA_ID':'sata2','SIZE':'32','DISK_MODEL':'Fixture SSD','DISK_SIZE':'32G','DISK_ID':'sata3','DISK':'/dev/fixture','PCI_DEV':'0000:01:00.0','HOSTPCI_INDEX':'0','HN':'fixture-vm','CORE_COUNT':'2','RAM_SIZE':'4096','BRG':'vmbr0','MAC':'02:00:00:00:00:01','VLAN1':'Default','MTU1':'Default','SERIAL_PORT':'socket','START_VM':'no','MACH':'q35','OUT_DIR':'/fixture/iso','BUILD_ID':'fixture','EDITION':'professional','ARCH':'amd64','DEFAULT_TMP':'/fixture/tmp','TMP_DIR':'/fixture/tmp','ISO_FILE':'fixture.iso','user_path':'/fixture'}
@@ -23,7 +31,8 @@ def render(calls,language):
         values.update({key:catalog.get('Default','Default') for key in ('VLAN1','MTU1')})
         assignments='\n'.join(key+'='+shlex.quote(value) for key,value in values.items())
         script='LANGUAGE='+shlex.quote(language)+'\nLANG_DIR='+shlex.quote(str(ROOT/'lang'))+'\n'+TRANSLATE+'\n'+definitions+'\n'+forbidden+'\n'+assignments+'\n'+'\n'.join(calls)+'\n'
-        result=subprocess.run(['bash','-c',script],text=True,capture_output=True,timeout=15,check=True)
+        environment=os.environ.copy();environment['PATH']=str(binary)+os.pathsep+environment.get('PATH','')
+        result=subprocess.run(['bash','-c',script],text=True,capture_output=True,timeout=15,check=True,env=environment)
         assert blocked.read_text()==''
         return result.stdout+result.stderr
 
@@ -53,16 +62,21 @@ class RemainingCliI18n(unittest.TestCase):
         for action in ('default_settings','advanced_settings'):
             with tempfile.TemporaryDirectory(prefix='remaining-sk-cancel-') as tmp:
                 blocked=Path(tmp)/'blocked';blocked.write_text('');dialog_log=Path(tmp)/'dialog';dialog_log.write_text('')
+                binary=install_jq_fixture(Path(tmp)/'bin')
                 forbidden='\n'.join(name+'() { echo '+shlex.quote(name)+' >> '+shlex.quote(str(blocked))+'; return 97; }' for name in ('qm','pct','pvesh','pvesm','curl','wget','apt-get','mount','systemctl','reboot','select_loader'))
                 script='LANGUAGE=sk\nLANG_DIR='+shlex.quote(str(ROOT/'lang'))+'\n'+TRANSLATE+'\n'+forbidden+'\n'+functions+'\nclear(){ :; }; sleep(){ :; }; header_info(){ :; }; msg_warn(){ echo "$1"; }; whiptail(){ printf "%s\\n" "$*" >> '+shlex.quote(str(dialog_log))+'; return 1; }; NAME="Synology VM"; NEXTID=999; GEN_MAC="02:00:00:00:00:01"; '+action
-                result=subprocess.run(['bash','-c',script],text=True,capture_output=True,timeout=10)
+                environment=os.environ.copy();environment['PATH']=str(binary)+os.pathsep+environment.get('PATH','')
+                result=subprocess.run(['bash','-c',script],text=True,capture_output=True,timeout=10,env=environment)
                 self.assertEqual(blocked.read_text(),'')
                 self.assertIn('Zrušiť' if action=='default_settings' else 'Ukončiť skript',dialog_log.read_text())
                 self.assertNotIn('command not found',result.stderr)
     def test_generated_uup_helper_is_localized_and_valid_without_execution(self):
         source=(ROOT/FILES[1]).read_text();body=source.split('cat > uup_download_linux.sh <<EOF\n',1)[1].split('\nEOF',1)[0]
         script='LANGUAGE=sk\nLANG_DIR='+shlex.quote(str(ROOT/'lang'))+'\n'+TRANSLATE+'\ncat <<EOF\n'+body+'\nEOF\n'
-        generated=subprocess.check_output(['bash','-c',script],text=True,timeout=10)
+        with tempfile.TemporaryDirectory(prefix='remaining-sk-uup-') as tmp:
+            binary=install_jq_fixture(Path(tmp)/'bin')
+            environment=os.environ.copy();environment['PATH']=str(binary)+os.pathsep+environment.get('PATH','')
+            generated=subprocess.check_output(['bash','-c',script],text=True,timeout=10,env=environment)
         self.assertIn('Príkaz sa nenašiel.',generated);self.assertIn('Vytvorenie zoznamu súborov UUP',generated)
         subprocess.run(['bash','-n'],input=generated,text=True,check=True)
     def test_slovak_display_errors_without_host_calls(self):
