@@ -135,7 +135,7 @@
               "<strong>Spara i en samling</strong>: öppnar väljaren från ett kort eller bladet. En app kan finnas i flera samlingar; bokmärket är fyllt när den finns i minst en.",
               "<strong>Spara</strong>: med ett nytt namn skapas samlingen och appen läggs till; med en vald samling stängs väljaren.",
               "<strong>Samlingsvy</strong>: öppnas från rutan under Utvalda och listar apparna i den. <strong>Byt namn</strong> och <strong>Ta bort</strong> visas bara för dina egna samlingar; <strong>Sparade</strong> kan inte byta namn på eller tas bort.",
-              "<strong>Monitor med skrivskydd och skrivskyddade omfång</strong> (till exempel en read_only-API-token eller ett Proxmox VE-konto med skrivskyddade behörigheter): samlingarna syns, men bokmärkena och åtgärderna som ändrar dem är inaktiverade."
+              "<strong>Monitor med skrivskydd och skrivskyddade omfång</strong> (till exempel en read_only-API-token eller ett Proxmox VE-konto med skrivskyddade behörigheter): samlingarna syns, men bokmärkena och åtgärderna som ändrar dem är inaktiverade. Alla inloggade konton, inklusive profilen Observatör, kan hantera sina egna samlingar."
             ]
           }
         },

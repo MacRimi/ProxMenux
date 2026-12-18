@@ -38,9 +38,9 @@ Older versions keyed collections by username. ``migrate_owners`` moves those
 rows to the stable keys while the account still matches (local accounts by
 their current uid); rows of an account that no longer exists stay in the
 database under an orphan key, so a later account with the same name cannot
-claim them. La antigua clave ``local`` es ambigua: podría ser el propietario
-compartido de un Monitor sin cuentas o una cuenta local llamada ``local``.
-Esas filas se ponen en cuarentena para no exponerlas a ninguna identidad.
+claim them. The old ``local`` key is ambiguous: it could be the shared owner
+of a Monitor without accounts or a local account named ``local``. Those rows
+are quarantined so no identity can see them.
 """
 
 import hashlib
@@ -65,8 +65,9 @@ OIDC_ACCOUNT_PREFIX = "oidc:"
 PROXMOX_ACCOUNT_PREFIX = "proxmox:"
 EXTERNAL_ACCOUNT_PREFIX = "account:"
 ORPHAN_OWNER_PREFIX = "orphan:"
-# La antigua clave ``local`` podía ser compartida o pertenecer a una cuenta.
-# Se conservan las filas sin hacerlas accesibles ni asignarlas a una identidad.
+# The old ``local`` key could be shared or belong to an account.
+# Its rows are kept without making them accessible or assigning them to an
+# identity.
 AMBIGUOUS_LOCAL_OWNER = ORPHAN_OWNER_PREFIX + "legacy-local"
 OWNER_MIGRATION_NAME = "stable-owner-keys-v1"
 
@@ -212,12 +213,12 @@ def _is_legacy_owner(owner):
 
 
 def _valid_migration_config(config):
-    """Valida la configuración leída directamente de auth.json.
+    """Validate the configuration read directly from auth.json.
 
-    Aquí nunca se pasa el diccionario vacío de respaldo de ``load_auth_config``:
-    la migración lee, analiza y valida una única instantánea del archivo. Un
-    JSON válido con una estructura incorrecta no debe hacer que las filas
-    existentes parezcan pertenecer a cuentas eliminadas.
+    The empty fallback dictionary from ``load_auth_config`` is never passed
+    here: the migration reads, parses and validates a single snapshot of the
+    file. A valid JSON document with the wrong structure must not make existing
+    rows look like they belong to deleted accounts.
     """
     if not isinstance(config, dict) or config.get("_invalid_auth_config") is True:
         return False
@@ -247,7 +248,7 @@ def _valid_migration_config(config):
 
 
 def _auth_config_fingerprint(path):
-    """Devuelve un marcador barato para no volver a analizar el mismo archivo inválido."""
+    """Return a cheap marker so the same invalid file is not parsed again."""
     try:
         stat = path.stat()
         return f"{stat.st_mtime_ns}:{stat.st_size}"
@@ -258,13 +259,13 @@ def _auth_config_fingerprint(path):
 
 
 def _migration_config_needs_normalization(config):
-    """Detecta configuraciones cuya lista de cuentas solo es concluyente después
-    de la normalización que hace auth_manager al cargarlas y guardarlas.
+    """Detect configurations whose account list is only conclusive after the
+    normalisation auth_manager performs when loading and saving them.
 
-    Por ejemplo, un auth.json antiguo con la cuenta solo en los campos de nivel
-    superior todavía no tiene uid estable, y uno con la contraseña desactivada
-    conserva usuarios que auth_manager eliminaría. Hasta que el archivo se
-    normalice no hay certeza sobre las cuentas y no se debe migrar a ciegas.
+    For example, an old auth.json with the account only in the top-level fields
+    does not have a stable uid yet, and one with the password disabled keeps
+    users that auth_manager would remove. Until the file is normalised, the
+    accounts are not certain and the migration must not run blindly.
     """
     users = config.get("users") or []
     if not config.get("enabled"):
@@ -281,12 +282,12 @@ _MIGRATION_CONFIG_VALID = "valid"
 
 
 def _read_migration_config(auth_manager):
-    """Lee auth.json una sola vez y distingue archivo ausente, archivo ilegible
-    o JSON inválido, y configuración válida.
+    """Read auth.json once and distinguish a missing file, an unreadable file or
+    invalid JSON, and a valid configuration.
 
-    Devuelve ``(estado, config)``; solo el estado válido lleva un diccionario.
-    No llama a ``load_auth_config`` para evitar una segunda lectura y para no
-    aceptar su configuración vacía de respaldo como si no hubiera cuentas.
+    Returns ``(status, config)``; only the valid status carries a dictionary.
+    It does not call ``load_auth_config`` to avoid a second read and to avoid
+    accepting its empty fallback configuration as if there were no accounts.
     """
     path = auth_manager.AUTH_CONFIG_FILE
     try:
@@ -305,18 +306,18 @@ def _read_migration_config(auth_manager):
 
 
 def _load_migration_config(auth_manager):
-    """Carga una configuración válida o devuelve None sin poner filas en orfandad."""
+    """Load a valid configuration, or return None without orphaning rows."""
     status, config = _read_migration_config(auth_manager)
     return config if status == _MIGRATION_CONFIG_VALID else None
 
 
 def _legacy_owner_target(owner, config, auth_manager):
-    """Devuelve la clave estable de un propietario antiguo, o None si ya lo es.
+    """Return the stable key of a legacy owner, or None if it already is one.
 
-    Los datos locales ambiguos se ponen en cuarentena; los nombres locales se
-    asignan al uid actual; los asuntos OIDC ya son estables; los usuarios de
-    Proxmox reciben su espacio de nombres. Las cuentas eliminadas o desconocidas
-    quedan en orfandad para que ninguna cuenta posterior pueda reclamarlas.
+    Ambiguous local data is quarantined; local names are assigned to the current
+    uid; OIDC subjects are already stable; Proxmox users get their namespace.
+    Deleted or unknown accounts are left as orphans so no later account can
+    claim them.
     """
     if owner == LOCAL_OWNER:
         return AMBIGUOUS_LOCAL_OWNER
@@ -365,14 +366,13 @@ def _merge_owner_rows(conn, old_owner, new_owner):
 
 
 def migrate_owners(conn):
-    """Mueve los propietarios antiguos a claves estables de cuenta.
+    """Move legacy owners to stable account keys.
 
-    Es idempotente: deja intactas las filas que ya tienen un espacio estable o
-    están en orfandad. Un marcador evita volver a recorrer los propietarios en
-    cada petición. Se invoca al abrir conexiones y al iniciar la persistencia
-    de salud, por lo que ambos módulos pueden inicializarse primero. Devuelve
-    True si la migración queda completada y False si queda bloqueada a la
-    espera de una configuración de cuentas válida.
+    It is idempotent: rows that already have a stable space or are orphans are
+    left untouched. A marker avoids walking owners on every request. It is
+    called when connections open and when health persistence starts, so either
+    module can initialise first. Returns True when the migration is complete
+    and False when it is blocked waiting for a valid account configuration.
     """
     with _lock:
         marker = conn.execute(
@@ -384,15 +384,15 @@ def migrate_owners(conn):
         owners = [row[0] for row in conn.execute(
             "SELECT DISTINCT owner FROM catalog_collections").fetchall()]
         legacy = [owner for owner in owners if _is_legacy_owner(owner)]
-        # Los IDs de Proxmox tienen un destino determinista que no depende de
-        # auth.json; el resto necesita conocer las cuentas actuales.
+        # Proxmox IDs have a deterministic target that does not depend on
+        # auth.json; the rest need to know the current accounts.
         needs_config = any(not _PROXMOX_LEGACY_OWNER.match(owner) for owner in legacy)
         config = _load_migration_config(auth_manager) if needs_config else None
         if needs_config and config is None:
-            # Sin certeza sobre las cuentas (archivo ausente, ilegible o JSON
-            # inválido) no se mueven propietarios locales ni nombrados ni se da
-            # la migración por completada: se reintentará en una conexión
-            # posterior. Solo los IDs de Proxmox se normalizan ya.
+            # Without certainty about the accounts (missing, unreadable or
+            # invalid JSON file) neither local nor named owners are moved and
+            # the migration is not marked complete: it will be retried on a
+            # later connection. Only Proxmox IDs are normalised now.
             for old_owner in legacy:
                 if _PROXMOX_LEGACY_OWNER.match(old_owner):
                     _merge_owner_rows(conn, old_owner, PROXMOX_ACCOUNT_PREFIX + old_owner)

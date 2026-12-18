@@ -126,24 +126,24 @@ def is_auth_config_invalid(config=None):
 def _validate_auth_config(config):
     """Refuse configurations whose known fields have the wrong structure."""
     if not isinstance(config, dict):
-        raise ValueError("auth.json debe contener un objeto")
+        raise ValueError("auth.json must contain an object")
     for key in ("enabled", "declined", "configured", "totp_enabled", "pve_auth"):
         if key in config and not isinstance(config[key], bool):
-            raise ValueError(f"el campo {key} de auth.json no es booleano")
+            raise ValueError(f"field {key} in auth.json is not a boolean")
     for key in ("username", "password_hash", "display_name", "totp_secret",
                 "jwt_secret", "access_mode"):
         if key in config and config[key] is not None and not isinstance(config[key], str):
-            raise ValueError(f"el campo {key} de auth.json no es una cadena")
+            raise ValueError(f"field {key} in auth.json is not a string")
     for key in ("backup_codes", "api_tokens", "revoked_tokens", "pve_profiles"):
         if key in config and not isinstance(config[key], list):
-            raise ValueError(f"el campo {key} de auth.json no es una lista")
+            raise ValueError(f"field {key} in auth.json is not a list")
     if "previous_admin" in config and config["previous_admin"] is not None \
             and not isinstance(config["previous_admin"], dict):
-        raise ValueError("el campo previous_admin de auth.json no es un objeto")
+        raise ValueError("field previous_admin in auth.json is not an object")
     if "users" in config:
         users = config["users"]
         if not isinstance(users, list):
-            raise ValueError("la lista de usuarios de auth.json no es válida")
+            raise ValueError("users list in auth.json is invalid")
         usernames, uids = set(), set()
         for user in users:
             if (not isinstance(user, dict)
@@ -151,11 +151,11 @@ def _validate_auth_config(config):
                     or not user["username"]
                     or not isinstance(user.get("uid"), str)
                     or not user["uid"]):
-                raise ValueError("la lista de usuarios de auth.json no es válida")
+                raise ValueError("users list in auth.json is invalid")
             username = user["username"].lower()
             uid = user["uid"]
             if username in usernames or uid in uids:
-                raise ValueError("la lista de usuarios de auth.json contiene duplicados")
+                raise ValueError("users list in auth.json contains duplicates")
             usernames.add(username)
             uids.add(uid)
     return config
@@ -185,9 +185,15 @@ def load_auth_config():
     administrator, so an older version and the menu keep finding it.
     API tokens, the revocation list and the JWT secret are shared.
 
-    A missing file is a new installation. An existing file that is unreadable
-    or structurally invalid returns a marked configuration so the Monitor can
-    fail closed without overwriting it.
+    Returns the configuration with missing known fields filled in. A missing
+    file (and no dangling symlink) is a new installation and returns an empty
+    configuration with authentication disabled. An existing file that cannot
+    be read, is a dangling symlink, is not valid JSON or has an invalid
+    structure returns a configuration marked by ``is_auth_config_invalid``
+    (see ``_invalid_auth_config``), never the empty configuration of a new
+    installation. Callers must treat that marked result as ``invalid`` (see
+    ``access_mode``) and fail closed: do not overwrite it or treat it as a
+    Monitor without accounts. ``save_auth_config`` refuses to overwrite it.
     """
     try:
         raw = AUTH_CONFIG_FILE.read_text(encoding="utf-8")

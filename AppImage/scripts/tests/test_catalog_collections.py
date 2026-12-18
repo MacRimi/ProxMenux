@@ -633,8 +633,8 @@ class OwnerMigrationTests(CollectionTestCase):
                          {"oidc:subject-1", "proxmox:root@pam"})
 
     def test_a_deleted_accounts_rows_are_orphaned_and_never_claimed_later(self):
-        # Un auth.json válido sin cuentas confirma que la cuenta ya no existe;
-        # un archivo ausente no lo confirma y deja las filas sin tocar.
+        # A valid auth.json without accounts confirms that the account no
+        # longer exists; a missing file does not and leaves the rows untouched.
         auth_manager.AUTH_CONFIG_FILE.write_text(
             json.dumps({"enabled": False, "users": []}), encoding="utf-8")
         self.legacy_rows([("ghost", "Saved", True, ["oci:jellyfin"]),
@@ -711,7 +711,7 @@ class OwnerMigrationTests(CollectionTestCase):
         self.assertNotIn(collections.ORPHAN_OWNER_PREFIX + hashlib.sha256(b"alice").hexdigest(),
                          self.owners_in_db())
 
-        # Al reparar el archivo, se reintenta la migración sin perder el propietario.
+        # Once the file is repaired, the migration retries without losing the owner.
         auth_path.write_text(valid_config + "\n", encoding="utf-8")
         listed = collections.list_collections(target)
         self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
@@ -739,7 +739,7 @@ class OwnerMigrationTests(CollectionTestCase):
         self.assertNotIn(collections.AMBIGUOUS_LOCAL_OWNER, self.owners_in_db())
         self.assertNotEqual(self.migration_marker(), "complete")
 
-        # Cuando el archivo vuelve, la migración se reintenta y conserva todo.
+        # When the file comes back, the migration retries and keeps everything.
         auth_path.write_text(valid_config, encoding="utf-8")
         listed = collections.list_collections(target)
         self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
@@ -765,7 +765,7 @@ class OwnerMigrationTests(CollectionTestCase):
         self.assertNotIn(collections.AMBIGUOUS_LOCAL_OWNER, self.owners_in_db())
         self.assertNotEqual(self.migration_marker(), "complete")
 
-        # El error fue transitorio: el siguiente intento migra sin perder nada.
+        # The error was transient: the next attempt migrates without losing anything.
         listed = collections.list_collections(target)
         self.assertEqual(listed[0]["item_keys"], ["oci:jellyfin"])
         self.assertNotIn("alice", self.owners_in_db())

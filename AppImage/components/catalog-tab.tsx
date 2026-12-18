@@ -434,7 +434,8 @@ function ItemCard({ item, saved, canSaveCollections, onOpen, onBookmark }: {
   const t = useT()
   const isLight = useIsLightTheme()
   const titles = useContext(SectionTitles)
-  // Un monitor de solo lectura no puede abrir el selector desde el marcador.
+  // A session that cannot change its own collections (a read-only Monitor or
+  // a read-only token) cannot open the picker from the bookmark.
   const openBookmark = () => { if (!canSaveCollections) return; onBookmark() }
   return (
     // A button cannot hold another one: the card is a container whose first
@@ -564,7 +565,8 @@ function Sheet({ item, saved, canSaveCollections, onBookmark, onClose, onRun, re
   // Installing or running opens a terminal on the host: a session that
   // cannot run anything reads the sheet without those buttons.
   const { capabilities } = useAccess()
-  // Un monitor de solo lectura no puede abrir el selector desde el marcador.
+  // A session that cannot change its own collections (a read-only Monitor or
+  // a read-only token) cannot open the picker from the bookmark.
   const openBookmark = () => { if (!canSaveCollections) return; onBookmark() }
   const [detail, setDetail] = useState<CatalogDetail | null>(null)
   const [failed, setFailed] = useState(false)

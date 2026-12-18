@@ -135,7 +135,7 @@
               "<strong>Guardar en una colección</strong>: abre el selector desde una tarjeta o la ficha. Una aplicación puede estar en más de una colección; el marcador se rellena cuando está en al menos una.",
               "<strong>Guardar</strong>: con un nombre nuevo, crea la colección y añade la aplicación; con una colección seleccionada, cierra el selector.",
               "<strong>Vista de la colección</strong>: se abre desde el recuadro bajo Destacadas y muestra las aplicaciones que contiene. <strong>Cambiar nombre</strong> y <strong>Eliminar</strong> solo aparecen en tus colecciones; <strong>Guardadas</strong> no se puede cambiar de nombre ni eliminar.",
-              "<strong>Monitor de solo lectura y ámbitos de solo lectura</strong> (como un token API read_only o una cuenta de Proxmox VE con privilegios de solo lectura): las colecciones se ven, pero los marcadores y las acciones que las cambian están desactivados."
+              "<strong>Monitor de solo lectura y ámbitos de solo lectura</strong> (como un token API read_only o una cuenta de Proxmox VE con privilegios de solo lectura): las colecciones se ven, pero los marcadores y las acciones que las cambian están desactivados. Cualquier cuenta con sesión iniciada, incluido el perfil Observador, puede gestionar sus propias colecciones."
             ]
           }
         },
