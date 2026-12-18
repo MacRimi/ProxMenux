@@ -314,7 +314,7 @@
           "p": "L'aggiornamento chiede di nuovo l'ID se la nuova versione aggiunge autorizzazioni o pacchetti oppure cambia la porta o l'ambiente in cui gira l'app. La scheda mostra: <em>La nuova versione richiede nuove autorizzazioni o pacchetti oppure sposta la sua app su un'altra porta. Digita … per confermare.</em>"
         },
         {
-          "p": "Il Monitor sovrascrive i file del plugin con quelli della nuova versione. Se il plugin prevede un comando di aggiornamento, lo esegue in un terminale con il titolo <strong>Aggiorna</strong> seguito dal nome del plugin. Se il comando fallisce, lo stato diventa <strong>Aggiornamento non riuscito</strong>. Il plugin resta attivo o disattivato come prima. Il Monitor non ripristina i file precedenti. Seleziona <strong>Esegui di nuovo</strong> per riprovare. Durante l’aggiornamento la scheda di un’app integrata resta nascosta."
+          "p": "Il Monitor sovrascrive i file del plugin con quelli della nuova versione. Se il plugin prevede un comando di aggiornamento, lo esegue in un terminale con il titolo <strong>Aggiorna</strong> seguito dal nome del plugin. Se il comando fallisce, lo stato diventa <strong>Aggiornamento non riuscito</strong>. Il plugin resta attivo o disattivato come prima. Il Monitor non ripristina i file precedenti. Se il plugin è attivo, la scheda e il componente di raccolta dati continuano a usare i nuovi file. Seleziona <strong>Esegui di nuovo</strong> per riprovare. Durante l’aggiornamento la scheda di un’app integrata resta nascosta."
         }
       ]
     },

@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "When no storage has Import or Snippets content, the console asks whether to add it to the local storage. A summary shows the whole plan before it is created, and the steps are shown as they run. At the end, the console shows the <code>ssh</code> command to sign in to a virtual machine, or the menu path to clone a template instead of a <code>qm clone</code> command. The console does not ask for DNS servers, which are those of the host, nor for starting the machine at boot."
+          "p": "When no storage has Import or Snippets content, the console asks whether to add it to the local storage. A summary shows the whole plan before it is created, and the steps are shown as they run. At the end, the console shows the <code>ssh</code> command to sign in to a virtual machine, or, for a template, the menu path to create VMs from it: Create VM → Linux → Create VM from template. You can also use <code>qm clone</code> from the shell. The console does not ask for DNS servers, which are those of the host, nor for starting the machine at boot."
         }
       ]
     },
@@ -295,7 +295,7 @@
       "title": "Changing the configuration later",
       "blocks": [
         {
-          "p": "What cloud-init applies stays in the <strong>Cloud-Init</strong> tab of the machine in Proxmox: the user, the password, the DNS domain and servers, the SSH keys, the package upgrade and the IP configuration. To change any of them, edit it there, click <strong>Regenerate Image</strong> and restart the machine: some settings only take effect on first boot, so verify the changes inside the VM."
+          "p": "What cloud-init applies stays in the <strong>Cloud-Init</strong> tab of the machine in Proxmox: the user, the password, the DNS domain and servers, the SSH keys, the package upgrade and the IP configuration. To change any of them, edit it there, click <strong>Regenerate Image</strong> and restart the machine. When the generated user or network data changes, Proxmox generates a new instance ID so cloud-init applies the changes at the next boot."
         },
         {
           "figure": {

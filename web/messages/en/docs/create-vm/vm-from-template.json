@@ -262,7 +262,7 @@
           "p": "With a Linux template, <strong>User</strong> starts with the user of the template and can be changed, and the access is an SSH key, a password or both, as in <cloudImageLink>VM from cloud image</cloudImageLink>. The password reaches Proxmox as a SHA-512 hash."
         },
         {
-          "p": "Windows clones use the user chosen when the template was prepared. The Monitor allows SSH keys alone, while the console requires a password. If you set a password, the wizard checks for at least 8 characters from at least three categories: lowercase letters, uppercase letters, digits and symbols. SSH keys are assigned to the user only if the template includes OpenSSH Server."
+          "p": "Windows clones use the user chosen when the template was prepared. In the Monitor, you can use an SSH key, a password or both. The console asks only for a password. If you set a password, the wizard checks for at least 8 characters from at least three categories: lowercase letters, uppercase letters, digits and symbols. SSH keys are assigned to the user only if the template includes OpenSSH Server."
         },
         {
           "calloutWarning": {

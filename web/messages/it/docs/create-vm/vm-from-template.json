@@ -262,7 +262,7 @@
           "p": "Con un modello Linux, <strong>Utente</strong> propone l’utente del modello. Puoi cambiarlo e scegliere se accedere con una chiave SSH, una password o entrambe, come in <cloudImageLink>VM da immagine cloud</cloudImageLink>. La password arriva a Proxmox come hash SHA-512."
         },
         {
-          "p": "I cloni Windows usano l’utente scelto durante la preparazione del modello. Nel Monitor puoi usare solo chiavi SSH, mentre la console richiede una password. Se imposti una password, la procedura verifica che contenga almeno 8 caratteri di almeno tre categorie tra lettere minuscole, lettere maiuscole, cifre e simboli. Le chiavi SSH vengono assegnate all’utente solo se nel modello è installato OpenSSH Server."
+          "p": "I cloni Windows usano l’utente scelto durante la preparazione del modello. Nel Monitor puoi usare una chiave SSH, una password o entrambe. La console chiede solo la password. Se imposti una password, la procedura verifica che contenga almeno 8 caratteri di almeno tre categorie tra lettere minuscole, lettere maiuscole, cifre e simboli. Le chiavi SSH vengono assegnate all’utente solo se nel modello è installato OpenSSH Server."
         },
         {
           "calloutWarning": {
