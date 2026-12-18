@@ -68,6 +68,8 @@ PYTHON_FILES = (
 )
 NODE_FILES = (
     "AppImage/tests/access-capabilities.cjs",
+    "AppImage/tests/catalog-collections-async.cjs",
+    "AppImage/tests/catalog-hidden-collections.cjs",
     "tests/test_host_update_ui.cjs",
     "tests/test_reboot_health_refresh.cjs",
     "tests/test_host_update_controls.cjs",
