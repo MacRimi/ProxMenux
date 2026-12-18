@@ -137,6 +137,18 @@ class Users(unittest.TestCase):
                 self.assertEqual(status["capabilities"]["terminal"], profile == "operator")
         self.assertEqual(self.reach(admin), (200, 200, 200, 200))
 
+    def test_status_offers_own_state_to_local_observers_but_not_read_only_tokens(self):
+        admin = self.admin()
+        observer = self.add(admin, "maria", "observer")
+        status = self.call("GET", "/api/auth/status", observer).json
+        self.assertEqual((status["profile"], status["capabilities"]["self"]), ("observer", True))
+        reader = self.call("POST", "/api/auth/generate-api-token", observer,
+                           json={"password": OTHER, "token_name": "read only", "scope": "read_only"})
+        self.assertEqual(reader.status_code, 200, reader.json)
+        status = self.call("GET", "/api/auth/status", reader.json["token"]).json
+        self.assertEqual((status["username"], status["profile"], status["capabilities"]["self"]),
+                         ("maria", "observer", False))
+
     def test_a_profile_change_applies_to_open_sessions(self):
         admin = self.admin()
         token = self.add(admin, "maria", "operator")

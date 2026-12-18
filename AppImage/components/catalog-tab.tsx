@@ -1123,7 +1123,7 @@ export function CatalogTab() {
   // Repositories of other developers, once the Monitor accepts them.
   const [addedRepositories, setAddedRepositories] = useState<number | null>(null)
   const [pluginsVersion, setPluginsVersion] = useState(0)
-  const { capabilities, mode } = useAccess()
+  const { capabilities } = useAccess()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [showSettings, setShowSettings] = useState(false)
   const settingsRef = useRef<HTMLDivElement>(null)
@@ -1138,9 +1138,10 @@ export function CatalogTab() {
   const [removeTarget, setRemoveTarget] = useState<Collection | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
   const [removeError, setRemoveError] = useState("")
-  // A read-only Monitor only reads its collections: the same session that
-  // cannot run anything cannot change them (permissions.py).
-  const canSaveCollections = mode !== "read_only"
+  // The server decides whether this session may change its own state with
+  // the rule of permissions.py: observers signed in and an open Monitor can
+  // manage their collections, while a read_only scope can only read them.
+  const canSaveCollections = capabilities.self
 
   // A menu option that is itself a menu opens at once, as in the console; the
   // LXC wizard opens the Monitor's own. Without the rights to run either,

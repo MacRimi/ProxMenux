@@ -135,7 +135,7 @@
               "<strong>Salva in una collezione</strong>: apre il selettore da una scheda o dalla scheda informativa. Un’applicazione può essere in più collezioni; il segnalibro è pieno quando è in almeno una.",
               "<strong>Salva</strong>: con un nuovo nome, crea la collezione e aggiunge l’applicazione; con una collezione selezionata, chiude il selettore.",
               "<strong>Vista della collezione</strong>: si apre dal riquadro sotto In evidenza e mostra le applicazioni che contiene. <strong>Rinomina</strong> ed <strong>Elimina</strong> compaiono solo per le tue collezioni; <strong>Salvate</strong> non può essere rinominata o eliminata.",
-              "<strong>Monitor in sola lettura</strong>: le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati."
+              "<strong>Monitor in sola lettura e ambiti di sola lettura</strong> (come un token API read_only o un account Proxmox VE con privilegi di sola lettura): le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati."
             ]
           }
         },

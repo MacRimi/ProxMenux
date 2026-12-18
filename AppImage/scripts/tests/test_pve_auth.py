@@ -194,6 +194,9 @@ class PVEAccounts(unittest.TestCase):
         self.assertEqual((status["access_mode"], status["auth_enabled"], status["local_account"]), ("proxmox", True, False))
         self.assertEqual((status["username"], status["auth_method"], status["capabilities"]["terminal"]),
                          ("auditor@pve", "pve", False))
+        self.assertFalse(status["capabilities"]["self"])
+        admin_status = self.client.get("/api/auth/status", headers=self.as_ticket(ADMIN)).json
+        self.assertTrue(admin_status["capabilities"]["self"])
 
     def test_tickets_mean_nothing_while_the_accounts_are_off(self):
         self.assertTrue(auth_manager.setup_auth("admin", PASSWORD)[0])

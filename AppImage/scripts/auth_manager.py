@@ -609,14 +609,20 @@ def pve_rule_for(userid, config=None):
     return None
 
 
-def capabilities(mode, scope=None, profile=None):
+def capabilities(mode, scope=None, profile=None, signed_in=None):
     """What a request can do, permission by permission: `scope` is the scope
-    of its valid token, if any."""
+    of its valid token, if any. `self` follows the same rule as the routes:
+    a signed-in account or an open Monitor may change its own state, except
+    with a token whose scope is read_only."""
     if profile is None:
         profile = profile_for(mode, "session" if scope else None, scope)
     granted = permissions.permissions_of(profile)
     result = {name: name in granted for name in permissions.PERMISSIONS}
     result["areas"] = {area: "area." + area in granted for area in permissions.AREAS}
+    if signed_in is None:
+        signed_in = mode in ("password", "proxmox") and profile is not None
+    result["self"] = permissions.allows(
+        granted, permissions.SELF, signed_in=bool(signed_in), scope=scope)
     return result
 
 

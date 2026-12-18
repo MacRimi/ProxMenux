@@ -128,7 +128,7 @@
               "<strong>Save in a collection</strong>: opens the picker from a card or the sheet. An application can be in more than one collection; the bookmark is filled when it is in at least one.",
               "<strong>Save</strong>: with a new name, creates the collection and adds the application; with a collection selected, closes the picker.",
               "<strong>Collection view</strong>: opens from the tile under Featured and lists the applications in it. <strong>Rename</strong> and <strong>Delete</strong> appear only for your own collections; <strong>Saved</strong> cannot be renamed or deleted.",
-              "<strong>Read-only Monitor</strong>: the collections are visible, but the bookmarks and the actions that change them are disabled."
+              "<strong>Read-only Monitor and read-only scopes</strong> (such as a read_only API token or a Proxmox VE account with read-only privileges): the collections are visible, but the bookmarks and the actions that change them are disabled."
             ]
           }
         },

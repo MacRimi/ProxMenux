@@ -135,7 +135,7 @@
               "<strong>In einer Sammlung speichern</strong>: öffnet die Auswahl von einer Karte oder dem Datenblatt. Eine Anwendung kann in mehreren Sammlungen sein; das Lesezeichen ist gefüllt, wenn sie in mindestens einer ist.",
               "<strong>Speichern</strong>: Mit einem neuen Namen wird die Sammlung erstellt und die Anwendung hinzugefügt; mit einer ausgewählten Sammlung wird die Auswahl geschlossen.",
               "<strong>Sammlungsansicht</strong>: öffnet sich über die Kachel unter Empfohlen und listet die Anwendungen darin. <strong>Umbenennen</strong> und <strong>Löschen</strong> erscheinen nur bei deinen eigenen Sammlungen; <strong>Gespeichert</strong> kann nicht umbenannt oder gelöscht werden.",
-              "<strong>Monitor mit Leserechten</strong>: Die Sammlungen sind sichtbar, aber die Lesezeichen und die Aktionen, die sie ändern, sind deaktiviert."
+              "<strong>Monitor mit Leserechten und schreibgeschützte Bereiche</strong> (etwa ein read_only-API-Token oder ein Proxmox-VE-Konto mit Leserechten): Die Sammlungen sind sichtbar, aber die Lesezeichen und die Aktionen, die sie ändern, sind deaktiviert."
             ]
           }
         },

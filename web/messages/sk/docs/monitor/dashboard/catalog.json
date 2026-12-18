@@ -135,7 +135,7 @@
               "<strong>Uložiť do kolekcie</strong>: otvorí výber z karty alebo panelu podrobností. Aplikácia môže byť vo viacerých kolekciách; záložka je vyplnená, keď je aspoň v jednej.",
               "<strong>Uložiť</strong>: s novým názvom vytvorí kolekciu a pridá aplikáciu; s vybranou kolekciou zavrie výber.",
               "<strong>Zobrazenie kolekcie</strong>: otvorí sa z dlaždice pod Odporúčané a zobrazí aplikácie v nej. <strong>Premenovať</strong> a <strong>Odstrániť</strong> sa zobrazujú len pri vašich kolekciách; <strong>Uložené</strong> nie je možné premenovať ani odstrániť.",
-              "<strong>Monitor iba na čítanie</strong>: kolekcie sú viditeľné, ale záložky a akcie, ktoré ich menia, sú vypnuté."
+              "<strong>Monitor iba na čítanie a rozsahy iba na čítanie</strong> (napríklad token API read_only alebo účet Proxmox VE s právami iba na čítanie): kolekcie sú viditeľné, ale záložky a akcie, ktoré ich menia, sú vypnuté."
             ]
           }
         },

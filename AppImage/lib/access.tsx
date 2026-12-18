@@ -21,11 +21,12 @@ export interface Capabilities {
   update: boolean
   terminal: boolean
   admin: boolean
+  self: boolean
   areas: Record<Area, boolean>
 }
 
 export const FULL_ACCESS: Capabilities = {
-  view: true, execute: true, guests: true, backup: true, update: true, terminal: true, admin: true,
+  view: true, execute: true, guests: true, backup: true, update: true, terminal: true, admin: true, self: true,
   areas: { general: true, apps: true, menux: true, guests: true, node: true, backup: true, logs: true, datastores: true, tasks: true },
 }
 
