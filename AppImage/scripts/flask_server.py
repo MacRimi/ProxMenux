@@ -372,14 +372,14 @@ def check_fail2ban_ban():
         }), 403
 
 
-# Until someone chooses how to reach the Monitor, only the first-run screen is
-# served: its static files and the routes that take that decision. The
-# internal routes keep their own loopback checks, so the scripts and Proxmox
-# itself reach them as before.
+# Mientras no se elija cómo acceder al Monitor se sirven la pantalla inicial,
+# las rutas que toman esa decisión y el análisis posterior a la instalación.
+# Este último conserva sus propios controles de loopback y permisos. Las rutas
+# internas también conservan su autenticación específica.
 _UNDECIDED_ROUTES = frozenset({
     '/api/auth/status', '/api/auth/setup', '/api/auth/mode',
     '/api/auth/skip', '/api/auth/decline',
-    '/api/notifications/webhook', '/api/updates/post-install/scan',
+    '/api/updates/post-install/scan',
 })
 
 
@@ -451,13 +451,13 @@ def require_access_decision():
         if not _internal_request_allowed():
             return jsonify({'error': 'forbidden', 'detail': 'localhost only'}), 403
         return None
-    if path in _UNDECIDED_ROUTES:
-        return None
     try:
         from auth_manager import access_mode
         mode = access_mode()
     except Exception:
         mode = 'invalid'  # An unreadable state never opens the Monitor.
+    # La configuración inválida se resuelve antes que cualquier exclusión:
+    # ni loopback ni los controles propios de un handler pueden reabrirla.
     if mode == 'invalid':
         if path == '/api/auth/status':
             return None
@@ -466,6 +466,12 @@ def require_access_decision():
     if path in _UNDECIDED_ROUTES:
         return None
     if mode == 'undecided':
+        # Excepción deliberada solo para una instalación sin decidir: el
+        # webhook aplica su propio límite, secreto, marca temporal, protección
+        # contra repeticiones y lista de IP permitidas. Con auth.json inválida
+        # ya se ha respondido arriba.
+        if path == '/api/notifications/webhook':
+            return None
         return jsonify({"error": "setup_required",
                         "message": "Choose how to access ProxMenux Monitor first"}), 403
     return None

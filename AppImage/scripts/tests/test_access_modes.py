@@ -346,5 +346,122 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(auth_manager.access_mode(), "open")
 
 
+class HandlerAccessGate(unittest.TestCase):
+    """Comprueba el gate global con los handlers reales de scan y webhook."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        patch = mock.patch.multiple(auth_manager, CONFIG_DIR=self.root,
+                                    AUTH_CONFIG_FILE=self.root / "auth.json",
+                                    SETUP_CODE_FILE=self.root / "monitor-setup-code")
+        patch.start()
+        self.addCleanup(patch.stop)
+        auth_manager._invalidate_revoked_cache()
+
+        # Se registran los blueprints originales, no copias de sus handlers.
+        import flask_notification_routes as notification_routes
+        import flask_proxmenux_routes as proxmenux_routes
+        self.notification_routes = notification_routes
+        self.proxmenux_routes = proxmenux_routes
+
+        app = Flask(__name__)
+        app.register_blueprint(proxmenux_routes.proxmenux_bp)
+        app.register_blueprint(notification_routes.notification_bp)
+        gate = functions(SCRIPTS / "flask_server.py", "_UNDECIDED_ROUTES", "_PROXY_HEADERS",
+                         "_INTERNAL_TOKEN_HEADER", "_INTERNAL_TOKEN_LOCK", "_internal_token",
+                         "_internal_request_allowed", "require_access_decision",
+                         request=request, jsonify=jsonify, os=os, threading=threading,
+                         _INTERNAL_TOKEN_FILE=str(self.root / "monitor-internal.token"))
+        self.internal_token = gate["_internal_token"]()
+        app.before_request(gate["require_access_decision"])
+
+        @app.route("/api/internal/event", methods=["POST"])
+        def internal():
+            return jsonify(ok=True)
+
+        self.client = app.test_client()
+
+    def post(self, path, remote_addr, **kwargs):
+        return self.client.post(path, environ_overrides={"REMOTE_ADDR": remote_addr}, **kwargs)
+
+    def invalidate_auth(self):
+        (self.root / "auth.json").write_text("{not-json", encoding="utf-8")
+        self.assertEqual(auth_manager.access_mode(), "invalid")
+
+    def test_invalid_auth_blocks_scan_before_the_real_handler(self):
+        self.invalidate_auth()
+        with mock.patch.object(self.proxmenux_routes.post_install_versions, "scan") as scan:
+            for remote_addr in ("127.0.0.1", "::1", "203.0.113.10"):
+                with self.subTest(remote_addr=remote_addr):
+                    response = self.post("/api/updates/post-install/scan", remote_addr)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(response.json["error"], "auth_config_invalid")
+            scan.assert_not_called()
+
+    def test_invalid_auth_blocks_webhook_before_its_own_checks(self):
+        self.invalidate_auth()
+        payload = {"title": "Aviso", "message": "Mensaje"}
+        with mock.patch.object(self.notification_routes.notification_manager, "process_webhook") as process, \
+                mock.patch.object(self.notification_routes._webhook_limiter, "allow", return_value=True) as allow, \
+                mock.patch.object(self.notification_routes.notification_manager, "get_webhook_secret",
+                                  return_value="secret") as secret:
+            for remote_addr in ("127.0.0.1", "203.0.113.10"):
+                with self.subTest(remote_addr=remote_addr):
+                    response = self.post("/api/notifications/webhook", remote_addr, json=payload)
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(response.json["error"], "auth_config_invalid")
+            allow.assert_not_called()
+            secret.assert_not_called()
+            process.assert_not_called()
+
+    def test_undecided_scan_keeps_real_handler_controls(self):
+        self.assertEqual(auth_manager.access_mode(), "undecided")
+        snapshot = {"scanned_at": 123, "updates": []}
+        with mock.patch.object(self.proxmenux_routes.post_install_versions, "scan",
+                               return_value=snapshot) as scan:
+            local = self.post("/api/updates/post-install/scan", "127.0.0.1")
+            self.assertEqual(local.status_code, 200)
+            self.assertTrue(local.json["success"])
+            scan.assert_called_once_with(persist=True)
+
+            # Desde fuera, el handler real sigue aplicando sus permisos.
+            scan.reset_mock()
+            with mock.patch.object(self.proxmenux_routes, "permission_error",
+                                   wraps=self.proxmenux_routes.permission_error) as permission:
+                remote = self.post("/api/updates/post-install/scan", "203.0.113.10")
+                self.assertEqual(remote.status_code, 403)
+                self.assertEqual(remote.json["error"], "setup_required")
+                permission.assert_called_once_with("update")
+                scan.assert_not_called()
+
+    def test_undecided_webhook_keeps_its_own_authentication(self):
+        self.assertEqual(auth_manager.access_mode(), "undecided")
+        payload = {"title": "Aviso", "message": "Mensaje"}
+        with mock.patch.object(self.notification_routes.notification_manager, "process_webhook",
+                               return_value={"accepted": True}) as process, \
+                mock.patch.object(self.notification_routes.notification_manager, "get_webhook_secret",
+                                  return_value="secret"), \
+                mock.patch.object(self.notification_routes._webhook_limiter, "allow", return_value=True) as allow:
+            local = self.post("/api/notifications/webhook", "127.0.0.1", json=payload)
+            self.assertEqual(local.status_code, 200)
+            self.assertTrue(local.json["accepted"])
+            self.assertEqual(process.call_count, 1)
+
+            # La excepción de undecided no elimina los controles remotos.
+            remote = self.post("/api/notifications/webhook", "203.0.113.10", json=payload)
+            self.assertEqual(remote.status_code, 401)
+            self.assertEqual(remote.json["error"], "missing_secret")
+            self.assertEqual(process.call_count, 1)
+            self.assertEqual(allow.call_count, 2)
+
+    def test_internal_token_keeps_its_existing_invalid_auth_behavior(self):
+        self.invalidate_auth()
+        headers = {"X-ProxMenux-Internal-Token": self.internal_token}
+        self.assertEqual(self.client.post("/api/internal/event", headers=headers).status_code, 200)
+        self.assertEqual(self.client.post("/api/internal/event").status_code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()
