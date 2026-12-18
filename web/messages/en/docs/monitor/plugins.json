@@ -314,7 +314,7 @@
           "p": "The update asks for the id again when the new version adds permissions or packages, or changes the port of the app or where it runs. The sheet then shows <em>The new version asks for new permissions or packages, or moves its app to another port. Type … to confirm.</em>"
         },
         {
-          "p": "The Monitor copies the new plugin files over the installed version. If the plugin defines an update command, it runs in a terminal titled <strong>Update</strong> followed by the plugin name. If the command fails, the status becomes <strong>Update failed</strong>. The plugin keeps its previous enabled or disabled setting. The Monitor does not restore the old files. Select <strong>Run it again</strong> to retry. An integrated app’s tab is hidden during the update."
+          "p": "The Monitor copies the new plugin files over the installed version. If the plugin defines an update command, it runs in a terminal titled <strong>Update</strong> followed by the plugin name. If the command fails, the status becomes <strong>Update failed</strong>. The plugin keeps its previous enabled or disabled setting. The Monitor does not restore the old files. If the plugin is enabled, its tab and collector continue to use the new files. Select <strong>Run it again</strong> to retry. An integrated app’s tab is hidden during the update."
         }
       ]
     },

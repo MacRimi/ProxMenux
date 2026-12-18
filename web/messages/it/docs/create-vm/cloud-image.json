@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Quando nessuno storage ha contenuto Import o Snippets, la console chiede se aggiungerlo allo storage locale. Un riepilogo mostra l’intero piano prima della creazione. La console mostra i passaggi man mano che li esegue. Alla fine mostra il comando <code>ssh</code> per accedere a una macchina virtuale o il percorso del menu per clonare un modello, non un comando <code>qm clone</code>. La console usa i server DNS dell’host e non chiede se avviare la macchina all’avvio dell’host."
+          "p": "Quando nessuno storage ha contenuto Import o Snippets, la console chiede se aggiungerlo allo storage locale. Un riepilogo mostra l’intero piano prima della creazione. La console mostra i passaggi man mano che li esegue. Alla fine mostra il comando <code>ssh</code> per accedere a una macchina virtuale o, se hai creato un modello, il percorso per creare VM dal modello: Crea VM e LXC da modello o script → Crea VM con Linux → Crea VM da modello. In alternativa, puoi usare <code>qm clone</code> dalla shell. La console usa i server DNS dell’host e non chiede se avviare la macchina all’avvio dell’host."
         }
       ]
     },
@@ -295,7 +295,7 @@
       "title": "Modificare la configurazione in seguito",
       "blocks": [
         {
-          "p": "Le impostazioni applicate da cloud-init restano nella scheda <strong>Cloud-Init</strong> della macchina in Proxmox: utente, password, dominio e server DNS, chiavi SSH, aggiornamento dei pacchetti e configurazione IP. Modifica le impostazioni nella scheda, fai clic su <strong>Regenerate Image</strong> e riavvia la macchina. Alcune impostazioni si applicano solo al primo avvio: verifica le modifiche nella VM."
+          "p": "Le impostazioni applicate da cloud-init restano nella scheda <strong>Cloud-Init</strong> della macchina in Proxmox: utente, password, dominio e server DNS, chiavi SSH, aggiornamento dei pacchetti e configurazione IP. Modifica le impostazioni nella scheda, fai clic su <strong>Regenerate Image</strong> e riavvia la macchina. Quando cambiano i dati utente o di rete generati da Proxmox, cambia anche l’ID dell’istanza. Al successivo avvio cloud-init applica le modifiche."
         },
         {
           "figure": {
