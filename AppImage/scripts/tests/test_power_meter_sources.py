@@ -253,6 +253,15 @@ class PowerSourceTests(unittest.TestCase):
         meter = hardware_monitor.primary_power_meter(sources)
         self.assertEqual((meter["watts"], meter["scope"], meter["source"]), (182.0, "system", "ipmi"))
 
+    def test_the_acpi_meter_of_a_bmc_is_not_a_second_machine(self):
+        acpi = [{"chip": "power_meter-acpi-0", "label": "power1", "watts": 191.0}]
+        sources = hardware_monitor.build_power_sources(readings=acpi, ipmi_meter=IPMI, rapl=RAPL)
+        self.assertEqual([(s["scope"], s["kind"], s["watts"]) for s in sources],
+                         [("system", "ipmi", 182.0), ("cpu", "rapl", 31.4)])
+        # Without a BMC reading the ACPI meter is the machine.
+        sources = hardware_monitor.build_power_sources(readings=acpi, rapl=RAPL)
+        self.assertEqual(hardware_monitor.primary_power_meter(sources)["watts"], 191.0)
+
     def test_the_ups_is_listed_but_never_the_machine(self):
         sources = hardware_monitor.build_power_sources(ups_list=[UPS], rapl=RAPL)
         ups = [s for s in sources if s["scope"] == "ups"]
