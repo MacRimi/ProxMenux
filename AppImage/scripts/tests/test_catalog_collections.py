@@ -85,6 +85,48 @@ class CollectionTestCase(unittest.TestCase):
         finally:
             conn.close()
 
+    def pre_unicode_rows(self, entries):
+        """Crea el esquema anterior, sin clave canónica, con sus filas y entradas."""
+        conn = sqlite3.connect(self.db)
+        try:
+            conn.executescript('''
+                CREATE TABLE catalog_collections (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    owner TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    is_default INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE UNIQUE INDEX idx_catalog_collections_name
+                ON catalog_collections(owner, name COLLATE NOCASE);
+                CREATE TABLE catalog_collection_items (
+                    collection_id INTEGER NOT NULL,
+                    item_key TEXT NOT NULL,
+                    added_at TEXT NOT NULL,
+                    PRIMARY KEY (collection_id, item_key)
+                );
+                CREATE TABLE catalog_collection_migrations (
+                    name TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+            ''')
+            for owner, name, default, items in entries:
+                cursor = conn.execute(
+                    "INSERT INTO catalog_collections "
+                    "(owner, name, created_at, updated_at, is_default) "
+                    "VALUES (?, ?, '2026-01-01T00:00:00+00:00', "
+                    "'2026-01-01T00:00:00+00:00', ?)",
+                    (owner, name, 1 if default else 0))
+                for key in items:
+                    conn.execute(
+                        "INSERT INTO catalog_collection_items "
+                        "(collection_id, item_key, added_at) VALUES (?, ?, ?)",
+                        (cursor.lastrowid, key, "2026-01-01T00:00:00+00:00"))
+            conn.commit()
+        finally:
+            conn.close()
+
     def owners_in_db(self):
         conn = sqlite3.connect(self.db)
         try:
@@ -183,6 +225,49 @@ class CollectionCrudTests(CollectionTestCase):
         with self.assertRaises(collections.CollectionError) as raised:
             collections.create_collection(ALICE, "saved")
         self.assertEqual(raised.exception.code, "duplicate_name")
+
+    def test_unicode_equivalent_names_are_refused_on_create_and_rename(self):
+        pairs = (("Ä", "ä"), ("Café", "Cafe\u0301"),
+                 ("Ｗｏｒｋ", "Work"), ("Straße", "STRASSE"))
+        for index, (first, equivalent) in enumerate(pairs):
+            with self.subTest(first=first, equivalent=equivalent):
+                owner = f"local:unicode-{index}"
+                collections.create_collection(owner, first)
+                with self.assertRaises(collections.CollectionError) as raised:
+                    collections.create_collection(owner, equivalent)
+                self.assertEqual(raised.exception.code, "duplicate_name")
+                other = collections.create_collection(owner, "Otra")
+                with self.assertRaises(collections.CollectionError) as raised:
+                    collections.rename_collection(owner, other["id"], equivalent)
+                self.assertEqual(raised.exception.code, "duplicate_name")
+                stored = next(c for c in collections.list_collections(owner)
+                              if c["id"] == other["id"])
+                self.assertEqual(stored["name"], "Otra")
+
+    def test_every_localized_default_alias_is_reserved_on_create_and_rename(self):
+        messages = SCRIPTS.parent / "messages"
+        localized = {}
+        for path in sorted(messages.glob("*/common.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            localized[path.parent.name] = data["catalog"]["collections"]["saved"]
+        self.assertGreaterEqual(len(localized), 9)
+        self.assertEqual(
+            set(map(collections._plain_name_key, localized.values())),
+            set(collections.DEFAULT_ALIAS_KEYS))
+
+        self.saved()
+        other = collections.create_collection(ALICE, "Otra")
+        aliases = dict(localized)
+        aliases.update({"es-case": "guardadas", "de-case": "GESPEICHERT",
+                        "fr-nfd": "Enregistre\u0301es", "en-nfkc": "ｓａｖｅｄ"})
+        for language, alias in aliases.items():
+            with self.subTest(language=language, alias=alias):
+                with self.assertRaises(collections.CollectionError) as raised:
+                    collections.create_collection(ALICE, alias)
+                self.assertEqual(raised.exception.code, "duplicate_name")
+                with self.assertRaises(collections.CollectionError) as raised:
+                    collections.rename_collection(ALICE, other["id"], alias)
+                self.assertEqual(raised.exception.code, "duplicate_name")
 
     def test_a_collection_is_renamed(self):
         created = collections.create_collection(ALICE, "Work")
@@ -665,6 +750,133 @@ class OwnerIsolationTests(CollectionTestCase):
         self.assertIn(old_owner, self.owners_in_db())
         self.assertEqual(
             collections.list_collections(old_owner)[1]["item_keys"], ["cs:plex"])
+
+
+class CollectionNameMigrationTests(CollectionTestCase):
+    def stored_rows(self, owner=ALICE):
+        conn = sqlite3.connect(self.db)
+        try:
+            return conn.execute(
+                "SELECT id, name, name_key, is_default FROM catalog_collections "
+                "WHERE owner = ? ORDER BY id", (owner,)).fetchall()
+        finally:
+            conn.close()
+
+    def stored_items_by_id(self, owner=ALICE):
+        conn = sqlite3.connect(self.db)
+        try:
+            rows = conn.execute(
+                "SELECT c.id, i.item_key FROM catalog_collections c "
+                "JOIN catalog_collection_items i ON i.collection_id = c.id "
+                "WHERE c.owner = ? ORDER BY c.id, i.added_at, i.rowid", (owner,)).fetchall()
+            result = {}
+            for collection_id, key in rows:
+                result.setdefault(collection_id, []).append(key)
+            return result
+        finally:
+            conn.close()
+
+    def test_existing_duplicates_are_renamed_deterministically_without_data_loss(self):
+        entries = [
+            (ALICE, "Saved", True, ["oci:default"]),
+            (ALICE, "Ä", False, ["oci:upper"]),
+            (ALICE, "ä", False, ["oci:lower"]),
+            (ALICE, "A\u0308", False, ["oci:decomposed"]),
+            (ALICE, "ä (2)", False, ["oci:existing-suffix"]),
+            (ALICE, "Guardadas", False, ["oci:spanish"]),
+            (ALICE, "Gespeichert", False, ["oci:german"]),
+            (ALICE, "Principal", True, ["oci:second-default"]),
+        ]
+        self.pre_unicode_rows(entries)
+        before_items = self.stored_items_by_id()
+
+        first = collections.list_collections(ALICE)
+        rows = self.stored_rows()
+        self.assertEqual([row[1] for row in rows], [
+            "Saved", "Ä", "ä (3)", "A\u0308 (4)", "ä (2)",
+            "Guardadas (2)", "Gespeichert (2)", "Principal (2)",
+        ])
+        self.assertEqual([row[0] for row in rows], list(range(1, 9)))
+        self.assertEqual([row[0] for row in rows if row[3]], [1])
+        self.assertTrue(all(row[2] for row in rows))
+        self.assertEqual(len({row[2] for row in rows}), len(rows))
+        self.assertEqual(self.stored_items_by_id(), before_items)
+        self.assertEqual(len(first), len(entries))
+
+        # La marca versionada hace idempotente el rearranque y no cambia nombres.
+        self.assertEqual(collections.list_collections(ALICE), first)
+        self.assertEqual(self.stored_rows(), rows)
+        conn = sqlite3.connect(self.db)
+        try:
+            marker = conn.execute(
+                "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+                (collections.NAME_MIGRATION_NAME,)).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(marker, ("complete",))
+
+    def test_a_failed_name_migration_restores_rows_and_the_old_index(self):
+        self.pre_unicode_rows([
+            (ALICE, "Ä", False, ["oci:upper"]),
+            (ALICE, "ä", False, ["oci:lower"]),
+        ])
+        before_items = self.stored_items_by_id()
+        conn = sqlite3.connect(self.db)
+        try:
+            before = conn.execute(
+                "SELECT id, owner, name, is_default FROM catalog_collections ORDER BY id").fetchall()
+            conn.execute('''
+                CREATE TRIGGER fixture_reject_name_migration
+                BEFORE UPDATE OF name ON catalog_collections WHEN OLD.id = 2
+                BEGIN SELECT RAISE(ABORT, 'fixture rejects name migration'); END
+            ''')
+            with self.assertRaises(sqlite3.IntegrityError):
+                collections.migrate_collection_names(conn)
+            after = conn.execute(
+                "SELECT id, owner, name, is_default FROM catalog_collections ORDER BY id").fetchall()
+            index_sql = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE name = 'idx_catalog_collections_name'").fetchone()[0]
+            marker = conn.execute(
+                "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+                (collections.NAME_MIGRATION_NAME,)).fetchone()
+            self.assertEqual(after, before)
+            self.assertIn("NOCASE", index_sql)
+            self.assertIsNone(marker)
+            conn.execute("DROP TRIGGER fixture_reject_name_migration")
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Sin el disparador, el siguiente arranque reintenta y conserva ambas filas.
+        self.assertEqual(len(collections.list_collections(ALICE)), 3)
+        self.assertEqual(self.stored_items_by_id(), before_items)
+
+    def test_name_migration_respects_the_limit_and_preserves_an_alias_without_default(self):
+        long_upper = "Ä" + "x" * (collections.MAX_NAME - 1)
+        long_lower = "ä" + "x" * (collections.MAX_NAME - 1)
+        self.pre_unicode_rows([
+            (ALICE, long_upper, False, ["oci:long-upper"]),
+            (ALICE, long_lower, False, ["oci:long-lower"]),
+            (BOB, "Guardadas", False, ["oci:alias"]),
+        ])
+        before_alice = self.stored_items_by_id(ALICE)
+        before_bob = self.stored_items_by_id(BOB)
+
+        alice = collections.list_collections(ALICE)
+        alice_rows = self.stored_rows(ALICE)
+        original = [row for row in alice_rows if row[0] <= 2]
+        self.assertEqual(len(alice), 3)  # Las dos heredadas y la predeterminada nueva.
+        self.assertEqual(len(original), 2)
+        self.assertTrue(all(len(row[1]) <= collections.MAX_NAME for row in original))
+        self.assertTrue(original[1][1].endswith(" (2)"))
+        self.assertEqual(self.stored_items_by_id(ALICE), before_alice)
+
+        bob = collections.list_collections(BOB)
+        bob_rows = self.stored_rows(BOB)
+        self.assertEqual(len(bob), 2)
+        self.assertEqual([row[1] for row in bob_rows], ["Guardadas (2)", "Saved"])
+        self.assertEqual([row[3] for row in bob_rows], [0, 1])
+        self.assertEqual(self.stored_items_by_id(BOB), before_bob)
 
 
 class OwnerMigrationTests(CollectionTestCase):
@@ -1206,9 +1418,10 @@ class CollectionSchemaTests(unittest.TestCase):
             (0, "id", "INTEGER", 0, None, 1),
             (1, "owner", "TEXT", 1, None, 0),
             (2, "name", "TEXT", 1, None, 0),
-            (3, "created_at", "TEXT", 1, None, 0),
-            (4, "updated_at", "TEXT", 1, None, 0),
-            (5, "is_default", "INTEGER", 1, "0", 0),
+            (3, "name_key", "TEXT", 0, None, 0),
+            (4, "created_at", "TEXT", 1, None, 0),
+            (5, "updated_at", "TEXT", 1, None, 0),
+            (6, "is_default", "INTEGER", 1, "0", 0),
         ])
         self.assertEqual(model_schema["catalog_collection_items"]["columns"], [
             (0, "collection_id", "INTEGER", 1, None, 1),
@@ -1216,9 +1429,13 @@ class CollectionSchemaTests(unittest.TestCase):
             (2, "added_at", "TEXT", 1, None, 0),
         ])
 
-    def test_health_persistence_runs_the_owner_migration(self):
+    def test_health_persistence_migrates_names_before_owners(self):
         persistence = (SCRIPTS / "health_persistence.py").read_text(encoding="utf-8")
-        self.assertIn("catalog_collections.migrate_owners(conn)", persistence)
+        names = "catalog_collections.migrate_collection_names(conn)"
+        owners = "catalog_collections.migrate_owners(conn)"
+        self.assertIn(names, persistence)
+        self.assertIn(owners, persistence)
+        self.assertLess(persistence.index(names), persistence.index(owners))
 
 
 if __name__ == "__main__":

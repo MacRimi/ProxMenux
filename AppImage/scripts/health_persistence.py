@@ -465,14 +465,11 @@ class HealthPersistence:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 owner TEXT NOT NULL,
                 name TEXT NOT NULL,
+                name_key TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 is_default INTEGER NOT NULL DEFAULT 0
             )
-        ''')
-        cursor.execute('''
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_catalog_collections_name
-            ON catalog_collections(owner, name COLLATE NOCASE)
         ''')
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS catalog_collection_items (
@@ -493,26 +490,27 @@ class HealthPersistence:
             )
         ''')
 
-        # Move collections stored under the old username owner key to the
-        # stable account keys while the accounts still match. The savepoint
-        # makes the migration atomic: if it fails halfway, every row it
-        # changed is rolled back and the next startup retries it. The tables
-        # created above are still committed.
-        cursor.execute('SAVEPOINT collection_owner_migration')
+        # Las claves visibles se migraron antes que los owners: así el índice
+        # canónico ya está disponible al mover filas. Un solo savepoint hace
+        # atómicas ambas migraciones; si falla una, la siguiente apertura las
+        # reintenta sin perder colecciones ni entradas. Los destinos y las
+        # cuarentenas de owners no cambian.
+        cursor.execute('SAVEPOINT collection_migrations')
         try:
             import catalog_collections
+            catalog_collections.migrate_collection_names(conn)
             catalog_collections.migrate_owners(conn)
         except Exception as migration_error:
             try:
-                cursor.execute('ROLLBACK TO SAVEPOINT collection_owner_migration')
-                cursor.execute('RELEASE SAVEPOINT collection_owner_migration')
+                cursor.execute('ROLLBACK TO SAVEPOINT collection_migrations')
+                cursor.execute('RELEASE SAVEPOINT collection_migrations')
             except sqlite3.Error:
                 # SQLite may already have rolled back the whole transaction
                 # for some errors; there is then no savepoint left to release.
                 pass
-            print(f"[HealthPersistence] Collection owner migration skipped: {migration_error}")
+            print(f"[HealthPersistence] Collection migrations skipped: {migration_error}")
         else:
-            cursor.execute('RELEASE SAVEPOINT collection_owner_migration')
+            cursor.execute('RELEASE SAVEPOINT collection_migrations')
 
         conn.commit()
 

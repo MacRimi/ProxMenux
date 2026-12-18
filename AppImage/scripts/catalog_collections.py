@@ -44,6 +44,14 @@ esa evidencia, las filas se conservan bajo una clave huérfana o en cuarentena,
 sin hacerlas accesibles a una cuenta posterior con el mismo nombre. La antigua
 clave ``local`` es ambigua: podría ser el propietario compartido de un Monitor
 sin cuentas o una cuenta local llamada ``local``; también se pone en cuarentena.
+
+Los nombres visibles se comparan con NFKC, ``casefold`` y una normalización
+NFKC final. ``migrate_collection_names`` se ejecuta antes que ``migrate_owners``:
+así las claves ya existen al mover filas y el índice único no las rechaza. La
+migración de nombres conserva cada colección y sus entradas; solo añade un
+sufijo determinista a los duplicados. La fusión histórica al trasladar un owner
+legado se mantiene, pero usa esta misma comparación. No cambia ningún destino,
+cuarentena ni marcador de la migración de owners.
 """
 
 import hashlib
@@ -52,14 +60,31 @@ import os
 import re
 import sqlite3
 import threading
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
+
+
+def _plain_name_key(name):
+    """Clave Unicode canónica: compatibilidad, case folding y normalización final."""
+    return unicodedata.normalize(
+        "NFKC", unicodedata.normalize("NFKC", name).casefold())
+
 
 DB_PATH = "/usr/local/share/proxmenux/health_monitor.db"
 
 # The default collection and the owner shared when the Monitor has no
 # account (open mode): the collections still persist, for whoever opens it.
 DEFAULT_NAME = "Saved"
+# La interfaz traduce la predeterminada; estos alias no pueden pertenecer a
+# otra colección, aunque el idioma activo ahora sea distinto.
+DEFAULT_NAME_ALIASES = frozenset({
+    "Saved", "Gespeichert", "Guardadas", "Enregistrées", "Salvate",
+    "Сохранённые", "Uložené", "Sparade",
+})
+DEFAULT_NAME_KEY = _plain_name_key(DEFAULT_NAME)
+DEFAULT_ALIAS_KEYS = frozenset(_plain_name_key(name) for name in DEFAULT_NAME_ALIASES)
+NAME_MIGRATION_NAME = "unicode-collection-names-v1"
 LOCAL_OWNER = "local"
 # Stable owner namespaces (kept in sync with auth_manager) and the bucket for
 # legacy rows whose account no longer exists.
@@ -110,20 +135,20 @@ class CollectionError(Exception):
 
 def create_tables(cursor):
     """The tables of the collections, on an open cursor. Both this module and
-    health_persistence start them, so keep the two statements in sync."""
+    health_persistence start them, so keep the two statements in sync.
+
+    La clave canónica se migra aquí, antes de la migración de owners.
+    """
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS catalog_collections (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             owner TEXT NOT NULL,
             name TEXT NOT NULL,
+            name_key TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
             is_default INTEGER NOT NULL DEFAULT 0
         )
-    ''')
-    cursor.execute('''
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_catalog_collections_name
-        ON catalog_collections(owner, name COLLATE NOCASE)
     ''')
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS catalog_collection_items (
@@ -143,6 +168,7 @@ def create_tables(cursor):
             value TEXT NOT NULL
         )
     ''')
+    migrate_collection_names(cursor)
 
 
 def _database_path_key():
@@ -336,37 +362,37 @@ def _legacy_owner_target(owner, config, auth_manager):
 
 
 def _merge_owner_rows(conn, old_owner, new_owner):
-    """Move every collection of old_owner to new_owner, merging into an
-    existing collection with the same name instead of losing its entries."""
+    """Traslada las colecciones y fusiona las que tienen la misma clave canónica.
+
+    Solo cambia la equivalencia de nombres: la asignación y cuarentena de
+    owners sigue decidiéndola ``_legacy_owner_target``.
+    """
     rows = conn.execute(
-        "SELECT id, name, is_default FROM catalog_collections WHERE owner = ?",
-        (old_owner,)).fetchall()
+        "SELECT id, name, is_default FROM catalog_collections "
+        "WHERE owner = ? ORDER BY id", (old_owner,)).fetchall()
     for old_id, name, is_default in rows:
-        existing = conn.execute(
-            "SELECT id FROM catalog_collections "
-            "WHERE owner = ? AND name = ? COLLATE NOCASE",
-            (new_owner, name)).fetchone()
+        old_key = _collection_name_key(name, is_default)
+        targets = conn.execute(
+            "SELECT id, name, is_default FROM catalog_collections "
+            "WHERE owner = ? ORDER BY is_default DESC, id", (new_owner,)).fetchall()
+        existing = next((row for row in targets
+                         if _collection_name_key(row[1], row[2]) == old_key), None)
         if existing:
             new_id = existing[0]
             conn.execute(
                 "INSERT OR IGNORE INTO catalog_collection_items (collection_id, item_key, added_at) "
                 "SELECT ?, item_key, added_at FROM catalog_collection_items WHERE collection_id = ?",
                 (new_id, old_id))
-            if is_default:
-                other_default = conn.execute(
-                    "SELECT 1 FROM catalog_collections "
-                    "WHERE owner = ? AND is_default = 1 AND id != ? LIMIT 1",
-                    (new_owner, new_id)).fetchone()
-                if not other_default:
-                    conn.execute(
-                        "UPDATE catalog_collections SET is_default = 1 WHERE id = ?", (new_id,))
+            conn.execute(
+                "UPDATE catalog_collections SET name_key = ?, is_default = ? WHERE id = ?",
+                (old_key, 1 if is_default or existing[2] else 0, new_id))
             conn.execute(
                 "DELETE FROM catalog_collection_items WHERE collection_id = ?", (old_id,))
             conn.execute("DELETE FROM catalog_collections WHERE id = ?", (old_id,))
         else:
             conn.execute(
-                "UPDATE catalog_collections SET owner = ? WHERE id = ?",
-                (new_owner, old_id))
+                "UPDATE catalog_collections SET owner = ?, name_key = ? WHERE id = ?",
+                (new_owner, old_key, old_id))
 
 
 def migrate_owners(conn):
@@ -432,6 +458,110 @@ def _clean_name(name):
     return name
 
 
+def _collection_name_key(name, is_default=False):
+    """Clave visible única; la predeterminada y sus traducciones son un alias."""
+    key = _plain_name_key(name)
+    if is_default or key in DEFAULT_ALIAS_KEYS:
+        return DEFAULT_NAME_KEY
+    return key
+
+
+def _name_with_suffix(name, number):
+    """Nombre de como máximo 64 caracteres, sin cortar el sufijo discriminador."""
+    suffix = f" ({number})"
+    base_length = MAX_NAME - len(suffix)
+    if base_length < 1:
+        raise RuntimeError("demasiados duplicados de colecciones para migrar")
+    base = name[:base_length].rstrip() or "Colección"[:base_length].rstrip()
+    return base + suffix
+
+
+def migrate_collection_names(conn):
+    """Versiona las claves Unicode y desambigua duplicados sin borrar filas.
+
+    Sobrevive la fila de menor id; si el grupo contiene la predeterminada,
+    sobrevive esta. Si solo hay alias personalizados de la predeterminada, todos
+    se renombran para dejar libre ese nombre visible. Los demás duplicados reciben
+    « (2)», « (3)», etc., omitiendo todas las claves ya reservadas. Un
+    predeterminado duplicado pasa a ser una colección normal para mantener como
+    máximo uno por owner. Los IDs, fechas y entradas no cambian. Todo el
+    tratamiento es transaccional y reintentable.
+    """
+    with _lock:
+        columns = {row[1] for row in conn.execute(
+            "PRAGMA table_info(catalog_collections)").fetchall()}
+        if "name_key" not in columns:
+            conn.execute("ALTER TABLE catalog_collections ADD COLUMN name_key TEXT")
+        marker = conn.execute(
+            "SELECT value FROM catalog_collection_migrations WHERE name = ?",
+            (NAME_MIGRATION_NAME,)).fetchone()
+        if marker and marker[0] == "complete":
+            return
+
+        conn.execute("SAVEPOINT collection_name_migration")
+        try:
+            # El índice ASCII anterior no puede coexistir con la nueva clave:
+            # se restaura intacto si cualquier actualización de la migración falla.
+            conn.execute("DROP INDEX IF EXISTS idx_catalog_collections_name")
+            rows = [{"id": row[0], "owner": row[1], "name": row[2],
+                     "is_default": row[3]}
+                    for row in conn.execute(
+                        "SELECT id, owner, name, is_default FROM catalog_collections "
+                        "ORDER BY owner, id").fetchall()]
+            groups = {}
+            for row in rows:
+                row["key"] = _collection_name_key(row["name"], row["is_default"])
+                groups.setdefault((row["owner"], row["key"]), []).append(row)
+
+            survivors = set()
+            used = {}
+            for (owner, key), group in groups.items():
+                defaults = [row for row in group if row["is_default"]]
+                survivor = None
+                if key == DEFAULT_NAME_KEY:
+                    if defaults:
+                        survivor = defaults[0]
+                else:
+                    survivor = group[0]
+                if survivor is not None:
+                    survivors.add(survivor["id"])
+                    used.setdefault(owner, set()).add(key)
+
+            for row in rows:
+                owner_used = used.setdefault(row["owner"], set())
+                if row["id"] in survivors:
+                    conn.execute(
+                        "UPDATE catalog_collections SET name_key = ? WHERE id = ?",
+                        (row["key"], row["id"]))
+                    continue
+                number = 2
+                while True:
+                    name = _name_with_suffix(row["name"], number)
+                    key = _collection_name_key(name)
+                    if key not in owner_used:
+                        break
+                    number += 1
+                # Si había varios predeterminados, solo el superviviente conserva
+                # ese comportamiento; los demás siguen existiendo como colecciones.
+                conn.execute(
+                    "UPDATE catalog_collections SET name = ?, name_key = ?, is_default = 0 "
+                    "WHERE id = ?", (name, key, row["id"]))
+                owner_used.add(key)
+
+            conn.execute('''
+                CREATE UNIQUE INDEX idx_catalog_collections_name
+                ON catalog_collections(owner, name_key)
+            ''')
+            conn.execute(
+                "INSERT INTO catalog_collection_migrations (name, value) VALUES (?, 'complete')",
+                (NAME_MIGRATION_NAME,))
+            conn.execute("RELEASE SAVEPOINT collection_name_migration")
+        except BaseException:
+            conn.execute("ROLLBACK TO SAVEPOINT collection_name_migration")
+            conn.execute("RELEASE SAVEPOINT collection_name_migration")
+            raise
+
+
 def _check_item_key(item_key):
     if not isinstance(item_key, str) or len(item_key) > MAX_ITEM_KEY or not _ITEM_KEY.fullmatch(item_key):
         raise CollectionError("invalid_item")
@@ -447,14 +577,16 @@ def _saved_id(conn, owner):
     now = _now()
     try:
         cursor = conn.execute(
-            "INSERT INTO catalog_collections (owner, name, created_at, updated_at, is_default) "
-            "VALUES (?, ?, ?, ?, 1)", (owner, DEFAULT_NAME, now, now))
+            "INSERT INTO catalog_collections "
+            "(owner, name, name_key, created_at, updated_at, is_default) "
+            "VALUES (?, ?, ?, ?, ?, 1)",
+            (owner, DEFAULT_NAME, DEFAULT_NAME_KEY, now, now))
     except sqlite3.IntegrityError:
         # Another request created it first, or the owner already had their own
         # collection named Saved: either way, that one is the default.
         conn.execute(
             "UPDATE catalog_collections SET is_default = 1 "
-            "WHERE owner = ? AND name = ? COLLATE NOCASE", (owner, DEFAULT_NAME))
+            "WHERE owner = ? AND name_key = ?", (owner, DEFAULT_NAME_KEY))
         row = conn.execute(
             "SELECT id FROM catalog_collections WHERE owner = ? AND is_default = 1", (owner,)).fetchone()
         return row[0]
@@ -525,8 +657,10 @@ def create_collection(owner, name, item_key=None):
         now = _now()
         try:
             cursor = conn.execute(
-                "INSERT INTO catalog_collections (owner, name, created_at, updated_at, is_default) "
-                "VALUES (?, ?, ?, ?, 0)", (owner, name, now, now))
+                "INSERT INTO catalog_collections "
+                "(owner, name, name_key, created_at, updated_at, is_default) "
+                "VALUES (?, ?, ?, ?, ?, 0)",
+                (owner, name, _collection_name_key(name), now, now))
         except sqlite3.IntegrityError:
             raise CollectionError("duplicate_name", 409) from None
         if item_key is not None:
@@ -550,8 +684,8 @@ def rename_collection(owner, collection_id, name):
             raise CollectionError("default_collection", 400)
         try:
             conn.execute(
-                "UPDATE catalog_collections SET name = ?, updated_at = ? WHERE id = ?",
-                (name, _now(), collection_id))
+                "UPDATE catalog_collections SET name = ?, name_key = ?, updated_at = ? WHERE id = ?",
+                (name, _collection_name_key(name), _now(), collection_id))
         except sqlite3.IntegrityError:
             raise CollectionError("duplicate_name", 409) from None
         return _payload(_collection(conn, owner, collection_id),
