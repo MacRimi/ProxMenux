@@ -215,6 +215,41 @@ test('un fallo ambiguo seguido de una recarga que confirma el cambio limpia el e
   assert.equal(calls.filter(method => method === 'POST').length, 1, 'no se invita a repetir el POST')
 })
 
+test('la reconciliación de una creación ambigua exige el nombre exacto solicitado', async () => {
+  async function reconcile(requested, storedName) {
+    const f = fixture()
+    const post = Promise.withResolvers()
+    const get = Promise.withResolvers()
+    const calls = []
+    f.scope.fetchApi = (url, options = {}) => {
+      const method = options.method || 'GET'
+      calls.push(method)
+      return method === 'POST' ? post.promise : get.promise
+    }
+
+    const creating = f.api.createCollectionFromPicker(requested)
+    post.reject(new Error('respuesta perdida'))
+    await flush()
+    const stored = { ...created(), id: 99, name: storedName }
+    get.resolve({ collections: [saved(), stored] })
+    await creating
+    return { f, calls }
+  }
+
+  for (const [requested, storedName] of [['Ä', 'ä'], ['Café', 'Cafe\u0301']]) {
+    const { f, calls } = await reconcile(requested, storedName)
+    assert.ok(f.state.picker, `${storedName} no debe confirmar la operación de ${requested}`)
+    assert.equal(f.state.collectionError, 'catalog.collections.errors.generic')
+    assert.equal(f.state.collectionBusy, false)
+    assert.equal(calls.filter(method => method === 'POST').length, 1, 'no se invita a repetir el POST')
+  }
+
+  const { f } = await reconcile('Café', 'Café')
+  assert.equal(f.state.collectionError, '')
+  assert.equal(f.state.picker, null, 'el nombre idéntico sí confirma la operación')
+  assert.equal(f.state.collectionBusy, false)
+})
+
 test('un fallo inicial mantiene lo desconocido y una lectura vacía exitosa fija un vacío real', async () => {
   const f = fixture({ collections: [], collectionsLoaded: false })
   const first = Promise.withResolvers()

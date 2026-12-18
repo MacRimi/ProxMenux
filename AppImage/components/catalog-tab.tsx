@@ -145,8 +145,10 @@ function updateCollection(list: Collection[], updated: Collection) {
 }
 
 function sameCollectionName(left: string, right: string) {
-  // La unicidad del servidor no distingue mayúsculas de minúsculas.
-  return left.toLowerCase() === right.toLowerCase()
+  // El servidor conserva «name» exactamente como se envió; «name_key» solo
+  // limita la unicidad. Confirmar una mutación ambigua exige el mismo texto,
+  // sin case folding, para no confirmar un nombre distinto del solicitado.
+  return left === right
 }
 
 function removeCollection(list: Collection[], id: number) {
