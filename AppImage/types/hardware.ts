@@ -323,6 +323,35 @@ export interface MemorySummary {
   error_correction?: string | null
   slots_total?: number | null
   slots_empty?: number | null
+  // Sum of the Maximum Capacity of the system memory arrays.
+  max_capacity_bytes?: number | null
+  // Every slot, empty ones with size 0; cpu and channel when the slot
+  // names carry them.
+  slots?: MemorySlot[]
+}
+
+export interface MemorySlot {
+  slot: string
+  size: number
+  cpu: number | null
+  channel: string | null
+}
+
+export interface MemoryModule {
+  slot: string
+  size?: number | string
+  type?: string
+  speed?: string
+  configured_speed?: string
+  max_speed?: string
+  manufacturer?: string
+  voltage?: string
+  form_factor?: string
+  part_number?: string
+  registered?: boolean
+  rank?: number
+  cpu?: number | null
+  channel?: string | null
 }
 
 export interface ZramDevice {
@@ -371,16 +400,7 @@ export interface HardwareData {
       date?: string
     }
   }
-  memory_modules?: Array<{
-    slot: string
-    size?: number | string
-    type?: string
-    speed?: string
-    configured_speed?: string
-    max_speed?: string
-    manufacturer?: string
-    voltage?: string
-  }>
+  memory_modules?: MemoryModule[]
   memory?: MemorySummary
   zram?: ZramMetrics
   temperatures?: Temperature[]

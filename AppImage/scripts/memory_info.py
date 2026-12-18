@@ -31,6 +31,42 @@ def _known(value: Optional[str]) -> Optional[str]:
     return value if value.lower() not in _UNKNOWN else None
 
 
+# Where a slot sits, from how the firmware names it. Board vendors differ:
+# "P0 CHANNEL A" in Bank Locator, "ChannelA-DIMM0", "CPU1_DIMM_A1",
+# "P1-DIMMA1" or "PROC 1 DIMM 3" in Locator. Anything else gives nothing,
+# so the page lists the slots by their own names instead of guessing.
+_CHANNEL = re.compile(r"channel\s*[_-]?\s*([a-z0-9]+)", re.I)
+_DIMM_LETTER = re.compile(r"dimm\s*[_-]?\s*([a-h])\d", re.I)
+_CPU = re.compile(r"\b(?:proc|cpu|socket)\s*[_-]?\s*(\d+)", re.I)
+_CPU_P = re.compile(r"^p(\d+)(?=[\s_-])", re.I)
+_CONTROLLER = re.compile(r"controller\s*[_-]?\s*(\d+)", re.I)
+
+
+def _location(locator: str, bank: str) -> Dict[str, Any]:
+    locator, bank = locator or "", _known(bank) or ""
+    channel = None
+    for text in (bank, locator):
+        match = _CHANNEL.search(text)
+        if match:
+            channel = match.group(1).upper()
+            break
+    if channel is None:
+        match = _DIMM_LETTER.search(locator)
+        channel = match.group(1).upper() if match else None
+    # Intel names a channel per controller: Controller0-ChannelA and
+    # Controller1-ChannelA are two channels.
+    controller = _CONTROLLER.search(locator)
+    if channel is not None and controller:
+        channel = controller.group(1) + channel
+    cpu = None
+    for text in (locator, bank):
+        match = _CPU.search(text) or _CPU_P.search(text)
+        if match:
+            cpu = int(match.group(1))
+            break
+    return {"cpu": cpu, "channel": channel}
+
+
 def parse_dmidecode_memory(text: str) -> Dict[str, Any]:
     """Modules, slots and error correction from `dmidecode -t memory`.
 
@@ -59,11 +95,14 @@ def parse_dmidecode_memory(text: str) -> Dict[str, Any]:
         current[key.strip()] = value.strip()
 
     modules = []
+    slots = []
     for dev in devices:
         size_kb = _size_kb(dev.get("Size", ""))
+        place = _location(dev.get("Locator", ""), dev.get("Bank Locator", ""))
+        slots.append({"slot": dev.get("Locator", ""), "size": max(size_kb, 0), **place})
         if size_kb <= 0:
             continue
-        module: Dict[str, Any] = {"size": size_kb, "size_text": dev.get("Size", "")}
+        module: Dict[str, Any] = {"size": size_kb, "size_text": dev.get("Size", ""), **place}
         for key, name in (("Locator", "slot"), ("Type", "type"),
                           ("Configured Memory Speed", "configured_speed"),
                           ("Speed", "max_speed"), ("Manufacturer", "manufacturer"),
@@ -75,19 +114,44 @@ def parse_dmidecode_memory(text: str) -> Dict[str, Any]:
         voltage = dev.get("Configured Voltage", "")
         if re.fullmatch(r"\d+(?:\.\d+)?\s*V", voltage):
             module["voltage"] = voltage
+        # Registered (buffered) modules are server memory: RDIMM.
+        detail = dev.get("Type Detail", "")
+        # "Unbuffered (Unregistered)" is the ordinary desktop module.
+        if re.search(r"(?<!un)(registered|buffered)", detail.lower()):
+            module["registered"] = True
+        rank = dev.get("Rank", "")
+        if rank.isdigit() and int(rank) > 0:
+            module["rank"] = int(rank)
+        part = _known(module.get("part_number"))
+        if part:
+            module["part_number"] = part
+        else:
+            module.pop("part_number", None)
         modules.append(module)
 
+    # Processors numbered from 0 (P0, Node0) are shown from 1, like PROC 1.
+    cpus = {entry["cpu"] for entry in slots if entry["cpu"] is not None}
+    if cpus and min(cpus) == 0:
+        for entry in slots + modules:
+            if entry.get("cpu") is not None:
+                entry["cpu"] += 1
+
     ecc = None
+    max_kb = 0.0
     for array in arrays:
-        if array.get("Use", "System Memory") == "System Memory" and array.get("Error Correction Type"):
+        if array.get("Use", "System Memory") != "System Memory":
+            continue
+        if ecc is None and array.get("Error Correction Type"):
             ecc = array["Error Correction Type"]
-            break
+        max_kb += _size_kb(array.get("Maximum Capacity", ""))
 
     return {
         "modules": modules,
+        "slots": slots,
         "slots_total": len(devices) or None,
         "slots_empty": len(devices) - len(modules),
         "error_correction": ecc,
+        "max_capacity_kb": max_kb or None,
     }
 
 
@@ -211,6 +275,8 @@ def read_memory(dmidecode_text: str = "", root: Any = "/") -> Dict[str, Any]:
         "error_correction": None,
         "slots_total": None,
         "slots_empty": None,
+        "max_capacity_bytes": None,
+        "slots": [],
     }
     modules = smbios["modules"]
     if modules:
@@ -221,7 +287,10 @@ def read_memory(dmidecode_text: str = "", root: Any = "/") -> Dict[str, Any]:
             error_correction=_error_correction(smbios["error_correction"]),
             slots_total=smbios["slots_total"],
             slots_empty=smbios["slots_empty"],
+            slots=smbios["slots"],
         )
+        if smbios["max_capacity_kb"]:
+            summary["max_capacity_bytes"] = int(smbios["max_capacity_kb"] * 1024)
     else:
         modules = read_edac_modules(root)
         if modules:

@@ -19,6 +19,8 @@ import {
   type CoralTPU,
   type UsbDevice,
   type ZramDevice,
+  type MemoryModule,
+  type MemorySlot,
   fetcher as swrFetcher,
 } from "../types/hardware"
 import { fetchApi } from "@/lib/api-config"
@@ -364,8 +366,126 @@ function ZramCard({ device, t }: { device: ZramDevice; t: TFunction }) {
   )
 }
 
-// RAM summary from the best source the hardware publishes, the SMBIOS or
-// EDAC modules when there are any, and compressed swap devices.
+// "DIMM 3" out of "PROC 1 DIMM 3", "DIMM0" out of "Controller0-ChannelA-DIMM0".
+function shortSlot(slot: string): string {
+  return slot.match(/dimm\s*[_-]?\s*[a-h]?\d+/i)?.[0] ?? slot
+}
+
+function eccLabel(value: string, t: TFunction): string {
+  if (value === "None") return t("hardware.memory.eccNone")
+  if (value === "Multi-bit ECC") return t("hardware.memory.eccMultiBit")
+  if (value === "Single-bit ECC") return t("hardware.memory.eccSingleBit")
+  return value
+}
+
+function channelMode(count: number, t: TFunction): string {
+  if (count === 1) return t("hardware.memory.singleChannel")
+  if (count === 2) return t("hardware.memory.dualChannel")
+  return t("hardware.memory.channels", { count })
+}
+
+type SlotGroup = { key: string; title: string; slots: MemorySlot[] }
+
+// Slots grouped by channel when the names carry one, by processor when they
+// only carry that, otherwise one group in board order.
+function groupSlots(slots: MemorySlot[], t: TFunction): { by: "channel" | "cpu" | "none"; groups: SlotGroup[] } {
+  const cpus = new Set(slots.map((slot) => slot.cpu).filter((cpu) => cpu !== null))
+  const multiCpu = cpus.size > 1
+  const by = slots.every((slot) => slot.channel) ? "channel" : slots.every((slot) => slot.cpu !== null) ? "cpu" : "none"
+  const groups: SlotGroup[] = []
+  for (const slot of slots) {
+    const key = by === "channel" ? `${slot.cpu ?? ""}-${slot.channel}` : by === "cpu" ? String(slot.cpu) : "all"
+    let group = groups.find((g) => g.key === key)
+    if (!group) {
+      const processor = t("hardware.memory.processor", { number: slot.cpu ?? "" })
+      const channel = t("hardware.memory.channel", { name: slot.channel ?? "" })
+      const title = by === "channel" ? (multiCpu && slot.cpu !== null ? `${processor} · ${channel}` : channel) : by === "cpu" ? processor : ""
+      group = { key, title, slots: [] }
+      groups.push(group)
+    }
+    group.slots.push(slot)
+  }
+  return { by, groups }
+}
+
+function moduleLocation(module: MemoryModule, multiCpu: boolean, t: TFunction): string {
+  const parts: string[] = []
+  if (module.cpu != null && (multiCpu || !module.channel)) parts.push(t("hardware.memory.processor", { number: module.cpu }))
+  if (module.channel) parts.push(t("hardware.memory.channel", { name: module.channel }))
+  if (parts.length === 0) return module.slot
+  return [...parts, shortSlot(module.slot)].join(" · ")
+}
+
+// A memory module drawn like the CPU chip, with the installed size on it.
+function ModuleDrawing({ size }: { size: string }) {
+  const contacts = Array.from({ length: 24 }, (_, i) => i)
+    .filter((i) => i !== 11)
+    .map((i) => `M${12 + i * 5.3} 74v12`)
+    .join("")
+  return (
+    <svg viewBox="0 0 150 90" className="h-auto w-[8.5rem] shrink-0" role="img" aria-label={size}>
+      <rect x="3" y="3" width="144" height="70" rx="8" className="fill-blue-500/10 stroke-blue-500" strokeWidth="2.5" />
+      {Array.from({ length: 6 }, (_, i) => (
+        <rect key={i} x={13 + i * 21.5} y="11" width="16" height="13" rx="2" className="fill-zinc-950 stroke-blue-500/40" strokeWidth="1" />
+      ))}
+      <text x="75" y="55" textAnchor="middle" className="fill-foreground" fontSize={size.length > 5 ? 19 : 22} fontWeight="700">{size}</text>
+      <path d={contacts} className="stroke-blue-500" strokeWidth="2.5" />
+    </svg>
+  )
+}
+
+// Cuts the key notch out of the bottom edge of a memory stick.
+const STICK_NOTCH_MASK: React.CSSProperties = {
+  maskImage: "linear-gradient(#000 0 0), linear-gradient(#000 0 0)",
+  maskSize: "100% 100%, 0.5rem 7px",
+  maskPosition: "0 0, 45% 100%",
+  maskRepeat: "no-repeat",
+  maskComposite: "exclude",
+  WebkitMaskImage: "linear-gradient(#000 0 0), linear-gradient(#000 0 0)",
+  WebkitMaskSize: "100% 100%, 0.5rem 7px",
+  WebkitMaskPosition: "0 0, 45% 100%",
+  WebkitMaskRepeat: "no-repeat",
+  WebkitMaskComposite: "xor",
+}
+
+// A memory stick drawn on its slot, with the slot name and size below.
+function SlotStick({ slot, label, t }: { slot: MemorySlot; label: string; t: TFunction }) {
+  const filled = slot.size > 0
+  return (
+    <div className="min-w-0 space-y-1.5" title={slot.slot}>
+      {filled ? (
+        <div className="relative h-12">
+          <div className="flex h-full items-center justify-evenly rounded-md border border-blue-500/60 bg-blue-600/35 px-1" style={STICK_NOTCH_MASK}>
+            {Array.from({ length: 5 }, (_, i) => (
+              <span key={i} className="h-[55%] w-[11%] rounded-[3px] border border-black/40 bg-zinc-950" />
+            ))}
+          </div>
+          {/* The outline of the key notch cut out of the stick. */}
+          <span
+            className="absolute bottom-0 h-[7px] w-2 rounded-t-[2px] border border-b-0 border-blue-500/60"
+            style={{ left: "calc((100% - 0.5rem) * 0.45)" }}
+          />
+        </div>
+      ) : (
+        <div className="flex h-12 items-center justify-center rounded-md border border-dashed border-border/80">
+          <span className="text-sm text-muted-foreground">{t("hardware.memory.empty")}</span>
+        </div>
+      )}
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="truncate text-muted-foreground">{label}</span>
+        {filled ? (
+          <span className="shrink-0 font-semibold text-blue-400">{formatMemory(slot.size, t)}</span>
+        ) : (
+          <span className="shrink-0 text-muted-foreground">—</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// RAM summary from the best source the hardware publishes, a map of the
+// slots and the modules when the SMBIOS or EDAC lists them, and compressed
+// swap devices.
 function MemorySection({ data, t }: { data: HardwareData; t: TFunction }) {
   const memory = data.memory
   const modules = data.memory_modules ?? []
@@ -375,11 +495,197 @@ function MemorySection({ data, t }: { data: HardwareData; t: TFunction }) {
   const usable = memory?.usable_bytes || 0
   if (!installed && !usable && modules.length === 0 && zramDevices.length === 0) return null
 
+  const slots: MemorySlot[] = memory?.slots?.length
+    ? memory.slots
+    : modules.map((module) => ({ slot: module.slot, size: Number(module.size) || 0, cpu: module.cpu ?? null, channel: module.channel ?? null }))
+  const { by, groups } = groupSlots(slots, t)
+  const cpus = [...new Set(slots.map((slot) => slot.cpu).filter((cpu): cpu is number => cpu !== null))]
+  const multiCpu = cpus.length > 1
+
   const slotsTotal = memory?.slots_total || 0
-  const errorCorrection = memory?.error_correction
-  const badge = modules.length > 0
-    ? t(modules.length === 1 ? "hardware.counts.installedOne" : "hardware.counts.installed", { count: modules.length })
-    : installed || usable ? formatMemory((installed || usable) / 1024, t) : ""
+  const slotsUsed = slotsTotal - (memory?.slots_empty || 0)
+  const badge = slotsTotal > 0
+    ? t("hardware.memory.slotsBadge", { used: slotsUsed, total: slotsTotal })
+    : modules.length > 0
+      ? t(modules.length === 1 ? "hardware.counts.installedOne" : "hardware.counts.installed", { count: modules.length })
+      : ""
+
+  const total = installed || usable
+  const maxCapacity = memory?.max_capacity_bytes && memory.max_capacity_bytes >= installed ? memory.max_capacity_bytes : 0
+
+  const channels = new Set(modules.filter((module) => module.channel).map((module) => `${module.cpu ?? ""}-${module.channel}`))
+  const formFactors = new Set(modules.map((module) => (module.registered ? "RDIMM" : module.form_factor)).filter(Boolean))
+
+  // Memory each processor holds; only worth a line when there are several.
+  let balance: { even: boolean; detail: string } | null = null
+  if (multiCpu) {
+    const perCpu = cpus.map((cpu) => ({ cpu, size: slots.filter((slot) => slot.cpu === cpu).reduce((sum, slot) => sum + slot.size, 0) }))
+    balance = {
+      even: perCpu.every((entry) => entry.size === perCpu[0].size),
+      detail: perCpu.map((entry) => `${t("hardware.memory.processor", { number: entry.cpu })}: ${formatMemory(entry.size, t)}`).join(" · "),
+    }
+  }
+
+  // Short size: "64 GB", "7.8 GB", "1 TB".
+  const shortSize = (bytes: number) => {
+    const gb = bytes / 1024 ** 3
+    if (gb >= 1024) return `${+(gb / 1024).toFixed(1)} TB`
+    return `${gb >= 10 ? Math.round(gb) : +gb.toFixed(1)} GB`
+  }
+  // "2 × 8 GB" when the modules are alike, "16 GB + 8 GB" when they are not.
+  const moduleSizes = modules.map((module) => Number(module.size) || 0).filter((size) => size > 0)
+  const composition = moduleSizes.length === 0
+    ? ""
+    : moduleSizes.every((size) => size === moduleSizes[0])
+      ? `${moduleSizes.length} × ${shortSize(moduleSizes[0] * 1024)}`
+      : [...moduleSizes].sort((x, y) => y - x).map((size) => shortSize(size * 1024)).join(" + ")
+
+  // Modules running below the speed they are rated for.
+  const rated = modules
+    .map((module) => module.max_speed)
+    .filter((speed): speed is string => Boolean(speed))
+  const ratedSpeed = rated.length && rated.every((speed) => speed === rated[0]) ? rated[0] : null
+  const runsSlower = Boolean(
+    ratedSpeed && memory?.speed && Number(memory.speed.replace(/[^0-9]/g, "")) < Number(ratedSpeed.replace(/[^0-9]/g, "")),
+  )
+  const formFactor = formFactors.size === 1 ? ([...formFactors][0] as string) : ""
+  const mode = multiCpu
+    ? t("hardware.memory.processors", { count: cpus.length })
+    : channels.size > 0 ? channelMode(channels.size, t) : ""
+
+  // The same squares as the CPU caches: type, speed and mode.
+  const tiles: Array<{ label: string; color: string; value: React.ReactNode }> = []
+  if (memory?.type || formFactor) {
+    tiles.push({ label: t("hardware.labels.type"), color: "bg-cyan-500/15 text-cyan-500", value: [memory?.type, formFactor].filter(Boolean).join(" ") })
+  }
+  if (memory?.speed) {
+    tiles.push({
+      label: t("hardware.labels.speed"),
+      color: "bg-blue-500/15 text-blue-500",
+      value: runsSlower ? (
+        <>
+          <span className="text-amber-500">{memory.speed}</span>
+          <span className="ml-1 text-xs font-normal text-muted-foreground sm:ml-0 sm:block">{t("hardware.memory.ratedSpeed", { value: ratedSpeed ?? "" })}</span>
+        </>
+      ) : memory.speed,
+    })
+  }
+  if (mode) tiles.push({ label: t("hardware.memory.mode"), color: "bg-purple-500/15 text-purple-500", value: mode })
+
+  // Installed memory against the most the board takes, and how it can grow.
+  const slotsEmpty = memory?.slots_empty || 0
+  const capacityHint = !maxCapacity
+    ? ""
+    : installed >= maxCapacity
+      ? t("hardware.memory.boardFull")
+      : slotsEmpty > 0
+        ? t(slotsEmpty === 1 ? "hardware.memory.freeSlotOne" : "hardware.memory.freeSlots", { count: slotsEmpty })
+        : slotsTotal > 0 ? t("hardware.memory.allSlotsFull") : ""
+
+  const capacity = maxCapacity > 0 && installed > 0 && (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-4 text-sm">
+        <span className="shrink-0 text-muted-foreground">{t("hardware.memory.maxCapacity")}</span>
+        <span className="text-right">
+          <span className="font-semibold">{shortSize(installed)}</span>
+          <span className="text-muted-foreground"> {t("hardware.memory.ofMax", { max: shortSize(maxCapacity) })}</span>
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+        <div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.max(2, Math.min((installed / maxCapacity) * 100, 100))}%` }} />
+      </div>
+      {capacityHint && <p className="mt-1.5 text-sm text-muted-foreground">{capacityHint}</p>}
+    </div>
+  )
+
+  const summary = total > 0 && (
+    <div className="flex min-w-0 flex-col justify-center gap-4 rounded-lg border border-border/30 bg-background/60 p-4">
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-5">
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <ModuleDrawing size={shortSize(total)} />
+          {composition && <span className="text-sm text-muted-foreground">{composition}</span>}
+        </div>
+        <div className="w-full min-w-0 flex-1 space-y-3">
+          {modules.length === 0 && (
+            <p className="text-center text-sm text-muted-foreground sm:text-left">{t("hardware.memory.noModules")}</p>
+          )}
+          {memory?.error_correction && (
+            <div className="flex items-baseline justify-between gap-4 text-sm">
+              <span className="shrink-0 text-muted-foreground">{t("hardware.memory.errorCorrection")}</span>
+              <span className="text-right font-medium">{eccLabel(memory.error_correction, t)}</span>
+            </div>
+          )}
+          {capacity}
+        </div>
+      </div>
+      {tiles.length > 0 && (
+        // The same squares as the CPU caches; rows on a phone.
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {tiles.map((tile) => (
+            <div
+              key={tile.label}
+              className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/40 p-2.5 sm:min-h-[4.5rem] sm:flex-col sm:items-start sm:justify-between sm:gap-2"
+            >
+              <span className={`w-fit shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${tile.color}`}>{tile.label}</span>
+              <span className="text-right text-sm font-medium leading-snug sm:text-left">{tile.value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {balance && (
+        <p className={cn("text-sm", balance.even ? "text-muted-foreground" : "text-amber-500")}>
+          {balance.even ? t("hardware.memory.balanced") : t("hardware.memory.unbalanced", { detail: balance.detail })}
+        </p>
+      )}
+    </div>
+  )
+
+  const groupSummary = (group: SlotGroup) => {
+    const filled = group.slots.filter((slot) => slot.size > 0)
+    const size = formatMemory(filled.reduce((sum, slot) => sum + slot.size, 0), t)
+    return group.slots.length > 1
+      ? `${size} · ${t("hardware.memory.groupSlots", { used: filled.length, total: group.slots.length })}`
+      : filled.length ? size : ""
+  }
+
+  const map = slots.length > 0 && (
+    <div className="rounded-lg border border-border/30 bg-background/60 p-4">
+      <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("hardware.memory.slotMap")}</h3>
+      {by === "channel" ? (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+          {groups.map((group) => (
+            <div key={group.key} className="min-w-0 space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="truncate text-sm font-semibold">{group.title}</span>
+                <span className="shrink-0 text-sm text-muted-foreground">{groupSummary(group)}</span>
+              </div>
+              {group.slots.map((slot, index) => (
+                <SlotStick key={index} slot={slot} label={shortSlot(slot.slot)} t={t} />
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {groups.map((group) => (
+            <div key={group.key} className="space-y-2">
+              {group.title && (
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold">{group.title}</span>
+                  <span className="text-sm text-muted-foreground">{groupSummary(group)}</span>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {group.slots.map((slot, index) => (
+                  <SlotStick key={index} slot={slot} label={by === "cpu" ? shortSlot(slot.slot) : slot.slot} t={t} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <Card className="border-border/50 bg-card/50 p-6">
@@ -391,89 +697,58 @@ function MemorySection({ data, t }: { data: HardwareData; t: TFunction }) {
         )}
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {(installed > 0 || usable > 0) && (
-          <div className="space-y-1 rounded-lg border border-border/30 bg-background/60 p-4">
-            {installed > 0 && (
-              <MemoryRow label={t("hardware.memory.installed")}>
-                <span className="text-green-500">{formatMemory(installed / 1024, t)}</span>
-              </MemoryRow>
-            )}
-            {usable > 0 && <MemoryRow label={t("hardware.memory.usable")}>{formatMemory(usable / 1024, t)}</MemoryRow>}
-            {memory?.type && <MemoryRow label={t("hardware.labels.type")}>{memory.type}</MemoryRow>}
-            {memory?.speed && <MemoryRow label={t("hardware.labels.speed")}>{memory.speed}</MemoryRow>}
-            {errorCorrection && (
-              <MemoryRow label={t("hardware.memory.errorCorrection")}>
-                {errorCorrection === "None" ? t("hardware.memory.noEcc") : errorCorrection}
-              </MemoryRow>
-            )}
-            {slotsTotal > 0 && (
-              <MemoryRow label={t("hardware.memory.slots")}>
-                {t("hardware.memory.slotsInUse", { used: slotsTotal - (memory?.slots_empty || 0), total: slotsTotal })}
-              </MemoryRow>
-            )}
+      {map ? (
+        <>
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            {summary}
+            {map}
           </div>
-        )}
-        {zramDevices.map((device) => <ZramCard key={device.name} device={device} t={t} />)}
-      </div>
+          {zramDevices.length > 0 && (
+            <div className="grid gap-3 pt-3 md:grid-cols-2 lg:grid-cols-3">
+              {zramDevices.map((device) => <ZramCard key={device.name} device={device} t={t} />)}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {summary}
+          {zramDevices.map((device) => <ZramCard key={device.name} device={device} t={t} />)}
+        </div>
+      )}
 
       {modules.length > 0 ? (
         <div className="pt-4">
           <h3 className="mb-3 text-sm font-semibold">{t("hardware.sections.memoryModules")}</h3>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {modules.map((module, index) => (
-              <div key={index} className="rounded-lg border border-border/30 bg-background/60 p-4">
-                <div className="mb-2 font-medium text-sm">{module.slot}</div>
-                <div className="space-y-1">
-                  {module.size && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.size")}</span>
-                      <span className="font-medium text-green-500">{formatMemory(module.size, t)}</span>
-                    </div>
-                  )}
-                  {module.type && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.type")}</span>
-                      <span className="font-medium">{module.type}</span>
-                    </div>
-                  )}
-                  {(module.configured_speed || module.max_speed) && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.speed")}</span>
-                      <span className="font-medium">
-                        {module.configured_speed && module.max_speed && module.configured_speed !== module.max_speed ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className={module.configured_speed.replace(/[^0-9]/g, '') < module.max_speed.replace(/[^0-9]/g, '') ? "text-orange-500" : "text-blue-500"}>
-                              {module.configured_speed}
-                            </span>
-                            <span className="text-xs text-muted-foreground">{t("hardware.values.max", { value: module.max_speed })}</span>
-                          </span>
-                        ) : (
-                          <span>{module.configured_speed || module.max_speed}</span>
-                        )}
-                      </span>
-                    </div>
-                  )}
-                  {module.voltage && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.voltage")}</span>
-                      <span className="font-medium">{module.voltage}</span>
-                    </div>
-                  )}
-                  {module.manufacturer && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{t("hardware.labels.manufacturer")}</span>
-                      <span className="font-medium text-right">{module.manufacturer}</span>
-                    </div>
-                  )}
+          <div className="divide-y divide-border/30 overflow-hidden rounded-lg border border-border/30 bg-background/60">
+            {modules.map((module, index) => {
+              const slower = module.configured_speed && module.max_speed && module.configured_speed !== module.max_speed
+                && Number(module.configured_speed.replace(/[^0-9]/g, "")) < Number(module.max_speed.replace(/[^0-9]/g, ""))
+              const kind = [module.type, module.registered ? "RDIMM" : module.form_factor].filter(Boolean).join(" ")
+              const electrical = [
+                module.voltage,
+                module.rank ? t(module.rank === 1 ? "hardware.memory.rankOne" : "hardware.memory.ranks", { count: module.rank }) : "",
+              ].filter(Boolean).join(" · ")
+              const maker = [module.manufacturer, module.part_number].filter(Boolean).join(" · ")
+              return (
+                <div
+                  key={index}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 px-4 py-2.5 text-sm md:grid-cols-[minmax(9rem,1.4fr)_5rem_minmax(6rem,1fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(8rem,1.6fr)]"
+                >
+                  <span className="truncate font-medium" title={module.slot}>{moduleLocation(module, multiCpu, t)}</span>
+                  <span className="text-right font-semibold text-green-500 md:text-left">{module.size ? formatMemory(module.size, t) : ""}</span>
+                  <span className="whitespace-nowrap text-muted-foreground">{kind}</span>
+                  <span className={cn("whitespace-nowrap text-right md:text-left", slower ? "text-orange-500" : "")}>
+                    {module.configured_speed || module.max_speed}
+                    {slower && <span className="ml-1 text-xs text-muted-foreground">{t("hardware.values.max", { value: module.max_speed ?? "" })}</span>}
+                  </span>
+                  <span className="col-span-2 whitespace-nowrap text-muted-foreground md:col-span-1">{electrical}</span>
+                  <span className="col-span-2 text-muted-foreground [overflow-wrap:anywhere] md:col-span-1 md:truncate" title={maker}>{maker}</span>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
-      ) : (installed > 0 || usable > 0) && (
-        <p className="pt-4 text-sm text-muted-foreground">{t("hardware.memory.noModules")}</p>
-      )}
+      ) : null}
     </Card>
   )
 }
