@@ -195,6 +195,113 @@ class CollectionRoutes(unittest.TestCase):
         self.assertEqual([c["name"] for c in collections.list_collections(old_owner)],
                          ["Saved", "Work"])
 
+    def test_reset_with_another_username_isolates_collections_but_keeps_api_tokens(self):
+        # A procede de la versión anterior: no tiene campo y su owner es local:<uid>.
+        config = auth_manager.load_auth_config()
+        config["users"][0].pop("collection_owner")
+        self.assertTrue(auth_manager.save_auth_config(config))
+        alice_token = auth_manager.generate_token("admin")
+        alice = auth_manager.find_user("admin")
+        self.assertNotIn("collection_owner", alice)
+        alice_owner = auth_manager.account_owner_key("admin")
+        self.assertEqual(alice_owner, collections.LOCAL_ACCOUNT_PREFIX + alice["uid"])
+        api = self.api_token("admin", "full_admin")
+        work = self.call("POST", "/api/catalog/collections", alice_token,
+                         json={"name": "Work", "item_key": "cs:plex"})
+        self.assertEqual(work.status_code, 201, work.json)
+        work_id = work.json["collection"]["id"]
+        saved_id = self.saved_id(alice_token)
+        added = self.call("PUT", f"/api/catalog/collections/{saved_id}/items", alice_token,
+                          json={"item_key": "oci:jellyfin", "present": True})
+        self.assertEqual(added.status_code, 200, added.json)
+
+        self.assertTrue(auth_manager.choose_access_mode("read_only")[0])
+        previous = auth_manager.load_auth_config()[auth_manager.PREVIOUS_ADMIN]
+        self.assertEqual(previous["username"], "admin")
+        self.assertEqual(previous["collection_owner"], alice["uid"])
+        self.assertTrue(auth_manager.setup_auth("bob", OTHER)[0])
+        bob = auth_manager.find_user("bob")
+        bob_token = auth_manager.generate_token("bob")
+        bob_owner = auth_manager.account_owner_key("bob")
+        # La continuidad del uid es solo para API; no comparte el owner.
+        self.assertEqual(bob["uid"], alice["uid"])
+        self.assertNotEqual(bob["collection_owner"], alice["uid"])
+        self.assertNotEqual(bob_owner, alice_owner)
+        self.assertEqual(auth_manager.verify_token_full(api), ("bob", "full_admin"))
+
+        # Ni la sesión de B ni el token API transferido leen o modifican A.
+        for label, token in (("bob", bob_token), ("api", api)):
+            with self.subTest(account=label):
+                listed = self.call("GET", "/api/catalog/collections", token)
+                self.assertEqual(listed.status_code, 200, listed.json)
+                self.assertEqual(
+                    [(c["name"], c["item_keys"]) for c in listed.json["collections"]],
+                    [("Saved", [])])
+                for collection_id in (saved_id, work_id):
+                    with self.subTest(account=label, collection_id=collection_id):
+                        self.assertEqual(self.call(
+                            "PATCH", f"/api/catalog/collections/{collection_id}", token,
+                            json={"name": "Mine"}).status_code, 404)
+                        self.assertEqual(self.call(
+                            "DELETE", f"/api/catalog/collections/{collection_id}",
+                            token).status_code, 404)
+                        self.assertEqual(self.call(
+                            "PUT", f"/api/catalog/collections/{collection_id}/items", token,
+                            json={"item_key": "oci:stolen", "present": True}).status_code, 404)
+
+        # Todos los intentos anteriores conservan íntegras las filas de A.
+        preserved = collections.list_collections(alice_owner)
+        self.assertEqual([(c["name"], c["item_keys"]) for c in preserved],
+                         [("Saved", ["oci:jellyfin"]), ("Work", ["cs:plex"])])
+
+    def test_reset_with_same_username_and_complete_snapshot_keeps_collections(self):
+        token = auth_manager.generate_token("admin")
+        owner = auth_manager.account_owner_key("admin")
+        created = self.call("POST", "/api/catalog/collections", token,
+                            json={"name": "Work", "item_key": "cs:plex"})
+        self.assertEqual(created.status_code, 201, created.json)
+        work_id = created.json["collection"]["id"]
+        self.assertTrue(auth_manager.choose_access_mode("read_only")[0])
+        previous = auth_manager.load_auth_config()[auth_manager.PREVIOUS_ADMIN]
+        self.assertEqual(previous["username"], "admin")
+        self.assertEqual(previous["collection_owner"], owner[len(collections.LOCAL_ACCOUNT_PREFIX):])
+
+        self.assertTrue(auth_manager.setup_auth("admin", OTHER)[0])
+        recreated = auth_manager.find_user("admin")
+        self.assertEqual(recreated["collection_owner"], owner[len(collections.LOCAL_ACCOUNT_PREFIX):])
+        listed = self.call("GET", "/api/catalog/collections",
+                           auth_manager.generate_token("admin"))
+        self.assertEqual(listed.status_code, 200, listed.json)
+        self.assertEqual([(c["name"], c["item_keys"]) for c in listed.json["collections"]],
+                         [("Saved", []), ("Work", ["cs:plex"])])
+        renamed = self.call("PATCH", f"/api/catalog/collections/{work_id}",
+                            auth_manager.generate_token("admin"), json={"name": "Office"})
+        self.assertEqual(renamed.status_code, 200, renamed.json)
+
+    def test_old_reset_snapshot_does_not_restore_the_collection_owner(self):
+        token = auth_manager.generate_token("admin")
+        old_owner = auth_manager.account_owner_key("admin")
+        old_collection_owner = auth_manager.find_user("admin")["collection_owner"]
+        created = self.call("POST", "/api/catalog/collections", token, json={"name": "Work"})
+        self.assertEqual(created.status_code, 201, created.json)
+        self.assertTrue(auth_manager.choose_access_mode("read_only")[0])
+        config = auth_manager.load_auth_config()
+        config[auth_manager.PREVIOUS_ADMIN].pop("username")
+        config[auth_manager.PREVIOUS_ADMIN].pop("collection_owner")
+        self.assertTrue(auth_manager.save_auth_config(config))
+
+        # Un registro previo a esta corrección no acredita continuidad: fail closed.
+        self.assertTrue(auth_manager.setup_auth("admin", OTHER)[0])
+        recreated = auth_manager.find_user("admin")
+        self.assertNotEqual(recreated["collection_owner"], old_collection_owner)
+        listed = self.call("GET", "/api/catalog/collections",
+                           auth_manager.generate_token("admin"))
+        self.assertEqual(listed.status_code, 200, listed.json)
+        self.assertEqual([(c["name"], c["item_keys"]) for c in listed.json["collections"]],
+                         [("Saved", [])])
+        self.assertEqual([c["name"] for c in collections.list_collections(old_owner)],
+                         ["Saved", "Work"])
+
     def test_monitors_without_accounts_share_the_local_owner(self):
         auth_manager.choose_access_mode("open")
         created = self.call("POST", "/api/catalog/collections",

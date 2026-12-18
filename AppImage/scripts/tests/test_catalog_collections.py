@@ -371,7 +371,7 @@ class CollectionInitializationTests(CollectionTestCase):
 
     def test_a_blocked_migration_quarantines_and_retries_the_marker(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         auth_path = auth_manager.AUTH_CONFIG_FILE
         valid_config = auth_path.read_text(encoding="utf-8")
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
@@ -533,7 +533,7 @@ class CollectionLimitTests(CollectionTestCase):
 
     def test_migration_keeps_every_entry_when_the_merge_exceeds_the_limit(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         with mock.patch.object(collections, "MAX_ITEMS_PER_COLLECTION", 4):
             self.legacy_rows([("alice", "Saved", True,
                                [f"oci:old-{i}" for i in range(3)])])
@@ -588,7 +588,8 @@ class OwnerIsolationTests(CollectionTestCase):
     def test_local_oidc_and_proxmox_accounts_use_different_stable_keys(self):
         alice = self.local_account("alice")
         local_key = auth_manager.account_owner_key("alice")
-        self.assertEqual(local_key, collections.LOCAL_ACCOUNT_PREFIX + alice["uid"])
+        self.assertEqual(local_key, collections.LOCAL_ACCOUNT_PREFIX + alice["collection_owner"])
+        self.assertNotEqual(alice["collection_owner"], alice["uid"])
         self.assertNotIn("alice", local_key)
         self.assertEqual(auth_manager.account_owner_key("oidc:subject-1"), "oidc:subject-1")
         self.assertEqual(auth_manager.account_owner_key("root@pam"), "proxmox:root@pam")
@@ -604,6 +605,27 @@ class OwnerIsolationTests(CollectionTestCase):
         self.assertNotEqual(local_key, auth_manager.account_owner_key("oidc:alice"))
         self.assertNotEqual(local_key, auth_manager.account_owner_key("alice@pve"))
 
+    def test_existing_account_without_collection_owner_keeps_its_legacy_owner(self):
+        alice = self.local_account("alice")
+        legacy_owner = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        saved = self.saved(legacy_owner)
+        collections.set_item(legacy_owner, saved["id"], "oci:jellyfin", True)
+        auth_path = auth_manager.AUTH_CONFIG_FILE
+        stored = json.loads(auth_path.read_text(encoding="utf-8"))
+        stored_user = next(user for user in stored["users"] if user["username"] == "alice")
+        del stored_user["collection_owner"]
+        auth_path.write_text(json.dumps(stored), encoding="utf-8")
+
+        # El fallback conserva el owner sin reescribir auth.json ni sus filas.
+        before = auth_path.read_bytes()
+        loaded = auth_manager.load_auth_config()
+        existing = next(user for user in loaded["users"] if user["username"] == "alice")
+        self.assertNotIn("collection_owner", existing)
+        self.assertEqual(auth_manager.account_owner_key("alice"), legacy_owner)
+        self.assertEqual(collections.list_collections(legacy_owner)[0]["item_keys"],
+                         ["oci:jellyfin"])
+        self.assertEqual(auth_path.read_bytes(), before)
+
     def test_a_recreated_local_account_cannot_see_or_change_the_previous_data(self):
         old = self.local_account("alice")
         old_owner = auth_manager.account_owner_key("alice")
@@ -614,6 +636,7 @@ class OwnerIsolationTests(CollectionTestCase):
         self.assertTrue(auth_manager.delete_user("alice")[0])
         new = self.local_account("alice")
         self.assertNotEqual(old["uid"], new["uid"])
+        self.assertNotEqual(old["collection_owner"], new["collection_owner"])
         new_owner = auth_manager.account_owner_key("alice")
         self.assertNotEqual(old_owner, new_owner)
 
@@ -631,7 +654,7 @@ class OwnerIsolationTests(CollectionTestCase):
                 with self.assertRaises(collections.CollectionError) as raised:
                     change()
                 self.assertEqual((raised.exception.code, raised.exception.status), ("not_found", 404))
-        # The old rows are still in the database under the old uid key.
+        # Las filas antiguas siguen conservadas bajo su owner de colecciones.
         self.assertIn(old_owner, self.owners_in_db())
         self.assertEqual(
             collections.list_collections(old_owner)[1]["item_keys"], ["cs:plex"])
@@ -640,7 +663,7 @@ class OwnerIsolationTests(CollectionTestCase):
 class OwnerMigrationTests(CollectionTestCase):
     def test_legitimate_legacy_migration_preserves_reads_and_writes(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin", "cs:plex"]),
                           ("alice", "Work", False, ["pmx:abc123"])])
         listed = collections.list_collections(target)
@@ -673,7 +696,7 @@ class OwnerMigrationTests(CollectionTestCase):
         # El alta posterior recibe un uid nuevo, pero el nombre por sí solo no
         # prueba que sea la cuenta dueña de las filas legadas.
         alice = self.local_account("alice")
-        new_owner = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        new_owner = auth_manager.account_owner_key("alice", user=alice)
         listed = collections.list_collections(new_owner)
         self.assertEqual([(c["name"], c["item_keys"]) for c in listed], [("Saved", [])])
         for change in (lambda: collections.rename_collection(new_owner, legacy_ids[1], "Mine"),
@@ -695,7 +718,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_delete_and_recreate_before_retry_cannot_claim_legacy_rows(self):
         old = self.local_account("alice")
-        old_owner = collections.LOCAL_ACCOUNT_PREFIX + old["uid"]
+        old_owner = auth_manager.account_owner_key("alice", user=old)
         self.legacy_rows([("alice", "Saved", True, ["oci:private"]),
                           ("alice", "Work", False, ["cs:plex"])])
         legacy_ids = self.collection_ids("alice")
@@ -719,7 +742,7 @@ class OwnerMigrationTests(CollectionTestCase):
         self.assertTrue(auth_manager.delete_user("alice")[0])
         new = self.local_account("alice")
         self.assertNotEqual(old["uid"], new["uid"])
-        new_owner = collections.LOCAL_ACCOUNT_PREFIX + new["uid"]
+        new_owner = auth_manager.account_owner_key("alice", user=new)
         self.assertNotEqual(old_owner, new_owner)
         listed = collections.list_collections(new_owner)
         self.assertEqual([(c["name"], c["item_keys"]) for c in listed], [("Saved", [])])
@@ -765,8 +788,8 @@ class OwnerMigrationTests(CollectionTestCase):
 
         # Creating a new account with the same name gets only its own Saved.
         ghost = self.local_account("ghost")
-        new_owner = collections.owner_for({"username": "ghost",
-                                           "owner": collections.LOCAL_ACCOUNT_PREFIX + ghost["uid"]})
+        new_owner = collections.owner_for({
+            "username": "ghost", "owner": auth_manager.account_owner_key("ghost", user=ghost)})
         listed = collections.list_collections(new_owner)
         self.assertEqual([(c["name"], c["item_keys"]) for c in listed], [("Saved", [])])
         # The old rows are still preserved under the orphan key.
@@ -784,7 +807,7 @@ class OwnerMigrationTests(CollectionTestCase):
         local = collections.list_collections(collections.LOCAL_OWNER)
         self.assertEqual(local[0]["item_keys"], [])
         account = collections.list_collections(
-            collections.LOCAL_ACCOUNT_PREFIX + alice["uid"])
+            auth_manager.account_owner_key("local"))
         self.assertEqual([(c["name"], c["item_keys"]) for c in account], [("Saved", [])])
         quarantine = collections.AMBIGUOUS_LOCAL_OWNER
         self.assertIn(quarantine, self.owners_in_db())
@@ -800,7 +823,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_a_structurally_invalid_auth_config_quarantines_legacy_rows(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
         auth_path = auth_manager.AUTH_CONFIG_FILE
         valid_config = auth_path.read_text(encoding="utf-8")
@@ -834,7 +857,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_a_missing_auth_config_quarantines_named_and_local_rows(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         auth_path = auth_manager.AUTH_CONFIG_FILE
         valid_config = auth_path.read_text(encoding="utf-8")
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"]),
@@ -867,7 +890,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_an_auth_config_read_error_quarantines_legacy_rows(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"]),
                           ("local", "Saved", True, ["cs:plex"])])
         orphan = collections.ORPHAN_OWNER_PREFIX + hashlib.sha256(b"alice").hexdigest()
@@ -896,7 +919,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_a_change_between_reads_uses_the_single_validated_snapshot(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
         valid_config = auth_manager.AUTH_CONFIG_FILE.read_text(encoding="utf-8")
         empty_config = json.dumps(auth_manager._empty_auth_config())
@@ -910,7 +933,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_completed_owner_migration_does_not_rescan_legacy_owners(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
         self.assertEqual(collections.list_collections(target)[0]["item_keys"], ["oci:jellyfin"])
 
@@ -926,7 +949,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_migrating_into_an_existing_collection_merges_its_entries(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:old"]),
                           ("alice", "Work", False, ["cs:old"])])
         conn = sqlite3.connect(self.db)
@@ -955,7 +978,7 @@ class OwnerMigrationTests(CollectionTestCase):
 
     def test_migration_is_idempotent(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:jellyfin"])])
         first = collections.list_collections(target)
         second = collections.list_collections(target)
@@ -1019,7 +1042,7 @@ class HealthPersistenceMigrationRollbackTests(CollectionTestCase):
 
     def test_a_mid_migration_failure_rolls_back_and_retries_on_next_start(self):
         alice = self.local_account("alice")
-        target = collections.LOCAL_ACCOUNT_PREFIX + alice["uid"]
+        target = auth_manager.account_owner_key("alice", user=alice)
         self.legacy_rows([("alice", "Saved", True, ["oci:old"])])
         conn = sqlite3.connect(self.db)
         try:

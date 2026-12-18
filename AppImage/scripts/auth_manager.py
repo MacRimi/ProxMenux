@@ -144,7 +144,7 @@ def _validate_auth_config(config):
         users = config["users"]
         if not isinstance(users, list):
             raise ValueError("users list in auth.json is invalid")
-        usernames, uids = set(), set()
+        usernames, uids, collection_owners = set(), set(), set()
         for user in users:
             if (not isinstance(user, dict)
                     or not isinstance(user.get("username"), str)
@@ -154,10 +154,17 @@ def _validate_auth_config(config):
                 raise ValueError("users list in auth.json is invalid")
             username = user["username"].lower()
             uid = user["uid"]
-            if username in usernames or uid in uids:
+            # Los archivos anteriores no tienen collection_owner: su owner
+            # legítimo es el uid que ya utilizaban las colecciones.
+            collection_owner = user.get("collection_owner", uid)
+            if not isinstance(collection_owner, str) or not collection_owner:
+                raise ValueError("users list in auth.json is invalid")
+            if (username in usernames or uid in uids
+                    or collection_owner in collection_owners):
                 raise ValueError("users list in auth.json contains duplicates")
             usernames.add(username)
             uids.add(uid)
+            collection_owners.add(collection_owner)
     return config
 
 
@@ -241,8 +248,21 @@ PREVIOUS_ADMIN = "previous_admin"
 _NEW_USERNAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 
 
+def _collection_owner_id(user):
+    """Identificador de colecciones; los usuarios antiguos usan su uid."""
+    if not isinstance(user, dict):
+        return None
+    owner = user.get("collection_owner", user.get("uid"))
+    return owner if isinstance(owner, str) and owner else None
+
+
 def _new_user(username, password_hash, profile, legacy=False, **fields):
-    user = {"uid": secrets.token_hex(8), "username": username, "password_hash": password_hash,
+    uid = fields.pop("uid", None) or secrets.token_hex(8)
+    # El owner de colecciones es independiente incluso cuando el uid se
+    # reutiliza.
+    collection_owner = fields.pop("collection_owner", None) or secrets.token_hex(8)
+    user = {"uid": uid, "collection_owner": collection_owner,
+            "username": username, "password_hash": password_hash,
             "display_name": None, "totp_enabled": False, "totp_secret": None, "backup_codes": [],
             "last_totp_counter": None, "profile": profile, "legacy": legacy,
             "created_at": datetime.utcnow().isoformat() + "Z"}
@@ -251,12 +271,16 @@ def _new_user(username, password_hash, profile, legacy=False, **fields):
 
 
 def _user_from_top_level(config):
-    return _new_user(config["username"], config["password_hash"], "admin", legacy=True,
+    user = _new_user(config["username"], config["password_hash"], "admin", legacy=True,
                      display_name=config.get("display_name"),
                      totp_enabled=bool(config.get("totp_enabled")),
                      totp_secret=config.get("totp_secret"),
                      backup_codes=config.get("backup_codes") or [],
                      last_totp_counter=config.get("last_totp_counter"))
+    # Al normalizar una cuenta existente no se inventa un owner nuevo: el
+    # campo ausente conserva el fallback local:<uid> sin migración de owner.
+    user.pop("collection_owner")
+    return user
 
 
 def _primary(config):
@@ -267,12 +291,18 @@ def _primary(config):
 
 
 def _remember_primary(config):
-    """Keep the identity of the main administrator before the users go (see
-    PREVIOUS_ADMIN)."""
+    """Conserva la identidad del administrador antes de eliminar los usuarios.
+
+    El uid mantiene los tokens API. Username y collection_owner solo se usan
+    para recuperar colecciones cuando el alta posterior aporta la misma
+    continuidad explícita; un previous_admin antiguo no la demuestra.
+    """
     users = config.get("users")
     primary = _primary(config) if isinstance(users, list) and users else None
     if primary and primary.get("uid"):
         config[PREVIOUS_ADMIN] = {"uid": primary["uid"],
+                                  "username": primary.get("username"),
+                                  "collection_owner": _collection_owner_id(primary),
                                   "session_version": int(primary.get("session_version") or 0)}
 
 
@@ -875,12 +905,12 @@ OIDC_PREFIX = "oidc:"
 # The identity a plugin token reads the Monitor API with (plugin_access.py).
 PLUGIN_PREFIX = "plugin:"
 
-# Stable owner keys of the server-side state kept per account (catalog
-# collections, and any future state that follows the same rule). They are
-# derived here from the verified account, never taken from the request:
-# local accounts use their uid, OIDC subjects their immutable subject and
-# Proxmox accounts their user id with its realm. Prefixes keep every kind
-# of account apart even when their visible names match.
+# Claves estables del estado del servidor separado por cuenta (colecciones
+# del catálogo y cualquier estado futuro que siga la misma regla). Se derivan
+# de la cuenta verificada, nunca de la petición: las cuentas locales usan
+# collection_owner, los sujetos OIDC su subject inmutable y las cuentas de
+# Proxmox su user id con el realm. Los prefijos mantienen separados los tipos
+# de cuenta aunque coincidan sus nombres visibles.
 LOCAL_OWNER_PREFIX = "local:"
 OIDC_OWNER_PREFIX = "oidc:"
 PROXMOX_OWNER_PREFIX = "proxmox:"
@@ -889,13 +919,14 @@ _PROXMOX_USERID = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
 
 
 def account_owner_key(username, config=None, user=None):
-    """Stable server-side owner key of the account behind `username`.
+    """Devuelve la clave estable del propietario de la cuenta verificada.
 
-    `username` is the verified account of a request (see jwt_middleware):
-    None without an account, ``oidc:<sub>`` for an OIDC subject, a local
-    username or a Proxmox user id. A local account is keyed by its uid, so
-    deleting it and creating another account with the same name gives the
-    new one a different key and none of the old data.
+    ``username`` es la cuenta verificada de la petición (véase
+    ``jwt_middleware``): None sin cuenta, ``oidc:<sub>`` para OIDC, un
+    username local o un user id de Proxmox. Una cuenta local usa su
+    ``collection_owner``, no el uid reutilizable de los tokens API. En una
+    instantánea anterior a ese campo se conserva el owner legado basado en uid,
+    sin una migración que reescriba ``auth.json`` o invalide la caché de revocación.
     """
     if not isinstance(username, str) or not username:
         return None
@@ -903,15 +934,15 @@ def account_owner_key(username, config=None, user=None):
         return OIDC_OWNER_PREFIX + username[len(OIDC_PREFIX):]
     verified = user if isinstance(user, dict) else getattr(username, "_verified_user", None)
     if isinstance(verified, dict):
-        uid = verified.get("uid")
-        if isinstance(uid, str) and uid:
-            return LOCAL_OWNER_PREFIX + uid
+        owner = _collection_owner_id(verified)
+        if owner:
+            return LOCAL_OWNER_PREFIX + owner
         return None
     account = find_user(username, config)
     if account is not None:
-        uid = account.get("uid")
-        if isinstance(uid, str) and uid:
-            return LOCAL_OWNER_PREFIX + uid
+        owner = _collection_owner_id(account)
+        if owner:
+            return LOCAL_OWNER_PREFIX + owner
         return None
     if _PROXMOX_USERID.match(username):
         return PROXMOX_OWNER_PREFIX + username
@@ -1357,17 +1388,21 @@ def setup_auth(username, password):
     if pw_err:
         return False, pw_err
 
-    # It is the account of the Monitor, as the only one was before users
-    # existed: API tokens kept from then belong to it.
-    # It keeps the display name and avatar the Monitor had without an account.
-    # After the password was removed it takes over the identity of the main
-    # administrator, so its API tokens keep working; its browser sessions
-    # do not (see PREVIOUS_ADMIN).
+    # Es la cuenta del Monitor, como la única que había antes de que existieran
+    # usuarios: conserva el nombre visible y el avatar del modo sin cuenta.
+    # El uid se reutiliza únicamente para mantener la continuidad deliberada de
+    # los tokens API; las sesiones del navegador terminan por session_version.
+    # Solo un previous_admin completo y con el mismo username demuestra
+    # continuidad de colecciones. Uno antiguo, incompleto o de otro username
+    # recibe un owner aleatorio nuevo, aunque conserve el uid para los tokens.
     previous = existing.pop(PREVIOUS_ADMIN, None)
     identity = {}
     if isinstance(previous, dict) and isinstance(previous.get("uid"), str) and previous["uid"]:
         identity = {"uid": previous["uid"],
                     "session_version": int(previous.get("session_version") or 0) + 1}
+        previous_owner = previous.get("collection_owner")
+        if previous.get("username") == username and isinstance(previous_owner, str) and previous_owner:
+            identity["collection_owner"] = previous_owner
     existing["users"] = [_new_user(username, hash_password(password), "admin", legacy=True,
                                    display_name=existing.get("display_name"), **identity)]
     existing.update({

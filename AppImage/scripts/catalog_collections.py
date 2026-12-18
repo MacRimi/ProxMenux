@@ -13,13 +13,16 @@ either module can be used first. The WAL journal mode, schema and completed
 owner migration are initialized once per path; the connection-level pragmas
 are still applied to every connection.
 
-The owner is a stable identifier derived on the server from the account a
-request was signed in with (see ``auth_manager.account_owner_key``): a local
-account's uid, an OIDC subject or a Proxmox user id with its realm. The
-request never supplies its owner, and a local account deleted and created
-again under the same name has a new uid, so it sees none of the old data. A
-Monitor in open or read-only mode has no account, so every request shares
-one local owner; read-only mode can read the collections but not change them.
+El propietario es un identificador estable derivado en el servidor de la
+cuenta autenticada (véase ``auth_manager.account_owner_key``): una cuenta
+local usa ``collection_owner``, un sujeto OIDC su subject y una cuenta de
+Proxmox su user id con el realm. La petición nunca suministra el propietario.
+El uid de una cuenta local se puede reutilizar para conservar tokens API tras
+un reset, pero no determina por sí solo las colecciones. El alta posterior
+recibe un ``collection_owner`` nuevo salvo que un ``previous_admin`` completo
+acredite continuidad con el mismo username; un registro antiguo no la demuestra.
+Un Monitor abierto o de solo lectura no tiene cuenta y comparte un owner local;
+en solo lectura puede leer las colecciones, pero no cambiarlas.
 The routes that write ask for ``self`` (see ``permissions.py``): a signed-in
 account, including an Observer, changes its own collections, while a token
 with ``read_only`` scope only reads them.
@@ -231,7 +234,7 @@ def _valid_migration_config(config):
     users = config.get("users", [])
     if not isinstance(users, list):
         return False
-    usernames, uids = set(), set()
+    usernames, uids, collection_owners = set(), set(), set()
     for user in users:
         if (not isinstance(user, dict)
                 or not isinstance(user.get("username"), str)
@@ -240,10 +243,17 @@ def _valid_migration_config(config):
                 or not user["uid"]):
             return False
         username = user["username"].lower()
-        if username in usernames or user["uid"] in uids:
+        uid = user["uid"]
+        # La ausencia del campo es la forma legada y conserva local:<uid>.
+        collection_owner = user.get("collection_owner", uid)
+        if not isinstance(collection_owner, str) or not collection_owner:
+            return False
+        if (username in usernames or uid in uids
+                or collection_owner in collection_owners):
             return False
         usernames.add(username)
-        uids.add(user["uid"])
+        uids.add(uid)
+        collection_owners.add(collection_owner)
     return True
 
 
@@ -327,8 +337,12 @@ def _legacy_owner_target(owner, config, auth_manager):
         return PROXMOX_ACCOUNT_PREFIX + owner
     if config is not None:
         user = auth_manager.find_user(owner, config)
-        if user is not None and isinstance(user.get("uid"), str) and user["uid"]:
-            return LOCAL_ACCOUNT_PREFIX + user["uid"]
+        if user is not None:
+            # La migración y las peticiones deben resolver exactamente el mismo
+            # owner; usar uid aquí separaría las filas de collection_owner.
+            target = auth_manager.account_owner_key(owner, config, user=user)
+            if target is not None:
+                return target
     return ORPHAN_OWNER_PREFIX + hashlib.sha256(owner.encode("utf-8")).hexdigest()
 
 

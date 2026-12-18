@@ -118,6 +118,10 @@ class Users(unittest.TestCase):
         self.assertEqual((user["username"], user["profile"], user["legacy"], user["display_name"]),
                          ("pedro", "admin", True, "Pedro"))
         self.assertEqual(stored["username"], "pedro")  # still there for an older version
+        # La cuenta normalizada desde top-level conserva el fallback local:<uid>.
+        self.assertNotIn("collection_owner", user)
+        self.assertEqual(auth_manager.account_owner_key("pedro", stored),
+                         "local:" + user["uid"])
         self.assertEqual(self.reach(old_session), (200, 200, 200, 200))
         self.assertEqual(self.reach(old_api)[:2], (200, 403))
         self.assertEqual(auth_manager.load_auth_config()["users"][0]["uid"], user["uid"])  # migrated once
