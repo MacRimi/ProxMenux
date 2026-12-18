@@ -25,6 +25,12 @@ def monitor_url():
     return f"{scheme}://127.0.0.1:{MONITOR_PORT}"
 
 
+def needs_token():
+    """Whether the Monitor has accounts, so a plugin needs a token to read it."""
+    import auth_manager
+    return auth_manager.access_mode(auth_manager.load_auth_config()) in ("password", "proxmox")
+
+
 def grant(plugin_id, username):
     """What the plugin state keeps: the Monitor address and, when the Monitor
     has accounts, a read-only token of the plugin. `username` is the
@@ -32,8 +38,7 @@ def grant(plugin_id, username):
     import auth_manager
     import jwt
     access = {"monitor_url": monitor_url()}
-    config = auth_manager.load_auth_config()
-    if auth_manager.access_mode(config) not in ("password", "proxmox"):
+    if not needs_token():
         return access  # An open or read-only Monitor needs no token.
     name = f"Plugin {plugin_id}"
     token = jwt.encode({

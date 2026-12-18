@@ -251,7 +251,7 @@
       "title": "O assistente do console",
       "blocks": [
         {
-          "p": "O console faz as mesmas perguntas como diálogos, nesta ordem: o sistema, <strong>Uma máquina virtual</strong> ou <strong>Um modelo</strong>, e <strong>Configurações padrão</strong> ou <strong>Configurações avançadas</strong>. Com as configurações padrão usa o próximo ID VM livre, 2 núcleos, 2048 MiB de RAM, um disco de 16 GB, a ponte <code>vmbr0</code> e o modelo de CPU <code>x86-64-v2-AES</code>; as configurações avançadas perguntam por cada um deles, pela VLAN e se a máquina deve ser iniciada. Depois pergunta pelo armazenamento, o usuário, a chave SSH, a senha e a rede."
+          "p": "O console faz as mesmas perguntas como diálogos, nesta ordem: o sistema, <strong>Uma máquina virtual</strong> ou <strong>Um modelo para clonar máquinas virtuais</strong>, e <strong>Configurações padrão</strong> ou <strong>Configurações avançadas</strong>. Com as configurações padrão usa o próximo ID VM livre, 2 núcleos, 2048 MiB de RAM, um disco de 16 GB e a ponte <code>vmbr0</code>. Em amd64, o modelo de CPU padrão é <code>x86-64-v2-AES</code>, a menos que a imagem indique outro modelo, como x86-64-v3 no Rocky Linux 10 e no AlmaLinux 10. Em arm64, o assistente não define nenhum modelo de CPU. As configurações avançadas permitem ajustar esses valores, definir uma VLAN e escolher se a VM deve ser iniciada. Depois pergunta pelo armazenamento, o usuário, a chave SSH, a senha e a rede."
         },
         {
           "table": {
@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Quando nenhum armazenamento tem conteúdo Import ou Snippets, o console pergunta se deve adicioná-lo ao armazenamento local. Um resumo mostra o plano completo antes de ser criado, e as etapas são mostradas à medida que são executadas. Ao final, o console mostra o comando <code>ssh</code> para entrar em uma máquina virtual, ou o comando <code>qm clone</code> para clonar um modelo. O console não pergunta pelos servidores DNS, que são os do host, nem por iniciar a máquina com o nó."
+          "p": "Quando nenhum armazenamento tem conteúdo Import ou Snippets, o console pergunta se deve adicioná-lo ao armazenamento local. Um resumo mostra o plano completo antes de ser criado, e as etapas são mostradas à medida que são executadas. Ao final, o console mostra o comando <code>ssh</code> para entrar em uma máquina virtual ou, para um modelo, o caminho do menu a partir do qual se criam máquinas com base nele. O console não pergunta pelos servidores DNS, que são os do host, nem por iniciar a máquina com o nó."
         }
       ]
     },
@@ -273,7 +273,7 @@
       "title": "Entrar na máquina",
       "blocks": [
         {
-          "p": "A primeira inicialização leva alguns minutos a mais que as seguintes: o cloud-init atualiza os pacotes instalados e instala o agente convidado QEMU. Executar <code>cloud-init status --wait</code> na máquina espera até que tenha terminado."
+          "p": "A primeira inicialização pode levar alguns minutos a mais enquanto o cloud-init atualiza os pacotes instalados. Ele também instala o agente convidado QEMU se essa opção continuar ativada e houver um armazenamento disponível para snippets. Para esperar o cloud-init terminar, execute <code>cloud-init status --wait</code> dentro da VM."
         },
         {
           "table": {
@@ -295,7 +295,7 @@
       "title": "Alterar a configuração depois",
       "blocks": [
         {
-          "p": "O que o cloud-init aplica permanece na aba <strong>Cloud-Init</strong> da máquina no Proxmox: o usuário, a senha, o domínio e os servidores DNS, as chaves SSH, a atualização de pacotes e a configuração de IP. Para alterar qualquer um deles, edite-o ali, clique em <strong>Regenerate Image</strong> e reinicie a máquina: o cloud-init aplica os novos valores na próxima inicialização."
+          "p": "O que o cloud-init aplica permanece na aba <strong>Cloud-Init</strong> da máquina no Proxmox: o usuário, a senha, o domínio e os servidores DNS, as chaves SSH, a atualização de pacotes e a configuração de IP. Para alterar qualquer um deles, edite-o ali, clique em <strong>Regenerate Image</strong> e reinicie a máquina: algumas configurações só têm efeito na primeira inicialização, por isso verifique as alterações dentro da VM."
         },
         {
           "figure": {

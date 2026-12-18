@@ -251,7 +251,7 @@
       "title": "Konsolguiden",
       "blocks": [
         {
-          "p": "Konsolen ställer samma frågor som dialogrutor, i den här ordningen: systemet, <strong>En virtuell maskin</strong> eller <strong>En mall</strong>, och <strong>Standardinställningar</strong> eller <strong>Avancerade inställningar</strong>. Med standardinställningarna används nästa lediga VM-ID, 2 kärnor, 2048 MiB RAM, en disk på 16 GB, bryggan <code>vmbr0</code> och CPU-modellen <code>x86-64-v2-AES</code>; de avancerade inställningarna frågar efter vart och ett av dem, VLAN och om maskinen ska startas. Därefter frågar den efter lagringen, användaren, SSH-nyckeln, lösenordet och nätverket."
+          "p": "Konsolen ställer samma frågor som dialogrutor, i den här ordningen: systemet, <strong>En virtuell maskin</strong> eller <strong>En mall att klona virtuella maskiner från</strong>, och <strong>Standardinställningar</strong> eller <strong>Avancerade inställningar</strong>. Med standardinställningarna används nästa lediga VM-ID, 2 kärnor, 2048 MiB RAM, en disk på 16 GB och bryggan <code>vmbr0</code>. På amd64 är CPU-modellen som standard <code>x86-64-v2-AES</code>, om inte avbildningen anger en annan modell, till exempel x86-64-v3 för Rocky Linux 10 och AlmaLinux 10. På arm64 anger guiden ingen CPU-modell. Med de avancerade inställningarna kan du justera standardvärdena, ange ett VLAN och välja om VM:en ska startas. Därefter frågar den efter lagringen, användaren, SSH-nyckeln, lösenordet och nätverket."
         },
         {
           "table": {
@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "När ingen lagring har innehållet Import eller Snippets frågar konsolen om det ska läggas till i den lokala lagringen. En sammanfattning visar hela planen innan den skapas, och stegen visas medan de körs. Till slut visar konsolen kommandot <code>ssh</code> för att logga in på en virtuell maskin, eller kommandot <code>qm clone</code> för att klona en mall. Konsolen frågar inte efter DNS-servrar, som är värdens, eller om maskinen ska startas vid uppstart."
+          "p": "När ingen lagring har innehållet Import eller Snippets frågar konsolen om det ska läggas till i den lokala lagringen. En sammanfattning visar hela planen innan den skapas, och stegen visas medan de körs. Till slut visar konsolen kommandot <code>ssh</code> för att logga in på en virtuell maskin, eller, för en mall, menyvägen för att skapa virtuella maskiner från den. Konsolen frågar inte efter DNS-servrar, som är värdens, eller om maskinen ska startas vid uppstart."
         }
       ]
     },
@@ -273,7 +273,7 @@
       "title": "Inloggning på maskinen",
       "blocks": [
         {
-          "p": "Första uppstarten tar några minuter längre än de följande: cloud-init uppgraderar de installerade paketen och installerar QEMU-gästagenten. Att köra <code>cloud-init status --wait</code> i maskinen väntar tills den har avslutats."
+          "p": "Första uppstarten kan ta några minuter extra medan cloud-init uppgraderar de installerade paketen. Den installerar också QEMU-gästagenten om det alternativet lämnas på och en lagring för snippets finns tillgänglig. Kör <code>cloud-init status --wait</code> inuti VM:en för att vänta tills cloud-init är klart."
         },
         {
           "table": {
@@ -295,7 +295,7 @@
       "title": "Ändra konfigurationen senare",
       "blocks": [
         {
-          "p": "Det som cloud-init tillämpar finns kvar i fliken <strong>Cloud-Init</strong> för maskinen i Proxmox: användaren, lösenordet, DNS-domänen och DNS-servrarna, SSH-nycklarna, paketuppgraderingen och IP-konfigurationen. För att ändra något av dem redigeras det där, klicka på <strong>Regenerate Image</strong> och starta om maskinen: cloud-init tillämpar de nya värdena vid nästa uppstart."
+          "p": "Det som cloud-init tillämpar finns kvar i fliken <strong>Cloud-Init</strong> för maskinen i Proxmox: användaren, lösenordet, DNS-domänen och DNS-servrarna, SSH-nycklarna, paketuppgraderingen och IP-konfigurationen. För att ändra något av dem redigeras det där, klicka på <strong>Regenerate Image</strong> och starta om maskinen: vissa inställningar gäller bara vid första uppstarten, så kontrollera ändringarna inuti VM:en."
         },
         {
           "figure": {

@@ -38,7 +38,7 @@
       },
       {
         "card": "Temperatur",
-        "what": "CPU-temperatur i °C med status (sval / varm / het) och ett minidiagram för de senaste 5 minuterna i bakgrunden. Visar <em>N/A</em> utan sensor. Klicka för att öppna temperaturdetaljer.",
+        "what": "CPU-temperatur i °C med en statusetikett (Normal / Varm / Het) och en graf över de senaste 5 minuterna. Monitor föredrar CPU-sensorer (coretemp, k10temp, zenpower, paket- eller SoC-zoner) och använder annars ACPI-termiska zonen (acpitz), som kanske inte mäter CPU:n direkt. Klicka på ett värde för att öppna detaljerna. Utan värde visar kortet <em>N/A</em> och föreslår en modul när CPU-drivrutinen saknas.",
         "source": "sensors / coretemp"
       }
     ],

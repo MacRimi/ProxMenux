@@ -86,11 +86,11 @@
             "items": [
               {
                 "title": "EasyZFS",
-                "body": "De gnacho, con licencia AGPL-3.0. Instala los paquetes zfsutils-linux, smartmontools, util-linux, curl y ca-certificates. Su instalación, su actualización y su desinstalación ejecutan el instalador de EasyZFS, descargado de GitHub cada vez. Guarda sus datos en <code>/var/lib/easyzfs</code> y <code>/etc/easyzfs</code>."
+                "body": "De gnacho, con licencia AGPL-3.0. Instala los paquetes zfsutils-linux, smartmontools, util-linux, curl y ca-certificates. Si el kernel en uso no tiene el módulo ZFS, el plugin intenta instalar las cabeceras del kernel correspondientes y zfs-dkms para compilarlo durante la instalación o las actualizaciones. Su instalación, sus actualizaciones y su desinstalación ejecutan el instalador de EasyZFS, descargado de GitHub cada vez. Guarda sus datos en <code>/var/lib/easyzfs</code> y <code>/etc/easyzfs</code>."
               },
               {
                 "title": "ProxDnx",
-                "body": "De macedot, con licencia AGPL-3.0. Instala los paquetes caddy, avahi-daemon y avahi-utils que falten, y su desinstalador elimina solo esos. La instalación falla cuando los puertos 80 o 443 están ocupados por algo distinto de Caddy, escribe la dirección del Monitor en la configuración de ProxDnx, con el token de solo lectura del plugin cuando el Monitor le dio uno, y muestra al final el token del portal. Guarda sus datos en <code>/root/.config/proxdnx</code> y <code>/var/log/proxdnx</code>."
+                "body": "De macedot, con licencia AGPL-3.0. Instala los paquetes caddy, avahi-daemon y avahi-utils que falten, y su desinstalador intenta eliminar solo los paquetes que anotó como instalados por el plugin. La instalación falla cuando los puertos 80 o 443 están ocupados por algo distinto de Caddy, escribe la dirección del Monitor en la configuración de ProxDnx, con el token de solo lectura del plugin cuando el Monitor le dio uno, y muestra al final el token del portal. Guarda sus datos en <code>/root/.config/proxdnx</code> y <code>/var/log/proxdnx</code>."
               },
               {
                 "title": "AOOSTAR LCD cards",
@@ -118,7 +118,7 @@
               ],
               [
                 "Ver la pestaña y los bloques de un plugin",
-                "Todo usuario cuyo perfil incluya el área del plugin: <strong>Nodo</strong> para EasyZFS y AOOSTAR LCD cards, <strong>Apps</strong> para ProxDnx. La pestaña de una app integrada se abre con la sesión del Monitor del usuario."
+                "Los usuarios cuyo perfil incluya el área del plugin, como <strong>Nodo</strong> para EasyZFS y AOOSTAR LCD cards. Una pestaña integrada usa la sesión del Monitor del usuario. ProxDnx pertenece a <strong>Apps</strong>, pero funciona de forma independiente, sin pestaña ni bloques en el Monitor."
               ]
             ]
           }
@@ -155,7 +155,7 @@
               ],
               [
                 "Ejecuta su servicio o su recolector como root (el recolector, aun así, en un sistema de solo lectura)",
-                "El servicio del plugin funciona como root en el host, y su recolector, si lo tiene, funciona como root en lugar de con un usuario temporal, aun así con un sistema de solo lectura. Instalar el plugin pide su identificador."
+                "El plugin ejecuta su servicio o su recolector como root en el host. Aun como root, el recolector funciona con un sistema de solo lectura. Instalar el plugin pide escribir su identificador."
               ],
               [
                 "Se conecta a cualquier dirección de red",
@@ -163,7 +163,7 @@
               ],
               [
                 "Lee la API del Monitor con un token propio de solo lectura, que se revoca al desinstalarlo",
-                "La app lee datos del Monitor a través de su API. El token pertenece al plugin, sea cual sea la cuenta que lo instaló, local, de Proxmox VE o de inicio de sesión único, y no caduca: desinstalar el plugin lo revoca."
+                "La app lee datos del Monitor a través de su API. En los modos abierto y de solo lectura el Monitor no emite ningún token. Con cuentas activadas, el token pertenece al plugin, no a la cuenta que lo instaló. No caduca y desinstalar el plugin lo revoca."
               ],
               [
                 "Hardware",
@@ -175,11 +175,11 @@
               ],
               [
                 "Instala los paquetes …",
-                "Los paquetes de Debian que añade la instalación."
+                "Los paquetes de Debian que declara el plugin."
               ],
               [
                 "Guarda sus datos en …",
-                "Las carpetas de datos de la app, que la desinstalación conserva."
+                "Las carpetas de datos de la app, que se espera que conserve su desinstalador."
               ]
             ]
           }
@@ -214,7 +214,7 @@
           }
         },
         {
-          "p": "Antes de copiar nada, el servidor comprueba, por este orden: que el plugin es para el producto de Proxmox, la arquitectura y el hardware del servidor; que el Monitor admite su tipo de app; que la app admite el modo elegido; el identificador escrito; que el plugin no está instalado todavía; y que el puerto de la app está libre. Un puerto ocupado detiene la instalación con el mensaje <em>port … is in use by</em> y el nombre del proceso."
+          "p": "Antes de copiar nada, el servidor comprueba, por este orden: que el plugin es para el producto de Proxmox, la arquitectura y el hardware del servidor; que el Monitor admite su tipo de app; que la app admite el modo elegido; el identificador escrito; que el plugin no está instalado todavía; y que el puerto de la app está libre. Un puerto ocupado detiene la instalación con el mensaje <em>port … is in use</em>, seguido del nombre del proceso cuando se conoce."
         },
         {
           "p": "Mientras un comando no ha terminado, o después de un fallo, la tarjeta y la ficha muestran el estado del plugin, y la ficha ofrece <strong>Ejecutar otra vez</strong>, que repite el mismo comando en el terminal:"
@@ -295,9 +295,9 @@
               ["Privilegios", "Sin ganancia de privilegios, con los ajustes del kernel y los grupos de control protegidos, y sin SUID ni SGID."],
               ["Usuario", "Un usuario temporal, o root cuando el plugin funciona como root."],
               ["Red", "Ninguna, salvo que el plugin se conecte a la red."],
-              ["Recursos", "256 MB de memoria y la mitad de una CPU."],
+              ["Recursos", "256 MiB de memoria y la mitad de una CPU."],
               ["Tiempo", "De 1 a 60 segundos por lectura, 10 por defecto. Una lectura cada 30 segundos a 24 horas, cada 5 minutos por defecto."],
-              ["Salida", "Hasta 1 MB, y hasta 500 filas por lista."]
+              ["Salida", "Hasta 1.048.576 caracteres de texto y 500 filas por lista."]
             ]
           }
         }
@@ -308,13 +308,13 @@
       "title": "Actualizaciones",
       "blocks": [
         {
-          "p": "Una actualización de ProxMenux puede traer una versión nueva de un plugin instalado. Solo se ofrece cuando el servidor puede instalarla: en un plugin para un dispositivo, por ejemplo, mientras el dispositivo está conectado. La tarjeta y la ficha muestran entonces <strong>Actualización disponible</strong>, y la ficha añade <em>Hay una versión nueva del plugin</em> con las dos versiones. El botón <strong>Actualizar el plugin a</strong>, seguido de la versión nueva, aparece mientras el estado es <strong>Instalado</strong>."
+          "p": "Una actualización de ProxMenux puede traer una versión nueva de un plugin instalado. En un plugin para un dispositivo, la actualización solo aparece mientras el dispositivo está conectado. Una actualización ofrecida aún puede rechazarse si la versión nueva ya no admite el modo instalado. La tarjeta y la ficha muestran entonces <strong>Actualización disponible</strong>, y la ficha añade <em>Hay una versión nueva del plugin</em> con las dos versiones. El botón <strong>Actualizar el plugin a</strong>, seguido de la versión nueva, aparece mientras el estado es <strong>Instalado</strong>."
         },
         {
           "p": "La actualización pide de nuevo el identificador cuando la versión nueva añade permisos o paquetes, o cambia el puerto de la app o el lugar donde funciona. La ficha muestra entonces <em>La versión nueva pide permisos o paquetes nuevos, o mueve su app a otro puerto. Escribe … para confirmar.</em>"
         },
         {
-          "p": "La actualización copia la versión nueva del plugin sobre la instalada y ejecuta su comando de actualización en un terminal con el título <strong>Actualizar</strong> y el nombre del plugin. Cuando falla, el estado es <strong>Actualización fallida</strong>: el plugin sigue activado, su pestaña y su recolector siguen funcionando, y <strong>Ejecutar otra vez</strong> repite la actualización. Mientras se ejecuta una actualización, la pestaña de una app integrada queda oculta."
+          "p": "El Monitor copia los ficheros de la versión nueva sobre la instalada. Si el plugin define un comando de actualización, se ejecuta en un terminal con el título <strong>Actualizar</strong> y el nombre del plugin. Si el comando falla, el estado pasa a <strong>Actualización fallida</strong>. El plugin conserva su ajuste de activado o desactivado, y el Monitor no restaura los ficheros anteriores. <strong>Ejecutar otra vez</strong> repite la actualización. Mientras se ejecuta, la pestaña de una app integrada queda oculta."
         }
       ]
     },
@@ -336,7 +336,7 @@
           }
         },
         {
-          "p": "Al confirmar, el Monitor desactiva el plugin, lo que cierra su pestaña, y abre un terminal con el título <strong>Desinstalar</strong> y el nombre del plugin con su desinstalador. Cuando el desinstalador termina sin error, el Monitor revoca el token de API del plugin, descarta sus lecturas y elimina su carpeta y su registro. Un plugin sin desinstalador desaparece al momento. La desinstalación nunca elimina las carpetas de datos de la app:"
+          "p": "Al confirmar, el Monitor desactiva el plugin, lo que cierra su pestaña, y abre un terminal con el título <strong>Desinstalar</strong> y el nombre del plugin con su desinstalador. Cuando el desinstalador termina sin error, el Monitor revoca el token de API del plugin, descarta sus lecturas y elimina su carpeta y su registro. Un plugin sin desinstalador desaparece al momento. El Monitor no toca las carpetas de datos de la app; se espera que su desinstalador las conserve:"
         },
         {
           "table": {

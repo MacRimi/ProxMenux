@@ -174,7 +174,7 @@
     "tryAccessing": "Försök komma åt:",
     "normal": "Normal",
     "warm": "Varm",
-    "hot": "Varm",
+    "hot": "Het",
     "moderate": "Måttlig",
     "high": "Hög",
     "stopped": "Stoppad",
@@ -1189,7 +1189,7 @@
         "month": "30 dagar"
       },
       "status": {
-        "hot": "Varm",
+        "hot": "Het",
         "warm": "Varm",
         "normal": "Normal"
       }

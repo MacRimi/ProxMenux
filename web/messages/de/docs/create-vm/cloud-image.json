@@ -251,7 +251,7 @@
       "title": "Der Konsolenassistent",
       "blocks": [
         {
-          "p": "Die Konsole stellt dieselben Fragen als Dialoge, in dieser Reihenfolge: das System, <strong>Eine virtuelle Maschine</strong> oder <strong>Eine Vorlage</strong> und <strong>Standardeinstellungen</strong> oder <strong>Erweiterte Einstellungen</strong>. Mit den Standardeinstellungen verwendet sie die nächste freie VM-ID, 2 Kerne, 2048 MiB RAM, einen 16-GB-Datenträger, die Bridge <code>vmbr0</code> und das CPU-Modell <code>x86-64-v2-AES</code>; die erweiterten Einstellungen fragen jeweils danach, außerdem nach dem VLAN und danach, ob die Maschine gestartet wird. Danach fragt sie nach Speicher, Benutzer, SSH-Schlüssel, Passwort und Netzwerk."
+          "p": "Die Konsole stellt dieselben Fragen als Dialoge, in dieser Reihenfolge: das System, <strong>Eine virtuelle Maschine</strong> oder <strong>Eine Vorlage zum Klonen virtueller Maschinen</strong> und <strong>Standardeinstellungen</strong> oder <strong>Erweiterte Einstellungen</strong>. Mit den Standardeinstellungen verwendet sie die nächste freie VM-ID, 2 Kerne, 2048 MiB RAM, einen 16-GB-Datenträger und die Bridge <code>vmbr0</code>. Auf amd64 ist das CPU-Modell standardmäßig <code>x86-64-v2-AES</code>, sofern das Image kein anderes Modell vorgibt, etwa x86-64-v3 bei Rocky Linux 10 und AlmaLinux 10. Auf arm64 legt der Assistent kein CPU-Modell fest. Mit den erweiterten Einstellungen lassen sich die Standardwerte anpassen, ein VLAN festlegen und auswählen, ob die VM gestartet wird. Danach fragt sie nach Speicher, Benutzer, SSH-Schlüssel, Passwort und Netzwerk."
         },
         {
           "table": {
@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Hat kein Speicher den Inhalt Import oder Snippets, fragt die Konsole, ob er dem lokalen Speicher hinzugefügt werden soll. Eine Zusammenfassung zeigt den gesamten Plan vor der Erstellung, und die Schritte werden beim Ablauf angezeigt. Am Ende zeigt die Konsole den Befehl <code>ssh</code> zur Anmeldung an einer virtuellen Maschine oder den Befehl <code>qm clone</code> zum Klonen einer Vorlage. Die Konsole fragt weder nach DNS-Servern, es sind die des Hosts, noch nach dem Start der Maschine beim Hochfahren."
+          "p": "Hat kein Speicher den Inhalt Import oder Snippets, fragt die Konsole, ob er dem lokalen Speicher hinzugefügt werden soll. Eine Zusammenfassung zeigt den gesamten Plan vor der Erstellung, und die Schritte werden beim Ablauf angezeigt. Am Ende zeigt die Konsole den Befehl <code>ssh</code> zur Anmeldung an einer virtuellen Maschine oder, bei einer Vorlage, den Menüpfad, über den daraus virtuelle Maschinen erstellt werden. Die Konsole fragt weder nach DNS-Servern, es sind die des Hosts, noch nach dem Start der Maschine beim Hochfahren."
         }
       ]
     },
@@ -273,7 +273,7 @@
       "title": "Anmeldung an der Maschine",
       "blocks": [
         {
-          "p": "Der erste Start dauert einige Minuten länger als die folgenden: cloud-init aktualisiert die installierten Pakete und installiert den QEMU-Gastagenten. <code>cloud-init status --wait</code> in der Maschine wartet, bis der Vorgang abgeschlossen ist."
+          "p": "Der erste Start kann einige Minuten länger dauern, während cloud-init die installierten Pakete aktualisiert. Außerdem installiert es den QEMU-Gastagenten, wenn diese Option aktiviert bleibt und ein Speicher für Snippets verfügbar ist. Um zu warten, bis cloud-init fertig ist, wird <code>cloud-init status --wait</code> in der VM ausgeführt."
         },
         {
           "table": {
@@ -295,7 +295,7 @@
       "title": "Die Konfiguration später ändern",
       "blocks": [
         {
-          "p": "Was cloud-init anwendet, bleibt in der Registerkarte <strong>Cloud-Init</strong> der Maschine in Proxmox: der Benutzer, das Passwort, die DNS-Domain und -Server, die SSH-Schlüssel, die Paketaktualisierung und die IP-Konfiguration. Um etwas davon zu ändern, wird es dort bearbeitet, auf <strong>Regenerate Image</strong> geklickt und die Maschine neu gestartet: cloud-init wendet die neuen Werte beim nächsten Start an."
+          "p": "Was cloud-init anwendet, bleibt in der Registerkarte <strong>Cloud-Init</strong> der Maschine in Proxmox: der Benutzer, das Passwort, die DNS-Domain und -Server, die SSH-Schlüssel, die Paketaktualisierung und die IP-Konfiguration. Um etwas davon zu ändern, wird es dort bearbeitet, auf <strong>Regenerate Image</strong> geklickt und die Maschine neu gestartet: Einige Einstellungen wirken nur beim ersten Start, daher sollten die Änderungen in der VM überprüft werden."
         },
         {
           "figure": {

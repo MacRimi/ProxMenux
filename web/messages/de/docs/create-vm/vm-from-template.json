@@ -174,7 +174,7 @@
       "title": "Die vorbereitete VM in eine Vorlage umwandeln",
       "blocks": [
         {
-          "p": "Eine vorbereitete VM erscheint, sobald sie gestoppt ist, unter <strong>Als Vorlagen vorbereitete Windows-VMs</strong> im ersten Schritt des Monitor-Assistenten, mit einer Schaltfläche <strong>In Vorlage umwandeln</strong>, die zur Bestätigung einen zweiten Klick verlangt. In der Konsole ist es <strong>Windows-VM erstellen</strong> → <strong>Vorbereitete VM in Vorlage umwandeln</strong>. Eine noch laufende VM wird aufgeführt, kann aber erst umgewandelt werden, wenn Sysprep sie heruntergefahren hat."
+          "p": "Der erste Schritt des Monitor-Assistenten listet vorbereitete VMs unter <strong>Als Vorlage vorbereitete Windows-VMs</strong> auf, auch während sie laufen. Sobald Sysprep die VM heruntergefahren hat, wird auf <strong>In Vorlage umwandeln</strong> geklickt und die Umwandlung bestätigt. In der Konsole ist es <strong>Windows-VM erstellen</strong> → <strong>Vorbereitete VM in Vorlage umwandeln</strong>."
         },
         {
           "table": {
@@ -262,12 +262,12 @@
           "p": "Bei einer Linux-Vorlage beginnt <strong>Benutzer</strong> mit dem Benutzer der Vorlage und kann geändert werden; der Zugriff erfolgt per SSH-Schlüssel, Passwort oder beidem, wie unter <cloudImageLink>VM aus Cloud-Image</cloudImageLink>. Das Passwort erreicht Proxmox als SHA-512-Hash."
         },
         {
-          "p": "Bei einer Windows-Vorlage ist der Benutzer derjenige, mit dem die Vorlage vorbereitet wurde, und kann nicht geändert werden. Windows verlangt ein Passwort mit mindestens 8 Zeichen aus drei dieser Arten: Kleinbuchstaben, Großbuchstaben, Ziffern und Symbole; der Assistent prüft es, bevor der Klon erstellt wird. SSH-Schlüssel werden dem Benutzer nur übergeben, wenn OpenSSH Server in der Vorlage installiert ist."
+          "p": "Windows-Klone verwenden den Benutzer, der bei der Vorbereitung der Vorlage gewählt wurde. Im Monitor genügen SSH-Schlüssel allein, während die Konsole ein Passwort verlangt. Wird ein Passwort festgelegt, prüft der Assistent, dass es mindestens 8 Zeichen aus mindestens drei dieser Arten enthält: Kleinbuchstaben, Großbuchstaben, Ziffern und Symbole. SSH-Schlüssel werden dem Benutzer nur übergeben, wenn die Vorlage OpenSSH Server enthält."
         },
         {
           "calloutWarning": {
             "title": "Das Passwort eines Windows-Klons",
-            "body": "Cloudbase-Init benötigt das Passwort selbst, keinen Hash. Daher speichert Proxmox es so, wie es eingegeben wurde, in der Konfiguration der VM, lesbar für die Administratoren von Proxmox. Die Überprüfung zeigt dies als Warnung an, bevor der Klon erstellt wird."
+            "body": "Wird ein Passwort festgelegt, benötigt Cloudbase-Init das Passwort selbst, keinen Hash. Daher speichert Proxmox es so, wie es eingegeben wurde, in der Konfiguration der VM, lesbar für die Administratoren von Proxmox. Die Überprüfung zeigt dies als Warnung an, bevor der Klon erstellt wird."
           }
         },
         {

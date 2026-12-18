@@ -556,9 +556,12 @@ def update_needs_confirmation(old, new):
 
 def _access(plugin_id, manifest, entry, username):
     """The Monitor address and token a plugin that reads the Monitor API
-    receives, kept once given."""
+    receives, kept once given. A plugin installed while the Monitor had no
+    accounts gets its token at its next install or update once they are on."""
     import plugin_access
-    if plugin_access.PERMISSION in (manifest.get("permissions") or []) and "monitor_url" not in entry:
+    if plugin_access.PERMISSION not in (manifest.get("permissions") or []):
+        return
+    if "monitor_url" not in entry or (not entry.get("monitor_token") and plugin_access.needs_token()):
         entry.update(plugin_access.grant(plugin_id, username))
 
 

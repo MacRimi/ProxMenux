@@ -408,6 +408,34 @@ class RepositoryTests(unittest.TestCase):
             entry = json.loads((self.root / "state.json").read_text())["proxdnx"]
             self.assertEqual((entry["monitor_url"], "monitor_token" in entry), ("https://127.0.0.1:8008", False))
 
+    def test_a_plugin_installed_without_accounts_gets_its_token_once_they_are_on(self):
+        import plugin_access
+        perms = ["host:service", "root", "monitor:api:read"]
+        self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=perms))
+        plugin_repos.add_repository(URL)
+        key = plugin_repos.repositories()[0]["key"]
+        with mock.patch.object(plugin_access, "monitor_url", lambda: "http://127.0.0.1:8008"):
+            with mock.patch.dict(sys.modules, {"auth_manager": self.fake_auth("open")}):
+                plugin_repos.install(key, "proxdnx", "standalone", "proxdnx", username=None)
+                plugins.finish_run("proxdnx", "install", 0)
+            self.assertNotIn("monitor_token", json.loads((self.root / "state.json").read_text())["proxdnx"])
+            # Accounts are turned on: the next update brings the plugin its token.
+            self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=perms, version="1.1.0"))
+            plugin_repos.refresh()
+            auth = self.fake_auth("password")
+            with mock.patch.dict(sys.modules, {"auth_manager": auth}):
+                plugin_repos.update("proxdnx", username="Pedro")
+                entry = json.loads((self.root / "state.json").read_text())["proxdnx"]
+                self.assertEqual(entry["monitor_token_id"], "tok1")
+                self.assertTrue(entry["monitor_token"].startswith("ey"))
+                self.assertEqual(auth.stored, [("Plugin proxdnx", "read_only", "proxdnx")])
+                # Once it has one, later updates keep it instead of issuing another.
+                plugins.finish_run("proxdnx", "update", 0)
+                self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=perms, version="1.2.0"))
+                plugin_repos.refresh()
+                plugin_repos.update("proxdnx", username="Pedro")
+                self.assertEqual(len(auth.stored), 1)
+
     def test_a_failed_refresh_keeps_the_last_copy(self):
         plugin_repos.add_repository(URL)
         (self.remote / "repository.json").unlink()

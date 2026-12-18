@@ -106,7 +106,7 @@
       "title": "Convertir la VM preparada en plantilla",
       "blocks": [
         {
-          "p": "Una VM preparada aparece, cuando está apagada, en <strong>VMs Windows preparadas como plantilla</strong> en el primer paso del asistente del Monitor, con un botón <strong>Convertir en plantilla</strong> que pide un segundo clic para confirmar. En la consola es <strong>Crear VM con Windows</strong> → <strong>Convertir VM preparada en plantilla</strong>. Una VM que sigue encendida aparece en la lista, pero no se puede convertir hasta que Sysprep la apague."
+          "p": "El primer paso del asistente del Monitor muestra las VMs preparadas en <strong>VMs Windows preparadas como plantilla</strong>, también mientras siguen encendidas. Cuando Sysprep ha apagado la VM, se pulsa <strong>Convertir en plantilla</strong> y se confirma la conversión. En la consola es <strong>Crear VM con Windows</strong> → <strong>Convertir VM preparada en plantilla</strong>."
         },
         {
           "table": {
@@ -158,12 +158,12 @@
           "p": "Con una plantilla Linux, <strong>Usuario</strong> empieza con el usuario de la plantilla y se puede cambiar, y el acceso es una clave SSH, una contraseña o las dos, como en <cloudImageLink>VM desde imagen cloud</cloudImageLink>. La contraseña llega a Proxmox como un hash SHA-512."
         },
         {
-          "p": "Con una plantilla de Windows, el usuario es el que se fijó al preparar la plantilla y no se puede cambiar. Windows exige que la contraseña tenga al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos; el asistente lo comprueba antes de crear el clon. Las claves SSH se dan al usuario solo cuando OpenSSH Server está instalado en la plantilla."
+          "p": "Los clones de Windows usan el usuario que se eligió al preparar la plantilla. El Monitor permite acceder solo con claves SSH, mientras que la consola exige una contraseña. Si se fija una contraseña, el asistente comprueba que tenga al menos 8 caracteres de al menos tres de estos tipos: minúsculas, mayúsculas, números y símbolos. Las claves SSH se dan al usuario solo si la plantilla incluye OpenSSH Server."
         },
         {
           "calloutWarning": {
             "title": "La contraseña de un clon de Windows",
-            "body": "Cloudbase-Init necesita la propia contraseña, no un hash, así que Proxmox la guarda tal cual se escribió en la configuración de la VM, legible por los administradores de Proxmox. La revisión lo muestra como aviso antes de crear el clon."
+            "body": "Si se fija una contraseña, Cloudbase-Init necesita la propia contraseña, no un hash, así que Proxmox la guarda tal cual se escribió en la configuración de la VM, legible por los administradores de Proxmox. La revisión lo muestra como aviso antes de crear el clon."
           }
         },
         {

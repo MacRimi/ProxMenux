@@ -251,7 +251,7 @@
       "title": "L’assistant de la console",
       "blocks": [
         {
-          "p": "La console pose les mêmes questions sous forme de boîtes de dialogue, dans cet ordre : le système, <strong>Une machine virtuelle</strong> ou <strong>Un modèle</strong>, et <strong>Paramètres par défaut</strong> ou <strong>Paramètres avancés</strong>. Avec les paramètres par défaut, elle utilise le prochain ID VM libre, 2 cœurs, 2048 MiB de RAM, un disque de 16 Go, le pont <code>vmbr0</code> et le modèle de CPU <code>x86-64-v2-AES</code> ; les paramètres avancés demandent chacun d’eux, le VLAN et s’il faut démarrer la machine. Elle demande ensuite le stockage, l’utilisateur, la clé SSH, le mot de passe et le réseau."
+          "p": "La console pose les mêmes questions sous forme de boîtes de dialogue, dans cet ordre : le système, <strong>Une machine virtuelle</strong> ou <strong>Un modèle à partir duquel cloner des machines virtuelles</strong>, et <strong>Paramètres par défaut</strong> ou <strong>Paramètres avancés</strong>. Avec les paramètres par défaut, elle utilise le prochain ID VM libre, 2 cœurs, 2048 MiB de RAM, un disque de 16 Go et le pont <code>vmbr0</code>. Sur amd64, le modèle de CPU par défaut est <code>x86-64-v2-AES</code>, sauf si l’image indique un autre modèle, comme x86-64-v3 pour Rocky Linux 10 et AlmaLinux 10. Sur arm64, l’assistant ne définit aucun modèle de CPU. Les paramètres avancés permettent d’ajuster ces valeurs, de définir un VLAN et de choisir s’il faut démarrer la VM. Elle demande ensuite le stockage, l’utilisateur, la clé SSH, le mot de passe et le réseau."
         },
         {
           "table": {
@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Lorsqu’aucun stockage n’a le contenu Import ou Snippets, la console demande s’il faut l’ajouter au stockage local. Un récapitulatif affiche l’ensemble du plan avant sa création, et les étapes sont affichées au fur et à mesure de leur exécution. À la fin, la console affiche la commande <code>ssh</code> pour se connecter à une machine virtuelle, ou la commande <code>qm clone</code> pour cloner un modèle. La console ne demande ni les serveurs DNS, qui sont ceux de l’hôte, ni le démarrage de la machine avec l’hôte."
+          "p": "Lorsqu’aucun stockage n’a le contenu Import ou Snippets, la console demande s’il faut l’ajouter au stockage local. Un récapitulatif affiche l’ensemble du plan avant sa création, et les étapes sont affichées au fur et à mesure de leur exécution. À la fin, la console affiche la commande <code>ssh</code> pour se connecter à une machine virtuelle ou, pour un modèle, le chemin du menu qui permet de créer des machines à partir de celui-ci. La console ne demande ni les serveurs DNS, qui sont ceux de l’hôte, ni le démarrage de la machine avec l’hôte."
         }
       ]
     },
@@ -273,7 +273,7 @@
       "title": "Se connecter à la machine",
       "blocks": [
         {
-          "p": "Le premier démarrage dure quelques minutes de plus que les suivants : cloud-init met à jour les paquets installés et installe l’agent invité QEMU. Exécuter <code>cloud-init status --wait</code> dans la machine attend la fin de ces opérations."
+          "p": "Le premier démarrage peut prendre quelques minutes de plus pendant que cloud-init met à jour les paquets installés. Il installe aussi l’agent invité QEMU si cette option reste activée et qu’un stockage pour les snippets est disponible. Pour attendre la fin de cloud-init, il faut exécuter <code>cloud-init status --wait</code> dans la VM."
         },
         {
           "table": {
@@ -295,7 +295,7 @@
       "title": "Modifier la configuration ultérieurement",
       "blocks": [
         {
-          "p": "Ce que cloud-init applique reste dans l’onglet <strong>Cloud-Init</strong> de la machine dans Proxmox : l’utilisateur, le mot de passe, le domaine et les serveurs DNS, les clés SSH, la mise à jour des paquets et la configuration IP. Pour modifier l’un d’eux, il faut l’éditer à cet endroit, cliquer sur <strong>Regenerate Image</strong> et redémarrer la machine : cloud-init applique les nouvelles valeurs au démarrage suivant."
+          "p": "Ce que cloud-init applique reste dans l’onglet <strong>Cloud-Init</strong> de la machine dans Proxmox : l’utilisateur, le mot de passe, le domaine et les serveurs DNS, les clés SSH, la mise à jour des paquets et la configuration IP. Pour modifier l’un d’eux, il faut l’éditer à cet endroit, cliquer sur <strong>Regenerate Image</strong> et redémarrer la machine : certains paramètres ne s’appliquent qu’au premier démarrage, il convient donc de vérifier les modifications dans la VM."
         },
         {
           "figure": {

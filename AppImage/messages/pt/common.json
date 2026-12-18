@@ -173,7 +173,7 @@
     "serverPort": "O servidor ProxMenux deve iniciar automaticamente na porta 8008",
     "tryAccessing": "Tente acessar:",
     "normal": "Normal",
-    "warm": "Esquentar",
+    "warm": "Morno",
     "hot": "Quente",
     "moderate": "Moderado",
     "high": "Alto",
@@ -1190,7 +1190,7 @@
       },
       "status": {
         "hot": "Quente",
-        "warm": "Esquentar",
+        "warm": "Morno",
         "normal": "Normal"
       }
     },

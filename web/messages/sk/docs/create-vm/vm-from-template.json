@@ -174,7 +174,7 @@
       "title": "Premena pripravenej VM na šablónu",
       "blocks": [
         {
-          "p": "Pripravená VM sa po zastavení zobrazí v časti <strong>VM s Windows pripravené ako šablóny</strong> v prvom kroku sprievodcu v Monitore s tlačidlom <strong>Premeniť na šablónu</strong>, ktoré si na potvrdenie vyžaduje druhé kliknutie. V konzole je to <strong>Vytvoriť VM s Windows</strong> → <strong>Premeniť pripravenú VM na šablónu</strong>. VM, ktorá ešte beží, sa v zozname zobrazí, ale nedá sa premeniť, kým ju Sysprep nevypne."
+          "p": "Prvý krok sprievodcu v Monitore zobrazuje pripravené VM v časti <strong>VM s Windows pripravené ako šablóny</strong>, aj keď ešte bežia. Keď Sysprep VM vypne, klikne sa na <strong>Premeniť na šablónu</strong> a premena sa potvrdí. V konzole je to <strong>Vytvoriť VM s Windows</strong> → <strong>Premeniť pripravenú VM na šablónu</strong>."
         },
         {
           "table": {
@@ -262,12 +262,12 @@
           "p": "Pri šablóne Linuxu začína pole <strong>Používateľ</strong> používateľom šablóny a dá sa zmeniť; prístupom je kľúč SSH, heslo alebo oboje, ako v časti <cloudImageLink>VM z cloudového obrazu</cloudImageLink>. Heslo sa do Proxmoxu dostane ako hash SHA-512."
         },
         {
-          "p": "Pri šablóne Windows je používateľom ten, s ktorým bola šablóna pripravená, a nedá sa zmeniť. Windows vyžaduje heslo s aspoň 8 znakmi z troch z týchto druhov: malé písmená, veľké písmená, číslice a symboly; sprievodca ho overí pred vytvorením klonu. Kľúče SSH sa používateľovi odovzdajú len vtedy, keď je v šablóne nainštalovaný OpenSSH Server."
+          "p": "Klony Windows používajú používateľa zvoleného pri príprave šablóny. Monitor umožňuje použiť iba kľúče SSH, kým konzola vyžaduje heslo. Ak sa nastaví heslo, sprievodca overí, že má aspoň 8 znakov aspoň z troch z týchto druhov: malé písmená, veľké písmená, číslice a symboly. Kľúče SSH sa používateľovi odovzdajú len vtedy, ak šablóna obsahuje OpenSSH Server."
         },
         {
           "calloutWarning": {
             "title": "Heslo klonu Windows",
-            "body": "Cloudbase-Init potrebuje samotné heslo, nie hash, preto ho Proxmox uchováva v konfigurácii VM tak, ako bolo napísané, a môžu ho čítať správcovia Proxmoxu. Kontrola to pred vytvorením klonu zobrazí ako upozornenie."
+            "body": "Ak sa nastaví heslo, Cloudbase-Init potrebuje samotné heslo, nie hash, preto ho Proxmox uchováva v konfigurácii VM tak, ako bolo napísané, a môžu ho čítať správcovia Proxmoxu. Kontrola to pred vytvorením klonu zobrazí ako upozornenie."
           }
         },
         {
