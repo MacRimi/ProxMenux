@@ -381,6 +381,12 @@
               "rollback": "Ripristinare ogni membro"
             }
           }
+        },
+        {
+          "p": "Se il recupero non riesce a concludersi, lo stack rimane nello stato raggiunto e il menu di gestione OCI propone di riprovare. Se il recupero ha già ripristinato tutti i container e in seguito ne hai modificato uno in Proxmox, ad esempio ampliando un disco per fare spazio, il menu propone di chiudere l’operazione mantenendo lo stato attuale di tutti i container, senza ripristinare di nuovo i backup. Le operazioni non presidiate, come un aggiornamento pianificato da ProxMenux Monitor, si interrompono e lasciano a te la scelta."
+        },
+        {
+          "p": "Prima di un aggiornamento, ProxMenux segnala tutti i volumi dello stack con almeno il 90% dello spazio occupato. Se un container non si avvia, il messaggio di errore indica i volumi dello stack con almeno il 95% dello spazio occupato. Un database che cresce durante l’avvio, ad esempio per una migrazione o una ricostruzione degli indici, si arresta se il volume si riempie."
         }
       ]
     },

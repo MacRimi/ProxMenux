@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "VM da immagine cloud | Documentazione ProxMenux",
-    "description": "Creare una macchina virtuale o un modello in Proxmox VE dall’immagine cloud ufficiale di una distribuzione Linux, configurata da cloud-init: utente, password, chiavi SSH e rete, da ProxMenux Monitor o dal menu della console."
+    "description": "Crea una macchina virtuale o un modello in Proxmox VE da un’immagine cloud ufficiale di una distribuzione Linux. Dal Monitor di ProxMenux o dal menu della console, imposta utente, password, chiavi SSH e rete per cloud-init."
   },
   "header": {
     "title": "VM da immagine cloud",
-    "description": "Una procedura guidata che crea una macchina virtuale, o un modello da cui clonarle, a partire dall’immagine cloud ufficiale di una distribuzione Linux. L’immagine viene confrontata con il checksum pubblicato dalla distribuzione, e cloud-init configura l’utente, l’accesso e la rete al primo avvio.",
+    "description": "La procedura guidata crea una macchina virtuale o un modello da cui clonare più VM, a partire dall’immagine cloud ufficiale di una distribuzione Linux. Il checksum pubblicato dalla distribuzione serve a verificare l’immagine. Al primo avvio, cloud-init configura l’utente, l’accesso e la rete.",
     "section": "Macchine virtuali"
   },
   "sections": [
@@ -37,7 +37,7 @@
         {
           "calloutInfo": {
             "title": "Chi può usarla",
-            "body": "Nel Monitor la procedura richiede il profilo <strong>Amministratore</strong>, e per gli altri profili il pulsante non compare. Nella scheda Menux, un profilo con <strong>Eseguire script e strumenti</strong> che non è Amministratore ha un pulsante <strong>Apri</strong> nella voce, che esegue la procedura della console in un terminale; senza quell’azione la voce mostra solo la descrizione. I profili sono descritti in <accessLink>Utenti e profili</accessLink>. La procedura della console viene eseguita come root. Nessuna delle due è disponibile su un host Proxmox Backup Server."
+            "body": "Nel Monitor il pulsante della procedura è visibile solo con il profilo <strong>Amministratore</strong>. Per gli altri profili, nella scheda Menux la voce mostra il pulsante <strong>Apri</strong> solo con il permesso <strong>Eseguire script e strumenti</strong>: il pulsante avvia la procedura della console in un terminale. Senza quel permesso, la voce mostra solo la descrizione. I profili sono descritti in <accessLink>Utenti e profili</accessLink>. La procedura della console viene eseguita come root. Nessuna delle due procedure è disponibile su un host Proxmox Backup Server."
           }
         }
       ]
@@ -57,7 +57,7 @@
             "headers": ["", "Immagine cloud", "Installazione da una ISO"],
             "rows": [
               ["Installazione", "Nessuna: il sistema è già installato nell’immagine.", "Il programma di installazione della distribuzione, eseguito dalla console della macchina."],
-              ["Tempo per ottenere un sistema in esecuzione", "Circa un minuto per il download e la creazione, più il primo avvio.", "Il tempo del programma di installazione."],
+              ["Tempo prima che il sistema sia operativo", "Circa un minuto per il download e la creazione, più il primo avvio.", "Il tempo necessario per l’installazione."],
               ["Desktop", "Nessuno: sistema server, usato tramite SSH o la console.", "Dipende dalla ISO: server o desktop."],
               ["Prima configurazione", "Utente, password, chiavi SSH, nome host e rete, indicati nella procedura guidata e applicati da cloud-init.", "Richiesta dal programma di installazione."],
               ["Altre macchine con lo stesso sistema", "Un modello, clonato in pochi secondi.", "Un’altra installazione, o un clone di una macchina già installata."]
@@ -105,11 +105,11 @@
             "headers": ["Campo", "Cosa imposta"],
             "rows": [
               ["Nodo", "Il nodo su cui viene creata la macchina: il nodo del Monitor, che non si può cambiare."],
-              ["VM ID", "Parte dal primo ID libero del cluster."],
+              ["VM ID", "Propone il primo ID libero del cluster."],
               ["Immagine cloud", "Il sistema della macchina, tra quelli dell’elenco precedente."],
               ["Creare", "<strong>Una macchina virtuale</strong> oppure <strong>Un modello da cui clonare le macchine virtuali</strong>, descritto in <strong>Modelli</strong> più avanti."],
               ["Nome", "Il nome della macchina in Proxmox, che cloud-init imposta anche come nome host. Viene proposto in base al sistema, come <code>debian-13</code>, con <code>tpl-</code> davanti per un modello."],
-              ["Avvia dopo la creazione", "Attivo per impostazione predefinita. Non offerto per un modello, che non viene mai avviato."],
+              ["Avvia dopo la creazione", "Attivo per impostazione predefinita. L’opzione non compare per un modello, che non viene mai avviato."],
               ["Avvia all'avvio del nodo", "Disattivato per impostazione predefinita. Avvia la macchina all’avvio dell’host."],
               ["Installa l'agente guest QEMU al primo avvio", "Attivo per impostazione predefinita. Descritto in <strong>L’agente guest QEMU</strong> più avanti."]
             ]
@@ -129,7 +129,7 @@
       "title": "Accesso: utente, password e chiavi SSH",
       "blocks": [
         {
-          "p": "<strong>Utente</strong> è l’account che cloud-init crea nella macchina. Parte dall’utente predefinito del sistema, come <code>debian</code> o <code>ubuntu</code>, e può essere cambiato: lettere minuscole, cifre, <code>_</code> e <code>-</code>, fino a 32 caratteri. <code>root</code> non è accettato. L’utente può usare <code>sudo</code> senza password."
+          "p": "<strong>Utente</strong> indica l’account che cloud-init crea nella macchina. Il campo propone l’utente predefinito del sistema, per esempio <code>debian</code> o <code>ubuntu</code>. Puoi cambiarlo usando fino a 32 caratteri: lettere minuscole, cifre, <code>_</code> e <code>-</code>. Il nome <code>root</code> non è ammesso. L’utente può usare <code>sudo</code> senza password."
         },
         {
           "table": {
@@ -171,7 +171,7 @@
               ["Disco (GiB)", "16", "Da 4 a 65536. Il disco dell’immagine viene esteso a questa dimensione."],
               ["Core", "2", "Da 1 a 512."],
               ["RAM (MiB)", "2048", "Da 256 a 4194304."],
-              ["Modello CPU", "<code>x86-64-v2-AES</code>", "Solo su amd64. <code>x86-64-v2-AES</code> funziona su ogni nodo di un cluster, <code>x86-64-v3</code> sui processori Haswell e successivi, e <code>host</code> passa tutte le funzionalità della CPU di questo host, il che può impedire la migrazione della macchina verso un nodo con un’altra CPU."]
+              ["Modello CPU", "<code>x86-64-v2-AES</code>", "Solo su amd64. <code>x86-64-v2-AES</code> funziona su ogni nodo del cluster; <code>x86-64-v3</code> sui processori Haswell e successivi. <code>host</code> espone alla VM tutte le funzionalità della CPU dell’host e può impedire la migrazione verso un nodo con una CPU diversa."]
             ]
           }
         },
@@ -185,7 +185,7 @@
       "title": "Rete",
       "blocks": [
         {
-          "p": "<strong>Bridge</strong> parte da <code>vmbr0</code> quando l’host lo ha. <strong>Tag VLAN</strong> (da 1 a 4094) compare sui bridge che trasportano VLAN. La macchina ottiene il proprio indirizzo IPv4 tramite DHCP, oppure uno fisso con <strong>Indirizzo fisso</strong>: l’indirizzo con il suo prefisso, come <code>192.168.1.50/24</code>, il gateway e fino a tre server DNS. Con il campo DNS vuoto, la macchina usa i server DNS dell’host. La procedura guidata configura solo IPv4."
+          "p": "Se presente sull’host, <strong>Bridge</strong> propone <code>vmbr0</code>. <strong>Tag VLAN</strong> (da 1 a 4094) compare solo per i bridge che supportano VLAN. La macchina ottiene l’indirizzo IPv4 tramite DHCP. Con <strong>Indirizzo fisso</strong>, indica l’indirizzo con prefisso (per esempio <code>192.168.1.50/24</code>), il gateway e fino a tre server DNS. Se lasci vuoto il campo DNS, la macchina usa i server DNS dell’host. La procedura configura solo IPv4."
         }
       ]
     },
@@ -204,12 +204,12 @@
           }
         },
         {
-          "p": "Proxmox scarica l’immagine in uno storage con contenuto <strong>Import</strong> e conserva il file cloud-init di ProxMenux in uno storage con contenuto <strong>Snippets</strong>. Quando nessuno storage dell’host li ha, la revisione indica che lo storage locale conserverà anche quel contenuto, e la creazione lo aggiunge a <code>local</code>. Quando lo storage locale non può accettarlo, il piano viene rifiutato per l’importazione, e l’agente e l’accesso SSH con password vengono omessi per gli snippet, con un avviso."
+          "p": "Proxmox scarica l’immagine in uno storage con contenuto <strong>Import</strong> e conserva il file cloud-init di ProxMenux in uno storage con contenuto <strong>Snippets</strong>. Se nessuno storage attivo dell’host è abilitato per il tipo di contenuto necessario, la revisione indica che verrà aggiunto a <code>local</code> durante la creazione. Se lo storage locale non può accettare Import, il piano viene rifiutato. Se non può accettare Snippets, la procedura mostra un avviso e non installa l’agente né abilita l’accesso SSH con password."
         },
         {
           "calloutInfo": {
             "title": "Un piano verificato scade",
-            "body": "La verifica è valida per cinque minuti. Se la revisione resta aperta più a lungo, la creazione risponde che qualcosa è cambiato dalla revisione, e il piano deve essere verificato di nuovo."
+            "body": "La verifica è valida per cinque minuti. Se lasci aperta la revisione più a lungo, quando provi a creare la VM o il modello compare un avviso: qualcosa è cambiato dopo la revisione. Verifica di nuovo il piano."
           }
         }
       ]
@@ -226,13 +226,13 @@
             "nodes": [
               { "label": "Scarica e controlla l’immagine", "detail": "Nello storage con contenuto Import, con il suo checksum pubblicato" },
               { "label": "Crea la macchina virtuale", "detail": "Il suo disco importato dall’immagine, l’unità Cloud-Init e una porta seriale" },
-              { "label": "Estende il disco", "detail": "Alla dimensione indicata in Risorse" },
-              { "label": "La avvia, oppure la trasforma in modello", "detail": "L’immagine scaricata viene rimossa e vengono scritte le Note" }
+              { "label": "Estendi il disco", "detail": "Alla dimensione indicata in Risorse" },
+              { "label": "Avvia la VM o trasformala in un modello", "detail": "L’immagine scaricata viene rimossa e vengono scritte le Note" }
             ]
           }
         },
         {
-          "p": "La finestra mostra ogni passaggio con il suo tempo e l’avanzamento del download, e <strong>Mostra il registro</strong> apre il registro dell’attività Proxmox di quel passaggio. Chiudere la finestra non interrompe la creazione: quando viene riaperta nella stessa scheda del browser, mostra l’operazione a che punto è."
+          "p": "La finestra mostra la durata di ogni passaggio e l’avanzamento del download. <strong>Mostra il registro</strong> apre il registro dell’attività Proxmox di quel passaggio. Puoi chiudere la finestra senza interrompere la creazione. Se la riapri nella stessa scheda del browser, vedi a che punto è la procedura."
         },
         {
           "figure": {
@@ -251,7 +251,7 @@
       "title": "La procedura della console",
       "blocks": [
         {
-          "p": "La console pone le stesse domande sotto forma di finestre di dialogo, in quest’ordine: il sistema, <strong>Una macchina virtuale</strong> o <strong>Un modello</strong>, e <strong>Impostazioni predefinite</strong> o <strong>Impostazioni avanzate</strong>. Con le impostazioni predefinite usa il primo VM ID libero, 2 core, 2048 MiB di RAM, un disco da 16 GB, il bridge <code>vmbr0</code> e il modello di CPU <code>x86-64-v2-AES</code>; le impostazioni avanzate chiedono ciascuno di questi valori, la VLAN e se avviare la macchina. Poi chiede lo storage, l’utente, la chiave SSH, la password e la rete."
+          "p": "La console pone le stesse domande in quest’ordine: il sistema, <strong>Una macchina virtuale</strong> o <strong>Un modello da cui clonare macchine virtuali</strong>, poi <strong>Impostazioni predefinite</strong> o <strong>Impostazioni avanzate</strong>. Le impostazioni predefinite usano il primo VM ID libero, 2 core, 2048 MiB di RAM, un disco da 16 GB e il bridge <code>vmbr0</code>. Su amd64 il modello di CPU predefinito è <code>x86-64-v2-AES</code>, salvo diversa indicazione dell’immagine: Rocky Linux 10 e AlmaLinux 10 usano x86-64-v3. Su arm64 la procedura non imposta un modello di CPU. Le impostazioni avanzate consentono di modificare i valori predefiniti, impostare la VLAN e scegliere se avviare la VM. Poi chiede lo storage, l’utente, la chiave SSH, la password e la rete."
         },
         {
           "table": {
@@ -264,7 +264,7 @@
           }
         },
         {
-          "p": "Quando nessuno storage ha contenuto Import o Snippets, la console chiede se aggiungerlo allo storage locale. Un riepilogo mostra l’intero piano prima della creazione, e i passaggi vengono mostrati man mano che vengono eseguiti. Alla fine, la console mostra il comando <code>ssh</code> per accedere a una macchina virtuale, oppure il comando <code>qm clone</code> per clonare un modello. La console non chiede i server DNS, che sono quelli dell’host, né l’avvio della macchina all’avvio dell’host."
+          "p": "Quando nessuno storage ha contenuto Import o Snippets, la console chiede se aggiungerlo allo storage locale. Un riepilogo mostra l’intero piano prima della creazione. La console mostra i passaggi man mano che li esegue. Alla fine mostra il comando <code>ssh</code> per accedere a una macchina virtuale o il percorso del menu per clonare un modello, non un comando <code>qm clone</code>. La console usa i server DNS dell’host e non chiede se avviare la macchina all’avvio dell’host."
         }
       ]
     },
@@ -273,15 +273,15 @@
       "title": "Accesso alla macchina",
       "blocks": [
         {
-          "p": "Il primo avvio richiede qualche minuto in più dei successivi: cloud-init aggiorna i pacchetti installati e installa l’agente guest QEMU. Eseguire <code>cloud-init status --wait</code> nella macchina attende che abbia terminato."
+          "p": "Il primo avvio può richiedere qualche minuto in più mentre cloud-init aggiorna i pacchetti installati. Se lasci attiva l’opzione e c’è uno storage disponibile per gli snippet, cloud-init installa anche l’agente guest QEMU. Per attendere il completamento di cloud-init, esegui <code>cloud-init status --wait</code> nella VM."
         },
         {
           "table": {
             "headers": ["Modalità", "Come"],
             "rows": [
-              ["SSH", "<code>ssh debian@192.168.1.50</code>, con l’utente e l’indirizzo della macchina. Con DHCP, l’indirizzo compare in <strong>Summary</strong> della macchina in Proxmox, sotto <strong>IPs</strong>, una volta in esecuzione l’agente guest."],
+              ["SSH", "<code>ssh debian@192.168.1.50</code>, con l’utente e l’indirizzo della macchina. Con DHCP, quando l’agente guest è in esecuzione, trovi l’indirizzo nella scheda <strong>Summary</strong> della macchina in Proxmox, alla voce <strong>IPs</strong>."],
               ["Console xterm.js", "Il menu <strong>Console</strong> nella parte superiore della macchina in Proxmox offre <strong>xterm.js</strong>, una console di testo sulla porta seriale della macchina in cui il testo si può copiare e incollare. Richiede l’utente e la password."],
-              ["Scheda Console", "Mostra lo schermo della macchina, anch’essa con accesso tramite utente e password."]
+              ["Scheda Console", "Mostra lo schermo della macchina. Anche qui accedi con nome utente e password."]
             ]
           }
         },
@@ -295,7 +295,7 @@
       "title": "Modificare la configurazione in seguito",
       "blocks": [
         {
-          "p": "Ciò che cloud-init applica resta nella scheda <strong>Cloud-Init</strong> della macchina in Proxmox: l’utente, la password, il dominio e i server DNS, le chiavi SSH, l’aggiornamento dei pacchetti e la configurazione IP. Per cambiarne uno, lo si modifica lì, si fa clic su <strong>Regenerate Image</strong> e si riavvia la macchina: cloud-init applica i nuovi valori al riavvio successivo."
+          "p": "Le impostazioni applicate da cloud-init restano nella scheda <strong>Cloud-Init</strong> della macchina in Proxmox: utente, password, dominio e server DNS, chiavi SSH, aggiornamento dei pacchetti e configurazione IP. Modifica le impostazioni nella scheda, fai clic su <strong>Regenerate Image</strong> e riavvia la macchina. Alcune impostazioni si applicano solo al primo avvio: verifica le modifiche nella VM."
         },
         {
           "figure": {
@@ -341,7 +341,7 @@
           }
         },
         {
-          "p": "Ogni clone prende il proprio nome host dal proprio nome e ottiene un proprio ID macchina e proprie chiavi host SSH al primo avvio. Prima di avviare un clone, la sua scheda <strong>Cloud-Init</strong> può assegnargli un indirizzo fisso o altre credenziali, e il suo <strong>Hardware</strong> risorse proprie. Un clone parte con i pacchetti dell’immagine da cui è stato creato il modello e li aggiorna al primo avvio."
+          "p": "Ogni clone usa il proprio nome come nome host e riceve un ID macchina e chiavi host SSH propri al primo avvio. Prima di avviare un clone, puoi assegnargli un indirizzo fisso o credenziali diverse nella scheda <strong>Cloud-Init</strong> e configurarne le risorse in <strong>Hardware</strong>. Il clone parte con i pacchetti dell’immagine da cui è stato creato il modello e li aggiorna al primo avvio."
         }
       ]
     },
@@ -376,7 +376,7 @@
           }
         },
         {
-          "p": "Da quel momento è una normale macchina virtuale di Proxmox: se ne esegue il backup, la si modifica, la si migra o la si rimuove da Proxmox come qualsiasi altra, e ProxMenux non la mantiene sotto alcuna gestione propria."
+          "p": "Da quel momento puoi eseguire il backup, modificare, migrare o rimuovere la macchina in Proxmox come qualsiasi altra VM. ProxMenux non la gestisce più."
         }
       ]
     },
@@ -390,8 +390,8 @@
               "Sistemi diversi dalle distribuzioni Linux elencate sopra, come Windows o FreeBSD.",
               "Indirizzi IPv6.",
               "Più di un disco o una scheda di rete: si aggiungono in seguito in Proxmox.",
-              "Impostazioni cloud-init proprie oltre all’utente, all’accesso, alla rete e all’agente guest. Proxmox accetta altri file cloud-init con la sua opzione <code>cicustom</code>.",
-              "Passthrough GPU: si aggiunge in seguito con <gpuLink>Add GPU a un VM (Passthrough)</gpuLink>."
+              "Impostazioni personalizzate di cloud-init oltre a utente, accesso, rete e agente guest. Proxmox accetta altri file cloud-init tramite l’opzione <code>cicustom</code>.",
+              "Passthrough GPU: puoi aggiungerlo in seguito seguendo <gpuLink>Aggiungi GPU a VM (Passthrough)</gpuLink>."
             ]
           }
         }
@@ -408,7 +408,7 @@
               { "href": "/docs/create-vm/system-linux", "label": "Sistemi Linux", "tail": "macchine virtuali Linux installate da una ISO ufficiale o locale." },
               { "href": "/docs/create-vm/lxc", "label": "Crea LXC da modello", "tail": "container Linux non privilegiati da un modello ufficiale di Proxmox." },
               { "href": "/docs/monitor/dashboard/vms-lxcs", "label": "Scheda VM e LXC", "tail": "la scheda del Monitor in cui la macchina viene elencata e gestita." },
-              { "href": "/docs/create-vm", "label": "Crea una VM", "tail": "le procedure guidate per le macchine virtuali dello stesso menu." }
+              { "href": "/docs/create-vm", "label": "Crea VM", "tail": "le procedure guidate per le macchine virtuali dello stesso menu." }
             ]
           }
         }

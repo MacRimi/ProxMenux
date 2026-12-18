@@ -46,7 +46,7 @@
               ],
               [
                 "Modifica risorse, rete, percorsi e GPU",
-                "L’editor si apre con il contratto attuale; il CT viene ricreato con le modifiche",
+                "L’editor si apre con il contratto attuale. Il CT viene ricreato con le modifiche. Puoi modificare le variabili una alla volta o tutte insieme, anche incollando più righe nel formato NAME=value.",
                 "I dati dei dischi container e delle directory host"
               ],
               [
@@ -467,10 +467,10 @@
               ],
               [
                 "Replica dello storage",
-                "Un aggiornamento ricostruisce il contenitore su dischi nuovi. ProxMenux rimuove il job di replica, con le sue copie sul nodo di destinazione, prima di ricostruire il contenitore, e lo ricrea con le stesse impostazioni al termine dell'aggiornamento o del suo ripristino; la prima sincronizzazione copia l'intero contenitore. Se il nodo di destinazione è offline, l'aggiornamento si ferma prima di modificare qualsiasi cosa."
+                "Durante un aggiornamento il contenitore viene ricreato su nuovi dischi. Prima di ricrearlo, ProxMenux rimuove il processo di replica e le relative copie sul nodo di destinazione. Al termine dell’aggiornamento o del recupero, ricrea il processo con le stesse impostazioni. La prima sincronizzazione copia l’intero contenitore. Se il nodo di destinazione è offline, l’aggiornamento si interrompe prima di apportare modifiche."
               ],
               [
-                "directory e dispositivi host",
+                "Directory e dispositivi dell’host",
                 "Valgono le stesse regole degli altri LXC: una directory dell’host deve esistere sul nodo di destinazione ed essere contrassegnata come condivisa, e una GPU, un Coral o una NPU deve essere presente su quel nodo."
               ],
               [
@@ -497,6 +497,55 @@
       "blocks": [
         {
           "p": "Il catalogo installa il rolling tag pubblicato dal manutentore, ma il digest effettivo viene risolto e registrato e cambia solo con un aggiornamento esplicito, dotato di controlli preliminari e rollback. <monitorLink>ProxMenux Monitor</monitorLink> confronta il digest installato con quello pubblicato dal registro e segnala, anche con una notifica, la disponibilità di una nuova immagine."
+        }
+      ]
+    },
+    {
+      "id": "second-network",
+      "title": "Una seconda rete per far comunicare le applicazioni",
+      "intro": "Oltre all’interfaccia principale, un’applicazione può avere una seconda interfaccia di rete (net1). Ad esempio, BookStack può comunicare tramite un bridge dedicato con MariaDB installato come applicazione separata. Per le applicazioni singole, la voce <strong>Seconda rete</strong> si trova in Modifica, sia nel menu sia in <monitorLink>ProxMenux Monitor</monitorLink>. La configurazione viene applicata subito al container, indipendentemente dalle altre modifiche.",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Impostazione",
+              "Funzione"
+            ],
+            "rows": [
+              [
+                "Bridge",
+                "Scegli un bridge esistente sul nodo oppure <strong>Nuova rete privata per le applicazioni</strong>. ProxMenux crea un bridge senza porte fisiche su una sottorete /24 libera di <code>10.77.0.0/16</code> e riserva il primo indirizzo all’host. Per collegare altre applicazioni, seleziona lo stesso bridge in Modifica per ciascuna di esse. In ProxMenux Monitor, per creare una rete privata servono i permessi di esecuzione di script e strumenti, come per installare un’applicazione."
+              ],
+              [
+                "Indirizzo IPv4",
+                "Specifica un indirizzo statico con il relativo prefisso oppure scegli DHCP se sul bridge è presente un server DHCP. L’indirizzo non può appartenere alla rete dell’interfaccia principale (net0) né essere già in uso da un altro guest sullo stesso bridge e sulla stessa VLAN."
+              ],
+              [
+                "Tag VLAN",
+                "Facoltativo su un bridge esistente con una porta fisica o con il supporto VLAN attivo. Una rete privata per le applicazioni non ha né l’una né l’altro, quindi non accetta tag."
+              ],
+              [
+                "Gateway",
+                "Per impostazione predefinita non è previsto alcun gateway: la route predefinita resta sulla rete principale. Il gateway viene richiesto solo per un indirizzo IPv4 statico su un bridge esistente e solo se net0 non ha un gateway IPv4. Proxmox usa il gateway di un’interfaccia gestita dall’host per impostare la route predefinita e una seconda route predefinita impedirebbe l’avvio del container."
+              ],
+              [
+                "Firewall",
+                "Attivo per impostazione predefinita. In ProxMenux Monitor solo gli amministratori possono scegliere se attivarlo, come richiesto per il firewall dei guest. Per gli altri account l’interfaccia mantiene l’impostazione attuale; se è nuova, il firewall è attivo."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "ProxMenux configura sempre l’interfaccia con <code>host-managed=1</code>. I container delle applicazioni non configurano la rete al proprio interno. Proxmox assegna un indirizzo solo se è attiva l’opzione <strong>Host-Managed</strong>, disattivata per impostazione predefinita nella sezione <strong>Advanced</strong> della finestra di configurazione della rete di Proxmox. Se aggiungi un’interfaccia da quella finestra senza attivare l’opzione, l’interfaccia rimane inattiva. Se l’opzione manca su net1, quando apri Modifica ti viene proposto di correggere la configurazione e nella scheda OCI del container nel Monitor compare un avviso. Se net0 ha già un gateway, la correzione omette quello di net1 per mantenere la route predefinita su net0."
+        },
+        {
+          "p": "Un container in esecuzione viene riavviato solo se confermi. In caso contrario, la modifica avrà pieno effetto al riavvio successivo. Se confermi il riavvio e l’applicazione non si avvia o non risponde, ProxMenux ripristina l’interfaccia precedente. Se l’operazione si interrompe, puoi avviare il recupero per ottenere lo stesso risultato. L’aggiornamento, la modifica e la ricreazione mantengono la configurazione di net1 presente in Proxmox. Una rete privata creata da Modifica viene rimossa quando nessun guest la usa più, a meno che in Proxmox non le sia stata assegnata una porta fisica o un altro indirizzo."
+        },
+        {
+          "calloutInfo": {
+            "title": "Una sola interfaccia aggiuntiva",
+            "body": "ProxMenux gestisce solo net1 come interfaccia aggiuntiva. Non puoi aggiornare un container con una terza interfaccia di rete (net2 o superiore)."
+          }
         }
       ]
     }

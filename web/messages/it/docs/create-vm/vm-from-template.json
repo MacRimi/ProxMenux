@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "VM da modello",
-    "description": "Una procedura guidata che crea una macchina virtuale come clone completo di un modello con un’unità Cloud-Init, Linux o Windows, e le assegna nome, utente, password o chiavi SSH e rete. I modelli Windows si preparano con Cloudbase-Init dalla procedura guidata delle VM Windows.",
+    "description": "La procedura guidata crea una macchina virtuale come clone completo di un modello Linux o Windows con un’unità Cloud-Init. Assegna alla VM nome, utente, password o chiavi SSH e rete. Puoi preparare i modelli Windows con Cloudbase-Init dalla procedura guidata per le VM Windows.",
     "section": "Macchine virtuali"
   },
   "sections": [
@@ -13,7 +13,7 @@
       "id": "overview",
       "blocks": [
         {
-          "p": "Un modello è una macchina virtuale trasformata in uno stampo che non viene avviato: viene copiato, e ogni copia è una nuova macchina virtuale. Quando il modello ha un’<strong>unità Cloud-Init</strong>, ogni copia può avviarsi con nome, utente, password, chiavi SSH e rete propri, che Proxmox scrive in quell’unità e che il sistema applica al primo avvio. La procedura guidata esegue la copia e la configurazione in un solo passaggio."
+          "p": "Un modello deriva da una macchina virtuale, ma non si avvia: lo cloni per creare nuove VM. Se il modello ha un’<strong>unità Cloud-Init</strong>, ogni clone può avviarsi con nome, utente, password, chiavi SSH e rete propri. Proxmox scrive queste impostazioni nell’unità e il sistema le applica al primo avvio. La procedura guidata clona e configura la VM in un solo passaggio."
         },
         {
           "table": {
@@ -32,7 +32,7 @@
               ],
               [
                 "Menu della console",
-                "Menu principale → <strong>Crea VM e LXC da modello o script</strong> → <strong>Crea VM con Linux</strong> oppure <strong>Crea VM con Windows</strong> → <strong>Creare VM da modello</strong>. La console elenca i modelli di quel sistema."
+                "Menu principale → <strong>Crea VM e LXC da modello o script</strong> → <strong>Crea VM con Linux</strong> o <strong>Crea VM con Windows</strong> → <strong>Crea VM da modello</strong>. La console elenca i modelli per il sistema scelto."
               ]
             ]
           }
@@ -100,7 +100,7 @@
             "items": [
               {
                 "title": "Creare la VM",
-                "body": "In <strong>Crea VM con Windows</strong>, scegli <strong>Prepara VM come modello</strong> e la provenienza della ISO di Windows: UUP Dump o una propria. Crea la VM con la ISO dei driver VirtIO e indica l’utente amministratore dei cloni, <code>Admin</code> per impostazione predefinita. <strong>Installa con ISO da UUP Dump</strong> e <strong>Installa con ISO personale</strong> offrono la stessa preparazione come domanda, dopo quella su VirtIO."
+                "body": "In <strong>Crea VM con Windows</strong>, scegli <strong>Prepara VM come modello</strong> e indica se usare una ISO di UUP Dump o una ISO personale. Crea la VM con la ISO dei driver VirtIO e indica l’utente amministratore dei cloni: il valore predefinito è <code>Admin</code>. Anche <strong>Installa con ISO da UUP Dump</strong> e <strong>Installa con ISO personale</strong> chiedono se preparare la VM come modello, dopo la domanda sui driver VirtIO."
               },
               {
                 "title": "Installare Windows",
@@ -108,21 +108,21 @@
               },
               {
                 "title": "Configurarlo",
-                "body": "Configura Windows come deve avviarsi ogni clone: aggiornamenti, programmi e impostazioni."
+                "body": "Installa gli aggiornamenti e i programmi che vuoi trovare in ogni clone e imposta Windows di conseguenza."
               },
               {
                 "title": "Eseguire lo script di ProxMenux",
-                "body": "Apri il disco <strong>PROXMENUX</strong> in Windows ed esegui <strong>ProxMenux-Template.cmd</strong>, accettando la richiesta di amministratore. Windows si spegne al termine."
+                "body": "Apri il disco <strong>PROXMENUX</strong> in Windows ed esegui <strong>ProxMenux-Template.cmd</strong>. Conferma la richiesta di privilegi di amministratore. Al termine, Windows si spegne."
               },
               {
-                "title": "Convertirlo",
+                "title": "Convertire la VM in modello",
                 "body": "Trasforma la VM spenta in un modello, dal Monitor o dalla console, come descritto nella sezione successiva."
               }
             ]
           }
         },
         {
-          "p": "Nel passaggio 1 ProxMenux crea il disco <strong>PROXMENUX</strong>, una piccola ISO chiamata <code>proxmenux-windows-template-&lt;ID&gt;.iso</code> nello storage ISO locale, con l’attuale programma di installazione stabile di Cloudbase-Init scaricato dal suo editore, lo script di preparazione e l’utente scelto. La VM riceve il tag <code>cloudbase-init</code>, che la contrassegna come preparata finché non diventa un modello."
+          "p": "Nel passaggio 1, ProxMenux crea il disco <strong>PROXMENUX</strong>, una piccola ISO chiamata <code>proxmenux-windows-template-&lt;ID&gt;.iso</code> nello storage ISO locale. Contiene l’ultima versione stabile del programma di installazione di Cloudbase-Init, scaricata dal fornitore, lo script di preparazione e l’utente scelto. Il tag <code>cloudbase-init</code> contrassegna la VM come preparata finché non viene convertita in un modello."
         },
         {
           "p": "<strong>ProxMenux-Template.cmd</strong> chiede i diritti di amministratore ed esegue <code>prepare-template.ps1</code>, che all’interno di Windows fa quanto segue:"
@@ -140,14 +140,14 @@
               ],
               [
                 "Cloudbase-Init",
-                "Verifica che il suo programma di installazione sia firmato da Cloudbase Solutions, lo installa come servizio dell’account di sistema e ne scrive la configurazione: l’utente e il gruppo Administrators nella lingua di Windows, la password da Proxmox, l’unità Cloud-Init come unica fonte e i passaggi che esegue per ogni clone."
+                "Verifica che il programma di installazione sia firmato da Cloudbase Solutions. Installa Cloudbase-Init come servizio eseguito con l’account di sistema e configura l’utente, il gruppo Administrators nella lingua di Windows, la password fornita da Proxmox, l’unità Cloud-Init come unica fonte e i passaggi da eseguire per ogni clone."
               ],
               [
                 "Primo avvio dei cloni",
                 "Imposta l’avvio del servizio da <code>SetupComplete.cmd</code>, che Windows esegue una volta terminato il primo avvio dopo Sysprep, in modo che l’utente e la password vengano applicati dopo i riavvii di quel primo avvio."
               ],
               [
-                "Windows diverso da Server",
+                "Edizioni di Windows diverse da Windows Server",
                 "Abilita l’amministratore integrato al primo avvio di ogni clone, cosa necessaria in queste edizioni, e rimuove il pacchetto Microsoft.OneDriveSync che blocca Sysprep in Windows 11."
               ],
               [
@@ -174,7 +174,7 @@
       "title": "Trasformare la VM preparata in un modello",
       "blocks": [
         {
-          "p": "Una VM preparata compare, una volta spenta, in <strong>VM Windows preparate come modelli</strong> nel primo passaggio della procedura guidata del Monitor, con un pulsante <strong>Converti in modello</strong> che chiede un secondo clic per confermare. Nella console si trova in <strong>Crea VM con Windows</strong> → <strong>Convertire la VM preparata in modello</strong>. Una VM ancora in esecuzione viene elencata, ma non può essere convertita finché Sysprep non l’ha spenta."
+          "p": "Il primo passaggio della procedura guidata del Monitor elenca le VM preparate in <strong>VM Windows preparate come modelli</strong>, anche se sono ancora in esecuzione. Dopo che Sysprep ha spento la VM, fai clic su <strong>Converti in modello</strong> e conferma la conversione. Nella console scegli <strong>Crea VM con Windows</strong> → <strong>Converti la VM preparata in modello</strong>."
         },
         {
           "table": {
@@ -224,15 +224,15 @@
               ],
               [
                 "VM ID",
-                "Parte dal primo ID libero del cluster."
+                "Propone il primo ID libero del cluster."
               ],
               [
                 "Modello",
-                "I modelli del nodo con un’unità Cloud-Init, con il loro ID, nome e sistema. La scelta di uno compila le risorse e la rete del modello."
+                "Mostra i modelli del nodo con un’unità Cloud-Init, con ID, nome e sistema operativo. Quando scegli un modello, i campi delle risorse e della rete si compilano con i suoi valori."
               ],
               [
                 "Nome",
-                "Il nome della VM, che è anche il nome assunto dal sistema. Parte dal nome del modello senza <code>tpl-</code>, seguito da <code>-1</code>."
+                "Il nome della VM, usato anche dal sistema. Il campo propone il nome del modello senza il prefisso <code>tpl-</code>, seguito da <code>-1</code>."
               ],
               [
                 "Avvia dopo la creazione",
@@ -259,15 +259,15 @@
       "title": "Accesso",
       "blocks": [
         {
-          "p": "Con un modello Linux, <strong>Utente</strong> parte dall’utente del modello e può essere cambiato, e l’accesso è una chiave SSH, una password o entrambe, come in <cloudImageLink>VM da immagine cloud</cloudImageLink>. La password arriva a Proxmox come hash SHA-512."
+          "p": "Con un modello Linux, <strong>Utente</strong> propone l’utente del modello. Puoi cambiarlo e scegliere se accedere con una chiave SSH, una password o entrambe, come in <cloudImageLink>VM da immagine cloud</cloudImageLink>. La password arriva a Proxmox come hash SHA-512."
         },
         {
-          "p": "Con un modello Windows l’utente è quello con cui è stato preparato il modello e non può essere cambiato. Windows richiede che la password abbia almeno 8 caratteri con tre di questi tipi: minuscole, maiuscole, cifre e simboli; la procedura guidata la verifica prima che il clone venga creato. Le chiavi SSH vengono assegnate all’utente solo quando OpenSSH Server è installato nel modello."
+          "p": "I cloni Windows usano l’utente scelto durante la preparazione del modello. Nel Monitor puoi usare solo chiavi SSH, mentre la console richiede una password. Se imposti una password, la procedura verifica che contenga almeno 8 caratteri di almeno tre categorie tra lettere minuscole, lettere maiuscole, cifre e simboli. Le chiavi SSH vengono assegnate all’utente solo se nel modello è installato OpenSSH Server."
         },
         {
           "calloutWarning": {
             "title": "La password di un clone Windows",
-            "body": "Cloudbase-Init ha bisogno della password stessa, non di un hash, quindi Proxmox la conserva così come è stata digitata nella configurazione della VM, leggibile dagli amministratori di Proxmox. La revisione lo mostra come avviso prima che il clone venga creato."
+            "body": "Se imposti una password, Cloudbase-Init richiede la password in chiaro, non un hash. Proxmox la conserva quindi nella configurazione della VM, dove gli amministratori di Proxmox possono leggerla. La revisione mostra un avviso prima della creazione del clone."
           }
         },
         {
@@ -299,7 +299,7 @@
               [
                 "Disco (GiB)",
                 "La dimensione del disco del modello",
-                "Non inferiore al disco del modello. Un disco più grande viene esteso dopo la clonazione, e il sistema estende la propria partizione al primo avvio."
+                "Non può essere più piccolo del disco del modello. Se scegli una dimensione maggiore, la procedura estende il disco dopo la clonazione. Il sistema estende la partizione al primo avvio."
               ],
               [
                 "Core e RAM (MiB)",
@@ -310,7 +310,7 @@
           }
         },
         {
-          "p": "<strong>Bridge</strong> e <strong>Tag VLAN</strong> partono da quelli del modello. Il clone ottiene il proprio indirizzo IPv4 tramite DHCP, oppure uno fisso con <strong>Indirizzo fisso</strong>: l’indirizzo con il suo prefisso, il gateway e fino a tre server DNS. Senza server DNS, il clone usa quelli dell’host."
+          "p": "<strong>Bridge</strong> e <strong>Tag VLAN</strong> usano come valori iniziali quelli del modello. Il clone ottiene l’indirizzo IPv4 tramite DHCP. Con <strong>Indirizzo fisso</strong>, indica l’indirizzo con prefisso, il gateway e fino a tre server DNS. Se non indichi server DNS, il clone usa quelli dell’host."
         }
       ]
     },
@@ -340,7 +340,7 @@
                 "detail": "Core, RAM, bridge, VLAN, utente, password, chiavi SSH, indirizzo e DNS"
               },
               {
-                "label": "Estende il disco",
+                "label": "Estendi il disco",
                 "detail": "Solo quando è stato richiesto un disco più grande"
               },
               {
@@ -382,7 +382,7 @@
       "title": "La console",
       "blocks": [
         {
-          "p": "<strong>Creare VM da modello</strong> chiede, sotto forma di finestre di dialogo, il modello, il VM ID, il nome, i core, la RAM, il disco, il bridge, la VLAN, se avviare la VM, lo storage, l’accesso e la rete, mostra un riepilogo ed esegue gli stessi passaggi del Monitor. <strong>Convertire la VM preparata in modello</strong> elenca le VM preparate, indica quali sono ancora in esecuzione e converte quella scelta dopo averlo confermato."
+          "p": "<strong>Crea VM da modello</strong> chiede il modello, il VM ID, il nome, i core, la RAM, il disco, il bridge, la VLAN, se avviare la VM, lo storage, l’accesso e la rete, tramite finestre di dialogo. Poi mostra un riepilogo ed esegue gli stessi passaggi del Monitor. <strong>Converti la VM preparata in modello</strong> elenca le VM preparate e indica quali sono ancora in esecuzione. Dopo la tua conferma, converte la VM selezionata."
         }
       ]
     },
