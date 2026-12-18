@@ -79,7 +79,7 @@
               ],
               [
                 "Collezioni",
-                "Il riquadro <strong>Nuove negli ultimi 30 giorni</strong> e le collezioni dell’account, in una griglia sotto In evidenza. Il segnalibro di una scheda o della scheda informativa salva un’applicazione al loro interno."
+                "Il riquadro <strong>Nuove negli ultimi 30 giorni</strong>, quando il catalogo lo offre, e le collezioni dell’account, in una griglia sotto In evidenza. Il segnalibro di una card o della scheda informativa apre <strong>Salva in una collezione</strong>, dove scegli le collezioni; non salva direttamente l’elemento."
               ],
               [
                 "Strumenti di ProxMenux",
@@ -121,10 +121,10 @@
     {
       "id": "collections",
       "title": "Collezioni",
-      "intro": "Le applicazioni possono essere salvate nelle collezioni dell’account senza installarle prima.",
+      "intro": "Le applicazioni OCI, gli script di Community Scripts, gli strumenti di ProxMenux e le VM possono essere salvati nelle collezioni dell’account senza installarli o eseguirli prima.",
       "blocks": [
         {
-          "p": "Il segnalibro su una scheda e nella scheda informativa di un’applicazione apre <strong>Salva in una collezione</strong>. Non salva mai l’applicazione direttamente: la finestra elenca le collezioni dell’account, segna quelle che la contengono già e ha un campo per crearne una nuova."
+          "p": "Il segnalibro su una card e nella scheda informativa di un elemento apre <strong>Salva in una collezione</strong>. Non salva mai direttamente l’elemento: la finestra elenca le collezioni dell’account, segna quelle che lo contengono già e ha un campo per crearne una nuova."
         },
         {
           "p": "<strong>Salvate</strong> è la collezione predefinita. Le altre collezioni sono tue: puoi crearle, rinominarle ed eliminarle. Appartengono all’account con cui hai effettuato l’accesso e sono conservate nel database del Monitor, quindi seguono l’account tra i browser e non sono condivise con altri account."
@@ -132,15 +132,15 @@
         {
           "list": {
             "items": [
-              "<strong>Salva in una collezione</strong>: apre il selettore da una scheda o dalla scheda informativa. Un’applicazione può essere in più collezioni; il segnalibro è pieno quando è in almeno una.",
-              "<strong>Salva</strong>: con un nuovo nome, crea la collezione e aggiunge l’applicazione; con una collezione selezionata, chiude il selettore.",
-              "<strong>Vista della collezione</strong>: si apre dal riquadro sotto In evidenza e mostra le applicazioni che contiene. <strong>Rinomina</strong> ed <strong>Elimina</strong> compaiono solo per le tue collezioni; <strong>Salvate</strong> non può essere rinominata o eliminata.",
-              "<strong>Monitor in sola lettura e ambiti di sola lettura</strong> (come un token API read_only o un account Proxmox VE con privilegi di sola lettura): le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati. Qualsiasi account connesso, incluso il profilo Osservatore, può gestire le proprie collezioni."
+              "<strong>Salva in una collezione</strong>: apre il selettore da una card o dalla scheda informativa. Un elemento può essere in più collezioni; scegliendo una collezione lo si aggiunge o rimuove immediatamente e il segnalibro è pieno quando si trova in almeno una.",
+              "<strong>Salva</strong>: con un nuovo nome, crea la collezione e aggiunge l’elemento; senza un nuovo nome, chiude il selettore quando è selezionata almeno una collezione.",
+              "<strong>Vista della collezione</strong>: si apre dal riquadro sotto In evidenza e mostra gli elementi che contiene. <strong>Rinomina</strong> ed <strong>Elimina</strong> compaiono solo per le tue collezioni; <strong>Salvate</strong> non può essere rinominata o eliminata.",
+              "<strong>Monitor in sola lettura e ambiti di sola lettura</strong> (come un token API read_only o un account Proxmox VE con privilegi di sola lettura): le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati. Solo un account connesso il cui ambito consente la scrittura può gestire le proprie collezioni; un ambito read_only non può. Un Osservatore locale con un ambito completo può farlo."
             ]
           }
         },
         {
-          "p": "Sotto In evidenza, il riquadro <strong>Nuove negli ultimi 30 giorni</strong>, <strong>Salvate</strong>, le tue collezioni e <strong>Nuova collezione</strong> condividono la stessa griglia dei riquadri sottostanti; oltre quattro passano a una nuova riga."
+          "p": "Sotto In evidenza, la griglia ha 1, 2, 3 o 4 colonne in base alla larghezza disponibile e i riquadri passano a righe successive quando necessario. Elenca le collezioni dell’account; <strong>Nuove negli ultimi 30 giorni</strong> compare solo se il catalogo indica <code>newDays &gt; 0</code>, e <strong>Nuova collezione</strong> solo se l’ambito dell’account consente la scrittura."
         },
         {
           "figure": {
@@ -290,7 +290,7 @@
           "p": "Se l’elenco non può essere caricato, la scheda mostra <strong>Impossibile caricare il catalogo. Riprova tra poco.</strong> con il pulsante <strong>Riprova</strong>. Se il rinnovo dei Community Scripts non riesce, la scheda continua a mostrare l’elenco conservato. Un host che non l’ha mai conservato e non ha connessione non mostra i Community Scripts. In entrambi i casi il Monitor ritenta il download al successivo caricamento dell’elenco, trascorsi cinque minuti."
         },
         {
-          "p": "La scheda legge due endpoint dell’API del Monitor. Entrambi richiedono un profilo che includa l’area <strong>Menux</strong>:"
+          "p": "Gli elementi del catalogo e le collezioni dell’account vengono letti tramite tre endpoint dell’API del Monitor. Queste letture richiedono un profilo che includa l’area <strong>Menux</strong>:"
         },
         {
           "table": {
@@ -309,9 +309,17 @@
                 "La scheda informativa di un elemento",
                 "<code>GET /api/catalog/items/&lt;kind&gt;/&lt;id&gt;?lang=</code>",
                 "<code>&lt;kind&gt;</code> è <code>oci</code>, <code>pmx</code> o <code>cs</code>, con le stesse origini dell’elenco. La scheda informativa di uno script dei Community Scripts aggiunge il suo record nel database del progetto Community Scripts."
+              ],
+              [
+                "Le collezioni dell’account",
+                "<code>GET /api/catalog/collections</code>",
+                "Le collezioni salvate nel database del Monitor per l’account connesso."
               ]
             ]
           }
+        },
+        {
+          "p": "Le modifiche alle collezioni usano altre quattro operazioni API: <code>POST /api/catalog/collections</code> per creare una collezione, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> per rinominarla, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> per eliminarla e <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> per aggiungere o rimuovere un elemento. Usano il permesso own-state/SELF della sessione e richiedono un ambito che consenta la scrittura; l’area <strong>Menux</strong> non è richiesta per queste scritture e gli ambiti di sola lettura non possono usarle."
         }
       ]
     },

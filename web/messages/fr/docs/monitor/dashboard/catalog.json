@@ -79,7 +79,7 @@
               ],
               [
                 "Collections",
-                "La vignette <strong>Nouvelles des 30 derniers jours</strong> et les collections du compte, dans une grille sous À la une. Le marque-page d’une carte ou de la fiche enregistre une application dedans."
+                "La vignette <strong>Nouvelles des 30 derniers jours</strong>, lorsque le catalogue la propose, et les collections du compte, dans une grille sous À la une. Le marque-page d’une carte ou de la fiche ouvre <strong>Enregistrer dans une collection</strong>, où vous choisissez les collections ; il n’enregistre pas l’élément directement."
               ],
               [
                 "Outils ProxMenux",
@@ -121,10 +121,10 @@
     {
       "id": "collections",
       "title": "Collections",
-      "intro": "Les applications peuvent être enregistrées dans les collections du compte sans être installées au préalable.",
+      "intro": "Les applications OCI, les scripts Community Scripts, les outils ProxMenux et les VM peuvent être enregistrés dans les collections du compte sans être installés ni exécutés au préalable.",
       "blocks": [
         {
-          "p": "Le marque-page d’une carte et de la fiche d’une application ouvre <strong>Enregistrer dans une collection</strong>. Il n’enregistre jamais l’application directement : la boîte de dialogue liste les collections du compte, coche celles qui la contiennent déjà et propose un champ pour en créer une nouvelle."
+          "p": "Le marque-page d’une carte et de la fiche d’un élément ouvre <strong>Enregistrer dans une collection</strong>. Il n’enregistre jamais l’élément directement : la boîte de dialogue liste les collections du compte, coche celles qui le contiennent déjà et propose un champ pour en créer une nouvelle."
         },
         {
           "p": "<strong>Enregistrées</strong> est la collection par défaut. Les autres collections vous appartiennent : vous pouvez les créer, les renommer et les supprimer. Elles appartiennent au compte connecté et sont conservées dans la base de données du Monitor, donc elles suivent le compte d’un navigateur à l’autre et ne sont pas partagées avec d’autres comptes."
@@ -132,15 +132,15 @@
         {
           "list": {
             "items": [
-              "<strong>Enregistrer dans une collection</strong> : ouvre le sélecteur depuis une carte ou la fiche. Une application peut être dans plusieurs collections ; le marque-page est rempli lorsqu’elle est dans au moins une.",
-              "<strong>Enregistrer</strong> : avec un nouveau nom, crée la collection et y ajoute l’application ; avec une collection sélectionnée, ferme le sélecteur.",
-              "<strong>Vue de la collection</strong> : s’ouvre depuis la vignette sous À la une et liste les applications qu’elle contient. <strong>Renommer</strong> et <strong>Supprimer</strong> n’apparaissent que pour vos propres collections ; <strong>Enregistrées</strong> ne peut être ni renommée ni supprimée.",
-              "<strong>Monitor en lecture seule et portées en lecture seule</strong> (comme un jeton API read_only ou un compte Proxmox VE disposant de privilèges en lecture seule) : les collections sont visibles, mais les marque-pages et les actions qui les modifient sont désactivés. Tout compte connecté, y compris le profil Observateur, peut gérer ses propres collections."
+              "<strong>Enregistrer dans une collection</strong> : ouvre le sélecteur depuis une carte ou la fiche. Un élément peut être dans plusieurs collections ; choisir une collection l’y ajoute ou le retire immédiatement, et le marque-page est rempli lorsqu’il est dans au moins une.",
+              "<strong>Enregistrer</strong> : avec un nouveau nom, crée la collection et y ajoute l’élément ; sans nouveau nom, ferme le sélecteur lorsqu’au moins une collection est sélectionnée.",
+              "<strong>Vue de la collection</strong> : s’ouvre depuis la vignette sous À la une et liste les éléments qu’elle contient. <strong>Renommer</strong> et <strong>Supprimer</strong> n’apparaissent que pour vos propres collections ; <strong>Enregistrées</strong> ne peut être ni renommée ni supprimée.",
+              "<strong>Monitor en lecture seule et portées en lecture seule</strong> (comme un jeton API read_only ou un compte Proxmox VE disposant de privilèges en lecture seule) : les collections sont visibles, mais les marque-pages et les actions qui les modifient sont désactivés. Seul un compte connecté dont la portée autorise l’écriture peut gérer ses propres collections ; une portée read_only ne le peut pas. Un Observateur local disposant d’une portée complète le peut."
             ]
           }
         },
         {
-          "p": "Sous À la une, la vignette <strong>Nouvelles des 30 derniers jours</strong>, <strong>Enregistrées</strong>, vos collections et <strong>Nouvelle collection</strong> partagent la même grille que les vignettes en dessous ; au-delà de quatre, elles passent à une nouvelle ligne."
+          "p": "Sous À la une, la grille comporte 1, 2, 3 ou 4 colonnes selon la largeur disponible, et les vignettes passent sur des lignes supplémentaires si nécessaire. Elle liste les collections du compte ; <strong>Nouvelles des 30 derniers jours</strong> n’apparaît que si le catalogue indique <code>newDays &gt; 0</code>, et <strong>Nouvelle collection</strong> uniquement si la portée du compte autorise l’écriture."
         },
         {
           "figure": {
@@ -290,7 +290,7 @@
           "p": "Si la liste ne peut pas être chargée, l’onglet affiche <strong>Impossible de charger le catalogue. Réessayez dans un instant.</strong> avec le bouton <strong>Réessayer</strong>. Si le renouvellement des Community Scripts échoue, l’onglet continue d’afficher la liste conservée. Un hôte qui ne l’a jamais conservée et n’a pas de connexion n’affiche pas les Community Scripts. Dans les deux cas, le Monitor retente le téléchargement au prochain chargement de la liste, une fois cinq minutes écoulées."
         },
         {
-          "p": "L’onglet lit deux endpoints de l’API du Monitor. Les deux exigent un profil qui inclut la zone <strong>Menux</strong> :"
+          "p": "Les éléments du catalogue et les collections du compte sont lus via trois endpoints de l’API du Monitor. Ces lectures exigent un profil qui inclut la zone <strong>Menux</strong> :"
         },
         {
           "table": {
@@ -309,9 +309,17 @@
                 "La fiche d’un élément",
                 "<code>GET /api/catalog/items/&lt;kind&gt;/&lt;id&gt;?lang=</code>",
                 "<code>&lt;kind&gt;</code> vaut <code>oci</code>, <code>pmx</code> ou <code>cs</code>, avec les mêmes sources que la liste. La fiche d’un script Community Scripts ajoute son enregistrement dans la base de données du projet Community Scripts."
+              ],
+              [
+                "Les collections du compte",
+                "<code>GET /api/catalog/collections</code>",
+                "Les collections conservées dans la base de données du Monitor pour le compte connecté."
               ]
             ]
           }
+        },
+        {
+          "p": "Les modifications des collections utilisent quatre autres opérations de l’API : <code>POST /api/catalog/collections</code> pour créer une collection, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> pour la renommer, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> pour la supprimer et <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> pour ajouter ou retirer un élément. Elles utilisent la permission own-state/SELF de la session et exigent une portée autorisant l’écriture ; la zone <strong>Menux</strong> n’est pas requise pour ces écritures et les portées en lecture seule ne peuvent pas les utiliser."
         }
       ]
     },
