@@ -524,7 +524,7 @@ class Menu(ConfigurationFile):
         self.assertLess(stack.index("_snapshots_consent(project, ui, [member['vmid'] for member in members]"),
                         stack.index("_work_backup_ready(project, ui, primary_id)"))
         self.assertIn("command.extend(consent)", stack)
-        self.assertIn("else translate('Update OCI stack'), replaced=action == 'recreate')", stack)
+        self.assertIn("else update_title, replaced=action == 'recreate')", stack)
 
     def test_an_update_says_its_snapshots_may_be_lost_and_a_replacement_that_they_will(self):
         # An update replaces only the containers with a newer image; its

@@ -876,10 +876,14 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
                            if runner is not None else _apply_recommended(project, ui, row['vmid'], record))
             if not recommended:
                 return False
+        update_title = translate('Update OCI')
+        application = (row.get('title') or row.get('hostname') or '').strip()
+        if application:
+            update_title = f"{update_title} - {application}"
         if proposal is None and not ui.review(translate('If a newer application image is available, the container is stopped and backed up, and the backup integrity is verified. The container is then updated using the new image.\n\nIf the update fails after the container was changed, ProxMenux attempts to restore the previous installation from the backup. If the operation remains incomplete, select the application in OCI management and choose "Recover the previous installation".\n\nHost directories mounted in the container are not restored by the container backup.'),
-                           translate('Update OCI'), question=translate('Update now?'), default=True):
+                           update_title, question=translate('Update now?'), default=True):
             return CANCELLED
-        title = translate('Modify OCI') if proposal else translate('Update OCI')
+        title = translate('Modify OCI') if proposal else update_title
         # A change Proxmox applies in place keeps the container and its snapshots.
         consent = (_snapshots_consent(project, ui, [row['vmid']], title, replaced=proposal is not None)
                    if _replaces_container(project, row['vmid'], proposal, current_config) else [])
@@ -1148,6 +1152,13 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             from .stack_recreation import modify_stack
             return modify_stack(project, ui, primary, _run_lifecycle,
                                 member_vmid=row['vmid'] if row['vmid'] != primary_id else None)
+        update_title = translate('Update OCI stack')
+        # The template of a container of a stack only names its Compose
+        # service ("web", "db"): the stack carries the application's name.
+        application = (_stack_title(instances, primary)
+                       or primary.get('deployment', {}).get('hostname') or '').strip()
+        if application:
+            update_title = f"{update_title} - {application}"
         if action == 'recreate':
             if not ui.review(translate('All {count} containers of the application will be recreated from their saved '
                                        'image digests (main CT: {vmid}). The stack is stopped, every container is '
@@ -1164,7 +1175,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                                        "the operation fails after a container was changed, the whole application's backups are restored. "
                                        'Interrupted operations can be recovered from the OCI management menu.').format(count=len(members), vmid=primary_id)
                              + notice,
-                    translate('Update OCI stack'), question=translate('Update the whole stack?'), default=True):
+                    update_title, question=translate('Update the whole stack?'), default=True):
                 return CANCELLED
     else:
         if not ui.review(translate('A coordinated operation has a saved journal. Continuing attempts to recover the previous stack where needed, or finish cleanup for a completed operation. Recovery or cleanup can fail.')
@@ -1200,7 +1211,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
         # and a rollback restores every member from its backup.
         consent = _snapshots_consent(project, ui, [member['vmid'] for member in members],
                                      translate('Recreate OCI stack') if action == 'recreate'
-                                     else translate('Update OCI stack'), replaced=action == 'recreate')
+                                     else update_title, replaced=action == 'recreate')
         if consent is None:
             return CANCELLED
     if not pending and not _work_backup_ready(project, ui, primary_id):
@@ -1218,7 +1229,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
     if '--acknowledge-external-data' not in command:
         command.append('--acknowledge-external-data')
     title = (translate('Recover OCI stack') if pending else translate('Recreate OCI stack')
-             if action == 'recreate' else translate('Update OCI stack'))
+             if action == 'recreate' else update_title)
     completed = (runner or _run_lifecycle)(command, title)
     if completed and not pending and runner is None and not getattr(ui, 'unattended', False):
         images.offer_removal(ui, [int(member['vmid']) for member in members])
