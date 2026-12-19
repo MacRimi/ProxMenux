@@ -52,13 +52,25 @@ class UpdateDialogTitleTests(unittest.TestCase):
         self.row["hostname"] = ""
         self.assertEqual(self.update(), "Update OCI")
 
+    def stack(self, title):
+        # The template of the container names its Compose service; the
+        # stack names the application.
+        self.row.update(stack=True, title="web", hostname="karakeep")
+        self.record.update(installation_id="fixture-main",
+                           template={"catalog_ui": {"title": {"en_US": "web"}}},
+                           deployment={"hostname": "karakeep"},
+                           stack={"id": "fixture-main",
+                                  "template": {"catalog_ui": {"title": {"en_US": title}}} if title else {},
+                                  "members": [{"vmid": 110, "installation_id": "fixture-main",
+                                               "status": "installed"}]})
+
     def test_stack_update_confirmation_names_the_application(self):
-        self.row.update(stack=True, title="Nextcloud")
-        self.record.update(installation_id="fixture-main", stack={
-            "id": "fixture-main",
-            "members": [{"vmid": 110, "installation_id": "fixture-main", "status": "installed"}],
-        })
-        self.assertEqual(self.update(), "Update OCI stack - Nextcloud")
+        self.stack("Karakeep")
+        self.assertEqual(self.update(), "Update OCI stack - Karakeep")
+
+    def test_stack_without_a_title_uses_the_hostname_of_its_main_container(self):
+        self.stack(None)
+        self.assertEqual(self.update(), "Update OCI stack - karakeep")
 
     def test_lifecycle_keeps_the_same_application_name(self):
         self.ui.review.return_value = True

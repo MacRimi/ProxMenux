@@ -1153,7 +1153,10 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             return modify_stack(project, ui, primary, _run_lifecycle,
                                 member_vmid=row['vmid'] if row['vmid'] != primary_id else None)
         update_title = translate('Update OCI stack')
-        application = (row.get('title') or row.get('hostname') or '').strip()
+        # The template of a container of a stack only names its Compose
+        # service ("web", "db"): the stack carries the application's name.
+        application = (_stack_title(instances, primary)
+                       or primary.get('deployment', {}).get('hostname') or '').strip()
         if application:
             update_title = f"{update_title} - {application}"
         if action == 'recreate':
