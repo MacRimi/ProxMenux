@@ -1109,10 +1109,6 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                              'This container can only be removed.'), translate('OCI stack management'))
         return False
     primary_id = record.get('stack_member', {}).get('primary_vmid', row['vmid'])
-    update_title = translate('Update OCI stack')
-    application = (row.get('title') or row.get('hostname') or '').strip()
-    if application:
-        update_title = f"{update_title} - {application}"
     pending = primary.get('pending_stack_transaction')
     changed = []
     # The reviews name the host directories the containers write to: no
@@ -1156,6 +1152,10 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             from .stack_recreation import modify_stack
             return modify_stack(project, ui, primary, _run_lifecycle,
                                 member_vmid=row['vmid'] if row['vmid'] != primary_id else None)
+        update_title = translate('Update OCI stack')
+        application = (row.get('title') or row.get('hostname') or '').strip()
+        if application:
+            update_title = f"{update_title} - {application}"
         if action == 'recreate':
             if not ui.review(translate('All {count} containers of the application will be recreated from their saved '
                                        'image digests (main CT: {vmid}). The stack is stopped, every container is '
