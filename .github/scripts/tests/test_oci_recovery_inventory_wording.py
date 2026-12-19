@@ -40,6 +40,8 @@ def extracted(path, name, scope):
         # The notice of host directories is exercised by its own tests.
         source = source.replace('    from .stack_recreation import host_directories_notice\n', '')
         scope.setdefault('host_directories_notice', lambda *args: '')
+        # The name of the application in the title is exercised by its own tests.
+        scope.setdefault('_stack_title', lambda *args: '')
     node = next(n for n in ast.parse(source).body
                 if isinstance(n, ast.FunctionDef) and n.name == name)
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
