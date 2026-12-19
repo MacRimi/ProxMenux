@@ -5224,6 +5224,8 @@
       "sharedMemory": "Общая память",
       "voltage": "Напряжение",
       "gpuUtilization": "Использование GPU",
+      "encoder": "Кодировщик",
+      "decoder": "Декодер",
       "maxGraphicsClock": "Максимальная тактовая частота GPU",
       "socTemperature": "Температура SoC"
     },

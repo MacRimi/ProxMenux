@@ -5223,6 +5223,8 @@
       "sharedMemory": "Zdieľaná pamäť",
       "voltage": "Napätie",
       "gpuUtilization": "Využitie GPU",
+      "encoder": "Kodér",
+      "decoder": "Dekodér",
       "maxGraphicsClock": "Maximálny takt grafiky",
       "socTemperature": "Teplota SoC"
     },

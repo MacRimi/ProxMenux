@@ -1757,17 +1757,43 @@ return (
                       </div>
                     )}
 
-                    {/* Engine Utilization (Intel/AMD) */}
-                    {(realtimeGPUData.engine_render !== undefined ||
-                      realtimeGPUData.engine_blitter !== undefined ||
-                      realtimeGPUData.engine_video !== undefined ||
-                      realtimeGPUData.engine_video_enhance !== undefined) && (
+                    {/* Load of an NVIDIA GPU: the whole GPU, its encoder and its decoder */}
+                    {!Array.isArray(realtimeGPUData.engines) && realtimeGPUData.engine_render == null &&
+                      (realtimeGPUData.utilization_gpu != null || realtimeGPUData.engine_encoder != null ||
+                        realtimeGPUData.engine_decoder != null) && (
                       <div>
                         <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
                           {t("hardware.gpu.engineUtilizationTotal")}
                         </h3>
                         <div className="grid gap-3">
-                          {realtimeGPUData.engine_render !== undefined && (
+                          {([
+                            [t("hardware.labels.gpuUtilization"), realtimeGPUData.utilization_gpu],
+                            [t("hardware.labels.encoder"), realtimeGPUData.engine_encoder],
+                            [t("hardware.labels.decoder"), realtimeGPUData.engine_decoder],
+                          ] as [string, number | string | null | undefined][]).filter(([, value]) => value != null).map(([label, value]) => (
+                            <div key={label} className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-sm text-muted-foreground">{label}</span>
+                                <span className="text-sm font-medium">{(Number.parseFloat(String(value)) || 0).toFixed(1)}%</span>
+                              </div>
+                              <Progress value={Number.parseFloat(String(value)) || 0} className="h-2 [&>div]:bg-blue-500" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Engine Utilization (Intel/AMD) */}
+                    {(realtimeGPUData.engine_render != null ||
+                      realtimeGPUData.engine_blitter != null ||
+                      realtimeGPUData.engine_video != null ||
+                      realtimeGPUData.engine_video_enhance != null) && (
+                      <div>
+                        <h3 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wide">
+                          {t("hardware.gpu.engineUtilizationTotal")}
+                        </h3>
+                        <div className="grid gap-3">
+                          {realtimeGPUData.engine_render != null && (
                             <div className="space-y-1">
                               <div className="flex justify-between">
                                 <span className="text-sm text-muted-foreground">Render/3D</span>
@@ -1787,7 +1813,7 @@ return (
                               />
                             </div>
                           )}
-                          {realtimeGPUData.engine_video !== undefined && (
+                          {realtimeGPUData.engine_video != null && (
                             <div className="space-y-1">
                               <div className="flex justify-between">
                                 <span className="text-sm text-muted-foreground">Video</span>
@@ -1807,7 +1833,7 @@ return (
                               />
                             </div>
                           )}
-                          {realtimeGPUData.engine_blitter !== undefined && (
+                          {realtimeGPUData.engine_blitter != null && (
                             <div className="space-y-1">
                               <div className="flex justify-between">
                                 <span className="text-sm text-muted-foreground">Blitter</span>
@@ -1827,7 +1853,7 @@ return (
                               />
                             </div>
                           )}
-                          {realtimeGPUData.engine_video_enhance !== undefined && (
+                          {realtimeGPUData.engine_video_enhance != null && (
                             <div className="space-y-1">
                               <div className="flex justify-between">
                                 <span className="text-sm text-muted-foreground">VideoEnhance</span>

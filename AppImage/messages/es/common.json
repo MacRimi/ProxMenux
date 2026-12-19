@@ -5264,6 +5264,8 @@
       "consumer": "Consumidor",
       "graphicsClock": "Frecuencia GPU",
       "gpuUtilization": "Uso de la GPU",
+      "encoder": "Codificador",
+      "decoder": "Decodificador",
       "maxGraphicsClock": "Frecuencia GPU máxima",
       "socTemperature": "Temperatura del SoC",
       "memoryClock": "Frecuencia de memoria",

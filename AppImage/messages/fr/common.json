@@ -5072,6 +5072,8 @@
       "sharedMemory": "Mémoire partagée",
       "voltage": "Tension",
       "gpuUtilization": "Utilisation du GPU",
+      "encoder": "Encodeur",
+      "decoder": "Décodeur",
       "maxGraphicsClock": "Fréquence GPU maximale",
       "socTemperature": "Température du SoC"
     },

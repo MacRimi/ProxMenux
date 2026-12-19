@@ -5072,6 +5072,8 @@
       "sharedMemory": "Gemeinsamer Speicher",
       "voltage": "Spannung",
       "gpuUtilization": "GPU-Auslastung",
+      "encoder": "Encoder",
+      "decoder": "Decoder",
       "maxGraphicsClock": "Maximale Grafik-Taktrate",
       "socTemperature": "SoC-Temperatur"
     },

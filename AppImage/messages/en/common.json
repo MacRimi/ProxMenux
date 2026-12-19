@@ -5575,6 +5575,8 @@
       "consumer": "Consumer",
       "graphicsClock": "Graphics Clock",
       "gpuUtilization": "GPU Utilization",
+      "encoder": "Encoder",
+      "decoder": "Decoder",
       "maxGraphicsClock": "Max Graphics Clock",
       "socTemperature": "SoC Temperature",
       "memoryClock": "Memory Clock",

@@ -5072,6 +5072,8 @@
       "sharedMemory": "Delat minne",
       "voltage": "Spänning",
       "gpuUtilization": "GPU-användning",
+      "encoder": "Kodare",
+      "decoder": "Avkodare",
       "maxGraphicsClock": "Maximal grafikfrekvens",
       "socTemperature": "SoC-temperatur"
     },
