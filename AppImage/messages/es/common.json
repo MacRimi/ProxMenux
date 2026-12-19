@@ -3532,6 +3532,7 @@
     "invalidTotp": "Código 2FA incorrecto",
     "tooManyAttempts": "Demasiados intentos de inicio de sesión. Espera un momento e inténtalo de nuevo.",
     "loginFailed": "error de inicio de sesion",
+    "authFileUnreadable": "ProxMenux Monitor no puede leer su archivo de autenticación. Restablécelo desde el menú de ProxMenux con «Restablecer la contraseña de ProxMenux Monitor».",
     "signingIn": "Iniciando sesión...",
     "signIn": "Iniciar sesión",
     "twoFactorTitle": "Autenticación de dos factores",
@@ -5162,7 +5163,6 @@
       "usbDevices": "Dispositivos USB"
     },
     "memory": {
-      "noModules": "Este equipo no publica sus módulos de memoria.",
       "eccNone": "Sin ECC",
       "eccMultiBit": "ECC multibit",
       "eccSingleBit": "ECC de un bit",

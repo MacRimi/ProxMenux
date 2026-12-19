@@ -497,11 +497,12 @@ toggle_monitor_service() {
 MONITOR_SETUP_CODE_FILE="$BASE_DIR/monitor-setup-code"
 
 # How the Monitor is reached, as the Monitor reads its auth.json: undecided,
-# password, proxmox, read_only or open.
+# password, proxmox, read_only or open; unreadable when the file exists but
+# cannot be read, which keeps the Monitor closed.
 monitor_access_mode() {
     local auth_file="$MONITOR_CONFIG_DIR/auth.json"
-    [ -f "$auth_file" ] || { echo "undecided"; return; }
-    python3 - "$auth_file" <<'PY' 2>/dev/null || echo "undecided"
+    [ -e "$auth_file" ] || [ -L "$auth_file" ] || { echo "undecided"; return; }
+    python3 - "$auth_file" <<'PY' 2>/dev/null || echo "unreadable"
 import json, sys
 config = json.load(open(sys.argv[1]))
 if config.get("enabled"):
@@ -543,6 +544,12 @@ show_monitor_setup_code() {
                    --msgbox "\n$(translate "ProxMenux Monitor is open without a password: no setup code is needed to add one.")" 10 70
             return
             ;;
+        unreadable)
+            dialog --clear --backtitle "$BACKTITLE" \
+                   --title "$(translate "Show Monitor Setup Code")" \
+                   --msgbox "\n$(translate "The authentication file of ProxMenux Monitor cannot be read, so nobody can sign in.")\n\n$(translate "To start again without an account, use:") $(translate "Reset ProxMenux Monitor Password")" 12 70
+            return
+            ;;
     esac
 
     if [ ! -s "$MONITOR_SETUP_CODE_FILE" ]; then
@@ -579,21 +586,31 @@ reset_monitor_password() {
     # username + password on the next visit.
 
     local auth_file="$MONITOR_CONFIG_DIR/auth.json"
+    local unreadable=0
 
-    if [ ! -f "$auth_file" ]; then
+    if [ ! -e "$auth_file" ] && [ ! -L "$auth_file" ]; then
         dialog --clear --backtitle "$BACKTITLE" \
                --title "$(translate "Reset Monitor Password")" \
                --msgbox "\n\n$(translate "ProxMenux Monitor authentication is not configured on this host — there is no password to reset.")" 11 70
         return
     fi
 
-    if ! dialog --clear --backtitle "$BACKTITLE" \
+    # A file the Monitor cannot read is set aside whole: there is nothing in
+    # it to keep.
+    if [ "$(monitor_access_mode)" = "unreadable" ]; then
+        unreadable=1
+        if ! dialog --clear --backtitle "$BACKTITLE" \
+                    --title "$(translate "Reset Monitor Password")" \
+                    --yesno "\n$(translate "The authentication file of ProxMenux Monitor cannot be read, so nobody can sign in.")\n\n  • $(translate "It will be set aside as a backup and the Monitor will start again without an account.")\n  • $(translate "API tokens (Home Assistant, scripts) will have to be created again.")\n  • $(translate "The next visit to the dashboard will show the initial setup wizard.")\n\n$(translate "Continue?")" 16 78; then
+            return
+        fi
+    elif ! dialog --clear --backtitle "$BACKTITLE" \
                 --title "$(translate "Reset Monitor Password")" \
                 --yesno "\n$(translate "This will RESET the ProxMenux Monitor login credentials on this host:")\n\n  • $(translate "Username and password will be cleared.")\n  • $(translate "Two-factor authentication and backup codes will be removed.")\n  • $(translate "API tokens (Home Assistant, scripts) will keep working.")\n  • $(translate "The next visit to the dashboard will show the initial setup wizard.")\n\n$(translate "Continue?")" 16 78; then
         return
     fi
 
-    if ! command -v jq >/dev/null 2>&1; then
+    if [ "$unreadable" = 0 ] && ! command -v jq >/dev/null 2>&1; then
         dialog --clear --backtitle "$BACKTITLE" \
                --title "$(translate "Reset Monitor Password")" \
                --msgbox "\n\n$(translate "jq is required for this operation but is not installed.")" 10 60
@@ -624,9 +641,12 @@ reset_monitor_password() {
     msg_info "$(translate "Clearing login credentials...")"
     local tmp
     tmp=$(mktemp)
+    if [ "$unreadable" = 1 ]; then
+        rm -f "$tmp" "$auth_file"
+        msg_ok "$(translate "Unreadable authentication file set aside.")"
     # The next account set up takes over the main administrator's uid, so
     # its API tokens keep working (auth_manager.PREVIOUS_ADMIN).
-    if jq '
+    elif jq '
             .previous_admin = ((([.users[]? | select(.legacy == true)] + [.users[]? | select(.profile == "admin")])
                                 | map(select(.uid)) | first
                                 | if . then {uid: .uid, session_version: (.session_version // 0)} else null end)

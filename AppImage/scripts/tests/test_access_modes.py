@@ -266,6 +266,22 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/enable").status_code, 401)
         self.assertEqual(auth_manager.access_mode(), "password")
 
+    def test_an_unreadable_configuration_keeps_the_monitor_closed(self):
+        # A damaged file is not a new installation: nobody may choose open
+        # access or claim the account, and nothing overwrites it.
+        token = self.account()
+        damaged = '{"enabled": true, "users": ['
+        (self.root / "auth.json").write_text(damaged)
+        status = self.client.get("/api/auth/status").json
+        self.assertEqual((status["access_mode"], status["auth_config_unreadable"]), ("password", True))
+        self.assertEqual(self.statuses(token), (401, 401, 401))
+        self.assertEqual(self.client.post("/api/auth/mode", json={"mode": "open"}).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/setup",
+                                          json={"username": "x", "password": PASSWORD}).status_code, 400)
+        login = self.client.post("/api/auth/login", json={"username": "admin", "password": PASSWORD})
+        self.assertEqual((login.status_code, login.json["error"]), (503, "auth_config_unreadable"))
+        self.assertEqual((self.root / "auth.json").read_text(), damaged)
+
     def test_removing_the_password_leaves_read_only_or_open_never_undecided(self):
         token = self.account()
         headers = {"Authorization": f"Bearer {token}"}

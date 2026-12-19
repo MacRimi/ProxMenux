@@ -3378,6 +3378,7 @@
     "invalidTotp": "Felaktig 2FA-kod",
     "tooManyAttempts": "För många inloggningsförsök. Vänta ett ögonblick och försök igen.",
     "loginFailed": "Inloggningen misslyckades",
+    "authFileUnreadable": "ProxMenux Monitor kan inte läsa sin autentiseringsfil. Återställ den från ProxMenux-menyn med ”Återställ lösenordet för ProxMenux Monitor”.",
     "signingIn": "Loggar in...",
     "signIn": "Logga in",
     "twoFactorTitle": "Tvåfaktorsautentisering",
@@ -5247,8 +5248,7 @@
         "notSwap": "Används inte som byte",
         "writeback": "Återskrivning",
         "written": "{size} skrivet"
-      },
-      "noModules": "Det här systemet publicerar inte sina minnesmoduler."
+      }
     },
     "systemInfo": {
       "socket": "{count} uttag",

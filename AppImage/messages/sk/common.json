@@ -3529,6 +3529,7 @@
     "invalidTotp": "Nesprávny 2FA kód",
     "tooManyAttempts": "Príliš veľa pokusov o prihlásenie. Chvíľu počkajte a skúste to znova.",
     "loginFailed": "Prihlásenie zlyhalo",
+    "authFileUnreadable": "ProxMenux Monitor nemôže prečítať svoj súbor overovania. Obnovte ho v ponuke ProxMenux cez „Obnoviť heslo pre ProxMenux Monitor“.",
     "signingIn": "Prihlasujem...",
     "signIn": "Prihlásiť sa",
     "twoFactorTitle": "Dvojfaktorové overenie",
@@ -5398,8 +5399,7 @@
         "notSwap": "Nepoužíva sa ako swap",
         "writeback": "Writeback",
         "written": "zapísané {size}"
-      },
-      "noModules": "Tento systém nezverejňuje svoje pamäťové moduly."
+      }
     },
     "systemInfo": {
       "socket": "{count} socket",

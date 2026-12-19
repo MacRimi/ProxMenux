@@ -3378,6 +3378,7 @@
     "invalidTotp": "Code 2FA incorrect",
     "tooManyAttempts": "Trop de tentatives de connexion. Veuillez patienter un moment et réessayer.",
     "loginFailed": "Échec de la connexion",
+    "authFileUnreadable": "ProxMenux Monitor ne peut pas lire son fichier d’authentification. Réinitialisez-le depuis le menu ProxMenux avec « Réinitialiser le mot de passe du ProxMenux Monitor ».",
     "signingIn": "Connexion en cours…",
     "signIn": "Se connecter",
     "twoFactorTitle": "Authentification à deux facteurs",
@@ -5247,8 +5248,7 @@
         "notSwap": "Non utilisé comme échange",
         "writeback": "Écriture différée",
         "written": "{size} écrit"
-      },
-      "noModules": "Ce système ne publie pas ses modules de mémoire."
+      }
     },
     "systemInfo": {
       "socket": "{count} socket",

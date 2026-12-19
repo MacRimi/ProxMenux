@@ -3841,6 +3841,7 @@
     "invalidTotp": "Incorrect 2FA code",
     "tooManyAttempts": "Too many login attempts. Please wait a moment and try again.",
     "loginFailed": "Login failed",
+    "authFileUnreadable": "ProxMenux Monitor cannot read its authentication file. Reset it from the ProxMenux menu with \"Reset ProxMenux Monitor Password\".",
     "signingIn": "Signing in...",
     "signIn": "Sign In",
     "twoFactorTitle": "Two-Factor Authentication",
@@ -5471,7 +5472,6 @@
       "usbDevices": "USB Devices"
     },
     "memory": {
-      "noModules": "This system does not publish its memory modules.",
       "eccNone": "No ECC",
       "eccMultiBit": "Multi-bit ECC",
       "eccSingleBit": "Single-bit ECC",

@@ -71,6 +71,10 @@ export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = fal
       .then(response => response.ok ? response.json() : null)
       .then(data => { if (data?.enabled) setOidc(data) })
       .catch(() => {})
+    fetch(getApiUrl("/api/auth/status"), { cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (data?.auth_config_unreadable) setError(t("login.authFileUnreadable")) })
+      .catch(() => {})
   }, [])
 
   const submitLogin = async (totpOverride?: string) => {
@@ -112,6 +116,9 @@ export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = fal
       if (!response.ok) {
         if (response.status === 429) {
           throw new Error(t("login.tooManyAttempts"))
+        }
+        if (response.status === 503 && data.error === "auth_config_unreadable") {
+          throw new Error(t("login.authFileUnreadable"))
         }
         if (response.status === 401) {
           throw new Error(data.requires_totp ? t("login.invalidTotp") : t("login.invalidCredentials"))

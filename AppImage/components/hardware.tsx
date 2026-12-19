@@ -417,13 +417,13 @@ function moduleLocation(module: MemoryModule, multiCpu: boolean, t: TFunction): 
 }
 
 // A memory module drawn like the CPU chip, with the installed size on it.
-function ModuleDrawing({ size }: { size: string }) {
+function ModuleDrawing({ size, className = "w-[8.5rem]" }: { size: string; className?: string }) {
   const contacts = Array.from({ length: 24 }, (_, i) => i)
     .filter((i) => i !== 11)
     .map((i) => `M${12 + i * 5.3} 74v12`)
     .join("")
   return (
-    <svg viewBox="0 0 150 90" className="h-auto w-[8.5rem] shrink-0" role="img" aria-label={size}>
+    <svg viewBox="0 0 150 90" className={cn("h-auto shrink-0", className)} role="img" aria-label={size}>
       <rect x="3" y="3" width="144" height="70" rx="8" className="fill-blue-500/10 stroke-blue-500" strokeWidth="2.5" />
       {Array.from({ length: 6 }, (_, i) => (
         <rect key={i} x={13 + i * 21.5} y="11" width="16" height="13" rx="2" className="fill-zinc-950 stroke-blue-500/40" strokeWidth="1" />
@@ -598,17 +598,16 @@ function MemorySection({ data, t }: { data: HardwareData; t: TFunction }) {
     </div>
   )
 
+  // Without modules, ECC or a board maximum the drawing alone says it all.
+  const drawingOnly = modules.length === 0 && !memory?.error_correction && !capacity
   const summary = total > 0 && (
     <div className="flex min-w-0 flex-col justify-center gap-4 rounded-lg border border-border/30 bg-background/60 p-4">
-      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-5">
+      <div className={cn("flex flex-col items-center gap-4", !drawingOnly && "sm:flex-row sm:items-center sm:gap-5")}>
         <div className="flex shrink-0 flex-col items-center gap-1">
-          <ModuleDrawing size={shortSize(total)} />
+          <ModuleDrawing size={shortSize(total)} className={drawingOnly ? "w-[11rem] max-w-full sm:w-[13rem]" : undefined} />
           {composition && <span className="text-sm text-muted-foreground">{composition}</span>}
         </div>
-        <div className="w-full min-w-0 flex-1 space-y-3">
-          {modules.length === 0 && (
-            <p className="text-center text-sm text-muted-foreground sm:text-left">{t("hardware.memory.noModules")}</p>
-          )}
+        {!drawingOnly && <div className="w-full min-w-0 flex-1 space-y-3">
           {memory?.error_correction && (
             <div className="flex items-baseline justify-between gap-4 text-sm">
               <span className="shrink-0 text-muted-foreground">{t("hardware.memory.errorCorrection")}</span>
@@ -616,7 +615,7 @@ function MemorySection({ data, t }: { data: HardwareData; t: TFunction }) {
             </div>
           )}
           {capacity}
-        </div>
+        </div>}
       </div>
       {tiles.length > 0 && (
         // The same squares as the CPU caches; rows on a phone.

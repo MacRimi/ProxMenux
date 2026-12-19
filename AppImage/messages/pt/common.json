@@ -3378,6 +3378,7 @@
     "invalidTotp": "Código 2FA incorreto",
     "tooManyAttempts": "Muitas tentativas de login. Aguarde um momento e tente novamente.",
     "loginFailed": "falha no login",
+    "authFileUnreadable": "O ProxMenux Monitor não consegue ler o seu arquivo de autenticação. Redefina-o no menu do ProxMenux com «Redefinir senha do ProxMenux Monitor».",
     "signingIn": "Fazendo login...",
     "signIn": "Entrar",
     "twoFactorTitle": "Autenticação de dois fatores",
@@ -5247,8 +5248,7 @@
         "notSwap": "Não usado como swap",
         "writeback": "Writeback",
         "written": "{size} escrito"
-      },
-      "noModules": "Este sistema não publica seus módulos de memória."
+      }
     },
     "systemInfo": {
       "socket": "{count} soquete",
