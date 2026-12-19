@@ -1,11 +1,11 @@
 {
   "version": 1,
   "repository": "MacRimi/ProxMenux",
-  "updatedAt": "2026-12-18T04:22:54.717Z",
+  "updatedAt": "2026-12-19T04:22:44.268Z",
   "backfilledAt": "2026-07-22T18:09:20.834Z",
   "totals": {
     "downloads": 0,
-    "clones": 123788
+    "clones": 124831
   },
   "assets": {},
   "traffic": {
@@ -557,6 +557,10 @@
       "2026-12-16": {
         "count": 659,
         "uniques": 400
+      },
+      "2026-12-17": {
+        "count": 1043,
+        "uniques": 411
       }
     }
   },
@@ -4535,14 +4539,21 @@
       "stars": 3439,
       "forks": 213,
       "downloads": 0,
-      "clones": 123788
+      "clones": 124831
     },
     {
       "date": "2026-12-18",
       "stars": 3445,
       "forks": 213,
       "downloads": 0,
-      "clones": 123788
+      "clones": 124831
+    },
+    {
+      "date": "2026-12-19",
+      "stars": 3449,
+      "forks": 213,
+      "downloads": 0,
+      "clones": 124831
     }
   ]
 }
