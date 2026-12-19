@@ -143,7 +143,7 @@
           }
         },
         {
-          "p": "A card opens the sheet of the plugin: its screenshots with their source, when the plugin has them, the facts <strong>Version</strong> (that of the installed app), <strong>Plugin version</strong>, <strong>Page</strong>, <strong>Size</strong>, <strong>Author</strong>, <strong>License</strong>, <strong>Port</strong> and <strong>Repository</strong>, the section <strong>What it asks for</strong> and the <strong>Website</strong> link. <strong>What it asks for</strong> lists:"
+          "p": "A card opens the sheet of the plugin: its screenshots with their source, when the plugin has them, the facts <strong>Version</strong> (that of the installed app), <strong>Plugin version</strong>, <strong>Page</strong>, <strong>Size</strong> (only for a plugin without an app, since an app downloads more when it installs), <strong>Author</strong>, <strong>License</strong>, <strong>Port</strong> and <strong>Repository</strong>, the section <strong>What it asks for</strong> and the <strong>Website</strong> link. <strong>What it asks for</strong> lists:"
         },
         {
           "table": {

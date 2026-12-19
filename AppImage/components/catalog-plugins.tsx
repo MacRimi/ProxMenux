@@ -325,7 +325,8 @@ function PluginSheet({ plugin, onClose, onRun, onChanged }: {
   if (app && shownVersion(plugin)) facts.push([t("plugins.catalog.version"), <span className="font-mono">{shownVersion(plugin)}</span>])
   if (plugin.version) facts.push([t("plugins.catalog.pluginVersion"), <span className="font-mono">{installed?.from_here ? installed.version : plugin.version}</span>])
   if (plugin.page) facts.push([t("plugins.catalog.page"), page])
-  facts.push([t("plugins.catalog.size"), formatBytes(plugin.size)])
+  // The size of the plugin files; an app downloads more than that when it installs.
+  if (!app) facts.push([t("plugins.catalog.size"), formatBytes(plugin.size)])
   if (plugin.author) facts.push([t("plugins.catalog.author"), plugin.author])
   if (plugin.license) facts.push([t("plugins.catalog.license"), plugin.license])
   if (app?.port) facts.push([t("plugins.catalog.port"), <span className="font-mono">{app.port}</span>])

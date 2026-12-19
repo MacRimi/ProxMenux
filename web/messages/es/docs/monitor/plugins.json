@@ -143,7 +143,7 @@
           }
         },
         {
-          "p": "Una tarjeta abre la ficha del plugin: sus capturas con su fuente, cuando el plugin las tiene, los datos <strong>Versión</strong> (la de la app instalada), <strong>Versión del plugin</strong>, <strong>Página</strong>, <strong>Tamaño</strong>, <strong>Autor</strong>, <strong>Licencia</strong>, <strong>Puerto</strong> y <strong>Repositorio</strong>, la sección <strong>Qué pide</strong> y el enlace <strong>Web</strong>. <strong>Qué pide</strong> enumera:"
+          "p": "Una tarjeta abre la ficha del plugin: sus capturas con su fuente, cuando el plugin las tiene, los datos <strong>Versión</strong> (la de la app instalada), <strong>Versión del plugin</strong>, <strong>Página</strong>, <strong>Tamaño</strong> (solo en un plugin sin app, porque una app descarga más al instalarse), <strong>Autor</strong>, <strong>Licencia</strong>, <strong>Puerto</strong> y <strong>Repositorio</strong>, la sección <strong>Qué pide</strong> y el enlace <strong>Web</strong>. <strong>Qué pide</strong> enumera:"
         },
         {
           "table": {
