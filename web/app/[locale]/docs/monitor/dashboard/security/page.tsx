@@ -320,11 +320,6 @@ export default async function SecurityTabPage({
 
       <p className="mb-3 text-gray-800 leading-relaxed">{t("fail2ban.confirmIntro")}</p>
 
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-install-progress.png" alt={t("fail2ban.progressAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("fail2ban.progressCaption")}</figcaption>
-      </figure>
-
       <p className="mb-3 text-gray-800 leading-relaxed">
         {t.rich("fail2ban.afterInstall", { em })}
       </p>
@@ -372,29 +367,9 @@ export default async function SecurityTabPage({
         {t.rich("lynis.notBundled", { strong })}
       </p>
 
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-install-confirm.png" alt={t("lynis.confirmAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.confirmCaption")}</figcaption>
-      </figure>
-
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-install-progress.png" alt={t("lynis.progressAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.progressCaption")}</figcaption>
-      </figure>
-
       <p className="mb-3 text-gray-800 leading-relaxed">
         {t.rich("lynis.afterInstall", { em })}
       </p>
-
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-installed-empty.png" alt={t("lynis.installedAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.installedCaption")}</figcaption>
-      </figure>
-
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-audit-running.png" alt={t("lynis.runningAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.runningCaption")}</figcaption>
-      </figure>
 
       <p className="mb-3 text-gray-800 leading-relaxed">
         {t.rich("lynis.finishedBody", { em })}
