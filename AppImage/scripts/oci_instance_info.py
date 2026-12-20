@@ -426,6 +426,12 @@ def info(vmid: int) -> dict:
     supported = os.path.isfile(update_protection_script())
     if supported:
         result["installation_id"] = installation
+    unpublished = False
+    if record.get("status") in ("assembling", "installing", "failed"):
+        try:
+            unpublished = _engine().unpublished_member(record)
+        except (ImportError, AttributeError):
+            pass  # The host may still be running an older OCI engine.
     result.update(
         oci_instance=True,
         updates_blocked=_updates_blocked(record, primary, supported),
@@ -437,8 +443,8 @@ def info(vmid: int) -> dict:
         watchdog=len(records) == (len(members) or 1)
         and all((r.get("deployment") or {}).get("watchdog") is True for r in records),
         # An installation that did not complete keeps its container.
-        incomplete=record.get("status") == "failed",
-        check_again=record.get("status") == "failed" and _check_again(vmid),
+        incomplete=record.get("status") == "failed" or unpublished,
+        check_again=record.get("status") == "failed" and not unpublished and _check_again(vmid),
         snapshots=_snapshots(vmid),
     )
     if not result["stack"] and unmanaged_network(record, _config(vmid)):

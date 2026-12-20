@@ -109,6 +109,19 @@ class SweepTests(unittest.TestCase):
     def retired(self, vmid=150, identity=OWNER):
         return (self.registry / str(vmid) / f"retired-{identity}.json").exists()
 
+    def test_absent_member_held_by_coordinator_or_pending_publication_is_kept(self):
+        coordinator = {'pid': 22, 'start': 42}
+        self.record(status='assembling', deployment={'stack_managed': True, 'stack_installer': coordinator})
+        with patch('oci_operation_notice.alive', side_effect=lambda owner: owner == coordinator):
+            self.assertFalse(oci_remove.sweep_orphans(self.registry))
+        directory = self.registry / '151'
+        directory.mkdir()
+        (directory / 'stack-assembly.json').write_text(json.dumps({
+            'schema_version': 1, 'expected_installation_ids': {'150': OWNER, '151': MEMBER}}))
+        self.assertFalse(oci_remove.sweep_orphans(self.registry))
+        self.assertFalse(self.retired())
+        self.assertFalse(self.firewall)
+
     # The cluster cannot list its guests.
 
     def test_nothing_is_swept_when_the_cluster_cannot_list_its_guests(self):

@@ -358,6 +358,9 @@
           "p": "Avant la confirmation, un résumé est établi à partir de la configuration réelle : les conteneurs supprimés, les données supprimées avec eux, le réseau privé libéré et les répertoires de l’hôte conservés. La réponse par défaut est <strong>Non</strong>, car les données des disques supprimés ne pourront pas être récupérées ensuite."
         },
         {
+          "p": "Si l’installation s’interrompt avant l’enregistrement de la pile, vérifiez et supprimez chaque conteneur séparément dans <strong>Gérer</strong>. Vérifiez ses disques avant de confirmer. Les répertoires de l’hôte sont conservés. Une fois la pile enregistrée, la suppression porte sur toute l’application."
+        },
+        {
           "table": {
             "headers": [
               "Ressource",

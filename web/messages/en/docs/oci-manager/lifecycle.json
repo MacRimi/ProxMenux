@@ -358,6 +358,9 @@
           "p": "Before the confirmation, a summary is built from the real configuration: the containers that are removed, the data deleted with them, the private network that is released and the host directories that are kept. The confirmation defaults to <strong>No</strong>, since the data of the deleted disks cannot be recovered afterwards."
         },
         {
+          "p": "If installation stops before a stack is registered, review and remove each container separately in <strong>Manage</strong>. Check its disks before confirming. The host directories are kept. Once the stack is registered, removal applies to the whole application."
+        },
+        {
           "table": {
             "headers": [
               "Resource",

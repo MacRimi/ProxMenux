@@ -61,7 +61,7 @@ def removal_scope(path, scope):
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
     scope.setdefault('host_directories_of', lambda records: scope['host_directories'](None, []))
     scope.setdefault('granted_directories_of', lambda records: scope['granted_directories'](None, []))
-    scope.setdefault('private_network', lambda primary: (
+    scope.setdefault('private_network', lambda primary, config=None: (
         (scope['private_bridge'](primary), '10.77.9.0/24') if scope['private_bridge'](primary) else None))
     scope.setdefault('foreign_bridge', lambda bridge, subnet: False)
     scope.setdefault('extra_network', SimpleNamespace(release_unused=lambda *args, **kwargs: True,
@@ -74,6 +74,8 @@ def removal_scope(path, scope):
     if fake is not None:
         for name, value in (('has_contract', lambda root, vmid: False), ('other_guest', lambda record, config: False),
                             ('guest_exists', lambda vmid: False), ('retire', lambda root, vmid, record: None),
+                            ('unpublished_member', lambda record: False),
+                            ('pending_assembly_members', lambda root: set()),
                             ('await_watchdog_start', lambda vmids, timeout=None: None)):
             if not hasattr(fake, name):
                 setattr(fake, name, value)
@@ -81,7 +83,7 @@ def removal_scope(path, scope):
 
 def summary_planner(primary_id, primary, members, records):
     """A removal plan for the summary, from the configurations its reader returns."""
-    def plan(root, vmid, reader, answers=None):
+    def plan(root, vmid, reader, answers=None, incomplete=None):
         rows = []
         for member in members:
             config = reader(member)
@@ -104,7 +106,7 @@ class InventoryMessages(unittest.TestCase):
         remover.guest_config = lambda vmid: configs.get(vmid)
         remover.current_settings = extracted(REMOVE, 'current_settings', {})
         remover.host_directories_of = lambda records: cache or []
-        remover.private_network = lambda primary: None
+        remover.private_network = lambda primary, config=None: None
         remover.leftover_member = lambda primary: False
         state = ModuleType('oci_installation_state')
         state.parse_config = lambda raw: dict(line.split(': ', 1) for line in raw.decode().splitlines())

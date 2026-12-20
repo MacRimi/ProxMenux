@@ -358,6 +358,9 @@
           "p": "Vor der Bestätigung wird eine Zusammenfassung aus der tatsächlichen Konfiguration erstellt: die zu entfernenden Container, die damit gelöschten Daten, das freigegebene private Netzwerk und die erhaltenen Hostverzeichnisse. Die Bestätigung steht standardmäßig auf <strong>Nein</strong>, da die Daten gelöschter Laufwerke anschließend nicht wiederhergestellt werden können."
         },
         {
+          "p": "Wird die Installation vor der Registrierung des Stacks unterbrochen, prüfen und entfernen Sie jeden Container einzeln unter <strong>Verwalten</strong>. Prüfen Sie vor der Bestätigung die Laufwerke des Containers. Die Verzeichnisse auf dem Host bleiben erhalten. Nach der Registrierung wird die gesamte Anwendung entfernt."
+        },
+        {
           "table": {
             "headers": [
               "Ressource",

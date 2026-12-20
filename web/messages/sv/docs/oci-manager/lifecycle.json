@@ -358,6 +358,9 @@
           "p": "Före bekräftelsen skapas en sammanfattning utifrån den faktiska konfigurationen: containrarna som tas bort, data som raderas med dem, det privata nätverket som frigörs och värdkatalogerna som bevaras. Bekräftelsen är förvald till <strong>Nej</strong>, eftersom data på raderade diskar inte kan återställas efteråt."
         },
         {
+          "p": "Om installationen avbryts innan stacken registreras granskar du och tar bort varje container för sig under <strong>Hantera</strong>. Kontrollera dess diskar innan du bekräftar. Katalogerna på värden finns kvar. När stacken har registrerats tas hela applikationen bort."
+        },
+        {
           "table": {
             "headers": [
               "Resurs",

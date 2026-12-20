@@ -194,7 +194,7 @@
             "rows": [
               [
                 "OCI application",
-                "The installation of OCI manager Apps, in its default or advanced mode. It needs Proxmox VE 9.1 or later; on an older version the installation stops in the terminal with that message. The installed application is then managed as described in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>."
+                "The installation of OCI manager Apps, in its default or advanced mode. It needs Proxmox VE 9.1 or later; on an older version the installation stops in the terminal with that message. The installed application is then managed as described in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>. With permission to run installations, you can see which OCI recipes are already installed on this node. Both buttons are disabled for those recipes, even when the container is stopped. A stack counts as one application. To install another copy, use OCI manager Apps from the console menu."
               ],
               [
                 "ProxMenux tool or VM",

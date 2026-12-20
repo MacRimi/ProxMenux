@@ -90,6 +90,17 @@ class InstanceInfo(unittest.TestCase):
                                 ("state.json", {"installation_id": APP})):
                 (folder / "install-resume" / name).write_text(json.dumps(value))
 
+    def test_an_unpublished_stack_member_can_be_reviewed_but_not_checked_as_a_single_app(self):
+        for status in ("assembling", "installing", "failed"):
+            self.record(status, resume=True)
+            path = self.root / "119" / "oci-compose.json"
+            record = json.loads(path.read_text())
+            record["deployment"]["stack_managed"] = True
+            path.write_text(json.dumps(record))
+            result = oci_instance_info.info(119)
+            self.assertTrue(result["incomplete"])
+            self.assertFalse(result["check_again"])
+
     def test_the_snapshots_that_replacing_the_container_deletes_are_listed(self):
         self.record("installed")
         result = oci_instance_info.info(119)

@@ -776,6 +776,14 @@ def identity(config):
     return match.group(1) if match else None
 
 
+def native_identity(config):
+    """The Notes of a local PVE config are comments. Never borrow the mark
+    of a snapshot or of a pending configuration."""
+    current = config.split(b'\n[', 1)[0].decode()
+    description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
+    return identity(json.dumps({'description': description}).encode())
+
+
 def _option(options, name):
     return next((item.split('=', 1)[1] for item in options if item.startswith(name + '=')), '')
 
@@ -946,6 +954,32 @@ def api_hash(config):
     return sha(json.dumps(json.loads(config), sort_keys=True, separators=(',', ':')).encode())
 
 
+def unpublished_member(record):
+    """A child kept before publication, not a member of a published stack."""
+    return (record.get('status') in ('assembling', 'installing', 'failed')
+            and (record.get('deployment') or {}).get('stack_managed') is True
+            and not (record.get('stack') or record.get('stack_member')))
+
+
+def pending_assembly_members(root):
+    """An interrupted publication can hold members beyond the journal's own VMID."""
+    pending = set()
+    for directory in root.iterdir():
+        if directory.name.isdecimal():
+            journal = location(root, int(directory.name)).parent / 'stack-assembly.json'
+            if journal.is_symlink():
+                raise ValueError(translate('Unsafe stack assembly'))
+            if journal.exists():
+                saved = json.loads(journal.read_text())
+                if (not isinstance(saved, dict) or saved.get('schema_version') != 1
+                        or not isinstance(saved.get('expected_installation_ids'), dict)
+                        or not saved['expected_installation_ids']):
+                    raise ValueError(translate('Incompatible stack assembly'))
+                pending.add(int(directory.name))
+                pending.update(int(vmid) for vmid in saved['expected_installation_ids'])
+    return pending
+
+
 def reconcile(root, resources, configs):
     """Caller holds lock and fetched a complete cluster inventory and configs."""
     if not isinstance(resources, list):
@@ -956,17 +990,7 @@ def reconcile(root, resources, configs):
             raise ValueError(translate('Incomplete or incompatible Proxmox inventory'))
     present = {int(r['vmid']): r for r in resources if r.get('type') in ('lxc', 'qemu')}
     decisions = []
-    pending = set()
-    for directory in root.iterdir():
-        if directory.name.isdecimal():
-            journal = location(root, int(directory.name)).parent / 'stack-assembly.json'
-            if journal.is_symlink():
-                raise ValueError(translate('Unsafe stack assembly'))
-            if journal.exists():
-                saved = json.loads(journal.read_text())
-                if saved.get('schema_version') != 1:
-                    raise ValueError(translate('Incompatible stack assembly'))
-                pending.update(int(vmid) for vmid in saved['expected_installation_ids'])
+    pending = pending_assembly_members(root)
     # Plan everything before removing anything: malformed records fail closed.
     for directory in sorted(root.iterdir()):
         if not directory.name.isdecimal():

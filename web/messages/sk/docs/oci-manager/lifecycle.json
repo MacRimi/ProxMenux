@@ -358,6 +358,9 @@
           "p": "Pred potvrdením je zostavený súhrn zo skutočnej konfigurácie: kontajnery, ktoré sú odstránené, údaje s nimi vymazané, súkromná sieť, ktorá je uvoľnená a hostiteľské adresáre, ktoré sú uchovávané. Potvrdenie je predvolene <strong>Nie</strong>, pretože údaje z vymazaných diskov nie je možné následne obnoviť."
         },
         {
+          "p": "Ak sa inštalácia preruší pred registráciou zostavy, v časti <strong>Spravovať</strong> skontrolujte a odstráňte každý kontajner samostatne. Pred potvrdením skontrolujte jeho disky. Adresáre na hostiteľovi sa zachovajú. Po registrácii zostavy sa odstráni celá aplikácia."
+        },
+        {
           "table": {
             "headers": [
               "Prostriedok",
