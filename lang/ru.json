@@ -4433,7 +4433,7 @@
   "Install with: apt-get install open-iscsi": "Установите с помощью команды: apt-get install open-iscsi",
   "Install/Update Coral TPU on Host": "Установить/обновить Coral TPU на хосте",
   "Install/Update NVIDIA Drivers (Host + LXC)": "Установить/обновить драйверы NVIDIA (хост + LXC)",
-  "Install? [y/N]:": "Установить? [y/N]:",
+  "Install? [Y/n]:": "Установить? [Y/n]:",
   "Installation Complete": "Установка завершена",
   "Installation blocked:": "Установка заблокирована:",
   "Installation cancelled.": "Установка отменена.",

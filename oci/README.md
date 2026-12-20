@@ -985,7 +985,7 @@ assuming that every Compose `privileged: true` is an image requirement:
 
 Before creating an LXC, the installer shows the installation summary with every
 secret masked and asks for confirmation: `Install with this configuration?` in
-the menu and `Install? [y/N]` in the `install` command. Remote credentials are
+the menu and `Install? [Y/n]` in the `install` command; Enter confirms. Remote credentials are
 handled by normal SSH; they are never placed in a template or command argument.
 
 Image downloads run in a pseudo-terminal when `script` is available, allowing

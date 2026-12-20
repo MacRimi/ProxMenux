@@ -129,9 +129,21 @@ class TechnicalMessages(unittest.TestCase):
         answer = self.patch(__import__('builtins'), 'input', return_value='n')
         output = io.StringIO()
         with redirect_stdout(output): self.assertEqual(cli.main(['install', 'jellyfin']), 0)
-        self.assertIn('Nainštalovať? [y/N]:', answer.call_args.args[0])
+        self.assertIn('Nainštalovať? [Y/n]:', answer.call_args.args[0])
         self.assertEqual(output.getvalue().count('Inštalácia bola zrušená.'), 1)
         self.assertEqual(template, saved)
+
+    def test_install_cli_enter_installs(self):
+        template = self.catalog.compose('jellyfin')
+        self.patch(cli.Catalog, 'compose', return_value=template)
+        self.patch(cli, 'build_deployment', return_value={'fiction': True})
+        self.patch(cli, '_deployment_summary_text', return_value='Fiktívny plán')
+        self.patch(__import__('builtins'), 'input', return_value='')
+        dispatch = self.patch(cli, 'run_remote_install', return_value=None)
+        output = io.StringIO()
+        with redirect_stdout(output): self.assertEqual(cli.main(['install', 'jellyfin']), 0)
+        dispatch.assert_called_once()
+        self.assertNotIn('Inštalácia bola zrušená.', output.getvalue())
 
     def test_blocked_install_remains_error_one_and_never_asks_to_install(self):
         template = self.catalog.compose('jellyfin')

@@ -957,7 +957,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(notice + "\n")
             deployment = build_deployment(template, None, ADVANCED_MODE if args.advanced else DEFAULT_MODE)
             print(_deployment_summary_text(template, deployment))
-            if not args.dry_run and input('\n' + translate('Install? [y/N]:') + ' ').strip().casefold() not in {"y", "yes"}:
+            # Enter installs, as in the menu: the summary above is the review.
+            if not args.dry_run and input('\n' + translate('Install? [Y/n]:') + ' ').strip().casefold() not in {"", "y", "yes", "s", "si", "sí"}:
                 print(translate("Installation cancelled."))
                 return 0
             result = run_remote_install(PROJECT_ROOT, template, deployment, args.host, args.dry_run)
