@@ -358,6 +358,9 @@
           "p": "Prima della conferma viene creato un riepilogo dalla configurazione effettiva: i contenitori da rimuovere, i dati eliminati insieme a loro, la rete privata liberata e le directory dell’host conservate. La conferma è impostata su <strong>No</strong> per impostazione predefinita, perché i dati dei dischi eliminati non possono essere recuperati in seguito."
         },
         {
+          "p": "Se l’installazione si interrompe prima della registrazione dello stack, controlla e rimuovi i singoli container da <strong>Gestisci</strong>. Verifica i dischi di ciascun container prima di confermare. Le directory dell’host vengono conservate. Una volta registrato lo stack, la rimozione riguarda l’intera applicazione."
+        },
+        {
           "table": {
             "headers": [
               "Risorsa",

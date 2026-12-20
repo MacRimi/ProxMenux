@@ -59,7 +59,7 @@ def removal_scope(path, scope):
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
     scope.setdefault('host_directories_of', lambda records: scope['host_directories'](None, []))
     scope.setdefault('granted_directories_of', lambda records: scope['granted_directories'](None, []))
-    scope.setdefault('private_network', lambda primary: (
+    scope.setdefault('private_network', lambda primary, config=None: (
         (scope['private_bridge'](primary), '10.77.9.0/24') if scope['private_bridge'](primary) else None))
     scope.setdefault('foreign_bridge', lambda bridge, subnet: False)
     scope.setdefault('extra_network', SimpleNamespace(release_unused=lambda *args, **kwargs: True,
@@ -72,6 +72,8 @@ def removal_scope(path, scope):
     if fake is not None:
         for name, value in (('has_contract', lambda root, vmid: False), ('other_guest', lambda record, config: False),
                             ('guest_exists', lambda vmid: False), ('retire', lambda root, vmid, record: None),
+                            ('unpublished_member', lambda record: False),
+                            ('pending_assembly_members', lambda root: set()),
                             ('await_watchdog_start', lambda vmids, timeout=None: None)):
             if not hasattr(fake, name):
                 setattr(fake, name, value)
@@ -79,7 +81,7 @@ def removal_scope(path, scope):
 
 def summary_planner(primary_id, primary, members, records):
     """A removal plan for the summary, from the configurations its reader returns."""
-    def plan(root, vmid, reader, answers=None):
+    def plan(root, vmid, reader, answers=None, incomplete=None):
         rows = []
         for member in members:
             config = reader(member)
@@ -99,7 +101,7 @@ class RemovalWordings(unittest.TestCase):
         remover.guest_config = lambda member: None
         remover.current_settings = extract(REMOVE, 'current_settings', {})
         remover.host_directories_of = lambda records: []
-        remover.private_network = lambda primary: (bridge, '10.77.9.0/24') if bridge else None
+        remover.private_network = lambda primary, config=None: (bridge, '10.77.9.0/24') if bridge else None
         remover.leftover_member = lambda primary: False
         remover.bridge_in_use = lambda bridge, removed: False
         state = ModuleType('oci_installation_state')
@@ -131,7 +133,7 @@ class RemovalWordings(unittest.TestCase):
         remover.guest_config = lambda member: None
         remover.current_settings = extract(REMOVE, 'current_settings', {})
         remover.host_directories_of = lambda records: []
-        remover.private_network = lambda primary: None
+        remover.private_network = lambda primary, config=None: None
         remover.leftover_member = lambda primary: False
         state = ModuleType('oci_installation_state')
         state.parse_config = lambda raw: {}
@@ -147,7 +149,7 @@ class RemovalWordings(unittest.TestCase):
         calls = []
         ui = SimpleNamespace(review=lambda message, title, **kw: calls.append((message, kw)) or False,
                              message=lambda *args: self.fail('unexpected error'))
-        scope = {'_removal_summary': lambda project, vmid, answers=None, targeted=None: targeted.append(101) or 'Preview',
+        scope = {'_removal_summary': lambda project, vmid, answers=None, targeted=None, incomplete=None: targeted.append(101) or 'Preview',
                  '_run_lifecycle': lambda *args: self.fail('must not run'),
                  'translate': lambda value: value, 'sys': SimpleNamespace(executable='python3'),
                  'Path': Path, 'OSError': OSError, 'ValueError': ValueError, 'KeyError': KeyError}

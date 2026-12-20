@@ -358,6 +358,9 @@
           "p": "Antes de la confirmación se compone un resumen a partir de la configuración real: los contenedores que se eliminan, los datos que se eliminan con ellos, la red privada que se libera y los directorios del host que se conservan. La confirmación sale en <strong>No</strong> por defecto, porque los datos de los discos eliminados no pueden recuperarse después."
         },
         {
+          "p": "Si la instalación se interrumpe antes de registrar el conjunto, revisa y elimina cada contenedor por separado en <strong>Gestionar</strong>. Comprueba sus discos antes de confirmar. Se conservan los directorios del host. Una vez registrado el conjunto, la eliminación afecta a toda la aplicación."
+        },
+        {
           "table": {
             "headers": [
               "Recurso",

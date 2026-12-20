@@ -358,6 +358,9 @@
           "p": "Antes da confirmação é criado um resumo da configuração real: os contêineres removidos, os dados eliminados com eles, a rede privada libertada e os diretórios do host mantidos. A confirmação tem <strong>Não</strong> como resposta padrão, pois os dados dos discos eliminados não podem ser recuperados depois."
         },
         {
+          "p": "Se a instalação for interrompida antes do registro da pilha, verifique e remova cada contêiner separadamente em <strong>Gerenciar</strong>. Confira os discos antes de confirmar. Os diretórios do host serão mantidos. Após o registro da pilha, a remoção abrange todo o aplicativo."
+        },
+        {
           "table": {
             "headers": [
               "Recurso",
