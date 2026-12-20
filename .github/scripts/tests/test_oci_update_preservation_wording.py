@@ -61,7 +61,8 @@ class RecreationWording(unittest.TestCase):
                              info=lambda message: events.append(('info', message)))
         scope = {'__package__': 'proxmenux_oci', '__file__': str(RECREATE), 'Path': Path, 're': re,
                  'translate': lambda text: text, 'copy': copy}
-        with patch.dict(sys.modules, {'proxmenux_oci.catalog': catalog_module}):
+        with patch.object(sys, 'path', [str(ROOT / 'oci/src'), *sys.path]), \
+                patch.dict(sys.modules, {'proxmenux_oci.catalog': catalog_module}):
             try:
                 extracted(RECREATE, 'refresh_template', scope)(candidate, ui)
             except ValueError as error:
@@ -129,6 +130,7 @@ class UpdateWording(unittest.TestCase):
         instances = ModuleType('oci_instances')
         instances.ROOT = Path('/inert')
         instances.read = lambda root, vmid: {'status': 'installed'}
+        instances.updates_blocked = lambda record: False
         instances.command = lambda *args: b'description: owned'
         reconcile = ModuleType('oci_instance_reconcile')
         reconcile.propose = lambda *args: None
@@ -149,7 +151,8 @@ class UpdateWording(unittest.TestCase):
             events.append(('review', message, title, kwargs))
             return decision
         ui = SimpleNamespace(review=review, unattended=True)
-        with patch.dict(sys.modules, {'oci_instances': instances, 'oci_instance_reconcile': reconcile}):
+        with patch.dict(sys.modules, {'oci_instances': instances, 'oci_instance_reconcile': reconcile,
+                                      'oci_work_backup': SimpleNamespace(unreleased=lambda *_: [])}):
             manage = extracted(MANAGE, 'manage_instance', scope)
             self.assertFalse(manage(ROOT / 'oci', ui, row, action='update'))
             self.assertEqual(events, [('review', PREVIEW, 'Update OCI', {'question': 'Update now?', 'default': True})])
@@ -163,6 +166,7 @@ class UpdateWording(unittest.TestCase):
         events = []
         record = {'status': 'installed', 'observed': {'image': {'manifest_digest': 'sha256:current'}}}
         instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root, timeout=0: nullcontext(), OPERATION_WAIT=0,
+                                    require_updates_allowed=lambda root, record: None,
                                     read=lambda root, vmid: record, command=lambda *args: b'arch: amd64',
                                     await_watchdog_start=lambda vmids, timeout=None: None)
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},

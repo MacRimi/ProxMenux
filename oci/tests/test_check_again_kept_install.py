@@ -215,8 +215,9 @@ class Menu(unittest.TestCase):
         incomplete.assert_not_called()
 
     def test_the_monitor_and_the_command_line_accept_check(self):
-        cli = (ROOT / "src/proxmenux_oci/cli.py").read_text()
-        self.assertIn('choices=("update", "modify", "recreate", "remove", "check")', cli)
+        from proxmenux_oci import cli
+        args = cli.build_parser().parse_args(["manage", "101", "--action", "check"])
+        self.assertEqual(args.action, "check")
         wrapper = (ROOT.parent / "scripts/oci/manage_instance.sh").read_text()
         self.assertIn('${ACTION:-} != "check"', wrapper)
 

@@ -55,6 +55,8 @@ def _snapshot(project, vmid):
         selected = instances.read(instances.ROOT, vmid)
         primary_id = selected.get('stack_member', {}).get('primary_vmid', vmid)
         primary = instances.read(instances.ROOT, primary_id)
+        if instances.updates_blocked(primary):
+            raise BatchChanged(translate('Image updates are blocked for this application.'))
         members = primary.get('stack', {}).get('members', [])
         ids = [m['vmid'] for m in members] or [primary_id]
         if (primary_id not in ids or len(set(ids)) != len(ids)

@@ -175,12 +175,16 @@ class RecoveryMessages(unittest.TestCase):
         instances.ROOT = Path('/inert')
         instances.read = lambda root, vmid: self.primary
         instances.stack_primary = lambda root, record: self.primary
+        instances.updates_blocked = lambda record: False
         self.modules = {'oci_instances': instances, 'oci_stack_replay': ModuleType('oci_stack_replay'),
+                        'oci_stack_native': SimpleNamespace(NativeAdapter=lambda *_: SimpleNamespace(
+                            records={101: {}}, recovered_members=lambda: {})),
                         'oci_stack_adapters': SimpleNamespace(menu_ready=lambda *args: False)}
         self.scope = {'sys': SimpleNamespace(path=[], executable='python3'), 'Path': Path, 'CANCELLED': None,
                       'translate': lambda text: text, 'images': SimpleNamespace(offer_removal=lambda *args: None),
                       '_remove': lambda *args: self.fail('remove must not run'),
                       '_run_lifecycle': lambda command, title: self.calls.append((command, title)) or False}
+        extracted(MENU, '_protection_option', self.scope)
         self.ui = SimpleNamespace(
             choose=lambda *args: 'update',
             review=lambda message, *args, **kwargs: self.calls.append(('review', message)) or False,

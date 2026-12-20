@@ -33,7 +33,7 @@ import oci_instances as instances
 import oci_native_reads as native_reads
 from oci_installation_state import (container_curl, disk_size_gb, existing_disk_size, follow_moved_image,
                                     follow_catalog_volume_files,
-                                    image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
+                                    image_from_archive, parse_config, private_directory, proxmox_mount_options, same_image, sha,
                                     stated_image_volumes, transient_image_volumes, unmounted_image_volumes,
                                     guest_identity_override, without_guest_identity, is_port_variable, told_port,
                                     with_image_reference, listed_snapshots)
@@ -76,8 +76,8 @@ BASIC = {'arch', 'cmode', 'console', 'tty', 'cores', 'cpulimit', 'cpuunits', 'de
          'lxc.hook.pre-start'}
 # Their output is data (and may hold saved secrets); it is never logged.
 DATA_COMMANDS = {('pct', 'config'), ('pvesh', 'get'), ('pct', 'df')}
-# Kept across a modification: the watchdog and where the backups are made.
-HOST_PREFERENCES = ('watchdog', 'work_storage', 'stack_public_routes')
+# Host choices are independent of a Modify proposal prepared earlier.
+HOST_PREFERENCES = ('watchdog', 'work_storage', 'stack_public_routes', 'updates_blocked')
 LOG_DIR = Path(os.environ.get('OCI_LOG_DIR', '/var/log/proxmenux/oci'))
 # The configuration files of the containers of this node, snapshots included.
 CONFIG_DIR = Path('/etc/pve/lxc')
@@ -257,7 +257,7 @@ def journal_phase():
 
 def report_result(outcome):
     """Tell the caller that asked for it (OCI_RESULT_FILE) how the run ended:
-    busy, up-to-date, not-modified or restored."""
+    busy, updates-blocked, snapshots, up-to-date, not-modified or restored."""
     path = os.environ.get('OCI_RESULT_FILE')
     if path:
         try:
@@ -3312,6 +3312,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if show:
         msg_info(translate('Preparing the update...') if update else translate('Preparing the changes...'))
     record = instances.read(root, vmid)
+    if update and not coordinated:
+        # A coordinated update was checked once, before stopping the stack.
+        instances.require_updates_allowed(root, record)
     import oci_stack_adapters
     adapter = oci_stack_adapters.flagged(coordinated) if coordinated else None
     if adapter:
@@ -3352,6 +3355,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     check_archive(archive)
     image = image_from_archive(str(archive))
     previous = record['observed']['image']
+    if (operation == 'recreate' and not coordinated and instances.updates_blocked(record)
+            and not same_image(image, previous)):
+        raise ValueError(translate('Image updates are blocked for this application.'))
     if image['architecture'] != previous['architecture'] or image['os'] != 'linux':
         raise ValueError(translate('Incompatible image platform'))
     if not coordinated and operation == 'update' and image['manifest_digest'] == previous['manifest_digest']:

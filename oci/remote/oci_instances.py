@@ -745,6 +745,25 @@ def stack_primary(root, record):
     return primary if primary['installation_id'] == member.get('stack_id') else None
 
 
+class UpdatesBlocked(ValueError):
+    """The application was protected before the operation acquired the lock."""
+
+
+def updates_blocked(primary):
+    """Only the main record owns the switch. A missing setting means the
+    installation predates it. A damaged setting is not permission to update."""
+    return primary.get('deployment', {}).get('updates_blocked', False) is not False
+
+
+def require_updates_allowed(root, record):
+    """Check under the registry lock, even when called outside the menus."""
+    primary = stack_primary(root, record)
+    if primary is None:
+        raise ValueError(translate('A stack member has a different identity'))
+    if updates_blocked(primary):
+        raise UpdatesBlocked(translate('Image updates are blocked for this application.'))
+
+
 def identity(config):
     # Description is URL-escaped by pct; UUID characters remain unchanged.
     text = config.decode()

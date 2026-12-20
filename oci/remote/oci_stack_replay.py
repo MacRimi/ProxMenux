@@ -362,6 +362,9 @@ def portable_record(record, profile):
         deployment['ostype'] = 'unmanaged'
     if record['deployment'].get('custom_lxc'):
         deployment['custom_lxc'] = copy.deepcopy(record['deployment']['custom_lxc'])
+    # This is an application preference, not part of the native evidence.
+    if 'updates_blocked' in record['deployment']:
+        deployment['updates_blocked'] = record['deployment']['updates_blocked']
     # The image cache finds the archives of this member by the installer's name.
     if group := oci_image_names.archive_group(record):
         deployment['archive_group'] = group

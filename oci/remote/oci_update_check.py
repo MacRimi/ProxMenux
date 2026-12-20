@@ -132,6 +132,9 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
             result['checked'] = True
             if state['update_available']:
                 entry = {'vmid': app['vmid'], 'title': app['title']}
+                # Keep the notification. Only the choice to install changes.
+                if instances.updates_blocked(main['record']):
+                    entry['updates_blocked'] = True
                 # The release an image that follows its versions moves to.
                 if isinstance(state.get('latest_tag'), str) and TAG.fullmatch(state['latest_tag']):
                     entry['version'] = state['latest_tag']

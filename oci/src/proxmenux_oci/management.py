@@ -96,6 +96,9 @@ def saved_inventory(project, wait=True):
                 continue
             record = instances.read(instances.ROOT, int(directory.name))
             row = public_row(record, {'reason': 'not-yet-checked'})
+            primary = instances.stack_primary(instances.ROOT, record)
+            if primary and instances.updates_blocked(primary):
+                row['updates_blocked'] = True
             row['title'] = _row_title(instances, record, row)
             if row['hostname'] == f"OCI {record['vmid']}":
                 row['hostname'] = _config_hostname(record['vmid']) or row['hostname']
@@ -671,6 +674,37 @@ def _toggle_watchdog(project, ui, vmid, enabled):
     return True
 
 
+def _blocked_update(ui):
+    if getattr(ui, 'unattended', False):
+        ui.updates_blocked = True
+    ui.message(translate('Image updates are blocked for this application.'), translate('OCI management'))
+    return False
+
+
+def _protection_option(blocked):
+    return ('protection', translate('Unblock image updates') if blocked else translate('Block image updates'))
+
+
+def _toggle_protection(ui, record, blocked):
+    import oci_instances as instances
+    import oci_update_protection
+    question = (translate('Allow image updates again? Scheduled updates will resume.')
+                if blocked else translate('Block manual and scheduled image updates for the entire application? You will still receive update notifications.'))
+    if not ui.confirm(question, default=False):
+        return False
+    try:
+        oci_update_protection.set_blocked(instances.ROOT, record['vmid'], not blocked,
+                                          record['installation_id'], blocked)
+    except BlockingIOError:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+        ui.message(str(error), translate('OCI management'))
+        return False
+    ui.message(translate('Image updates are allowed again.') if blocked else
+               translate('Image updates are blocked for this application.'), translate('OCI management'))
+    return True
+
+
 def _manage_incomplete(project, ui, row, action=None, runner=None):
     """An installation that did not complete keeps its container, which still
     carries its mark: it can be removed, with the checks of any removal, and
@@ -821,20 +855,26 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         import oci_instances as instances
         record = instances.read(instances.ROOT, row['vmid'])
         watched = record.get('deployment', {}).get('watchdog') is True
+        blocked = instances.updates_blocked(record)
         watchdog_label = (translate('Watchdog (on): restart the application when it crashes') if watched
                           else translate('Watchdog (off): restart the application when it crashes'))
         if action is None:
-            action = ui.choose(translate('Manage OCI'), [('update', translate('Update the image with the saved configuration')),
-                                                         ('modify', translate('Modify: edit resources, network, paths and GPU')),
-                                                         ('watchdog', watchdog_label),
-                                                         ('remove', translate('Remove: delete the application and its containers'))], 'update')
+            options = [] if blocked else [('update', translate('Update the image with the saved configuration'))]
+            options.extend([('modify', translate('Modify: edit resources, network, paths and GPU')),
+                            _protection_option(blocked), ('watchdog', watchdog_label),
+                            ('remove', translate('Remove: delete the application and its containers'))])
+            action = ui.choose(translate('Manage OCI'), options, options[0][0])
         if action is None:
             return False
+        if action == 'protection':
+            return _toggle_protection(ui, record, blocked)
         if action == 'watchdog':
             return _toggle_watchdog(project, ui, row['vmid'], watched)
         if action == 'remove':
             return _remove(project, ui, row['vmid'])
         record = instances.read(instances.ROOT, row['vmid'])
+        if action == 'update' and instances.updates_blocked(record):
+            return _blocked_update(ui)
         import oci_instance_reconcile as reconcile
         try:
             current_config = _selected_configuration(row['vmid'])
@@ -1127,16 +1167,18 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             ui.message(translate('This stack has no saved members to update.'), translate('OCI stack management'))
             return False
         updatable = not needs_replay or oci_stack_adapters.menu_ready(primary)
+        blocked = instances.updates_blocked(primary)
         if not updatable and action in (None, 'update'):
             ui.message(translate('This stack needs rootfs adaptations that coordinated updates cannot replay yet.'), translate('OCI stack management'))
             if action == 'update':
                 return False
         if action is None:
             # A stack that cannot be updated can still be removed.
-            options = [('update', translate('Update every container of the application'))] if updatable else []
+            options = [('update', translate('Update every container of the application'))] if updatable and not blocked else []
             options.append(('modify', translate('Modify: resources, variables, paths and devices of a container')))
             if updatable:
                 options.append(('recreate', translate('Recreate every container with its saved configuration')))
+            options.append(_protection_option(blocked))
             watched = primary.get('deployment', {}).get('watchdog') is True
             options.append(('watchdog', translate('Watchdog (on): restart the application when it crashes') if watched
                             else translate('Watchdog (off): restart the application when it crashes')))
@@ -1144,6 +1186,10 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             action = ui.choose(translate('Manage OCI stack'), options, options[0][0])
         if action is None:
             return False
+        if action == 'protection':
+            return _toggle_protection(ui, record, blocked)
+        if action == 'update' and blocked:
+            return _blocked_update(ui)
         if action == 'watchdog':
             return _toggle_watchdog(project, ui, primary_id, primary.get('deployment', {}).get('watchdog') is True)
         if action == 'remove':
@@ -1244,6 +1290,7 @@ class UnattendedUI:
     def __init__(self):
         self.declined = None
         self.unmatched = False
+        self.updates_blocked = False
 
     def message(self, text, title=None):
         print(f"{title}: {text}" if title else text, flush=True)
@@ -1278,6 +1325,7 @@ EXIT_UP_TO_DATE = 11  # No newer image; nothing was changed.
 EXIT_RESTORED = 12  # The update failed and the previous installation was restored.
 EXIT_TAG_CHANGING = 13  # The tag moved again before any new image reached the minimum age.
 EXIT_SNAPSHOTS = 14  # The container has snapshots in Proxmox, which only a person agrees to lose; nothing was changed.
+EXIT_UPDATES_BLOCKED = 15  # Still report the available image; leave the schedule intact.
 RELEASE_DELAY_FILE = 'release-delay.json'
 
 
@@ -1453,6 +1501,8 @@ def _unattended_result(project, vmid, ui, completed, outcome):
         return EXIT_NOT_MATCHED
     if outcome == 'busy':
         return EXIT_BUSY
+    if ui.updates_blocked or outcome == 'updates-blocked':
+        return EXIT_UPDATES_BLOCKED
     if completed:
         return EXIT_UP_TO_DATE if outcome == 'up-to-date' else EXIT_DONE
     try:
@@ -1478,6 +1528,20 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
         ui.message(translate('Only the update of the image runs unattended.'), translate('OCI management'))
         return EXIT_FAILED
     try:
+        if action in ('block-updates', 'unblock-updates'):
+            sys.path.insert(0, str(project / 'remote'))
+            import oci_instances as instances
+            import oci_update_protection
+            try:
+                oci_update_protection.set_blocked(instances.ROOT, vmid, action == 'block-updates')
+            except BlockingIOError:
+                raise
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+                print(str(error), file=sys.stderr)
+                return EXIT_FAILED
+            print(translate('Image updates are blocked for this application.') if action == 'block-updates'
+                  else translate('Image updates are allowed again.'))
+            return EXIT_DONE
         recover_automatically(project)
         _move_legacy_seccomp(project)
         row = next((r for r in saved_inventory(project) if r['vmid'] == vmid), None)
@@ -1490,6 +1554,10 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
             ui.message(translate('An interrupted operation of this application needs recovery. Open it in OCI management and recover it; a scheduled update does not recover it, and nothing was changed.'),
                        translate('OCI management'))
             return EXIT_PENDING
+        if (action == 'update' and row.get('updates_blocked')
+                and not (row.get('pending') or row.get('stack_pending'))):
+            ui.message(translate('Image updates are blocked for this application.'), translate('OCI management'))
+            return EXIT_UPDATES_BLOCKED
         if min_image_age_days > 0 and action == 'update':
             pins = {}
             try:
