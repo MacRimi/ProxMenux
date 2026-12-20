@@ -217,7 +217,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-1-intro.png" alt={t("gateway.step1Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-1-intro.png" alt={t("gateway.step1Alt")} density={2.85} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step1Caption")}</figcaption>
       </figure>
 
@@ -227,7 +227,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-3-auth.png" alt={t("gateway.step2Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-3-auth.png" alt={t("gateway.step2Alt")} density={3.61} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step2Caption")}</figcaption>
       </figure>
 
@@ -240,7 +240,7 @@ export default async function SecurityTabPage({
       </ul>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-2-scope.png" alt={t("gateway.step3Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-2-scope.png" alt={t("gateway.step3Alt")} density={3.46} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("gateway.step3Caption", { em })}</figcaption>
       </figure>
 
@@ -255,7 +255,7 @@ export default async function SecurityTabPage({
       </ul>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-4-advanced.png" alt={t("gateway.step4Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-4-advanced.png" alt={t("gateway.step4Alt")} density={3.46} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step4Caption")}</figcaption>
       </figure>
 
@@ -265,7 +265,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-5-review.png" alt={t("gateway.step5Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-5-review.png" alt={t("gateway.step5Alt")} density={3.3} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step5Caption")}</figcaption>
       </figure>
 
