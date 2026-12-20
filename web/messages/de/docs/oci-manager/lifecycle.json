@@ -58,6 +58,11 @@
                 "Entfernen: Löschen Sie die Anwendung und ihre Container",
                 "Der LXC oder jedes Mitglied eines Stacks und seine Verträge werden gelöscht",
                 "Host-Verzeichnisse mit ihren Inhalten"
+              ],
+              [
+                "Aktualisierungen des Images sperren",
+                "Manuelle, gebündelte und geplante Image-Aktualisierungen werden für alle Container der Anwendung gesperrt.",
+                "Die Suche nach Updates, Benachrichtigungen und der Zeitplan. Zum Fortsetzen die Sperre aufheben."
               ]
             ]
           }

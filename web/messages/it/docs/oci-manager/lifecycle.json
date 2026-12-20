@@ -58,6 +58,11 @@
                 "Rimuovi: elimina l'applicazione e i suoi container",
                 "Il LXC, o ogni membro di uno stack, e i loro contratti vengono eliminati",
                 "Directory dell’host, con il loro contenuto"
+              ],
+              [
+                "Blocca gli aggiornamenti dell’immagine",
+                "Blocca gli aggiornamenti manuali, in gruppo e pianificati delle immagini di tutti i container dell’applicazione.",
+                "I controlli, le notifiche e la pianificazione. Sblocca l’applicazione per riprendere gli aggiornamenti."
               ]
             ]
           }

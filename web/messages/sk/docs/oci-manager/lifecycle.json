@@ -58,6 +58,11 @@
                 "Odstrániť: odstrániť aplikáciu a jej kontajnery",
                 "Odstráni sa LXC alebo všetky kontajnery aplikácie spolu s ich uloženými konfiguráciami",
                 "Hostiteľské adresáre s obsahom"
+              ],
+              [
+                "Zablokovať aktualizácie obrazu",
+                "Zablokujú sa ručné, hromadné a plánované aktualizácie obrazov všetkých kontajnerov aplikácie.",
+                "Kontroly aktualizácií, upozornenia a plán. Ak chcete obnoviť aktualizácie, zrušte blokovanie."
               ]
             ]
           }

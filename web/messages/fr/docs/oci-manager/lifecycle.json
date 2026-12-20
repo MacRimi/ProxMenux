@@ -58,6 +58,11 @@
                 "Supprimer: supprimer l'application et ses conteneurs",
                 "Le LXC, ou chaque membre d'une pile, et leurs contrats sont supprimés",
                 "Répertoires hôtes, avec leur contenu"
+              ],
+              [
+                "Bloquer les mises à jour de l’image",
+                "Les mises à jour manuelles, groupées et planifiées des images sont bloquées pour tous les conteneurs de l’application.",
+                "La recherche de mises à jour, les notifications et la planification. Le déblocage permet de reprendre les mises à jour."
               ]
             ]
           }

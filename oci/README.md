@@ -148,7 +148,31 @@ downloaded and no containers are changed. The menu remains usable during the
 check. Leaving the OCI menu closes its request; the Monitor may finish
 metadata queries already in progress before stopping the remaining checks.
 
-Open **Updates available (N)** to choose applications with Space. Nothing is preselected, even when there is only one update. **Select all** at the top includes every listed application. A selection of one application keeps the usual single-application workflow, including the option to remove downloaded images afterwards. For several applications, each application uses the existing update workflow, including its identity checks, backup prompts and recovery. All application reviews, recommended-setting choices and temporary-backup storage choices are collected **before** the first update. A final confirmation starts the prepared batch; no questions or Enter pauses interrupt execution. Keep the terminal open until the final summary.
+To keep seeing new images without installing them, open **Manage installed OCI
+applications → Block image updates**. In the Monitor, open the main container's
+**Updates** tab, edit **Block updates** and save. The choice applies to the whole
+application, including every member of a stack. Checks and notifications continue.
+Protected applications still count in **Updates available** and are listed
+separately, outside **Select all**. Scheduled runs are skipped without changing
+the schedule. **Unblock image updates** allows the next run to proceed normally.
+
+The host CLI accepts the same choice for a standalone container or any stack
+member. Set `VMID` to the container ID. To allow updates again, replace
+`block-updates` with `unblock-updates`.
+
+```bash
+manager=/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh
+bash "$manager" manage "$VMID" --action block-updates
+```
+
+A blocked `manage <VMID> --action update --unattended` returns 15.
+Changing resources and recovering an interrupted operation remain available.
+A rebuild uses the installed image. Changes that require switching to another
+image, such as changing the Immich recognition profile, require unblocking first.
+Use a current engine and Monitor on restore destinations as well. Older engines
+cannot enforce the block when invoked directly.
+
+Open **Updates available (N)** to choose applications with Space. Nothing is preselected, even when there is only one update. **Select all** at the top includes every unblocked application. A selection of one application keeps the usual single-application workflow, including the option to remove downloaded images afterwards. For several applications, each application uses the existing update workflow, including its identity checks, backup prompts and recovery. All application reviews, recommended-setting choices and temporary-backup storage choices are collected **before** the first update. A final confirmation starts the prepared batch; no questions or Enter pauses interrupt execution. Keep the terminal open until the final summary.
 
 Updates run sequentially through the existing lifecycle helpers, which retain their registry locks, backups, health checks and rollback. By default, a failed update stops the queue. An upfront option allows continuing after a failure that leaves the application in a valid installed state. Pending recovery, changed application identity/configuration or interruption always stops it. Interrupting terminates the current helper; if it leaves an incomplete transaction, the summary explicitly marks that application as requiring recovery and points to OCI management. An SSH disconnect may prevent displaying the summary; the private report and recovery journal remain available. The baseline for each application is captured after its own review dialogs finish, including any settings accepted during that review. Subsequent identity/configuration changes, including changes while later applications are being reviewed or earlier updates run, stop the queue and require a fresh review. Selecting multiple members of one coordinated application updates that application only once.
 
