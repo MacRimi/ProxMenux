@@ -61,8 +61,8 @@ def installed():
             key = recipe.get('id')
             if isinstance(key, str) and key:
                 templates.add(key)
-        except (FileNotFoundError, ValueError, TypeError, KeyError, AttributeError):
-            continue  # Gone, another node's, or not a valid installation.
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue  # Gone, another node's, unreadable or not a valid installation.
     return templates
 
 

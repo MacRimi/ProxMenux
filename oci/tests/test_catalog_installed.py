@@ -85,6 +85,12 @@ class InstalledTests(unittest.TestCase):
         path.rename(self.root / 'aside')
         path.symlink_to(self.root / 'aside')
         self.record(125, 'image-other')
+        # One unreadable entry must not hide the rest of the inventory.
+        (self.root / '126').write_text('not a directory')
+        (self.configs / '126.conf').write_text('hostname: plain-file\n')
+        self.record(127)
+        (self.root / '127' / 'oci-compose.json').unlink()
+        (self.root / '127' / 'oci-compose.json').mkdir()
         self.assertEqual(engine.installed(), {'image-other'})
 
     def test_incomplete_or_foreign_stack_never_claims_an_application(self):
