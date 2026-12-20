@@ -154,6 +154,127 @@ const SETTINGS_KEY = "proxmenux-catalog-settings"
 
 const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }>()
 
+// Installation state belongs to this node and session, not to the catalog
+// revision or language. Match recipe IDs, never the name shared across sources.
+type InstalledOci = ReadonlySet<string> | "checking" | "error"
+const InstalledOciContext = createContext<{
+  status: InstalledOci
+  refresh: (ready?: (installed: ReadonlySet<string>) => void) => void
+} | null>(null)
+
+function useInstalledOci(items: CatalogItem[] | null, language: string, openId?: string) {
+  const enabled = !!items?.some(item => item.kind === "oci")
+  const [status, setStatus] = useState<InstalledOci>("checking")
+  const pending = useRef<AbortController | null>(null)
+
+  function refresh(ready?: (installed: ReadonlySet<string>) => void) {
+    if (!enabled) return
+    pending.current?.abort()
+    const request = new AbortController()
+    pending.current = request
+    setStatus("checking")
+    const timeout = window.setTimeout(() => {
+      if (pending.current !== request) return
+      request.abort()
+      pending.current = null
+      setStatus("error")
+    }, 30000)
+    fetchApi<{ installed?: string[]; supported?: boolean }>("/api/catalog/installed-oci", { signal: request.signal })
+      .then(data => {
+        if (request.signal.aborted) return
+        // An older engine explicitly opts out. Never interpret a failed
+        // request or a malformed reply as an empty inventory.
+        const ids = data?.supported === false ? [] : data?.installed
+        if (!Array.isArray(ids) || !ids.every(id => typeof id === "string" && id.length > 0)) {
+          setStatus("error")
+          return
+        }
+        const installed = new Set(ids)
+        setStatus(installed)
+        ready?.(installed)
+      })
+      .catch(() => { if (!request.signal.aborted) setStatus("error") })
+      .finally(() => {
+        window.clearTimeout(timeout)
+        if (pending.current === request) pending.current = null
+      })
+  }
+
+  // A quiet catalog refresh replaces items only for a new revision.
+  useEffect(() => {
+    // Discard the old result while a terminal is open or access is lost.
+    // The next render must not reuse it before the new request starts.
+    if (!enabled) {
+      setStatus("checking")
+      return
+    }
+    const cancel = () => { pending.current?.abort(); pending.current = null }
+    const visible = () => {
+      if (document.visibilityState === "hidden") {
+        cancel()
+        setStatus("checking")
+      } else if (!pending.current) refresh()
+    }
+    visible()
+    window.addEventListener("focus", visible)
+    document.addEventListener("visibilitychange", visible)
+    return () => {
+      cancel()
+      window.removeEventListener("focus", visible)
+      document.removeEventListener("visibilitychange", visible)
+    }
+  }, [enabled, items, language, openId])
+
+  return enabled ? { status, refresh } : null
+}
+
+function InstalledBadge({ item, banner = false }: { item: CatalogItem; banner?: boolean }) {
+  const t = useT()
+  const status = useContext(InstalledOciContext)?.status
+  if (item.kind !== "oci" || !status || typeof status === "string" || !status.has(item.id)) return null
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${banner
+      ? "border-emerald-200/30 bg-emerald-950/30 text-emerald-200"
+      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"}`}>
+      <Check className="h-3 w-3" />{t("catalog.sheet.installed")}
+    </span>
+  )
+}
+
+function OciInstallActions({ item, onRun }: { item: CatalogDetail; onRun: (advanced: boolean) => void }) {
+  const t = useT()
+  const inventory = useContext(InstalledOciContext)
+  const status = inventory?.status ?? "checking"
+  const disabled = item.installable === false || typeof status === "string" || status.has(item.id)
+  function install(advanced: boolean) {
+    if (disabled) return
+    // Another session may have installed the application since the sheet opened.
+    inventory?.refresh(installed => { if (!installed.has(item.id)) onRun(advanced) })
+  }
+  return (
+    <>
+      {status === "checking" ? (
+        <p role="status" className="m-0 text-xs text-muted-foreground">{t("catalog.sheet.checkingInstalled")}</p>
+      ) : status === "error" ? (
+        <div className="grid gap-2">
+          <p role="alert" className="m-0 text-xs text-destructive">{t("catalog.sheet.checkInstalledError")}</p>
+          <Button variant="outline" size="sm" onClick={() => inventory?.refresh()}>{t("actions.retry")}</Button>
+        </div>
+      ) : status.has(item.id) && (
+        <p role="status" className="m-0 text-sm text-muted-foreground">{t("catalog.sheet.alreadyInstalled")}</p>
+      )}
+      <button type="button" disabled={disabled} onClick={() => install(false)}
+        className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+        {t("catalog.sheet.install")}
+      </button>
+      <button type="button" disabled={disabled} onClick={() => install(true)}
+        className="rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">
+        {t("catalog.sheet.installAdvanced")}
+      </button>
+    </>
+  )
+}
+
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 
 interface Settings { includeCs: boolean; broadSearch: boolean }
@@ -421,6 +542,7 @@ function ItemCard({ item, onOpen }: { item: CatalogItem; onOpen: () => void }) {
       </div>
       {item.summary && <p className="w-full text-sm text-muted-foreground line-clamp-2 m-0">{item.summary}</p>}
       <div className="flex w-full flex-wrap items-center gap-1.5 mt-auto pt-2 border-t border-dashed border-border/60 text-[11px] text-muted-foreground">
+        <InstalledBadge item={item} />
         {item.category && (
           <span className="max-w-full truncate rounded-full border px-2 py-0.5" style={categoryChipStyle(chipKey(item), isLight)}>
             {categoryText(t, item, titles)}
@@ -480,7 +602,10 @@ function Featured({ items, onOpen }: { items: CatalogItem[]; onOpen: (item: Cata
         </div>
       )}
       <div className="relative flex h-full flex-col justify-center gap-3 p-6 pb-12 md:max-w-[50%]">
-        <span className="text-xs font-semibold uppercase tracking-wider text-white/70">{t("catalog.featured")}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-white/70">{t("catalog.featured")}</span>
+          <InstalledBadge item={item} banner />
+        </div>
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid h-14 w-14 flex-shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-card">
             <ItemIcon item={item} size="card" />
@@ -566,6 +691,7 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
 
   const badges = (
     <>
+      <InstalledBadge item={item} />
       {item.category && (
         <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium" style={categoryChipStyle(chipKey(item), isLight)}>
           {categoryText(t, item, titles)}
@@ -834,16 +960,7 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
 
                 {canRun(item, capabilities) && <div className="grid gap-2">
                   {item.kind === "oci" ? (
-                    <>
-                      <button type="button" disabled={d.installable === false} onClick={() => onRun(false)}
-                        className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-                        {t("catalog.sheet.install")}
-                      </button>
-                      <button type="button" disabled={d.installable === false} onClick={() => onRun(true)}
-                        className="rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">
-                        {t("catalog.sheet.installAdvanced")}
-                      </button>
-                    </>
+                    <OciInstallActions item={d} onRun={onRun} />
                   ) : (
                     <button type="button" onClick={() => onRun(false)}
                       className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white">
@@ -886,6 +1003,7 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       <span className="truncate font-medium">{other.name}</span>
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        <InstalledBadge item={other} />
                         {other.kind === "oci" ? <PublisherMark item={other} />
                           : <span>{other.kind === "cs" ? t("catalog.sourceCs") : "ProxMenux"}{other.type ? ` · ${typeLabel(t, other)}` : ""}</span>}
                       </span>
@@ -944,7 +1062,8 @@ export function CatalogTab() {
   // LXC wizard opens the Monitor's own. Without the rights to run either,
   // its sheet still describes it.
   function openItem(item: CatalogItem) {
-    if (item.opens === "plain-lxc" && capabilities.admin) setLxcWizard(true)
+    if (item.kind === "oci") setOpen(item)
+    else if (item.opens === "plain-lxc" && capabilities.admin) setLxcWizard(true)
     else if (item.opens === "cloud-vm" && capabilities.admin) setVmWizard("image")
     else if (item.opens === "cloud-vm-template" && capabilities.admin) setVmWizard("template")
     else if (item.opens === "terminal" && canRun(item, capabilities)) setRun({ item, advanced: false })
@@ -1108,7 +1227,14 @@ export function CatalogTab() {
   const viewCount = view?.type === "plugins" ? pluginCount
     : sectionView ? sectionView.own.length + sectionView.external.length : listed.length
 
+  // PBS only lists scripts. Closing the OCI terminal enables a fresh check,
+  // including when installation failed or was cancelled.
+  const installedOci = useInstalledOci(
+    capabilities.execute && run?.item.kind !== "oci" ? items : null,
+    language, open?.kind === "oci" ? open.id : undefined,
+  )
   return (
+    <InstalledOciContext.Provider value={installedOci}>
     <SectionTitles.Provider value={titles}>
     <div className="grid gap-6">
       <div className="relative flex gap-2" ref={settingsRef}>
@@ -1284,5 +1410,6 @@ export function CatalogTab() {
       )}
     </div>
     </SectionTitles.Provider>
+    </InstalledOciContext.Provider>
   )
 }

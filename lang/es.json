@@ -10057,6 +10057,7 @@
   "This action will:": "Esta acción:",
   "This application cannot be recovered yet:": "Esta aplicación todavía no se puede recuperar:",
   "This application cannot be recovered yet; nothing was changed:": "Esta aplicación todavía no se puede recuperar; no se ha cambiado nada:",
+  "This application is already installed on this node.": "Esta aplicación ya está instalada en este nodo.",
   "This application is not an Immich installed by ProxMenux": "Esta aplicación no es un Immich instalado por ProxMenux",
   "This application is not in the OCI catalog.": "Esta aplicación no está en el catálogo OCI.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Esta aplicación está bajo vigilancia: se reinicia automáticamente cuando falla. ¿Desactivar la vigilancia?",

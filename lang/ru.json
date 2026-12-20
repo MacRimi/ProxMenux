@@ -10052,6 +10052,7 @@
   "This action will:": "Это действие приведёт к следующему:",
   "This application cannot be recovered yet:": "Это приложение пока невозможно восстановить:",
   "This application cannot be recovered yet; nothing was changed:": "Это приложение пока нельзя восстановить; ничего не изменено:",
+  "This application is already installed on this node.": "Это приложение уже установлено на данном узле.",
   "This application is not an Immich installed by ProxMenux": "Это приложение не является экземпляром Immich, установленным с помощью ProxMenux",
   "This application is not in the OCI catalog.": "Этого приложения нет в каталоге OCI.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Это приложение находится под контролем сторожевого таймера: при сбое оно автоматически перезапускается. Отключить сторожевой таймер?",

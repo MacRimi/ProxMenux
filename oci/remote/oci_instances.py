@@ -776,6 +776,14 @@ def identity(config):
     return match.group(1) if match else None
 
 
+def native_identity(config):
+    """The Notes of a local PVE config are comments. Never borrow the mark
+    of a snapshot or of a pending configuration."""
+    current = config.split(b'\n[', 1)[0].decode()
+    description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
+    return identity(json.dumps({'description': description}).encode())
+
+
 def _option(options, name):
     return next((item.split('=', 1)[1] for item in options if item.startswith(name + '=')), '')
 

@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Local recipe identities for the Monitor catalog and its install wizard."""
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import oci_instances as instances
+from oci_installation_state import installed_recipe, private_directory
+from oci_ui import translate
+
+ROOT = instances.ROOT
+CONFIGS = instances.PVE / 'lxc'
+LOCKS = Path('/run/proxmenux/oci-catalog')
+
+
+def _represents_application(record):
+    """Do not fall back to a service's own image on a broken stack link."""
+    member = record.get('stack_member')
+    stack = record.get('stack')
+    if member is None and stack is None:
+        return not (record.get('deployment') or {}).get('stack_managed')
+    if not isinstance(stack, dict) or not isinstance(stack.get('template'), dict):
+        return False
+    own = record['installation_id']
+    if member is not None and (member.get('primary_vmid') != record['vmid']
+                               or member.get('stack_id', own) != own):
+        return False
+    return stack.get('id', own) == own
+
+
+def installed():
+    """Only the main container represents a stack. A stopped guest still
+    counts. Neither a stale contract nor a copy of the Notes is enough."""
+    templates = set()
+    if ROOT.is_symlink():
+        raise ValueError(translate('Unsafe registry directory'))
+    try:
+        paths = list(ROOT.iterdir())
+    except FileNotFoundError:
+        return templates
+    # PVE exposes only this node's guests here. Do not treat an unavailable
+    # cluster filesystem as an empty inventory.
+    CONFIGS.stat()
+    for path in paths:
+        if not path.name.isdecimal() or path.is_symlink():
+            continue
+        vmid = int(path.name)
+        try:
+            config = (CONFIGS / f'{vmid}.conf').read_bytes()
+            record = instances.read(ROOT, vmid)
+            if (record.get('status') not in ('installed', 'updating', 'recovering')
+                    or instances.native_identity(config) != record['installation_id']
+                    or not _represents_application(record)):
+                continue
+            recipe = installed_recipe(record)
+            if (recipe.get('proxmox') or {}).get('custom_definition'):
+                continue
+            key = recipe.get('id')
+            if isinstance(key, str) and key:
+                templates.add(key)
+        except (FileNotFoundError, ValueError, TypeError, KeyError, AttributeError):
+            continue  # Gone, another node's, or not a valid installation.
+    return templates
+
+
+@contextmanager
+def installing(key):
+    """Serialize this recipe across Monitor terminals, without holding the
+    instance registry lock that the installer itself will need."""
+    private_directory(LOCKS)
+    path = LOCKS / hashlib.sha256(key.encode()).hexdigest()
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600), 'w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError(translate('An OCI application operation is in progress. Wait for it to finish and try again.')) from None
+
+        def check():
+            if key in installed():
+                raise ValueError(translate('This application is already installed on this node.'))
+
+        check()
+        yield check
+
+
+if __name__ == '__main__':
+    print(json.dumps(sorted(installed())))

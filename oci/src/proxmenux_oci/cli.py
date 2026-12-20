@@ -487,7 +487,7 @@ def _install(catalog: Catalog, ui, item: dict[str, Any], mode: str) -> None:
     install_template(ui, catalog.compose(item["id"]), item["id"], mode)
 
 
-def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -> dict[str, Any] | None:
+def install_template(ui, template: dict[str, Any], identifier: str, mode: str, *, before_install=None) -> dict[str, Any] | None:
     """Configures and installs one template, from the catalog or written from a
     definition the user gave. Returns None only when the user does not approve
     the installation; a failed one returns an empty result."""
@@ -526,6 +526,8 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
         wizard.close()
     if not approved:
         return None
+    if before_install:
+        before_install()
     template = candidate
     # The engine installs the application; the watchdog is turned on once it is there.
     watchdog = bool(deployment.pop("watchdog", False))
@@ -939,7 +941,17 @@ def main(argv: list[str] | None = None) -> int:
                                              title=source_text(template["catalog_ui"]["title"]) or args.app):
                     return 130
                 mode = ADVANCED_MODE if args.advanced else DEFAULT_MODE
-                result = install_template(ui, template, args.app, mode)
+                if os.environ.get("PROXMENUX_CATALOG") == "1":
+                    sys.path.insert(0, str(PROJECT_ROOT / "remote"))
+                    from oci_catalog_installed import installing
+                    try:
+                        with installing(template["id"]) as check:
+                            result = install_template(ui, template, args.app, mode, before_install=check)
+                    except (OSError, ValueError) as error:
+                        ui.message(diagnostic(error))
+                        return 1
+                else:
+                    result = install_template(ui, template, args.app, mode)
                 return 130 if result is None else 0 if result else 1
             if notice:
                 print(notice + "\n")

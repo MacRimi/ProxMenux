@@ -10080,6 +10080,7 @@
   "This action will:": "Táto akcia vykoná:",
   "This application cannot be recovered yet:": "Túto aplikáciu zatiaľ nemožno znova zaregistrovať:",
   "This application cannot be recovered yet; nothing was changed:": "Túto aplikáciu zatiaľ nie je možné obnoviť; nič sa nezmenilo:",
+  "This application is already installed on this node.": "Táto aplikácia je už na tomto uzle nainštalovaná.",
   "This application is not an Immich installed by ProxMenux": "Táto aplikácia nie je Immich nainštalovaný pomocou ProxMenuxu",
   "This application is not in the OCI catalog.": "Táto aplikácia nie je v katalógu OCI.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Táto aplikácia je pod watchdogom: pri zlyhaní sa automaticky reštartuje. Vypnúť watchdog?",

@@ -247,6 +247,30 @@ class Enforcement(unittest.TestCase):
         headers = {"Authorization": f"Bearer {self.token}"}
         return self.client.open(path, method=method, headers=headers, **kwargs).status_code
 
+    def test_installed_recipes_need_both_menux_and_execute(self):
+        import catalog_tab
+
+        endpoint = "/api/catalog/installed-oci"
+        name = "api_catalog_installed_oci"
+        route = functions(SCRIPTS / "flask_server.py", name, jsonify=jsonify)[name]
+        self.client.application.add_url_rule(endpoint, name, require_auth(route), methods=["GET"])
+        headers = {"Authorization": f"Bearer {self.token}"}
+        with mock.patch.object(catalog_tab, "installed_oci", return_value={"installed": ["gotify"]}) as read:
+            self.assertEqual(self.client.get(endpoint).status_code, 401)
+            for profile in ("observer", permissions.custom_profile(["menux"], []),
+                            permissions.custom_profile(["general"], ["execute"])):
+                with self.as_profile(profile):
+                    self.assertEqual(self.call("GET", endpoint), 403)
+            read.assert_not_called()
+            with self.as_profile(permissions.custom_profile(["menux"], ["execute"])):
+                response = self.client.get(endpoint, headers=headers)
+                self.assertEqual(response.get_json(), {"installed": ["gotify"]})
+                self.assertTrue(response.cache_control.no_store)
+                read.side_effect = OSError("private path")
+                response = self.client.get(endpoint, headers=headers)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn(b"private path", response.data)
+
     def test_only_update_permission_can_edit_the_current_oci_installation(self):
         import oci_instance_info
 

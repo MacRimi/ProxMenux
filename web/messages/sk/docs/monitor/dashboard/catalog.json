@@ -208,7 +208,7 @@
             "rows": [
               [
                 "Aplikácia OCI",
-                "Inštalácia OCI manager Apps v predvolenom alebo pokročilom režime. Vyžaduje Proxmox VE 9.1 alebo novší; na staršej verzii sa inštalácia zastaví v termináli s touto správou. Nainštalovaná aplikácia sa potom spravuje tak, ako je opísané v časti <ociMonitorLink>OCI manager Apps v ProxMenux Monitore</ociMonitorLink>."
+                "Inštalácia OCI manager Apps v predvolenom alebo pokročilom režime. Vyžaduje Proxmox VE 9.1 alebo novší; na staršej verzii sa inštalácia zastaví v termináli s touto správou. Nainštalovaná aplikácia sa potom spravuje tak, ako je opísané v časti <ociMonitorLink>OCI manager Apps v ProxMenux Monitore</ociMonitorLink>. Ak máte oprávnenie inštalovať aplikácie, uvidíte, ktoré recepty OCI sú už na tomto uzle nainštalované. Obe tlačidlá sú pre ne neaktívne, aj keď je kontajner zastavený. Aplikácia s viacerými kontajnermi sa počíta len raz. Ak chcete nainštalovať ďalšiu kópiu, otvorte OCI manager Apps v ponuke konzoly."
               ],
               [
                 "Nástroj ProxMenux alebo VM",

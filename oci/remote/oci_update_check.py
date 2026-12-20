@@ -54,12 +54,8 @@ def snapshot(root=instances.ROOT, configs=Path('/etc/pve/lxc')):
         try:
             record = instances.read(root, vmid)
             config = native.read_bytes()
-            # On disk, PVE stores the description in # comments, unlike
-            # `pct config`. Later [snapshot] and [PENDING] sections describe
-            # other configurations and must not supply this guest's identity.
             current = config.split(b'\n[', 1)[0]
-            description = '\n'.join(line[1:] for line in current.decode().splitlines() if line.startswith('#'))
-            identity = instances.identity(json.dumps({'description': description}).encode())
+            identity = instances.native_identity(current)
             architecture = parse_config(current).get('arch')
             reference = moved_reference(record['template']['container_contract']['image']['reference'])
             image = (record.get('observed') or {}).get('image') or {}
