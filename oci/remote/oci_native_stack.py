@@ -18,7 +18,7 @@ import oci_stack_replay
 from oci_ui import translate
 
 
-def begin(root, primary, template, deployment, members, adapter):
+def begin(root, primary, template, deployment, members, adapter, *, created_bridge=None):
     ids = [int(m[1]) for m in members]
     if primary not in ids or len(set(ids)) != len(ids):
         raise ValueError(translate('Invalid stack members'))
@@ -30,6 +30,7 @@ def begin(root, primary, template, deployment, members, adapter):
         if vmid in occupied or not instances.retire_absent(root, vmid):
             raise ValueError(translate('The VMID or its contract is already in use; it is not adopted'))
     adapter_source = Path(adapter).read_text()
+    network = deployment.get('network') or {}
     prepared = []
     for name, vmid, reference, archive in members:
         archive_path = archive if archive.startswith('/') else command('pvesm', 'path', archive).decode().strip()
@@ -40,6 +41,11 @@ def begin(root, primary, template, deployment, members, adapter):
                 'role': name, 'archive_volume': archive, 'archive_path': archive_path,
                 'image': image, 'rootfs_adaptation_replay_required': True,
                 'mounts': []}
+        # An interruption can precede both finalize and the installer's rollback.
+        # Each member may be the last one removed. Never claim a reused bridge.
+        if (created_bridge and created_bridge == network.get('private_bridge')
+                and network.get('private_allocation') == 'allocated'):
+            plan['network'] = {'bridge': created_bridge, 'ipv4': network.get(name.replace('-', '_') + '_address')}
         if Path(adapter).name == 'install_immich_stack.sh' and name == 'machine-learning':
             plan['machine_learning'] = copy.deepcopy(deployment.get('machine_learning', {'acceleration': 'cpu'}))
         if Path(adapter).name == 'install_immich_stack.sh' and name == 'server':
@@ -153,6 +159,7 @@ def finalize(root, primary):
         record = instances.read(root, vmid)
         plan = record['deployment']
         # Store raw config: repeated LXC directives must not be collapsed.
+        plan.pop('network', None)
         plan['native_config'] = record['observed']['config']
         if plan.get('rootfs_replay'):
             try:
@@ -189,6 +196,7 @@ def main():
     for option in ('template', 'deployment', 'adapter'):
         p.add_argument('--' + option, required=True)
     p.add_argument('--member', action='append', nargs=4, required=True)
+    p.add_argument('--created-bridge')
     for action in ('finalize', 'failed'):
         p = sub.add_parser(action)
         p.add_argument('primary', type=int)
@@ -201,7 +209,8 @@ def main():
         with instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
             if args.action == 'begin':
                 begin(instances.ROOT, args.primary, json.loads(Path(args.template).read_text()),
-                      json.loads(Path(args.deployment).read_text()), args.member, args.adapter)
+                      json.loads(Path(args.deployment).read_text()), args.member, args.adapter,
+                      created_bridge=args.created_bridge)
             elif args.action == 'finalize':
                 finalize(instances.ROOT, args.primary)
             elif args.action == 'capture-rootfs':

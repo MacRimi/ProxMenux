@@ -98,14 +98,18 @@ def existing_networks() -> list[ipaddress.IPv4Network]:
     return networks
 
 
+def private_networks():
+    """Bridge and subnet pairs the stack installer can allocate."""
+    for index in range(178):
+        yield f"vmbr{10 + index}", ipaddress.ip_network(f"10.77.{index}.0/24")
+
+
 def free_network(
     bridges: set[str],
     occupied: list[ipaddress.IPv4Network],
 ) -> tuple[str, ipaddress.IPv4Network] | None:
     """The first ProxMenux private bridge and /24 that nothing uses yet."""
-    for index in range(0, 178):
-        bridge = f"vmbr{10 + index}"
-        candidate = ipaddress.ip_network(f"10.77.{index}.0/24")
+    for bridge, candidate in private_networks():
         if bridge in bridges or any(candidate.overlaps(item) for item in occupied):
             continue
         return bridge, candidate

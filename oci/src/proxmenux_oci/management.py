@@ -449,16 +449,19 @@ def _records_unread(project):
                if row.get('status') == 'installed' and not row.get('pending'))
 
 
-def _clean_orphans(project):
-    """Remove, silently, what is left of containers that exist on no node of the cluster."""
+def _clean_orphans(project, ui):
+    """Report a blocked sweep after releasing the registry lock."""
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
     import oci_remove
+    warnings = []
     try:
         with instances.locked(instances.ROOT):
-            oci_remove.sweep_orphans(instances.ROOT)
+            oci_remove.sweep_orphans(instances.ROOT, warnings=warnings)
     except (BlockingIOError, OSError, ValueError):
         pass
+    if warnings:
+        ui.message('\n'.join(warnings), translate('OCI management'))
 
 
 def _move_legacy_seccomp(project):
@@ -480,7 +483,7 @@ def _interactive_management(project, ui):
     if os.geteuid() != 0 or not shutil.which('pct'):
         ui.message(translate('This interface runs on the Proxmox node as root. Open OCI manager Apps from the ProxMenux menu on the Proxmox host.'), translate('OCI management'))
         return
-    _clean_orphans(project)
+    _clean_orphans(project, ui)
     recover_automatically(project)
     _move_legacy_seccomp(project)
     offer_recovery(project, ui)
@@ -1135,10 +1138,14 @@ def _remove(project, ui, vmid, incomplete=None):
                 return False
             if alone and answers.get(vmid) is False:
                 return _offer_forget(project, ui, vmid)
-    question = (translate('Remove the application? Its container disks are deleted, '
-                          'and only a backup can bring them back.') if targeted else
-                translate('Release the application? No container is deleted: its saved records and '
-                          'what it added to the host, such as its private network and host firewall rule, are released.'))
+    if not targeted:
+        question = translate('Release the application? No container is deleted: its saved records and '
+                             'what it added to the host, such as its private network and host firewall rule, are released.')
+    elif incomplete:
+        question = translate('Remove the container? Its disks are deleted, and only a backup can bring them back.')
+    else:
+        question = translate('Remove the application? Its container disks are deleted, '
+                             'and only a backup can bring them back.')
     if not ui.review(summary, translate('Remove OCI'), question=question, default=False):
         return False
     choices = [argument for member, answer in sorted(answers.items())

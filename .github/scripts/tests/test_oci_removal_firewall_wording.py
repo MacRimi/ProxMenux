@@ -19,6 +19,7 @@ REMOVE = ROOT / 'oci/remote/oci_remove.py'
 INSTALL = ROOT / 'oci/remote/install_oci.sh'
 PREVIEW = 'Private network targeted for release if no other guest uses it:'
 CONFIRM = 'Remove the application? Its container disks are deleted, and only a backup can bring them back.'
+MEMBER_CONFIRM = 'Remove the container? Its disks are deleted, and only a backup can bring them back.'
 RESULT = 'Removal command finished; review any warnings above.'
 BRIDGE = 'Private network of the application released:'
 BRIDGE_FAILURE = 'Could not complete private network release:'
@@ -31,7 +32,8 @@ WHOLE = ('It cannot be removed on its own, because the application would stop '
          'working: continuing targets the whole application for removal.')
 TARGETS = 'Containers targeted for removal:'
 DATA = 'Container data targeted for deletion:'
-KEYS = (PREVIEW, CONFIRM, RESULT, BRIDGE, BRIDGE_FAILURE, SUCCESS, FIREWALL, PORT, OPTIONAL, MEMBERS, WHOLE, TARGETS, DATA)
+KEYS = (PREVIEW, CONFIRM, MEMBER_CONFIRM, RESULT, BRIDGE, BRIDGE_FAILURE, SUCCESS, FIREWALL,
+        PORT, OPTIONAL, MEMBERS, WHOLE, TARGETS, DATA)
 
 
 def extract(path, name, scope):
@@ -397,6 +399,8 @@ class RemovalWordings(unittest.TestCase):
         for path in sorted((ROOT / 'lang').glob('*.json')):
             cache = json.loads(path.read_text())
             module._language, module._cache = path.stem, cache
+            self.assertTrue(cache.get(MEMBER_CONFIRM), path)
+            self.assertNotEqual(module.translate(MEMBER_CONFIRM), module.translate(CONFIRM), path)
             for key in KEYS:
                 self.assertEqual(module.translate(key), cache.get(key) or key)
             module._cache = {}

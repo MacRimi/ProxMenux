@@ -114,10 +114,9 @@ class SweepTests(unittest.TestCase):
         self.record(status='assembling', deployment={'stack_managed': True, 'stack_installer': coordinator})
         with patch('oci_operation_notice.alive', side_effect=lambda owner: owner == coordinator):
             self.assertFalse(oci_remove.sweep_orphans(self.registry))
-        directory = self.registry / '151'
-        directory.mkdir()
-        (directory / 'stack-assembly.json').write_text(json.dumps({
-            'schema_version': 1, 'expected_installation_ids': {'150': OWNER, '151': MEMBER}}))
+        self.record(151, MEMBER)
+        instances.save_assembly(self.registry, 151, {}, {}, [{'vmid': 150}, {'vmid': 151}])
+        self.assertEqual(instances.pending_assembly_members(self.registry), {150, 151})
         self.assertFalse(oci_remove.sweep_orphans(self.registry))
         self.assertFalse(self.retired())
         self.assertFalse(self.firewall)

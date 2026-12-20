@@ -42,7 +42,7 @@ class SelectionSetupWording(TestCase):
         ui = SimpleNamespace(message=Mock(), choose=Mock())
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: [],
-            _clean_orphans=lambda project: None,
+            _clean_orphans=lambda project, ui: None,
             recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
             offer_recovery=lambda project, ui: None,
             carry_records=lambda project, **options: {}, _records_unread=lambda project: False,
@@ -58,7 +58,7 @@ class SelectionSetupWording(TestCase):
         manage = Mock(return_value=True)
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: next(rows),
-            _clean_orphans=lambda project: None,
+            _clean_orphans=lambda project, ui: None,
             recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
             offer_recovery=lambda project, ui: None,
             carry_records=refresh, _records_unread=lambda project: unread,
