@@ -7438,6 +7438,7 @@
   "Remove subscription banner": "Ta bort prenumerationsbanner",
   "Remove the application? Its container disks are deleted, and only a backup can bring them back.": "Vill du ta bort programmet? Dess containerdiskar raderas och endast en säkerhetskopia kan ta tillbaka dem.",
   "Remove the boot entries of disks no longer in the pool": "Ta bort startposterna för diskar som inte längre finns i poolen",
+  "Remove the container? Its disks are deleted, and only a backup can bring them back.": "Ta bort containern? Dess diskar raderas och kan bara återställas från en säkerhetskopia.",
   "Remove the lock left on a VM by an interrupted task": "Ta bort låset som en avbruten uppgift lämnat på en VM",
   "Remove the lock left on a container by an interrupted task": "Ta bort låset som en avbruten uppgift lämnat på en container",
   "Remove the saved credentials for {registry}?\nRunning apps will keep working.": "Ta bort de sparade referenserna för {registry}?\nAppar som körs fortsätter att fungera.",

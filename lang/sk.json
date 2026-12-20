@@ -7440,6 +7440,7 @@
   "Remove subscription banner": "Odstrániť hlásenie o predplatnom",
   "Remove the application? Its container disks are deleted, and only a backup can bring them back.": "Odstrániť aplikáciu? Jej kontajnerové disky sa vymažú a obnoviť ich možno iba zo zálohy.",
   "Remove the boot entries of disks no longer in the pool": "Odstrániť zavádzacie záznamy diskov, ktoré už nie sú v poole",
+  "Remove the container? Its disks are deleted, and only a backup can bring them back.": "Odstrániť kontajner? Jeho disky sa vymažú a obnoviť ich bude možné iba zo zálohy.",
   "Remove the lock left on a VM by an interrupted task": "Odstrániť zámok, ktorý na VM zanechala prerušená úloha",
   "Remove the lock left on a container by an interrupted task": "Odstrániť zámok, ktorý na kontajneri zanechala prerušená úloha",
   "Remove the saved credentials for {registry}?\nRunning apps will keep working.": "Odstrániť uložené prihlasovacie údaje pre {registry}?\nSpustené aplikácie budú naďalej fungovať.",

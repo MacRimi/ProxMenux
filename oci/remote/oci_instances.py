@@ -930,16 +930,35 @@ def save_assembly(root, primary_id, template, deployment, members):
                  'deployment': deployment, 'services': members})
 
 
+def _read_assembly(path, primary_id):
+    """Recovery and cleanup must agree on every member a journal protects."""
+    if path.is_symlink():
+        raise ValueError(f"{translate('Unsafe stack assembly')}: {path}")
+    try:
+        if not path.is_file():
+            raise ValueError
+        saved = json.loads(path.read_text())
+        expected = saved['expected_installation_ids']
+        services = saved['services']
+        if (saved['schema_version'] != 1 or saved['primary_vmid'] != primary_id
+                or not isinstance(services, list) or not isinstance(expected, dict)
+                or not isinstance(saved['template'], dict) or not isinstance(saved['deployment'], dict)):
+            raise ValueError
+        ids = [int(str(m['vmid'])) for m in services]
+        if (primary_id not in ids or len(set(ids)) != len(ids) or any(vmid < 100 for vmid in ids)
+                or set(expected) != {str(vmid) for vmid in ids}):
+            raise ValueError
+        for identity in expected.values():
+            uuid.UUID(str(identity))
+        return saved, ids
+    except (KeyError, TypeError, ValueError, RecursionError):
+        # A decode or conversion error can contain private journal values.
+        raise ValueError(f"{translate('Incompatible stack assembly')}: {path}") from None
+
+
 def resume_assembly(root, primary_id):
     path = location(root, primary_id).parent / 'stack-assembly.json'
-    if path.is_symlink():
-        raise ValueError(translate('Unsafe stack assembly'))
-    saved = json.loads(path.read_text())
-    ids = [int(m['vmid']) for m in saved['services']]
-    if (saved.get('schema_version') != 1 or saved['primary_vmid'] != primary_id
-            or primary_id not in ids or len(set(ids)) != len(ids)
-            or set(saved['expected_installation_ids']) != {str(vmid) for vmid in ids}):
-        raise ValueError(translate('Incompatible stack assembly'))
+    saved, ids = _read_assembly(path, primary_id)
     for vmid in ids:
         expected = saved['expected_installation_ids'][str(vmid)]
         if read(root, vmid)['installation_id'] != expected:
@@ -967,16 +986,9 @@ def pending_assembly_members(root):
     for directory in root.iterdir():
         if directory.name.isdecimal():
             journal = location(root, int(directory.name)).parent / 'stack-assembly.json'
-            if journal.is_symlink():
-                raise ValueError(translate('Unsafe stack assembly'))
-            if journal.exists():
-                saved = json.loads(journal.read_text())
-                if (not isinstance(saved, dict) or saved.get('schema_version') != 1
-                        or not isinstance(saved.get('expected_installation_ids'), dict)
-                        or not saved['expected_installation_ids']):
-                    raise ValueError(translate('Incompatible stack assembly'))
-                pending.add(int(directory.name))
-                pending.update(int(vmid) for vmid in saved['expected_installation_ids'])
+            if journal.is_symlink() or journal.exists():
+                _, ids = _read_assembly(journal, int(directory.name))
+                pending.update(ids)
     return pending
 
 

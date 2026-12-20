@@ -7420,6 +7420,7 @@
   "Remove subscription banner": "Убрать баннер подписки",
   "Remove the application? Its container disks are deleted, and only a backup can bring them back.": "Удалить приложение? Диски его контейнера будут удалены, и восстановить их можно будет только из резервной копии.",
   "Remove the boot entries of disks no longer in the pool": "Удалить загрузочные записи дисков, которых больше нет в пуле",
+  "Remove the container? Its disks are deleted, and only a backup can bring them back.": "Удалить контейнер? Его диски будут удалены. Восстановить их можно будет только из резервной копии.",
   "Remove the lock left on a VM by an interrupted task": "Снять блокировку ВМ, оставшуюся после прерванной задачи",
   "Remove the lock left on a container by an interrupted task": "Снять блокировку контейнера, оставленную прерванной задачей",
   "Remove the saved credentials for {registry}?\nRunning apps will keep working.": "Удалить сохранённые учётные данные для {registry}?\nЗапущенные приложения продолжат работать.",

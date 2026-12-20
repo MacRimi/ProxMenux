@@ -7438,6 +7438,7 @@
   "Remove subscription banner": "Remover banner de assinatura",
   "Remove the application? Its container disks are deleted, and only a backup can bring them back.": "Remover o aplicativo? Seus discos contêineres são excluídos e somente um backup pode recuperá-los.",
   "Remove the boot entries of disks no longer in the pool": "Remover as entradas de inicialização dos discos que já não estão no pool",
+  "Remove the container? Its disks are deleted, and only a backup can bring them back.": "Remover o contêiner? Seus discos serão excluídos e só poderão ser restaurados a partir de um backup.",
   "Remove the lock left on a VM by an interrupted task": "Remover o bloqueio deixado numa VM por uma tarefa interrompida",
   "Remove the lock left on a container by an interrupted task": "Remover o bloqueio deixado num contentor por uma tarefa interrompida",
   "Remove the saved credentials for {registry}?\nRunning apps will keep working.": "Remover as credenciais salvas para {registry}?\nOs aplicativos em execução continuarão funcionando.",

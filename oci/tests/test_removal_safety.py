@@ -233,8 +233,8 @@ class UnpublishedStack(Fixture):
             with self.assertRaises(ValueError):
                 oci_remove.remove(self.root, 150, incomplete=token)
         self.save()
-        (self.root / '151/stack-assembly.json').write_text(json.dumps({
-            'schema_version': 1, 'expected_installation_ids': {'150': OTHER, '151': MEMBER}}))
+        instances.save_assembly(self.root, 151, {}, {}, [{'vmid': 150}, {'vmid': 151}])
+        self.assertEqual(instances.pending_assembly_members(self.root), {150, 151})
         self.assertIsNone(self.manage('remove'))
         with self.assertRaises(ValueError):
             oci_remove.remove(self.root, 150, incomplete=token)
@@ -248,6 +248,109 @@ class UnpublishedStack(Fixture):
         oci_remove.remove(self.root, 150, incomplete=token)
         self.assertEqual(self.destroyed(), [150])
         self.assertFalse(self.released)
+
+    def test_first_start_failed_before_observation_releases_only_the_last_members_bridge(self):
+        for vmid, marker, status in ((150, OTHER, 'failed'), (151, MEMBER, 'installing')):
+            self.record(vmid, marker, status=status, deployment=self.deployment, observed=None)
+        token = self.manage('remove')
+        self.assertIn('vmbr12', self.ui.review.call_args.args[0])
+        oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertFalse(self.released)
+        self.on_bridge.discard(150)
+        last = oci_remove.incomplete_token(instances.read(self.root, 151), self.live[151])
+        oci_remove.remove(self.root, 151, incomplete=last)
+        self.assertEqual(self.released, ['vmbr12'])
+
+    def test_unobserved_member_needs_a_matching_private_allocation_and_live_attachment(self):
+        record = self.record(150, OTHER, status='failed', deployment=self.deployment, observed=None)
+        self.assertIsNone(oci_remove.private_network(record))
+        for leg in ('', self.net_leg.replace('vmbr12', 'vmbr9'), self.net_leg.replace('31/', '32/'),
+                    self.net_leg.replace('/24', '/16'), '[snapshot]\n' + self.net_leg,
+                    self.net_leg + 'net1: name=eth1,bridge=vmbr13,ip=10.77.3.40/24\n'):
+            with self.subTest(leg=leg):
+                self.assertIsNone(oci_remove.private_network(record, config(OTHER, extra=leg)))
+        for bridge, address in (('vmbr0', '10.77.2.31/24'), ('vmbr12', '192.168.2.31/24'),
+                                ('vmbr12', '10.77.2.31/16'), ('vmbr11', '10.77.2.31/24')):
+            self.deployment['network'] = {'bridge': bridge, 'ipv4': address}
+            live = config(OTHER, extra=f'net0: name=eth0,bridge={bridge},ip={address}\n')
+            self.assertIsNone(oci_remove.private_network(record, live))
+
+    def test_a_conflicting_observation_never_falls_back_to_the_plan(self):
+        self.on_bridge.clear()
+        self.record(150, OTHER, status='failed', deployment=self.deployment,
+                    observed={'config': self.net_leg.replace('vmbr12', 'vmbr13')})
+        oci_remove.remove(self.root, 150, incomplete=self.manage('remove'))
+        self.assertFalse(self.released)
+
+    def test_dedicated_install_only_records_a_bridge_it_created_before_observation(self):
+        import oci_native_stack
+        network = dict(NETWORK, private_allocation='allocated', server_address='10.77.2.31/24',
+                       machine_learning_address='10.77.2.32/24')
+        members = [('server', 160, 'server', '/image'), ('machine-learning', 161, 'ml', '/image')]
+        for created in (None, 'vmbr9', 'vmbr12'):
+            root = self.base / f'native-{created}'
+            with patch.object(oci_native_stack, 'command', return_value=b'[]'), \
+                    patch.object(oci_native_stack, 'image_from_archive', return_value={}):
+                oci_native_stack.begin(root, 160, {'id': 'immich'}, {'network': network}, members,
+                                       ROOT / 'remote/install_immich_stack.sh', created_bridge=created)
+            for vmid, end in ((160, '31'), (161, '32')):
+                record = instances.read(root, vmid)
+                leg = self.net_leg.replace('31/', end + '/').replace('net0:', 'net1:')
+                live = config(record['installation_id'], extra='net0: name=eth0,bridge=vmbr0,ip=dhcp\n' + leg)
+                expected = ('vmbr12', '10.77.2.0/24') if created == 'vmbr12' else None
+                self.assertEqual(oci_remove.private_network(record, live), expected)
+
+    def test_unobserved_network_rechecked_after_confirmation(self):
+        self.on_bridge.clear()
+        self.record(150, OTHER, status='failed', deployment={'stack_managed': True}, observed=None)
+        token = self.manage('remove')
+        self.assertNotIn('vmbr12', self.ui.review.call_args.args[0])
+        self.record(150, OTHER, status='failed', deployment=self.deployment, observed=None)
+        with self.assertRaises(ValueError):
+            oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertFalse(self.destroyed())
+        self.assertFalse(self.released)
+
+    def test_broken_assembly_identifies_the_journal_without_disclosing_its_contents(self):
+        token = self.manage('remove')
+        journal = self.root / '151/stack-assembly.json'
+        missing_member = json.dumps({'schema_version': 1, 'primary_vmid': 151, 'template': {}, 'deployment': {},
+                                     'services': [{'vmid': 150}, {'vmid': 151}],
+                                     'expected_installation_ids': {'151': MEMBER}})
+        for content in ('{"secret":', '[]', '{"schema_version":1,"expected_installation_ids":{"secret":1}}',
+                        missing_member):
+            with self.subTest(content=content):
+                journal.write_text(content)
+                self.assertIsNone(self.manage('remove'))
+                message = self.ui.message.call_args.args[0]
+                self.assertIn(str(journal), message)
+                self.assertNotIn('secret', message)
+                with self.assertRaisesRegex(ValueError, r'151/stack-assembly\.json'):
+                    oci_remove.remove(self.root, 150, incomplete=token)
+                with self.assertRaisesRegex(ValueError, r'151/stack-assembly\.json'):
+                    instances.resume_assembly(self.root, 151)
+                self.assertFalse(self.destroyed())
+                self.assertTrue(self.exists(150))
+        journal.unlink()
+        self.assertTrue(self.manage('remove'))
+
+    def test_unsafe_assembly_points_to_the_link_and_keeps_the_container(self):
+        journal = self.root / '151/stack-assembly.json'
+        journal.symlink_to(self.base / 'missing')
+        self.assertIsNone(self.manage('remove'))
+        self.assertIn(str(journal), self.ui.message.call_args.args[0])
+        self.assertTrue(self.exists(150))
+
+    def test_manage_reports_a_blocked_sweep_once_without_retiring_absent_members(self):
+        journal = self.root / '151/stack-assembly.json'
+        journal.write_text('{"secret":')
+        with patch.object(instances, 'cluster_guests', return_value={}), \
+                patch.object(oci_remove, '_sweep_absent') as sweep:
+            management._clean_orphans(ROOT, self.ui)
+            sweep.assert_not_called()
+        self.ui.message.assert_called_once()
+        self.assertIn(str(journal), self.ui.message.call_args.args[0])
+        self.assertNotIn('secret', self.ui.message.call_args.args[0])
 
     def test_invalid_registration_or_hook_is_a_refusal_not_a_crash(self):
         journal = self.root / '151/stack-assembly.json'

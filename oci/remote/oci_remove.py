@@ -17,6 +17,7 @@ import socket
 import subprocess
 import sys
 
+from allocate_private_network import private_networks
 import oci_image_cache as image_cache
 import oci_work_backup as work_backup
 import oci_instances as instances
@@ -128,12 +129,24 @@ def private_network(primary, config=None):
     Arr suite or a member left without its stack is attached to. An ordinary
     application never created one, whatever its address."""
     if instances.unpublished_member(primary):
-        # A plan alone cannot prove ownership. An orphan sweep has no live
-        # member to compare against and never claims this bridge.
-        observed = _private_leg(primary)
-        if not config or not observed or _private_leg({'observed': {'config': config.decode()}}) != observed:
+        # A plan alone is not evidence. The orphan sweep has no live member.
+        if not config:
             return None
-        return observed
+        live = _private_interface(config.decode())
+        if not live:
+            return None
+        bridge, address = live
+        network = bridge, str(address.network)
+        deployment = primary.get('deployment') or {}
+        if primary.get('observed') or deployment.get('native_config'):
+            return network if _private_leg(primary) == network else None
+        # The installer saved the allocated bridge and member address before
+        # creating the CT. A failed first start can precede its first observation.
+        plan = deployment.get('network')
+        if (isinstance(plan, dict) and plan.get('bridge') == bridge and plan.get('ipv4') == str(address)
+                and (bridge, address.network) in private_networks()):
+            return network
+        return None
     network = ((primary.get('stack') or {}).get('deployment') or {}).get('network') or {}
     bridge = network.get('private_bridge')
     subnet = network.get('private_subnet')
@@ -164,31 +177,33 @@ def private_network(primary, config=None):
     return bridge, str(ipaddress.ip_network(subnet))
 
 
-def _private_leg(record):
-    """The leg a container has on a private network ProxMenux creates, as
-    (bridge, subnet), read from the configuration its record saw. None when
-    there is no such leg or more than one."""
-    legs = set()
-    for text in ((record.get('observed') or {}).get('config'), (record.get('deployment') or {}).get('native_config')):
-        if not isinstance(text, str):
-            continue
-        for line in text.splitlines():
-            if line.startswith('['):
-                break
-            key, separator, value = line.partition(': ')
-            if not (separator and re.fullmatch(r'net[0-9]+', key)):
-                continue
-            options = dict(item.split('=', 1) for item in value.split(',') if '=' in item)
-            try:
-                address = ipaddress.ip_interface(options.get('ip', ''))
-            except ValueError:
-                continue
-            if address.version == 4 and re.fullmatch(r'vmbr[0-9]+', options.get('bridge', '')) \
-                    and address.network.subnet_of(PRIVATE_STACK_NETWORK):
-                legs.add((options['bridge'], str(address.network)))
-        if legs:
+def _private_interface(text):
+    """The single private interface in the active configuration, if unambiguous."""
+    found = None
+    for line in text.splitlines():
+        if line.startswith('['):
             break
-    return legs.pop() if len(legs) == 1 else None
+        key, separator, value = line.partition(': ')
+        if not (separator and re.fullmatch(r'net[0-9]+', key)):
+            continue
+        options = dict(item.split('=', 1) for item in value.split(',') if '=' in item)
+        try:
+            address = ipaddress.ip_interface(options.get('ip', ''))
+        except ValueError:
+            continue
+        if address.version == 4 and re.fullmatch(r'vmbr[0-9]+', options.get('bridge', '')) \
+                and address.network.subnet_of(PRIVATE_STACK_NETWORK):
+            if found:
+                return None
+            found = options['bridge'], address
+    return found
+
+
+def _private_leg(record):
+    """The (bridge, subnet) the record observed, never inferred from a plan."""
+    text = (record.get('observed') or {}).get('config') or (record.get('deployment') or {}).get('native_config')
+    leg = _private_interface(text) if isinstance(text, str) else None
+    return (leg[0], str(leg[1].network)) if leg else None
 
 
 GUEST_LINK = re.compile(r'(?:veth|tap|fwpr|fwln)[0-9].*')
@@ -675,7 +690,7 @@ def retire_absent(root, vmid):
     return not instances.has_contract(root, vmid)
 
 
-def sweep_orphans(root):
+def sweep_orphans(root, *, warnings=None):
     """Leftovers of containers that exist on no node of the cluster: the
     record of one deleted from the Proxmox interface, and files an earlier
     removal left behind; and records whose VMID another guest holds now. A
@@ -716,7 +731,9 @@ def sweep_orphans(root):
     cleaned, hookscripts = [], []
     try:
         pending = instances.pending_assembly_members(root) if root.is_dir() else set()
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        if warnings is not None:
+            warnings.append(str(error))
         return []
     for vmid in sorted(found - pending):
         try:
@@ -930,11 +947,11 @@ def _role(member, primary_id, members, record):
 
 
 def incomplete_token(record, config):
-    """Tie confirmation to this member, its state and the disks shown to the user."""
+    """Tie confirmation to the member, its state, disks and private network."""
     settings = {k: v for k, v in current_settings(config).items()
                 if re.fullmatch(r'rootfs|hostname|(?:mp|unused|net)[0-9]+', k)}
     return instances.sha(json.dumps([record['vmid'], record['installation_id'], record['status'],
-                                     settings], sort_keys=True).encode())
+                                     settings, private_network(record, config)], sort_keys=True).encode())
 
 
 def _assembling(record):
