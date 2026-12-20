@@ -7,6 +7,7 @@ import copy
 import hashlib
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -18,6 +19,7 @@ import oci_instances as instances  # noqa: E402
 import oci_stack_native as native  # noqa: E402
 import oci_stack_replay as replay  # noqa: E402
 import oci_usb_passthrough as usb  # noqa: E402
+from test_stack_image_cache import archive_fixture  # noqa: E402
 
 HAND_SERIAL = "lxc.cgroup2.devices.allow: c 188:* rwm"
 
@@ -33,6 +35,27 @@ def member(extra="", custom=()):
     return {"vmid": 120, "deployment": deployment, "template": {"container_contract": {}},
             "observed": {"config": config, "config_sha256": hashlib.sha256(config.encode()).hexdigest(),
                          "image": {"architecture": "amd64", "manifest_digest": "sha256:" + "0" * 64}}}
+
+
+class MemberEnvironment(unittest.TestCase):
+    def test_an_archive_without_env_keeps_the_containers_variables_on_replay(self):
+        record = member("env: TOKEN=a=b\0EMPTY=\n")
+        with tempfile.TemporaryDirectory() as folder:
+            record["observed"]["image"] = archive_fixture(Path(folder) / "image.tar", "one")
+        original = copy.deepcopy(record["observed"])
+        expected = [{"name": "TOKEN", "value": "a=b"}, {"name": "EMPTY", "value": ""}]
+        saved = replay.normalize(record)
+        self.assertEqual(saved["deployment"]["environment"], expected)
+        record["deployment"]["member_replay_projection"] = saved
+        portable = replay.portable_record(record, {"runtime": {}})
+        self.assertEqual(portable["deployment"]["environment"], expected)
+        self.assertEqual(record["observed"], original)
+
+    def test_replay_omits_only_values_supplied_by_the_image(self):
+        record = member("env: A=one=two\0B=custom\0C=\n")
+        record["observed"]["image"]["defaults"] = {"Env": ["A=old", "A=one=two", "B=base", "C="]}
+        self.assertEqual(replay.normalize(record)["deployment"]["environment"],
+                         [{"name": "B", "value": "custom"}])
 
 
 class UpdateProtection(unittest.TestCase):

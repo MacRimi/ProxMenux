@@ -981,6 +981,11 @@ def transient_image_volumes(template):
     return set(stated) | {path for path in optional if isinstance(path, str)}
 
 
+def image_environment(entries):
+    """OCI Env is optional. A missing field is stored as null in image observations."""
+    return dict(item.split('=', 1) for item in entries or () if isinstance(item, str) and '=' in item)
+
+
 def unmounted_image_volumes(declared, targets, environment=(), image_env=()):
     """The volumes an image declares whose content would stay in the rootfs:
     those outside every mount. PostgreSQL keeps all its data in PGDATA, so a
@@ -990,7 +995,7 @@ def unmounted_image_volumes(declared, targets, environment=(), image_env=()):
     def inside(path, parent):
         return path == parent or path.startswith(parent.rstrip('/') + '/')
 
-    values = dict(item.split('=', 1) for item in image_env or () if isinstance(item, str) and '=' in item)
+    values = image_environment(image_env)
     values.update({item['name']: str(item.get('value', '')) for item in environment or ()
                    if isinstance(item, dict) and isinstance(item.get('name'), str)})
     pgdata = values.get('PGDATA', '')
@@ -1050,8 +1055,8 @@ def compare(record, current, candidate=None):
             if replaced and candidate['defaults'].get(key) is not None
             and record['image']['defaults'].get(key) != candidate['defaults'].get(key)
         ]
-        old_env = dict(v.split('=', 1) for v in record['image']['defaults'].get('Env') or [] if '=' in v)
-        new_env = dict(v.split('=', 1) for v in candidate['defaults'].get('Env') or [] if '=' in v)
+        old_env = image_environment(record['image']['defaults'].get('Env'))
+        new_env = image_environment(candidate['defaults'].get('Env'))
         report['changed_environment_names'] = sorted(
             k for k in old_env.keys() | new_env.keys() if replaced and old_env.get(k) != new_env.get(k))
     return report

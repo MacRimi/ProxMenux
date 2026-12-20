@@ -212,6 +212,27 @@ class FailureUndoneTests(unittest.TestCase):
                 stack_modify._modify(Path('/r'), 130, wanted, targets, Path('/r/config-before.conf'))
         return warn, error
 
+    def test_removing_the_last_variable_deletes_env_and_a_failed_save_restores_it(self):
+        pct = FakePct(130, dict(BEFORE, env='ONLY='))
+        wanted = changes(environment={'set': {}, 'unset': ['ONLY']})
+
+        def update(vmid, installation_id, expected, values, delete=()):
+            self.assertEqual(expected, pct.text().encode())
+            for key in delete:
+                del pct.values[key]
+            pct.values.update(values)
+
+        def refuse(*args):
+            self.assertNotIn('env', pct.values)
+            raise ValueError('adoption refused')
+
+        with patch.object(stack_modify.native_modify, 'set_config', side_effect=update) as apply:
+            warn, error = self.modify(pct, wanted, refuse)
+        self.assertEqual(apply.call_count, 2)
+        self.assertEqual(pct.values, dict(BEFORE, env='ONLY='))
+        error.assert_not_called()
+        warn.assert_called_once()
+
     def test_a_failure_after_the_paths_changed_puts_every_key_back(self):
         pct = FakePct(130, BEFORE)
         with tempfile.TemporaryDirectory() as folder:
