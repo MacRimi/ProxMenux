@@ -19,6 +19,7 @@
       "<strong>CPU temperature</strong> — Warning 80 °C, Critical 90 °C.",
       "<strong>Disk temperature</strong> — HDD 60/65 °C · SSD 70/75 °C · NVMe 80/85 °C · SAS 55/65 °C (warning / critical)."
     ],
+    "cpuScale": "The CPU block of Thermal Monitoring, the Temperature card of the Overview and its graph colour the CPU with a fixed scale: <amber/> from 60 °C and <red/> from 75 °C. The CPU health warning uses the thresholds below.",
     "outro": "Every value is configurable per host — <link>Settings → Health Monitor Thresholds</link> is the single source of truth and explains how to tune them."
   },
   "sections": {
@@ -31,7 +32,9 @@
       "<strong>Motherboard</strong> — vendor, model, BIOS version, BIOS date, SMBIOS UUID. Useful for matching to vendor download pages when looking for firmware updates."
     ],
     "memorySectionTitle": "Memory",
-    "memorySectionBody": "Installed memory from the most detailed source the host publishes: the SMBIOS modules from <code>dmidecode</code>, the EDAC memory controllers or, on boards without SMBIOS, the device tree. A summary shows the installed and the usable size and, when the source gives them, type, speed, error correction and how many slots are in use. Each ZRAM device has its own card with capacity, swap use, algorithm, data stored, compression ratio and the physical memory it takes; when writeback is set up, the card also names the backing device and the data written to it. Below, one card per installed module: slot, size, type, speed (configured and maximum), voltage and manufacturer. Systems that do not publish their modules show the summary only.",
+    "memoryBody": "Installed memory from the most detailed source the host publishes: the SMBIOS modules from <code>dmidecode</code>, the EDAC memory controllers or, on boards without SMBIOS, the device tree. The summary draws a module with the installed size and how it is made up (for example 2 × 32 GB), the error correction, and a bar with the installed memory against the most the board takes, saying whether it grows with free slots or with larger modules; three tiles give the type, the speed and the channel mode. The slot map draws every slot, filled or empty, grouped by channel or by processor, and on servers with several processors says whether the memory is split evenly between them. Below, one row per module with its location, size, type, speed, voltage, rank, manufacturer and part number. Each ZRAM device has its own card with capacity, swap use, algorithm, data stored, compression ratio and the physical memory it takes; when writeback is set up, the card also names the backing device and the data written to it. A host that does not publish its modules, such as a Raspberry Pi, shows the installed memory alone.",
+    "memoryImageAlt": "Memory section: a 64 GB module drawing made of 2 × 32 GB, no ECC, the board at its 64 GB maximum, DDR5 SODIMM at 4800 MT/s in dual channel, a slot map with two filled slots and one row per module",
+    "memoryImageCaption": "A board with both slots filled: the summary, the slot map by channel and the row of each module.",
     "thermalTitle": "Thermal Monitoring",
     "thermalIntro": "Seven sub-blocks, fed by <code>lm-sensors</code>, <code>sysfs</code> and tool-specific scrapers. Storage hwmon sensors are correlated with the physical block device, so each detected drive includes its model and <code>/dev/...</code> path. A block hides itself when no sensors are reported in that category.",
     "thermalItems": [
@@ -42,7 +45,10 @@
       "<strong>SSD</strong> — <code>drivetemp</code> readings for non-rotational SATA/SAS block devices.",
       "<strong>PCI</strong> — sensors that surface as PCI-attached devices (HBAs, network cards with internal sensors).",
       "<strong>OTHER</strong> — chipset, VRM, ambient sensors that don't fit elsewhere."
-    ]
+    ],
+    "thermalCpu": "The CPU block shows one block per processor, numbered CPU 1, CPU 2 on servers with several: the package reading with its bar and every core in compact rows, with the high and critical limits the sensor declares. The badge counts the cores, and the bars and figures follow the CPU scale described above.",
+    "thermalImageAlt": "Thermal Monitoring section: a CPU block with the package at 53 °C and eight cores in compact rows, the sensor limits high 100 °C and critical 100 °C, and five NVMe drives with their temperatures",
+    "thermalImageCaption": "One processor with its package and cores, followed by the NVMe drives, each with its /dev path."
   },
   "graphics": {
     "heading": "Graphics Cards",
@@ -82,8 +88,8 @@
         "projectLabel": "Detected and labelled as BMC; no realtime block."
       }
     ],
-    "nvidiaImageAlt": "GPU monitoring modal for an NVIDIA Quadro P1000: vendor NVIDIA, driver nvidia loaded, graphics clock 1.26 GHz, memory clock 2.50 GHz, temperature 50 °C, all engine utilisation bars at 0 %, no active processes, total memory 4096 MiB",
-    "nvidiaImageCaption": "NVIDIA Quadro P1000 with the proprietary driver loaded — clocks, temperature, engine bars and active processes all visible.",
+    "nvidiaModalAlt": "GPU monitoring modal for an idle NVIDIA Quadro P1000 with the nvidia driver: clocks, temperature, bars for GPU utilisation, encoder and decoder, the process list and memory",
+    "nvidiaModalCaption": "NVIDIA Quadro P1000 with the proprietary driver: the load of the GPU, its encoder and its decoder, as nvidia-smi reports them.",
     "intelImageAlt": "GPU monitoring modal for an Intel UHD Graphics iGPU on i915 driver, showing 11.31 W power draw, 1 % video engine load and an ffmpeg process consuming 8 MB",
     "intelImageCaption": "Intel iGPU with <code>i915</code> active. The Active Processes table picks up an ffmpeg job using the video engine.",
     "amdImageAlt": "GPU monitoring modal for an AMD Lucienne integrated GPU on amdgpu driver, with engine utilisation bars at 0 % and amdgpu_top listed as an active process",
@@ -145,15 +151,19 @@
   "power": {
     "heading": "Power Consumption",
     "subHeading": "(conditional)",
-    "intro": "Renders only when the host exposes power telemetry. Two independent sources are surfaced when available:",
-    "items": [
-      "<strong>ACPI / IPMI total draw</strong> — whole-system wattage from a board-level sensor or the BMC. Typical on server boards.",
-      "<strong>CPU package power</strong> — read from the Intel RAPL counters (or AMD equivalent). Useful to separate CPU draw from the rest of the system on consumer boards that don't expose a total figure."
+    "readingsIntro": "Renders only when the host exposes power readings. Each reading says what it covers, a reading of the whole machine comes first, and when no sensor measures the whole machine the section says so:",
+    "sources": [
+      "<strong>Whole machine</strong> — the BMC power meter through IPMI, or an ACPI power meter. Typical on server boards.",
+      "<strong>UPS</strong> — the load a UPS reports through NUT. A UPS feeds everything plugged into it, so its reading is listed but never taken as this machine.",
+      "<strong>CPU</strong> — the processor packages from the RAPL counters, added up over every socket, or from a CPU power sensor. RAM, disks, cards and the power supply are not included.",
+      "<strong>SoC</strong> — the PMIC rails of a Raspberry Pi, read with <code>vcgencmd</code>.",
+      "<strong>GPU</strong> — the power a graphics card reports through its driver, named after the card.",
+      "<strong>Other sensors</strong> — power readings of other devices, each named by its chip."
     ],
     "supplyImageAlt": "Power Consumption section showing 198 W total draw via ACPI interface, plus a Power Supplies card with two PSUs both reporting OK (185 W and 5 W output)",
     "supplyImageCaption": "Server board with a single ACPI power sensor and dual PSUs reported through IPMI — the second PSU is the redundant one, idling at 5 W.",
-    "cpuImageAlt": "Power Consumption section on a consumer board showing only CPU Power 8.7 W via Intel RAPL",
-    "cpuImageCaption": "Consumer board with no whole-system sensor — the section falls back to RAPL CPU-only."
+    "cpuReadingAlt": "Power Consumption section on a consumer board: no sensor measures the machine as a whole, and the only reading is the CPU package from Intel RAPL at 15.4 W",
+    "cpuReadingCaption": "A consumer board without a whole-machine sensor: the CPU package from RAPL, with what it leaves out."
   },
   "psu": {
     "heading": "Power Supplies",

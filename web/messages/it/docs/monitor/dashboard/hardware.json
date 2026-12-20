@@ -31,7 +31,6 @@
       "<strong>Scheda madre</strong> — produttore, modello, versione e data BIOS, UUID SMBIOS. Aiuta a trovare la pagina corretta del produttore per gli aggiornamenti firmware."
     ],
     "memorySectionTitle": "Memoria",
-    "memorySectionBody": "Il Monitor rileva la memoria installata dalla fonte più dettagliata disponibile sull’host: i dati SMBIOS dei moduli letti con <code>dmidecode</code>, i controller di memoria EDAC o, sulle schede senza SMBIOS, il device tree. Il riepilogo indica la memoria installata e quella utilizzabile e, se disponibili, tipo, velocità, correzione degli errori e numero di slot occupati. Per ogni dispositivo ZRAM una scheda mostra capacità, utilizzo dello swap, algoritmo, dati memorizzati, rapporto di compressione e memoria fisica occupata. Se è configurato il writeback, indica anche il dispositivo di destinazione e la quantità di dati scritti. Sotto il riepilogo trovi una scheda per ogni modulo installato, con slot, capacità, tipo, velocità configurata e massima, tensione e produttore. Se il sistema non fornisce informazioni sui moduli, compare solo il riepilogo.",
     "thermalTitle": "Monitoraggio termico",
     "thermalIntro": "Sette blocchi con dati da <code>lm-sensors</code>, <code>sysfs</code> e lettori specifici per strumento. I sensori hwmon di storage sono associati al dispositivo a blocchi fisico, con modello e percorso <code>/dev/...</code>. Un blocco si nasconde se la categoria non contiene sensori.",
     "thermalItems": [
@@ -82,8 +81,6 @@
         "projectLabel": "Rilevato e identificato come BMC; nessun monitoraggio in tempo reale."
       }
     ],
-    "nvidiaImageAlt": "Monitoraggio NVIDIA Quadro P1000: produttore NVIDIA, driver nvidia caricato, frequenza grafica 1.26 GHz, memoria 2.50 GHz, temperatura 50 °C, motori allo 0 %, nessun processo attivo, memoria totale 4096 MiB",
-    "nvidiaImageCaption": "NVIDIA Quadro P1000 con driver proprietario: frequenze, temperatura, barre di utilizzo dei motori e processi attivi.",
     "intelImageAlt": "Monitoraggio iGPU Intel UHD Graphics con i915: consumo 11.31 W, carico video 1 % e processo ffmpeg che usa 8 MB",
     "intelImageCaption": "Intel iGPU con <code>i915</code> attivo. La tabella dei processi attivi raccoglie un lavoro ffmpeg utilizzando il motore video.",
     "amdImageAlt": "Monitoraggio GPU integrata AMD Lucienne con amdgpu: motori allo 0 % e amdgpu_top come processo attivo",
@@ -145,15 +142,8 @@
   "power": {
     "heading": "Consumo energetico",
     "subHeading": "(condizionale)",
-    "intro": "Appare se l'host fornisce telemetria di potenza. Mostra due fonti indipendenti quando disponibili:",
-    "items": [
-      "<strong>Consumo totale ACPI / IPMI</strong> — potenza di tutto il sistema misurata da un sensore della scheda madre o dal BMC. Tipico delle schede server.",
-      "<strong>Consumo del package CPU</strong> — contatori Intel RAPL o equivalente AMD. Distingue il consumo CPU dal resto sulle schede consumer prive di sensore totale."
-    ],
     "supplyImageAlt": "Consumo: 198 W totali via ACPI e due alimentatori con stato OK e potenza di uscita di 185 W e 5 W",
-    "supplyImageCaption": "Scheda server con un sensore ACPI e due alimentatori via IPMI: il secondo è ridondante, a riposo con 5 W.",
-    "cpuImageAlt": "Consumo su scheda consumer: solo 8.7 W di CPU tramite Intel RAPL",
-    "cpuImageCaption": "Scheda consumer senza sensore totale: mostra solo il consumo CPU tramite RAPL."
+    "supplyImageCaption": "Scheda server con un sensore ACPI e due alimentatori via IPMI: il secondo è ridondante, a riposo con 5 W."
   },
   "psu": {
     "heading": "Alimentatori",

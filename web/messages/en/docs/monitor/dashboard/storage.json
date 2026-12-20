@@ -54,6 +54,22 @@
     "calloutTitle": "Excluding a noisy storage",
     "calloutBody": "From the storage row, the per-storage menu lets you mark it as <em>excluded from monitoring</em>. The flag is stored in the <code>excluded_storages</code> table and respected by both the dashboard view and the Health Monitor cycle — no notifications fire for excluded storages, and they don't bump the header pill."
   },
+  "analysis": {
+    "heading": "What takes up space",
+    "intro": "An administrator opens <strong>Storage usage</strong> by selecting a storage on the Proxmox Storage card, or with <strong>Analyze space</strong> in the Status tab of a VM or LXC. It has one tab per storage of the node, and every reading is read-only:",
+    "items": [
+      "<strong>The storage holding /</strong> — the largest directories of the root filesystem, measured without crossing into other mounts, with the APT package cache and the Docker images and build cache they include, and the <strong>Free up space</strong> button.",
+      "<strong>Any other storage</strong> — what Proxmox lists in it, grouped by VM and LXC: disks, snapshots and backups, then the other content (ISO images, container templates, import files, snippets and backups of removed guests). On a thin pool each disk shows the space it really takes up out of the space assigned to it; the disks of stopped guests show the space assigned. On Proxmox Backup Server the sizes are before deduplication.",
+      "<strong>A VM</strong> — the filesystem totals the QEMU guest agent reports. <strong>Inspect Linux VM</strong> runs the same read-only directory scan inside a Linux VM through the agent."
+    ],
+    "partial": "The directory scan has a time limit. On a large root filesystem the first scan can end before every size is collected and the list is marked as partial; a second scan reads the filesystem metadata from the cache and usually completes.",
+    "hostImageAlt": "Storage usage of the host on the local storage: 51 GB of 94 GB used, the largest directories on / with bars, the APT archive inside them, the Free up space button, the backups of two LXC and the ISO images, container templates and snippets",
+    "hostImageCaption": "The storage that holds /: its largest directories, what can be freed and the rest of its content.",
+    "thinImageAlt": "Storage usage of an LVM-thin storage: 90 GB of 338 GB used, a note about thin pools and the disks of each VM and LXC with the space taken up out of the space assigned",
+    "thinImageCaption": "A thin pool: each disk with the space it really takes up out of the space assigned to it.",
+    "cleanupImageAlt": "Free up space dialog of the host with four categories to select: APT package cache, archived journal files started more than 30 days ago, untagged Docker images and dangling Docker build cache, and the Preview cleanup button",
+    "cleanupImageCaption": "Choosing what to free up. The preview comes before anything is deleted."
+  },
   "cleanup": {
     "heading": "Free up space on one machine",
     "steps": "As an administrator, open <strong>Analyze space</strong> for the host, a local LXC or a Linux VM, then select <strong>Free up space</strong>. Guests must be running and unlocked. For a VM, first run the scan through the QEMU guest agent. Choose categories and review the preview. Check the warning box and confirm within two minutes. Only available categories run.",

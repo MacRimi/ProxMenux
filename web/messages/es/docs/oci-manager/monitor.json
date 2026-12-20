@@ -149,6 +149,13 @@
               ]
             ]
           }
+        },
+        {
+          "figure": {
+            "src": "/oci-manager/monitor-updates-protection.png",
+            "alt": "Pestaña Updates de un contenedor OCI con las actualizaciones bloqueadas: la aplicación al día, el interruptor Updates blocked con su botón Edit, Modify y Update, y las opciones de backup y de actualizaciones programadas",
+            "caption": "Pestaña Updates de una aplicación OCI con las actualizaciones bloqueadas."
+          }
         }
       ]
     },

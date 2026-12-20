@@ -829,6 +829,10 @@ menu    # Settings → Show Monitor Setup Code`}</pre>
         {t.rich("troubleshoot.no2faBodyUsers", { code, strong })}
       </Callout>
 
+      <Callout variant="troubleshoot" title={t("troubleshoot.unreadableTitle")}>
+        {t.rich("troubleshoot.unreadableBody", { code, strong })}
+      </Callout>
+
       <Callout variant="troubleshoot" title={t("troubleshoot.forbiddenTitle")}>
         {t.rich("troubleshoot.forbiddenBody", { code, strong })}
       </Callout>

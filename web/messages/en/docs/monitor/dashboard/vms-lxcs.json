@@ -54,8 +54,8 @@
     "heading": "Per-guest drill-in modal",
     "intro": "The modal opens with the guest name, VMID, type, state and uptime. Its navigation adapts to the guest: <strong>Status</strong>, <strong>App</strong> and <strong>Updates</strong> for LXC application management, <strong>Mounts</strong> when an LXC has mount points, <strong>Logs</strong> for containers installed by OCI manager Apps, plus <strong>Backups</strong> and <strong>Firewall</strong>. The fixed action bar keeps the lifecycle controls and the LXC terminal available from every tab.",
     "statusTitle": "Tab 1 — Status",
-    "statusImageAlt": "Per-guest drill-in modal — Status tab with CPU / Memory / Disk live cards, Disk and Network I/O totals, the OS distro logo, and the Resources / IP Addresses block",
-    "statusImageCaption": "Status tab — live CPU / Memory / Disk with progress bars at the top, accumulated I/O totals (disk read/write, network down/up) below, then the static Resources block with Notes and + Info expansions and the IP Addresses pill list.",
+    "statusShotAlt": "Status tab of a VM: CPU, memory and disk cards with the Analyze space button, disk and network I/O since boot, the Resources block with Notes and Edit, a tag, Start at boot, one snapshot, the hardware and the storage of the VM",
+    "statusShotCaption": "Status tab of a VM: live usage at the top, then its configuration, snapshots, hardware and storage.",
     "snapshotAge": "The Status tab shows when each VM or LXC snapshot was created and how old it is. Set the age limit in days under Settings → Health Monitor Thresholds → VM and LXC snapshots. The Monitor checks every 15 minutes and reports each snapshot over the limit only once. Each alert lists up to 12 snapshots. Set the limit to 0 (the default) to turn off alerts without removing any snapshots.",
     "statusIntro": "The default tab — the \"is this guest behaving?\" view. Three blocks:",
     "liveTitle": "1. Live metrics row",
@@ -64,20 +64,21 @@
       "<strong>Memory</strong> — <em>used / max</em> in GB with a progress bar.",
       "<strong>Disk</strong> — <em>used / max</em> across the guest's primary disk image, same shape."
     ],
-    "ioTitle": "2. I/O totals + OS logo",
+    "diskAnalyze": "Under the Disk card, <strong>Analyze space</strong> opens the storage analysis for the disks of this guest.",
+    "ioHeading": "2. I/O totals",
     "ioItems": [
       "<strong>Disk I/O</strong> — accumulated read (↓) and write (↑) totals since boot. Useful to spot a guest that's suddenly become I/O-heavy compared to its baseline.",
-      "<strong>Network I/O</strong> — accumulated download (↓) and upload (↑). Same idea on the network side.",
-      "<strong>OS distro logo</strong> — the Debian / Ubuntu / Alpine / Windows / etc. icon detected from the guest's OS type. A quick visual cue when scrolling several modals open."
+      "<strong>Network I/O</strong> — accumulated download (↓) and upload (↑). Same idea on the network side."
     ],
     "resourcesTitle": "3. Resources block",
-    "resourcesIntro": "The configuration of the guest as Proxmox sees it — CPU Cores, Memory (configured <code>maxmem</code>), Swap. Two collapsible buttons in the block header:",
-    "resourcesItems": [
-      "<strong>Notes</strong> — the guest's description field. Editable: typing here and saving calls <code>PUT /api/vms/&lt;vmid&gt;/config</code> and writes back to <code>/etc/pve/qemu-server/&lt;vmid&gt;.conf</code> or <code>/etc/pve/lxc/&lt;vmid&gt;.conf</code>.",
-      "<strong>+ Info</strong> — extra fields that are too verbose for the default view: bios mode, machine type, agent state, hostpci passthrough entries, mount points (CT), boot order."
+    "resourcesBody": "The configuration of the guest as Proxmox sees it: CPU cores, memory and, in an LXC, swap; its tags; and Start at boot. Two buttons in the block header:",
+    "resourcesParts": [
+      "<strong>Notes</strong> — the description of the guest. It is edited here and saved to its Proxmox configuration.",
+      "<strong>Edit</strong> — adds, renames and removes tags and turns Start at boot on or off; in a container installed by OCI manager Apps it also turns the watchdog on or off. Nothing is saved until <strong>Save</strong>."
     ],
+    "detailsBody": "Below come the snapshots of the guest with their date and age, and the rest of its configuration: the hardware (CPU sockets and type, BIOS, machine type, QEMU agent, PCI and USB devices), every disk with its storage and volume, and every network interface with its bridge, VLAN, firewall flag and rate limit. In an LXC it also shows the privilege level, GPU passthrough and the devices passed to the container.",
     "ipsTitle": "4. IP Addresses",
-    "ipsBody": "Pill list of every IPv4 / IPv6 address the guest currently exposes — green pill per address. Empty when the guest is stopped or when the QEMU agent isn't installed in a VM (LXCs always report addresses directly).",
+    "ipsLxcBody": "Only in an LXC: every IPv4 and IPv6 address of the container and, when Docker runs inside it, the addresses of its Docker networks apart. Empty while the container is stopped.",
     "appTitle": "Tab 2 — App (LXC only)",
     "appIntro": "Registers applications that belong to the LXC, saves web links and optionally compares installed and available versions. Suggestions come from the startup cache; <strong>Find applications</strong> explicitly refreshes discovery for this LXC after new software is installed.",
     "appLinkLead": "See the",
@@ -120,15 +121,17 @@
     ],
     "backupsOutro": "The <strong>+ Create Backup</strong> button at the top right opens a dialog to choose the storage, mode (snapshot / suspend / stop), protection and notes before starting a vzdump. Restore lives in the Proxmox web UI — the Monitor exposes the \"is this guest backed up recently?\" view, not the recovery flow.",
     "firewallTitle": "Tab 7 — Firewall",
-    "firewallIntro": "Reads the per-guest Proxmox firewall log straight from the host (no extra service, no polling). The tab is always present in the navigation strip; the panel decides what to render depending on whether the firewall is enabled for that guest and whether any rule is actually logging:",
-    "firewallItems": [
-      "<strong>Firewall disabled</strong> — an amber notice explains exactly where to enable it in the Proxmox UI (<em>&lt;Container|VM&gt; → Firewall → Options</em>) and reminds you that at least one rule needs <code>log: info</code> (or higher) before packets show up.",
-      "<strong>Firewall enabled, no events yet</strong> — empty-state hint with the same logging requirement, useful when you just turned the firewall on.",
-      "<strong>Events present</strong> — a scrollable monospace pane with the raw entries coloured by action: <green>ACCEPT</green> (green), <orange>REJECT</orange> (orange), <red>DROP</red> (red). A count badge in the header shows how many entries are currently loaded."
+    "fwIntro": "The Proxmox firewall of the guest: its state, its rules and its log. The Monitor reads and writes it through the Proxmox API, so the Proxmox web interface always shows the same rules. Three sections:",
+    "fwSections": [
+      "<strong>Overview</strong> — whether traffic is filtered: the cluster firewall, the firewall of the guest, the firewall service of the node and the firewall flag of each network interface. <strong>Configure firewall</strong> turns the firewall of the guest on or off and sets its default inbound and outbound policies, logging, DHCP, IPv6 neighbor discovery and router advertisements, the MAC and IP address filters and the flag of each interface.",
+      "<strong>Rules</strong> — the rules of the guest in order, with direction, action, protocol, destination port, source and status. <strong>Add rule</strong> creates one with a Proxmox macro or its own protocol, ports, addresses, ICMP type, interface and log level; addresses can use an alias or IP set. <strong>Add group rule</strong> adds a security group of the datacenter, and <strong>Aliases and IP sets</strong> manages those of the guest. Opening a rule edits it; each rule can also be enabled, disabled, deleted or moved by dragging it, always after a confirmation.",
+      "<strong>Logs</strong> — the entries Proxmox logs for this guest, coloured by action and filtered by log level. <strong>Refresh</strong> reads them again; rules log only with a log level other than off."
     ],
-    "firewallRefresh": "A <em>Refresh</em> button at the top right of the panel pulls the latest entries on demand — there is no auto-refresh inside the modal, so the list is a snapshot of the moment you opened the tab or pressed refresh. The data comes from the per-guest log file that Proxmox writes under <code>/var/log/pve-firewall.log</code> filtered by VMID, exposed via <code>GET /api/vms/&lt;vmid&gt;/firewall/log</code>.",
-    "firewallCalloutTitle": "Why have it here when the Proxmox UI already shows it?",
-    "firewallCalloutBody": "Two reasons: it removes the round-trip through the Proxmox web UI when you're already inspecting a guest from the dashboard, and it keeps the same VMID-scoped view the rest of the modal uses — start the guest, check its mounts, look at recent firewall hits and stop it again without leaving the panel. The Monitor never edits firewall rules; rule editing stays in the native Proxmox interface where it belongs.",
+    "fwAccess": "Changing the firewall needs an administrator profile in the Monitor and, for a Proxmox VE account, the <code>VM.Config.Network</code> privilege on that guest. Other accounts see the three sections without the editing buttons.",
+    "fwNoticeTitle": "When rules filter traffic",
+    "fwNoticeBody": "A rule filters traffic only while the cluster firewall, the firewall service of the node, the firewall of the guest and the flag of the interface are all on. Otherwise the Rules section says why the rules are not filtering. An enabled rule takes effect as soon as it is saved.",
+    "fwShotAlt": "Firewall tab of an LXC, Rules section: Aliases and IP sets, Add group rule, Add rule and Refresh buttons, a notice that the cluster firewall is disabled, and four incoming rules allowing SSH from an IP set, web ports and ping and dropping the rest",
+    "fwShotCaption": "Rules section of a container: the order is the order Proxmox applies them in, and a notice says why they are not filtering yet.",
     "actionBarTitle": "Bottom action bar",
     "actionBarIntro": "Always visible at the foot of the modal regardless of which tab is active:",
     "consoleItem": "<strong>Console</strong> (LXC only, running) — opens a modal that runs <code>pct enter &lt;vmid&gt;</code> and lands you inside the container. Same xterm.js + WebSocket plumbing as the standalone <link>Terminal tab</link>, including the <strong>mobile-friendly toolbar</strong> with ESC, TAB, arrow keys, Enter and the Ctrl combos (Ctrl+C / Ctrl+X / Ctrl+R) under the terminal — making the modal usable from a phone or tablet keyboard. VMs do not expose a Console button here; use the Proxmox web console (noVNC) for guest access.",

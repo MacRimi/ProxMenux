@@ -498,6 +498,8 @@
     "tokenOutro": "Expired or revoked tokens return <code>'{'\"error\":\"Invalid or expired token\"'}'</code>.",
     "no2faTitle": "Can't log in after enabling 2FA, no authenticator at hand",
     "no2faBodyUsers": "Use a backup code in the TOTP field. An administrator removes the 2FA of another user in <strong>Security</strong> → <strong>Users</strong> → <strong>Edit</strong>. For the main administrator, edit <code>/root/.config/proxmenux-monitor/auth.json</code> from a host shell, set <code>totp_enabled</code> to <code>false</code> and restart the service.",
+    "unreadableTitle": "The login page says the Monitor cannot read its authentication file",
+    "unreadableBody": "<code>auth.json</code> is damaged or cannot be read, so the Monitor keeps every sign-in closed instead of opening without a password. Run <code>menu</code> → <strong>Settings</strong> → <strong>Reset ProxMenux Monitor Password</strong>: it keeps a copy of the damaged file as <code>auth.json.bak-&lt;UTC timestamp&gt;</code>, starts the Monitor again without an account and shows the setup wizard on the next visit. API tokens have to be created again.",
     "forbiddenTitle": "An action answers HTTP 403",
     "forbiddenBody": "The profile of the account lacks the permission named in the <code>permission</code> field of the answer, and the refusal appears in the access activity. An administrator changes the profile in <strong>Security</strong> → <strong>Users</strong>, in the rules of the Proxmox VE accounts or in the allowed subjects of OpenID Connect.",
     "wsTitle": "Reverse proxy works but the terminal tab disconnects every minute",

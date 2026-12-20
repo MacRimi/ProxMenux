@@ -54,8 +54,8 @@
     "heading": "Ventana de detalles del invitado",
     "intro": "El modal se abre con el nombre, VMID, tipo, estado y tiempo de actividad del sistema. La navegación se adapta al elemento: <strong>Estado</strong>, <strong>App</strong> y <strong>Actualizaciones</strong> para gestionar aplicaciones LXC, <strong>Montajes</strong> cuando existen puntos de montaje, <strong>Logs</strong> en los contenedores instalados por OCI manager Apps, además de <strong>Backups</strong> y <strong>Cortafuegos</strong>. La barra inferior mantiene los controles de ciclo de vida y el terminal LXC disponibles desde cualquier pestaña.",
     "statusTitle": "Pestaña 1 — Estado",
-    "statusImageAlt": "Detalles del invitado: Estado con CPU, memoria y disco en vivo, E/S de disco y red, logotipo del SO y Recursos / Direcciones IP",
-    "statusImageCaption": "Estado: CPU, memoria y disco con barras arriba; totales acumulados de E/S (disco leído/escrito, red recibida/enviada); Recursos con Notas, + Info y lista de direcciones IP.",
+    "statusShotAlt": "Pestaña Status de una VM: tarjetas de CPU, memoria y disco con el botón Analyze space, E/S de disco y de red desde el arranque, el bloque Resources con Notes y Edit, una etiqueta, Start at boot, una instantánea, el hardware y el almacenamiento de la VM",
+    "statusShotCaption": "Pestaña Status de una VM: el uso en directo arriba y después su configuración, instantáneas, hardware y almacenamiento.",
     "snapshotAge": "En Estado puedes ver la fecha de creación y la antigüedad de cada snapshot de una VM o un LXC. En Ajustes → Umbrales del monitor de salud → Snapshots de VM y LXC, indica la antigüedad máxima en días. El monitor revisa los snapshots cada 15 minutos y avisa una sola vez por cada uno que supere el límite. Agrupa hasta 12 por aviso. El valor 0, que es el predeterminado, desactiva los avisos sin eliminar los snapshots.",
     "statusIntro": "La pestaña inicial permite comprobar el estado del invitado. Tres bloques:",
     "liveTitle": "1. Fila de métricas en vivo",
@@ -64,20 +64,21 @@
       "<strong>Memoria</strong>: <em>usada / máxima</em> en GB con barra.",
       "<strong>Disco</strong>: <em>usado / máximo</em> de la imagen principal de disco, con el mismo formato."
     ],
-    "ioTitle": "2. Totales de E/S + logo del SO",
+    "diskAnalyze": "Bajo la tarjeta Disk, <strong>Analyze space</strong> abre el análisis de almacenamiento de los discos de esta VM o LXC.",
+    "ioHeading": "2. Totales de E/S",
     "ioItems": [
       "<strong>E/S de disco</strong>: totales de lectura (↓) y escritura (↑) desde el arranque. Ayuda a detectar aumentos de E/S frente a la actividad habitual del invitado.",
-      "<strong>E/S de red</strong>: descarga (↓) y subida (↑) acumuladas; el mismo concepto para la red.",
-      "<strong>Logotipo del SO</strong>: icono Debian / Ubuntu / Alpine / Windows / etc. según el sistema detectado. Ayuda a identificarlo al consultar varias ventanas."
+      "<strong>E/S de red</strong>: descarga (↓) y subida (↑) acumuladas; el mismo concepto para la red."
     ],
     "resourcesTitle": "3. Bloque Recursos",
-    "resourcesIntro": "Configuración del invitado según Proxmox: núcleos CPU, memoria (<code>maxmem</code> configurado) y swap. Dos botones despliegan información adicional:",
-    "resourcesItems": [
-      "<strong>Notas</strong>: descripción editable del invitado. Guardar llama a <code>PUT /api/vms/&lt;vmid&gt;/config</code> y escribe en <code>/etc/pve/qemu-server/&lt;vmid&gt;.conf</code> o <code>/etc/pve/lxc/&lt;vmid&gt;.conf</code>.",
-      "<strong>+ Info</strong>: modo BIOS, tipo de máquina, estado del agente, asignaciones passthrough hostpci, puntos de montaje CT y orden de arranque."
+    "resourcesBody": "La configuración de la VM o LXC tal como la ve Proxmox: núcleos de CPU, memoria y, en un LXC, swap; sus etiquetas, y Start at boot. Dos botones en la cabecera del bloque:",
+    "resourcesParts": [
+      "<strong>Notes</strong>: la descripción de la VM o LXC. Se edita aquí y se guarda en su configuración de Proxmox.",
+      "<strong>Edit</strong>: añade, renombra y elimina etiquetas y activa o desactiva Start at boot; en un contenedor instalado por OCI manager Apps también activa o desactiva la vigilancia. No se guarda nada hasta pulsar <strong>Save</strong>."
     ],
+    "detailsBody": "Debajo aparecen las instantáneas con su fecha y antigüedad y el resto de la configuración: el hardware (sockets y tipo de CPU, BIOS, tipo de máquina, agente QEMU, dispositivos PCI y USB), cada disco con su almacenamiento y su volumen, y cada interfaz de red con su bridge, VLAN, indicador de firewall y límite de velocidad. En un LXC muestra además el nivel de privilegios, el passthrough de GPU y los dispositivos que recibe el contenedor.",
     "ipsTitle": "4. Direcciones IP",
-    "ipsBody": "Cada dirección IPv4 o IPv6 del invitado aparece en una etiqueta verde. La lista queda vacía si está detenido o si una VM carece del agente QEMU; los LXC comunican sus direcciones directamente.",
+    "ipsLxcBody": "Solo en un LXC: todas las direcciones IPv4 e IPv6 del contenedor y, cuando dentro funciona Docker, las direcciones de sus redes de Docker por separado. Vacío mientras el contenedor está parado.",
     "appTitle": "Pestaña 2 — App (solo LXC)",
     "appIntro": "Registra las aplicaciones que pertenecen al LXC, guarda enlaces web y, opcionalmente, compara las versiones instalada y disponible. Las sugerencias proceden de la caché de arranque; <strong>Buscar aplicaciones</strong> actualiza expresamente la detección de este LXC después de instalar software nuevo.",
     "appLinkLead": "Consulta la",
@@ -120,15 +121,17 @@
     ],
     "backupsOutro": "<strong>+ Crear backup</strong> abre un diálogo para elegir el almacenamiento, el modo (snapshot / suspend / stop), la protección y las notas antes de iniciar un vzdump. Para restaurar usa la interfaz web de Proxmox; Monitor muestra los backups recientes del invitado y permite crearlos.",
     "firewallTitle": "Pestaña 7 — Cortafuegos",
-    "firewallIntro": "Lee el registro del cortafuegos de cada invitado directamente del host, sin servicio extra ni consultas periódicas. La pestaña siempre aparece; el contenido depende de que el cortafuegos esté activado y de que alguna regla registre paquetes.",
-    "firewallItems": [
-      "<strong>Cortafuegos desactivado</strong>: aviso ámbar que indica dónde activarlo en Proxmox (<em>&lt;Container|VM&gt; → Firewall → Options</em>) y que alguna regla requiere <code>log: info</code> o superior para mostrar paquetes.",
-      "<strong>Cortafuegos activo, sin eventos aún</strong>: el panel vacío recuerda el mismo requisito de registro, útil al activarlo por primera vez.",
-      "<strong>Hay eventos</strong>: panel monoespaciado con desplazamiento y entradas originales por acción: <green>ACCEPT</green> verde, <orange>REJECT</orange> naranja y <red>DROP</red> rojo. El contador de la cabecera indica las entradas cargadas."
+    "fwIntro": "El firewall de Proxmox de la VM o LXC: su estado, sus reglas y su registro. El Monitor lo lee y lo escribe a través de la API de Proxmox, así que la interfaz web de Proxmox muestra siempre las mismas reglas. Tres secciones:",
+    "fwSections": [
+      "<strong>Overview</strong>: si el tráfico se filtra o no; el firewall del clúster, el de la VM o LXC, el servicio de firewall del nodo y el indicador de firewall de cada interfaz de red. <strong>Configure firewall</strong> activa o desactiva el firewall de la VM o LXC y ajusta sus políticas por defecto de entrada y salida, el registro, DHCP, el descubrimiento de vecinos IPv6 y los anuncios de router, los filtros de direcciones MAC e IP y el indicador de cada interfaz.",
+      "<strong>Rules</strong>: las reglas en orden, con dirección, acción, protocolo, puerto de destino, origen y estado. <strong>Add rule</strong> crea una con una macro de Proxmox o con su propio protocolo, puertos, direcciones, tipo ICMP, interfaz y nivel de registro; las direcciones pueden usar un alias o un IP set. <strong>Add group rule</strong> añade un grupo de seguridad del centro de datos y <strong>Aliases and IP sets</strong> gestiona los de la VM o LXC. Al abrir una regla se edita; cada regla también se puede activar, desactivar, eliminar o mover arrastrándola, siempre tras una confirmación.",
+      "<strong>Logs</strong>: las entradas que Proxmox registra para esta VM o LXC, coloreadas por acción y filtradas por nivel de registro. <strong>Refresh</strong> las vuelve a leer; las reglas solo registran con un nivel de registro distinto de off."
     ],
-    "firewallRefresh": "<em>Actualizar</em> carga las entradas más recientes bajo demanda. No hay actualización automática: se muestra el momento de apertura o de la última pulsación. Los datos proceden de <code>/var/log/pve-firewall.log</code>, filtrados por VMID mediante <code>GET /api/vms/&lt;vmid&gt;/firewall/log</code>.",
-    "firewallCalloutTitle": "¿Por qué tenerlo aquí cuando la UI de Proxmox ya lo muestra?",
-    "firewallCalloutBody": "Evita cambiar a la interfaz Proxmox y mantiene la vista del mismo VMID: inicia el invitado, comprueba montajes y eventos del cortafuegos y vuelve a detenerlo desde el panel. Las reglas se editan en Proxmox; Monitor no las modifica.",
+    "fwAccess": "Para cambiar el firewall hace falta un perfil de administrador en el Monitor y, con una cuenta de Proxmox VE, el privilegio <code>VM.Config.Network</code> sobre esa VM o LXC. Las demás cuentas ven las tres secciones sin los botones de edición.",
+    "fwNoticeTitle": "Cuándo filtran las reglas",
+    "fwNoticeBody": "Una regla solo filtra tráfico mientras están activos el firewall del clúster, el servicio de firewall del nodo, el firewall de la VM o LXC y el indicador de la interfaz. Si no, la sección Rules indica por qué las reglas no filtran. Una regla activada tiene efecto en cuanto se guarda.",
+    "fwShotAlt": "Pestaña Firewall de un LXC, sección Rules: botones Aliases and IP sets, Add group rule, Add rule y Refresh, un aviso de que el firewall del clúster está desactivado y cuatro reglas de entrada que permiten SSH desde un IP set, los puertos web y el ping y descartan el resto",
+    "fwShotCaption": "Sección Rules de un contenedor: el orden es el orden en que Proxmox las aplica, y un aviso indica por qué aún no filtran.",
     "actionBarTitle": "Barra de acciones del pie",
     "actionBarIntro": "Siempre visible al pie de la modal independientemente de qué pestaña esté activa:",
     "consoleItem": "<strong>Consola</strong>, solo para LXC en ejecución, abre <code>pct enter &lt;vmid&gt;</code> dentro del contenedor. Usa la misma conexión xterm.js y WebSocket que la <link>pestaña Terminal</link>, incluida la <strong>barra para móviles</strong> con ESC, TAB, flechas, Intro y Ctrl+C / Ctrl+X / Ctrl+R. Permite trabajar con móvil o tablet. Para VM usa la consola Proxmox noVNC.",

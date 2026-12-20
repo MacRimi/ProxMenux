@@ -33,6 +33,7 @@ export default async function StorageTabPage({
       thresholds: { items: string[] }
       topRow: { disksItems: string[] }
       pveStorage: { items: string[] }
+      analysis: { items: string[] }
       zfs: { items: string[] }
       physical: { items: string[] }
       drillIn: {
@@ -55,6 +56,7 @@ export default async function StorageTabPage({
   const thresholdsItems = s.thresholds.items
   const disksItems = s.topRow.disksItems
   const pveItems = s.pveStorage.items
+  const analysisItems = s.analysis.items
   const zfsItems = s.zfs.items
   const physicalItems = s.physical.items
   const overviewItems = s.drillIn.overviewItems
@@ -175,6 +177,33 @@ export default async function StorageTabPage({
         {t.rich("pveStorage.calloutBody", { em, code })}
       </Callout>
 
+      <h2 id="analysis" className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("analysis.heading")}</h2>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("analysis.intro", { strong })}</p>
+      <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
+        {analysisItems.map((_, idx) => (
+          <li key={idx}>{t.rich(`analysis.items.${idx}`, { strong })}</li>
+        ))}
+      </ul>
+      <figure className="my-6">
+        <Screenshot
+          src="/monitor/storage-analysis-host.png"
+          alt={t("analysis.hostImageAlt")}
+        />
+        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
+          {t("analysis.hostImageCaption")}
+        </figcaption>
+      </figure>
+      <figure className="my-6">
+        <Screenshot
+          src="/monitor/storage-analysis-thin.png"
+          alt={t("analysis.thinImageAlt")}
+        />
+        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
+          {t("analysis.thinImageCaption")}
+        </figcaption>
+      </figure>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("analysis.partial")}</p>
+
       <h2 id="cleanup" className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("cleanup.heading")}</h2>
       <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("cleanup.steps", { strong })}</p>
       <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
@@ -183,6 +212,15 @@ export default async function StorageTabPage({
         <li>{t.rich("cleanup.builder", { code })}</li>
         <li>{t.rich("cleanup.journal", { code })}</li>
       </ul>
+      <figure className="my-6">
+        <Screenshot
+          src="/monitor/storage-cleanup-select.png"
+          alt={t("analysis.cleanupImageAlt")}
+        />
+        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
+          {t("analysis.cleanupImageCaption")}
+        </figcaption>
+      </figure>
       <Callout variant="warning" title={t("cleanup.journalTitle")}>
         {t("cleanup.journalWarning")}
       </Callout>

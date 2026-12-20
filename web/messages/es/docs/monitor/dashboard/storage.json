@@ -54,6 +54,22 @@
     "calloutTitle": "Excluir un almacenamiento de la supervisión",
     "calloutBody": "El menú de cada almacenamiento permite marcarlo como <em>excluido de la supervisión</em>. Se guarda en <code>excluded_storages</code> y lo respetan el panel y Health Monitor: no genera notificaciones ni afecta al indicador general."
   },
+  "analysis": {
+    "heading": "Qué ocupa el espacio",
+    "intro": "Un administrador abre <strong>Storage usage</strong> al seleccionar un almacenamiento en la tarjeta Proxmox Storage, o con <strong>Analyze space</strong> en la pestaña Status de una VM o un LXC. Tiene una pestaña por cada almacenamiento del nodo, y todas las lecturas son de solo lectura:",
+    "items": [
+      "<strong>El almacenamiento que contiene /</strong>: los directorios más grandes del sistema de archivos raíz, medidos sin entrar en otros montajes, con la caché de paquetes de APT y las imágenes y la caché de compilación de Docker que incluyen, y el botón <strong>Free up space</strong>.",
+      "<strong>Cualquier otro almacenamiento</strong>: lo que Proxmox lista en él, agrupado por VM y LXC (discos, instantáneas y backups) y después el resto del contenido (imágenes ISO, plantillas de contenedor, archivos de importación, snippets y backups de VM o LXC eliminados). En un thin pool cada disco muestra el espacio que ocupa realmente sobre el que tiene asignado; los discos de VM o LXC parados muestran el asignado. En Proxmox Backup Server los tamaños son anteriores a la deduplicación.",
+      "<strong>Una VM</strong>: los totales del sistema de archivos que informa el agente QEMU. <strong>Inspect Linux VM</strong> ejecuta el mismo análisis de directorios, de solo lectura, dentro de una VM Linux a través del agente."
+    ],
+    "partial": "El análisis de directorios tiene un límite de tiempo. En un sistema de archivos raíz grande, el primer análisis puede terminar antes de reunir todos los tamaños y la lista se marca como parcial; un segundo análisis lee los metadatos del sistema de archivos de la caché y normalmente se completa.",
+    "hostImageAlt": "Storage usage del host en el almacenamiento local: 51 GB usados de 94 GB, los directorios más grandes de / con sus barras, el archivo de APT que incluyen, el botón Free up space, los backups de dos LXC y las imágenes ISO, plantillas de contenedor y snippets",
+    "hostImageCaption": "El almacenamiento que contiene /: sus directorios más grandes, lo que se puede liberar y el resto de su contenido.",
+    "thinImageAlt": "Storage usage de un almacenamiento LVM-thin: 90 GB usados de 338 GB, una nota sobre los thin pools y los discos de cada VM y LXC con el espacio ocupado sobre el asignado",
+    "thinImageCaption": "Un thin pool: cada disco con el espacio que ocupa realmente sobre el que tiene asignado.",
+    "cleanupImageAlt": "Diálogo Free up space del host con cuatro categorías para seleccionar: caché de paquetes de APT, archivos del journal archivados que empezaron hace más de 30 días, imágenes de Docker sin etiqueta y caché de compilación de Docker huérfana, y el botón Preview cleanup",
+    "cleanupImageCaption": "Elegir qué liberar. La vista previa llega antes de eliminar nada."
+  },
   "cleanup": {
     "heading": "Liberar espacio en un equipo",
     "steps": "Como administrador, abre <strong>Analizar espacio</strong> en el host, un LXC local o una VM Linux y elige <strong>Liberar espacio</strong>. La VM o el LXC debe estar en ejecución y sin bloqueos. En una VM, ejecuta primero el análisis con el agente de QEMU. Selecciona las categorías y revisa la vista previa. Marca la casilla de advertencia y confirma antes de que pasen dos minutos. Solo se limpiarán las categorías disponibles.",

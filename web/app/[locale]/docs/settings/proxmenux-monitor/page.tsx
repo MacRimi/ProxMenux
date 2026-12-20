@@ -139,6 +139,10 @@ export default async function ProxmenuxMonitorPage({
         {t.rich("reset.preservedBody", { code, strong })}
       </Callout>
 
+      <Callout variant="info" title={t("reset.unreadableTitle")}>
+        {t.rich("reset.unreadableBody", { code, strong })}
+      </Callout>
+
       <Callout variant="warning" title={t("reset.trustTitle")}>
         {t.rich("reset.trustBody", { code })}
       </Callout>

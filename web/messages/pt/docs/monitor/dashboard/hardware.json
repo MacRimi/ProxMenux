@@ -80,8 +80,6 @@
         "projectLabel": "Detectado e identificado como BMC; sem monitoramento em tempo real."
       }
     ],
-    "nvidiaImageAlt": "Monitoramento NVIDIA Quadro P1000: fabricante NVIDIA, controlador nvidia carregado, frequência gráfica 1.26 GHz, memória 2.50 GHz, temperatura 50 °C, motores a 0 %, sem processos ativos, memória total 4096 MiB",
-    "nvidiaImageCaption": "NVIDIA Quadro P1000 com controlador proprietário: frequências, temperatura, barras de utilização dos motores e processos ativos.",
     "intelImageAlt": "Monitoramento de iGPU Intel UHD Graphics com i915: consumo 11.31 W, carga de vídeo 1 % e processo ffmpeg com 8 MB",
     "intelImageCaption": "Intel iGPU com <code>i915</code> ativo. A tabela Processos Ativos pega um trabalho ffmpeg usando o motor de vídeo.",
     "amdImageAlt": "Monitoramento de GPU integrada AMD Lucienne com amdgpu: motores a 0 % e amdgpu_top como processo ativo",
@@ -143,15 +141,8 @@
   "power": {
     "heading": "Consumo de energia",
     "subHeading": "(condicional)",
-    "intro": "Aparece se o host fornecer telemetria de potência. Mostra duas origens independentes quando disponíveis:",
-    "items": [
-      "<strong>Consumo total ACPI / IPMI</strong> — potência de todo o sistema medida por um sensor da placa-mãe ou pelo BMC. Habitual em placas de servidor.",
-      "<strong>Consumo do encapsulamento CPU</strong> — contadores Intel RAPL ou equivalente AMD. Distingue o consumo CPU do restante sistema em placas de consumo sem sensor total."
-    ],
     "supplyImageAlt": "Consumo: 198 W totais via ACPI e duas fontes de alimentação com estado OK e saída de 185 W e 5 W",
-    "supplyImageCaption": "Placa de servidor com um único sensor de potência ACPI e PSUs duplos reportados através do IPMI — o segundo PSU é o redundante, inativo em 5 W.",
-    "cpuImageAlt": "Consumo em uma placa de uso doméstico: apenas 8.7 W de CPU via Intel RAPL",
-    "cpuImageCaption": "Placa de uso doméstico sem sensor total: mostra apenas o consumo CPU via RAPL."
+    "supplyImageCaption": "Placa de servidor com um único sensor de potência ACPI e PSUs duplos reportados através do IPMI — o segundo PSU é o redundante, inativo em 5 W."
   },
   "psu": {
     "heading": "Fontes de alimentação",

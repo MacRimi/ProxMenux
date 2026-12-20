@@ -54,8 +54,6 @@
     "heading": "Dialogruta med gästdetaljer",
     "intro": "Dialogrutan visar namn, VMID, typ, tillstånd och drifttid. Flikarna anpassas till gästen: <strong>Status</strong>, <strong>App</strong> och <strong>Uppdateringar</strong> för LXC-appar, <strong>Monteringar</strong> när de finns, <strong>Loggar</strong> för OCI manager Apps-containrar, <strong>Säkerhetskopior</strong> och <strong>Brandvägg</strong>. Det fasta åtgärdsfältet ger livscykelkontroller och LXC-terminal från varje flik.",
     "statusTitle": "Tab 1 - Status",
-    "statusImageAlt": "Gästdetaljer — Status med CPU, minne och disk i realtid, disk- och nätverks-I/O, OS-logotyp och Resurser / IP-adresser",
-    "statusImageCaption": "Status: CPU, minne och disk med staplar överst; total I/O (disk läst/skrivet, nätverk mottaget/skickat); sedan Resurser med Anteckningar, + Info och IP-adresslista.",
     "snapshotAge": "På fliken Status ser du när varje ögonblicksbild av en virtuell maskin eller LXC-behållare skapades och hur gammal den är. Ange åldersgränsen i dagar under Inställningar → Health Monitor Trösklar → Ögonblicksbilder av virtuella maskiner och LXC. Monitorn kontrollerar åldern var 15:e minut och meddelar dig en gång per ögonblicksbild som passerar gränsen. Ett meddelande kan innehålla upp till 12 ögonblicksbilder. Standardvärdet 0 stänger av aviseringarna utan att ta bort ögonblicksbilderna.",
     "statusIntro": "Standardfliken för att kontrollera gästens tillstånd. Tre block:",
     "liveTitle": "1. Rad med aktuella mätvärden",
@@ -64,20 +62,12 @@
       "<strong>Minne</strong> — <em>använt / maximalt</em> i GB med stapel.",
       "<strong>Disk</strong> — <em>använt / maximalt</em> för gästens primära diskavbildning i samma format."
     ],
-    "ioTitle": "2. I/O totalt + OS logo",
     "ioItems": [
       "<strong>Disk-I/O</strong> — total läsning (↓) och skrivning (↑) sedan start. Hjälper dig se en plötslig ökning av I/O jämfört med gästens normala nivå.",
-      "<strong>Nätverks-I/O</strong> — total nedladdning (↓) och uppladdning (↑), enligt samma princip.",
-      "<strong>OS-logotyp</strong> — Debian / Ubuntu / Alpine / Windows / etc. efter upptäckt system. Hjälper dig skilja öppna dialogrutor åt."
+      "<strong>Nätverks-I/O</strong> — total nedladdning (↓) och uppladdning (↑), enligt samma princip."
     ],
     "resourcesTitle": "3. Resursblock",
-    "resourcesIntro": "Konfiguration enligt Proxmox: CPU-kärnor, minne (inställt <code>maxmem</code>) och swap. Två utfällbara avsnitt i rubriken:",
-    "resourcesItems": [
-      "<strong>Anteckningar</strong> — gästens redigerbara beskrivning. Spara anropar <code>PUT /api/vms/&lt;vmid&gt;/config</code> och skriver till <code>/etc/pve/qemu-server/&lt;vmid&gt;.conf</code> eller <code>/etc/pve/lxc/&lt;vmid&gt;.conf</code>.",
-      "<strong> + Info</strong> - extra fält som är för verbose för standardvyn: bios-läge, maskintyp, agenttillstånd, hostpci passthrough-poster, monteringspunkter (CT), startorder."
-    ],
     "ipsTitle": "4. IP-adresser",
-    "ipsBody": "Varje IPv4- eller IPv6-adress visas i en grön etikett. Listan är tom för stoppade gäster eller VM utan QEMU-agent; LXC rapporterar adresser direkt.",
     "appTitle": "Tab 2 - App (endast LXC)",
     "appIntro": "Registrerar LXC-appar, sparar webblänkar och jämför valfritt versioner. Förslagen kommer från startcachen; <strong>Hitta appar</strong> gör om sökningen för denna LXC efter ny installation.",
     "appLinkLead": "Se den",
@@ -120,15 +110,6 @@
     ],
     "backupsOutro": "Knappen <strong>+ Skapa säkerhetskopia</strong> uppe till höger öppnar en dialog där du väljer lagring, läge (snapshot / suspend / stop), skydd och anteckningar innan en vzdump startas. Återställning görs i Proxmox webbgränssnitt; Monitor visar vyn ”har den här gästen säkerhetskopierats nyligen?”, inte återställningsflödet.",
     "firewallTitle": "Tab 7 - Brandvägg",
-    "firewallIntro": "Läser gästens Proxmox-brandväggslogg direkt från värden utan extra tjänst eller periodiska hämtningar. Fliken finns alltid; innehållet beror på om brandväggen är aktiv och någon regel loggar paket.",
-    "firewallItems": [
-      "<strong>Brandvägg avstängd</strong> — ett bärnstensfärgat meddelande visar var den aktiveras i Proxmox (<em>&lt;Container|VM&gt; → Firewall → Options</em>) och att en regel behöver <code>log: info</code> eller högre för att paket ska synas.",
-      "<strong>Brandvägg aktiv, inga händelser</strong> — den tomma vyn påminner om samma loggningskrav, användbart direkt efter aktivering.",
-      "<strong>Händelser finns</strong> — rullningsbar ruta med fast teckenbredd och råposter efter åtgärd: <green>ACCEPT</green> grön, <orange>REJECT</orange> orange, <red>DROP</red> röd. Räknaren i rubriken visar laddade poster."
-    ],
-    "firewallRefresh": "<em>Uppdatera</em> hämtar de senaste posterna på begäran. Ingen automatisk uppdatering sker; listan visar läget vid öppning eller senaste tryck. Källan är <code>/var/log/pve-firewall.log</code>, filtrerad efter VMID via <code>GET /api/vms/&lt;vmid&gt;/firewall/log</code>.",
-    "firewallCalloutTitle": "Varför har det här när Proxmox UI redan visar det?",
-    "firewallCalloutBody": "Slipper byte till Proxmox och håller vyn avgränsad till samma VMID: starta gästen, kontrollera monteringar och brandväggshändelser och stoppa den igen i panelen. Regler redigeras i Proxmox; Monitor ändrar dem inte.",
     "actionBarTitle": "Åtgärdsfält längst ned",
     "actionBarIntro": "Alltid synlig vid foten av modalen oavsett vilken flik är aktiv:",
     "consoleItem": "<strong>Konsol</strong>, bara för körande LXC, öppnar <code>pct enter &lt;vmid&gt;</code> i containern. Den använder xterm.js och WebSocket som <link>Terminalfliken</link>, med ett <strong>mobilanpassat verktygsfält</strong>: ESC, TAB, pilar, Enter och Ctrl+C / Ctrl+X / Ctrl+R. Den fungerar på telefon och surfplatta. För VM använder du Proxmox noVNC-konsol.",

@@ -498,6 +498,8 @@
     "tokenOutro": "Los tokens caducados o revocados devuelven <code>'{'\"error\":\"Invalid or expired token\"'}'</code>.",
     "no2faTitle": "No puedo loguearme tras activar el 2FA, sin autenticador a mano",
     "no2faBodyUsers": "Usar un código de backup en el campo TOTP. Un administrador quita el 2FA de otro usuario en <strong>Seguridad</strong> → <strong>Usuarios</strong> → <strong>Editar</strong>. Para el administrador principal, editar <code>/root/.config/proxmenux-monitor/auth.json</code> desde una shell del host, poner <code>totp_enabled</code> a <code>false</code> y reiniciar el servicio.",
+    "unreadableTitle": "La página de inicio de sesión dice que el Monitor no puede leer su archivo de autenticación",
+    "unreadableBody": "<code>auth.json</code> está dañado o no se puede leer, así que el Monitor mantiene cerrado todo inicio de sesión en lugar de abrirse sin contraseña. Ejecuta <code>menu</code> → <strong>Settings</strong> → <strong>Reset ProxMenux Monitor Password</strong>: guarda una copia del archivo dañado como <code>auth.json.bak-&lt;UTC timestamp&gt;</code>, vuelve a iniciar el Monitor sin cuenta y muestra el asistente de configuración en la siguiente visita. Los tokens de API hay que crearlos de nuevo.",
     "forbiddenTitle": "Una acción responde HTTP 403",
     "forbiddenBody": "Al perfil de la cuenta le falta el permiso que indica el campo <code>permission</code> de la respuesta, y el rechazo aparece en la actividad de acceso. Un administrador cambia el perfil en <strong>Seguridad</strong> → <strong>Usuarios</strong>, en las reglas de las cuentas de Proxmox VE o en los sujetos permitidos de OpenID Connect.",
     "wsTitle": "El reverse proxy funciona pero la pestaña del terminal se desconecta cada minuto",

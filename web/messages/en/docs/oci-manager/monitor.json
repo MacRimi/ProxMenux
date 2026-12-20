@@ -149,6 +149,13 @@
               ]
             ]
           }
+        },
+        {
+          "figure": {
+            "src": "/oci-manager/monitor-updates-protection.png",
+            "alt": "Updates tab of an OCI container with updates blocked: the application up to date, the Updates blocked switch with its Edit button, Modify and Update, and the backup and scheduled update options",
+            "caption": "Updates tab of an OCI application with updates blocked."
+          }
         }
       ]
     },
