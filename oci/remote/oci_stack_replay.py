@@ -12,8 +12,8 @@ import oci_gpu_devices
 import oci_halt_relay
 import oci_image_names
 import oci_nested_mounts
-from oci_installation_state import (disk_size_gb, proxmox_mount_options, transient_image_volumes,
-                                    unmounted_image_volumes)
+from oci_installation_state import (disk_size_gb, image_environment, proxmox_mount_options,
+                                    transient_image_volumes, unmounted_image_volumes)
 import oci_runtime_settings
 import oci_usb_passthrough
 from oci_ui import translate
@@ -679,8 +679,7 @@ def normalize(record):
         resources['cpu_allocation'] = 'quota'
     if resources['cores'] < 1 or resources['memory_mb'] < 1 or resources['swap_mb'] < 0:
         raise ValueError(translate('Invalid resources'))
-    defaults = dict(item.split('=', 1) for item in record['observed'].get('image', {}).get('defaults', {}).get('Env', [])
-                    if isinstance(item, str) and '=' in item)
+    defaults = image_environment(record['observed'].get('image', {}).get('defaults', {}).get('Env'))
     overrides = [item for item in environment if defaults.get(item['name']) != item['value']]
     root_disk = {'storage': rootfs.split(':', 1)[0], 'size_gb': size(options(rootfs).get('size'))}
     if kept := proxmox(options(rootfs)):

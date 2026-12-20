@@ -35,10 +35,19 @@ class NativePlanTests(unittest.TestCase):
         self.assertEqual(env, {'A': 'image-default', 'B': 'two', 'SECRET': "a' $x \" ; = value"})
         self.assertTrue(result['restart'])
 
-    def test_remove_environment_without_default_restores_image_environment(self):
-        self.record['observed']['image']['defaults'] = {}
+    def test_removing_an_override_without_image_defaults_keeps_other_runtime_values(self):
         self.candidate['deployment']['environment'] = []
-        self.assertEqual(native.plan(self.record, self.candidate, self.config)['values']['env'], 'B=two')
+        for defaults in ({}, {'Env': None}, {'Env': []}):
+            with self.subTest(defaults=defaults):
+                self.record['observed']['image']['defaults'] = defaults
+                self.assertEqual(native.plan(self.record, self.candidate, self.config)['values']['env'], 'B=two')
+
+    def test_removing_the_last_variable_without_image_env_deletes_the_property(self):
+        self.record['observed']['image']['defaults'] = {'Env': None}
+        self.candidate['deployment']['environment'] = []
+        result = native.plan(self.record, self.candidate, b'env: A=one\n')
+        self.assertNotIn('env', result['values'])
+        self.assertEqual(result['delete'], ['env'])
 
     def test_public_pct_environment_and_native_lines_have_the_same_values(self):
         raw=b'lxc.environment.runtime: A=one\nlxc.environment.runtime: B=two\n'

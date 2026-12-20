@@ -105,17 +105,10 @@ def settings_values(record, config, changes):
         if source in resources:
             wanted.setdefault(name, str(resources[source]))
     if wanted or environment['unset']:
-        env = native_modify.environment(config)
-        defaults = dict(item.split('=', 1) for item in
-                        (record['observed'].get('image') or {}).get('defaults', {}).get('Env', []) if '=' in item)
-        for name in environment['unset']:
-            # A variable the image defines comes back with its value, as in Docker.
-            if name in defaults:
-                env[name] = defaults[name]
-            else:
-                env.pop(name, None)
-        env.update(wanted)
-        values['env'] = '\0'.join(f'{name}={value}' for name, value in env.items())
+        current = native_modify.environment(config)
+        env = native_modify.edited_environment(current, record['observed'].get('image'), wanted, environment['unset'])
+        if env != current:
+            values['env'] = native_modify.encode_environment(env)
     return values
 
 
@@ -407,7 +400,7 @@ def undo(vmid, installation_id, before, progress):
             env = native_modify.environment(before)
             if 'env' in progress['values'] and env != native_modify.environment(now):
                 if env:
-                    restore['env'] = '\0'.join(f'{name}={value}' for name, value in env.items())
+                    restore['env'] = native_modify.encode_environment(env)
                 elif native_modify.environment(now):
                     remove.append('env')
             if restore or remove:
@@ -752,8 +745,13 @@ def _modify(root, vmid, changes, targets=None, backup=None):
     try:
         if values:
             progress['values'].update(values)
+            # Keep env in the undo set. PVE removes the last variable via delete.
+            delete = []
+            if values.get('env') == '':
+                del values['env']
+                delete.append('env')
             native_modify.set_config(vmid, record['installation_id'],
-                                     instances.command('pct', 'config', str(vmid)), values)
+                                     instances.command('pct', 'config', str(vmid)), values, delete)
             msg_ok(translate('Resources and variables applied'))
         apply(vmid, changes, directory_owner(record, instances.command('pct', 'config', str(vmid))),
               targets, progress)
