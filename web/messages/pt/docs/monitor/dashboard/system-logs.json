@@ -34,7 +34,6 @@
     "logsRowsAfter": "Cada linha mostra a hora, o crachá de gravidade, a unidade de origem e a mensagem. Mensagens longas colapsam com uma opção \"mostrar mais\". A ação <strong>Download</strong> agrupa o filtro atual em um único arquivo <code>.txt</code> via <code>GET /api/logs/download</code> — útil quando você deseja compartilhar uma fatia de diário com alguém.",
     "logDetailsModalTitle": "Janela Detalhes do registro",
     "logDetailsBody": "Clicar em uma linha abre <strong>Detalhes do registro</strong> com todos os campos estruturados que journald capturou para essa entrada, como ao executar <code>journalctl --output=verbose</code> no host.",
-    "logDetailsImageAlt": "Janela Detalhes do registro — uma entrada do journal expandida com nível, serviço, data e hora, origem, unidade systemd, ID do processo, nome do host e mensagem completa",
     "logDetailsImageCaption": "Detalhes do registro — todos os campos estruturados de journald para a entrada, com a mensagem completa sem cortes no final. Útil para registros de cron e serviços quando a linha de comando executada é relevante.",
     "fieldsIntro": "Campos mostrados:",
     "fields": [

@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Obere Reihe: Speicherübersicht",
     "intro": "Vier Karten fassen beim Öffnen Gesamtkapazität, lokale Nutzung, entfernte Nutzung und physische Laufwerke zusammen. Sie geben schnelle Antworten; die Karten darunter enthalten die Details. Als Administrator können Sie den Host über „Speicher analysieren“ oberhalb der Karten prüfen. Bei laufenden LXC-Containern und VMs finden Sie die Schaltfläche in der Detailansicht unter der Anzeige zur Festplattenbelegung.",
-    "imageAlt": "Registerkarte Speicher mit vier Karten: Gesamtspeicher, lokale Nutzung, entfernte Nutzung und physische Laufwerke",
     "imageCaption": "Obere Reihe: Gesamtkapazität und Laufwerksanzahl, lokal und entfernt belegte Bytes sowie physische Laufwerke nach Typ mit Zustandsübersicht.",
     "headerCard": "Karte",
     "headerWhat": "Was es zeigt",

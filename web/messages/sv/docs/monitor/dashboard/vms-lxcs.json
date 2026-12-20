@@ -100,7 +100,6 @@
     "logsTitle": "Flik 5 — Loggar (bara OCI-containrar)",
     "logsBody": "Bara för containrar från OCI manager Apps. Visar huvudprocessens konsol från <code>/var/log/proxmenux/oci/VMID.console.log</code>: senaste 100, 500 eller 1000 raderna, liveföljning när containern körs, filter och nedladdning. Filen läses om vid öppning även när containern är stoppad. Mer: <ociLink>OCI-containrar i ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Flik 6 — Säkerhetskopior",
-    "backupsImageAlt": "Gästdetaljer — Säkerhetskopior med tillgängliga kopior, destinationer, storlekar och knappen Skapa säkerhetskopia",
     "backupsImageCaption": "Alla kopior av gästen på konfigurerade Proxmox-lagringar, nyaste först. Rubriken visar antalet.",
     "backupsIntro": "Listar gästens kopior på Proxmox-lagringar, nyaste först. Räknaren i rubriken visar om kopior finns. Varje rad visar:",
     "backupsItems": [

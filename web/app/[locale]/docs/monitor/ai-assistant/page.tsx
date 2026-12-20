@@ -289,7 +289,7 @@ export default async function AIAssistantPage({
       </figure>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/settings/ai-enhancement-panel.png" alt={t("enabling.panelAlt")} />
+        <Screenshot src="/monitor/settings/ai-enhancement-panel.png" alt={t("enabling.panelShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("enabling.panelCaption")}</figcaption>
       </figure>
 

@@ -37,7 +37,6 @@
     "intro": "Nastavenie AI je v dolnej časti panela Oznámenia na karte Nastavenia, v zbaliteľnom bloku <em>Pokročilé: vylepšenie AI</em>. Rozbaľte ho kliknutím na nadpis:",
     "collapsedAlt": "Zbalený nadpis pokročilých nastavení AI s ikonou šípky",
     "collapsedCaption": "Predvolene zbalené; jedno kliknutie panel rozbalí.",
-    "panelAlt": "Rozbalený panel AI s hlavným prepínačom, poskytovateľom Google Gemini, skrytým kľúčom API, modelom gemini-2.5-flash, predvoleným promptom, angličtinou, detailmi pre Telegram, Discord, Gotify a e-mail, návrhmi AI a testom spojenia",
     "panelCaption": "Úplný panel AI Enhancement – každý ovládací prvok zdokumentovaný na tejto stránke mapuje na jedno z vyššie uvedených polí.",
     "outro": "Zhora nadol: hlavný prepínač <em>Správy vylepšené AI</em>, poskytovateľ s informačným oknom, kľúč API alebo URL Ollama, modely načítané po zadaní kľúča, režim <em>Predvolený</em> / <em>Vlastný</em>, jazyk, detaily podľa kanála, <em>Návrhy AI</em> a tlačidlo <em>Otestovať spojenie</em>, ktoré odošle skúšobnú správu poskytovateľovi na overenie údajov."
   },

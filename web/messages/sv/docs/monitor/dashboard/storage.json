@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Översta raden: lagringsöversikt",
     "intro": "När fliken öppnas sammanfattar fyra kort total kapacitet, lokal användning, fjärranvändning och fysiska diskar. De ger snabba svar; korten nedanför innehåller detaljerna. Som administratör kan du välja ”Analysera utrymme” ovanför korten för att kontrollera värden. För en LXC-container eller virtuell maskin som körs finns samma knapp under indikatorn för diskanvändning i detaljvyn.",
-    "imageAlt": "Fliken Lagring med fyra kort: total kapacitet, lokal användning, fjärranvändning och fysiska diskar",
     "imageCaption": "Översta raden: total kapacitet och antal diskar, lokalt och på distans använda byte samt fysiska diskar per typ med statusöversikt.",
     "headerCard": "Kort",
     "headerWhat": "Vad det visar",

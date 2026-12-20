@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Rangée supérieure : aperçu du stockage",
     "intro": "À l’ouverture, quatre cartes résument capacité totale, utilisation locale, utilisation distante et inventaire des disques physiques. Elles donnent une réponse rapide ; les cartes inférieures présentent les détails. Pour vérifier l’hôte, les administrateurs peuvent cliquer sur « Analyser l’espace » au-dessus des cartes. Pour un conteneur LXC ou une VM en cours d’exécution, le même bouton figure sous la jauge d’occupation du disque dans la vue détaillée.",
-    "imageAlt": "Onglet Stockage avec quatre cartes : stockage total, utilisation locale, utilisation distante et disques physiques",
     "imageCaption": "Rangée supérieure : capacité totale et nombre de disques, octets utilisés localement et à distance, répartition des disques physiques par type et état.",
     "headerCard": "Carte",
     "headerWhat": "Ce qu'il montre",

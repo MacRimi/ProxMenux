@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Riga superiore: riepilogo dello storage",
     "intro": "All’apertura, quattro schede riepilogano capacità totale, uso locale, uso remoto e inventario dei dischi fisici. Offrono risposte rapide; le schede sottostanti contengono i dettagli. Per controllare l’host, gli amministratori possono selezionare «Analizza spazio» sopra le schede. Per un container LXC o una VM in esecuzione, lo stesso pulsante si trova sotto l’indicatore di utilizzo del disco nella vista dei dettagli.",
-    "imageAlt": "Scheda Archiviazione con quattro schede: capacità totale, uso locale, uso remoto e dischi fisici",
     "imageCaption": "Riga superiore: capacità totale e numero di dischi, byte usati localmente e da remoto e dischi fisici per tipo con riepilogo dello stato.",
     "headerCard": "Scheda",
     "headerWhat": "Cosa mostra",

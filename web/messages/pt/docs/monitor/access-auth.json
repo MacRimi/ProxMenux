@@ -104,7 +104,6 @@
         "notes": "PNG, JPEG, WebP ou GIF até 2 MB. Desenhado como um círculo no cabeçalho e na página de perfil. Quando vazio, o cabeçalho mostra a primeira letra do nome de exibição (ou nome de usuário) em um círculo colorido. Pode ser carregado, substituído ou removido mais tarde da página de perfil."
       }
     ],
-    "createImageAlt": "Formulário de criação da conta com nome de usuário e senha obrigatórios, nome de apresentação e avatar opcionais",
     "createImageCaption": "Formulário da primeira inicialização. Nome e avatar são opcionais; sem eles, a conta é criada e o cabeçalho mostra uma inicial em um círculo.",
     "saveCalloutTitle": "Um salvar, até três chamadas API",
     "saveCalloutBody": "O formulário envia primeiro <code>POST /api/auth/setup</code> com usuário e senha. Com o novo JWT, envia <code>PUT /api/auth/profile</code> para o nome e <code>POST /api/auth/profile/avatar</code> para a imagem, se preenchidos. Uma falha no perfil não anula a conta; pode completá-lo mais tarde.",
@@ -147,7 +146,6 @@
       "<strong>Token de sessão:</strong> válido por 24 horas, emitido por <code>POST /api/auth/login</code>.",
       "<strong>Token API para integrações:</strong> válido por 365 dias, emitido por <code>POST /api/auth/generate-api-token</code>. Detalhes na seção seguinte."
     ],
-    "loginImageAlt": "A tela de login mostrada após a autenticação está configurada — campos de nome de usuário e senha",
     "loginImageCaption": "Uma vez configurada a autenticação, cada visita ao painel começa aqui. Com o 2FA ativado, a tela pede o código 6 dígitos em um segundo passo após a senha ser aceita.",
     "loginFlowTitle": "Fluxo de login",
     "twofaIntro": "Com 2FA ativo, a primeira chamada devolve <code>requires_totp: true</code>. Repita-a com o código de seis dígitos:",

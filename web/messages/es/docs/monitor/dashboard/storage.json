@@ -24,7 +24,7 @@
   "topRow": {
     "heading": "Fila superior: resumen del almacenamiento",
     "intro": "Al abrir Almacenamiento, cuatro tarjetas resumen capacidad total, uso local, uso remoto e inventario de discos físicos. Ofrecen respuestas rápidas; las tarjetas inferiores contienen los detalles. Si eres administrador, pulsa «Analizar espacio» encima de las tarjetas para revisar el host. Para un LXC o una VM en ejecución, busca el mismo botón bajo el indicador de uso del disco en la vista de detalles.",
-    "imageAlt": "Pestaña Almacenamiento, con cuatro tarjetas: capacidad total, uso local, uso remoto y discos físicos",
+    "cardsAlt": "Pestaña Storage: cuatro tarjetas con el almacenamiento usado repartido en local, remoto y libre, el uso local y remoto con su porcentaje, y los discos físicos con su capacidad total, una insignia de temperatura y el recuento por tipo",
     "imageCaption": "Fila superior: capacidad total y número de discos, bytes usados localmente y en remoto y desglose de discos físicos por tipo con resumen de estado.",
     "headerCard": "Tarjeta",
     "headerWhat": "Qué muestra",

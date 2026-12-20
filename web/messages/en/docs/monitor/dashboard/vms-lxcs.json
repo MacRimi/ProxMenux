@@ -111,7 +111,7 @@
     "logsTitle": "Tab 5 — Logs (OCI containers only)",
     "logsBody": "Appears only for containers installed by OCI manager Apps. It shows the console output of the main process of the image, kept on the host in <code>/var/log/proxmenux/oci/VMID.console.log</code>: the last 100, 500 or 1000 lines, followed live while the container runs, with a filter and a download. It reads the file on every open, so it also works with the container stopped. The details are in <ociLink>OCI containers in ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Tab 6 — Backups",
-    "backupsImageAlt": "Per-guest drill-in modal — Backups tab with the available backups list, destination tag, sizes and the Create Backup button",
+    "backupsShotAlt": "Backups tab of an LXC: Create Backup, Refresh, Delete selected, the option to select unprotected backups and one row per backup with a checkbox, its date, its storage and its size",
     "backupsImageCaption": "Backups tab — every backup stored on configured Proxmox storages for this guest, sorted newest first. The tab header carries the count badge.",
     "backupsIntro": "Lists every backup stored across configured Proxmox storages for this guest, sorted newest first. The tab title carries a count badge so you see at a glance whether the guest is backed up. Per row:",
     "backupsItems": [

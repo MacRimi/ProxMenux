@@ -111,7 +111,7 @@
     "logsTitle": "Pestaña 5 — Logs (solo contenedores OCI)",
     "logsBody": "Solo para contenedores de OCI manager Apps. Muestra la consola del proceso principal de la imagen, guardada en <code>/var/log/proxmenux/oci/VMID.console.log</code>: últimas 100, 500 o 1000 líneas, seguimiento en vivo mientras está activo, filtro y descarga. Relee el archivo al abrir y funciona detenido. Más en <ociLink>Contenedores OCI en ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Pestaña 6 — Backups",
-    "backupsImageAlt": "Modal de vista en detalle por guest — pestaña Backups con la lista de backups disponibles, etiqueta de destino, tamaños y el botón Create Backup",
+    "backupsShotAlt": "Pestaña Backups de un LXC: Create Backup, Refresh, Delete selected, la opción de seleccionar los backups sin protección y una fila por backup con su casilla, su fecha, su almacenamiento y su tamaño",
     "backupsImageCaption": "Todos los backups de la VM o el LXC guardados en los almacenamientos de Proxmox configurados, del más reciente al más antiguo. La cabecera de la pestaña muestra su número.",
     "backupsIntro": "Lista todos los backups de esta VM o este LXC guardados en los almacenamientos de Proxmox configurados, empezando por el más reciente. El contador del título de la pestaña permite comprobar de un vistazo si tiene backups. Cada fila muestra:",
     "backupsItems": [

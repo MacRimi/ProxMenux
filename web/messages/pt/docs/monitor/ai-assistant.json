@@ -37,7 +37,6 @@
     "intro": "A configuração de IA fica no fundo do painel Notificações, na aba Configurações, no bloco recolhível <em>Avançado: melhoria por IA</em>. Clique no título para o expandir:",
     "collapsedAlt": "Cabeçalho AI Avançado Recolher com indicador chevron",
     "collapsedCaption": "Recolhido por padrão; um clique expande o painel.",
-    "panelAlt": "Painel IA expandido com interruptor principal, provedor Google Gemini, chave API oculta, modelo gemini-2.5-flash, prompt padrão, idioma inglês, detalhe para Telegram, Discord, Gotify e e-mail, sugestões IA e teste de conexão",
     "panelCaption": "O painel IA completo: cada controle descrito nesta página corresponde a um dos campos acima.",
     "outro": "De cima para baixo: interruptor <em>Mensagens melhoradas por IA</em>, provedor e janela informativa, chave API ou URL Ollama, lista de modelos carregada após a chave, modo <em>Padrão</em> / <em>Personalizado</em>, idioma, detalhe por canal, <em>Sugestões de IA</em> e botão <em>Testar conexão</em> que envia uma mensagem de teste ao provedor para validar as credenciais."
   },

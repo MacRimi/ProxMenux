@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Horný riadok: prehľad úložísk",
     "intro": "Po otvorení štyri karty zhŕňajú celkovú kapacitu, miestne využitie, vzdialené využitie a zoznam fyzických diskov. Poskytujú rýchle odpovede; karty nižšie obsahujú podrobnosti. Ak chcete ako správca skontrolovať hostiteľa, vyberte možnosť „Analyzovať miesto“ nad kartami. Pri spustenom kontajneri LXC alebo virtuálnom počítači nájdete rovnaké tlačidlo v podrobnostiach pod ukazovateľom využitia disku.",
-    "imageAlt": "Karta Úložisko so štyrmi kartami: celková kapacita, miestne využitie, vzdialené využitie a fyzické disky",
     "imageCaption": "Horný riadok: celková kapacita a počet diskov, miestne a vzdialene použité bajty a fyzické disky podľa typu so súhrnom stavu.",
     "headerCard": "Karta",
     "headerWhat": "Čo ukazuje",

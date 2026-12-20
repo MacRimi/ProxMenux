@@ -37,7 +37,7 @@
     "intro": "The AI configuration lives at the bottom of the Notifications panel inside the Settings tab, as a collapsible <em>Advanced: AI Enhancement</em> block. Click the header to expand:",
     "collapsedAlt": "Collapsed Advanced AI Enhancement header with chevron indicator",
     "collapsedCaption": "Collapsed by default — one click expands the panel.",
-    "panelAlt": "Expanded AI Enhancement panel showing AI-Enhanced Messages master toggle, Provider Google Gemini, API Key masked, Model gemini-2.5-flash, Prompt Mode Default, Language English, Detail Level per Channel for Telegram Discord Gotify Email, AI Suggestions toggle and Test Connection button",
+    "panelShotAlt": "Expanded AI enhancement panel: provider OpenAI, optional custom base URL, masked API key, model, prompt mode, language, detail level for each of the six channels, the AI suggestions switch and Test connection",
     "panelCaption": "The full AI Enhancement panel — every control documented in this page maps to one of the fields above.",
     "outro": "Top to bottom, the panel exposes: the <em>AI-Enhanced Messages</em> master toggle, the provider selector with an information modal next to it, the API key input (or Ollama URL for local mode), the model dropdown (loaded from the provider after entering the key), the prompt mode (<em>Default</em> / <em>Custom</em>), the output language, the per-channel detail level, the <em>AI Suggestions</em> opt-in, and a <em>Test Connection</em> button that sends a probe message to the provider to validate the credentials."
   },

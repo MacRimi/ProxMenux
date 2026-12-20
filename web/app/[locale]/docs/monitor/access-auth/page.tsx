@@ -270,7 +270,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       </div>
 
       <figure className="my-6">
-        <Screenshot src="/monitor/security/create-user-form.png" alt={t("firstLaunch.createImageAlt")} />
+        <Screenshot src="/monitor/security/create-user-form.png" alt={t("firstLaunch.createShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("firstLaunch.createImageCaption")}</figcaption>
       </figure>
 
@@ -325,7 +325,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       </ul>
 
       <figure className="my-6">
-        <Screenshot src="/monitor/login-screen.png" alt={t("password.loginImageAlt")} />
+        <Screenshot src="/monitor/login-screen.png" alt={t("password.loginShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("password.loginImageCaption")}</figcaption>
       </figure>
 

@@ -18,7 +18,6 @@
   },
   "auth": {
     "heading": "Autenticação",
-    "imageAlt": "Cartão de autenticação com estado Ativada, botões Terminar sessão e Alterar senha, informações sobre autenticação de dois fatores e botões para a ativar ou desativar a autenticação",
     "imageCaption": "Cartão com autenticação ativa: indicador de estado, Alterar senha, Ativar 2FA e a ação destrutiva Desativar autenticação.",
     "intro": "O cartão permite gerenciar o login no painel. A primeira inicialização, a política de senhas, a configuração TOTP e a recuperação em caso de perda do autenticador estão descritos em <link>Acesso e autenticação</link>. Este cartão permite gerenciar essas configurações no dia a dia:",
     "items": [
@@ -37,7 +36,6 @@
       "<strong>Usar certificado Proxmox</strong> — o Monitor reutiliza o certificado do host com um clique. Adequado se o PVE e o painel já usarem o mesmo nome DNS.",
       "<strong>Usar certificado personalizado</strong> — cole os caminhos absolutos do certificado <code>.pem</code> e da chave privada <code>.key</code>. São validados antes de reiniciar o serviço. Se o carregamento falhar, o painel volta automaticamente a HTTP e permanece acessível."
     ],
-    "enabledAlt": "Cartão SSL/HTTPS com HTTPS ativado, certificado ativo com os caminhos de pve-ssl.pem e pve-ssl.key e botão Desativar HTTPS",
     "enabledCaption": "HTTPS ativo — o cartão mostra o certificado em uso, os caminhos dos arquivos e a ação <em>Desativar HTTPS</em>, que restaura HTTP na mesma porta.",
     "acmeTitle": "ACME / Let's Encrypt através do Proxmox",
     "acmeBody": "Se o nó Proxmox já tiver Let’s Encrypt configurado em <em>Datacenter → Certificados → ACME</em>, o painel reutiliza o certificado apresentado aos navegadores ao escolher <em>Usar certificado Proxmox</em>. Não é necessária uma configuração ACME separada para o Monitor.",
@@ -120,7 +118,6 @@
     "subHeading": "(conforme o estado)",
     "whatIs": "<strong>O que é.</strong> O Fail2Ban é um serviço de código aberto que detecta tentativas de login malsucedidas repetidas nos registros e bloqueia o IP na firewall. Protege SSH e formulários web contra ataques contínuos de força bruta. O ProxMenux configura três jails: SSH, acesso web Proxmox (porta 8006) e acesso ProxMenux Monitor (porta 8008).",
     "notBundled": "O Fail2Ban <strong>não está incluído</strong>. O cartão detecta se está instalado e adapta-se: se faltar, permite instalá-lo com um clique. Depois apresenta o estado das jails e os IP bloqueados e permite ajustar o número de tentativas e a duração do bloqueio de cada jail.",
-    "notInstalledAlt": "Cartão Fail2Ban não instalado com descrição da proteção de SSH, interface web Proxmox e Monitor através de nftables e botão Instalar e configurar Fail2Ban",
     "notInstalledCaption": "Cartão Fail2Ban antes de instalar — a caixa azul visualiza o que a instalação configuraria.",
     "clickBody": "Clique em <em>Instalar e configurar Fail2Ban</em> para abrir um diálogo de confirmação com todas as alterações que o script fará no host:",
     "confirmAlt": "Confirmação Fail2Ban com modo SSH agressivo, proteção Proxmox na porta 8006 e Monitor na porta 8008, detecção nftables, ajuste dos registros journald e proteção SSH MaxAuthTries",
@@ -129,10 +126,8 @@
     "progressAlt": "Painel com registro de instalação Fail2Ban: pacote, journald MaxLevelStore para autenticação, jails, detecção nftables, proteção MaxAuthTries, teste de comunicação fail2ban-client e mensagem final",
     "progressCaption": "Instalação em curso: o painel registra cada passo. A mensagem Connection closed no fim indica que a transmissão terminou.",
     "afterInstall": "Após a instalação, o cartão mostra o estado em tempo real: jails configuradas, IP bloqueados e bloqueios recentes. As abas distinguem <em>Jails e IP bloqueados</em> de <em>Atividade recente</em>, as últimas N entradas do registro Fail2Ban.",
-    "activeAlt": "Cartão Fail2Ban ativo com três jails (proxmenux, proxmox, sshd), contadores de IP bloqueados, bloqueios totais e tentativas malsucedidas e linhas com tentativas, duração do bloqueio, intervalo e engrenagem",
     "activeCaption": "Fail2Ban ativo: as três jails padrão (<code>proxmenux</code>, <code>proxmox</code>, <code>sshd</code>) com configurações de tentativas, duração do bloqueio e intervalo de detecção.",
     "tuneBody": "<strong>Ajustar as regras da jail.</strong> Clique na engrenagem para alterar <em>Max Retries</em>, <em>Ban Time</em> e <em>Find Time</em>, o intervalo móvel em que são contadas as tentativas. Um bloqueio permanente dura até ser removido manualmente. O formulário explica os valores habituais.",
-    "configAlt": "Formulário da jail sshd com Max Retries, Ban Time em segundos, opção Permanent Ban, Find Time, ajuda sobre valores habituais e botão Salvar configuração",
     "configCaption": "Edição da jail sshd: reduza <em>Max Retries</em> se usar SSH apenas a partir da sua sub-rede, ou aumente <em>Ban Time</em> para um painel exposto à Internet.",
     "outro": "O guia <em>Instalação, configuração e desinstalação</em> inclui a instalação manual, a alteração de SSH MaxAuthTries e a relação com o registro <code>proxmenux-auth.log</code>. Consulte <link>ProxMenux → Segurança → Fail2Ban</link>.",
     "calloutTitle": "Sem Fail2Ban, este mecanismo não bloqueia IPs",

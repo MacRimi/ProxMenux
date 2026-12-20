@@ -43,7 +43,6 @@
       "Enregistre une cible webhook dans <code>/etc/pve/notifications.cfg</code>. Sans HTTPS, elle utilise <code>POST http://127.0.0.1:8008/api/notifications/webhook</code> ; avec HTTPS, le récepteur HTTP local du port 8009. Les notifications PVE entrent dans le traitement du Monitor. Voir <pvelink>Intégration webhook PVE</pvelink>.",
       "Lance le thread d’envoi en arrière-plan, qui consulte la file et traite chaque événement."
     ],
-    "activeAlt": "Carte active avec onglets des canaux, nom d’affichage et options avancées d’IA repliables",
     "activeCaption": "État actif : canaux Telegram / Gotify / Discord / e-mail / Pushover / Apprise, nom d’affichage, catégories par canal et section <em>Avancé : amélioration par IA</em>."
   },
   "sources": {

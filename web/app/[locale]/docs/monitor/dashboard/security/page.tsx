@@ -111,7 +111,7 @@ export default async function SecurityTabPage({
       <h3 className="text-xl font-semibold mt-8 mb-3 text-gray-900">{t("auth.heading")}</h3>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/auth-card.png" alt={t("auth.imageAlt")} />
+        <Screenshot src="/monitor/security/auth-card.png" alt={t("auth.cardAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("auth.imageCaption")}</figcaption>
       </figure>
 
@@ -141,7 +141,7 @@ export default async function SecurityTabPage({
       </ul>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/ssl-https-enabled.png" alt={t("ssl.enabledAlt")} />
+        <Screenshot src="/monitor/security/ssl-https-enabled.png" alt={t("ssl.enabledShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("ssl.enabledCaption", { em })}</figcaption>
       </figure>
 
@@ -305,7 +305,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-not-installed.png" alt={t("fail2ban.notInstalledAlt")} />
+        <Screenshot src="/monitor/security/fail2ban-not-installed.png" alt={t("fail2ban.notInstalledShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("fail2ban.notInstalledCaption")}</figcaption>
       </figure>
 
@@ -330,7 +330,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-active.png" alt={t("fail2ban.activeAlt")} />
+        <Screenshot src="/monitor/security/fail2ban-active.png" alt={t("fail2ban.activeShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("fail2ban.activeCaption", { code })}</figcaption>
       </figure>
 
@@ -339,7 +339,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-sshd-config.png" alt={t("fail2ban.configAlt")} />
+        <Screenshot src="/monitor/security/fail2ban-sshd-config.png" alt={t("fail2ban.configShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("fail2ban.configCaption", { em })}</figcaption>
       </figure>
 

@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Linha superior: resumo do armazenamento",
     "intro": "Ao abrir, quatro cartões resumem capacidade total, utilização local, utilização remota e inventário de discos físicos. Dão respostas rápidas; os cartões abaixo contêm os detalhes. Para verificar o host, os administradores podem selecionar “Analisar espaço” acima dos cartões. Para um contêiner LXC ou uma VM em execução, o mesmo botão aparece abaixo do indicador de uso do disco na tela de detalhes.",
-    "imageAlt": "Aba Armazenamento com quatro cartões: capacidade total, utilização local, utilização remota e discos físicos",
     "imageCaption": "Linha superior: capacidade total e número de discos, bytes usados localmente e remotamente e discos físicos por tipo com resumo do estado.",
     "headerCard": "Cartão",
     "headerWhat": "O que mostra",

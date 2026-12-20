@@ -43,7 +43,6 @@
       "Registrerar ett webhookmål i <code>/etc/pve/notifications.cfg</code>. Utan HTTPS används <code>POST http://127.0.0.1:8008/api/notifications/webhook</code>; med HTTPS används den lokala HTTP-mottagaren på port 8009. PVE:s aviseringar går då genom Monitor. Se <pvelink>PVE-webhookintegration</pvelink> nedan.",
       "Startar en sändningstråd i bakgrunden. Den kontrollerar händelsekön och behandlar varje händelse enligt flödet ovan."
     ],
-    "activeAlt": "Aktiverat aviseringskort med statusen Aktiv, kanalflikar, fältet Visningsnamn och den utfällbara delen Avancerat: AI-förbättring",
     "activeCaption": "Aktivt läge med kanalflikar överst (Telegram / Gotify / Discord / e-post / Pushover / Apprise), visningsnamn, kategorier per kanal och delen <em>Avancerat: AI-förbättring</em>."
   },
   "sources": {

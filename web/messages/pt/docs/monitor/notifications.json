@@ -43,7 +43,6 @@
       "Registra o destino webhook em <code>/etc/pve/notifications.cfg</code>. Sem HTTPS usa <code>POST http://127.0.0.1:8008/api/notifications/webhook</code>; com HTTPS usa o listener HTTP local separado na porta 8009. As notificações PVE entram assim no processo do Monitor. Veja <pvelink>Integração webhook PVE</pvelink>.",
       "Inicia o thread de envio em segundo plano, que lê a fila e processa os eventos."
     ],
-    "activeAlt": "Notificações ativas: abas dos canais, nome apresentado e seção expansível de reescrita IA",
     "activeCaption": "Estado ativo: abas Telegram, Gotify, Discord, email, Pushover e Apprise, nome apresentado, categorias por canal e seção <em>Avançadas: melhoria IA</em>."
   },
   "sources": {

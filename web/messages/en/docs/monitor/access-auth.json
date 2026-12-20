@@ -104,7 +104,7 @@
         "notes": "PNG, JPEG, WebP or GIF up to 2 MB. Rendered as a circle in the header and on the profile page. When empty, the header shows the first letter of the display name (or username) on a coloured circle. Can be uploaded, replaced or removed later from the profile page."
       }
     ],
-    "createImageAlt": "Create-user form with mandatory Username + Password fields and the optional Display name + Avatar upload section",
+    "createShotAlt": "Setup Authentication form: setup code, username, password and confirmation, the optional display name and avatar, and the option to use Proxmox VE accounts instead",
     "createImageCaption": "The first-launch create-user form. Display name and avatar are optional — leaving them empty creates the account and falls back to a single-letter circle in the header.",
     "saveCalloutTitle": "One save, three API calls under the hood",
     "saveCalloutBody": "The form submits <code>POST /api/auth/setup</code> first (username + password). On success it uses the freshly-issued JWT to follow up with <code>PUT /api/auth/profile</code> (display name) and <code>POST /api/auth/profile/avatar</code> (avatar bytes) if those fields were filled. Failures on the profile calls are non-fatal — the account is already created and you can finish the profile later from the dedicated page.",
@@ -147,7 +147,7 @@
       "<strong>Session token (login):</strong> 24-hour expiration. Issued by <code>POST /api/auth/login</code>.",
       "<strong>API token (integrations):</strong> 365-day expiration. Issued by <code>POST /api/auth/generate-api-token</code>. Documented separately in the next section."
     ],
-    "loginImageAlt": "Login screen shown after authentication is configured — username and password fields",
+    "loginShotAlt": "Sign-in screen with the ProxMenux Monitor wordmark, the Local account and Proxmox VE tabs, username and password fields, Remember me and Sign In",
     "loginImageCaption": "Once authentication is configured, every visit to the dashboard starts here. With 2FA enabled, the screen asks for the 6-digit code in a second step after the password is accepted.",
     "loginFlowTitle": "Login flow",
     "twofaIntro": "With 2FA enabled, the same call returns <code>requires_totp: true</code> first. Re-issue with the 6-digit code:",

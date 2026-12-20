@@ -43,7 +43,7 @@
       "Registra un destino webhook de Proxmox en <code>/etc/pve/notifications.cfg</code>. Sin HTTPS usa <code>POST http://127.0.0.1:8008/api/notifications/webhook</code>; con HTTPS usa el receptor HTTP local del puerto 8009. Las notificaciones PVE entran en el proceso de envío del Monitor. Consulta <pvelink>Integración del webhook de PVE</pvelink>.",
       "Inicia el hilo de envío en segundo plano, que consulta la cola y procesa cada evento según el esquema anterior."
     ],
-    "activeAlt": "Tarjeta de notificaciones activada con pestañas de canales, nombre visible y opciones avanzadas de IA",
+    "activeShotAlt": "Tarjeta Notifications tras activarla: insignia Active, las seis pestañas de canales, Display name, Notification language, el interruptor AI enhancement y Notification history",
     "activeCaption": "Estado activo: pestañas de canales en la parte superior (Telegram / Gotify / Discord / correo electrónico / Pushover / Apprise), campo Nombre para mostrar, lista de categorías de cada canal y sección desplegable <em>Avanzado: mejora con IA</em>."
   },
   "sources": {

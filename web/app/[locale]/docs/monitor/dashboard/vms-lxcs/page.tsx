@@ -301,7 +301,7 @@ export default async function VmsLxcsTabPage({
       <figure className="my-4">
         <Screenshot
           src="/monitor/vms-modal-backups.png"
-          alt={t("drillIn.backupsImageAlt")}
+          alt={t("drillIn.backupsShotAlt")}
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
           {t("drillIn.backupsImageCaption")}

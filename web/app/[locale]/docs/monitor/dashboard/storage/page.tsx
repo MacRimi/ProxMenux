@@ -125,7 +125,7 @@ export default async function StorageTabPage({
       <figure className="my-6">
         <Screenshot
           src="/monitor/storage-top-row.png"
-          alt={t("topRow.imageAlt")}
+          alt={t("topRow.cardsAlt")}
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
           {t("topRow.imageCaption")}

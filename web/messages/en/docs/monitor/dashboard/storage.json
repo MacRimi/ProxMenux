@@ -24,7 +24,7 @@
   "topRow": {
     "heading": "Top row: storage at-a-glance",
     "intro": "Opening the Storage tab lands you on a four-card summary of the host's storage state — total capacity, what's used locally, what's used on remote storages, and the physical-disk inventory. Each card is a one-line answer to a common question; the cards below the row are where you drill into the detail. Administrators can select “Analyze space” above the cards to check the host. For a running LXC or VM, look under disk usage in the guest details.",
-    "imageAlt": "Storage tab — top row of four stat cards: Total Storage, Local Used, Remote Used, Physical Disks",
+    "cardsAlt": "Storage tab: four cards with the storage used split into local, remote and free, the local and remote usage with their percentage, and the physical disks with their total capacity, a temperature badge and the count by type",
     "imageCaption": "Top row of the Storage tab — total capacity and disk count, used bytes split into local vs remote storages, and a typed breakdown of physical disks with their health summary.",
     "headerCard": "Card",
     "headerWhat": "What it shows",
