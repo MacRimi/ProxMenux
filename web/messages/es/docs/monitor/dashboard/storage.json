@@ -90,7 +90,8 @@
       "<strong>DEGRADED</strong>: amarillo. El pool sirve datos, pero al menos un dispositivo no está disponible; hay que gestionar su sustitución.",
       "<strong>FAULTED</strong> / <strong>UNAVAIL</strong> / <strong>SUSPENDED</strong>: rojo. El pool no sirve datos y requiere intervención inmediata."
     ],
-    "outro": "El estado ZFS y SMART de cada disco contribuyen a la categoría <em>Discos y E/S</em> de <link>Health Monitor</link>."
+    "outro": "El estado ZFS y SMART de cada disco contribuyen a la categoría <em>Discos y E/S</em> de <link>Health Monitor</link>.",
+    "bootDisks": "En los detalles del pool raíz de un host instalado sobre ZFS, <strong>Boot disks</strong> lista cada disco del pool con su partición de arranque, y los administradores pueden reemplazar un disco, añadir un espejo o ampliar el pool desde ahí, como se describe en <link>Discos de arranque de Proxmox (ZFS)</link>."
   },
   "physical": {
     "heading": "Discos físicos y estado SMART",

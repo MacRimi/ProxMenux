@@ -144,6 +144,7 @@
       "diskImportLxc": "Import Disk to LXC",
       "diskFormat": "Format / Wipe Physical Disk",
       "diskSmart": "SMART Disk Health & Test",
+      "diskZfsBoot": "Proxmox Boot Disks (ZFS)",
       "storageShareManager": "Storage & Share Manager",
       "storageShareOverview": "Overview",
       "hostStorage": "Host storage integration",

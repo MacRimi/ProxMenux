@@ -81,6 +81,11 @@ export default async function StorageTabPage({
   const thresholdsLink = (chunks: React.ReactNode) => (
     <Link href="/docs/monitor/dashboard/settings#status-colours" className="text-blue-700 hover:underline">{chunks}</Link>
   )
+  const zfsBootLink = (chunks: React.ReactNode) => (
+    <Link href="/docs/disk-manager/zfs-boot-disks" className="text-blue-600 hover:underline">
+      {chunks}
+    </Link>
+  )
   const zfsHmLink = (chunks: React.ReactNode) => (
     <Link href="/docs/monitor/health-monitor" className="text-blue-600 hover:underline">{chunks}</Link>
   )
@@ -236,6 +241,9 @@ export default async function StorageTabPage({
       </ul>
       <p className="mb-6 text-gray-800 leading-relaxed">
         {t.rich("zfs.outro", { em, link: zfsHmLink })}
+      </p>
+      <p className="mb-4 text-gray-800 leading-relaxed">
+        {t.rich("zfs.bootDisks", { strong, link: zfsBootLink })}
       </p>
 
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("physical.heading")}</h2>

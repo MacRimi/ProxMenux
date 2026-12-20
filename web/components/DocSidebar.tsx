@@ -198,6 +198,7 @@ export const sidebarItems: MenuItem[] = [
           { title: "Import Disk to LXC", i18nKey: "diskImportLxc", href: "/docs/disk-manager/import-disk-lxc" },
           { title: "Format / Wipe Physical Disk", i18nKey: "diskFormat", href: "/docs/disk-manager/format-disk" },
           { title: "SMART Disk Health & Test", i18nKey: "diskSmart", href: "/docs/disk-manager/smart-disk-test" },
+          { title: "Proxmox Boot Disks (ZFS)", i18nKey: "diskZfsBoot", href: "/docs/disk-manager/zfs-boot-disks" },
         ],
       },
 

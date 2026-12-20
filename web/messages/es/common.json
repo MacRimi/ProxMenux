@@ -144,6 +144,7 @@
       "diskImportLxc": "Importar disco a LXC",
       "diskFormat": "Formatear / borrar disco físico",
       "diskSmart": "Salud y test SMART de disco",
+      "diskZfsBoot": "Discos de arranque de Proxmox (ZFS)",
       "storageShareManager": "Almacenamiento y compartición",
       "storageShareOverview": "Resumen",
       "hostStorage": "Integración de almacenamiento en host",

@@ -40,7 +40,8 @@
     "utilitiesBody": "Host-side tools that operate on the disks themselves, independently of any VM or container.",
     "utilitiesItems": [
       "Format / Wipe Physical Disk",
-      "SMART Disk Health & Test"
+      "SMART Disk Health & Test",
+      "Proxmox boot disks (ZFS)"
     ]
   },
   "vm": {
@@ -94,6 +95,12 @@
         "href": "/docs/disk-manager/smart-disk-test",
         "title": "SMART Disk Health & Test",
         "description": "Run SMART health checks and short / long self-tests on SATA, SAS and NVMe drives. Exports JSON for the Monitor."
+      },
+      {
+        "icon": "HardDrive",
+        "href": "/docs/disk-manager/zfs-boot-disks",
+        "title": "Proxmox boot disks (ZFS)",
+        "description": "Replace a disk of the ZFS root pool, add a mirror to a single-disk pool or grow the pool, keeping every disk bootable."
       }
     ]
   },

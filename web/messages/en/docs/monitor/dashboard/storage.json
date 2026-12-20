@@ -90,7 +90,8 @@
       "<strong>DEGRADED</strong> — yellow. Pool is serving data but at least one device is unavailable; replacement window starts.",
       "<strong>FAULTED</strong> / <strong>UNAVAIL</strong> / <strong>SUSPENDED</strong> — red. Pool not serving data; immediate intervention required."
     ],
-    "outro": "Both ZFS state and the per-disk SMART status feed the <em>Disks & I/O</em> category of the <link>Health Monitor</link>."
+    "outro": "Both ZFS state and the per-disk SMART status feed the <em>Disks & I/O</em> category of the <link>Health Monitor</link>.",
+    "bootDisks": "In the details of the root pool of a host installed on ZFS, <strong>Boot disks</strong> lists every disk of the pool with its boot partition, and administrators can replace a disk, add a mirror or grow the pool from there, as described in <link>Proxmox boot disks (ZFS)</link>."
   },
   "physical": {
     "heading": "Physical Disks & SMART Status",
