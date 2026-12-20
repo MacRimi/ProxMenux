@@ -10079,6 +10079,7 @@
   "This action will:": "Denna åtgärd kommer att:",
   "This application cannot be recovered yet:": "Denna applikation kan inte återställas ännu:",
   "This application cannot be recovered yet; nothing was changed:": "Denna applikation kan inte återställas ännu; ingenting ändrades:",
+  "This application is already installed on this node.": "Programmet är redan installerat på den här noden.",
   "This application is not an Immich installed by ProxMenux": "Denna applikation är inte en Immich installerad av ProxMenux",
   "This application is not in the OCI catalog.": "Denna applikation finns inte i OCI-katalogen.",
   "This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?": "Den här applikationen är under watchdog: den startas om automatiskt när den kraschar. Stänga av watchdog?",

@@ -208,7 +208,7 @@
             "rows": [
               [
                 "Applicazione OCI",
-                "L’installazione di OCI manager Apps, in modalità predefinita o avanzata. Richiede Proxmox VE 9.1 o successivo; su una versione precedente l’installazione si ferma nel terminale con quel messaggio. L’applicazione installata si gestisce poi come descritto in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>."
+                "L’installazione di OCI manager Apps, in modalità predefinita o avanzata. Richiede Proxmox VE 9.1 o successivo; su una versione precedente l’installazione si ferma nel terminale con quel messaggio. L’applicazione installata si gestisce poi come descritto in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>. Se hai il permesso di installare applicazioni, puoi vedere quali ricette OCI sono già installate su questo nodo. Per queste ricette entrambi i pulsanti restano disattivati anche se il container è fermo. Un’applicazione con più container viene conteggiata una sola volta. Per installare un’altra copia, apri OCI manager Apps dal menu della console."
               ],
               [
                 "Strumento di ProxMenux o VM",

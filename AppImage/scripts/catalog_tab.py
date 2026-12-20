@@ -8,6 +8,7 @@ as the menu.
 from __future__ import annotations
 
 import copy
+from functools import lru_cache
 import html
 import json
 import os
@@ -167,16 +168,21 @@ def _deep_merge(target: dict, overlay: dict) -> None:
             target[key] = copy.deepcopy(value)
 
 
-def _oci_template(item: dict) -> dict:
-    """The recipe of an application with its overlay applied, as the engine
-    composes it, limited to what the sheet shows."""
-    root = lxc_apps.oci_catalog_dir()
+def _recipe_paths(root: str, item: dict) -> tuple[str, str]:
     relative = item.get("template") or ""
     if not relative and str(item.get("curated_path") or "").startswith("catalog/"):
         relative = item["curated_path"][len("catalog/"):]
-    template = _read_json(os.path.join(root, relative)) if relative else None
+    return (os.path.join(root, relative) if relative else "",
+            os.path.join(root, "overlays", f"{item['id']}.json"))
+
+
+def _oci_template(item: dict) -> dict:
+    """The recipe of an application with its overlay applied, as the engine
+    composes it, limited to what the sheet shows."""
+    source, override = _recipe_paths(lxc_apps.oci_catalog_dir(), item)
+    template = _read_json(source) if source else None
     template = template if isinstance(template, dict) else {}
-    overlay = _read_json(os.path.join(root, "overlays", f"{item['id']}.json"))
+    overlay = _read_json(override)
     if isinstance(overlay, dict):
         overlay = {k: v for k, v in overlay.items() if k not in ("environment_overrides", "environment_additions")}
         _deep_merge(template, overlay)
@@ -239,6 +245,53 @@ def _catalog_recipes() -> tuple[dict, dict, dict]:
     with _shots_lock:
         _shots_cache = (root, shots, {key: [i["id"] for i in items] for key, items in by_name.items()}, containers)
     return shots, _shots_cache[2], containers
+
+
+@lru_cache(maxsize=2048)
+def _recipe_key(path: str, stamp: tuple) -> str:
+    with open(path, encoding="utf-8") as handle:
+        key = json.load(handle).get("id")
+    return key if isinstance(key, str) else ""
+
+
+def _file_key(path: str) -> str:
+    # A host upgrade can replace a catalog at the same path. Cache only the
+    # id from each unchanged file, never whether it is installed.
+    try:
+        info = os.stat(path)
+    except FileNotFoundError:
+        return ""
+    return _recipe_key(path, (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size))
+
+
+def installed_oci() -> dict:
+    """Only public ids for this catalog, fresh even on an unchanged catalog.
+    Run the same reader as the wizard, also after a host engine upgrade."""
+    helper = os.path.join(lxc_apps._OCI_ENGINE_DIR, "remote", "oci_catalog_installed.py")
+    try:
+        os.stat(helper)
+    except FileNotFoundError:
+        return {"installed": [], "supported": False}  # Older host engine.
+    result = subprocess.run([sys.executable, helper], capture_output=True, timeout=10, check=True)
+    keys = json.loads(result.stdout)
+    if not isinstance(keys, list) or not all(isinstance(key, str) and key for key in keys):
+        raise ValueError("Invalid OCI inventory")
+    if not keys:
+        return {"installed": []}
+    installed = set(keys)
+    root = lxc_apps.oci_catalog_dir()
+    found = set()
+    with open(os.path.join(root, "index.json"), encoding="utf-8") as handle:
+        items = json.load(handle)["applications"]
+    for item in items:
+        if not item.get("id") or item.get("hidden") or not item.get("automatic_install_candidate"):
+            continue
+        # Some entries have no template_id. Use the same files as the sheet,
+        # with the overlay taking precedence over the original recipe.
+        source, override = _recipe_paths(root, item)
+        if (_file_key(override) or _file_key(source)) in installed:
+            found.add(item["id"])
+    return {"installed": sorted(found)}
 
 
 _same_lock = threading.Lock()

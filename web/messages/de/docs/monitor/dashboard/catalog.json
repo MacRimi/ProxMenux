@@ -208,7 +208,7 @@
             "rows": [
               [
                 "OCI-Anwendung",
-                "Die Installation von OCI manager Apps im Standard- oder erweiterten Modus. Sie erfordert Proxmox VE 9.1 oder neuer; bei einer älteren Version bricht die Installation im Terminal mit dieser Meldung ab. Die installierte Anwendung wird danach wie unter <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink> beschrieben verwaltet."
+                "Die Installation von OCI manager Apps im Standard- oder erweiterten Modus. Sie erfordert Proxmox VE 9.1 oder neuer; bei einer älteren Version bricht die Installation im Terminal mit dieser Meldung ab. Die installierte Anwendung wird danach wie unter <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink> beschrieben verwaltet. Mit der Berechtigung zum Installieren sehen Sie, welche OCI-Rezepte auf diesem Knoten bereits installiert sind. Beide Schaltflächen bleiben dafür deaktiviert, auch wenn der Container gestoppt ist. Eine Anwendung mit mehreren Containern zählt nur einmal. Für eine weitere Kopie öffnen Sie OCI manager Apps im Konsolenmenü."
               ],
               [
                 "ProxMenux-Werkzeug oder VM",

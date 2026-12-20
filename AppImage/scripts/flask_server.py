@@ -14854,6 +14854,23 @@ def api_catalog_items():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/catalog/installed-oci', methods=['GET'])
+@require_auth
+def api_catalog_installed_oci():
+    """Installation actions need both the Menux area and execution rights."""
+    from jwt_middleware import permission_error
+    error = permission_error('execute')
+    if error is not None:
+        return error
+    try:
+        import catalog_tab
+        response = jsonify(catalog_tab.installed_oci())
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except Exception:
+        return jsonify({'error': 'OCI inventory unavailable'}), 503
+
+
 @app.route('/api/catalog/items/<kind>/<item_id>', methods=['GET'])
 @require_auth
 def api_catalog_item(kind, item_id):
