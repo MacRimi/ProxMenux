@@ -20,21 +20,22 @@ interface ReleaseNote {
 
 export const CHANGELOG: Record<string, ReleaseNote> = {
   "1.3.0": {
-    date: "December 2026",
+    date: "December 20, 2026",
     changes: {
       added: [
-        "ProxMenux plugins in the Catalog: EasyZFS, ProxDnx and AOOSTAR LCD cards, and blocks that plugins add to the Monitor pages.",
         "Virtual machines from official cloud images and from templates with cloud-init or Cloudbase-Init, in the menu and the Monitor.",
-        "Snapshots of VMs and LXC with an age warning, a storage analysis on demand and SAS SMART tests in progress (contributed by @jcastro).",
-        "The ZFS boot disks of Proxmox replaced or mirrored from Disk Manager, and the list of pending host updates.",
+        "ProxMenux plugins in the Catalog: EasyZFS inside the Storage page, ProxDnx and AOOSTAR LCD cards, and blocks that plugins add to the Monitor pages.",
+        "Disk Manager replaces and mirrors the ZFS boot disks of Proxmox.",
+        "The firewall of each VM and LXC (contributed by @Vaso73), storage analysis and cleanup, and snapshots with an age warning (contributed by @jcastro).",
+        "The image updates of an OCI application can be blocked while it is still announced (contributed by @jcastro), and 27 applications join the catalog.",
       ],
       changed: [
-        "OCI manager Apps: updates keep the settings changed in Proxmox, list the Proxmox snapshots they would remove and ask first, and Modify adds a private network.",
-        "High CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro); System Logs can hide entries by text (suggested by @V4ler1an).",
+        "OCI manager Apps: updates keep what you change in Proxmox, list the Proxmox snapshots they would remove and ask first, and Modify adds a private network.",
+        "The Hardware page maps the memory slots and watches every processor; high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro).",
       ],
       fixed: [
-        "Security hardening of ProxMenux Monitor: a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values.",
-        "An OCI update that fails on a container created before Proxmox VE 9.3 restores the previous installation.",
+        "Security hardening of ProxMenux Monitor: a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), read-only accounts see variable names without their values, and a damaged login file keeps the Monitor closed.",
+        "Interrupted OCI operations recover without losing data, also on containers created before Proxmox VE 9.3.",
       ],
     },
   },
@@ -403,9 +404,9 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
 // that haven't been curated by hand.
 const CURRENT_VERSION_FEATURES = [
   {
-    icon: <Shield className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.securityHardening",
-    text: "Security — a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values.",
+    icon: <Server className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.cloudImageVms",
+    text: "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
   },
   {
     icon: <Puzzle className="h-5 w-5" />,
@@ -413,39 +414,24 @@ const CURRENT_VERSION_FEATURES = [
     text: "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
   },
   {
-    icon: <Server className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.cloudImageVms",
-    text: "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
-  },
-  {
-    icon: <History className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.guestSnapshots",
-    text: "Snapshots of VMs and LXC — the details of a guest list its snapshots with their creation time, and an optional age limit warns about each snapshot older than it (contributed by @jcastro).",
+    icon: <Shield className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.guestFirewall",
+    text: "Firewall of each VM and LXC — its rules, aliases, IP sets and filtering options are edited from its details in the Monitor (contributed by @Vaso73).",
   },
   {
     icon: <HardDrive className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.storageTools",
-    text: "Storage — a read-only analysis of the space used on the host, an LXC or a VM, SAS SMART tests with their progress (contributed by @jcastro), and the ZFS boot disks of Proxmox replaced or mirrored from Disk Manager.",
-  },
-  {
-    icon: <ArrowUpCircle className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.pendingHostUpdates",
-    text: "Pending host updates — the list of what a host update would install, each package with its installed and new version, and the security updates marked.",
+    key: "releaseNotes.currentFeatures.storageBootDisks",
+    text: "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
   },
   {
     icon: <RefreshCw className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.ociUpdateSafety",
-    text: "OCI manager Apps — updates keep what you change in Proxmox and list the Proxmox snapshots they would remove before asking, Modify adds a private network, and new applications such as Unsloth, Penpot and Documenso join the catalog.",
+    key: "releaseNotes.currentFeatures.ociUpdateProtection",
+    text: "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
   },
   {
-    icon: <Bell className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.notificationDetails",
-    text: "Notifications — high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro), and a failed service arrives as one message that says why.",
-  },
-  {
-    icon: <ScrollText className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.hiddenLogEntries",
-    text: "System Logs and GPU — entries can be hidden by a text they contain (suggested by @V4ler1an), and the GPU details show the memory it shares with the system.",
+    icon: <Cpu className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.hardwareMemoryCpu",
+    text: "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several.",
   },
 ]
 

@@ -4848,7 +4848,11 @@
       "ociUpdateSafety": "OCI manager Apps — las actualizaciones conservan lo que cambias en Proxmox y listan los snapshots de Proxmox que eliminarían antes de preguntar, Modificar añade una red privada, y llegan al catálogo aplicaciones nuevas como Unsloth, Penpot y Documenso.",
       "notificationDetails": "Notificaciones — las alertas de CPU alta nombran los procesos que más consumen y Telegram puede entregar los avisos sin sonido (aportado por @jcastro), y un servicio que falla llega como un solo mensaje que dice por qué.",
       "hiddenLogEntries": "Registros del sistema y GPU — las entradas se pueden ocultar por un texto que contienen (sugerido por @V4ler1an), y los detalles de la GPU muestran la memoria que comparte con el sistema.",
-      "securityHardening": "Seguridad — una clave de IA guardada solo se envía a la dirección con la que se guardó (avisado por Nguyễn Hưng), y las cuentas de solo lectura ven los nombres de las variables sin sus valores."
+      "securityHardening": "Seguridad — una clave de IA guardada solo se envía a la dirección con la que se guardó (avisado por Nguyễn Hưng), y las cuentas de solo lectura ven los nombres de las variables sin sus valores.",
+      "guestFirewall": "Cortafuegos de cada VM y LXC — sus reglas, alias, conjuntos de IP y opciones de filtrado se editan desde sus detalles en el Monitor (aportado por @Vaso73).",
+      "storageBootDisks": "Almacenamiento — Disk Manager sustituye y pone en espejo los discos de arranque ZFS de Proxmox, y el Monitor muestra qué ocupa espacio en el host, un LXC o una VM y lo libera tras una vista previa (aportado por @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — las actualizaciones de imagen de una aplicación se pueden bloquear sin dejar de recibir los avisos (aportado por @jcastro), las actualizaciones conservan lo que cambias en Proxmox y llegan 27 aplicaciones al catálogo.",
+      "hardwareMemoryCpu": "Página Hardware — un mapa de las ranuras de memoria con cada módulo y lo que admite la placa, y la temperatura de cada procesador en los servidores que tienen varios."
     }
   },
   "network": {

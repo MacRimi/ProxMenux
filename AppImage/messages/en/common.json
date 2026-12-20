@@ -5157,7 +5157,11 @@
       "ociUpdateSafety": "OCI manager Apps — updates keep what you change in Proxmox and list the Proxmox snapshots they would remove before asking, Modify adds a private network, and new applications such as Unsloth, Penpot and Documenso join the catalog.",
       "notificationDetails": "Notifications — high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro), and a failed service arrives as one message that says why.",
       "hiddenLogEntries": "System Logs and GPU — entries can be hidden by a text they contain (suggested by @V4ler1an), and the GPU details show the memory it shares with the system.",
-      "securityHardening": "Security — a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values."
+      "securityHardening": "Security — a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values.",
+      "guestFirewall": "Firewall of each VM and LXC — its rules, aliases, IP sets and filtering options are edited from its details in the Monitor (contributed by @Vaso73).",
+      "storageBootDisks": "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
+      "hardwareMemoryCpu": "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several."
     }
   },
   "network": {
