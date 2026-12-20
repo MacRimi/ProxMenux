@@ -174,6 +174,13 @@ def check_selected(project, row):
         record = instances.read(instances.ROOT, row['vmid'])
         config = _selected_configuration(row['vmid'])
         marker = instances.identity(config)
+        if instances.unpublished_member(record):
+            # There is no published stack contract yet. Never infer ownership
+            # from a missing mark, a service name or an intended VMID.
+            import oci_remove
+            reason = 'matched' if marker == record['installation_id'] else 'identity-unconfirmed'
+            return dict(public_row(record, {'reason': reason}),
+                        incomplete=oci_remove.incomplete_token(record, config))
         if marker == record['installation_id']:
             reason = 'matched'
         elif marker is None:
@@ -709,16 +716,17 @@ def _manage_incomplete(project, ui, row, action=None, runner=None):
     """An installation that did not complete keeps its container, which still
     carries its mark: it can be removed, with the checks of any removal, and
     one kept when its start check ran out of time can be checked again. Only
-    a person does either. A running installation holds the registry lock the
-    check of the container waited for."""
+    a person does either. A stack child cannot complete on its own."""
     if runner is None and not getattr(ui, 'unattended', False) and action in (None, 'remove', 'check'):
         sys.path.insert(0, str(project / 'remote'))
         import oci_instances as instances
-        resumable = instances.resume_state(instances.ROOT, row['vmid']) is not None
+        token = row.get('incomplete')
+        resumable = not token and instances.resume_state(instances.ROOT, row['vmid']) is not None
         if action is None:
             options = [('check', translate('Check again: whether the application answers now, and finish the installation'))] \
                 if resumable else []
-            options.append(('remove', translate('Remove: delete the application and its containers')))
+            options.append(('remove', translate('Remove only this container') if token else
+                            translate('Remove: delete the application and its containers')))
             action = ui.choose(translate('The installation of this application did not complete; its container was kept.'),
                                options, options[0][0])
         if action == 'check':
@@ -728,6 +736,8 @@ def _manage_incomplete(project, ui, row, action=None, runner=None):
                 return False
             return _check_again(project, ui, row['vmid'])
         if action == 'remove':
+            if token:
+                return _remove(project, ui, row['vmid'], incomplete=token)
             return _remove(project, ui, row['vmid'])
         return False
     _unmatched(ui)
@@ -815,7 +825,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
     row = check_selected(project, row)
     if row['reason'] != 'matched':
         if (action in (None, 'remove') and runner is None and not getattr(ui, 'unattended', False)
-                and not (row.get('pending') or row.get('stack_pending'))):
+                and not (row.get('pending') or row.get('stack_pending') or row.get('incomplete'))):
             if row['reason'] == 'unmarked':
                 return _manage_unmarked(project, ui, row, action)
             # A container of a stack is never forgotten alone: the other
@@ -833,6 +843,8 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
     if runner is not None and (row.get('pending') or row.get('stack_pending')):
         ui.message(translate('Finish or recover pending OCI operations before preparing a batch.'), translate('OCI management'))
         return False
+    if row.get('incomplete'):
+        return _manage_incomplete(project, ui, row, action, runner)
     # Checking again is for an installation kept when its start check ran out of time.
     if action == 'check' and (row['stack'] or row['pending'] or row['status'] not in ('failed', 'installing')):
         ui.message(translate('Only an installation that did not complete can be checked again.'), translate('OCI management'))
@@ -972,7 +984,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
                           translate('Recover OCI') if action == 'recover' else translate('OCI management'))
 
 
-def _removal_summary(project, vmid, answers=None, targeted=None):
+def _removal_summary(project, vmid, answers=None, targeted=None, incomplete=None):
     """What the removal deletes and what it keeps, read from the containers
     themselves. A container of a multi-container application is never removed
     on its own, unless the main container of its application is gone.
@@ -988,7 +1000,7 @@ def _removal_summary(project, vmid, answers=None, targeted=None):
             return _selected_configuration(member)
         except (OSError, RuntimeError, subprocess.SubprocessError):
             return None
-    primary_id, primary, plan = oci_remove.removal_plan(instances.ROOT, vmid, reader, answers)
+    primary_id, primary, plan = oci_remove.removal_plan(instances.ROOT, vmid, reader, answers, incomplete)
     members = [member for member, *_ in plan]
     # In a stack the main container's own template is that of its service.
     titles = [((primary.get(key) or {}).get('template') or {}).get('catalog_ui', {}).get('title')
@@ -1023,14 +1035,16 @@ def _removal_summary(project, vmid, answers=None, targeted=None):
     for path in oci_remove.host_directories_of([record for _, record, _, _ in plan if record]):
         if path not in kept:
             kept.append(path)
-    network = oci_remove.private_network(primary)
+    network = oci_remove.private_network(primary, plan[0][2] if incomplete else None)
     bridge = network[0] if network else None
     removed = {member for member, _, _, state in plan if state not in ('other', 'kept')}
     if targeted is not None:
         targeted[:] = sorted(removed)
     partial = len(removed) < len(members)
     text = []
-    if oci_remove.leftover_member(primary) and not partial:
+    if incomplete:
+        text += [translate('This installation did not finish. Only the selected container will be removed. Review the other containers separately.'), '']
+    elif oci_remove.leftover_member(primary) and not partial:
         text += [translate('The main container of the application this container belonged to no longer exists: '
                            'only this container is targeted for removal.'), '']
     elif len(members) > 1 and partial:
@@ -1097,11 +1111,11 @@ def _unmatched(ui):
         ui.unmatched = True
 
 
-def _remove(project, ui, vmid):
+def _remove(project, ui, vmid, incomplete=None):
     answers, targeted = {}, []
     while True:
         try:
-            summary = _removal_summary(project, vmid, answers, targeted)
+            summary = _removal_summary(project, vmid, answers, targeted, incomplete)
             break
         except (OSError, ValueError, KeyError) as error:
             unconfirmed = getattr(error, 'members', None)
@@ -1129,6 +1143,8 @@ def _remove(project, ui, vmid):
         return False
     choices = [argument for member, answer in sorted(answers.items())
                for argument in ('--confirmed' if answer else '--kept', str(member))]
+    if incomplete:
+        choices.extend(['--incomplete', incomplete])
     return _run_lifecycle([sys.executable, str(project / 'remote/oci_remove.py'), str(vmid), *choices],
                           translate('Remove OCI'))
 
