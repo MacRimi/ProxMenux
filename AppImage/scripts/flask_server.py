@@ -8111,6 +8111,26 @@ def get_hardware_live_info():
     return result
 
 
+def _number_processors(temperatures):
+    """With several processors, each CPU reading says which one it belongs
+    to (1, 2...): every processor has its own sensor chip, such as
+    coretemp-isa-0000 and coretemp-isa-0001, and the readings repeat the same
+    names ("Core 0") on each."""
+    chips = {}
+    for entry in temperatures:
+        chip = entry.get('_chip') or ''
+        driver = chip.split('-', 1)[0]
+        if entry.get('type') == 'cpu' and driver in vital_signs.PER_PROCESSOR_DRIVERS:
+            chips.setdefault(driver, [])
+            if chip not in chips[driver]:
+                chips[driver].append(chip)
+    for entry in temperatures:
+        chip = entry.pop('_chip', None) or ''
+        found = chips.get(chip.split('-', 1)[0], [])
+        if entry.get('type') == 'cpu' and len(found) > 1:
+            entry['processor'] = found.index(chip) + 1
+
+
 def get_temperature_info():
     """Get detailed temperature information from sensors command"""
     temperatures = []
@@ -8184,6 +8204,7 @@ def get_temperature_info():
                             entry = {
                                 'name': identified_name,
                                 'original_name': sensor_name,
+                                '_chip': current_chip,
                                 'current': temp_value,
                                 'high': high_value,
                                 'critical': crit_value,
@@ -8208,6 +8229,8 @@ def get_temperature_info():
     except Exception as e:
         # print(f"[v0] Error getting temperature info: {e}")
         pass
+
+    _number_processors(temperatures)
 
     # lm-sensors already prints hwmon power inputs; read sysfs only without it.
     if not sensors_output:
@@ -10307,8 +10330,10 @@ def api_system():
         try:
             temp_sensor = vital_signs.cpu_sensor()[0]
             temp_driver_hint = vital_signs.missing_cpu_driver()
+            # With several processors the temperature is the hottest one's.
+            temp_packages = vital_signs.cpu_packages()
         except Exception:
-            temp_sensor, temp_driver_hint = None, None
+            temp_sensor, temp_driver_hint, temp_packages = None, None, []
         
         # Get uptime
         uptime = get_uptime()
@@ -10344,6 +10369,7 @@ def api_system():
             'temperature': temp,
             'temperature_sensor': temp_sensor,
             'temperature_driver_hint': temp_driver_hint,
+            'temperature_packages': temp_packages if len(temp_packages) > 1 else [],
             'temperature_sparkline': temp_sparkline,
             'uptime': uptime,
             'load_average': list(load_avg),

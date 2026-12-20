@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -342,10 +343,38 @@ class Monitor:
     build_power_sources = staticmethod(hardware_monitor.build_power_sources)
 
 
+class ProcessorNumbers(unittest.TestCase):
+    """Each processor has its own sensor chip and repeats the same reading
+    names: with several, every CPU reading says which processor it is."""
+
+    def number(self, temperatures):
+        namespace = flask_functions(("_number_processors",), {
+            "vital_signs": SimpleNamespace(PER_PROCESSOR_DRIVERS=("coretemp", "k10temp", "zenpower"))})
+        namespace["_number_processors"](temperatures)
+        return temperatures
+
+    def test_two_processors_are_numbered_by_their_chip(self):
+        readings = self.number([
+            {"name": "CPU Package", "type": "cpu", "_chip": "coretemp-isa-0000"},
+            {"name": "CPU Core 0", "type": "cpu", "_chip": "coretemp-isa-0000"},
+            {"name": "CPU Package", "type": "cpu", "_chip": "coretemp-isa-0001"},
+            {"name": "CPU Core 0", "type": "cpu", "_chip": "coretemp-isa-0001"},
+            {"name": "NVMe SSD", "type": "nvme", "_chip": "nvme-pci-0100"},
+        ])
+        self.assertEqual([r.get("processor") for r in readings], [1, 1, 2, 2, None])
+        self.assertFalse(any("_chip" in r for r in readings))
+
+    def test_one_processor_gets_no_number(self):
+        readings = self.number([{"name": "CPU Package", "type": "cpu", "_chip": "coretemp-isa-0000"},
+                                {"name": "CPU", "type": "cpu", "_chip": "acpitz-acpi-0"}])
+        self.assertEqual([r.get("processor") for r in readings], [None, None])
+
+
 class CollectionTests(unittest.TestCase):
     def temperature_info(self, monitor, sensors_output=""):
-        namespace = flask_functions(("get_temperature_info",), {
+        namespace = flask_functions(("get_temperature_info", "_number_processors"), {
             "re": re, "hardware_monitor": monitor, "hardware_sysfs": hardware_sysfs,
+            "vital_signs": SimpleNamespace(PER_PROCESSOR_DRIVERS=("coretemp", "k10temp", "zenpower")),
             "get_storage_temperatures": lambda: ([], set()),
             "get_cached_sensors_output": lambda: sensors_output,
             "_sensor_chip_facts": lambda chip: {},

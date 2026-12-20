@@ -39,6 +39,7 @@ interface SystemData {
   // The sensor the temperature comes from, and the module that would give
   // the CPU's own sensor when it is not loaded (k10temp, coretemp).
   temperature_sensor?: string | null
+  temperature_packages?: number[] // one per processor, when there are several
   temperature_driver_hint?: string | null
   temperature_sparkline?: TempDataPoint[]
   uptime: string
@@ -641,6 +642,12 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                 {tempStatus.status}
               </Badge>
             </div>
+            {/* Several processors: the figure is the hottest one's; each one below. */}
+            {systemData.temperature > 0 && (systemData.temperature_packages?.length ?? 0) > 1 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {systemData.temperature_packages!.map((value, index) => `CPU ${index + 1} ${Math.round(value)}°C`).join(" · ")}
+              </p>
+            )}
             {systemData.temperature > 0 && systemData.temperature_sparkline && systemData.temperature_sparkline.length > 1 ? (
               <div className="mt-2 h-10">
                 <ResponsiveContainer width="100%" height="100%">

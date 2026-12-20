@@ -1117,10 +1117,11 @@ export default function Hardware() {
                     {groupAndSortTemperatures(hardwareData.temperatures).CPU.length}
                   </Badge>
                 </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  {groupAndSortTemperatures(hardwareData.temperatures).CPU.map((temp, index) => {
+                {(() => {
+                  const cpuTemps = groupAndSortTemperatures(hardwareData.temperatures).CPU
+                  const reading = (temp: Temperature, index: number) => {
                     const percentage =
-                      temp.critical > 0 ? (temp.current / temp.critical) * 100 : (temp.current / 100) * 100
+                      temp.critical && temp.critical > 0 ? (temp.current / temp.critical) * 100 : temp.current
                     const isHot = temp.current > (temp.high || 80)
                     const isCritical = temp.current > (temp.critical || 90)
 
@@ -1143,8 +1144,25 @@ export default function Hardware() {
                         {temperatureCaption(temp) && <span className="text-xs text-muted-foreground">{temperatureCaption(temp)}</span>}
                       </div>
                     )
-                  })}
-                </div>
+                  }
+                  // Several processors: the readings of each one together, under its number.
+                  const processors = [...new Set(cpuTemps.map((temp) => temp.processor).filter((n): n is number => !!n))].sort((a, b) => a - b)
+                  if (processors.length < 2) {
+                    return <div className="grid gap-4 md:grid-cols-2">{cpuTemps.map(reading)}</div>
+                  }
+                  return (
+                    <div className="space-y-5">
+                      {processors.map((processor) => (
+                        <div key={processor} className="rounded-lg border border-border/30 bg-background/60 p-4">
+                          <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">CPU {processor}</h4>
+                          <div className="grid gap-4 md:grid-cols-2">
+                            {cpuTemps.filter((temp) => temp.processor === processor).map(reading)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })()}
               </div>
             )}
 

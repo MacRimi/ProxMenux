@@ -14,6 +14,7 @@ export interface Temperature {
   devices?: string[]
   model?: string
   serial?: string
+  processor?: number // with several processors, the one a CPU reading belongs to (1, 2...)
 }
 
 export interface PowerMeter {
