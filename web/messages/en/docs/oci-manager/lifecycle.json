@@ -58,6 +58,11 @@
                 "Remove: delete the application and its containers",
                 "The LXC, or every member of a stack, and their contracts are deleted",
                 "Host directories, with their content"
+              ],
+              [
+                "Block image updates",
+                "Manual, batch and scheduled image updates are blocked for every container in the application.",
+                "Update checks, notifications and the schedule. Unblock to resume updates."
               ]
             ]
           }

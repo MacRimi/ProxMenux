@@ -1790,6 +1790,11 @@
       "notAvailableHint": "Konsolloggen konfigureras när ProxMenux installerar containern från dess OCI-avbild."
     },
     "ociUpdates": {
+      "blockUpdates": "Blockera uppdateringar",
+      "updatesBlocked": "Uppdateringar blockerade",
+      "protectionHelp": "Blockerar manuella och schemalagda uppdateringar för hela applikationen. Schemat sparas och du fortsätter att få aviseringar.",
+      "protectionChanged": "Installationen eller dess uppdateringsinställningar har ändrats. Öppna containern igen för att se aktuell status.",
+      "protectionFailed": "Det gick inte att bekräfta ändringen. Öppna containern igen och kontrollera statusen innan du försöker igen.",
       "notTracked": "När applikationen registreras i fliken App följs dess avbild här.",
       "installedImage": "Installerad avbild",
       "newImage": "Ny avbild {image} tillgänglig",
@@ -1903,6 +1908,7 @@
       "runSkippedStatus": "körningen hoppades över",
       "reasonStoppedContainer": "Containern är stoppad; den schemalagda uppdateringen hoppades över.",
       "reasonStoppedContainerHistorical": "Containern var stoppad vid tiden för den schemalagda uppdateringen.",
+      "reasonOciUpdatesBlocked": "Den schemalagda uppdateringen hoppades över eftersom uppdateringar för applikationen var blockerade.",
       "reasonOciSnapshots": "Överhoppad: containern har ögonblicksbilder i Proxmox. Uppdatera den från menyn eller Monitor, som frågar innan de tas bort."
     },
     "cronChip": {
@@ -4648,7 +4654,7 @@
       "groupedAppUpdates": "Grupperade programuppdateringsmeddelanden - ett komplett meddelande per skanning istället för en per applikation, grupperad av LXC med installerade och tillgängliga versioner.",
       "adminTokenScope": "Administrativa räckvidd - öppna en Monitor-terminal och inaktivera autentisering kräver nu en full-admin-token, så en lättläst API-token utfärdad till en övervakningsintegration förblir lättläst (rapporterad av @f3rs3n).",
       "ociAppTab": "OCI-containrar i fliken App — en container som installerats av OCI manager Apps känns igen från sin installationspost: applikationen och dess avbild, en ny avbild som upptäcks via digest och en länk till avbildens repository.",
-      "ociUpdatesTab": "Uppdateringar för OCI-containrar — Uppdatera och Ändra öppnar samma flöde som OCI-menyn, säkerhetskopian som tas före uppdateringen kan behållas i en lagring för säkerhetskopior och avbilden kan uppdateras enligt schema.",
+      "ociUpdatesTab": "Uppdateringar för OCI-containrar — Uppdatera och Ändra öppnar samma flöde som OCI-menyn, säkerhetskopian som tas före uppdateringen kan behållas i en lagring för säkerhetskopior och avbilden kan uppdateras enligt schema. I huvudcontainern kan du blockera uppdateringar och ändå få aviseringar om nya uppdateringar.",
       "ociLogsTab": "Fliken Logs för OCI-containrar — applikationens konsolutdata, sparad på värden och följd i realtid, med filter och nedladdning. Proxmox-konsolen för dessa containrar öppnar ett skal.",
       "appsUpdateShortcut": "Uppdateringsikonen på sidan Appar öppnar containern direkt på dess flik Uppdateringar.",
       "webhookHttps": "Proxmox-aviseringar når Monitor med HTTPS aktiverat — de levereras till en adress som bara är lokal och misslyckas inte längre på grund av ett certifikatfel.",

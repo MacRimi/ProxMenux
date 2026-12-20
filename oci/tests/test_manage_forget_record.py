@@ -176,7 +176,7 @@ class ForgetRecordTests(unittest.TestCase):
             ui = FakeUI(choice=None)
             self.assertFalse(self.manage(ui))
         restore.assert_called_once_with(150, OWNER, self.live)
-        self.assertEqual(ui.choices[0][1], ["update", "modify", "watchdog", "remove"])
+        self.assertEqual(ui.choices[0][1], ["update", "modify", "protection", "watchdog", "remove"])
         self.assertFalse(self.retired())
         # When its mark cannot be put back, it can still be forgotten alone.
         with patch.object(instances, "restore_mark", side_effect=OSError("pct")), \

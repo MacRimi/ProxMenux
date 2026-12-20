@@ -58,6 +58,11 @@
                 "Ta bort: ta bort programmet och dess containrar",
                 "LXC, eller varje medlem i en stack, och deras kontrakt raderas",
                 "Värdkataloger, med deras innehåll"
+              ],
+              [
+                "Blockera uppdateringar av avbildningen",
+                "Blockerar manuella, gemensamma och schemalagda uppdateringar av avbildningarna för alla containrar i programmet.",
+                "Uppdateringskontroller, aviseringar och schemat. Ta bort blockeringen för att återuppta uppdateringarna."
               ]
             ]
           }

@@ -159,6 +159,22 @@ class RecordTests(unittest.TestCase):
 
 
 class RevertTests(unittest.TestCase):
+    def test_protected_stack_rejects_an_image_switch_before_stopping_anything(self):
+        from proxmenux_oci import stack_recreation
+        primary = {"vmid": 100, "deployment": {"updates_blocked": True}}
+        with patch.object(recognition.instances, "locked"), \
+                patch.object(recognition, "members", return_value=(primary, {})), \
+                patch.object(recognition, "stop") as stop, patch.object(recognition, "apply") as apply, \
+                patch.object(recognition, "revert") as revert, patch.object(recognition.oci_stack_native, "run") as run:
+            with self.assertRaises(recognition.instances.UpdatesBlocked):
+                recognition.change(Path("/inert"), 100, "cpu")
+        for action in (stop, apply, revert, run):
+            action.assert_not_called()
+        ui = unittest.mock.Mock()
+        self.assertFalse(stack_recreation.change_recognition(None, ui, primary, {}, run))
+        ui.message.assert_called_once()
+        ui.choose.assert_not_called()
+
     def test_the_previous_choice_is_what_the_record_says(self):
         record = {"deployment": {"machine_learning": {"acceleration": "rocm", "render_device": "/dev/dri/renderD128",
                                                       "gfx_override": "10.3.0"}}}

@@ -1943,6 +1943,11 @@
       "notAvailableHint": "El log de consola se configura cuando ProxMenux instala el contenedor desde su imagen OCI."
     },
     "ociUpdates": {
+      "blockUpdates": "Bloquear actualizaciones",
+      "updatesBlocked": "Actualizaciones bloqueadas",
+      "protectionHelp": "Bloquea las actualizaciones manuales y programadas de toda la aplicación. Se conservan los horarios y sigues recibiendo avisos.",
+      "protectionChanged": "La instalación o sus ajustes de actualización han cambiado. Vuelve a abrir el contenedor para ver el estado actual.",
+      "protectionFailed": "No se pudo confirmar el cambio. Vuelve a abrir el contenedor y comprueba el estado antes de reintentar.",
       "notTracked": "Al registrar la aplicación en la pestaña App, aquí se sigue su imagen.",
       "installedImage": "Imagen instalada",
       "newImage": "Nueva imagen {image} disponible",
@@ -2056,6 +2061,7 @@
       "runSkippedStatus": "ejecución omitida",
       "reasonStoppedContainer": "El contenedor está detenido; se ha omitido la actualización programada.",
       "reasonStoppedContainerHistorical": "El contenedor estaba detenido a la hora de la actualización programada.",
+      "reasonOciUpdatesBlocked": "Se omitió la actualización programada porque las actualizaciones de esta aplicación estaban bloqueadas.",
       "reasonOciSnapshots": "Omitida: el contenedor tiene snapshots en Proxmox. Actualízalo desde el menú o el Monitor, que preguntan antes de eliminarlos."
     },
     "cronChip": {
@@ -4801,7 +4807,7 @@
       "groupedAppUpdates": "Notificaciones de actualización de aplicaciones agrupadas — un mensaje completo por escaneo en lugar de uno por aplicación, agrupado por LXC con las versiones instalada y disponible.",
       "adminTokenScope": "Ámbito administrativo — abrir un terminal del Monitor y desactivar la autenticación ahora requieren un token de administrador completo, así que un token de API de solo lectura se mantiene de solo lectura (reportado por @f3rs3n).",
       "ociAppTab": "Contenedores OCI en la pestaña App — un contenedor instalado por OCI manager Apps se reconoce desde su registro de instalación: la aplicación y su imagen, una imagen nueva detectada por digest y el enlace al repositorio de la imagen.",
-      "ociUpdatesTab": "Actualizaciones de contenedores OCI — Actualizar y Modificar abren el mismo recorrido que el menú OCI, el backup realizado antes de actualizar puede conservarse en un almacenamiento de backups y la imagen puede actualizarse de forma programada.",
+      "ociUpdatesTab": "Actualizaciones de contenedores OCI — Actualizar y Modificar abren el mismo recorrido que el menú OCI, el backup realizado antes de actualizar puede conservarse en un almacenamiento de backups y la imagen puede actualizarse de forma programada. Puedes bloquear las actualizaciones desde el contenedor principal y seguir recibiendo avisos.",
       "ociLogsTab": "Pestaña Logs para contenedores OCI — la salida de consola de la aplicación, guardada en el host y seguida en directo, con filtro y descarga. La consola de Proxmox de estos contenedores abre un shell.",
       "appsUpdateShortcut": "El icono de actualización de la página Apps abre el contenedor directamente en su pestaña Actualizaciones.",
       "webhookHttps": "Las notificaciones de Proxmox llegan al Monitor con HTTPS activado — se entregan en una dirección solo local y ya no fallan por un error de certificado.",

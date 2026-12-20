@@ -58,6 +58,11 @@
                 "Remover: eliminar a aplicação e seus contêineres",
                 "O LXC, ou cada membro de uma pilha, e seus contratos são excluídos",
                 "Diretórios da máquina, com seu conteúdo"
+              ],
+              [
+                "Bloquear atualizações da imagem",
+                "Bloqueia as atualizações manuais, em lote e agendadas das imagens de todos os contentores da aplicação.",
+                "As verificações, as notificações e o agendamento. Desbloqueie a aplicação para retomar as atualizações."
               ]
             ]
           }

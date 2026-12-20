@@ -2388,6 +2388,11 @@
       "notAvailableHint": "The console log is set up when ProxMenux installs the container from its OCI image."
     },
     "ociUpdates": {
+      "blockUpdates": "Block updates",
+      "updatesBlocked": "Updates blocked",
+      "protectionHelp": "Blocks manual and scheduled updates for the entire application. Notifications continue and schedules are kept.",
+      "protectionChanged": "The installation or its update settings changed. Reopen this container to see the current state.",
+      "protectionFailed": "Could not confirm the change. Reopen this container to check before trying again.",
       "notTracked": "Registering the application in the App tab follows its image here.",
       "installedImage": "Installed image",
       "newImage": "New image {image} available",
@@ -2501,6 +2506,7 @@
         "Friday",
         "Saturday"
       ],
+      "reasonOciUpdatesBlocked": "The scheduled update was skipped because updates were blocked for this application.",
       "reasonOciSnapshots": "Skipped: the container has snapshots in Proxmox. Update it from the menu or the Monitor, which ask before removing them."
     },
     "cronChip": {
@@ -5110,7 +5116,7 @@
       "groupedAppUpdates": "Grouped application update notifications — one complete message per scan instead of one per application, grouped by LXC with the installed and available versions.",
       "adminTokenScope": "Administrative scope — opening a Monitor terminal and disabling authentication now require a full-admin token, so a read-only API token issued to a monitoring integration stays read-only (reported by @f3rs3n).",
       "ociAppTab": "OCI containers in the App tab — a container installed by OCI manager Apps is recognised from its installation record: the application and its image, a new image detected by digest, and a link to the image repository.",
-      "ociUpdatesTab": "Updates for OCI containers — Update and Modify open the same flow as the OCI menu, the backup taken before updating can be kept in a backup storage, and the image can be updated on a schedule.",
+      "ociUpdatesTab": "Updates for OCI containers — Update and Modify open the same flow as the OCI menu, the backup taken before updating can be kept in a backup storage, and the image can be updated on a schedule. You can block updates from the main container and still receive update notifications.",
       "ociLogsTab": "Logs tab for OCI containers — the console output of the application, kept on the host and followed live, with a filter and a download. The Proxmox console of these containers opens a shell.",
       "appsUpdateShortcut": "The update icon on the Apps page opens the container straight on its Updates tab.",
       "webhookHttps": "Proxmox notifications reach the Monitor with HTTPS enabled — they are delivered on a local-only address and no longer fail with a certificate error.",

@@ -35,6 +35,14 @@ def member(extra="", custom=()):
                          "image": {"architecture": "amd64", "manifest_digest": "sha256:" + "0" * 64}}}
 
 
+class UpdateProtection(unittest.TestCase):
+    def test_first_recreation_preserves_protection_with_an_older_saved_projection(self):
+        record = member()
+        record['deployment']['member_replay_projection'] = replay.normalize(record)
+        record['deployment']['updates_blocked'] = True
+        self.assertTrue(instances.updates_blocked(replay.portable_record(record, {"runtime": {}})))
+
+
 class HandWrittenUsbLines(unittest.TestCase):
     def test_a_line_adopted_as_the_users_is_not_lost_nor_refused(self):
         record = member(HAND_SERIAL + "\n", custom=[HAND_SERIAL])

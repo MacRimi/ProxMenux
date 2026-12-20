@@ -157,6 +157,16 @@ class BatchTests(unittest.TestCase):
         report=self.start();self.assertEqual(self.executed,[2401])
         self.assertEqual([r['status']for r in report['applications']],['recovery-required','skipped'])
 
+    def test_protection_enabled_before_execution_invalidates_the_prepared_batch(self):
+        def block():
+            record = instances.read(self.root, 2402)
+            record['deployment']['updates_blocked'] = True
+            instances.write(instances.location(self.root, 2402), record)
+        self.ui.before_start = block
+        report = self.start()
+        self.run.assert_not_called()
+        self.assertEqual([r['status'] for r in report['applications']], ['skipped', 'blocked'])
+
     def test_change_during_final_confirmation_blocks_the_entire_batch(self):
         self.ui.before_start=lambda:(self.configs/'2402.conf').write_text('replaced configuration')
         report=self.start();self.run.assert_not_called()

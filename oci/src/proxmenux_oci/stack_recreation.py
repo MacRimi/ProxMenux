@@ -255,6 +255,10 @@ def recognition_choices(storage, found=None):
 
 def change_recognition(project, ui, primary, member, run_lifecycle):
     """Move the recognition of Immich between the CPU and a GPU of the host."""
+    import oci_instances as instances
+    if instances.updates_blocked(primary):
+        ui.message(translate('Image updates are blocked for this application.'), translate('Modify OCI stack'))
+        return False
     from .installer import confirm_experimental_rocm
     current = (member.get('deployment', {}).get('machine_learning') or {}).get('acceleration', 'cpu')
     storage = _config(member['vmid']).get('rootfs', 'local-lvm:').split(':', 1)[0]

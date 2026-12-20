@@ -58,6 +58,11 @@
                 "Eliminar: la aplicación y sus contenedores",
                 "Se eliminan el LXC, o todos los miembros de una pila, y sus contratos",
                 "Los directorios del host, con su contenido"
+              ],
+              [
+                "Bloquear actualizaciones de la imagen",
+                "Se bloquean las actualizaciones de imagen manuales, por lotes y programadas de todos los contenedores de la aplicación.",
+                "Las comprobaciones, los avisos y la programación. Desbloquea la aplicación para reanudar las actualizaciones."
               ]
             ]
           }

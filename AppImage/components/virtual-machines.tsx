@@ -38,6 +38,7 @@ import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
+import { OciUpdateProtection } from "./oci-update-protection"
 import { AppUpdaterEditor, type AppUpdateMethod } from "./app-updater-editor"
 import { formatStorage } from "../lib/utils"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
@@ -104,6 +105,8 @@ interface OciInstanceInfo {
   // Its disks, mount points, network or image differ from its record.
   mark_other_guest?: boolean
   installation_id?: string
+  // Absent or null on installations without update protection.
+  updates_blocked?: boolean | null
   // Its second network device (net1) is not host-managed, so Proxmox does
   // not give it its address.
   unmanaged_network?: boolean
@@ -1061,6 +1064,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // Set when the open container was installed by OCI manager Apps: its
   // Updates tab replaces the image instead of updating packages.
   const [ociInstance, setOciInstance] = useState<OciInstanceInfo | null>(null)
+  const [savingOciProtection, setSavingOciProtection] = useState(false)
   // A container restored from a backup carries the mark of its installation
   // and has no record on this host until it is recovered from the menu.
   const [ociRestored, setOciRestored] = useState(false)
@@ -2518,7 +2522,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         : t("vmLxc.scheduled.reasonStoppedContainerHistorical")
       : scheduleLastRunReasonCode === "oci_snapshots"
         ? t("vmLxc.scheduled.reasonOciSnapshots")
-        : scheduleLastRunReason
+        : scheduleLastRunReasonCode === "oci_updates_blocked"
+          ? t("vmLxc.scheduled.reasonOciUpdatesBlocked")
+          : scheduleLastRunReason
     return (
       <div className={`space-y-1.5 ${spacing}`}>
         <div className="text-xs text-muted-foreground">
@@ -5706,6 +5712,21 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   <span>{t("vmLxc.ociUpdates.installedImage")} <code className="text-foreground/80">{installedLabel || "—"}</code></span>
                                 </div>
                               )}
+                              {typeof ociInstance.updates_blocked === "boolean" && (
+                                <OciUpdateProtection
+                                  key={`${selectedVM.vmid}:${ociInstance.installation_id}:${ociInstance.updates_blocked}`}
+                                  vmid={selectedVM.vmid}
+                                  installationId={ociInstance.installation_id}
+                                  blocked={ociInstance.updates_blocked}
+                                  canEdit={capabilities.update && !stackMember && !ociInstance.pending && !ociInstance.incomplete}
+                                  saving={savingOciProtection}
+                                  onSavingChange={setSavingOciProtection}
+                                  onSaved={(blocked) => setOciInstance((current) =>
+                                    current?.vmid === selectedVM.vmid && current.installation_id === ociInstance.installation_id
+                                      ? { ...current, updates_blocked: blocked } : current
+                                  )}
+                                />
+                              )}
                               {stackMember ? (
                                 <div className="mt-4 pt-4 border-t border-border/50 space-y-3">
                                   <div className="text-sm text-muted-foreground flex items-start gap-2 leading-relaxed">
@@ -5804,6 +5825,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                 {capabilities.update && (<Button
                                   size="sm"
                                   className={updateBtnCls}
+                                  disabled={!ociInstance.pending && (ociInstance.updates_blocked === true || savingOciProtection)}
                                   onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "update", recoverPrevious: !!ociInstance.pending })}
                                 >
                                   {hasUpdate

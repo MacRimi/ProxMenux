@@ -732,7 +732,7 @@ class OwnershipByConfiguration(Fixture):
         result, ui, run = self.pick(150, ['remove'])
         self.assertTrue(result)
         # It is the application: every operation is offered, update and modify too.
-        self.assertEqual([tag for tag, _ in ui.choose.call_args.args[1]], ['update', 'modify', 'watchdog', 'remove'])
+        self.assertEqual([tag for tag, _ in ui.choose.call_args.args[1]], ['update', 'modify', 'protection', 'watchdog', 'remove'])
         self.assertEqual(self.marks(), [(150, f'edited\n<!-- proxmenux-instance={OTHER} -->')])
         self.assertEqual(run.call_args.args[0][-1], '150')
         self.assertIn('CT 150', ui.review.call_args.args[0])

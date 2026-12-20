@@ -257,6 +257,8 @@ def change(root, primary_id, acceleration, render_device=None, gfx_override=None
     validate(acceleration, render_device, gfx_override)
     with instances.locked(root):
         primary, found = members(root, primary_id)
+        # Switching the recognition profile replaces its image via a stack update.
+        instances.require_updates_allowed(root, primary)
         learning = found['machine-learning']
         vmid = learning['vmid']
         if any(record.get('status') != 'installed' or record.get('pending_transaction')

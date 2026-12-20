@@ -469,6 +469,15 @@ def replaces_container(vmid, proposal=None, config=None):
         return True
 
 
+def installed_digest(record):
+    """A protected recreation must never fall back to a floating tag."""
+    observed = record.get('observed') or {}
+    digest = observed.get('resolved_registry_digest') or (observed.get('image') or {}).get('manifest_digest')
+    if not digest:
+        raise ValueError(translate('Invalid saved image digest'))
+    return digest
+
+
 def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None, pinned=None,
            acknowledge_snapshots=()):
     """`pinned` is the image a scheduled update checked: its registry digest
@@ -482,6 +491,8 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         record = instances.read(instances.ROOT, vmid)
         if record['status'] != 'installed' or record.get('pending_transaction') or record.get('pending_stack_transaction'):
             raise ValueError(translate('The instance is not ready to be updated'))
+        if operation == 'update':
+            instances.require_updates_allowed(instances.ROOT, record)
         instances.await_watchdog_start([vmid])
         config = instances.command('pct', 'config', str(vmid))
         if operation == 'update':
@@ -541,8 +552,10 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         while not pinned:
             moved = {'reference': target} if target else {}
             if cached:
-                archive, digest = resolve_archive(desired, config, current, check,
-                    local_archives=[record['observed'].get('archive_path')], **moved)
+                options = dict(moved, local_archives=[record['observed'].get('archive_path')])
+                if operation == 'recreate' and instances.updates_blocked(record):
+                    options['required_digest'] = installed_digest(record)
+                archive, digest = resolve_archive(desired, config, current, check, **options)
             else:
                 archive, digest = resolve_archive(desired, config, current, check, **moved)
             if archive is not None or not target:
@@ -614,6 +627,10 @@ def main():
         snapshots = transaction.acknowledged_snapshots(args.acknowledge_snapshots).get(args.vmid, ())
         update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup, pinned, snapshots)
         return 0
+    except instances.UpdatesBlocked as error:
+        msg_error(str(error))
+        transaction.report_result('updates-blocked')
+        return 1
     except BlockingIOError as error:
         msg_error(instances.busy_reason(
             error, translate('Another OCI operation is using the registry. This operation was not started.')))

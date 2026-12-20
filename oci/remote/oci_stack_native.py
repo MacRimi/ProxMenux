@@ -37,7 +37,7 @@ from oci_installation_state import (container_curl, container_namespace, image_f
                                     installed_recipe, parse_config, private_directory, sha, transient_image_volumes,
                                     unmounted_image_volumes, update_reference, update_references,
                                     validate_database_transition)
-from oci_update_current import resolve_archive
+from oci_update_current import installed_digest, resolve_archive
 from oci_ui import translate, msg_info, msg_info2, msg_ok, msg_warn, msg_error
 import oci_mount_lock
 
@@ -533,7 +533,7 @@ class NativeAdapter:
         local_archives = (record.get('observed', {}).get('archive_path'),)
         reference = None
         if operation == 'recreate':
-            digest = record.get('observed', {}).get('resolved_registry_digest')
+            digest = installed_digest(record)
             archive, digest = resolve_archive(record, config, required_digest=digest,
                                               local_archives=local_archives)
         else:
@@ -1489,6 +1489,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                    else translate('Checking the stack before the update...')))
     with native_reads.session(log=member_tx.log), instances.locked(root, timeout=instances.OPERATION_WAIT):
         selected = instances.read(root, vmid)
+        if not recover and operation == 'update':
+            instances.require_updates_allowed(root, selected)
         primary_id = selected.get('stack_member', {}).get('primary_vmid', vmid)
         primary = instances.read(root, primary_id)
         _current['primary'] = primary_id
@@ -1670,6 +1672,10 @@ def main():
         if not args.recover and isinstance(result, dict) and result.get('no_change'):
             member_tx.report_result('up-to-date')
         return 0
+    except instances.UpdatesBlocked as error:
+        msg_error(str(error))
+        member_tx.report_result('updates-blocked')
+        return 1
     except BlockingIOError as error:
         msg_error(instances.busy_reason(
             error, translate('Another OCI operation is using the registry. This operation was not started.')))

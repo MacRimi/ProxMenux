@@ -1790,6 +1790,11 @@
       "notAvailableHint": "Il log della console viene configurato quando ProxMenux installa il container dalla sua immagine OCI."
     },
     "ociUpdates": {
+      "blockUpdates": "Blocca gli aggiornamenti",
+      "updatesBlocked": "Aggiornamenti bloccati",
+      "protectionHelp": "Blocca gli aggiornamenti manuali e pianificati per l’intera applicazione. La pianificazione resta invariata e continui a ricevere le notifiche.",
+      "protectionChanged": "L’installazione o le impostazioni di aggiornamento sono cambiate. Riapri il container per vedere lo stato attuale.",
+      "protectionFailed": "Impossibile confermare la modifica. Riapri il container e controlla lo stato prima di riprovare.",
       "notTracked": "Registrando l'applicazione nella scheda App, qui se ne segue l'immagine.",
       "installedImage": "Immagine installata",
       "newImage": "Nuova immagine {image} disponibile",
@@ -1903,6 +1908,7 @@
       "runSkippedStatus": "esecuzione saltata",
       "reasonStoppedContainer": "Il container è arrestato; l'aggiornamento pianificato è stato saltato.",
       "reasonStoppedContainerHistorical": "Il container era arrestato all'ora dell'aggiornamento pianificato.",
+      "reasonOciUpdatesBlocked": "L’aggiornamento pianificato è stato saltato perché gli aggiornamenti di questa applicazione erano bloccati.",
       "reasonOciSnapshots": "Aggiornamento saltato: il container ha snapshot in Proxmox. Aggiornalo dal menu o dal Monitor: ti verrà chiesta conferma prima di rimuovere gli snapshot."
     },
     "cronChip": {
@@ -4648,7 +4654,7 @@
       "groupedAppUpdates": "Notifiche aggiornamenti app raggruppate: un messaggio completo per scansione, non uno per app, raggruppato per LXC con versioni installate e disponibili.",
       "adminTokenScope": "Permessi amministrativi: aprire un terminale Monitor e disabilitare l’autenticazione richiede ora un token con pieni privilegi. I token API in sola lettura delle integrazioni di monitoraggio restano in sola lettura (segnalato da @f3rs3n).",
       "ociAppTab": "Container OCI nella scheda App: un container installato da OCI manager Apps è riconosciuto dal record di installazione. Sono mostrati app e immagine, nuova immagine rilevata tramite digest e link al repository dell’immagine.",
-      "ociUpdatesTab": "Aggiornamenti container OCI: Aggiorna e Modifica aprono lo stesso flusso del menu OCI. Il backup prima dell’aggiornamento può restare in uno storage di backup e l’immagine si può aggiornare su pianificazione.",
+      "ociUpdatesTab": "Aggiornamenti container OCI: Aggiorna e Modifica aprono lo stesso flusso del menu OCI. Il backup prima dell’aggiornamento può restare in uno storage di backup e l’immagine si può aggiornare su pianificazione. Dal container principale puoi bloccare gli aggiornamenti e continuare a ricevere le notifiche.",
       "ociLogsTab": "Scheda Log per container OCI: output della console dell’app, conservato sull’host e seguito in tempo reale, con filtro e download. La console Proxmox di questi container apre una shell.",
       "appsUpdateShortcut": "L’icona di aggiornamento nella pagina App apre il container direttamente nella scheda Aggiornamenti.",
       "webhookHttps": "Le notifiche Proxmox raggiungono il Monitor con HTTPS attivo: consegnate su un indirizzo solo locale, non falliscono più per errori di certificato.",
