@@ -210,6 +210,14 @@
     "karakeep": {
       "status": "laboratory-validated"
     },
+    "kitchenowl": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-20",
+        "digest": "3176b208cb0f74b5db3f344e76a60081a0b996b8181dbb70305fbb8f6745681d",
+        "scenario": "PVE 9.3.1 amd64, directory storage. KitchenOwl v0.9.1 on two unprivileged CTs. HTTP 8080, Chrome login and shopping list. Managed volume and advanced host path, restart, RAM edit, unchanged-image Update, Recreate, backup and restore to new IDs, removal."
+      }
+    },
     "kutt": {
       "community_tested": {
         "by": "jcastro",

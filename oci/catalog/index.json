@@ -22047,7 +22047,7 @@
         "amd64",
         "arm64"
       ],
-      "updated_at": "2026-11-01",
+      "updated_at": "2026-11-30",
       "main_image": "tombursch/kitchenowl-web:latest",
       "category": "productivity",
       "category_label": "Productivity & Workflows",

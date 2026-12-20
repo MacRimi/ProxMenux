@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from jsonschema import validate
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -64,7 +65,17 @@ class KitchenOwlRecipeTests(unittest.TestCase):
         self.assertNotIn("BACK_URL", self.services["front"]["compose"].get("environment", {}))
         image_policy = self.curated["proxmox"]["image_metadata_policy"]
         self.assertEqual(image_policy["environment"], "import-image-env-then-apply-compose-overrides")
-        self.assertEqual(self.curated["container_contract"]["ports"][0]["container_port"], 80)
+
+    def test_frontend_uses_the_container_port_not_the_published_example(self):
+        # KitchenOwl v0.9.1 switched to unprivileged nginx. Compose publishes
+        # host port 80, but a native LXC has its own address and no port NAT.
+        contract = self.curated["container_contract"]
+        original = yaml.safe_load(contract["original_compose"])
+        self.assertEqual(original["services"]["front"]["ports"], ["80:8080"])
+        self.assertEqual(self.services["front"]["compose"]["ports"], ["80:8080"])
+        self.assertEqual(contract["ports"][0]["published_example"], 80)
+        self.assertEqual(contract["ports"][0]["container_port"], 8080)
+        self.assertEqual(self.curated["catalog_ui"]["launch"]["port"], 8080)
 
     def test_backend_data_and_generated_jwt_key_are_preserved_safely(self):
         back = self.services["back"]["compose"]
@@ -82,8 +93,9 @@ class KitchenOwlRecipeTests(unittest.TestCase):
 
     def test_image_healthchecks_and_first_run_setup_are_recorded(self):
         self.assertIn("uwsgi_curl localhost:5000 /api/health/", str(self.services["back"]["compose"]["healthcheck"]))
-        self.assertIn("curl -f http://localhost/", str(self.services["front"]["compose"]["healthcheck"]))
-        self.assertEqual(self.curated["first_run"]["endpoints"][0]["port"], 80)
+        self.assertEqual(self.services["front"]["compose"]["healthcheck"]["test"],
+                         ["CMD-SHELL", "curl -f http://localhost:8080/ || exit 1"])
+        self.assertEqual(self.curated["first_run"]["endpoints"][0]["port"], 8080)
         self.assertEqual(self.curated["first_run"]["credentials"], [])
         self.assertTrue(self.curated["proxmox"]["stack_completion_notes"])
 
@@ -92,11 +104,15 @@ class KitchenOwlRecipeTests(unittest.TestCase):
         template = catalog.compose("kitchenowl")
         self.assertEqual(assess(template), [])
         self.assertEqual(template["compose_stack"]["project_name"], "kitchenowl")
+        verification = json.loads((ROOT / "catalog/verification.json").read_text(encoding="utf-8"))
+        self.assertEqual(template["community_tested"],
+                         verification["applications"]["kitchenowl"]["community_tested"])
+        # A pasted recipe must not inherit the catalog's verification.
         reloaded = template_from_oci_compose(json.dumps(template))
         expected = dict(template)
-        # Reading a pasted/shared recipe deliberately resets trust status; the
-        # catalog reapplies laboratory verification only for its own entry.
+        expected.pop("community_tested")
         expected["status"] = "generated-unvalidated"
+        self.assertNotIn("community_tested", reloaded)
         self.assertEqual(reloaded, expected)
 
     def test_compiled_plan_keeps_private_backend_health_and_persistent_data(self):
@@ -122,8 +138,8 @@ class KitchenOwlRecipeTests(unittest.TestCase):
         frontend_health = front["healthcheck"]
         self.assertEqual(frontend_health["type"], "exec")
         self.assertEqual(frontend_health["timeout_seconds"], 99)
-        self.assertIn("curl -f http://localhost/", frontend_health["argv"][-1])
-        self.assertEqual(frontend_health["endpoint"], {"scheme": "http", "port": 80, "path": "/"})
+        self.assertIn("curl -f http://localhost:8080/", frontend_health["argv"][-1])
+        self.assertEqual(frontend_health["endpoint"], {"scheme": "http", "port": 8080, "path": "/"})
 
         self.assertEqual([mount["container_path"] for mount in back["deployment"]["mounts"]], ["/data"])
         self.assertEqual(back["deployment"]["mounts"][0]["type"], "managed-volume")
