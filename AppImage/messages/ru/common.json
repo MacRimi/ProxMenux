@@ -5183,6 +5183,8 @@
       "runtimeState": "Состояние во время работы",
       "edgeTpuRuntime": "Среда выполнения Edge TPU",
       "thresholds": "Пороговые значения",
+      "sensorHigh": "макс. {value} °C",
+      "sensorCritical": "крит. {value} °C",
       "hardwareWarnings": "Предупреждения об оборудовании",
       "currentDraw": "Потребляемый ток",
       "currentOutput": "Выходной ток",

@@ -5180,6 +5180,8 @@
       "runtimeState": "Stav runtime",
       "edgeTpuRuntime": "Edge TPU Runtime",
       "thresholds": "Limity",
+      "sensorHigh": "max. {value} °C",
+      "sensorCritical": "krit. {value} °C",
       "hardwareWarnings": "Hardvérové upozornenia",
       "currentDraw": "Aktuálny odber",
       "currentOutput": "Aktuálny výstup",

@@ -5285,6 +5285,8 @@
       "runtimeState": "Estado de ejecución",
       "edgeTpuRuntime": "Tiempo de ejecución de Edge TPU",
       "thresholds": "Umbrales",
+      "sensorHigh": "máx. {value} °C",
+      "sensorCritical": "crít. {value} °C",
       "hardwareWarnings": "Advertencias de hardware",
       "currentDraw": "Consumo actual",
       "currentOutput": "Salida actual",

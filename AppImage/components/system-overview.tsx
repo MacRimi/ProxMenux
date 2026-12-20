@@ -20,6 +20,7 @@ import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
 import { formatStorage } from "../lib/utils"
 import { getCountFormKey, useI18n, useT } from "../lib/i18n/provider"
 import { isOciGuest } from "../lib/guest-type"
+import { cpuTempLevel, TEMP_LEVEL_HEX } from "../lib/health-thresholds"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 
 interface TempDataPoint {
@@ -350,8 +351,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
 
   const getTemperatureStatus = (temp: number) => {
     if (temp === 0) return { status: t("app.notAvailable"), color: "bg-gray-500/10 text-gray-500 border-gray-500/20" }
-    if (temp < 60) return { status: t("status.normal"), color: "bg-green-500/10 text-green-500 border-green-500/20" }
-    if (temp < 75) return { status: t("status.warm"), color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
+    if (cpuTempLevel(temp) === "normal") return { status: t("status.normal"), color: "bg-green-500/10 text-green-500 border-green-500/20" }
+    if (cpuTempLevel(temp) === "warm") return { status: t("status.warm"), color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
     return { status: t("status.hot"), color: "bg-red-500/10 text-red-500 border-red-500/20" }
   }
 
@@ -654,14 +655,14 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                   <AreaChart data={systemData.temperature_sparkline} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="tempSparkGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"} stopOpacity={0.3} />
-                        <stop offset="100%" stopColor={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"} stopOpacity={0} />
+                        <stop offset="0%" stopColor={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]} stopOpacity={0.3} />
+                        <stop offset="100%" stopColor={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]} stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <Area
                       type="monotone"
                       dataKey="value"
-                      stroke={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"}
+                      stroke={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]}
                       strokeWidth={1.5}
                       fill="url(#tempSparkGradient)"
                       dot={false}

@@ -5029,6 +5029,8 @@
       "runtimeState": "Laufzeitstatus",
       "edgeTpuRuntime": "Edge TPU-Laufzeit",
       "thresholds": "Schwellenwerte",
+      "sensorHigh": "hoch {value} °C",
+      "sensorCritical": "krit. {value} °C",
       "hardwareWarnings": "Hardwarewarnungen",
       "currentDraw": "Aktuelle Leistungsaufnahme",
       "currentOutput": "Aktueller Ausgang",

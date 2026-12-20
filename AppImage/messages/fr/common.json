@@ -5029,6 +5029,8 @@
       "runtimeState": "État du runtime",
       "edgeTpuRuntime": "Runtime Edge TPU",
       "thresholds": "Seuils",
+      "sensorHigh": "max. {value} °C",
+      "sensorCritical": "crit. {value} °C",
       "hardwareWarnings": "Avertissements matériels",
       "currentDraw": "Consommation actuelle",
       "currentOutput": "Puissance de sortie actuelle",

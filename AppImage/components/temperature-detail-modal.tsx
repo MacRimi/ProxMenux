@@ -9,6 +9,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { useIsMobile } from "../hooks/use-mobile"
 import { fetchApi } from "@/lib/api-config"
 import { useT } from "@/lib/i18n/provider"
+import { cpuTempLevel, TEMP_LEVEL_HEX } from "@/lib/health-thresholds"
 
 const TIMEFRAME_OPTIONS = [
   { value: "hour", labelKey: "overview.timeframes.hour" },
@@ -57,16 +58,12 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   return null
 }
 
-const getStatusColor = (temp: number) => {
-  if (temp >= 75) return "#ef4444"
-  if (temp >= 60) return "#f59e0b"
-  return "#22c55e"
-}
+const getStatusColor = (temp: number) => TEMP_LEVEL_HEX[cpuTempLevel(temp)]
 
 const getStatusInfo = (temp: number) => {
   if (temp === 0) return { status: "N/A", color: "bg-gray-500/10 text-gray-500 border-gray-500/20" }
-  if (temp < 60) return { status: "Normal", color: "bg-green-500/10 text-green-500 border-green-500/20" }
-  if (temp < 75) return { status: "Warm", color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
+  if (cpuTempLevel(temp) === "normal") return { status: "Normal", color: "bg-green-500/10 text-green-500 border-green-500/20" }
+  if (cpuTempLevel(temp) === "warm") return { status: "Warm", color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
   return { status: "Hot", color: "bg-red-500/10 text-red-500 border-red-500/20" }
 }
 

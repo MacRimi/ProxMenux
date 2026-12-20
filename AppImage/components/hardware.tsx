@@ -8,6 +8,7 @@ import { Cpu, HardDrive, Thermometer, Zap, Loader2, CpuIcon, Cpu as Gpu, Network
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getDiskType, diskTypeBadge } from "../lib/disk-type"
+import { cpuTempLevel } from "../lib/health-thresholds"
 import useSWR from "swr"
 import { Fragment, useState, useEffect } from "react"
 import {
@@ -1114,52 +1115,76 @@ export default function Hardware() {
                   <CpuIcon className="h-4 w-4 text-muted-foreground" />
                   <h3 className="text-sm font-semibold">CPU</h3>
                   <Badge variant="outline" className="text-xs">
-                    {groupAndSortTemperatures(hardwareData.temperatures).CPU.length}
+                    {/* The cores, not the package readings: a CPU with 8 cores reads 8. */}
+                    {groupAndSortTemperatures(hardwareData.temperatures).CPU.filter(
+                      (temp) => !/package|tctl|tdie/i.test(temp.original_name || temp.name),
+                    ).length || groupAndSortTemperatures(hardwareData.temperatures).CPU.length}
                   </Badge>
                 </div>
                 {(() => {
                   const cpuTemps = groupAndSortTemperatures(hardwareData.temperatures).CPU
-                  const reading = (temp: Temperature, index: number) => {
-                    const percentage =
-                      temp.critical && temp.critical > 0 ? (temp.current / temp.critical) * 100 : temp.current
-                    const isHot = temp.current > (temp.high || 80)
-                    const isCritical = temp.current > (temp.critical || 90)
-
-                    return (
-                      <div key={index} className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium">{temperatureName(temp, t)}</span>
-                          <span
-                            className={`text-sm font-semibold ${isCritical ? "text-red-500" : isHot ? "text-orange-500" : "text-green-500"}`}
-                          >
-                            {temp.current.toFixed(1)}°C
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                          <div
-                            className="h-full bg-blue-500 transition-all"
-                            style={{ width: `${Math.min(percentage, 100)}%` }}
-                          />
-                        </div>
-                        {temperatureCaption(temp) && <span className="text-xs text-muted-foreground">{temperatureCaption(temp)}</span>}
-                      </div>
-                    )
-                  }
-                  // Several processors: the readings of each one together, under its number.
+                  // The CPU's scale (lib/health-thresholds), as on the Temperature card and its
+                  // graph: a warm or hot reading turns its bar and its figure yellow or red.
+                  const LEVEL_TEXT = { normal: "text-green-500", warm: "text-yellow-500", hot: "text-red-500" }
+                  const LEVEL_BAR = { normal: "bg-blue-500", warm: "bg-yellow-500", hot: "bg-red-500" }
+                  const color = (temp: Temperature) => LEVEL_TEXT[cpuTempLevel(temp.current)]
+                  const barColor = (temp: Temperature) => LEVEL_BAR[cpuTempLevel(temp.current)]
+                  const width = (temp: Temperature) =>
+                    `${Math.min(temp.critical && temp.critical > 0 ? (temp.current / temp.critical) * 100 : temp.current, 100)}%`
+                  // Inside the CPU block "CPU Package" and "CPU Core 0" read as Package and Core 0.
+                  const label = (temp: Temperature) => temperatureName(temp, t).replace(/^CPU /, "")
+                  // One block per processor (a single one without numbers): its package
+                  // reading with a full bar, then every other reading in compact rows.
                   const processors = [...new Set(cpuTemps.map((temp) => temp.processor).filter((n): n is number => !!n))].sort((a, b) => a - b)
-                  if (processors.length < 2) {
-                    return <div className="grid gap-4 md:grid-cols-2">{cpuTemps.map(reading)}</div>
-                  }
+                  // Columns that leave the rows even (8 cores: 4 + 4, never 7 + 1). A block
+                  // shares the width with another when there are several processors.
+                  const balanced = (count: number, most: number) => Math.ceil(count / Math.ceil(count / most))
+                  const SM_COLS = ["", "sm:grid-cols-1", "sm:grid-cols-2", "sm:grid-cols-3"]
+                  const XL_COLS = ["", "xl:grid-cols-1", "xl:grid-cols-2", "xl:grid-cols-3", "xl:grid-cols-4"]
+                  const blocks = processors.length > 1
+                    ? processors.map((processor) => ({ title: `CPU ${processor}`, temps: cpuTemps.filter((temp) => temp.processor === processor) }))
+                    : [{ title: "CPU", temps: cpuTemps }]
                   return (
-                    <div className="space-y-5">
-                      {processors.map((processor) => (
-                        <div key={processor} className="rounded-lg border border-border/30 bg-background/60 p-4">
-                          <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">CPU {processor}</h4>
-                          <div className="grid gap-4 md:grid-cols-2">
-                            {cpuTemps.filter((temp) => temp.processor === processor).map(reading)}
+                    <div className={`grid gap-4 ${blocks.length > 1 ? "lg:grid-cols-2" : ""}`}>
+                      {blocks.map((block) => {
+                        const main = block.temps.find((temp) => /package|tctl|tdie/i.test(temp.original_name || temp.name)) || block.temps[0]
+                        const rest = block.temps.filter((temp) => temp !== main)
+                        const facts = [
+                          temperatureCaption(main),
+                          main.high ? t("hardware.labels.sensorHigh", { value: main.high }) : "",
+                          main.critical ? t("hardware.labels.sensorCritical", { value: main.critical }) : "",
+                        ].filter(Boolean)
+                        return (
+                          <div key={block.title} className="rounded-lg border border-border/30 bg-background/60 p-4">
+                            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{block.title}</h4>
+                              {facts.length > 0 && <span className="text-xs text-muted-foreground">{facts.join(" · ")}</span>}
+                            </div>
+                            <div className="flex items-center gap-1.5 sm:gap-2">
+                              <span className="w-16 shrink-0 truncate text-sm font-medium" title={temperatureName(main, t)}>{label(main)}</span>
+                              <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary">
+                                <div className={`h-full transition-all ${barColor(main)}`} style={{ width: width(main) }} />
+                              </div>
+                              <span className={`w-16 shrink-0 text-right text-sm font-semibold ${color(main)}`}>{main.current.toFixed(1)}°C</span>
+                            </div>
+                            {rest.length > 0 && (
+                              <div className={`mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:gap-x-6 ${SM_COLS[balanced(rest.length, blocks.length > 1 ? 2 : 3)]} ${XL_COLS[balanced(rest.length, blocks.length > 1 ? 2 : 4)]}`}>
+                                {rest.map((temp, index) => (
+                                  <div key={index} className="flex items-center gap-1.5 text-xs sm:gap-2 sm:text-sm">
+                                    <span className="w-12 shrink-0 truncate sm:w-16" title={temperatureName(temp, t)}>{label(temp)}</span>
+                                    <div className="h-1.5 min-w-[1.5rem] flex-1 overflow-hidden rounded-full bg-secondary">
+                                      <div className={`h-full ${barColor(temp)}`} style={{ width: width(temp) }} />
+                                    </div>
+                                    <span className={`w-11 shrink-0 text-right font-semibold sm:w-14 ${color(temp)}`}>
+                                      {Number.isInteger(temp.current) ? temp.current : temp.current.toFixed(1)}°C
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )
                 })()}
