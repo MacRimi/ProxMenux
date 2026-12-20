@@ -4695,7 +4695,11 @@
       "ociUpdateSafety": "OCI manager Apps – Updates behalten, was Sie in Proxmox ändern, und listen die Proxmox-Snapshots auf, die sie entfernen würden, bevor sie danach gefragt werden. Modify fügt ein privates Netzwerk hinzu und neue Anwendungen wie Unsloth, Penpot und Documenso werden dem Katalog hinzugefügt.",
       "notificationDetails": "Benachrichtigungen – hohe CPU-Warnungen benennen die am stärksten ausgelasteten Prozesse und Telegram kann Benachrichtigungen ohne Ton übermitteln (beigetragen von @jcastro), und ein ausgefallener Dienst kommt als eine Nachricht an, die den Grund dafür angibt.",
       "hiddenLogEntries": "Systemprotokolle und GPU – Einträge können durch einen darin enthaltenen Text ausgeblendet werden (empfohlen von @V4ler1an), und die GPU-Details zeigen den Speicher an, den sie mit dem System teilen.",
-      "securityHardening": "Sicherheit – ein gespeicherter KI-Schlüssel wird nur an die Adresse gesendet, unter der er gespeichert wurde (berichtet von Nguyễn Hưng), und schreibgeschützte Konten sehen die Namen von Variablen ohne ihre Werte."
+      "securityHardening": "Sicherheit – ein gespeicherter KI-Schlüssel wird nur an die Adresse gesendet, unter der er gespeichert wurde (berichtet von Nguyễn Hưng), und schreibgeschützte Konten sehen die Namen von Variablen ohne ihre Werte.",
+      "guestFirewall": "Firewall jedes VM und LXC – seine Regeln, Aliase, IP-Sets und Filteroptionen werden anhand seiner Details im Monitor bearbeitet (beigetragen von @Vaso73).",
+      "storageBootDisks": "Speicher – Disk Manager ersetzt und spiegelt die ZFS-Bootdisketten von Proxmox, und der Monitor zeigt an, was auf dem Host, einem LXC oder einem VM, Speicherplatz beansprucht, und gibt ihn nach einer Vorschau frei (beigetragen von @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps – die Image-Updates einer Anwendung können blockiert werden, solange sie noch angekündigt sind (beigetragen von @jcastro), Updates behalten, was Sie in Proxmox ändern, und 27 Anwendungen werden dem Katalog hinzugefügt.",
+      "hardwareMemoryCpu": "Hardware-Seite – eine Karte der Speichersteckplätze mit jedem Modul und was das Board akzeptiert, sowie die Temperatur jedes Prozessors auf Servern mit mehreren."
     }
   },
   "network": {

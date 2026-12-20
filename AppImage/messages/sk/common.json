@@ -4846,7 +4846,11 @@
       "ociUpdateSafety": "OCI manager Apps — aktualizácie uchovávajú to, čo zmeníte v Proxmox a uvádzajú zoznam snímok Proxmox, ktoré by pred požiadaním odstránili, Modify pridá súkromnú sieť a do katalógu sa pridajú nové aplikácie ako Unsloth, Penpot a Documenso.",
       "notificationDetails": "Upozornenia – vysoké upozornenia CPU pomenujú najrušnejšie procesy a Telegram môže doručiť upozornenia bez zvuku (prispel @jcastro) a zlyhaná služba príde ako jedna správa, ktorá hovorí prečo.",
       "hiddenLogEntries": "Systémové denníky a GPU – položky môžu byť skryté textom, ktorý obsahujú (navrhol @V4ler1an) a podrobnosti GPU zobrazujú pamäť, ktorú zdieľa so systémom.",
-      "securityHardening": "Zabezpečenie – uložený kľúč AI sa odošle iba na adresu, s ktorou bol uložený (nahlásil Nguyễn Hưng) a účty iba na čítanie vidia názvy premenných bez ich hodnôt."
+      "securityHardening": "Zabezpečenie – uložený kľúč AI sa odošle iba na adresu, s ktorou bol uložený (nahlásil Nguyễn Hưng) a účty iba na čítanie vidia názvy premenných bez ich hodnôt.",
+      "guestFirewall": "Firewall každého VM a LXC — jeho pravidlá, aliasy, sady IP a možnosti filtrovania sa upravujú z jeho podrobností v Monitore (prispel @Vaso73).",
+      "storageBootDisks": "Storage — Disk Manager nahradí a zrkadlí zavádzacie disky ZFS z Proxmox a Monitor ukazuje, čo zaberá miesto na hostiteľovi, LXC alebo VM a po náhľade ho uvoľní (prispel @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — aktualizácie obrázkov aplikácie môžu byť zablokované, kým sú stále ohlásené (prispieva @jcastro), aktualizácie uchovávajú to, čo zmeníte v Proxmox, a do katalógu sa pripojí 27 aplikácií.",
+      "hardwareMemoryCpu": "Hardvérová stránka — mapa pamäťových slotov s každým modulom a čo doska akceptuje a teplota každého procesora na serveroch s niekoľkými."
     }
   },
   "network": {

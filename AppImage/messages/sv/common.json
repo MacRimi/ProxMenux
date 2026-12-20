@@ -4695,7 +4695,11 @@
       "ociUpdateSafety": "OCI manager Apps — uppdateringar behåller det du ändrar i Proxmox och listar Proxmox-ögonblicksbilderna som de skulle ta bort innan de frågade, Modify lägger till ett privat nätverk och nya applikationer som Unsloth, Penpot och Documenso går med i katalogen.",
       "notificationDetails": "Meddelanden — höga CPU-varningar namnger de mest trafikerade processerna och Telegram kan leverera meddelanden utan ljud (bidraget av @jcastro), och en misslyckad tjänst kommer som ett meddelande som säger varför.",
       "hiddenLogEntries": "Systemloggar och GPU — poster kan döljas av en text de innehåller (föreslagna av @V4ler1an), och GPU-detaljerna visar minnet det delar med systemet.",
-      "securityHardening": "Säkerhet — en sparad AI-nyckel skickas bara till adressen den sparades med (rapporterad av Nguyễn Hưng), och skrivskyddade konton ser namnen på variabler utan deras värden."
+      "securityHardening": "Säkerhet — en sparad AI-nyckel skickas bara till adressen den sparades med (rapporterad av Nguyễn Hưng), och skrivskyddade konton ser namnen på variabler utan deras värden.",
+      "guestFirewall": "Brandväggen för varje VM och LXC — dess regler, alias, IP-uppsättningar och filtreringsalternativ redigeras från dess detaljer i Monitor (bidragsgiven av @Vaso73).",
+      "storageBootDisks": "Lagring — Diskhanteraren ersätter och speglar ZFS-startskivorna i Proxmox, och monitorn visar vad som tar upp utrymme på värden, en LXC eller en VM och frigör den efter en förhandsvisning (bidraget av @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — bilduppdateringarna för en applikation kan blockeras medan de fortfarande annonseras (bidraget av @jcastro), uppdateringar behåller det du ändrar i Proxmox och 27 applikationer går med i katalogen.",
+      "hardwareMemoryCpu": "Maskinvarusida — en karta över minnesplatserna med varje modul och vad kortet accepterar, och temperaturen för varje processor på servrar med flera."
     }
   },
   "network": {

@@ -4695,7 +4695,11 @@
       "ociUpdateSafety": "OCI manager Apps — les mises à jour conservent ce que vous modifiez dans Proxmox et répertorient les instantanés Proxmox qu'elles supprimeraient avant de le demander, Modify ajoute un réseau privé et de nouvelles applications telles que Unsloth, Penpot et Documenso rejoignent le catalogue.",
       "notificationDetails": "Notifications : les alertes CPU élevées nomment les processus les plus occupés et Telegram peut envoyer des notifications sans son (contribution de @jcastro), et un service défaillant arrive sous la forme d'un message expliquant pourquoi.",
       "hiddenLogEntries": "Journaux système et GPU — les entrées peuvent être masquées par un texte qu'elles contiennent (suggéré par @ V4ler1an), et les détails du GPU affichent la mémoire qu'il partage avec le système.",
-      "securityHardening": "Sécurité – une clé AI enregistrée n'est envoyée qu'à l'adresse avec laquelle elle a été enregistrée (rapportée par Nguyễn Hưng), et les comptes en lecture seule voient les noms des variables sans leurs valeurs."
+      "securityHardening": "Sécurité – une clé AI enregistrée n'est envoyée qu'à l'adresse avec laquelle elle a été enregistrée (rapportée par Nguyễn Hưng), et les comptes en lecture seule voient les noms des variables sans leurs valeurs.",
+      "guestFirewall": "Pare-feu de chaque VM et LXC — ses règles, alias, ensembles d'adresses IP et options de filtrage sont modifiés à partir de ses détails dans le moniteur (contribution de @Vaso73).",
+      "storageBootDisks": "Stockage – Le Gestionnaire de disques remplace et reflète les disques de démarrage ZFS du Proxmox, et le moniteur affiche ce qui occupe de l'espace sur l'hôte, un LXC ou un VM et le libère après un aperçu (contribution de @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — les mises à jour d'images d'une application peuvent être bloquées alors qu'elles sont encore annoncées (contribution de @jcastro), les mises à jour conservent ce que vous modifiez dans Proxmox et 27 applications rejoignent le catalogue.",
+      "hardwareMemoryCpu": "Page Matériel – une carte des emplacements mémoire avec chaque module et ce que la carte accepte, ainsi que la température de chaque processeur sur les serveurs avec plusieurs."
     }
   },
   "network": {

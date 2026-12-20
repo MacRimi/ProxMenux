@@ -4695,7 +4695,11 @@
       "ociUpdateSafety": "OCI manager Apps: gli aggiornamenti mantengono le modifiche apportate in Proxmox ed elencano gli snapshot di Proxmox da rimuovere prima di chiederti conferma. Con «Modifica» puoi aggiungere una rete privata. Nel catalogo trovi nuove applicazioni come Unsloth, Penpot e Documenso.",
       "notificationDetails": "Notifiche: gli avvisi per l'uso elevato della CPU indicano i processi che la impegnano di più. Telegram può inviare notifiche senza audio (contributo di @jcastro). Se un servizio non funziona, ricevi un solo messaggio che ne spiega il motivo.",
       "hiddenLogEntries": "Registri di sistema e GPU: puoi nascondere le voci che contengono un certo testo (suggerimento di @V4ler1an). I dettagli della GPU mostrano la memoria condivisa con il sistema.",
-      "securityHardening": "Sicurezza: una chiave AI salvata viene inviata solo all'indirizzo con cui è stata salvata (riportato da Nguyễn Hưng) e gli account di sola lettura vedono i nomi delle variabili senza i loro valori."
+      "securityHardening": "Sicurezza: una chiave AI salvata viene inviata solo all'indirizzo con cui è stata salvata (riportato da Nguyễn Hưng) e gli account di sola lettura vedono i nomi delle variabili senza i loro valori.",
+      "guestFirewall": "Firewall di ogni VM e LXC: le sue regole, alias, set IP e opzioni di filtro vengono modificati dai suoi dettagli nel Monitor (contributo di @Vaso73).",
+      "storageBootDisks": "Archiviazione: Gestione disco sostituisce ed esegue il mirroring dei dischi di avvio ZFS di Proxmox e il Monitor mostra ciò che occupa spazio sull'host, un LXC o un VM e lo libera dopo un'anteprima (contributo di @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps: gli aggiornamenti delle immagini di un'applicazione possono essere bloccati mentre sono ancora annunciati (contributo di @jcastro), gli aggiornamenti mantengono ciò che modifichi in Proxmox e 27 applicazioni si uniscono al catalogo.",
+      "hardwareMemoryCpu": "Pagina Hardware: una mappa degli slot di memoria con ciascun modulo e ciò che la scheda accetta, e la temperatura di ogni processore sui server che ne hanno diversi."
     }
   },
   "network": {
