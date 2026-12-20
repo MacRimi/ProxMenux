@@ -195,6 +195,8 @@ class UnpublishedStack(Fixture):
                 patch.object(sys, 'argv', ['oci_remove.py', '150', '--root', str(self.root),
                                            '--incomplete', token]):
             self.assertEqual(oci_remove.main(), 0)
+        oci_remove.msg_info.assert_any_call('Removing the container...')
+        self.assertEqual(oci_remove.msg_ok.call_args.args[0], 'The selected container was removed')
         self.assertEqual(self.destroyed(), [150])
         self.assertTrue(self.exists(151))
 

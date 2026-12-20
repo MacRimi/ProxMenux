@@ -1117,7 +1117,6 @@ def remove(root, vmid, answers=None, incomplete=None):
     granted = granted_directories_of(owned)
     network = private_network(primary, plan[0][2] if incomplete else None)
     leftover = leftover_member(primary)
-    incomplete = False
     for member, record, config, state in plan:
         if state == 'destroy' and instances.identity(config) is None:
             # Its own container: it carries the mark again until it is gone.
@@ -1126,7 +1125,8 @@ def remove(root, vmid, answers=None, incomplete=None):
                 msg_ok(f"{translate('ProxMenux mark restored in the Notes of the container:')} CT {member}")
             except (OSError, subprocess.SubprocessError):
                 msg_warn(f"{translate('Could not restore the ProxMenux mark in the Notes of the container:')} CT {member}")
-    msg_info(translate('Removing the containers...'))
+    msg_info(translate('Removing the container...') if incomplete else translate('Removing the containers...'))
+    incomplete = False
     hookscripts, removed = [], set()
     # The private networks created from Modify that these containers were on.
     own_bridges = set().union(*(extra_network.bridges_of(config) for _, _, config, state in plan
@@ -1262,8 +1262,12 @@ def main():
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
         msg_error(str(error) or type(error).__name__)
         return 1
-    msg_ok(translate('Removal command finished; review any warnings above.') if incomplete
-           else translate('The application was removed'))
+    if incomplete:
+        msg_ok(translate('Removal command finished; review any warnings above.'))
+    elif args.incomplete:
+        msg_ok(translate('The selected container was removed'))
+    else:
+        msg_ok(translate('The application was removed'))
     return 0
 
 
