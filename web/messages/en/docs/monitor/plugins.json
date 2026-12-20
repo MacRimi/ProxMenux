@@ -187,7 +187,7 @@
         {
           "figure": {
             "src": "/monitor/plugins/plugin-sheet.png",
-            "alt": "Sheet of ProxDnx with its facts, What it asks for, the Website link, the Standalone mode, the id field and the Install button",
+            "alt": "Sheet of EasyZFS with screenshots of the app, its facts, What it asks for, the Website link, the Inside the Monitor and Standalone modes, the id field and the Install button",
             "caption": "The sheet of a plugin before installing it."
           }
         },

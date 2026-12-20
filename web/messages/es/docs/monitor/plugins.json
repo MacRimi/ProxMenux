@@ -187,7 +187,7 @@
         {
           "figure": {
             "src": "/monitor/plugins/plugin-sheet.png",
-            "alt": "Ficha de ProxDnx con sus datos, Qué pide, el enlace Web, el modo Independiente, el campo del identificador y el botón Instalar",
+            "alt": "Ficha de EasyZFS con capturas de la app, sus datos, What it asks for, el enlace Website, los modos Inside the Monitor y Standalone, el campo del id y el botón Install",
             "caption": "La ficha de un plugin antes de instalarlo."
           }
         },
