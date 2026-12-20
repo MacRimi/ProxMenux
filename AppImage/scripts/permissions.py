@@ -254,6 +254,7 @@ _ACTION = {
     "/api/system/pve-update": "update",
     "/api/proxmenux/self-update/": "update",
     "/api/lxc-updates/": "update",
+    "/api/lxc/<int:vmid>/oci-update-protection": "update",
     "/api/lxc-apps/dockerhub-tag-preview": "update",
     "/api/vms/<int:vmid>/updates/": "update",
     "/api/vms/<int:vmid>/bulk-update": "update",

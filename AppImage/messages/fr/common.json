@@ -1790,6 +1790,11 @@
       "notAvailableHint": "Le journal de console est configuré lorsque ProxMenux installe le conteneur depuis son image OCI."
     },
     "ociUpdates": {
+      "blockUpdates": "Bloquer les mises à jour",
+      "updatesBlocked": "Mises à jour bloquées",
+      "protectionHelp": "Bloque les mises à jour manuelles et planifiées de toute l’application. La planification est conservée et vous continuez à recevoir les notifications.",
+      "protectionChanged": "L’installation ou ses paramètres de mise à jour ont changé. Rouvrez ce conteneur pour voir son état actuel.",
+      "protectionFailed": "Impossible de confirmer la modification. Rouvrez ce conteneur et vérifiez son état avant de réessayer.",
       "notTracked": "Enregistrez l'application dans l'onglet Application pour suivre son image ici.",
       "installedImage": "Image installée",
       "newImage": "Nouvelle image {image} disponible",
@@ -1903,6 +1908,7 @@
       "runSkippedStatus": "exécution ignorée",
       "reasonStoppedContainer": "Le conteneur est arrêté ; la mise à jour planifiée a été ignorée.",
       "reasonStoppedContainerHistorical": "Le conteneur était arrêté à l'heure de la mise à jour planifiée.",
+      "reasonOciUpdatesBlocked": "La mise à jour planifiée a été ignorée car les mises à jour de cette application étaient bloquées.",
       "reasonOciSnapshots": "Ignorée : le conteneur a des snapshots dans Proxmox. Mettez-le à jour depuis le menu ou le Monitor, qui demandent avant de les supprimer."
     },
     "cronChip": {
@@ -4648,7 +4654,7 @@
       "groupedAppUpdates": "Notifications groupées de mise à jour des applications — un message complet par analyse au lieu d'un message par application, groupé par LXC avec les versions installées et disponibles.",
       "adminTokenScope": "Portée administrative — l'ouverture d'un terminal du Monitor et la désactivation de l'authentification nécessitent désormais un jeton administrateur complet, de sorte qu'un jeton API en lecture seule délivré à une intégration de supervision reste en lecture seule (signalé par @f3rs3n).",
       "ociAppTab": "Conteneurs OCI dans l'onglet App — un conteneur installé par OCI manager Apps est reconnu à partir de son enregistrement d'installation : l'application et son image, une nouvelle image détectée par digest et un lien vers le dépôt de l'image.",
-      "ociUpdatesTab": "Mises à jour des conteneurs OCI — Mettre à jour et Modifier ouvrent le même parcours que le menu OCI, la sauvegarde prise avant la mise à jour peut être conservée dans un stockage de sauvegardes et l'image peut être mise à jour de façon planifiée.",
+      "ociUpdatesTab": "Mises à jour des conteneurs OCI — Mettre à jour et Modifier ouvrent le même parcours que le menu OCI, la sauvegarde prise avant la mise à jour peut être conservée dans un stockage de sauvegardes et l'image peut être mise à jour de façon planifiée. Depuis le conteneur principal, vous pouvez bloquer les mises à jour et continuer à recevoir les notifications.",
       "ociLogsTab": "Onglet Logs pour les conteneurs OCI — la sortie console de l'application, conservée sur l'hôte et suivie en direct, avec un filtre et un téléchargement. La console Proxmox de ces conteneurs ouvre un shell.",
       "appsUpdateShortcut": "L'icône de mise à jour de la page Apps ouvre directement le conteneur sur son onglet Mises à jour.",
       "webhookHttps": "Les notifications de Proxmox atteignent le Monitor avec HTTPS activé — elles sont livrées sur une adresse uniquement locale et n'échouent plus sur une erreur de certificat.",

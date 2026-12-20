@@ -60,6 +60,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_snippets_storage_readonly.py",
     "AppImage/scripts/tests/test_health_persistence_recurrence.py",
     "AppImage/scripts/tests/test_monitor_plain_lxc.py",
+    "AppImage/scripts/tests/test_oci_update_protection.py",
     "AppImage/scripts/tests/test_lxc_remove.py",
 )
 NODE_FILES = (
@@ -75,7 +76,9 @@ NODE_FILES = (
     "tests/test_optimization_labels.cjs",
     "tests/test_optimization_source.cjs",
     "tests/lxc_updates/test_app_editor_errors.cjs",
+    "tests/lxc_updates/test_scheduled_reason_i18n.cjs",
     "tests/test_oci_update_cancellation.cjs",
+    "tests/test_oci_update_protection.cjs",
     "tests/test_host_backup_messages.cjs",
     "tests/test_pbs_i18n.cjs",
     "tests/test_monitor_links_i18n.cjs",

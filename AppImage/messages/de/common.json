@@ -1790,6 +1790,11 @@
       "notAvailableHint": "Das Konsolen-Log wird eingerichtet, wenn ProxMenux den Container aus seinem OCI-Image installiert."
     },
     "ociUpdates": {
+      "blockUpdates": "Updates sperren",
+      "updatesBlocked": "Updates gesperrt",
+      "protectionHelp": "Sperrt manuelle und geplante Updates für die gesamte Anwendung. Benachrichtigungen bleiben aktiv und Zeitpläne bleiben erhalten.",
+      "protectionChanged": "Die Installation oder ihre Update-Einstellungen haben sich geändert. Öffnen Sie den Container erneut, um den aktuellen Stand zu sehen.",
+      "protectionFailed": "Die Änderung konnte nicht bestätigt werden. Öffnen Sie den Container erneut und prüfen Sie den Status, bevor Sie es erneut versuchen.",
       "notTracked": "Wird die App in der App-Registerkarte registriert, wird ihr Image hier verfolgt.",
       "installedImage": "Installiertes Image",
       "newImage": "Neues Image {image} verfügbar",
@@ -1903,6 +1908,7 @@
       "runSkippedStatus": "Ausführung übersprungen",
       "reasonStoppedContainer": "Der Container ist gestoppt; die geplante Aktualisierung wurde übersprungen.",
       "reasonStoppedContainerHistorical": "Der Container war zum Zeitpunkt der geplanten Aktualisierung gestoppt.",
+      "reasonOciUpdatesBlocked": "Das geplante Update wurde übersprungen, weil Updates für diese Anwendung gesperrt waren.",
       "reasonOciSnapshots": "Übersprungen: Der Container hat Snapshots in Proxmox. Aktualisieren Sie ihn über das Menü oder den Monitor, die vor dem Entfernen fragen."
     },
     "cronChip": {
@@ -4648,7 +4654,7 @@
       "groupedAppUpdates": "Gruppierte Anwendungsaktualisierungsbenachrichtigungen — eine vollständige Nachricht pro Scan statt einer pro Anwendung, gruppiert nach LXC mit den installierten und verfügbaren Versionen.",
       "adminTokenScope": "Administrativer Umfang: Das Öffnen eines Monitor-Terminals und das Deaktivieren der Authentifizierung erfordern jetzt ein Full-Admin-Token, so dass ein schreibgeschütztes API-Token, das an eine Überwachungsintegration ausgegeben wird, schreibgeschützt bleibt (berichtet von @f3rs3n).",
       "ociAppTab": "OCI-Container in der App-Registerkarte — ein von OCI manager Apps installierter Container wird anhand seines Installationsdatensatzes erkannt: Anwendung und Image, ein neues Image per Digest erkannt und ein Link zum Image-Repository.",
-      "ociUpdatesTab": "Updates für OCI-Container — Aktualisieren und Ändern öffnen denselben Ablauf wie das OCI-Menü, das vor dem Update erstellte Backup kann in einem Backup-Speicher behalten werden und das Image lässt sich zeitgesteuert aktualisieren.",
+      "ociUpdatesTab": "Updates für OCI-Container — Aktualisieren und Ändern öffnen denselben Ablauf wie das OCI-Menü, das vor dem Update erstellte Backup kann in einem Backup-Speicher behalten werden und das Image lässt sich zeitgesteuert aktualisieren. Im Hauptcontainer können Sie Updates sperren und weiterhin Benachrichtigungen über neue Updates erhalten.",
       "ociLogsTab": "Logs-Registerkarte für OCI-Container — die Konsolenausgabe der Anwendung, auf dem Host gespeichert und live verfolgt, mit Filter und Download. Die Proxmox-Konsole dieser Container öffnet eine Shell.",
       "appsUpdateShortcut": "Das Update-Symbol auf der Apps-Seite öffnet den Container direkt auf seiner Registerkarte Updates.",
       "webhookHttps": "Proxmox-Benachrichtigungen erreichen den Monitor auch mit aktiviertem HTTPS — sie werden über eine nur lokale Adresse zugestellt und scheitern nicht mehr an einem Zertifikatsfehler.",

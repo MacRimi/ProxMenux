@@ -16428,6 +16428,50 @@ def api_lxc_oci_restore_mark(vmid):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route('/api/lxc/<int:vmid>/oci-update-protection', methods=['PUT'])
+@require_auth
+def api_lxc_oci_update_protection(vmid):
+    """Edit a single application's or a stack's update protection. The OCI
+    engine checks both the installation and the previous value under lock."""
+    data = request.get_json(silent=True)
+    if (not isinstance(data, dict) or set(data) != {'installation_id', 'blocked', 'expected_blocked'}
+            or not isinstance(data['blocked'], bool) or not isinstance(data['expected_blocked'], bool)
+            or not isinstance(data['installation_id'], str)
+            or not re.fullmatch(r'[0-9a-f-]{36}', data['installation_id'])):
+        return jsonify({'error': 'invalid'}), 400
+    try:
+        import oci_instance_info
+        script = oci_instance_info.update_protection_script()
+        if not os.path.isfile(script):
+            return jsonify({'error': 'unavailable'}), 503
+        current = oci_instance_info.info(vmid)
+        if (not current.get('oci_instance') or current['primary_vmid'] != vmid
+                or current.get('installation_id') != data['installation_id']
+                or current.get('updates_blocked') is not data['expected_blocked']):
+            return jsonify({'error': 'changed'}), 409
+        result = subprocess.run(
+            [sys.executable, script, 'set', str(vmid), 'on' if data['blocked'] else 'off',
+             '--installation-id', data['installation_id'], '--expected', 'on' if data['expected_blocked'] else 'off'],
+            capture_output=True, text=True, timeout=60,
+            env={k: v for k, v in os.environ.items() if k not in ('PYTHONPATH', 'LD_LIBRARY_PATH')})
+        if result.returncode == 3:
+            return jsonify({'error': 'busy'}), 409
+        if result.returncode == 1:
+            return jsonify({'error': 'changed'}), 409
+        if result.returncode:
+            return jsonify({'error': 'unavailable'}), 503
+        saved = oci_instance_info.info(vmid)
+        if (not saved.get('oci_instance') or saved['primary_vmid'] != vmid
+                or saved.get('installation_id') != data['installation_id']
+                or saved.get('updates_blocked') is not data['blocked']):
+            return jsonify({'error': 'changed'}), 409
+        return jsonify({'ok': True, **saved})
+    except subprocess.TimeoutExpired:
+        return jsonify({'error': 'timeout'}), 504
+    except Exception:
+        return jsonify({'error': 'unavailable'}), 503
+
+
 @app.route('/api/lxc/<int:vmid>/oci-watchdog', methods=['POST'])
 @require_admin_scope
 def api_lxc_oci_watchdog(vmid):
@@ -24949,6 +24993,14 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
                     reason_code = 'stopped_container'
                     reasons.append('container was stopped before scheduled update could begin')
                     return finish('skipped', 'oci_image', [])
+                # A backup can bring a protected application to a host still
+                # running an engine that does not know exit code 15.
+                import oci_instance_info
+                if (not os.path.isfile(oci_instance_info.update_protection_script())
+                        and oci_instance_info.info(vmid).get('updates_blocked')):
+                    reason_code = 'oci_updates_blocked'
+                    reasons.append('OCI image updates are blocked for this application')
+                    return finish('skipped', 'oci_image', [], notify=False)
                 command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
                            'manage', str(vmid), '--action', 'update', '--unattended']
                 storage = (sched.get('backup_storage') or '').strip()
@@ -24979,6 +25031,10 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
             return finish('success', 'oci_image', ['oci_image'])
         if proc.returncode == 11:
             reasons.append('the image is already up to date')
+            return finish('skipped', 'oci_image', [], notify=False)
+        if proc.returncode == 15:
+            reason_code = 'oci_updates_blocked'
+            reasons.append('OCI image updates are blocked for this application')
             return finish('skipped', 'oci_image', [], notify=False)
         if proc.returncode in (5, 8, 13):
             deferred_targets.append('oci_image')
