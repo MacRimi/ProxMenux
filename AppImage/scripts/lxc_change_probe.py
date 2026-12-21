@@ -70,11 +70,12 @@ def probe(vmid, row, apps):
     entries = watched(row, apps)
     if not entries:
         return
-    lxc_check_job.guard(vmid)  # RuntimeError for OCI, locked or disabled
     ctimes = _ctimes(vmid, sorted({path for path, _, _ in entries}))
     changed = [app_id for path, observed, app_id in entries if ctimes.get(path, -1) >= observed]
     if not changed:
         return
+    # Only now, as guard() can run pct commands for every OCI app.
+    lxc_check_job.guard(vmid)  # RuntimeError for OCI, locked or disabled
     reservation = lxc_check_job.acquire(vmid)  # BlockingIOError while another operation runs
     try:
         if None in changed:
@@ -94,9 +95,11 @@ def run():
         return
     rows = {str(item.get("_vmid")): item for item in managed_installs.get_active_items()
             if item.get("type") == "lxc"}
+    # Read once per round; guard() checks again a CT that changed.
+    oci = managed_installs._get_oci_managed_vmids()
     # A Proxmox Backup Server has no pct, so its inventory is empty.
     for ct in managed_installs._list_pve_lxcs():
-        if ct.get("status") != "running":
+        if ct.get("status") != "running" or ct["vmid"] in oci:
             continue
         vmid = ct["vmid"]
         try:

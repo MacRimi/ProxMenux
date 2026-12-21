@@ -87,6 +87,7 @@ class ProbeTests(unittest.TestCase):
     def test_nothing_newer_than_the_last_observation_takes_no_lock(self):
         self.stat({DPKG: OBSERVED_AT - 1, "/root/.cloudflare-ddns": OBSERVED_AT - 1})
         probe.probe("101", os_row(), self.apps)
+        self.guard.assert_not_called()
         self.acquire.assert_not_called()
         self.refresh.assert_not_called()
         self.capture.assert_not_called()
@@ -119,12 +120,13 @@ class ProbeTests(unittest.TestCase):
             probe.probe("101", os_row(), [])
         self.refresh.assert_not_called()
 
-    def test_oci_locked_or_disabled_cts_are_not_probed(self):
+    def test_a_changed_ct_that_is_oci_locked_or_disabled_is_not_reread(self):
         self.guard.side_effect = RuntimeError("Container is locked by Proxmox")
-        ctimes = self.stat({})
+        self.stat({DPKG: OBSERVED_AT + 1})
         with self.assertRaises(RuntimeError):
             probe.probe("101", os_row(), [])
-        ctimes.assert_not_called()
+        self.acquire.assert_not_called()
+        self.refresh.assert_not_called()
 
 
 class RoundTests(unittest.TestCase):
@@ -136,6 +138,7 @@ class RoundTests(unittest.TestCase):
             {"vmid": "101", "status": "running"}, {"vmid": "102", "status": "stopped"},
             {"vmid": "103", "status": "running"}, {"vmid": "104", "status": "running"}])
         start(self, lxc_apps, "load_sidecar", side_effect=lambda vmid: {"apps": [app(vmid, "dpkg")]})
+        self.oci = start(self, managed_installs, "_get_oci_managed_vmids", return_value={})
 
     def test_only_running_cts_are_probed_and_one_failure_does_not_stop_the_round(self):
         each = start(self, probe, "probe", side_effect=[BlockingIOError(), OSError("disk full"), None])
@@ -143,6 +146,13 @@ class RoundTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in each.call_args_list], ["101", "103", "104"])
         self.assertEqual(each.call_args_list[0].args[1]["_os_family"], "debian")
         self.assertIsNone(each.call_args_list[1].args[1])
+
+    def test_oci_cts_are_skipped_with_one_oci_lookup_per_round(self):
+        self.oci.return_value = {"103": "secure-gateway"}
+        each = start(self, probe, "probe")
+        probe.run()
+        self.assertEqual([c.args[0] for c in each.call_args_list], ["101", "104"])
+        self.oci.assert_called_once_with()
 
     def test_nothing_runs_while_detection_is_disabled(self):
         self.enabled.return_value = False
