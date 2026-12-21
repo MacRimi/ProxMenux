@@ -125,6 +125,15 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
                     or type(state.get('update_available')) is not bool
                     or not DIGEST.fullmatch(str(state.get('latest_digest', '')))):
                 raise ValueError('Unusable result')
+            # The check of a stack read the image of every member too: once one
+            # of them changed, a dependencies-only update included, it no longer
+            # describes what is installed.
+            checked_members = state.get('members') if isinstance(state.get('members'), dict) else {}
+            for member in app['members']:
+                saved = checked_members.get(str(member['vmid']))
+                if (member['vmid'] != app['vmid'] and isinstance(saved, dict) and saved.get('installed_digest')
+                        and saved['installed_digest'] != member['image']['manifest_digest']):
+                    raise ValueError('Unusable result')
             result['checked'] = True
             if state['update_available']:
                 entry = {'vmid': app['vmid'], 'title': app['title']}

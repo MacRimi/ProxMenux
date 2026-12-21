@@ -363,6 +363,44 @@ class StackMembers(unittest.TestCase):
         self.assertIs(lxc_apps._oci_with_members(120, {"vmid": 120}, own, {}), own)
 
 
+
+class CheckedImagesStillInstalled(unittest.TestCase):
+    """A saved check names the images it compared; an update from outside the
+    Monitor, of the main image or of a dependency, makes it stale."""
+    PRIMARY = {"vmid": 149, "stack": {"members": [{"vmid": 149}, {"vmid": 150}]},
+               "observed": {"image": {"manifest_digest": INSTALLED}}}
+    STATE = {"checked_at": "2026-12-21T10:00:00Z", "installed_digest": INSTALLED, "update_available": True,
+             "members": {"150": {"installed_digest": INSTALLED}}}
+
+    def current(self, member_digest, main_digest=INSTALLED):
+        records = {149: {**self.PRIMARY, "observed": {"image": {"manifest_digest": main_digest}}},
+                   150: {"vmid": 150, "observed": {"image": {"manifest_digest": member_digest}}}}
+        with patch.object(lxc_apps, "_read_oci_record", side_effect=lambda vmid: records.get(int(vmid))):
+            return lxc_apps._oci_state_current(149, self.STATE)
+
+    def test_the_same_images_keep_the_check(self):
+        self.assertTrue(self.current(INSTALLED))
+
+    def test_an_updated_dependency_makes_it_stale(self):
+        self.assertFalse(self.current(PUBLISHED))
+
+    def test_an_updated_main_image_makes_it_stale(self):
+        self.assertFalse(self.current(INSTALLED, main_digest=PUBLISHED))
+
+    def test_a_state_never_checked_is_left_alone(self):
+        self.assertTrue(lxc_apps._oci_state_current(149, {"update_available": None}))
+
+    def test_a_stale_result_is_not_reused_by_the_cache_and_is_not_shown(self):
+        sidecar = {"vmid": 149, "apps": [{"id": "app", "installed_via": "oci_image", "state": dict(self.STATE)}]}
+        records = {149: self.PRIMARY, 150: {"vmid": 150, "observed": {"image": {"manifest_digest": PUBLISHED}}}}
+        with patch.object(lxc_apps, "_read_sidecar", return_value=sidecar), \
+                patch.object(lxc_apps, "_read_oci_record", side_effect=lambda vmid: records.get(int(vmid))), \
+                patch.object(lxc_apps, "_recheck_after_oci_operation") as recheck:
+            shown = lxc_apps.load_sidecar(149)
+        self.assertIsNone(shown["apps"][0]["state"]["update_available"])
+        recheck.assert_called_once_with(149, "app")
+
+
 class DailySummary(unittest.TestCase):
     def test_an_oci_image_without_a_version_is_announced(self):
         calls = []

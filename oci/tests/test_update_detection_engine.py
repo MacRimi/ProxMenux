@@ -252,5 +252,48 @@ class MenuKeepsADailyCheck(unittest.TestCase):
         self.assertEqual(len(result['available']), 1)
 
 
+
+class MenuStackMembers(unittest.TestCase):
+    """A stack whose dependencies alone were updated keeps the same main
+    image: the saved check named their old images and no longer counts."""
+
+    def cache(self, member_digest):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            root, configs, apps = folder / 'instances', folder / 'configs', folder / 'apps'
+            for path in (root, configs, apps):
+                path.mkdir()
+            identifiers = {149: str(uuid.uuid4()), 150: str(uuid.uuid4())}
+            images = {149: INSTALLED, 150: member_digest}
+            for vmid, identifier in identifiers.items():
+                record = {'schema_version': 1, 'vmid': vmid, 'installation_id': identifier, 'status': 'installed',
+                          'deployment': {'hostname': f'ct{vmid}'},
+                          'template': {'container_contract': {'image': {'reference': f'example/ct{vmid}:latest'}}},
+                          'observed': {'image': {'manifest_digest': images[vmid]}}}
+                if vmid == 149:
+                    record['stack'] = {'members': [{'vmid': 149}, {'vmid': 150}]}
+                else:
+                    record['stack_member'] = {'primary_vmid': 149}
+                (root / str(vmid)).mkdir()
+                (root / str(vmid) / 'oci-compose.json').write_text(json.dumps(record))
+                (configs / f'{vmid}.conf').write_text(f'#proxmenux-instance={identifier}\narch: amd64\n')
+            now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+            state_ = {'checked_at': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'installed_digest': INSTALLED,
+                      'latest_digest': INSTALLED, 'image_reference': 'example/ct149:latest',
+                      'update_available': True, 'members': {'150': {'installed_digest': INSTALLED}}}
+            (apps / '149.json').write_text(json.dumps({'vmid': 149, 'apps': [
+                {'id': 'app', 'installed_via': 'oci_image', 'state': state_}]}))
+            return check.cached(root, configs, apps=apps, now=now.timestamp())
+
+    def test_the_checked_members_keep_the_result(self):
+        result = self.cache(INSTALLED)
+        self.assertEqual(len(result['available']), 1)
+
+    def test_an_updated_member_leaves_no_update_behind(self):
+        result = self.cache(INDEX)
+        self.assertEqual(result['available'], [])
+        self.assertEqual(result['unknown'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()

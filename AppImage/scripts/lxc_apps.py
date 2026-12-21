@@ -3620,8 +3620,16 @@ def test_config(vmid, payload: dict) -> tuple[bool, Any]:
 def load_sidecar(vmid) -> Optional[dict]:
     sidecar = _read_sidecar(vmid)
     if sidecar and any(app.get("installed_via") == "oci_image" for app in sidecar.get("apps") or []):
-        if _read_oci_record(vmid) is None:
+        record = _read_oci_record(vmid)
+        if record is None:
             sidecar["apps"] = [app for app in sidecar["apps"] if app.get("installed_via") != "oci_image"]
+        for app in sidecar["apps"]:
+            state = app.get("state")
+            if app.get("installed_via") == "oci_image" and not _oci_state_current(vmid, state, record):
+                # Updated outside the Monitor, from the OCI menu for example:
+                # nothing is said about an update until it is checked again.
+                app["state"] = {**state, "update_available": None, "changed_members": []}
+                _recheck_after_oci_operation(vmid, app.get("id"))
     return sidecar
 
 
@@ -4696,7 +4704,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
             if not app or app.get("installed_via") != "oci_image":
                 return sidecar
             state = app.get("state") or _empty_state()
-            if not force and state.get("checked_at"):
+            if not force and state.get("checked_at") and _oci_state_current(vmid, state):
                 try:
                     checked = datetime.datetime.strptime(state["checked_at"].rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
                     age = (datetime.datetime.utcnow() - checked).total_seconds()
@@ -6857,6 +6865,36 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
                   latest_reference=track, latest_tag=latest_tag, update_available=newer(latest))
     return result
+
+
+def _oci_record_digest(record) -> Optional[str]:
+    """The digest of the image a container runs, as its record saved it."""
+    if not isinstance(record, dict):
+        return None
+    image = (record.get("observed") or {}).get("image") or {}
+    return str(image.get("manifest_digest") or "").strip() or None
+
+
+def _oci_state_current(vmid, state, record=None) -> bool:
+    """Whether a saved check still describes what is installed. It compared
+    the main image and, in a stack, the image of every member: an update that
+    changed any of them, its dependencies alone included, leaves it naming
+    images that are gone."""
+    if not isinstance(state, dict) or not state.get("checked_at"):
+        return True
+    record = _read_oci_record(vmid) if record is None else record
+    current = _oci_record_digest(record)
+    if state.get("installed_digest") and current and current != state["installed_digest"]:
+        return False
+    members = state.get("members") if isinstance(state.get("members"), dict) else {}
+    for member in _oci_stack_members(record):
+        saved = members.get(str(member))
+        if not isinstance(saved, dict) or not saved.get("installed_digest"):
+            continue
+        now = _oci_record_digest(_read_oci_record(member))
+        if now and now != saved["installed_digest"]:
+            return False
+    return True
 
 
 def _oci_stack_members(record) -> list:
