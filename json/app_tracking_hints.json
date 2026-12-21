@@ -4187,6 +4187,26 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://ombi.io/"
   },
+  "omniroute": {
+    "command_argv": [
+      "npm",
+      "ls",
+      "-g",
+      "--depth=0",
+      "omniroute"
+    ],
+    "default_ports": [
+      20128
+    ],
+    "installed_regex": "(?:^|\\s)omniroute@v?(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)(?=\\s|$)",
+    "installed_via": "command",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/omniroute.webp",
+    "tag_regex": "^v?(\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?)$",
+    "upstream_json_path": "latest",
+    "upstream_type": "http_json",
+    "upstream_url": "https://registry.npmjs.org/-/package/omniroute/dist-tags",
+    "website": "https://omniroute.online"
+  },
   "omnitools": {
     "default_ports": [
       80
