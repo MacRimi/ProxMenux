@@ -55,20 +55,14 @@ _PVE_NODES = "/etc/pve/nodes"
 _PCT_BIN = "/usr/sbin/pct"
 _PROBE_TIMEOUT_SEC = 15
 _GITHUB_TIMEOUT_SEC = 15
-# Aligned with the master LXC update cycle in
-# notification_events.PollingCollector (UPDATE_CHECK_INTERVAL = 24 h).
-# Previously this was 6 h — half a day out of sync with the apt/apk
-# scan — so `refresh_all_apps` inside the 24 h collector would still
-# hit GitHub for apps whose upstream TTL had elapsed, doubling
-# checks. Unifying both to 24 h means one poll per day drives every
-# update flavour (OS packages + community-scripts app upstream).
-# Manual "Check" button + post-apply hook still pass force=True and
-# ignore this TTL, so the user never has to wait for the timer to
-# see a fresh result they explicitly asked for.
+# Upstream result cache for check_app(force=False). The manual "Check"
+# button and the post-apply hook pass force=True.
 _UPSTREAM_CACHE_TTL_SEC = 24 * 3600
-# The daily sweep checks again every result older than this, a little less
-# than its own interval, so an app checked shortly before the last sweep is
-# not left for the next one. A restart of the Monitor reuses fresher results.
+# The scheduled sweep checks again every result older than a little less
+# than its interval (5/6 of it, see PollingCollector), so an app checked
+# shortly before the last sweep is not left for the next one. A restart of
+# the Monitor reuses fresher results. This is the value for the default
+# 24 h interval and the fallback when the schedule cannot be read.
 SWEEP_MAX_AGE_SEC = 20 * 3600
 
 _VALID_METHODS = ("dpkg", "apk", "file", "binary",
@@ -4839,12 +4833,9 @@ def emit_all_pending_updates() -> int:
     entity id is derived from the exact pending set and notification_manager
     applies its normal cooldown.
 
-    Needed because `check_app(force=False)` short-circuits on a fresh
-    `checked_at` and never reaches the emit path. The 24 h
-    PollingCollector runs `refresh_all_apps(force=False)`, so without
-    this helper the notification only ever fired on the exact tick
-    where a new upstream version was FIRST observed — and even that
-    was silenced when the user's setting was OFF at the time.
+    Needed because the scheduled PollingCollector pass runs
+    `refresh_all_apps(force=False, notify=False, max_age=...)`: the per-app
+    emit is suppressed during the pass, so this helper sends its notification.
     Returns the number of eligible pending apps represented by the event
     (delivery still depends on channel enablement + cooldown + rate limit)."""
     try:
@@ -4932,18 +4923,21 @@ def _installed_observation_fingerprint(app: dict) -> str:
                                     sort_keys=True).encode()).hexdigest()
 
 
-def capture_installed_observations(vmid) -> list[dict]:
+def capture_installed_observations(vmid, app_ids=None) -> list[dict]:
     """Probe registered automatic versions while a temporary CT still runs.
 
     No shared writes, upstream requests, discovery or update commands. The
     backend later merges this private handoff against the current sidecar.
     Manual values and OCI/image registrations cannot be proven this way.
+    ``app_ids`` limits the probe to those registrations.
     """
     with _cache_lock:
         registrations = copy.deepcopy((_read_sidecar(vmid) or {}).get('apps') or [])
     observations = []
     for app in registrations:
         if app.get('installed_via') not in set(_VALID_METHODS) - {'manual', 'oci_image'}:
+            continue
+        if app_ids is not None and app.get('id') not in app_ids:
             continue
         try:
             version, error = detect_installed_version(vmid, app)
@@ -4999,7 +4993,9 @@ def store_installed_observations(vmid, observations) -> dict:
                 continue
             state = dict(app.get('state') or {})
             try:
-                current = datetime.datetime.fromisoformat((state.get('checked_at') or '').replace('Z', '+00:00'))
+                # An upstream check reads the installed version too.
+                current = max(datetime.datetime.fromisoformat(state[key].replace('Z', '+00:00'))
+                              for key in ('checked_at', 'observed_at') if state.get(key))
                 if current >= checked:
                     errors.append('newer application observation preserved')
                     continue
@@ -5021,7 +5017,8 @@ def store_installed_observations(vmid, observations) -> dict:
                 state['update_available'] = None
                 state['error'] = 'post-update installed version could not be verified'
                 errors.append(state['error'])
-            state['checked_at'] = item['checked_at']
+            # Not checked_at: the scheduled sweep dates the upstream check by it.
+            state['observed_at'] = item['checked_at']
             app['state'] = state
             applied += 1
         if applied:

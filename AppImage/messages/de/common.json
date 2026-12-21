@@ -2130,6 +2130,13 @@
       "unverifiedTargetsHelp": "Für einige ausgewählte Elemente ist nicht bestätigt, ob ein Update verfügbar ist. Beim Start werden die gewählten Update-Methoden auch ohne bestätigte neue Version ausgeführt.",
       "dockerImageMethod": "Docker-Image"
     },
+    "checkNow": {
+      "button": "Jetzt prüfen",
+      "checking": "Prüfung läuft…",
+      "busy": "Eine Prüfung läuft bereits.",
+      "cooldown": "Vor weniger als 5 Minuten lief bereits eine Prüfung. Versuchen Sie es später erneut.",
+      "failed": "Die Prüfung konnte nicht gestartet werden."
+    },
     "appEditor": {
       "methodOciImage": "OCI-Image (von ProxMenux installiert)",
       "ociImageHelp": "Version und Updates werden aus dem Image gelesen, aus dem dieser Container erstellt wurde. ProxMenux hat ihn installiert, daher gibt es nichts zu konfigurieren: Das installierte Image wird mit dem verglichen, das seine Registry heute veröffentlicht.",
@@ -2750,7 +2757,17 @@
       "enableLabel": "Aktivieren Sie die LXC-Update-Erkennung",
       "loadFailed": "Die Einstellung für die LXC-Update-Erkennung konnte nicht geladen werden.",
       "saveFailed": "Die Einstellung für die LXC-Update-Erkennung konnte nicht gespeichert werden.",
-      "purgedMessage": "{count} LXC-Einträge aus der Registrierung entfernt. Durch erneutes Aktivieren der Erkennung werden sie beim nächsten Scan-Zyklus neu aufgefüllt."
+      "purgedMessage": "{count} LXC-Einträge aus der Registrierung entfernt. Durch erneutes Aktivieren der Erkennung werden sie beim nächsten Scan-Zyklus neu aufgefüllt.",
+      "intervalLabel": "Automatisches Prüfintervall",
+      "everyHours": "Alle {hours} Std.",
+      "anchorLabel": "Startzeit (optional)",
+      "anchorHelp": "Ortszeit des Hosts. Leer lassen, um jede Prüfung ab der vorherigen zu zählen.",
+      "lastCheck": "Letzte Prüfung: {time}",
+      "nextCheck": "Nächste automatische Prüfung: {time}",
+      "never": "nie",
+      "soon": "in Kürze",
+      "probeInfo": "Außerhalb von ProxMenux durchgeführte Updates, etwa apt upgrade in einem Container, werden innerhalb von 15 Minuten erkannt.",
+      "scheduleSaveFailed": "Der Prüfzeitplan konnte nicht gespeichert werden."
     },
     "githubApi": {
       "title": "GitHub API",

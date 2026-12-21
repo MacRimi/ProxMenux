@@ -27,6 +27,7 @@ import { LxcRemoveDialog } from "./lxc-remove-dialog"
 import lxcFooterStyles from "./lxc-footer.module.css"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
 import { CloudVmCreate } from "./cloud-vm-wizard"
+import { LxcCheckNow } from "./lxc-check-now"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { LxcUpdateJobs } from "./lxc-update-jobs"
 import { sortVmRows, useVmListLayout, VmCardTooltip, VmListActions, VmListColumnPicker, VmListGrid, VmListMetric, VmListRow, VmListToolbar, VmListTransfer } from "./vm-list-layout"
@@ -3521,10 +3522,13 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       <Card className="bg-card border-border">
         <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-xl lg:text-2xl font-bold text-foreground">
-              <Server className="h-6 w-6" />
-              {t("vmLxc.listTitle")}
-            </CardTitle>
+            <div className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-xl lg:text-2xl font-bold text-foreground">
+                <Server className="h-6 w-6" />
+                {t("vmLxc.listTitle")}
+              </CardTitle>
+              <LxcCheckNow onFinished={() => void mutate()} />
+            </div>
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}

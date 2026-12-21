@@ -63,6 +63,8 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_monitor_plain_lxc.py",
     "AppImage/scripts/tests/test_oci_update_protection.py",
     "AppImage/scripts/tests/test_lxc_remove.py",
+    "AppImage/scripts/tests/test_lxc_update_schedule.py",
+    "AppImage/scripts/tests/test_lxc_change_probe.py",
 )
 NODE_FILES = (
     "tests/test_host_update_ui.cjs",
@@ -101,6 +103,7 @@ NODE_FILES = (
     "tests/test_health_text.cjs",
     "tests/test_guest_snapshots.cjs",
     "tests/test_overview_chart_axis_gutters.cjs",
+    "tests/test_lxc_check_times.cjs",
 )
 
 # unittest's CLI accepts a missing pattern as a successful zero-test run.

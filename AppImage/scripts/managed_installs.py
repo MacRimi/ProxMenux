@@ -1385,18 +1385,30 @@ def _run_pct_pkg_listing(vmid: str, cmd: str) -> tuple[bool, str, str]:
     return True, r.stdout, ""
 
 
-# Refresh thresholds for the package-manager metadata cache. Threshold is
-# 24h to match the rest of the check cycle: if a CT was last refreshed
-# longer ago than that, we assume `apt list --upgradable` cannot reflect
-# the upstream state and proactively refresh once before listing.
+# Refresh threshold for the package-manager metadata cache: one automatic
+# check interval (Settings -> LXC Update Detection, 24 h by default). If a
+# CT was last refreshed longer ago than that, we assume `apt list
+# --upgradable` cannot reflect the upstream state and proactively refresh
+# once before listing.
 _LXC_CACHE_STALE_THRESHOLD_SEC = 24 * 3600
 _LXC_CACHE_REFRESH_TIMEOUT_SEC = 60
 
 
-def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str) -> dict:
+def _lxc_cache_stale_threshold() -> int:
+    try:
+        import lxc_update_schedule
+        # Half an hour short of the interval: a check that starts on its slot
+        # finds the index the previous one refreshed just under an interval old.
+        return lxc_update_schedule.interval_hours() * 3600 - 30 * 60
+    except Exception:
+        return _LXC_CACHE_STALE_THRESHOLD_SEC
+
+
+def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str, *, force: bool = False) -> dict:
     """Best-effort refresh of the CT's package-manager metadata cache.
 
-    If the local cache is older than ``_LXC_CACHE_STALE_THRESHOLD_SEC``,
+    If the local cache is older than one automatic check interval (or
+    ``force`` is set),
     run ``apt-get update`` / ``apk update`` from outside the CT once
     before the upgradable listing. Any failure (no network, broken
     repo, timeout) is swallowed silently — the listing below still
@@ -1450,7 +1462,7 @@ def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str) -> dict:
 
     now = int(time.time())
     cache_age = (now - cache_mtime) if cache_mtime > 0 else None
-    was_stale = cache_age is None or cache_age > _LXC_CACHE_STALE_THRESHOLD_SEC
+    was_stale = force or cache_age is None or cache_age > _lxc_cache_stale_threshold()
 
     if not was_stale:
         return {
@@ -1508,12 +1520,13 @@ def lxc_update_freshness(update: dict) -> dict:
             "stale_after_seconds": LXC_UPDATE_STALE_AFTER_SECONDS}
 
 
-def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> dict:
+def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True,
+                       force_package_cache: bool = False) -> dict:
     """Inspect pending package updates inside the LXC and report them.
 
     Re-read /etc/os-release on every explicit/scheduled check, so a restore
     or external reinstall cannot keep the old registry family. If the CT's
-    local apt/apk metadata cache is older than 24h, the existing collector
+    local apt/apk metadata cache is older than one check interval, the collector
     runs a best-effort refresh first via
     ``_refresh_lxc_pkg_cache_if_stale`` — without this, CTs that no
     one ever runs ``apt update`` in (long-running appliances) report
@@ -1567,8 +1580,12 @@ def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> di
         }
 
     # The manual read-only action must never run apt-get/apk update.
-    refresh_diag = (_refresh_lxc_pkg_cache_if_stale(vmid, family)
-                    if refresh_package_cache else {})
+    if not refresh_package_cache:
+        refresh_diag = {}
+    elif force_package_cache:
+        refresh_diag = _refresh_lxc_pkg_cache_if_stale(vmid, family, force=True)
+    else:
+        refresh_diag = _refresh_lxc_pkg_cache_if_stale(vmid, family)
 
     if family in ("debian", "ubuntu"):
         ok, stdout, err = _run_pct_pkg_listing(
@@ -1777,7 +1794,7 @@ def _check_coral_host(entry: dict) -> dict:
             "error": f"unknown coral variant: {variant}"}
 
 
-_CHECKERS: dict[str, Callable[[dict], dict]] = {
+_CHECKERS: dict[str, Callable[..., dict]] = {
     "oci_app": _check_oci_app,
     "nvidia_xfree86": _check_nvidia_xfree86,
     "coral_host": _check_coral_host,
@@ -1839,7 +1856,7 @@ def refresh_oci_app(app_id: str) -> Optional[dict]:
     return None
 
 
-def check_for_updates(force: bool = False) -> list[dict]:
+def check_for_updates(force: bool = False, force_package_cache: bool = False) -> list[dict]:
     """Run every type-specific checker over active items, persist
     the updated state, return the list of items that have an update
     available right now.
@@ -1849,7 +1866,8 @@ def check_for_updates(force: bool = False) -> list[dict]:
     available" line.
 
     ``force`` is kept for callers; the NVIDIA installer and OCI keep
-    their own caches.
+    their own caches. ``force_package_cache`` ("Check now") refreshes
+    every running CT's package index whatever its age.
     """
     updates_available: list[dict] = []
     successful_lxc_checks: list[tuple[int, int]] = []
@@ -1875,7 +1893,8 @@ def check_for_updates(force: bool = False) -> list[dict]:
                 continue
             check_started_ns = time.time_ns() if it.get('type') == 'lxc' else None
             try:
-                result = checker(it)
+                result = (checker(it, force_package_cache=True)
+                          if force_package_cache and it.get('type') == 'lxc' else checker(it))
             except Exception as e:
                 print(f"[ProxMenux] managed_installs checker failed for "
                       f"{it.get('id')}: {e}")

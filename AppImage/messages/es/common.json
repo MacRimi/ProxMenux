@@ -2283,6 +2283,13 @@
       "unverifiedTargetsHelp": "No se ha verificado si hay actualización para algunos de los elementos seleccionados. Al iniciar se ejecutarán los métodos de actualización elegidos aunque no haya una versión nueva confirmada.",
       "dockerImageMethod": "Imagen Docker"
     },
+    "checkNow": {
+      "button": "Comprobar ahora",
+      "checking": "Comprobando…",
+      "busy": "Ya hay una comprobación en curso.",
+      "cooldown": "Se ejecutó una comprobación hace menos de 5 minutos. Inténtalo más tarde.",
+      "failed": "No se pudo iniciar la comprobación."
+    },
     "appEditor": {
       "dockerDetectedWithWorkloads": "Docker detectado con {count} aplicaciones en contenedores",
       "dockerWorkloadsHeading": "Aplicaciones en Docker",
@@ -2903,7 +2910,17 @@
       "enableLabel": "Habilitar la detección de actualizaciones de LXC",
       "loadFailed": "No se pudo cargar la configuración de detección de actualizaciones de LXC.",
       "saveFailed": "No se pudo guardar la configuración de detección de actualizaciones de LXC.",
-      "purgedMessage": "{count} entradas LXC eliminadas del registro. Al volver a activar la detección, se volverán a llenar en el siguiente ciclo de escaneo."
+      "purgedMessage": "{count} entradas LXC eliminadas del registro. Al volver a activar la detección, se volverán a llenar en el siguiente ciclo de escaneo.",
+      "intervalLabel": "Intervalo de comprobación automática",
+      "everyHours": "Cada {hours} h",
+      "anchorLabel": "Hora de inicio (opcional)",
+      "anchorHelp": "Hora local del host. Déjalo vacío para contar cada comprobación desde la anterior.",
+      "lastCheck": "Última comprobación: {time}",
+      "nextCheck": "Próxima comprobación automática: {time}",
+      "never": "nunca",
+      "soon": "en breve",
+      "probeInfo": "Las actualizaciones aplicadas fuera de ProxMenux, como apt upgrade dentro de un contenedor, se detectan en menos de 15 minutos.",
+      "scheduleSaveFailed": "No se pudo guardar la programación de comprobaciones."
     },
     "githubApi": {
       "title": "API de GitHub",
