@@ -87,13 +87,13 @@
               ],
               [
                 "Categorias de apps",
-                "<strong>Todos os apps</strong> e um bloco por categoria, a partir da que tem mais aplicativos."
+                "<strong>Novos nos últimos 30 dias</strong>, <strong>Todos os apps</strong> e um bloco por categoria, a partir da que tem mais aplicativos."
               ]
             ]
           }
         },
         {
-          "p": "Um bloco abre sua seção ou categoria: uma lista de cartões com um botão <strong>Catálogo</strong> para voltar e o número de itens. Uma seção do menu mantém a ordem do menu e lista à parte, em <strong>Scripts externos</strong>, os scripts de outros projetos que o menu executa. Uma categoria é ordenada por nome."
+          "p": "Um bloco abre sua seção ou categoria: uma lista de cartões com um botão <strong>Catálogo</strong> para voltar e o número de itens. Uma seção do menu mantém a ordem do menu e lista à parte, em <strong>Scripts externos</strong>, os scripts de outros projetos que o menu executa. Uma categoria é ordenada por nome. <strong>Novos nos últimos 30 dias</strong> lista os aplicativos OCI novos neste host, do mais recente ao mais antigo. Cada um sai da lista 30 dias depois de se tornar novo: a partir do dia em que entrou no catálogo ou, se for posterior, do dia em que este host o recebeu."
         },
         {
           "figure": {
@@ -208,7 +208,7 @@
             "rows": [
               [
                 "Aplicativo OCI",
-                "A instalação do OCI manager Apps, no modo padrão ou avançado. Ela exige o Proxmox VE 9.1 ou posterior; em uma versão anterior, a instalação para no terminal com essa mensagem. O aplicativo instalado é gerenciado depois como descrito em <ociMonitorLink>OCI manager Apps no ProxMenux Monitor</ociMonitorLink>."
+                "A instalação do OCI manager Apps, no modo padrão ou avançado. Ela exige o Proxmox VE 9.1 ou posterior; em uma versão anterior, a instalação para no terminal com essa mensagem. O aplicativo instalado é gerenciado depois como descrito em <ociMonitorLink>OCI manager Apps no ProxMenux Monitor</ociMonitorLink>. Se você tem permissão para instalar aplicativos, pode ver quais receitas OCI já estão instaladas neste nó. Os dois botões ficam desativados para essas receitas, mesmo com o contêiner parado. Um aplicativo com vários contêineres conta apenas uma vez. Para instalar outra cópia, abra o OCI manager Apps no menu do console."
               ],
               [
                 "Ferramenta do ProxMenux ou VM",

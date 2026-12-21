@@ -29,6 +29,20 @@ class HealthcheckUrlTests(unittest.TestCase):
         self.assertIn('HC_URL=$(healthcheck_url "$HC_PORT")', SCRIPT)
         self.assertIn('HC_URLS+=("$(healthcheck_url "$HC_ALT_PORT")")', SCRIPT)
 
+    def test_the_loopback_of_the_container_is_only_used_by_the_check(self):
+        # The notes and the result of the installation keep the address of
+        # the container, empty when it has none yet.
+        block = re.search(r'^  HC_HOST=\$IP\n.*?^  \[\[ -n \$HC_HOST \]\].*?\n', SCRIPT, re.M | re.S).group(0)
+        function = re.search(r'^healthcheck_url\(\) \{\n.*?^\}\n', SCRIPT, re.M | re.S).group(0)
+        stubs = ('grep() { return 0; }; lxc-info() { echo 1234; }; translate() { echo "$1"; }; '
+                 'die() { echo "died: $1"; exit 1; }; ')
+        for ip, host in (('', '127.0.0.1'), ('192.0.2.10', '192.0.2.10')):
+            with self.subTest(ip=ip):
+                done = subprocess.run(['bash', '-c', stubs + function + f'VMID=108 IP={ip} HC_SCHEME=http HC_PATH=/\n'
+                                       + block + 'echo "$IP|$(healthcheck_url 8080)"'],
+                                      capture_output=True, text=True, check=True)
+                self.assertEqual(done.stdout.strip(), f'{ip}|http://{host}:8080/')
+
 
 if __name__ == '__main__':
     unittest.main()

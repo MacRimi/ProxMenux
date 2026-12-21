@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
+import platform
 import re
 import shutil
 import stat
@@ -21,6 +22,16 @@ _USB_UPS_VENDORS = {"0463", "051d", "0764", "0d9f", "06da", "09ae", "047c", "075
 _USB_LEFT_OUT = {"08", "09"}  # storage and hubs are not handed to an LXC as a device node
 _SERIAL_NODE = re.compile(r"tty(?:ACM|USB)[0-9]+")
 _LSUSB_LINE = re.compile(r"Bus\s+(\d+)\s+Device\s+(\d+):\s+ID\s+[0-9a-f]{4}:[0-9a-f]{4}\s*(.*)", re.IGNORECASE)
+# Framebuffers, virtual and USB displays, NPUs and NVIDIA: none of them is a
+# GPU an application renders with through Mesa. Bus driver and module names,
+# compared in lower case.
+_NOT_SOC_GPU_DRIVERS = {"simpledrm", "simple-framebuffer", "efifb", "efidrm", "efi-framebuffer", "vesadrm",
+                        "vesa-framebuffer", "ofdrm", "of-display", "vkms", "vgem", "faux_driver", "evdi", "udl",
+                        "rknpu", "nvidia", "nvidia-drm"}
+# Kernel drivers with a Vulkan driver in Mesa.
+_SOC_VULKAN_DRIVERS = {"v3d", "panfrost", "panthor", "msm"}
+_PCI_ADDRESS = re.compile(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]")
+_ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
 
 
 def _sysfs(path: Path) -> str:
@@ -32,7 +43,8 @@ def _sysfs(path: Path) -> str:
 
 def gpus(root: Path = Path("/")) -> dict[str, Any]:
     """The GPUs an installation can use: the render nodes of each Intel and
-    AMD GPU, and whether NVIDIA is usable on the host."""
+    AMD GPU, whether NVIDIA is usable on the host, the GPUs of its SoC and
+    the architecture of the host."""
     vendors = {"0x8086": "intel", "0x1002": "amd"}
     found: dict[str, Any] = {"intel": [], "amd": [], "nvidia": False, "amd_gfx_target": None}
     for node in sorted((root / "sys/class/drm").glob("renderD*")):
@@ -47,7 +59,86 @@ def gpus(root: Path = Path("/")) -> dict[str, Any]:
         except (OSError, subprocess.TimeoutExpired):
             found["nvidia"] = False
     found["amd_gfx_target"] = amd_gfx_target(root)
+    found["soc"] = soc_gpus(root)
+    found["arch"] = _ARCHITECTURES.get(platform.machine().lower())
     return found
+
+
+def drm_platform_device(node: Path) -> Path | None:
+    """The device behind a /sys/class/drm node when it sits on neither PCI nor
+    USB, as the GPU of a SoC does; None for any other node."""
+    try:
+        device = (node / "device").resolve(strict=True)
+    except OSError:
+        return None
+    if any(_PCI_ADDRESS.fullmatch(part) for part in device.parts) or "/usb" in str(device):
+        return None
+    return device
+
+
+def _driver_names(device: Path) -> tuple[str, set[str]]:
+    """The bus driver of a device, and its names in lower case: the bus
+    driver and its kernel module."""
+    try:
+        driver = (device / "driver").resolve(strict=True)
+    except OSError:
+        return "", set()
+    module = (driver / "module").resolve().name if (driver / "module").exists() else ""
+    return driver.name, {name.lower() for name in (driver.name, module) if name}
+
+
+def soc_gpu_driver(device: Path) -> str:
+    """The kernel driver of a SoC device when it is a GPU that renders through
+    Mesa, or an empty string."""
+    driver, names = _driver_names(device)
+    # Virtual devices such as vgem and vkms sit on the faux bus.
+    if not driver or names & _NOT_SOC_GPU_DRIVERS or "/sys/devices/faux/" in str(device):
+        return ""
+    # An NPU that registers a DRM render node is no GPU.
+    if any("npu" in item.partition(",")[2].lower() for item in _sysfs(device / "of_node/compatible").split("\0")):
+        return ""
+    return driver
+
+
+def soc_gpu_name(compatible: str, driver: str) -> str:
+    """The model of the device tree without the SoC part number:
+    brcm,2712-v3d is V3D and arm,mali-valhall is Mali Valhall."""
+    tokens = [token for token in re.split(r"[_\-\s]+", compatible.partition(",")[2]) if token]
+    while len(tokens) > 1 and re.fullmatch(r"[a-z]*\d+[a-z0-9]*", tokens[0].lower()):
+        tokens.pop(0)
+    name = " ".join(token.upper() if len(token) <= 3 or any(c.isdigit() for c in token)
+                    else token[0].upper() + token[1:] for token in tokens)
+    return name or driver
+
+
+def soc_gpus(root: Path = Path("/")) -> list[dict[str, Any]]:
+    """The GPUs of the SoC (V3D, Mali, Adreno, Vivante...): one entry for each
+    device with a render node, decided by its kernel driver. A device with
+    card nodes only is a display controller and is left out."""
+    devices: dict[Path, dict[str, Any]] = {}
+    for node in sorted((root / "sys/class/drm").glob("*"), key=lambda item: item.name):
+        if not re.fullmatch(r"(card|renderD)[0-9]+", node.name):
+            continue
+        device = drm_platform_device(node)
+        driver = soc_gpu_driver(device) if device else ""
+        if not driver:
+            continue
+        entry = devices.setdefault(device, {"driver": driver, "render": [], "cards": []})
+        entry["render" if node.name.startswith("renderD") else "cards"].append(f"/dev/dri/{node.name}")
+    found = []
+    for device, entry in devices.items():
+        if not entry["render"]:
+            continue
+        compatible = _sysfs(device / "of_node/compatible").split("\0")[0]
+        try:
+            location = "/" + str(device.relative_to(root.resolve()))
+        except ValueError:
+            location = str(device)
+        found.append({"render": entry["render"][0], "cards": entry["cards"], "driver": entry["driver"],
+                      "name": soc_gpu_name(compatible, entry["driver"]), "compatible": compatible,
+                      "device": location,
+                      "capabilities": ["render"] + (["vulkan"] if _driver_names(device)[1] & _SOC_VULKAN_DRIVERS else [])})
+    return sorted(found, key=lambda gpu: gpu["render"])
 
 
 def amd_gfx_target(root: Path = Path("/")) -> int | None:
@@ -157,7 +248,16 @@ def device_snapshot(path):
                 if field.is_file():
                     value[name] = field.read_text().strip()
     elif gpu_path(path) and path != '/dev/kfd':
-        sysfs = Path('/sys/class/drm') / Path(path).name / 'device'
+        node = Path('/sys/class/drm') / Path(path).name
+        device = drm_platform_device(node)
+        if device is not None:
+            # The GPU of a SoC has no PCI vendor: its kernel driver identifies it.
+            driver = soc_gpu_driver(device)
+            if not driver:
+                raise ValueError('The DRM node does not belong to a GPU that renders through Mesa')
+            value.update(driver=driver, platform_path=str(device))
+            return value
+        sysfs = node / 'device'
         value.update(vendor=(sysfs / 'vendor').read_text().strip(), pci_path=str(sysfs.resolve()))
         if value['vendor'] not in ('0x1002', '0x8086'):
             raise ValueError('The DRM node is not an Intel or AMD GPU; NVIDIA requires its library profile')

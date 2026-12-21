@@ -152,19 +152,21 @@ def polled_event(entry):
     collector = types.SimpleNamespace(_CATEGORY_TO_EVENT_TYPE=maps['_CATEGORY_TO_EVENT_TYPE'],
         _ENTITY_MAP=maps['_ENTITY_MAP'], _CATEGORY_COOLDOWNS=maps['_CATEGORY_COOLDOWNS'],
         DIGEST_INTERVAL=86400, SAME_ERROR_COOLDOWN=86400, _queue=q, _hostname='node.example',
-        _first_poll_done=True, _known_errors={}, _last_notified={}, _notified_severity={},
+        _first_poll_done=True, _known_errors={}, _last_notified={}, _notified_severity={}, _snapshot_batch=None,
         _is_usb_cache={}, _get_cooldown_from_db=lambda _: None,
         _persist_last_notified=lambda *a: None, _save_known_errors_meta=lambda: None)
     collector._STORAGE_EVENT_PREFIXES = maps['_STORAGE_EVENT_PREFIXES']
     collector._alert_event_type = types.MethodType(
-        extracted('notification_events.py', '_alert_event_type', 'PollingCollector', {}), collector)
+        extracted('notification_events.py', '_alert_event_type', 'PollingCollector',
+                  {'SUPPLY_VOLTAGE_ERROR_KEY': 'power_supply_voltage'}), collector)
     old = sys.modules.get('health_persistence')
     sys.modules['health_persistence'] = types.SimpleNamespace(health_persistence=Persistence())
     try:
         poll = extracted('notification_events.py', '_check_persistent_health', 'PollingCollector',
             {'time': types.SimpleNamespace(time=lambda: 100000), 'json': json,
              'startup_grace': types.SimpleNamespace(should_suppress_category=lambda _: False),
-             'NotificationEvent': Event, 'Dict': dict})
+             'NotificationEvent': Event, 'Dict': dict,
+             'SUPPLY_VOLTAGE_ERROR_KEY': 'power_supply_voltage'})
         poll(collector)
     finally:
         if old is None: sys.modules.pop('health_persistence', None)

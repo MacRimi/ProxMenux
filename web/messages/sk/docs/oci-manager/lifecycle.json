@@ -58,6 +58,11 @@
                 "Odstrániť: odstrániť aplikáciu a jej kontajnery",
                 "Odstráni sa LXC alebo všetky kontajnery aplikácie spolu s ich uloženými konfiguráciami",
                 "Hostiteľské adresáre s obsahom"
+              ],
+              [
+                "Zablokovať aktualizácie obrazu",
+                "Zablokujú sa ručné, hromadné a plánované aktualizácie obrazov všetkých kontajnerov aplikácie.",
+                "Kontroly aktualizácií, upozornenia a plán. Ak chcete obnoviť aktualizácie, zrušte blokovanie."
               ]
             ]
           }
@@ -353,6 +358,9 @@
           "p": "Pred potvrdením je zostavený súhrn zo skutočnej konfigurácie: kontajnery, ktoré sú odstránené, údaje s nimi vymazané, súkromná sieť, ktorá je uvoľnená a hostiteľské adresáre, ktoré sú uchovávané. Potvrdenie je predvolene <strong>Nie</strong>, pretože údaje z vymazaných diskov nie je možné následne obnoviť."
         },
         {
+          "p": "Ak sa inštalácia preruší pred registráciou zostavy, v časti <strong>Spravovať</strong> skontrolujte a odstráňte každý kontajner samostatne. Pred potvrdením skontrolujte jeho disky. Adresáre na hostiteľovi sa zachovajú. Po registrácii zostavy sa odstráni celá aplikácia."
+        },
+        {
           "table": {
             "headers": [
               "Prostriedok",
@@ -464,6 +472,10 @@
               [
                 "Kontajnerové disky",
                 "Proxmox ich presúva s kontajnerom. HA potrebuje mať ich dáta dostupné na cieľovom uzle cez zdieľané úložisko alebo podporovanú konfiguráciu replikácie."
+              ],
+              [
+                "Replikácia úložiska",
+                "Aktualizácia znova vytvorí kontajner na nových diskoch. ProxMenux pred znovuvytvorením kontajnera odstráni replikačnú úlohu aj s jej kópiami na cieľovom uzle a po skončení aktualizácie alebo jej obnovy ju znova vytvorí s rovnakými nastaveniami; prvá synchronizácia skopíruje celý kontajner. Ak je cieľový uzol offline, aktualizácia sa zastaví skôr, ako sa čokoľvek zmení."
               ],
               [
                 "Hostiteľské adresáre a zariadenia",

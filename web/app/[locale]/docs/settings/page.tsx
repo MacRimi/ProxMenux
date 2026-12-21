@@ -32,12 +32,12 @@ export async function generateMetadata({
       "proxmenux version",
       "proxmenux configuration",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/settings" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/settings` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/settings",
+      url: `https://proxmenux.com/${locale}/docs/settings`,
     },
     twitter: {
       card: "summary",

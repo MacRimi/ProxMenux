@@ -348,7 +348,8 @@ function architectureSection(input: DocumentInput, n: number): string {
     [t("audit.document.product"), esc(hw.system?.product || "—")],
     [t("audit.document.serial"), esc(hw.system?.serial || "—")],
     [t("audit.document.board"),
-     esc([hw.board?.manufacturer, hw.board?.product].filter(Boolean).join(" ") || "—")],
+     esc([[hw.board?.manufacturer, hw.board?.product].filter(Boolean).join(" "), hw.board?.soc]
+       .filter(Boolean).join(" · ") || "—")],
     ["BIOS", esc([hw.bios?.vendor, hw.bios?.version, hw.bios?.date]
       .filter(Boolean).join(" · ") || "—")],
   ]
@@ -510,7 +511,7 @@ function networkSection(input: DocumentInput, n: number): string {
   ${adapterRows.length ? `
     ${heading(t("audit.document.physicalAdapters"), "adapter")}
     ${table([t("audit.document.interface"), t("audit.document.state"),
-             t("audit.document.speed"), "MAC", t("audit.document.driver"), "PCI"],
+             t("audit.document.speed"), "MAC", t("audit.document.driver"), t("audit.document.device")],
             adapterRows)}` : ""}
   ${bridgeRows.length ? `
     ${heading(t("audit.document.bridges"), "bridge")}

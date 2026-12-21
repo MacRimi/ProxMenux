@@ -109,6 +109,22 @@ class TmpfsOwnershipTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             runtime_settings.check_recovery(unknown, state)
 
+    def test_recovery_accepts_the_owner_the_tmpfs_had_before_a_user_set_in_proxmox(self):
+        plan = {'tmpfs_mounts': [{'container_path': '/run', 'size_mb': 64, 'mount_options': ['rw'],
+                                  'owner_strategy': 'image-user', 'mode': '0755'}],
+                'custom_lxc': ['lxc.init.uid: 1600']}
+        # The user was changed in Proxmox; the tmpfs keeps the owner it was
+        # mounted with until the rebuild.
+        line = 'lxc.mount.entry: tmpfs run tmpfs rw,uid=1000,gid=1001,mode=0755,size=64M,create=dir 0 0\n'
+        before = 'lxc.init.uid: 1600\nlxc.init.gid: 1001\n' + line
+        state = {'vmid': 120, 'before_config': before, 'record': {'deployment': plan},
+                 'candidate_contract': {'deployment': plan}}
+        runtime_settings.check_recovery(before.encode(), state)
+        import oci_accelerators
+        oci_accelerators.check_recovery_entries(before.encode(), state)
+        with self.assertRaises(ValueError):
+            runtime_settings.check_recovery(before.replace('gid=1001,', 'gid=3001,').encode(), state)
+
     def test_input_is_visible_installable_and_uses_its_image_user_for_run(self):
         template = json.loads((ROOT / 'catalog/curated/input.json').read_text())
         profile = template['proxmox']['installer_profile']

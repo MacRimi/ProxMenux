@@ -64,6 +64,12 @@ def image_queries(reference):
         images.command = original
 
 
+def mentions(detail, *messages):
+    """Whether an engine error says one of `messages`, in English or as the
+    engine already translated it for the user."""
+    return any(message.casefold() in detail or translate(message).casefold() in detail for message in messages)
+
+
 def bytes_label(size):
     value = float(size)
     for unit in ('B', 'KiB', 'MiB', 'GiB', 'TiB'):
@@ -103,9 +109,11 @@ def inspect_registry_image(reference):
         raise
     except ValueError as error:
         detail = str(error).casefold()
-        if 'platform' in detail or 'architecture' in detail:
+        if 'platform' in detail or 'architecture' in detail or mentions(
+                detail, 'A single matching image platform cannot be resolved', 'Incompatible image platform'):
             raise RegistryError(translate('This image has no compatible Linux image for this host ({architecture}).').format(architecture=host_architecture())) from None
-        if 'manifest does not match' in detail or 'integrity' in detail:
+        if 'manifest does not match' in detail or 'integrity' in detail or mentions(
+                detail, 'The manifest does not match its digest', 'OCI metadata integrity mismatch'):
             raise RegistryError(translate('The image manifest failed integrity verification. Try again or contact the image publisher.')) from None
         raise RegistryError(translate('The registry returned invalid or unsupported image metadata.')) from None
     except (KeyError, AttributeError, TypeError):
@@ -134,13 +142,16 @@ def download_registry_image(reference, storage):
         raise
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as error:
         detail = str(error).casefold()
-        if getattr(error, 'errno', None) == errno.ENOSPC or 'does not fit' in detail or 'no space left' in detail:
+        if (getattr(error, 'errno', None) == errno.ENOSPC or 'does not fit' in detail or 'no space left' in detail
+                or mentions(detail, 'The new image does not fit on the storage where images are downloaded:')):
             raise RegistryError(translate('Not enough free space on {storage}. Free some space or select another storage.').format(storage=storage)) from None
         if isinstance(error, PermissionError) or getattr(error, 'errno', None) == errno.EROFS:
             raise RegistryError(translate('Cannot write the image archive to {storage}. Check storage access and mount status.').format(storage=storage)) from None
-        if 'unsafe' in detail or 'symbolic link' in detail:
+        if 'unsafe' in detail or 'symbolic link' in detail or mentions(detail, 'Unsafe OCI archive path'):
             raise RegistryError(translate('The image cache path is unsafe. Check the template storage before trying again.')) from None
-        if 'integrity' in detail or 'intact image' in detail:
+        if 'integrity' in detail or 'intact image' in detail or mentions(
+                detail, 'The image did not pass the integrity check',
+                'Could not obtain an intact image after two attempts', 'OCI metadata integrity mismatch'):
             raise RegistryError(translate('Image integrity verification failed. The partial download was discarded; try again.')) from None
         raise RegistryError(translate('The image could not be downloaded or verified. Check registry and storage access, then try again.')) from None
     return {'reference': reference, 'archive': str(path), 'digest': digest, 'storage': storage,

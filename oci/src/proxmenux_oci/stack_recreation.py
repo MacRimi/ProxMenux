@@ -54,6 +54,36 @@ def application_members(primary):
     return named or members
 
 
+def host_directories_notice(primary, read=None):
+    """The host directories the containers of an application write to, for a
+    review: no backup of the operation restores them. `read` gives the current
+    record of a member; without it, the saved copies of the main one are read."""
+    written = []
+    for member in primary.get('stack', {}).get('members', []):
+        record = member
+        if read is not None:
+            try:
+                record = read(int(member['vmid']))
+            except (OSError, ValueError, KeyError, TypeError):
+                record = member
+        for mount in (record or {}).get('deployment', {}).get('mounts', []):
+            if mount.get('type') == 'host-bind' and not mount.get('read_only') and mount.get('source') not in written:
+                written.append(mount['source'])
+    if not written:
+        return ''
+    return ('\n\n' + translate('Host directories mounted in its containers are not restored by the backups:') + '\n'
+            + '\n'.join(f'  {path}' for path in written))
+
+
+def current_records():
+    """How the current record of a member is read, when the engine is loaded."""
+    try:
+        import oci_instances as instances
+    except ImportError:
+        return None
+    return lambda vmid: instances.read(instances.ROOT, vmid)
+
+
 def recipe_paths(member):
     deployment = member.get('deployment', {})
     profile = deployment.get('replay_profile') or {}
@@ -124,6 +154,8 @@ def summary(member, changes):
         lines += [f"{labels[key]}: {now[key]} → {value}" for key, value in resources.items()]
     variables = (changes.get('environment') or {}).get('set') or {}
     lines += [f"{translate('Variable')}: {variable}" for variable in sorted(variables)]
+    lines += [f"{translate('Variable removed')}: {variable}"
+              for variable in (changes.get('environment') or {}).get('unset') or []]
     for mount in changes['add_mounts']:
         target = (f"{translate('host directory')} {mount['source']}" if mount['type'] == 'host-bind'
                   else f"{translate('Container volume')} {mount['size_gb']} GB {translate('on')} {mount['source']}")
@@ -180,15 +212,18 @@ def edit_resources(ui, member):
 
 
 def edit_variables(ui, member):
-    """Change or add variables with the same questions as any application.
-    Only what changes is returned; values are never listed."""
+    """Change, add or remove variables with the same editors as any
+    application. Only what changes is returned, as the variables to set and
+    the ones to remove; values are never listed."""
     now = live_environment(member['vmid'])
     recorded = {item['name']: item for item in member.get('deployment', {}).get('environment', [])}
     draft = {'environment': [{'name': name, 'value': value,
                               'sensitive': recorded.get(name, {}).get('sensitive', bool(SECRET_NAME.search(name)))}
                              for name, value in now.items()]}
     edit_environment(draft, ui)
-    return {item['name']: item['value'] for item in draft['environment'] if now.get(item['name']) != item['value']}
+    after = {item['name']: item['value'] for item in draft['environment']}
+    return ({name: value for name, value in after.items() if now.get(name) != value},
+            sorted(now.keys() - after.keys()))
 
 
 def immich_learning(primary):
@@ -200,11 +235,11 @@ def immich_learning(primary):
     return None
 
 
-def recognition_choices(storage):
+def recognition_choices(storage, found=None):
     """What can run the recognition of Immich on this host, each with the
     devices it needs."""
     from . import host
-    found = host.gpus()
+    found = host.gpus() if found is None else found
     choices = [('cpu', translate('CPU'), {})]
     if found['intel']:
         choices.append(('openvino', 'Intel GPU', {'render': found['intel'][0]}))
@@ -220,13 +255,21 @@ def recognition_choices(storage):
 
 def change_recognition(project, ui, primary, member, run_lifecycle):
     """Move the recognition of Immich between the CPU and a GPU of the host."""
+    import oci_instances as instances
+    if instances.updates_blocked(primary):
+        ui.message(translate('Image updates are blocked for this application.'), translate('Modify OCI stack'))
+        return False
     from .installer import confirm_experimental_rocm
     current = (member.get('deployment', {}).get('machine_learning') or {}).get('acceleration', 'cpu')
     storage = _config(member['vmid']).get('rootfs', 'local-lvm:').split(':', 1)[0]
-    choices = recognition_choices(storage)
+    from . import host
+    found = host.gpus()
+    choices = recognition_choices(storage, found)
     if [tag for tag, _, _ in choices] == ['cpu'] and current == 'cpu':
-        ui.message(translate('No usable GPU was found on this host. Recognition stays on the CPU.'),
-                   translate('Modify OCI stack'))
+        text = (translate('The GPU of this host, {gpus}, cannot run the recognition of Immich. Recognition '
+                          'stays on the CPU.').format(gpus=host.soc_gpu_names(found)) if found.get('soc')
+                else translate('No usable GPU was found on this host. Recognition stays on the CPU.'))
+        ui.message(text, translate('Modify OCI stack'))
         return False
     selected = ui.choose(translate('What runs the recognition of Immich'),
                          [(tag, label) for tag, label, _ in choices], current)
@@ -242,7 +285,8 @@ def change_recognition(project, ui, primary, member, run_lifecycle):
                         'cache, the library and the database are kept. The whole application is stopped and '
                         'updated, as in an update. If the operation fails after a container was changed, the '
                         'previous containers and the previous choice are restored. An operation that stops '
-                        'halfway is recovered from the OCI management menu.'))
+                        'halfway is recovered from the OCI management menu.')
+            + host_directories_notice(primary, current_records()))
     if not ui.review(text, translate('Modify OCI stack'), question=translate('Change the recognition now?'), default=True):
         return False
     command = [sys.executable, str(project / 'remote/oci_immich_recognition.py'), str(primary['vmid']),
@@ -288,7 +332,7 @@ def modify_stack(project, ui, primary, run_lifecycle, member_vmid=None):
         if what == 'resources':
             changes['resources'] = edit_resources(ui, member)
         elif what == 'variables':
-            changes['environment']['set'] = edit_variables(ui, member)
+            changes['environment']['set'], changes['environment']['unset'] = edit_variables(ui, member)
         else:
             planned = plan_changes(ui, member)
             if planned:
@@ -298,7 +342,7 @@ def modify_stack(project, ui, primary, run_lifecycle, member_vmid=None):
     except ValueError as error:
         ui.message(str(error), translate('Modify OCI stack'))
         return False
-    if not (changes['resources'] or changes['environment']['set']
+    if not (changes['resources'] or changes['environment']['set'] or changes['environment']['unset']
             or any(changes[key] for key in ('remove_mounts', 'add_mounts', 'change_mounts', 'remove_devices',
                                             'add_devices'))):
         ui.message(translate('Nothing was changed.'), translate('Modify OCI stack'))

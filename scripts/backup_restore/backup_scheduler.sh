@@ -223,9 +223,11 @@ allowed = {
     'LOCAL_ARCHIVE_EXT', 'BORG_REPO', 'BORG_PASSPHRASE',
     'BORG_ENCRYPT_MODE', 'PBS_REPOSITORY', 'PBS_PASSWORD', 'PBS_BACKUP_ID',
     'PBS_KEYFILE', 'PBS_ENCRYPTION_PASSWORD', 'PBS_FINGERPRINT', 'MANUAL_RUN',
+    'PBS_DESTINATION',
 }
 key_re = re.compile(r'^[A-Z][A-Z0-9_]*$')
 id_re = re.compile(r'^[A-Za-z0-9_-]+$')
+dest_re = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9._-]*')
 values = {}
 order = []
 
@@ -268,6 +270,12 @@ try:
         raise ValueError('standalone job has no ON_CALENDAR value')
     if any(char in values.get('ON_CALENDAR', '') for char in ('\r', '\n', '\x00')):
         raise ValueError('ON_CALENDAR contains invalid control characters')
+    # The runner reads a destination's secret by this name. A value
+    # hb_pbs_destination_name_valid rejects is dropped, so the job falls
+    # back to its repository like jobs saved before the name existed.
+    if 'PBS_DESTINATION' in values and not dest_re.fullmatch(values['PBS_DESTINATION']):
+        del values['PBS_DESTINATION']
+        order.remove('PBS_DESTINATION')
 
     with open(paths_path, encoding='utf-8') as handle:
         paths = [line.strip() for line in handle if line.strip()]
@@ -527,6 +535,11 @@ _create_job_attached() {
         # Datacenter-managed storages.
         "PBS_FINGERPRINT=${HB_PBS_FINGERPRINT:-}"
       )
+      # The runner reads the destination's namespace by this name. Jobs
+      # on the datastore root go without it, as they always did.
+      if [[ -n "${HB_PBS_NAMESPACE:-}" && -n "${HB_PBS_NAME:-}" ]]; then
+        lines+=("PBS_DESTINATION=${HB_PBS_NAME}")
+      fi
       ;;
     local)
       # Derive the dump directory from the storage entry. PVE stores
@@ -713,6 +726,11 @@ _create_job() {
         # Datacenter-managed storages.
         "PBS_FINGERPRINT=${HB_PBS_FINGERPRINT:-}"
       )
+      # The runner reads the destination's namespace by this name. Jobs
+      # on the datastore root go without it, as they always did.
+      if [[ -n "${HB_PBS_NAMESPACE:-}" && -n "${HB_PBS_NAME:-}" ]]; then
+        lines+=("PBS_DESTINATION=${HB_PBS_NAME}")
+      fi
       ;;
   esac
 

@@ -70,6 +70,12 @@ def create_parent(path, root):
     os.chown(path, owner.st_uid, owner.st_gid)
 
 
+
+def recorded_inventory(record):
+    # Older records may lack the runtime inventory; the live host fills it.
+    value = (record['observed'].get('gpu_devices') or {}).get(nv.KEY)
+    return value if value is not None else nv.snapshot()
+
 def rebuild(root, vmid, same_gpu=False):
     """Point a stopped container at the NVIDIA driver of this host. The caller
     holds the registry and the container is not started: it is the step a
@@ -79,7 +85,7 @@ def rebuild(root, vmid, same_gpu=False):
     config = instances.command('pct', 'config', str(vmid))
     if not instances.same_config_except_notes(record, config):
         raise ValueError(translate('The container identity or configuration changed'))
-    plan = nv.refresh_plan(config, record['observed']['gpu_devices'][nv.KEY], same_gpu=same_gpu)
+    plan = nv.refresh_plan(config, recorded_inventory(record), same_gpu=same_gpu)
     if not plan['changed']:
         return False
     if instances.command('pct', 'status', str(vmid)).strip() != b'status: stopped':
@@ -107,10 +113,11 @@ def refresh(root, vmid, apply=False):
             raise ValueError(translate('The instance has a pending operation'))
         if not nv.enabled(record['deployment']):
             raise ValueError(translate('The instance does not use NVIDIA'))
+        instances.await_watchdog_start([vmid])
         config = instances.command('pct', 'config', str(vmid))
         if not instances.same_config_except_notes(record, config):
             raise ValueError(translate('The container identity or configuration changed'))
-        previous = record['observed']['gpu_devices'][nv.KEY]
+        previous = recorded_inventory(record)
         plan = nv.refresh_plan(config, previous)
         journal = instances.location(root, vmid).parent / 'nvidia-refresh.json'
         if journal.exists() or journal.is_symlink():
@@ -151,7 +158,7 @@ def refresh(root, vmid, apply=False):
             record['observed']['image'])
         nv.check_mounts(updated['observed']['config'].encode(), plan['inventory'])
         nv.check_devices(updated['observed']['config'].encode(), plan['inventory'])
-        if updated['observed']['gpu_devices'][nv.KEY] != plan['inventory']:
+        if (updated['observed'].get('gpu_devices') or {}).get(nv.KEY) != plan['inventory']:
             raise ValueError(translate('The observed inventory differs from the validated runtime'))
         nv.verify(plan['inventory'])
         instances.write(instances.location(root, vmid), updated)
@@ -167,8 +174,9 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         refresh(args.root, args.vmid, args.apply)
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the registry. This operation was not started.'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(
+            error, translate('Another OCI operation is using the registry. This operation was not started.')))
         raise SystemExit(1)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         msg_error(str(error) if not isinstance(error, KeyError) else

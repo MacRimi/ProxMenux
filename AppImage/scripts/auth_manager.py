@@ -86,6 +86,43 @@ def ensure_config_dir():
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _new_auth_config():
+    return {
+        "enabled": False,
+        "username": None,
+        "password_hash": None,
+        "declined": False,
+        "configured": False,
+        "totp_enabled": False,
+        "totp_secret": None,
+        "backup_codes": [],
+        "api_tokens": [],
+        "revoked_tokens": [],
+        "display_name": None,
+        "users": [],
+    }
+
+
+# An auth.json that exists but cannot be read is not a new installation:
+# the Monitor stays closed (password mode with no account, so nobody signs
+# in) until it is reset from the ProxMenux menu. This configuration is never
+# written back (see save_auth_config).
+UNREADABLE_KEY = "unreadable"
+UNREADABLE_MESSAGE = ("The authentication file of ProxMenux Monitor cannot be read. "
+                      "Reset it from the ProxMenux menu: Reset ProxMenux Monitor Password.")
+
+
+def _unreadable_auth_config():
+    config = _new_auth_config()
+    config.update({"enabled": True, "configured": True, UNREADABLE_KEY: True})
+    return config
+
+
+def auth_config_unreadable(config=None):
+    config = load_auth_config() if config is None else config
+    return config.get(UNREADABLE_KEY) is True
+
+
 def load_auth_config():
     """
     Load authentication configuration from file.
@@ -95,53 +132,30 @@ def load_auth_config():
     administrator, so an older version and the menu keep finding it.
     API tokens, the revocation list and the JWT secret are shared.
     """
-    if not AUTH_CONFIG_FILE.exists():
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+    if not os.path.lexists(AUTH_CONFIG_FILE):
+        return _new_auth_config()
 
     try:
         with open(AUTH_CONFIG_FILE, 'r') as f:
             config = json.load(f)
-            # Ensure all required fields exist
-            config.setdefault("declined", False)
-            config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
-            config.setdefault("totp_enabled", False)
-            config.setdefault("totp_secret", None)
-            config.setdefault("backup_codes", [])
-            config.setdefault("api_tokens", [])
-            config.setdefault("revoked_tokens", [])
-            config.setdefault("display_name", None)
+        if not isinstance(config, dict):
+            raise ValueError("auth.json does not hold a configuration")
+        # Ensure all required fields exist
+        config.pop(UNREADABLE_KEY, None)
+        config.setdefault("declined", False)
+        config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
+        config.setdefault("totp_enabled", False)
+        config.setdefault("totp_secret", None)
+        config.setdefault("backup_codes", [])
+        config.setdefault("api_tokens", [])
+        config.setdefault("revoked_tokens", [])
+        config.setdefault("display_name", None)
         if _normalize_users(config):
             save_auth_config(config)
         return config
     except Exception as e:
         print(f"Error loading auth config: {e}")
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+        return _unreadable_auth_config()
 
 
 # ── Local accounts ────────────────────────────────────────────────────
@@ -358,7 +372,9 @@ def delete_user(username):
 
 def _token_owner(entry, config):
     """The user an API token belongs to: tokens from before users existed
-    belong to the legacy user."""
+    belong to the legacy user, and the token of a plugin to nobody."""
+    if entry.get("plugin"):
+        return None
     uid = entry.get("owner_uid")
     users = config.get("users") or []
     if uid:
@@ -368,18 +384,31 @@ def _token_owner(entry, config):
 
 def save_auth_config(config):
     """Save authentication configuration to file, with the main administrator
-    repeated at the top level (see load_auth_config)."""
+    repeated at the top level (see load_auth_config). The file is replaced
+    in one step, so a reader never finds it half written."""
+    if config.get(UNREADABLE_KEY):
+        print("Error saving auth config: auth.json cannot be read; reset it from the ProxMenux menu")
+        return False
     ensure_config_dir()
     primary = _primary(config)
     if primary:
         for field in USER_FIELDS:
             config[field] = primary.get(field)
+    tmp = AUTH_CONFIG_FILE.with_name(f".{AUTH_CONFIG_FILE.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
-        with open(AUTH_CONFIG_FILE, 'w') as f:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as f:
             json.dump(config, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, AUTH_CONFIG_FILE)
         return True
     except Exception as e:
         print(f"Error saving auth config: {e}")
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
         return False
 
 
@@ -426,6 +455,8 @@ def profile_for(mode, username=None, scope=None):
         return "observer"
     if mode not in ("password", "proxmox") or not username:
         return None
+    if username.startswith(PLUGIN_PREFIX):
+        return "observer"
     if username.startswith(OIDC_PREFIX):
         import oidc_manager
         return _stored_profile(oidc_manager.subject_choice(username[len(OIDC_PREFIX):]), scope)
@@ -600,6 +631,9 @@ def _get_jwt_secret():
     Audit Tier 4 #22.
     """
     config = load_auth_config()
+    if config.get(UNREADABLE_KEY):
+        # Nothing signed before can be checked; nothing is saved.
+        return secrets.token_urlsafe(48)
     sec = config.get("jwt_secret")
     if isinstance(sec, str) and len(sec) >= 32:
         _audit_api_tokens_against_jwt_secret(sec)
@@ -764,6 +798,8 @@ def _maybe_rehash_password(password, current_hash):
 
 
 OIDC_PREFIX = "oidc:"
+# The identity a plugin token reads the Monitor API with (plugin_access.py).
+PLUGIN_PREFIX = "plugin:"
 
 
 def generate_token(username=None, *, oidc_identity=None):
@@ -869,6 +905,13 @@ def verify_token_full(token):
             payload = jwt.decode(token, _get_jwt_secret(), algorithms=[JWT_ALGORITHM])
         if not _session_is_current(payload):
             return None, None
+        if payload.get('plugin'):
+            # The token of an installed plugin: valid while it is listed,
+            # and it only ever reads.
+            if not _plugin_token_listed(token_hash, payload['plugin']):
+                _log_auth_failure_throttled("Session rejected: unknown plugin token")
+                return None, None
+            return PLUGIN_PREFIX + str(payload['plugin']), 'read_only'
         if payload.get('auth_method') == 'oidc':
             # Its subject, whatever local account a session from before
             # subjects had their own profile named.
@@ -926,6 +969,11 @@ def _log_auth_failure_throttled(msg):
             _AUTH_LOG_RATE['last_msg'] = msg
 
 
+def _plugin_token_listed(token_hash, plugin_id):
+    return any(t.get("token_hash") == token_hash and t.get("plugin") == plugin_id
+               for t in load_auth_config().get("api_tokens", []))
+
+
 def _session_is_current(payload):
     if payload.get('auth_method') != 'oidc':
         return True
@@ -956,7 +1004,7 @@ def _jwt_secret_fingerprint(secret: str = None) -> str:
     return hashlib.sha256(sec.encode()).hexdigest()[:16]
 
 
-def store_api_token_metadata(token, token_name="API Token", scope="read_only", owner=None):
+def store_api_token_metadata(token, token_name="API Token", scope="read_only", owner=None, plugin=None):
     """
     Store API token metadata (hash, name, scope, owner, creation date) for
     listing and revocation. The actual token is never stored - only a hash
@@ -967,11 +1015,14 @@ def store_api_token_metadata(token, token_name="API Token", scope="read_only", o
     fingerprint so the UI can flag tokens whose signing secret has been
     rotated since — those JWTs no longer verify and the operator needs
     to regenerate them (see `list_api_tokens`).
+
+    The token of a plugin belongs to the plugin, not to a user, and lasts
+    until the plugin is uninstalled.
     """
     config = load_auth_config()
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     token_id = token_hash[:16]
-    user = find_user(owner, config)
+    user = None if plugin else find_user(owner, config)
 
     token_entry = {
         "id": token_id,
@@ -981,9 +1032,11 @@ def store_api_token_metadata(token, token_name="API Token", scope="read_only", o
         "scope": scope,
         "owner_uid": user["uid"] if user else None,
         "created_at": datetime.utcnow().isoformat() + "Z",
-        "expires_at": (datetime.utcnow() + timedelta(days=365)).isoformat() + "Z",
+        "expires_at": None if plugin else (datetime.utcnow() + timedelta(days=365)).isoformat() + "Z",
         "signed_with": _jwt_secret_fingerprint(),
     }
+    if plugin:
+        token_entry["plugin"] = plugin
 
     config.setdefault("api_tokens", [])
     config["api_tokens"].append(token_entry)
@@ -1047,6 +1100,7 @@ def list_api_tokens(owner=None):
             "token_prefix": t.get("token_prefix", "***"),
             "created_at": t.get("created_at"),
             "expires_at": t.get("expires_at"),
+            "plugin": t.get("plugin"),
             "revoked": t.get("token_hash") in revoked,
             "valid": valid,
         }
@@ -1118,6 +1172,7 @@ def get_auth_status():
         "auth_configured": mode != "undecided",
         "declined": mode == "open",
         "access_mode": mode,
+        "auth_config_unreadable": bool(config.get(UNREADABLE_KEY)),
         "setup_code_required": setup_code_required(config),
         # The account name is told only to a signed-in session (see the route).
         "username": None,
@@ -1139,6 +1194,8 @@ def setup_auth(username, password):
     # setup is marked configured but deliberately has no credentials, so it
     # must remain possible to finish setup later. See audit Tier 1 #4.
     existing = load_auth_config()
+    if existing.get(UNREADABLE_KEY):
+        return False, UNREADABLE_MESSAGE
     if existing.get("users") or (existing.get("username") and existing.get("password_hash")):
         return False, "Authentication is already configured"
 

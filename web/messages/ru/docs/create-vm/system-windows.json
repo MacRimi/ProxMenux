@@ -230,6 +230,11 @@
     "heading": "Связанные материалы",
     "items": [
       {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "ВМ из шаблона",
+        "tail": " — подготовка ВМ Windows как шаблона с Cloudbase-Init и создание из него ВМ со своим именем, паролем и сетью."
+      },
+      {
         "href": "/docs/utils/UUp-Dump-ISO-Creator",
         "label": "Создание ISO с помощью UUP Dump",
         "tail": " — создавайте актуальные установочные ISO-образы Windows на узле Proxmox."

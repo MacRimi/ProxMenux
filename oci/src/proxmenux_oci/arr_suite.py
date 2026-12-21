@@ -72,7 +72,9 @@ def build_suite(template, ui, mode='advanced'):
     storage = ask_storage(ui, translate('Storage for the containers and their data') if mode == DEFAULT_MODE
                           else translate('Storage for rootfs and private configuration'), 'rootdir', 'local-lvm')
     cache = ask_storage(ui, translate('Storage for the OCI image cache'), 'vztmpl', 'local', mode)
-    shared = ui.ask(translate('Shared host media directory'), '/mnt/oci-shared/media') if set(selected) & MEDIA_APPS else None
+    from .host_paths import ask_host_path
+    shared = (ask_host_path(ui, translate('Shared host media directory'), '/mnt/oci-shared/media')
+              if set(selected) & MEDIA_APPS else None)
     if shared and (not shared.startswith('/') or shared == '/' or '..' in shared.split('/') or any(c in shared for c in ',\n\r')):
         raise StackError(translate('Invalid shared path'))
     ordered = list(selected)

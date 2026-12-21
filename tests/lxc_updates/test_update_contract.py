@@ -454,6 +454,7 @@ class ScheduledStoppedContainerTests(unittest.TestCase):
             "_append_lxc_update_log": MagicMock(),
             "_prune_lxc_update_logs": MagicMock(),
             "_finalize_lxc_update": finalizer,
+            "_SCHEDULED_OCI_LOCK": threading.Lock(),
         }
 
         outcome = self._worker(scope)(101, {"targets": ["oci_image"]})

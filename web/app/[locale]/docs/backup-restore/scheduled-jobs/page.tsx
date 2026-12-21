@@ -23,12 +23,12 @@ export async function generateMetadata({
       "keep-last keep-daily",
       "backup retention proxmox",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/scheduled-jobs" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/scheduled-jobs` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/scheduled-jobs",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/scheduled-jobs`,
     },
     twitter: {
       card: "summary_large_image",

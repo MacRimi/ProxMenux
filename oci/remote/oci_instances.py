@@ -6,16 +6,20 @@ import argparse
 import contextlib
 import copy
 from contextlib import contextmanager
+from contextvars import ContextVar
 import datetime
 import fcntl
 import json
 import os
 from pathlib import Path
 import re
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import unquote
 import uuid
 
 from oci_installation_state import command, image_from_archive, private_directory, sha, without_guest_identity
@@ -24,10 +28,25 @@ from oci_accelerators import capture as capture_gpu_devices
 from oci_ui import translate, msg_error, msg_ok
 
 ROOT = Path('/usr/local/share/proxmenux/oci/instances')
+PVE = Path('/etc/pve')
 MARKER = 'proxmenux-instance='
 # Stands for the address of the container until the installation knows it.
 ADDRESS_MARK = '@CONTAINER_ADDRESS@'
+STACK_ADDRESS_MARK = '@STACK_LAN_IP@'
 ACTIVE = {'installing', 'assembling', 'updating', 'recovering'}
+# Background checks, such as the watchdog's look at a container that just
+# stopped, hold the registry for moments; an operation waits this long for them.
+OPERATION_WAIT = 30
+# The starts the watchdog runs without the registry lock, one mark for each,
+# naming the containers it brings up.
+WATCHDOG_STARTS = Path('/run/proxmenux/oci-watchdog-starts')
+_registry_lock = ContextVar('oci_registry_lock', default=None)
+# The user the installer last gave the application, kept when a change made
+# in Proxmox that gives it another one is saved before the next operation.
+ADOPTED_FROM_IDS = 'application_ids_before_adoption'
+# What an installation kept when its start check ran out of time saves to
+# be checked again: its inputs and what its start learned.
+RESUME = 'install-resume'
 
 
 def now():
@@ -68,13 +87,90 @@ def locked(root, timeout=0):
         fd = int(inherited)
         if os.fstat(fd).st_ino != path.stat().st_ino or os.fstat(fd).st_dev != path.stat().st_dev:
             raise ValueError(translate('Wrong inherited registry lock'))
-        _acquire_lock(fd, timeout)
-        yield
+        with _held_registry_lock(path, fd, timeout):
+            yield
     else:
         with path.open('a') as lock:
             os.chmod(path, 0o600)
-            _acquire_lock(lock, timeout)
-            yield
+            with _held_registry_lock(path, lock.fileno(), timeout):
+                yield
+
+
+@contextmanager
+def _held_registry_lock(path, fd, timeout):
+    _acquire_lock(fd, timeout)
+    token = _registry_lock.set((path.resolve(), fd))
+    try:
+        yield
+    finally:
+        _registry_lock.reset(token)
+
+
+class StartRunning(BlockingIOError):
+    """The watchdog is starting a container the operation would act on."""
+
+
+def mark_start(vmid, containers, pid, until):
+    """Written by the watchdog before it launches the start of `vmid`, and
+    again with the PID of the start; `containers` are the ones that start
+    brings up."""
+    import oci_operation_notice
+    private_directory(WATCHDOG_STARTS)
+    path = WATCHDOG_STARTS / f'{int(vmid)}.json'
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps({'vmid': int(vmid), 'containers': sorted({int(item) for item in containers}),
+                                     'process': oci_operation_notice.process(pid), 'until': until}))
+    temporary.replace(path)
+
+
+def clear_start(vmid):
+    with contextlib.suppress(OSError):
+        (WATCHDOG_STARTS / f'{int(vmid)}.json').unlink()
+
+
+def watchdog_start(vmids, now=None):
+    """The container whose start by the watchdog brings up one of `vmids`,
+    or None. A mark counts while the start it names runs, up to its limit."""
+    import oci_operation_notice
+    now = time.time() if now is None else now
+    wanted = {int(vmid) for vmid in vmids}
+    try:
+        paths = sorted(WATCHDOG_STARTS.glob('*.json'))
+    except OSError:
+        return None
+    for path in paths:
+        try:
+            mark = json.loads(path.read_text())
+            if (wanted & {int(item) for item in mark['containers']} and now < float(mark['until'])
+                    and oci_operation_notice.alive(mark['process'])):
+                return int(mark['vmid'])
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return None
+
+
+def await_watchdog_start(vmids, timeout=None):
+    """Called under the registry lock, before an operation reads or changes
+    `vmids`: no new start of the watchdog begins while it is held, and one
+    already running is waited for. StartRunning when it does not end in time."""
+    deadline = time.monotonic() + (OPERATION_WAIT if timeout is None else timeout)
+    while (vmid := watchdog_start(vmids)) is not None:
+        if time.monotonic() >= deadline:
+            raise StartRunning(translate('The watchdog is starting CT {vmid} again. Wait for it to finish and try again.')
+                               .format(vmid=vmid))
+        time.sleep(1)
+
+
+def busy_reason(error, default):
+    """What an operation that was not started tells."""
+    return str(error) if isinstance(error, StartRunning) else default
+
+
+def registry_lock_fd(root):
+    held = _registry_lock.get()
+    if held is None or held[0] != (root / '.lock').resolve():
+        raise RuntimeError('Candidate installation requires the OCI registry lock')
+    return held[1]
 
 
 def write(path, value):
@@ -119,39 +215,411 @@ def has_contract(root, vmid):
     return path.exists()
 
 
+def local_node():
+    """The name of this node in Proxmox: the host name without its domain."""
+    return socket.gethostname().split('.', 1)[0]
+
+
 def guest_exists(vmid):
     nodes = Path('/etc/pve/nodes')
     return any(nodes.glob(f'*/lxc/{vmid}.conf')) or any(nodes.glob(f'*/qemu-server/{vmid}.conf'))
 
 
-def release_orphan(root, vmid):
+def cluster_guests():
+    """Every guest of the cluster as {vmid: 'lxc' or 'qemu'}, or None when the
+    list cannot be trusted: the cluster filesystem is not mounted, this node
+    has no folder in it, or Proxmox does not answer. Every guest would look
+    deleted then."""
+    node = local_node()
+    if not os.path.ismount(PVE) or not (PVE / 'nodes' / node).is_dir():
+        return None
+    try:
+        rows = json.loads(command('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
+        if not isinstance(rows, list):
+            return None
+        return {int(row['vmid']): row['type'] for row in rows
+                if isinstance(row, dict) and row.get('type') in ('lxc', 'qemu')}
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return None
+
+
+def operation_pending(record):
+    """Whether an update or recovery of the installation was left halfway: its
+    record and backup may still be needed."""
+    return bool(record.get('status') in ('updating', 'recovering')
+                or record.get('pending_transaction') or record.get('pending_stack_transaction'))
+
+
+def retire(root, vmid, record):
+    """Keep the record in the same directory as history; it no longer owns the VMID."""
+    path = location(root, vmid)
+    path.replace(path.with_name(f"retired-{record['installation_id']}.json"))
+    discard_resume(root, vmid)
+
+
+def resume_directory(root, vmid):
+    return location(root, vmid).parent / RESUME
+
+
+def discard_resume(root, vmid):
+    directory = resume_directory(root, vmid)
+    if directory.is_symlink():
+        directory.unlink()
+    else:
+        shutil.rmtree(directory, ignore_errors=True)
+
+
+# Lines of a configuration that are no setting the installation created.
+NOT_CREATED_SETTINGS = ('description', 'digest', 'lock', 'meta', 'parent')
+
+
+def _created_settings(config):
+    """The lines of each setting of the current configuration, by name."""
+    text = config.decode(errors='replace') if isinstance(config, bytes) else config
+    result = {}
+    for line in text.split('\n[', 1)[0].splitlines():
+        key, separator, _ = line.partition(':')
+        if separator and not key.startswith('#') and key not in NOT_CREATED_SETTINGS:
+            result.setdefault(key, []).append(line)
+    return result
+
+
+def settings_changed(before, after):
+    """The names of the settings that differ between two configurations."""
+    first, second = _created_settings(before), _created_settings(after)
+    return sorted(key for key in first.keys() | second.keys() if first.get(key) != second.get(key))
+
+
+def with_settings_of(config, source, keys):
+    """The configuration with these settings as `source` has them."""
+    keys = set(keys or ())
+    if not keys:
+        return config
+    wanted = _created_settings(source)
+    main, separator, rest = config.partition('\n[')
+    lines, placed = [], set()
+    for line in main.splitlines():
+        key = line.partition(':')[0]
+        if key in keys:
+            if key not in placed:
+                lines.extend(wanted.get(key, []))
+                placed.add(key)
+            continue
+        lines.append(line)
+    for key in sorted(keys - placed):
+        lines.extend(wanted.get(key, []))
+    return '\n'.join(lines) + '\n' + (f'[{rest}' if separator else '')
+
+
+def _saved_resume(directory, installation_id):
+    try:
+        saved = json.loads((directory / 'state.json').read_text())
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) and saved.get('installation_id') == installation_id else {}
+
+
+def keep_resume(root, vmid, installation_id, state, template, deployment):
+    """Save what a check of a kept installation needs to finish it as its
+    installation would have: the image, read while its archive is still in
+    the cache, and the configuration the installation created. A check that
+    fails again keeps both as they were first saved."""
+    value = read(root, vmid)
+    if value.get('installation_id') != installation_id or value.get('status') != 'failed':
+        raise ValueError(translate('The record does not belong to this installation'))
+    if not isinstance(state, dict) or state.get('installation_id') != installation_id:
+        raise ValueError(translate('The saved state of this installation cannot be read'))
+    directory = resume_directory(root, vmid)
+    if directory.is_symlink():
+        raise ValueError(translate('Unsafe instance record'))
+    previous = _saved_resume(directory, installation_id)
+    state = dict(state)
+    state['image'] = previous.get('image')
+    if not state['image']:
+        try:
+            state['image'] = image_from_archive(state['archive']) if state.get('archive') else None
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
+            state['image'] = None
+    try:
+        live = command('pct', 'config', str(vmid)).decode(errors='replace')
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        live = None
+    if previous.get('config') and live is not None:
+        # What the check found changed in Proxmox is still no setting the
+        # installation created; what the check itself changed is.
+        state['config'] = with_settings_of(live, previous['config'], previous.get('changed_in_proxmox'))
+    else:
+        state['config'] = previous.get('config') or live
+    write(directory / 'template.json', json.loads(Path(template).read_text()))
+    write(directory / 'deployment.json', json.loads(Path(deployment).read_text()))
+    write(directory / 'state.json', state)
+
+
+def resume_state(root, vmid, installation_id=None):
+    """The directory of the saved state of a kept installation that can be
+    checked again, or None: its record still says it did not complete and
+    the state is the one of its installation."""
+    try:
+        value = read(root, vmid)
+        directory = resume_directory(root, vmid)
+        if value.get('status') != 'failed' or directory.is_symlink() or not directory.is_dir():
+            return None
+        state = json.loads((directory / 'state.json').read_text())
+        if not all((directory / name).is_file() and not (directory / name).is_symlink()
+                   for name in ('template.json', 'deployment.json', 'state.json')):
+            return None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if (not isinstance(state, dict) or state.get('installation_id') != value.get('installation_id')
+            or (installation_id and installation_id != value.get('installation_id'))):
+        return None
+    return directory
+
+
+def resume_changes(root, vmid, installation_id):
+    """The settings changed in Proxmox since the installation was kept, saved
+    for its completion: the record keeps the configuration the installation
+    created, and the next update or Modify takes them as any change made in
+    Proxmox."""
+    directory = resume_state(root, vmid, installation_id)
+    if directory is None:
+        raise ValueError(translate('This installation can no longer be checked again; its container was not modified.'))
+    saved = _saved_resume(directory, installation_id)
+    changed = []
+    if saved.get('config'):
+        changed = settings_changed(saved['config'], command('pct', 'config', str(vmid)))
+    saved['changed_in_proxmox'] = changed
+    write(directory / 'state.json', saved)
+    return changed
+
+
+def release_orphan(root, vmid, replaced=False):
     """A record whose guest no longer exists on any node does not own the VMID:
-    a failed install, or a container deleted from the Proxmox UI. An update or
-    recovery left halfway keeps it, because its backup may still be needed.
-    The record stays in the same directory as history."""
+    a failed install, or a container deleted from the Proxmox UI. With
+    `replaced`, the caller proved that the guest now at the VMID is another
+    one. An update or recovery left halfway keeps it, because its backup may
+    still be needed. The record stays in the same directory as history."""
     path = location(root, vmid)
     if not path.exists():
         return True
     previous = read(root, vmid)
-    if (previous.get('status') in ('updating', 'recovering')
-            or previous.get('pending_transaction') or previous.get('pending_stack_transaction')
-            or guest_exists(vmid)):
+    if operation_pending(previous) or (not replaced and guest_exists(vmid)):
         return False
-    path.replace(path.with_name(f"retired-{previous['installation_id']}.json"))
+    retire(root, vmid, previous)
     return True
+
+
+def held_vmids(root):
+    """VMIDs a new installation cannot take from the registry: a record of an
+    update or recovery left halfway, or one that cannot be read."""
+    held = set()
+    try:
+        directories = [path for path in root.iterdir() if path.name.isdecimal() and int(path.name) >= 100]
+    except FileNotFoundError:
+        return held
+    for directory in directories:
+        vmid = int(directory.name)
+        try:
+            if has_contract(root, vmid) and operation_pending(read(root, vmid)):
+                held.add(vmid)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            held.add(vmid)
+    return held
+
+
+def cluster_vmids(read=None):
+    """Every VMID a guest holds in the cluster: VMs and containers, on any node."""
+    rows = json.loads((read or command)('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
+    if not isinstance(rows, list) or any(not isinstance(row, dict) or 'vmid' not in row for row in rows):
+        raise ValueError(translate('Could not read the cluster VMIDs'))
+    return {int(row['vmid']) for row in rows}
+
+
+def next_free(root, read=None):
+    """The VMID Proxmox proposes, stepped past the guests of the cluster and
+    past the records the registry still holds. Every new guest takes it: an
+    installation, and the stage or probe container of an update."""
+    read = read or command
+    taken = cluster_vmids(read) | held_vmids(root)
+    vmid = max(100, int(read('pvesh', 'get', '/cluster/nextid').strip()))
+    while vmid in taken or guest_exists(vmid):
+        vmid += 1
+    if vmid > 999999999:
+        raise ValueError(translate('Could not read the cluster VMIDs'))
+    return vmid
+
+
+def guest_config(vmid):
+    """The configuration of the guest at the VMID on any node, VM or
+    container; None when there is none."""
+    for path in sorted(PVE.glob(f'nodes/*/lxc/{vmid}.conf')) + sorted(PVE.glob(f'nodes/*/qemu-server/{vmid}.conf')):
+        try:
+            return path.read_text(errors='ignore')
+        except FileNotFoundError:
+            continue
+    return None
+
+
+def abandon(root, vmid, installation_id, created):
+    """The record of an installation that failed. One whose container was
+    never created gives the VMID up when another guest took it meanwhile."""
+    value = read(root, vmid)
+    if installation_id and value.get('installation_id') != installation_id:
+        return
+    config = None if created else guest_config(vmid)
+    if config is not None and f'{MARKER}{value["installation_id"]}' not in config:
+        retire(root, vmid, value)
+        return
+    value.update(status='failed', failed_at=now())
+    value.pop('installer', None)
+    write(location(root, vmid), value)
+
+
+def retire_absent(root, vmid):
+    """The record left at a VMID a new installation takes: one whose guest is
+    gone is retired with what it added to the host, as the orphan sweep
+    does. False when it is kept."""
+    if not has_contract(root, vmid):
+        return True
+    if operation_pending(read(root, vmid)) or guest_exists(vmid):
+        return False
+    import oci_remove
+    return oci_remove.retire_absent(root, vmid)
 
 
 def prepare(root, vmid, template, deployment):
     path = location(root, vmid)
-    if not release_orphan(root, vmid):
+    if not retire_absent(root, vmid):
         raise ValueError(f"VMID {vmid} {translate('belongs to another OCI installation')}")
     deployment = dict(deployment, vmid=vmid)
     value = {'schema_version': 1, 'vmid': vmid, 'installation_id': str(uuid.uuid4()),
              'created_at': now(), 'status': 'installing', 'template': template,
              'deployment': deployment, 'observed': None,
              'automatic_update_enabled': False}
+    owner = os.environ.get('PROXMENUX_INSTANCE_LOCK_OWNER', '')
+    if owner.isdecimal() and os.environ.get('PROXMENUX_INSTANCE_LOCK_FD'):
+        # The installer that holds the registry while it runs: the watchdog
+        # knows from it that the registry is not held by an operation on
+        # another container.
+        import oci_operation_notice
+        value['installer'] = oci_operation_notice.process(int(owner))
     write(path, value)
     return value
+
+
+def fixed_address(ipv4):
+    """The address of a fixed IPv4 setting, None for dhcp, manual or host."""
+    ipv4 = str(ipv4 or '')
+    return ipv4.split('/', 1)[0] if re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}(?:/[0-9]+)?', ipv4) else None
+
+
+def record_address_templates(deployment, template, record):
+    """An installation made before the pattern of a variable built from the
+    address of the container was recorded: a variable whose value is still
+    that pattern filled with the fixed address the container had gets it,
+    so it can follow a new address. Values are not changed."""
+    observed = (record.get('observed') or {}).get('config') or ''
+    net0 = re.search(r'^net0: (.*)$', observed, re.MULTILINE)
+    fields = dict(part.split('=', 1) for part in (net0.group(1) if net0 else '').split(',') if '=' in part)
+    previous = [address for address in dict.fromkeys((
+        fixed_address(fields.get('ip')), fixed_address((record.get('deployment', {}).get('network') or {}).get('ipv4'))))
+        if address]
+    patterns = {item.get('name'): item['container_address']
+                for item in ((template or {}).get('container_contract') or {}).get('environment') or []
+                if isinstance(item.get('container_address'), str) and ADDRESS_MARK in item['container_address']}
+    for item in deployment.get('environment', []):
+        pattern = patterns.get(item.get('name'))
+        if pattern is None or 'address_template' in item:
+            continue
+        address = next((address for address in previous if item.get('value') == pattern.replace(ADDRESS_MARK, address)),
+                       None)
+        if address:
+            item.update(address_template=pattern, address=address)
+
+
+def follow_address(deployment, template=None, record=None):
+    """Variables built from the address of the container take its new fixed
+    address. A variable changed by hand since it was built is left as the
+    user wrote it. Returns the names of the variables changed."""
+    if record is not None:
+        record_address_templates(deployment, template, record)
+    address = fixed_address((deployment.get('network') or {}).get('ipv4'))
+    if address is None:
+        return []
+    followed = []
+    for item in deployment.get('environment', []):
+        template, built = item.get('address_template'), item.get('address')
+        if not isinstance(template, str) or ADDRESS_MARK not in template or not isinstance(built, str) or built == address:
+            continue
+        if item.get('value') == template.replace(ADDRESS_MARK, address):
+            # Set to the new address already: it goes on following.
+            item['address'] = address
+        elif item.get('value') == template.replace(ADDRESS_MARK, built):
+            item.update(value=template.replace(ADDRESS_MARK, address), address=address)
+            followed.append(item['name'])
+    return followed
+
+
+def follow_stack_addresses(services, records, address_of):
+    """Variables of the members of a stack built from the fixed LAN address of
+    one of its frontends take the address that frontend has now;
+    address_of(vmid) gives it, None without a fixed one. A variable
+    changed by hand since it was built is left as the user wrote it. Returns
+    the names of the variables changed, by VMID."""
+    by_name = {service.get('name'): service for service in services}
+    changed = {}
+    for service in services:
+        record = records.get(int(service['vmid']))
+        for name, binding in (service.get('public_environment_bindings') or {}).items():
+            target = by_name.get((binding or {}).get('target_service'))
+            pattern = (binding or {}).get('value')
+            if (record is None or target is None or not isinstance(pattern, str)
+                    or pattern.count(STACK_ADDRESS_MARK) != 1):
+                continue
+            address = address_of(int(target["vmid"]))
+            if address is None:
+                continue
+            for item in record['deployment'].get('environment', []):
+                if item.get('name') != name:
+                    continue
+                # Installed before the address was recorded: the one the
+                # frontend was given then.
+                built = item.get('frontend_address') or fixed_address(target.get('frontend_ipv4'))
+                if built and item.get('value') == pattern.replace(STACK_ADDRESS_MARK, built):
+                    if built != address:
+                        item['value'] = pattern.replace(STACK_ADDRESS_MARK, address)
+                        changed.setdefault(int(service['vmid']), []).append(name)
+                    item['frontend_address'] = address
+                elif item.get('value') == pattern.replace(STACK_ADDRESS_MARK, address):
+                    # Set to the new address already: it goes on following.
+                    item['frontend_address'] = address
+    return changed
+
+
+def stale_stack_addresses(services, records, environment_of):
+    """The members whose container runs with another value of a variable
+    that follows the address of a frontend than the one their record holds,
+    such as after the address changed or after an operation that was undone;
+    environment_of(vmid) gives the variables of the container. Returns their
+    VMIDs."""
+    stale = set()
+    for service in services:
+        vmid = int(service['vmid'])
+        record = records.get(vmid)
+        bindings = service.get('public_environment_bindings') or {}
+        if record is None or not bindings:
+            continue
+        following = {}
+        for item in record['deployment'].get('environment', []):
+            pattern = (bindings.get(item.get('name')) or {}).get('value')
+            address = item.get('frontend_address')
+            if isinstance(pattern, str) and address and item.get('value') == pattern.replace(STACK_ADDRESS_MARK, address):
+                following[item['name']] = item['value']
+        if following:
+            live = environment_of(vmid)
+            if any(live.get(name) != value for name, value in following.items()):
+                stale.add(vmid)
+    return stale
 
 
 def observe(vmid, installation_id, archive, digest, image=None):
@@ -179,15 +647,36 @@ def observe(vmid, installation_id, archive, digest, image=None):
 
 def finish(root, vmid, archive, digest, address=None):
     value = read(root, vmid)
+    # A kept installation checked again: the image it read when it was kept.
+    resumed = resume_state(root, vmid, value['installation_id'])
+    saved = _saved_resume(resumed, value['installation_id']) if resumed is not None else {}
+    image = None
+    if resumed is not None and not Path(archive).is_file():
+        image = saved.get('image') or None
     if address:
         # The address the installation gave the application is recorded as the
-        # value it is, the way one typed by the user would be.
+        # value it is, the way one typed by the user would be, with what it
+        # was built from, so it can follow a new address of the container.
         for item in value['deployment'].get('environment', []):
-            item['value'] = item['value'].replace(ADDRESS_MARK, address)
-    observed = observe(vmid, value['installation_id'], archive, digest)
+            if ADDRESS_MARK in item['value']:
+                item.setdefault('address_template', item['value'])
+                item['address'] = address
+                item['value'] = item['value'].replace(ADDRESS_MARK, address)
+    observed = observe(vmid, value['installation_id'], archive, digest, image)
+    if saved.get('changed_in_proxmox') and saved.get('config'):
+        # Settings changed in Proxmox while the installation was kept: the
+        # record says what the installation created, so the next operation
+        # sees them as changes made in Proxmox and keeps them.
+        created = with_settings_of(observed['config'], saved['config'], saved['changed_in_proxmox']).encode()
+        observed.update(config=created.decode(), config_sha256=sha(created))
+        observed.pop('api_config_sha256', None)
     value.update(status='assembling' if value['deployment'].get('stack_managed') else 'installed',
                  completed_at=now(), observed=observed)
+    value.pop(ADOPTED_FROM_IDS, None)
+    value.pop('installer', None)
+    value.pop('failed_at', None)
     write(location(root, vmid), value)
+    discard_resume(root, vmid)
 
 
 def publish_stack(root, primary_id, template, deployment, members):
@@ -233,6 +722,48 @@ def publish_stack(root, primary_id, template, deployment, members):
             write(location(root, vmid), record)
 
 
+def stack_primary(root, record):
+    """The record of the main container of the stack `record` belongs to: the
+    record itself when it is no member of another one. None when the record
+    at the main container's VMID is not the stack the member names: deleted,
+    retired, or another installation that took the VMID."""
+    member = record.get('stack_member') or {}
+    if not member:
+        return record
+    if not isinstance(member, dict):
+        return None
+    try:
+        primary_id = int(member.get('primary_vmid'))
+    except (TypeError, ValueError):
+        return None
+    if primary_id == record['vmid']:
+        return record
+    try:
+        primary = read(root, primary_id)
+    except (OSError, ValueError, KeyError):
+        return None
+    return primary if primary['installation_id'] == member.get('stack_id') else None
+
+
+class UpdatesBlocked(ValueError):
+    """The application was protected before the operation acquired the lock."""
+
+
+def updates_blocked(primary):
+    """Only the main record owns the switch. A missing setting means the
+    installation predates it. A damaged setting is not permission to update."""
+    return primary.get('deployment', {}).get('updates_blocked', False) is not False
+
+
+def require_updates_allowed(root, record):
+    """Check under the registry lock, even when called outside the menus."""
+    primary = stack_primary(root, record)
+    if primary is None:
+        raise ValueError(translate('A stack member has a different identity'))
+    if updates_blocked(primary):
+        raise UpdatesBlocked(translate('Image updates are blocked for this application.'))
+
+
 def identity(config):
     # Description is URL-escaped by pct; UUID characters remain unchanged.
     text = config.decode()
@@ -245,9 +776,102 @@ def identity(config):
     return match.group(1) if match else None
 
 
+def native_identity(config):
+    """The Notes of a local PVE config are comments. Never borrow the mark
+    of a snapshot or of a pending configuration."""
+    current = config.split(b'\n[', 1)[0].decode()
+    description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
+    return identity(json.dumps({'description': description}).encode())
+
+
+def _option(options, name):
+    return next((item.split('=', 1)[1] for item in options if item.startswith(name + '=')), '')
+
+
+def _identifying(config):
+    """What makes a container this installation's, whatever its Notes or
+    hostname say: its disks and mount points, its network devices and the
+    image it runs (architecture and OS type)."""
+    text = config.decode(errors='ignore') if isinstance(config, bytes) else config
+    values = {}
+    for line in text.splitlines():
+        if line.startswith('['):
+            break
+        key, separator, value = line.partition(': ')
+        if not separator:
+            continue
+        value = value.strip()
+        if key in ('arch', 'ostype'):
+            values[key] = value
+        elif key == 'rootfs' or re.fullmatch(r'unused[0-9]+', key):
+            values[key] = value.split(',', 1)[0]
+        elif re.fullmatch(r'mp[0-9]+', key):
+            source, *options = value.split(',')
+            values[key] = f"{source} mp={_option(options, 'mp')}"
+        elif re.fullmatch(r'net[0-9]+', key):
+            options = value.split(',')
+            values[key] = ' '.join((_option(options, 'name'), _option(options, 'bridge'),
+                                    _option(options, 'hwaddr').lower()))
+    return values
+
+
+def _seen_identifying(record, config):
+    """What made the container the record saw its own, when the container of
+    `config` carries no installation; None otherwise."""
+    if identity(config) is not None:
+        return None
+    observed = (record.get('observed') or {}).get('config')
+    if not isinstance(observed, str) or identity(observed.encode()) != record.get('installation_id'):
+        return None
+    return _identifying(observed) or None
+
+
+def lost_mark(record, config):
+    """Whether a container whose Notes carry no installation, as after they
+    were edited, is still the container of this record: its disks, mount
+    points, network and image are those the record saw. Its Notes and
+    hostname are the user's to change."""
+    before = _seen_identifying(record, config)
+    return before is not None and before == _identifying(config)
+
+
+def other_guest(record, config):
+    """Whether a container whose Notes carry no installation differs from the
+    container the record saw in its disks, mount points, network or image:
+    it cannot be taken for the installation's without a person saying so."""
+    before = _seen_identifying(record, config)
+    return before is not None and before != _identifying(config)
+
+
+def notes(config):
+    """The Notes of a container configuration, as the user wrote them."""
+    text = config.decode(errors='ignore') if isinstance(config, bytes) else config
+    try:
+        value = json.loads(text)
+        return (value.get('description') or '') if isinstance(value, dict) else ''
+    except ValueError:
+        pass
+    for line in text.splitlines():
+        if line.startswith('['):
+            break
+        if line.startswith('description: '):
+            return unquote(line[len('description: '):])
+    return ''
+
+
+def restore_mark(vmid, installation_id, config):
+    """Put the mark of the installation back at the end of the Notes of its
+    container, keeping what the user wrote."""
+    text = notes(config).rstrip()
+    mark = f'<!-- {MARKER}{installation_id} -->'
+    subprocess.run(['pct', 'set', str(vmid), '--description', f'{text}\n{mark}' if text else mark],
+                   check=True, capture_output=True)
+
+
 def same_config_except_notes(record, config, ignore_tags=False):
     """Accept a presentation-only note edit, never a changed OCI identity or LXC setting.
-    With `ignore_tags`, Proxmox tags may differ too: the operation keeps them as they are."""
+    With `ignore_tags`, Proxmox tags may differ too: the operation keeps them as they are.
+    The name of the latest snapshot is no setting: taking one changes nothing."""
     previous = record['observed']['config'].encode()
     expected = record['installation_id']
     if identity(previous) != expected or identity(config) != expected:
@@ -258,7 +882,7 @@ def same_config_except_notes(record, config, ignore_tags=False):
         notes = [line for line in lines if line.startswith(b'description: ')]
         if len(notes) != 1:
             return None
-        dropped = (b'description: ', b'tags: ') if ignore_tags else (b'description: ',)
+        dropped = ((b'description: ', b'tags: ') if ignore_tags else (b'description: ',)) + (b'parent: ',)
         # A lock is never part of the configuration: one recorded while the
         # container was locked for a moment (`pct mount`) is not compared. A
         # lock on the live container still is: something is under way.
@@ -283,7 +907,7 @@ def changed_settings(record, config, ignore_tags=False):
             key, separator, rest = line.partition(':')
             if not separator or key.startswith('#'):
                 continue
-            if key in ('description', 'digest', 'meta') or (ignore_tags and key == 'tags'):
+            if key in ('description', 'digest', 'meta', 'parent') or (ignore_tags and key == 'tags'):
                 continue
             name = f'{section} {key}' if section else key
             result.setdefault(name, []).append(rest.strip())
@@ -306,16 +930,35 @@ def save_assembly(root, primary_id, template, deployment, members):
                  'deployment': deployment, 'services': members})
 
 
+def _read_assembly(path, primary_id):
+    """Recovery and cleanup must agree on every member a journal protects."""
+    if path.is_symlink():
+        raise ValueError(f"{translate('Unsafe stack assembly')}: {path}")
+    try:
+        if not path.is_file():
+            raise ValueError
+        saved = json.loads(path.read_text())
+        expected = saved['expected_installation_ids']
+        services = saved['services']
+        if (saved['schema_version'] != 1 or saved['primary_vmid'] != primary_id
+                or not isinstance(services, list) or not isinstance(expected, dict)
+                or not isinstance(saved['template'], dict) or not isinstance(saved['deployment'], dict)):
+            raise ValueError
+        ids = [int(str(m['vmid'])) for m in services]
+        if (primary_id not in ids or len(set(ids)) != len(ids) or any(vmid < 100 for vmid in ids)
+                or set(expected) != {str(vmid) for vmid in ids}):
+            raise ValueError
+        for identity in expected.values():
+            uuid.UUID(str(identity))
+        return saved, ids
+    except (KeyError, TypeError, ValueError, RecursionError):
+        # A decode or conversion error can contain private journal values.
+        raise ValueError(f"{translate('Incompatible stack assembly')}: {path}") from None
+
+
 def resume_assembly(root, primary_id):
     path = location(root, primary_id).parent / 'stack-assembly.json'
-    if path.is_symlink():
-        raise ValueError(translate('Unsafe stack assembly'))
-    saved = json.loads(path.read_text())
-    ids = [int(m['vmid']) for m in saved['services']]
-    if (saved.get('schema_version') != 1 or saved['primary_vmid'] != primary_id
-            or primary_id not in ids or len(set(ids)) != len(ids)
-            or set(saved['expected_installation_ids']) != {str(vmid) for vmid in ids}):
-        raise ValueError(translate('Incompatible stack assembly'))
+    saved, ids = _read_assembly(path, primary_id)
     for vmid in ids:
         expected = saved['expected_installation_ids'][str(vmid)]
         if read(root, vmid)['installation_id'] != expected:
@@ -330,6 +973,25 @@ def api_hash(config):
     return sha(json.dumps(json.loads(config), sort_keys=True, separators=(',', ':')).encode())
 
 
+def unpublished_member(record):
+    """A child kept before publication, not a member of a published stack."""
+    return (record.get('status') in ('assembling', 'installing', 'failed')
+            and (record.get('deployment') or {}).get('stack_managed') is True
+            and not (record.get('stack') or record.get('stack_member')))
+
+
+def pending_assembly_members(root):
+    """An interrupted publication can hold members beyond the journal's own VMID."""
+    pending = set()
+    for directory in root.iterdir():
+        if directory.name.isdecimal():
+            journal = location(root, int(directory.name)).parent / 'stack-assembly.json'
+            if journal.is_symlink() or journal.exists():
+                _, ids = _read_assembly(journal, int(directory.name))
+                pending.update(ids)
+    return pending
+
+
 def reconcile(root, resources, configs):
     """Caller holds lock and fetched a complete cluster inventory and configs."""
     if not isinstance(resources, list):
@@ -340,17 +1002,7 @@ def reconcile(root, resources, configs):
             raise ValueError(translate('Incomplete or incompatible Proxmox inventory'))
     present = {int(r['vmid']): r for r in resources if r.get('type') in ('lxc', 'qemu')}
     decisions = []
-    pending = set()
-    for directory in root.iterdir():
-        if directory.name.isdecimal():
-            journal = location(root, int(directory.name)).parent / 'stack-assembly.json'
-            if journal.is_symlink():
-                raise ValueError(translate('Unsafe stack assembly'))
-            if journal.exists():
-                saved = json.loads(journal.read_text())
-                if saved.get('schema_version') != 1:
-                    raise ValueError(translate('Incompatible stack assembly'))
-                pending.update(int(vmid) for vmid in saved['expected_installation_ids'])
+    pending = pending_assembly_members(root)
     # Plan everything before removing anything: malformed records fail closed.
     for directory in sorted(root.iterdir()):
         if not directory.name.isdecimal():
@@ -386,6 +1038,9 @@ def reconcile(root, resources, configs):
     for row in decisions:
         if row['action'] == 'delete':
             path = location(root, row['vmid'])
+            # What a kept installation saved to be checked again holds its
+            # credentials and environment values.
+            discard_resume(root, row['vmid'])
             path.unlink()
             # Never recursively delete history, backups, or unexpected files.
             try:
@@ -409,14 +1064,38 @@ def main():
             p.add_argument('--archive', required=True)
             p.add_argument('--digest', required=True)
             p.add_argument('--address')
+        if action == 'failed':
+            p.add_argument('--instance')
+            p.add_argument('--not-created', action='store_true')
+    keep = sub.add_parser('keep-resume')
+    keep.add_argument('vmid', type=int)
+    keep.add_argument('--instance', required=True)
+    keep.add_argument('--template', required=True)
+    keep.add_argument('--deployment', required=True)
+    resumable = sub.add_parser('resumable')
+    resumable.add_argument('vmid', type=int)
+    resumable.add_argument('--instance', required=True)
     sub.add_parser('reconcile')
+    sub.add_parser('next-free')
+    sub.add_parser('in-use').add_argument('vmid', type=int)
     resume = sub.add_parser('resume-stack-recording')
     resume.add_argument('vmid', type=int)
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error(translate('Root privileges are required'))
+    # Read-only questions about VMIDs, asked before the registry lock is taken.
+    if args.action == 'in-use':
+        return 3 if guest_exists(args.vmid) else 0
+    if args.action == 'next-free':
+        try:
+            print(next_free(args.root))
+            return 0
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            with contextlib.redirect_stdout(sys.stderr):
+                msg_error(translate('Could not read the cluster VMIDs'))
+            return 1
     try:
-        with locked(args.root):
+        with locked(args.root, timeout=OPERATION_WAIT):
             if args.action == 'resume-stack-recording':
                 resume_assembly(args.root, args.vmid)
                 msg_ok(translate('Stack records saved; no container was reinstalled.'))
@@ -427,9 +1106,14 @@ def main():
             elif args.action == 'complete':
                 finish(args.root, args.vmid, args.archive, args.digest, args.address)
             elif args.action == 'failed':
-                value = read(args.root, args.vmid)
-                value.update(status='failed', failed_at=now())
-                write(location(args.root, args.vmid), value)
+                abandon(args.root, args.vmid, args.instance, not args.not_created)
+            elif args.action == 'keep-resume':
+                keep_resume(args.root, args.vmid, args.instance, json.loads(sys.stdin.read()),
+                            args.template, args.deployment)
+            elif args.action == 'resumable':
+                changed = resume_changes(args.root, args.vmid, args.instance)
+                if changed:
+                    print(', '.join(changed))
             else:
                 resources = json.loads(command('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
                 configs = {}

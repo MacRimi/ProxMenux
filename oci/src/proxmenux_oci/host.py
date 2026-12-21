@@ -14,6 +14,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'remote'))
 import lxc_hardware as _hardware
+from oci_host_mounts import declared_mountpoints, mounted_points, unmounted_mountpoint
 
 
 def _pvesh(path: str, *arguments: str) -> list[dict[str, Any]]:
@@ -88,11 +89,14 @@ def ipv4_subnet(bridge: str) -> str | None:
 
 def can_write(path: str, uid: int, gid: int) -> bool:
     """Whether this identity of the host can create files in an existing
-    directory, by its owner, its group, everybody else or an ACL entry."""
+    directory, by its owner, its group, everybody else or an ACL entry. The
+    root user of the host, as a privileged container runs, always can."""
     try:
         status = os.stat(path)
     except OSError:
         return False
+    if uid == 0:
+        return True
     if status.st_uid == uid:
         bits = status.st_mode >> 6
     elif status.st_gid == gid:
@@ -111,6 +115,114 @@ def can_write(path: str, uid: int, gid: int) -> bool:
                 and "w" in fields[2][:3] and "x" in fields[2][:3]):
             return True
     return False
+
+
+def zfs_datasets_without_acl(path: str) -> list[str]:
+    """The ZFS datasets under a directory that do not keep POSIX ACLs: the
+    one that holds it and those mounted inside it. Empty off ZFS."""
+    def run(*command: str) -> str:
+        try:
+            return subprocess.run(list(command), capture_output=True, text=True, check=False).stdout
+        except OSError:
+            return ""
+    if run("findmnt", "-n", "-o", "FSTYPE", "-T", path).strip() != "zfs":
+        return []
+    dataset = run("findmnt", "-n", "-o", "SOURCE", "-T", path).strip()
+    if not dataset:
+        return []
+    found = []
+    for line in run("zfs", "list", "-H", "-r", "-t", "filesystem", "-o", "name,mountpoint,acltype", dataset).splitlines():
+        fields = line.split("\t")
+        if len(fields) != 3:
+            continue
+        name, mountpoint, acltype = fields
+        inside = name == dataset or mountpoint == path or mountpoint.startswith(path.rstrip("/") + "/")
+        if inside and acltype in ("off", "noacl"):
+            found.append(name)
+    return found
+
+
+SHARED_ROOT = "/mnt/oci-shared"
+MOUNTINFO = Path("/proc/self/mountinfo")
+PVE_NODES = Path("/etc/pve/nodes")
+
+
+def inside(path: str, root: str) -> bool:
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def paths_overlap(a: str, b: str) -> bool:
+    return inside(a, b) or inside(b, a)
+
+
+def _unescape(value: str) -> str:
+    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value)
+
+
+def existing_parent(path: str) -> str:
+    current = Path(path)
+    while not current.exists() and current != current.parent:
+        current = current.parent
+    return str(current)
+
+
+def filesystem_at(path: str, mountinfo: Path = MOUNTINFO) -> tuple[str, str] | None:
+    """The type of the filesystem an existing path is on and where it is
+    mounted: the mount with the longest mount point above it, the last one
+    when several share it."""
+    try:
+        lines = mountinfo.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    resolved = os.path.realpath(path)
+    found = None
+    for line in lines:
+        before, _, after = line.partition(" - ")
+        fields, origin = before.split(), after.split()
+        if len(fields) < 5 or not origin:
+            continue
+        point = _unescape(fields[4])
+        if inside(resolved, point) and (found is None or len(point) >= len(found[1])):
+            found = (origin[0], point)
+    return found
+
+
+def host_bind_users(path: str, nodes: Path = PVE_NODES, exclude: tuple[str, ...] = (),
+                    writers_only: bool = False, within: bool = False) -> list[str]:
+    """The containers of the cluster that mount a host directory equal to
+    `path`, inside it or holding it, but those in `exclude`. With
+    `writers_only`, a read-only mount does not count; with `within`, one
+    holding it does not either."""
+    path = os.path.normpath(path)
+    users = set()
+    for config in nodes.glob("*/lxc/*.conf"):
+        if config.stem in exclude:
+            continue
+        try:
+            lines = config.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            if line.startswith("["):
+                break
+            key, separator, value = line.partition(":")
+            if separator and re.fullmatch(r"mp[0-9]+", key.strip()):
+                source, *fields = value.strip().split(",")
+                if writers_only and "ro=1" in fields:
+                    continue
+                source = os.path.normpath(source) if source.startswith("/") else ""
+                if source and (inside(source, path) if within else paths_overlap(path, source)):
+                    users.add(config.stem)
+    return sorted(users, key=lambda vmid: (len(vmid), vmid))
+
+
+def holds_entries(path: str) -> bool:
+    """Whether a directory exists and has something in it."""
+    try:
+        with os.scandir(path) as entries:
+            return any(True for _ in entries)
+    except OSError:
+        return False
 
 
 def timezone() -> str:
@@ -207,7 +319,63 @@ _LSUSB_LINE = _hardware._LSUSB_LINE
 
 
 def gpus(root: Path = Path("/")) -> dict[str, Any]:
-    return _hardware.gpus(root)
+    found = _hardware.gpus(root)
+    found["nvidia_gpus"] = nvidia_gpus() if found.get("nvidia") else []
+    return found
+
+
+def soc_gpus(root: Path = Path("/")) -> list[dict[str, Any]]:
+    return _hardware.soc_gpus(root)
+
+
+def soc_gpu_names(found: dict[str, Any]) -> str:
+    """The SoC GPUs of the host as the messages name them: "V3D (v3d)"."""
+    return ", ".join(gpu["name"] if gpu["name"] == gpu["driver"] else f"{gpu['name']} ({gpu['driver']})"
+                     for gpu in found.get("soc") or [])
+
+
+def compute_capability(value: Any) -> tuple[int, int] | None:
+    """A CUDA compute capability as (major, minor): "6.1" is (6, 1)."""
+    match = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", str(value or ""))
+    return (int(match[1]), int(match[2])) if match else None
+
+
+def nvidia_gpus(output: str | None = None) -> list[dict[str, Any]]:
+    """The NVIDIA GPUs of the host, each with its name and its compute
+    capability, None when the driver does not report it. A driver too old
+    for the query gives an empty list: nothing is known."""
+    if output is None:
+        try:
+            result = subprocess.run(["nvidia-smi", "--query-gpu=name,compute_cap", "--format=csv,noheader"],
+                                    capture_output=True, text=True, timeout=15, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        if result.returncode != 0:
+            return []
+        output = result.stdout
+    found = []
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        name, comma, capability = line.rpartition(",")
+        parsed = compute_capability(capability)
+        found.append({"name": (name if comma else capability).strip(),
+                      "compute_capability": f"{parsed[0]}.{parsed[1]}" if parsed else None})
+    return found
+
+
+def nvidia_below(minimum: Any, gpus_found: list[dict[str, Any]] | None) -> bool:
+    """Whether every NVIDIA GPU of the host is known to be older than the
+    compute capability `minimum`. A GPU whose capability is unknown, or no
+    GPU listed, never rules a profile out."""
+    wanted = compute_capability(minimum)
+    if wanted is None or not gpus_found:
+        return False
+    for item in gpus_found:
+        capability = compute_capability(item.get("compute_capability"))
+        if capability is None or capability >= wanted:
+            return False
+    return True
 
 
 def amd_gfx_target(root: Path = Path("/")) -> int | None:

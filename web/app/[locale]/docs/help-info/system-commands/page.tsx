@@ -25,12 +25,12 @@ export async function generateMetadata({
       "pveperf",
       "proxmox cli",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/system-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/system-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/system-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/system-commands`,
     },
     twitter: {
       card: "summary",

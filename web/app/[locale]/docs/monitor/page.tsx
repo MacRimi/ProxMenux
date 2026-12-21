@@ -51,12 +51,12 @@ export async function generateMetadata({
       "proxmox homepage integration",
       "proxmenux monitor",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor",
+      url: `https://proxmenux.com/${locale}/docs/monitor`,
     },
     twitter: {
       card: "summary_large_image",

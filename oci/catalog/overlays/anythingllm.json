@@ -3,6 +3,14 @@
     "defaults": {
       "cores": 2,
       "memory_mb": 4096
+    },
+    "installer_profile": {
+      "volume_files": [
+        {
+          "container_path": "/app/server/.env",
+          "volume_path": "/app/server/storage/.env"
+        }
+      ]
     }
   },
   "catalog_ui": {

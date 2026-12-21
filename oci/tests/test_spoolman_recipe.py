@@ -34,6 +34,7 @@ class StorageChoiceUI:
         pass
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 class SpoolmanRecipeTests(unittest.TestCase):
     def setUp(self):
         self.catalog = Catalog(ROOT)

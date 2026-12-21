@@ -55,6 +55,8 @@ def _snapshot(project, vmid):
         selected = instances.read(instances.ROOT, vmid)
         primary_id = selected.get('stack_member', {}).get('primary_vmid', vmid)
         primary = instances.read(instances.ROOT, primary_id)
+        if instances.updates_blocked(primary):
+            raise BatchChanged(translate('Image updates are blocked for this application.'))
         members = primary.get('stack', {}).get('members', [])
         ids = [m['vmid'] for m in members] or [primary_id]
         if (primary_id not in ids or len(set(ids)) != len(ids)
@@ -141,27 +143,13 @@ def _interruptions():
             signal.signal(number, handler)
 
 
-def _run_command(command):
-    """No stdin, controlling terminal or per-application Enter pauses."""
-    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, start_new_session=True,
-                               env=dict(os.environ, OCI_SPINNER='1' if sys.stdout.isatty() else '0'))
-    try:
-        return process.wait()
-    except BaseException:
-        if process.poll() is None:
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait()
-        raise
+def _run_command(command, stops=None):
+    """No stdin, controlling terminal or per-application Enter pauses. The
+    program runs detached to its end: a closed terminal only stops the relay
+    and Ctrl-C asks it to stop. Either is added to `stops`."""
+    from . import detached
+    environment = dict(os.environ, OCI_SPINNER='1' if sys.stdout.isatty() else '0')
+    return detached.run(command, environment, interruptions=stops)
 
 
 def _now():
@@ -192,7 +180,11 @@ def execute_batch(project, entries, continue_after_failure=False, preparation_se
                     raise BatchChanged()
             current = None
             console.show_logo()
+            # A stop asked during a step lets it end; the batch stops before the next one.
+            stops = []
             for index, (entry, result) in enumerate(zip(entries, report['applications']), 1):
+                if stops:
+                    raise KeyboardInterrupt()
                 current = result
                 if not _unchanged(project, entry):
                     result['status'] = 'blocked'
@@ -203,12 +195,14 @@ def execute_batch(project, entries, continue_after_failure=False, preparation_se
                 app_started = time.monotonic()
                 try:
                     for step in entry['steps']:
+                        if stops:
+                            raise KeyboardInterrupt()
                         step_started = time.monotonic()
                         step_result = {'title': step['title'], 'status': 'running', 'exit_code': None, 'seconds': 0}
                         result['steps'].append(step_result)
                         save()
                         try:
-                            code = _run_command(step['command'])
+                            code = _run_command(step['command'], stops)
                             step_result.update(exit_code=code, status='completed' if code == 0 else 'failed')
                         except KeyboardInterrupt:
                             step_result['status'] = 'interrupted'
@@ -221,7 +215,7 @@ def execute_batch(project, entries, continue_after_failure=False, preparation_se
                             save()
                         if code:
                             result['status'] = _failure_status(project, entry)
-                            if code < 0 and result['status'] != 'recovery-required':
+                            if (code < 0 or stops) and result['status'] != 'recovery-required':
                                 result['status'] = 'interrupted'
                             break
                     else:

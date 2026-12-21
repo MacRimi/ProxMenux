@@ -18,7 +18,7 @@ def reader(endurance):
     path = SCRIPTS / "flask_server.py"
     tree = ast.parse(path.read_text())
     names = {"_get_smart_data_uncached", "_smart_default_payload",
-             "_smart_payload_score", "_smart_probe_complete"}
+             "_smart_payload_score", "_smart_probe_complete", "_smart_counters_unread"}
     functions = ast.Module(body=[node for node in tree.body
                                  if isinstance(node, ast.FunctionDef) and node.name in names], type_ignores=[])
     context = dict(json=json, subprocess=subprocess, disk_identity=disk_identity, _smart_probe_cache={},

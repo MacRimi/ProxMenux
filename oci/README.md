@@ -148,7 +148,31 @@ downloaded and no containers are changed. The menu remains usable during the
 check. Leaving the OCI menu closes its request; the Monitor may finish
 metadata queries already in progress before stopping the remaining checks.
 
-Open **Updates available (N)** to choose applications with Space. Nothing is preselected, even when there is only one update. **Select all** at the top includes every listed application. A selection of one application keeps the usual single-application workflow, including the option to remove downloaded images afterwards. For several applications, each application uses the existing update workflow, including its identity checks, backup prompts and recovery. All application reviews, recommended-setting choices and temporary-backup storage choices are collected **before** the first update. A final confirmation starts the prepared batch; no questions or Enter pauses interrupt execution. Keep the terminal open until the final summary.
+To keep seeing new images without installing them, open **Manage installed OCI
+applications → Block image updates**. In the Monitor, open the main container's
+**Updates** tab, edit **Block updates** and save. The choice applies to the whole
+application, including every member of a stack. Checks and notifications continue.
+Protected applications still count in **Updates available** and are listed
+separately, outside **Select all**. Scheduled runs are skipped without changing
+the schedule. **Unblock image updates** allows the next run to proceed normally.
+
+The host CLI accepts the same choice for a standalone container or any stack
+member. Set `VMID` to the container ID. To allow updates again, replace
+`block-updates` with `unblock-updates`.
+
+```bash
+manager=/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh
+bash "$manager" manage "$VMID" --action block-updates
+```
+
+A blocked `manage <VMID> --action update --unattended` returns 15.
+Changing resources and recovering an interrupted operation remain available.
+A rebuild uses the installed image. Changes that require switching to another
+image, such as changing the Immich recognition profile, require unblocking first.
+Use a current engine and Monitor on restore destinations as well. Older engines
+cannot enforce the block when invoked directly.
+
+Open **Updates available (N)** to choose applications with Space. Nothing is preselected, even when there is only one update. **Select all** at the top includes every unblocked application. A selection of one application keeps the usual single-application workflow, including the option to remove downloaded images afterwards. For several applications, each application uses the existing update workflow, including its identity checks, backup prompts and recovery. All application reviews, recommended-setting choices and temporary-backup storage choices are collected **before** the first update. A final confirmation starts the prepared batch; no questions or Enter pauses interrupt execution. Keep the terminal open until the final summary.
 
 Updates run sequentially through the existing lifecycle helpers, which retain their registry locks, backups, health checks and rollback. By default, a failed update stops the queue. An upfront option allows continuing after a failure that leaves the application in a valid installed state. Pending recovery, changed application identity/configuration or interruption always stops it. Interrupting terminates the current helper; if it leaves an incomplete transaction, the summary explicitly marks that application as requiring recovery and points to OCI management. An SSH disconnect may prevent displaying the summary; the private report and recovery journal remain available. The baseline for each application is captured after its own review dialogs finish, including any settings accepted during that review. Subsequent identity/configuration changes, including changes while later applications are being reviewed or earlier updates run, stop the queue and require a fresh review. Selecting multiple members of one coordinated application updates that application only once.
 
@@ -194,7 +218,7 @@ digest does not follow newer tags.
 
 | Operation | What changes | What is kept |
 |---|---|---|
-| **Update** | The rootfs is replaced by the image the saved tag publishes today | Record, container disks, host directories, network and devices |
+| **Update** | The rootfs is replaced by the image the saved tag publishes today, or by the next release of an image that follows its versions | Record, container disks, host directories, network and devices |
 | **Modify** | Edit and confirm the configuration; supported native settings apply directly, while other changes use the existing recreation flow | Native edits keep the installed image and rootfs; both paths preserve persistent data |
 | **Recreate** (multi-container) | Every container is rebuilt from the image it was installed with | Data, network and devices |
 | **Watchdog** | Whether the application is started again when it stops on its own | Everything; only the choice is saved |
@@ -202,15 +226,21 @@ digest does not follow newer tags.
 
 An update is a transaction:
 
-1. The tag is resolved. When the registry still serves the installed digest, nothing is downloaded and the container is not touched.
-2. The new image is downloaded and verified, and the operation checks that the backup fits, before the container stops.
+1. The tag is resolved; for an image that follows its versions, the tag of its next release (see below). When the registry still serves the installed digest, nothing is downloaded and the container is not touched.
+2. The new image is downloaded and verified, and the operation checks that the backup fits, and that each storage has room to restore it, before the container stops. The room needed on a storage is the data in use on its mount points included in the backup, or the full size of each of its disks, the root disk included, on a thick LVM storage; a storage that `pvesm status` does not report as active is not checked. What the installer needs of the host network is checked at the same point, with the network the container has in Proxmox VE: an IPv4 address on the bridge for a `host-gateway` entry of the extra hosts and for a host monitor, and an address setting it can use (a fixed IPv4 in CIDR form, `dhcp` or `manual`; a network line without `ip=` counts as `manual`). With `dhcp` or `manual`, the check of the application uses the address the container has, or its loopback from inside its network. A stack checks every member before it stops any of them, and the room to restore the backups of all its members, added up on each storage. Sizes below 1 GB are shown in MB.
 3. The container is stopped and backed up.
-4. The new rootfs is imported and the record is applied again: mount points, environment, network, devices and security.
-5. The application is checked. When it answers, the record is published with the new digest. When it does not, the previous container is restored from the backup.
+4. The new rootfs is imported and the record is applied again: mount points, environment, network, devices and security. The guest firewall rules of the previous container (`/etc/pve/firewall/<vmid>.fw`), which `pct destroy` removes, are written as soon as the new container is created, before anything starts it.
+5. The application is checked. When it answers, the record is published with the new digest. When it does not, the previous container is restored from the backup, each disk on the storage it had before the operation. A container that stops while its check waits, including one that Proxmox VE still lists as running while LXC reports it stopping, ends the wait at once with that error; an application that is only slow keeps the whole `timeout_seconds`.
 
-Settings changed in Proxmox VE after the installation, such as memory, cores or start with the node, are carried into the new record. An operation interrupted by a closed terminal or a reboot is detected the next time the menu opens, and the previous installation can be recovered. A container restored from a backup on another host is registered again from the copy of the record it carries.
+Settings changed in Proxmox VE after the installation, such as memory, cores or start with the node, are carried into the new record. Raw `lxc.*` lines added in Proxmox VE, such as a tmpfs or a single-file bind mount, are written to the new container as they are, and are not compared with the mounts of the record by the update or its recovery. A user, group, working directory or stop signal set there (`lxc.init.uid`, `lxc.init.gid`, `lxc.init.groups`, `lxc.init.cwd`, `lxc.signal.halt`) takes the place of the one of the oci-compose in the new container, and the owner of the volumes prepared for the application and of the tmpfs mounts of the image user follows that user. Such a line stays the user's setting while it is in the configuration, also with the value the oci-compose gives; deleting it in Proxmox VE, also when it is the line the oci-compose wrote, makes the next container take the one of the oci-compose again. A user or group outside 0 to 65535, or a group an unprivileged container does not map, stops the operation before the container is stopped. The ID map of the whole container (`lxc.idmap`) is not kept: the operation stops before the container is stopped and points to the mapping per host directory in Modify. A start command set in Proxmox VE is kept on every update; deleting it, or setting it back to the one the image or the oci-compose gives, makes the container follow the start command of each new image again. When the start command set in Proxmox VE runs a file that the new image does not have, the update stops before the container is stopped and gives the `pct set <vmid> --entrypoint` command that sets the image's own start command, when it can be read from the installed image. The features (`nesting`, `fuse`, `mount=` and the others) go back as they are in Proxmox VE, also when none are set and when Modify takes the catalog options of a newer oci-compose, which only adds a feature it needs. A variable built from the address of the container (`@CONTAINER_ADDRESS@`) takes the new fixed address when the address is changed in Proxmox VE or in Modify, unless the value was changed by hand since; with DHCP it keeps the address it has. An installation that did not record what such a variable was built from follows the same way when the value is still the one built from the fixed address the container had. An operation interrupted by a closed terminal or a reboot is detected the next time the menu opens, and the previous installation can be recovered. Recovery remains unavailable while the installer is still running. If the previous installation cannot be restored safely because the current disks need a temporary data holder and the original holder is gone or its ID was reused, recovery is blocked before stopping the standalone container. The pending record and backup stay available for diagnosis. A container restored from a backup on another host is registered again from the copy of the record it carries.
 
-Coordinated updates compare each installed image with its resolved candidate. If all members are unchanged, they finish without stopping or recreating the stack. Otherwise only changed images are recreated (completion jobs are also replayed when the stack changes). Every member is still stopped and backed up coherently: a new application can migrate an unchanged database. A failed update restores the whole recovery point, including members whose LXC configuration did not change. Explicit Recreate continues to rebuild every member.
+Disks, mounts and devices changed in Proxmox VE are kept the same way, by updates, Modify and stack operations. A disk keeps the size Proxmox VE records for it, including a fraction of a GiB after a resize such as `pct resize <vmid> mp0 +512M`; whole GiB are required only for a disk created new. The options Proxmox VE alone uses on a mount point or on the root disk (`acl`, `quota`, `replicate`, `shared` and `mountoptions`) are saved in the record and set again on the new container, including root disk options that a record adopted by an earlier version does not list; `mp`, `size`, `backup`, `ro` and `idmap` are set by the engine itself. A `quota` is kept only on a privileged container, as Proxmox VE requires. A device added as a `devN` entry is kept when it is a GPU, Coral, NPU, USB or serial node, or one of the fixed nodes of the kernel (`/dev/net/tun`, `/dev/fuse`, `/dev/kvm`, `/dev/video*`, `/dev/sg*` and, as a block device, `/dev/sr*`), with its mode, owner and group. USB lines written by hand in the configuration are kept as raw `lxc.*` lines; only the lines of the USB devices passed through the engine belong to it. A raw line that the engine writes itself after a later change, such as a USB device passed through the engine or a tmpfs the oci-compose declares, is written once and checked as the engine's. A data disk taken off an optional path, which Proxmox VE leaves as an `unusedN` disk, leaves the record and is kept with its data as an unused disk; a disk or host directory taken off a path the oci-compose requires stops the operation before the container is stopped, and the message names the path. The review of the adopted changes lists the options of a disk changed or removed, and the raw `lxc.*` lines added, changed or removed.
+
+A path the image declares as a volume that the installation left out (a `skip` choice) keeps its content in the rootfs: an update or a recreation carries that content into the new container, as Docker keeps the anonymous volumes of a container it recreates; an empty path is not carried. Only the paths of `non_persistent_image_volumes` stay out. The carried content is written next to the backup, and the room it takes is added to the room the backup needs before the container stops. A mount added later on such a path takes its place when the path is empty; when it holds data, which the mount would hide, the operation stops before the container is stopped, as it does for a path that cannot be read without following a link. A stack rebuilds its members without their rootfs, so it stops before stopping any member when such a path holds data.
+
+Coordinated updates compare each installed image with its resolved candidate. If all members are unchanged, they finish without stopping or recreating the stack. Otherwise only changed images are recreated (completion jobs are also replayed when the stack changes). Every member is still stopped and backed up coherently: a new application can migrate an unchanged database. A failed update restores the whole recovery point, including members whose LXC configuration did not change. Explicit Recreate continues to rebuild every member. A member of Immich, Nextcloud, Paperless or Tandoor keeps the arguments added in Proxmox VE after the start command its adapter declares; a start command that does not begin with that one stops the operation before the stack is stopped. A member that keeps the start command of its image runs the program of that image; a new image without it stops the operation before the stack is stopped.
+
+Before the stack is stopped, the web address of the main application, and of any member the dependency hook does not start, is asked the same way as for a single application, from inside the network of the member. The way it answers is kept in the stack journal for the checks after the update and after a rollback, and never in the records. The checks of the dependencies stay as the hook contract saves them. Web checks accept the certificate the image generated unless `verify_tls` is true, and TCP checks connect from inside the network of the member when it can be entered. A recovery that restored every member closes as rolled back even when a member does not answer its check, and says which one.
 
 Temporary data holders use a minimal, networkless, never-started rootfs instead of extracting the application image a second time. This applies to standalone and coordinated image replacement, and to stack recovery. Journals record active phase durations in `phase_seconds`; time while an operation is interrupted is not counted as work by a subsequent recovery process.
 
@@ -226,6 +256,30 @@ metadata comparison before reuse. Both standalone and coordinated updates share
 this resolver. No verification result is persisted or reused across operations.
 
 A rolling tag is not an unattended update: the digest changes only through an explicit update.
+
+### Images without a rolling tag
+
+Some projects publish no rolling tag such as `latest`, only one tag per release. An oci-compose declares how updates follow the releases of such an image in `lifecycle.version_tracking`, one entry per image repository:
+
+```json
+"lifecycle": {
+  "version_tracking": [
+    {"repository": "ghcr.io/goauthentik/server", "pattern": "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$", "sequential": "branch"}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `repository` | The image repository the entry applies to, as `container_contract.image.repository` or the `image` of a service of `compose_stack` names it |
+| `pattern` | A regular expression that a release tag matches whole. Each capture group is a number, compared as an integer, so `2026.11.0` is newer than `2026.8.7` and `10.0.0` newer than `9.5.1`. Release candidates, variants (`-rc1`, `-distroless`) and moving tags (`stable`, `2026.8`) do not match and are never installed |
+| `sequential` | `branch` for an application that must be upgraded one release branch at a time; the branch is every component but the last. Without it, an update goes straight to the newest release |
+
+The installation keeps the tag it was installed with in its record, and that tag is the installed release. Each check lists the tags of the repository in the registry, with the same registry logins as any other image, and takes the next release: with `branch`, the newest release of the installed branch when there is a newer one, and otherwise the newest release of the next branch only, so an installation several branches behind receives several updates in a row, never a jump. Without `sequential`, the newest release. A newer release that serves the image already installed (the same build published under another tag) is no update: the check and the update take the release that follows it, so with `branch` the next branch. A newer release is an update available, named by its version in the Monitor, in its notification and in the menu. When no newer release is published, the installed tag is followed as any other tag, so a rebuild of the same release is still an update.
+
+The update moves the tag of the record to that release and runs the usual transaction: backup, health check and rollback, keeping the VMID, network, volumes, variables and everything changed in Proxmox VE. The members of a stack that run the same image move together to the same release, from the oldest release any of them has, and none moves back; members with other images follow their own tags. Recreate keeps the recorded digest. Modify with a newer oci-compose keeps the installed release: only updates move it.
+
+An installation whose record does not declare the tracking, because it was installed before its oci-compose declared it, follows the declaration that the active catalog (the one the menu installs from) makes now for the same oci-compose and repository; the members of a stack follow the oci-compose of their stack. An application installed from a Compose file, a `docker run` command or an image reference the user gave keeps the tags written in it. An oci-compose follows its own `lifecycle.version_tracking`, and the catalog's for its id when it is the oci-compose of a catalog application. An installed tag that does not match the pattern, an image pinned to a digest and any image without the field keep following their tag as before.
 
 For standalone applications, CPU and RAM changes apply live. Supported network settings, environment overrides, directory mounts, additional managed volumes and native devices use a controlled stop/start when needed. Modify does not query the registry or download an image for these native edits, even if the cached archive has already been cleaned. Removing a managed mount detaches its disk without deleting its data; subsequent image updates park that unused disk and return it to the container. An optional retained backup does not force recreation.
 
@@ -263,19 +317,38 @@ public URL before its first start, including migration jobs.
 Only names containing a `PUBLIC` or `EXTERNAL` segment and ending in `URL`,
 `URI` or `ORIGIN` qualify for this automatic mapping. Other application-specific
 variables, such as `NEXTAUTH_URL` or `ROOT_URL`, must contain the intended URL in
-the supplied Compose or environment file. Changing a frontend IP later also
-requires updating its application URLs.
+the supplied Compose or environment file. A variable mapped this way records
+the frontend address it was built from: when the fixed address of the frontend
+on `net1` is changed in Proxmox VE, the next stack update or recreation writes
+the new address in it, unless its value was changed by hand. A member whose
+container runs with another value of such a variable than its record holds is
+rebuilt by the update even when its image is unchanged, also after an update
+that was undone. Other application URLs must be updated by hand.
 
 Private members receive specific routes to their own stack's static frontend
 addresses before the application starts. These routes stay inside the container's
 network namespace and use the frontend's private address as the next hop. Native
 update and recovery preserve their ownership records and rebuild the required
-host configuration, including when a restore changes container IDs.
+host configuration, including when a restore changes container IDs. Each start
+routes the fixed address the frontend has on `net1` in Proxmox VE at that moment:
+a frontend whose address was changed there is reached at its new address, and a
+frontend without a fixed address gets no route, without stopping the member from
+starting.
+
+USB lines written by hand on a member of Immich, Nextcloud, Paperless or Tandoor
+are the user's, as in any container: a member already rebuilt by a stack update
+gets them back; one still in the configuration its adapter wrote stops the
+operation before the stack is stopped instead of losing them. Only the lines of
+the USB devices passed through the engine belong to it.
 
 Repeated identical volume sources share one host directory, selected once;
 separate configuration volumes stay independent. Host directories are not part
 of a normal Proxmox container backup. Newly created private data volumes use the
-imported image user unless an explicit volume owner or PUID/PGID overrides it.
+imported image user unless an explicit volume owner, a user set in Proxmox or
+PUID/PGID overrides it, the last of them winning. A volume an update or Modify
+takes over from the previous container keeps its owner and mode; when its top
+directory still has the owner of the previous application user, the files and
+directories inside it that the previous user still owns take the new one too.
 SELinux `z`/`Z` labels are reported as not applied on a non-enforcing host; an
 enforcing host is refused rather than silently losing their protection.
 
@@ -452,8 +525,9 @@ The first TCP port is taken as the web address unless `first_run.endpoints` says
 |---|---|---|
 | `name` | — | The name of the variable |
 | `example` | empty | The value proposed. A variable with a value is installed with it in default mode and can be changed in advanced mode |
-| `required` | `true` | A required variable with no value is asked in both modes. An optional one is offered only in advanced mode |
-| `sensitive` | `false` | `true` asks the value hidden, asks it twice and masks it in the summary |
+| `required` | `true` | A required variable with no value is asked in both modes. An optional one is offered in advanced mode, or in both modes with `enable_prompt` |
+| `sensitive` | `false` | `true` asks the value hidden, asks it twice and redacts it in the installation and modification summaries |
+| `mask_input` | `true` | For a sensitive variable, `false` asks the value visible and once, also when editing it. The summaries still redact it |
 | `prompt` | the name | The text of the question |
 | `container_address` | — | A value built from the address the container gets, written with the mark `@CONTAINER_ADDRESS@`, for example `"http://@CONTAINER_ADDRESS@"`. With a static address it is known before the installation; with DHCP it is resolved when the container gets its lease |
 
@@ -488,6 +562,10 @@ These become the proposed values of variables declared **after** the selector;
 advanced mode can still change them. They cannot target undeclared variables,
 secrets, fixed variables, address substitutions or another selector. The saved
 recipe is not modified by the choice.
+
+For an optional secret, `enable_prompt` supplies a yes/no question in both
+installation modes. Answering Yes requires the secret through a masked field;
+answering No leaves it unset.
 
 **`volumes`**. One entry for each path that has to survive an update.
 
@@ -656,7 +734,7 @@ The variable is declared in `environment` with `"sensitive": true`. In default m
 ]
 ```
 
-A new container disk is an empty filesystem owned by root that carries a `lost+found` directory. `owner_strategy` gives it to `mapped-root`, the root of the container, for an image that starts as root and takes ownership of its directories itself, or to `mapped-application-user`, the user the application writes with: the user of the image, replaced by the `user` of the oci-compose, then by `PUID`/`PGID`-style variables and last by `volume_owner`. Without this list every volume is prepared for `mapped-application-user`.
+A new container disk is an empty filesystem owned by root that carries a `lost+found` directory. `owner_strategy` gives it to `mapped-root`, the root of the container, for an image that starts as root and takes ownership of its directories itself, or to `mapped-application-user`, the user the application writes with: the user of the image, replaced by the `user` of the oci-compose, then by `volume_owner`, then by a user or group set in Proxmox VE (`lxc.init.uid`, `lxc.init.gid`) and last by `PUID`/`PGID`-style variables. Without this list every volume is prepared for `mapped-application-user`. The preparation is made when the volume is created: a volume an update or Modify takes over from the previous container, or that a fast ZFS recovery clones back, keeps the owner and mode it has. When the application user changes, as with another `PUID` in Modify, a volume taken over follows the new user only while its top directory still has the owner of the previous one: the entries inside it the previous user still owns take the new owner or group, links are changed without following them and mounts below it are not entered, a bind of the same filesystem included; a volume whose path goes through a link, and an owner set by hand, stay as they are. A user or group the installer cannot use, such as a `PUID` that is not a number below 65536, stops the operation before the container is stopped.
 
 **`startup_healthcheck`**: how the first start is checked.
 
@@ -668,7 +746,9 @@ A new container disk is an empty filesystem owned by root that carries a `lost+f
 }
 ```
 
-The installation and every update wait up to `timeout_seconds` for that address to answer, and then `stability_seconds` more to see that it keeps answering. An update that does not pass the check is undone. Without this block the web address is checked, or that the container keeps running when there is no web address.
+The installation waits up to `timeout_seconds` for that address to answer, and then `stability_seconds` more to see that it keeps answering. Without this block the web address is checked, with any HTTP answer below 500 accepted, or that the container keeps running when there is no web address. A variable of `container_contract.environment` named after a port (`PORT`, `WEBUI_PORT`, `webUIPort`) whose `example` is the port of the check moves the check to the port the container runs with, read from the `env` property of Proxmox VE and from `lxc.environment.runtime` lines; `0` leaves only the check that the container keeps running. The same rule gives the port of the web addresses written in the notes of the container, printed at the end of the installation and registered in ProxMenux Monitor, from the variables of the record.
+
+An update or a Modify starts from that check and asks the running application before it stops the container, from inside the network of the container: the check as it is, then the other scheme on the same port, then any HTTP answer below 500, then an answer in another protocol. The other scheme is skipped once the scheme of the check answers with an HTTP status. The first pass asks each way once; further passes repeat it for about 30 seconds. The first way the application answers is how the new container is checked, with the `timeout_seconds` of the recipe. An application that does not answer, while its container has been running for longer than that `timeout_seconds`, or a container that is stopped when the operation starts, only has to keep running afterwards. One started more recently, or one that could not be asked, keeps the check of the recipe. A Modify that changes the port or the path keeps its own and takes only the scheme and the answers accepted. What is learned is kept in the journal of the operation, so a recovery checks the restored installation the same way, and never in the record: the next operation asks again. An operation that is undone restores the installation even when the application does not answer, or the restored container does not start, and says so with the reason. The check that ProxMenux derives from the web address is saved marked as `derived` and is derived again at each operation, so changing only a port variable does not rebuild the container.
 
 **`hardware_acceleration`**: the choice of GPU.
 
@@ -701,6 +781,13 @@ The installation and every update wait up to `timeout_seconds` for that address 
 
 The installation shows one option for each profile the host can serve: a profile whose device is not on the host is not listed. Each profile declares the devices it passes and the variables it sets.
 
+A profile whose image carries GPU code for some generations only says which ones, and is not listed on a host whose GPU is older:
+
+| Field of a profile | What it is |
+|---|---|
+| `amd_gfx_targets` | The AMD generations the ROCm image has kernels for, as `gfx_target_version` numbers (`100300` is gfx1030). A GPU of the same family is offered as experimental, presented as the generation the image has |
+| `nvidia_min_compute_capability` | The oldest CUDA compute capability the image runs on, as a string: `"7.5"` is Turing (RTX 20). It is read with `nvidia-smi --query-gpu=compute_cap`; the profile is offered when any NVIDIA GPU of the host reaches it, or when the driver does not report it. When the profile is not offered for this reason, the installation says which GPU the host has and what the image needs |
+
 | Field of a device request | What it is |
 |---|---|
 | `kind` | `character-device` for a device node such as a render node, or `nvidia-runtime` for an NVIDIA GPU with the driver files of the host |
@@ -718,9 +805,11 @@ A profile may also change the image, with `image`, for projects that publish one
 | `completion_notes` | A list of texts printed when the installation ends, for what is left to do by hand |
 | `external_services` | Names of services the application needs already running, such as `["MariaDB"]`. They are announced before the installation asks how to reach them |
 | `generated_files` | Files written in the container before its first start, each with `container_path`, `content`, `owner` and `mode`. With `"only_if_missing": true` a file that already exists in a kept volume is not replaced |
+| `volume_files` | Single files the application reads and writes outside its volumes, such as a settings file next to its code, kept inside a volume instead. Each entry has the `container_path` the application uses and the `volume_path` where the file is kept, inside a volume of the recipe. The container reaches the kept file through a link, so a new image does not take it back to its defaults. The volume starts with the file of the image; an update of an installation made before the recipe declared the file moves the one the old container kept into the volume, when the volume has none. A mount on the same path, such as a line added in Proxmox, holds the file instead. When the volume already holds a different file there, the file the old container kept is the one used, because it is the one the application read; what the volume held, also a link or a folder, is kept next to it with the suffix `.before-update` (or a numbered one, so an earlier copy is never overwritten), and the installer says so. A volume the host cannot write to, such as a share that maps root to another user, leaves the file in the container, with a warning. Only for recipes of a single container: a stack recipe that declares it is refused |
 | `volume_owner` | `uid` and `gid` of the user the application writes with, when it is not the user of the image or the one its variables name |
 | `tmpfs_mounts` | Volatile paths with a size and mount options. An optional `owner_strategy` sets ownership to `mapped-root`, `mapped-application-user` (using `uid`/`gid` or `PUID`/`PGID`-style variables), or `image-user` (the effective `lxc.init.uid`/`lxc.init.gid`); `mode` sets permissions. The exact `/run` path requires an owner strategy. |
 | `non_persistent_image_volumes` | Paths the image declares as volumes that are left inside the rootfs |
+| `volumes_from_rootfs` | Volumes of the recipe, each named by its `container_path`, that installations made before the recipe declared them kept in the rootfs. The next update or recreation of such an installation of the catalog, from the same application and image repository, adds the volume on the storage of its other volumes and moves into it what the old container kept at that path, with its owners and permissions, once the container is stopped. The volume is made bigger than its default size when that content needs it; the room of that content is counted with the backup, and the room of the volume on its storage is checked, before the container stops. A path the installation already mounts, at it, above it or below it, such as a mount point added in Proxmox VE, keeps that mount and nothing is moved. Applying the options of the current catalog template in Modify adds the volume the same way, without asking for it, and adding the volume in Modify to an installation that does not mount it rebuilds the container, which moves the content the same way. A recipe the user wrote and a stack are left as they are |
 | `runtime`, `resources`, `security`, `device_requests`, `extra_hosts` | What the Compose keys of the [translation table](#from-a-compose-file-or-a-docker-run-command-to-an-oci-compose) become |
 
 ### `proxmox.security_profile`: privileges
@@ -896,7 +985,7 @@ assuming that every Compose `privileged: true` is an image requirement:
 
 Before creating an LXC, the installer shows the installation summary with every
 secret masked and asks for confirmation: `Install with this configuration?` in
-the menu and `Install? [y/N]` in the `install` command. Remote credentials are
+the menu and `Install? [Y/n]` in the `install` command; Enter confirms. Remote credentials are
 handled by normal SSH; they are never placed in a template or command argument.
 
 Image downloads run in a pseudo-terminal when `script` is available, allowing
@@ -1255,7 +1344,9 @@ The profile uses a privileged LXC, explicitly inherits host PID and
 network namespaces, and uses unconfined AppArmor. It requires informed consent;
 a compromised monitor could affect the host. Its endpoint uses the host IP and
 host firewall, with a port-conflict check before image download. Do not expose
-these unauthenticated dashboards to untrusted networks.
+these unauthenticated dashboards to untrusted networks. The host firewall rule is
+added only by the installation; an update or recreation keeps it as it is, also
+when the bridge or its subnet changed since.
 
 Only the monitor's LXCFS mount hook is cleared, to avoid reporting container
 CPU/RAM limits as host metrics. Proxmox pre-start/autodev/post-stop hooks are

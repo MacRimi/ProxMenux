@@ -1,0 +1,65 @@
+name: Date new OCI catalog applications
+
+# Every application of oci/catalog/index.json carries the day it was added
+# ("added"), which the OCI menu and the Monitor use to list the new ones. An
+# application added without that date gets the day it reached develop.
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'oci/catalog/index.json'
+      - '.github/scripts/catalog_added_dates.py'
+      - '.github/workflows/oci-catalog-added-dates.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: oci-catalog-added-dates-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  date-applications:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Date the applications without a date
+        run: python .github/scripts/catalog_added_dates.py
+
+      - name: Commit + push if changed
+        run: |
+          if git diff --quiet -- oci/catalog/index.json; then
+            echo "Every application has its date."
+            exit 0
+          fi
+          git config user.name  "ProxMenuxBot"
+          git config user.email "bot@proxmenux.local"
+          git add oci/catalog/index.json
+          git commit -m "chore(oci): date new catalog applications
+
+          Source: ${GITHUB_SHA::7}"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin develop
+            if git rebase origin/develop && git push origin develop; then
+              echo "push succeeded on attempt ${attempt}"
+              exit 0
+            fi
+            echo "push attempt ${attempt} failed, retrying..."
+            git rebase --abort 2>/dev/null || true
+            sleep $(( attempt * 3 ))
+          done
+          echo "push failed after 5 attempts"
+          exit 1

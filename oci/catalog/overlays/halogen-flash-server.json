@@ -1,0 +1,11 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "LLM inference server for the AMD Strix Halo GPU (gfx1151) with OpenAI and Anthropic compatible APIs."
+    },
+    "description": {
+      "en_US": "Halogen Flash Server is an inference server written for one GPU only: the integrated GPU of the AMD Ryzen AI Max processors (Strix Halo, gfx1151). It runs Qwen3.8-Flash-Next, Qwen3.8-27B and Qwen4-35B-A3B and serves them on one port through OpenAI compatible (Chat Completions, Responses) and Anthropic compatible (Messages) APIs, with tool calls, structured output and optional image input. On the first start it downloads the chosen model from Hugging Face into the models volume. It does not include an interactive Web UI: clients such as Open WebUI, Home Assistant, Codex or Claude Code connect to its API. The engine is closed source and free to use under the Peonist EULA; the model weights have their own licenses."
+    },
+    "screenshots": []
+  }
+}

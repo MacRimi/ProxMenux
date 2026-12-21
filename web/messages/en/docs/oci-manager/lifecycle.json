@@ -46,7 +46,7 @@
               ],
               [
                 "Modify: edit resources, network, paths and GPU",
-                "The editor opens with the current contract; the CT is rebuilt with the changes",
+                "The editor opens with the current contract; the CT is rebuilt with the changes. Variables can be edited one by one or all at once as NAME=value text, where lines can be pasted",
                 "The data of container disks and host directories"
               ],
               [
@@ -58,6 +58,11 @@
                 "Remove: delete the application and its containers",
                 "The LXC, or every member of a stack, and their contracts are deleted",
                 "Host directories, with their content"
+              ],
+              [
+                "Block image updates",
+                "Manual, batch and scheduled image updates are blocked for every container in the application.",
+                "Update checks, notifications and the schedule. Unblock to resume updates."
               ]
             ]
           }
@@ -353,6 +358,9 @@
           "p": "Before the confirmation, a summary is built from the real configuration: the containers that are removed, the data deleted with them, the private network that is released and the host directories that are kept. The confirmation defaults to <strong>No</strong>, since the data of the deleted disks cannot be recovered afterwards."
         },
         {
+          "p": "If installation stops before a stack is registered, review and remove each container separately in <strong>Manage</strong>. Check its disks before confirming. The host directories are kept. Once the stack is registered, removal applies to the whole application."
+        },
+        {
           "table": {
             "headers": [
               "Resource",
@@ -466,6 +474,10 @@
                 "Proxmox moves them with the container. HA needs their data available on the target node, through shared storage or a supported replication setup."
               ],
               [
+                "Storage replication",
+                "An update rebuilds the container on new disks. ProxMenux removes the replication job, with its copies on the target node, before the container is rebuilt, and creates it again with the same settings when the update or its recovery ends; its first sync copies the whole container. When the target node is offline, the update stops before anything is changed."
+              ],
+              [
                 "Host directories and devices",
                 "The same rules as any LXC: a host directory must exist on the target node and be marked as shared, and a GPU, Coral or NPU must be present there."
               ],
@@ -493,6 +505,55 @@
       "blocks": [
         {
           "p": "The catalog installs the rolling tag its maintainer publishes, but the effective digest is resolved, recorded and changed only through an explicit update with preflight and rollback. <monitorLink>ProxMenux Monitor</monitorLink> compares the installed digest with the one the registry publishes and shows, and notifies, when a new image is available."
+        }
+      ]
+    },
+    {
+      "id": "second-network",
+      "title": "A second network for applications that talk to each other",
+      "intro": "An application can have a second network device (net1) next to its main one, for example so that BookStack reaches a MariaDB installed as another application, on a bridge of their own. Modify lists it as <strong>Second network</strong> for a standalone application, in the menu and in <monitorLink>ProxMenux Monitor</monitorLink>. It is applied to the container at once, apart from the other changes of Modify.",
+      "blocks": [
+        {
+          "table": {
+            "headers": [
+              "Setting",
+              "What it does"
+            ],
+            "rows": [
+              [
+                "Bridge",
+                "An existing bridge of the node, or <strong>New private network for applications</strong>: ProxMenux creates a bridge without physical ports on a free /24 of <code>10.77.0.0/16</code> and keeps its first address for the host. The other applications choose that bridge in their own Modify. From ProxMenux Monitor, a new private network is offered to an account that can run scripts and tools, as installing an application needs."
+              ],
+              [
+                "IPv4 address",
+                "A static address with its prefix, or DHCP on a bridge that has a DHCP server. It cannot be in the network of the main device (net0) or be used by another guest on the same bridge and VLAN."
+              ],
+              [
+                "VLAN tag",
+                "Optional, on an existing bridge that has a physical port or is VLAN-aware. A private network of applications has neither, so it takes no tag."
+              ],
+              [
+                "Gateway",
+                "None by default: the default route stays on the main network. The prompt appears only for a static IPv4 address on an existing bridge when net0 has no IPv4 gateway, because Proxmox adds the gateway of a host-managed device as a default route and a second one stops the container from starting."
+              ],
+              [
+                "Firewall",
+                "On by default. From ProxMenux Monitor, it is asked only of an account that administers, as the firewall of a guest needs; for other accounts the device keeps its firewall, on when it is new."
+              ]
+            ]
+          }
+        },
+        {
+          "p": "The device is always written with <code>host-managed=1</code>. An application container has no network setup inside, so Proxmox only gives an address to a device marked <strong>Host-Managed</strong>, an option under <strong>Advanced</strong> in the network dialog of Proxmox that is unchecked by default; a device added there without it stays down. When Modify opens on an application whose net1 lacks it, it offers to fix it, and the OCI card of the container in the Monitor shows a note. The fix leaves out a gateway of net1 when net0 already has one, so the default route stays on net0."
+        },
+        {
+          "p": "A running container is restarted only when the user confirms it; otherwise the change takes full effect at its next restart. If you confirm the restart and the application fails to start or respond, ProxMenux restores the previous network configuration; an operation cut short is offered to Recover, which does the same. Update, Modify and Recreate keep net1 as it is in Proxmox. A private network created from Modify is removed once no guest uses it; one given a physical port or another address in Proxmox is left as it is."
+        },
+        {
+          "calloutInfo": {
+            "title": "One additional device",
+            "body": "ProxMenux manages net1 only. A container with a third network device (net2 or more) cannot be updated."
+          }
         }
       ]
     }

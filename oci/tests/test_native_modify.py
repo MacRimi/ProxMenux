@@ -35,10 +35,19 @@ class NativePlanTests(unittest.TestCase):
         self.assertEqual(env, {'A': 'image-default', 'B': 'two', 'SECRET': "a' $x \" ; = value"})
         self.assertTrue(result['restart'])
 
-    def test_remove_environment_without_default_restores_image_environment(self):
-        self.record['observed']['image']['defaults'] = {}
+    def test_removing_an_override_without_image_defaults_keeps_other_runtime_values(self):
         self.candidate['deployment']['environment'] = []
-        self.assertEqual(native.plan(self.record, self.candidate, self.config)['values']['env'], 'B=two')
+        for defaults in ({}, {'Env': None}, {'Env': []}):
+            with self.subTest(defaults=defaults):
+                self.record['observed']['image']['defaults'] = defaults
+                self.assertEqual(native.plan(self.record, self.candidate, self.config)['values']['env'], 'B=two')
+
+    def test_removing_the_last_variable_without_image_env_deletes_the_property(self):
+        self.record['observed']['image']['defaults'] = {'Env': None}
+        self.candidate['deployment']['environment'] = []
+        result = native.plan(self.record, self.candidate, b'env: A=one\n')
+        self.assertNotIn('env', result['values'])
+        self.assertEqual(result['delete'], ['env'])
 
     def test_public_pct_environment_and_native_lines_have_the_same_values(self):
         raw=b'lxc.environment.runtime: A=one\nlxc.environment.runtime: B=two\n'
@@ -105,6 +114,21 @@ class NativePlanTests(unittest.TestCase):
             else:candidate['deployment']['post_start_configurations']=[{'id':'rootfs-adapter'}]
             self.assertIsNone(native.changes(self.record,candidate,self.config))
 
+    def test_a_port_variable_of_a_derived_check_keeps_the_native_path(self):
+        # The derived check follows the variable at each operation: changing
+        # only the variable does not rebuild the container.
+        for contract in (self.record, self.candidate):
+            contract['template']['proxmox']['installer_profile'] = {}
+            contract['template']['first_run'] = {'endpoints': [{'scheme': 'http', 'port': 8080, 'path': '/'}]}
+            contract['template']['container_contract']['environment'] = [{'name': 'WEBUI_PORT', 'example': '8080'}]
+        self.record['deployment']['environment'] = [{'name': 'WEBUI_PORT', 'value': '8080'}]
+        self.candidate['deployment']['environment'] = [{'name': 'WEBUI_PORT', 'value': '9000'}]
+        self.assertIsNotNone(native.changes(self.record, self.candidate, self.config))
+        # The recipe's own check still has to be the same.
+        self.candidate['template']['proxmox']['installer_profile']['startup_healthcheck'] = {
+            'type': 'http', 'scheme': 'http', 'port': 8081, 'path': '/', 'timeout_seconds': 60}
+        self.assertIsNone(native.changes(self.record, self.candidate, self.config))
+
     def test_secrets_use_stdin_never_arguments_or_logs(self):
         secret="super-secret with 'quotes' and $shell"
         with tempfile.TemporaryDirectory() as directory:
@@ -151,7 +175,7 @@ class NativeApplyTests(unittest.TestCase):
             self.commands.append(args)
             if args[:2]==('pct','status'):return b'status: running' if self.state['running'] else b'status: stopped'
             if args[:2]==('pct','start'):self.state['running']=True
-            if args[:3]==('pvesh','get','/cluster/ha/resources'):return b'[]'
+            if args[:3]==('pvesh','get','/cluster/ha/resources'):return self.state.get('ha',b'[]')
             return b''
         def stop(vmid):self.state['running']=False
         def setter(vmid,identity,expected,values,delete=()):
@@ -175,9 +199,14 @@ class NativeApplyTests(unittest.TestCase):
             patch.object(native.transaction,'healthcheck'),patch.object(native.transaction,'preflight'),
             patch.object(native.transaction,'freeze_host_sources',return_value=({},{})),
             patch.object(native.transaction,'open_log'),patch.object(native.transaction,'log'),
+            patch.object(native.transaction,'learn_before_stop',return_value=(self.BASE,self.LEARNED)),
             patch.object(instances,'observe',side_effect=observe),patch('oci_carried_record.carry')]
         for p in patches:p.start();self.addCleanup(p.stop)
         instances.write(instances.location(self.root,115),self.record)
+
+    # The recipe's check and how the running application answered it.
+    BASE={'scheme':'https','port':9200,'path':'/','timeout_seconds':240,'stability_seconds':4}
+    LEARNED=dict(BASE,scheme='http')
 
     def apply(self):return native.apply(self.root,self.record,self.candidate,self.config)
 
@@ -190,6 +219,15 @@ class NativeApplyTests(unittest.TestCase):
         self.assertTrue(self.state['running'])
         self.assertEqual(json.loads((folder/'before.json').read_text())['phase'],'committed')
         self.assertFalse(any(c[:2] in (('pct','create'),('pct','destroy')) for c in self.commands))
+
+    def test_a_user_changed_in_place_leaves_the_volumes_to_the_next_update(self):
+        self.record['deployment']['environment']=[{'name':'PUID','value':'1000'}]
+        self.candidate['deployment']['environment']=[{'name':'PUID','value':'2000'}]
+        instances.write(instances.location(self.root,115),self.record)
+        self.apply()
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved[instances.ADOPTED_FROM_IDS],[1000,0])
+        self.assertEqual(native.transaction.previous_application_ids(saved),[1000,0])
 
     def test_failed_healthcheck_rolls_back_and_starts_original_service(self):
         with patch.object(native.transaction,'healthcheck',side_effect=[RuntimeError('not healthy'),None]):
@@ -208,10 +246,139 @@ class NativeApplyTests(unittest.TestCase):
         self.assertEqual(native.environment(self.state['config']),{'A':'one','B':'two'})
         self.assertTrue(self.state['running'])
 
+    def test_the_application_is_asked_before_it_is_stopped_and_checked_the_same_way(self):
+        folder=self.apply()
+        native.transaction.learn_before_stop.assert_called_once_with(115,self.record['template'],self.config)
+        self.assertEqual(json.loads((folder/'before.json').read_text())['probed_healthcheck'],self.LEARNED)
+        # The record has the running check; the restarted container is checked as it answered.
+        self.assertEqual(native.transaction.healthcheck.call_args.kwargs['check'],
+                         native.transaction.effective_healthcheck(self.candidate['template']))
+
+    def test_the_restart_check_follows_how_the_application_answered(self):
+        https={'scheme':'https','port':9200,'path':'/','timeout_seconds':240,'stability_seconds':4}
+        self.candidate['template']['proxmox']['installer_profile']['startup_healthcheck']=dict(https)
+        self.apply()
+        self.assertEqual(native.transaction.healthcheck.call_args.kwargs['check'],dict(https,scheme='http'))
+
+    def test_a_rollback_whose_application_does_not_answer_still_restores_the_record(self):
+        with patch.object(native.transaction,'healthcheck',
+                          side_effect=[RuntimeError('not healthy'),ValueError('no answer')]) as check, \
+                patch.object(native,'msg_warn') as warning:
+            with self.assertRaisesRegex(RuntimeError,'not healthy'):self.apply()
+        self.assertEqual(check.call_args.kwargs['check'],self.LEARNED)
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(saved['deployment'],self.record['deployment'])
+        folder=next(instances.location(self.root,115).parent.glob('modifications/*'))
+        self.assertEqual(json.loads((folder/'before.json').read_text())['phase'],'rolled-back')
+        self.assertIn('does not respond',warning.call_args.args[0])
+
+    def test_a_recovery_whose_application_does_not_answer_still_restores_the_record(self):
+        folder=self.apply()
+        path=folder/'before.json';state=json.loads(path.read_text());state['phase']='configured'
+        instances.write(path,state)
+        pending=copy.deepcopy(self.record)
+        pending.update(status='updating',transaction_id=folder.name,pending_transaction=str(path))
+        instances.write(instances.location(self.root,115),pending)
+        with patch.object(native.transaction,'healthcheck',side_effect=ValueError('no answer')) as check, \
+                patch.object(native,'msg_warn') as warning:
+            native.transaction.recover(self.root,path)
+        self.assertEqual(check.call_args.kwargs['check'],self.LEARNED)
+        self.assertEqual(self.state['config'],CONFIG)
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(json.loads(path.read_text())['phase'],'rolled-back')
+        warning.assert_called_once()
+
+    def refuse_start(self):
+        """The restored container does not start: Proxmox refuses its config."""
+        run=native.transaction.run.side_effect
+        def refusing(*args):
+            if args[:2]==('pct','start') and self.state.get('refuse_start'):
+                error=RuntimeError('pct failed with exit code 255')
+                error.stderr=b'unable to get PID for CT 115 (not running?)\n'
+                raise error
+            return run(*args)
+        return patch.object(native.transaction,'run',side_effect=refusing)
+
+    def test_a_rollback_whose_container_does_not_start_still_restores_the_record(self):
+        def stopped(*args,**kwargs):
+            self.state.update(running=False,refuse_start=True)
+            raise ValueError('The application stopped after the change')
+        with patch.object(native.transaction,'healthcheck',side_effect=stopped), \
+                patch.object(native.transaction,'msg_warn') as warning:
+            with self.assertRaisesRegex(ValueError,'stopped after the change'),self.refuse_start():
+                self.apply()
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(saved['deployment'],self.record['deployment'])
+        folder=next(instances.location(self.root,115).parent.glob('modifications/*'))
+        self.assertEqual(json.loads((folder/'before.json').read_text())['phase'],'rolled-back')
+        warning.assert_called_once()
+        self.assertIn('the container does not start:',warning.call_args.args[0])
+        self.assertIn('unable to get PID for CT 115',warning.call_args.args[0])
+
+    def test_a_recovery_whose_container_does_not_start_still_restores_the_record(self):
+        folder=self.apply()
+        path=folder/'before.json';state=json.loads(path.read_text());state['phase']='configured'
+        instances.write(path,state)
+        pending=copy.deepcopy(self.record)
+        pending.update(status='updating',transaction_id=folder.name,pending_transaction=str(path))
+        instances.write(instances.location(self.root,115),pending)
+        self.state.update(running=False,refuse_start=True)
+        with self.refuse_start(),patch.object(native.transaction,'healthcheck') as check, \
+                patch.object(native.transaction,'msg_warn') as warning:
+            native.transaction.recover(self.root,path)
+        check.assert_not_called()
+        saved=instances.read(self.root,115)
+        self.assertEqual(saved['status'],'installed');self.assertNotIn('pending_transaction',saved)
+        self.assertEqual(json.loads(path.read_text())['phase'],'rolled-back')
+        self.assertIn('the container does not start:',warning.call_args.args[0])
+
+    def test_a_concurrent_edit_is_still_not_overwritten_by_the_rollback(self):
+        def setter(vmid,identity,expected,values,delete=()):
+            self.state['config']+=b'timezone: host\n'
+            raise RuntimeError('API failed')
+        with patch.object(native,'set_config',side_effect=setter),patch.object(native,'msg_warn') as warning:
+            with self.assertRaisesRegex(RuntimeError,'API failed'):self.apply()
+        self.assertEqual(instances.read(self.root,115)['status'],'updating')
+        self.assertIn('could not be fully rolled back',warning.call_args.args[0])
+
+    def test_a_restart_of_a_container_ha_manages_is_refused_before_it_is_stopped(self):
+        self.state['ha']=b'[{"sid": "ct:115", "state": "started"}]'
+        with self.assertRaisesRegex(ValueError,r'ha-manager remove ct:115'):self.apply()
+        self.assertTrue(self.state['running'])
+        native.transaction.stop.assert_not_called()
+        native.transaction.learn_before_stop.assert_not_called()
+        self.assertEqual(self.state['config'],CONFIG)
+        self.assertEqual(instances.read(self.root,115)['status'],'installed')
+        self.assertFalse(list(instances.location(self.root,115).parent.glob('modifications/*')))
+
+    def test_a_stopped_container_ha_manages_is_changed_without_a_restart(self):
+        self.state.update(running=False,ha=b'[{"sid": "ct:115", "state": "stopped"}]')
+        self.apply()
+        self.assertIn(b'A=changed',self.state['config'])
+        self.assertNotIn(('pct','start','115'),self.commands)
+
+    def test_a_recovery_that_restarts_a_container_ha_manages_is_refused(self):
+        folder=self.apply()
+        path=folder/'before.json';state=json.loads(path.read_text());state['phase']='configured'
+        instances.write(path,state)
+        pending=copy.deepcopy(self.record)
+        pending.update(status='updating',transaction_id=folder.name,pending_transaction=str(path))
+        instances.write(instances.location(self.root,115),pending)
+        self.state['ha']=b'[{"sid": "ct:115", "state": "started"}]'
+        stops=native.transaction.stop.call_count
+        with self.assertRaisesRegex(ValueError,r'ha-manager remove ct:115'):native.transaction.recover(self.root,path)
+        self.assertEqual(native.transaction.stop.call_count,stops)
+        self.assertIn(b'A=changed',self.state['config'])
+        self.assertEqual(instances.read(self.root,115)['status'],'updating')
+
     def test_stopped_guest_stays_stopped(self):
         self.state['running']=False
         self.apply()
         self.assertFalse(self.state['running'])
+        native.transaction.learn_before_stop.assert_not_called()
         self.assertNotIn(('pct','start','115'),self.commands)
 
     def test_interrupted_edit_is_recovered_through_transaction_dispatch(self):

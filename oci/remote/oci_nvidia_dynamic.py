@@ -49,6 +49,8 @@ def validate(config, previous, current, hook, expected_hook_sha256,
         if not line.startswith('lxc.') or ': ' not in line:
             continue
         key, value = line.split(': ', 1)
+        if key == 'lxc.hook.mount' and oci_console.is_dhcp_hook(line):
+            continue
         if key == 'lxc.hook.mount':
             found_hook.append(value)
         elif key == 'lxc.environment':

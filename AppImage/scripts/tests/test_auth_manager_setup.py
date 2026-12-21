@@ -38,6 +38,30 @@ class SetupAuthTests(unittest.TestCase):
     def write_config(self, config):
         auth_manager.AUTH_CONFIG_FILE.write_text(json.dumps(config))
 
+    def test_config_is_replaced_whole_and_private(self):
+        self.assertTrue(auth_manager.setup_auth("admin", "StrongPass1!")[0])
+        path = auth_manager.AUTH_CONFIG_FILE
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual([p.name for p in path.parent.iterdir()], ["auth.json"])
+
+    def test_unreadable_config_is_closed_and_never_overwritten(self):
+        path = auth_manager.AUTH_CONFIG_FILE
+        for damaged in ("", "{not json", "[]"):
+            with self.subTest(damaged=damaged):
+                path.write_text(damaged)
+                config = auth_manager.load_auth_config()
+                self.assertTrue(auth_manager.auth_config_unreadable(config))
+                self.assertEqual(auth_manager.access_mode(config), "password")
+                self.assertFalse(auth_manager.setup_auth("admin", "StrongPass1!")[0])
+                self.assertFalse(auth_manager.choose_access_mode("open")[0])
+                self.assertFalse(auth_manager.save_auth_config(config))
+                self.assertEqual(path.read_text(), damaged)
+
+    def test_a_dangling_link_is_not_a_new_installation(self):
+        auth_manager.AUTH_CONFIG_FILE.symlink_to(auth_manager.CONFIG_DIR / "missing.json")
+        self.assertTrue(auth_manager.auth_config_unreadable())
+        self.assertNotEqual(auth_manager.access_mode(), "undecided")
+
     def test_fresh_setup_succeeds(self):
         success, message = auth_manager.setup_auth("admin", "StrongPass1!")
 

@@ -19,9 +19,9 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/security/ssl-letsencrypt",
+      url: `https://proxmenux.com/${locale}/docs/security/ssl-letsencrypt`,
     },
-    alternates: { canonical: "https://proxmenux.com/docs/security/ssl-letsencrypt" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/security/ssl-letsencrypt` },
   }
 }
 

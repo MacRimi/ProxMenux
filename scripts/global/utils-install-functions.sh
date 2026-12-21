@@ -136,8 +136,10 @@ _pmx_link_matches_legacy_10() {
     local file="$1" iface mac
     iface=$(basename "$file" .link)
     iface="${iface#10-}"
-    mac=$(_pmx_link_mac "$file")
-    [[ -z "$iface" || -z "$mac" ]] && return 1
+    # 1.0 wrote the address as /sys/class/net gives it, in lowercase, so the
+    # template is rebuilt with the address exactly as the file has it.
+    mac=$(awk -F= '/^MACAddress=/ { print $2; exit }' "$file" 2>/dev/null)
+    [[ -n "$iface" && "$mac" =~ ^([A-Fa-f0-9]{2}:){5}[A-Fa-f0-9]{2}$ ]] || return 1
     local expected
     expected="[Match]
 MACAddress=$mac

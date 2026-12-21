@@ -55,7 +55,12 @@ import uuid
 import disk_identity
 import ovs_topology
 import system_board_info
+import memory_info
 import hardware_monitor
+import hardware_sysfs
+import soc_gpu_stats
+import cpu_sensors
+import net_if_status
 from health_persistence import health_persistence
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -64,7 +69,7 @@ from pathlib import Path
 
 import jwt
 import psutil
-from flask import Flask, jsonify, request, send_file, send_from_directory, Response, after_this_request
+from flask import Flask, g, jsonify, request, send_file, send_from_directory, Response, after_this_request
 from flask_cors import CORS
 
 # AppRun runs this file as __main__. Modules that `import flask_server`
@@ -80,6 +85,8 @@ if BASE_DIR not in sys.path:
 import pve_mirror  # noqa: E402
 import guest_exec  # noqa: E402
 import vital_signs  # noqa: E402
+import guest_firewall_reads  # noqa: E402
+import pve_auth  # noqa: E402
 
 from smartctl_resolver import (  # noqa: E402
     is_usb_disk as resolver_is_usb_disk,
@@ -92,12 +99,12 @@ from smartctl_resolver import (  # noqa: E402
 )
 from temperature_sensor_resolver import get_storage_temperatures  # noqa: E402
 from zram_metrics import read_zram_metrics  # noqa: E402
-from flask_script_runner import script_runner
 import threading
 from proxmox_storage_monitor import classify_storage_state, proxmox_storage_monitor
 from flask_terminal_routes import (  # noqa: E402
     terminal_bp,
     init_terminal_routes,
+    gevent_websocket_handler,
     set_script_completion_hook,
 )
 from flask_health_routes import health_bp  # noqa: E402
@@ -106,6 +113,7 @@ from flask_oidc_routes import oidc_bp  # noqa: E402
 from flask_proxmenux_routes import proxmenux_bp  # noqa: E402
 from flask_pbs_routes import pbs_bp  # noqa: E402
 from flask_monitor_links_routes import monitor_links_bp  # noqa: E402
+from flask_plugins_routes import plugins_bp  # noqa: E402
 from pbs_manager import get_platform, is_pbs_host  # noqa: E402
 from flask_security_routes import security_bp  # noqa: E402
 from flask_notification_routes import notification_bp  # noqa: E402
@@ -113,6 +121,8 @@ from flask_oci_routes import oci_bp  # noqa: E402
 from flask_audit_routes import audit_bp  # noqa: E402
 from flask_vm_backup_routes import vm_backup_bp  # noqa: E402
 from flask_plain_lxc_routes import plain_lxc_bp  # noqa: E402
+from flask_cloud_vm_routes import cloud_vm_bp  # noqa: E402
+from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
 from guest_backup_archives import (BackupArchiveError, delete_guest_backups,
@@ -219,12 +229,15 @@ app.register_blueprint(health_bp)
 app.register_blueprint(proxmenux_bp)
 app.register_blueprint(pbs_bp)
 app.register_blueprint(monitor_links_bp)
+app.register_blueprint(plugins_bp)
 app.register_blueprint(security_bp)
 app.register_blueprint(notification_bp)
 app.register_blueprint(oci_bp)
 app.register_blueprint(audit_bp)
 app.register_blueprint(vm_backup_bp)
 app.register_blueprint(plain_lxc_bp)
+app.register_blueprint(cloud_vm_bp)
+app.register_blueprint(zfs_boot_bp)
 app.register_blueprint(lxc_removal_bp)
 
 # Initialize terminal / WebSocket routes
@@ -370,12 +383,75 @@ _UNDECIDED_ROUTES = frozenset({
 })
 
 
+# Headers a reverse proxy adds. A request that carries one came through a
+# proxy on this host, not from this host, whatever its loopback peer says.
+_PROXY_HEADERS = ('X-Forwarded-For', 'X-Real-IP', 'Forwarded')
+# A secret only root of this host can read, sent by the scripts that report
+# to the internal routes. A proxy on this host that adds none of the headers
+# above still cannot reach them.
+_INTERNAL_TOKEN_FILE = '/run/proxmenux/monitor-internal.token'
+_INTERNAL_TOKEN_HEADER = 'X-ProxMenux-Internal-Token'
+_INTERNAL_TOKEN_LOCK = threading.Lock()
+
+
+def _internal_token():
+    """The token of the internal routes, written anew when it is missing or
+    readable by anyone but root. None when it cannot be written."""
+    import secrets
+    import stat
+    with _INTERNAL_TOKEN_LOCK:
+        try:
+            fd = os.open(_INTERNAL_TOKEN_FILE, os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(fd)
+                token = os.read(fd, 256).decode('ascii', 'ignore').strip()
+            finally:
+                os.close(fd)
+            if (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid() and not info.st_mode & 0o077
+                    and len(token) >= 32):
+                return token
+        except OSError:
+            pass
+        token = secrets.token_hex(32)
+        temporary = f'{_INTERNAL_TOKEN_FILE}.{os.getpid()}.tmp'
+        try:
+            os.makedirs(os.path.dirname(_INTERNAL_TOKEN_FILE), mode=0o755, exist_ok=True)
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            try:
+                os.write(fd, (token + '\n').encode())
+            finally:
+                os.close(fd)
+            os.replace(temporary, _INTERNAL_TOKEN_FILE)
+        except OSError:
+            return None
+        return token
+
+
+def _internal_request_allowed():
+    """Whether a request to an internal route comes from a script of this
+    host: no proxy header, and the token only root can read."""
+    import hmac
+    if any(header in request.headers for header in _PROXY_HEADERS):
+        return False
+    sent = request.headers.get(_INTERNAL_TOKEN_HEADER, '')
+    token = _internal_token()
+    return bool(token and sent) and hmac.compare_digest(sent.encode(), token.encode())
+
+
 @app.before_request
 def require_access_decision():
     path = request.path or '/'
     if not (path.startswith('/api/') or path.startswith('/ws/')):
         return None
-    if path in _UNDECIDED_ROUTES or path.startswith('/api/internal/'):
+    if path.startswith('/api/internal/'):
+        if not _internal_request_allowed():
+            return jsonify({'error': 'forbidden', 'detail': 'localhost only'}), 403
+        return None
+    if path in _UNDECIDED_ROUTES:
         return None
     try:
         from auth_manager import access_mode
@@ -463,7 +539,7 @@ _NUMERIC_CONF_KEYS = frozenset({
 })
 
 
-def _read_pve_conf_fast(path: str) -> dict:
+def _read_pve_conf_fast(path: str, *, snapshots=None) -> dict:
     """Parse a PVE guest config file into the same dict shape that
     `pvesh get /nodes/<node>/{qemu,lxc}/<vmid>/config` returns.
 
@@ -490,8 +566,13 @@ def _read_pve_conf_fast(path: str) -> dict:
     except (FileNotFoundError, PermissionError, OSError):
         return {}
 
-    for line in raw_bytes.decode('utf-8', errors='replace').splitlines():
-        if line.startswith('[') and line.endswith(']'):
+    text = raw_bytes.decode('utf-8', errors='replace')
+    if snapshots is not None:
+        import guest_snapshots
+        snapshots.extend(guest_snapshots.completed(text))
+
+    for line in text.splitlines():
+        if line.startswith('[') and line.rstrip().endswith(']'):
             in_snapshot = True
             continue
         if in_snapshot:
@@ -588,8 +669,9 @@ def parse_lxc_hardware_config(vmid, node):
         gpu_types = []
         
         if '/dev/dri' in config_content or 'renderD128' in config_content:
-            if 'Intel/AMD GPU' not in gpu_types:
-                gpu_types.append('Intel/AMD GPU')
+            # Each GPU by what it is: Intel, AMD or the GPU of a SoC
+            gpu_types = hardware_sysfs.dri_gpu_labels(config_content, vendor_names=system_board_info.vendor_name) \
+                or ['Intel/AMD GPU']
         
         # NVIDIA GPU detection
         if 'nvidia' in config_content.lower():
@@ -1446,7 +1528,7 @@ def _capture_health_journal_context(categories: list, reason: str = '') -> str:
         # would paste it under the unrelated event as "📝 Log: …".
         cmd = (
             f"journalctl -b 0 --since='10 minutes ago' --no-pager -n 500 2>/dev/null | "
-            f"grep -vE 'AppRun\\[|proxmenux-auth|\\[HealthPersistence\\]|\\[ProxMenux\\]|\\[NotificationManager\\]|\\[AIEnhancer\\]|proxmenux-monitor\\.service' | "
+            f"grep -vE 'AppRun\\[|proxmenux-auth|\\[HealthPersistence\\]|\\[ProxMenux\\]|\\[NotificationManager\\]|\\[AIEnhancer\\]|proxmenux-monitor\\.service|SMART (Usage|Prefailure) Attribute: .* changed from' | "
             f"grep -iE '{pattern}' | tail -n 30"
         )
         
@@ -1543,6 +1625,11 @@ def _health_collector_loop():
             }
 
             for cat_key, cat_data in details.items():
+                if cat_key == 'storage' and cat_data.get('snapshot_only'):
+                    # The snapshot event has its own channel switches. A real
+                    # Storage warning on the next cycle must still be detected.
+                    _prev_statuses[cat_key] = 'OK'
+                    continue
                 cur_status = cat_data.get('status', 'OK')
                 prev_status = _prev_statuses.get(cat_key, 'OK')
                 cur_rank = _SEV_RANK.get(cur_status, 0)
@@ -1739,8 +1826,7 @@ _system_info_cache = {
     'proxmox_version_time': 0,
     'proxmox_version_stamp': 0.0,
     'available_updates': 0,
-    'available_updates_time': 0,
-    'available_updates_stamp': 0.0,
+    'available_updates_list': [],
 }
 _SYSTEM_INFO_CACHE_TTL = 21600  # 6 hours - update notifications are sent once per 24h
 _AVAILABLE_UPDATES_MIN_INTERVAL = 30  # seconds between apt recounts when apt state moves
@@ -2345,6 +2431,11 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
             _vm_cache_invalidate(guest_id, _vm_schedule_cache)
         except Exception as exc:
             print(f'[ProxMenux] could not forget the applications of {guest_type} {guest_id}: {exc}', flush=True)
+        try:
+            import oci_manager
+            oci_manager.forget_destroyed_container(guest_id)
+        except Exception as exc:
+            print(f'[ProxMenux] could not forget the managed app of {guest_type} {guest_id}: {exc}', flush=True)
         if guest_type == 'lxc':
             with _guest_lifecycle_lock:
                 _guest_app_sources.pop(guest_id, None)
@@ -2354,12 +2445,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
 
 def _oci_operation_running(guest_id: int) -> bool:
     """An OCI operation on the guest is running or ended moments ago."""
-    try:
-        with open(f'/run/proxmenux/oci-operations/{int(guest_id)}', encoding='utf-8') as handle:
-            mark = json.load(handle)
-        return mark.get('ended') is None or time.time() - float(mark['ended']) < 120
-    except (OSError, ValueError, TypeError, KeyError):
-        return False
+    import oci_operations
+    return oci_operations.active(guest_id, grace=120)
 
 # Filesystem types that never count towards VM disk usage:
 # read-only image / CD formats, ram-backed pseudo-fs, kernel virtual
@@ -3631,41 +3718,15 @@ def _apt_state_stamp():
 
 
 def get_available_updates():
-    """Get the number of available package updates. Cached for 6 hours,
-    or until apt's own state moves — an upgrade that finishes two minutes
-    after the count was taken must not leave the overview showing what
-    was pending before it ran."""
-    global _system_info_cache
-
-    now = time.time()
-    stamp = _apt_state_stamp()
-    age = now - _system_info_cache['available_updates_time']
-    if _system_info_cache['available_updates_time'] > 0:
-        # dpkg rewrites its status file once per package, so during an
-        # upgrade the stamp moves with every one of them. The floor keeps
-        # that from turning each overview poll into an apt call.
-        if age < _AVAILABLE_UPDATES_MIN_INTERVAL:
-            return _system_info_cache['available_updates']
-        if stamp == _system_info_cache['available_updates_stamp'] and age < _SYSTEM_INFO_CACHE_TTL:
-            return _system_info_cache['available_updates']
-
-    available_updates = 0
-    try:
-        # Use apt list --upgradable to count available updates
-        result = subprocess.run(['apt', 'list', '--upgradable'], capture_output=True, text=True, timeout=10)
-        if result.returncode == 0:
-            # Count lines minus the header line
-            lines = result.stdout.strip().split('\n')
-            available_updates = max(0, len(lines) - 1)
-    except FileNotFoundError:
-        pass
-    except Exception as e:
-        pass
-    
-    _system_info_cache['available_updates'] = available_updates
-    _system_info_cache['available_updates_time'] = now
-    _system_info_cache['available_updates_stamp'] = stamp
-    return available_updates
+    """How many packages the update of the host would upgrade or install.
+    The plan and its cache are apt_plan's, shared with the health monitor,
+    so both count the same packages; it is taken again when apt's state
+    moves."""
+    import apt_plan
+    packages = apt_plan.packages()
+    _system_info_cache['available_updates'] = len(packages)
+    _system_info_cache['available_updates_list'] = packages
+    return len(packages)
 
 # Parse intel_gpu_top process output without -J.
 def get_intel_gpu_processes_from_text():
@@ -4579,16 +4640,9 @@ def get_storage_info():
                     parts = line.split()
                     if len(parts) >= 3 and parts[2] == 'disk':
                         disk_name = parts[0]
-                        
-                        # Skip virtual/RAM-based block devices
-                        if disk_name.startswith('zd'):
-                            # ZFS zvol devices
-                            continue
-                        if disk_name.startswith('zram'):
-                            # zram compressed RAM devices (used by log2ram, etc.)
-                            continue
-                        
                         disk_size_bytes = int(parts[1])
+                        if not disk_identity.is_physical_disk(disk_name, disk_size_bytes):
+                            continue
                         disk_size_gb = disk_size_bytes / (1024**3)
                         disk_size_tb = disk_size_bytes / (1024**4)
                         
@@ -4630,6 +4684,13 @@ def get_storage_info():
                             in_excluded = disk_name in _dth.excluded_disk_names()
                         except Exception:
                             pass
+                        # eMMC and SD cards report no SMART; an eMMC tells
+                        # the kernel its own wear instead.
+                        media_kind = disk_identity.media_kind(disk_name)
+                        emmc = disk_identity.emmc_health(disk_name) if media_kind else {}
+                        disk_health = smart_data.get('health', 'unknown')
+                        if emmc.get('health') and disk_health in ('unknown', '', None):
+                            disk_health = emmc['health']
                         physical_disks[disk_name] = {
                             'name': disk_name,
                             'size': disk_size_kb,  # In KB for formatMemory() in Storage Summary
@@ -4638,15 +4699,17 @@ def get_storage_info():
                             'temperature': smart_data.get('temperature', 0),
                             'standby': in_standby,
                             'excluded': in_excluded,
-                            'health': smart_data.get('health', 'unknown'),
+                            'health': disk_health,
                             'power_on_hours': smart_data.get('power_on_hours', 0),
                             'smart_status': smart_data.get('smart_status', 'unknown'),
                             'model': smart_data.get('model', 'Unknown'),
                             'serial': smart_data.get('serial', 'Unknown'),
-                            'reallocated_sectors': smart_data.get('reallocated_sectors', 0),
-                            'pending_sectors': smart_data.get('pending_sectors', 0),
-                            'crc_errors': smart_data.get('crc_errors', 0),
+                            'reallocated_sectors': smart_data.get('reallocated_sectors'),
+                            'pending_sectors': smart_data.get('pending_sectors'),
+                            'crc_errors': smart_data.get('crc_errors'),
                             'rotation_rate': smart_data.get('rotation_rate', 0),
+                            'media_kind': media_kind or None,
+                            'emmc_health': emmc or None,
                             'power_cycles': smart_data.get('power_cycles', 0),
                             'percentage_used': smart_data.get('percentage_used'),
                             'media_wearout_indicator': smart_data.get('media_wearout_indicator'),
@@ -4783,6 +4846,7 @@ def get_storage_info():
                 storage_data['critical_disks'] += 1
         
         storage_data['total'] = round(total_disk_size_bytes / (1024**4), 1)
+        storage_data['total_bytes'] = total_disk_size_bytes
         
         # Get disk usage for mounted partitions
         try:
@@ -5311,6 +5375,13 @@ def _lvm_device_args():
     return lvm_device_args(_hdd_in_standby)
 
 
+def _smart_counters_unread(data: dict) -> None:
+    """Counters smartctl never reported are unknown, not zero."""
+    if not data.get('_details_found'):
+        for key in ('reallocated_sectors', 'pending_sectors', 'crc_errors'):
+            data[key] = None
+
+
 def _smart_identity_payload(disk_name):
     """The empty payload with what the host knows of the disk without sending
     it any command: its model, its serial and whether it spins."""
@@ -5331,7 +5402,12 @@ def _smart_identity_payload(disk_name):
                 base['serial'] = value.strip()
     except OSError:
         pass
+    card = disk_identity.mmc_card(disk_name)
+    for key in ('model', 'serial'):
+        if card.get(key) and base.get(key) in (None, '', 'Unknown'):
+            base[key] = card[key]
     base['rotation_rate'] = disk_identity.rotation_rate(disk_name)
+    _smart_counters_unread(base)
     return base
 
 
@@ -5377,6 +5453,10 @@ def get_smart_data(disk_name):
         base['temperature'] = 0
         base['excluded'] = True
         return base
+
+    # A device smartctl cannot address, such as an eMMC or SD card.
+    if not smartctl_probe_types(disk_name):
+        return _smart_identity_payload(disk_name)
 
     if _hdd_in_standby(disk_name):
         # Keep serving the last known values (temperature blanked, since
@@ -5915,6 +5995,7 @@ def _get_smart_data_uncached(disk_name):
 
     # These fields only guide transport selection internally.  Keep them out
     # of the public API even when smartctl is missing or a probe raises.
+    _smart_counters_unread(smart_data)
     smart_data.pop('_rotation_known', None)
     smart_data.pop('_details_found', None)
     return smart_data
@@ -6076,6 +6157,46 @@ def _get_proxmox_storage_uncached():
         }
 # END OF CHANGES FOR get_proxmox_storage
 
+@app.route('/api/storage/analysis/<kind>/<int:vmid>', methods=['POST'])
+@require_admin_scope
+def storage_usage_analysis(kind, vmid):
+    """An explicit, local scan. Never run this on a dashboard refresh."""
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_usage
+    result = storage_usage.analyze(kind, vmid, _detect_vm_type_local, _fast_guest_status,
+                                   get_cached_vm_disk, scan_vm=request.args.get("scan") == "1")
+    code = {"target": 404, "stopped": 409, "busy": 409, "agent": 503, "vmUnavailable": 503, "unavailable": 503}
+    return jsonify(result), code.get(result.get("error"), 200)
+
+
+@app.route('/api/storage/cleanup/<kind>/<int:vmid>', methods=['POST'])
+@require_admin_scope
+def storage_cleanup_request(kind, vmid):
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_cleanup
+    actor = (getattr(g, 'identity', None) or {}).get('username')
+    result = storage_cleanup.cleanup(kind, vmid, request.get_json(silent=True), actor,
+                                     _detect_vm_type_local, _fast_guest_status)
+    codes = {"target": 404, "invalid": 400, "stopped": 409, "busy": 409, "changed": 409, "locked": 409,
+             "unsupported": 422, "unavailable": 503}
+    return jsonify(result), codes.get(result.get("error"), 200)
+
+
+@app.route('/api/storage/contents/<storage>', methods=['POST'])
+@require_admin_scope
+def storage_contents(storage):
+    """What a Proxmox storage holds, by guest and by content. Read-only, but
+    it lists every volume, so it runs only when asked."""
+    if is_pbs_host():
+        return jsonify({"error": "target"}), 404
+    import storage_usage
+    result = storage_usage.contents(storage)
+    code = {"target": 404, "busy": 409, "unavailable": 503}
+    return jsonify(result), code.get(result.get("error"), 200)
+
+
 @app.route('/api/storage/summary', methods=['GET'])
 @require_auth
 def api_storage_summary():
@@ -6098,18 +6219,14 @@ def api_storage_summary():
                 parts = line.split()
                 if len(parts) >= 3 and parts[2] == 'disk':
                     disk_name = parts[0]
-                    
-                    # Skip virtual/RAM-based block devices
-                    if disk_name.startswith('zd'):
-                        continue
-                    if disk_name.startswith('zram'):
-                        continue
-                    
                     disk_size_bytes = int(parts[1])
+                    if not disk_identity.is_physical_disk(disk_name, disk_size_bytes):
+                        continue
                     total_disk_size_bytes += disk_size_bytes
                     storage_data['disk_count'] += 1
         
         storage_data['total'] = round(total_disk_size_bytes / (1024**4), 1)
+        storage_data['total_bytes'] = total_disk_size_bytes
         
         # Get disk usage for mounted partitions (without ZFS)
         disk_partitions = psutil.disk_partitions()
@@ -6621,7 +6738,7 @@ def get_bridge_info(bridge_name):
                     # Get duplex from bond's active slave
                     if bond_info['active_slave']:
                         try:
-                            net_if_stats = psutil.net_if_stats()
+                            net_if_stats = net_if_status.net_if_stats()
                             if bond_info['active_slave'] in net_if_stats:
                                 stats = net_if_stats[bond_info['active_slave']]
                                 bridge_info['physical_duplex'] = 'full' if stats.duplex == 2 else 'half' if stats.duplex == 1 else 'unknown'
@@ -6641,7 +6758,7 @@ def get_bridge_info(bridge_name):
 
                     # Get duplex from physical interface
                     try:
-                        net_if_stats = psutil.net_if_stats()
+                        net_if_stats = net_if_status.net_if_stats()
                         if base in net_if_stats:
                             stats = net_if_stats[base]
                             bridge_info['physical_duplex'] = 'full' if stats.duplex == 2 else 'half' if stats.duplex == 1 else 'unknown'
@@ -6713,7 +6830,7 @@ def get_network_info():
         
         # Get network interfaces
         net_if_addrs = psutil.net_if_addrs()
-        net_if_stats = psutil.net_if_stats()
+        net_if_stats = net_if_status.net_if_stats()
         
         try:
             net_io_per_nic = psutil.net_io_counters(pernic=True)
@@ -7217,6 +7334,7 @@ def get_proxmox_vms():
                                  if vm_type == 'lxc' else resource.get('status', 'unknown'))
                     vm_data = {
                         'vmid': resource.get('vmid'),
+                        'node': node,
                         'name': resource.get('name', f"VM-{resource.get('vmid')}"),
                         'status': vm_status,
                         'type': vm_type,
@@ -7435,6 +7553,11 @@ def get_ipmi_fans():
     
     return fans
 
+# BMC sensors that report the draw of the whole machine.
+_IPMI_SYSTEM_POWER_RE = re.compile(
+    r'power meter|pwr consumption|power consumption|total power|sys(tem)? power', re.I)
+
+
 def get_ipmi_power():
     """Get power supply information from IPMI (uses cached sensor output)."""
     power_supplies = []
@@ -7444,36 +7567,35 @@ def get_ipmi_power():
         output = get_cached_ipmi_sensors()
         if output:
             for line in output.split('\n'):
-                if ('power supply' in line.lower() or 'power meter' in line.lower()) and '|' in line:
-                    parts = [p.strip() for p in line.split('|')]
-                    if len(parts) >= 3:
-                        name = parts[0]
-                        value_str = parts[1]
-                        unit = parts[2] if len(parts) > 2 else ''
-                        
-                        try:
-                            value = float(value_str)
-                            
-                            if 'power meter' in name.lower():
-                                power_meter = {
-                                    'name': name,
-                                    'watts': value,
-                                    'unit': unit
-                                }
-                                # print(f"[v0] IPMI Power Meter: {value} {unit}")
-                                pass
-                            else:
-                                power_supplies.append({
-                                    'name': name,
-                                    'watts': value,
-                                    'unit': unit,
-                                    'status': 'ok' if value > 0 else 'off'
-                                })
-                                # print(f"[v0] IPMI PSU: {name} = {value} {unit}")
-                                pass
-                        except ValueError:
-                            continue
-        
+                if '|' not in line:
+                    continue
+                parts = [p.strip() for p in line.split('|')]
+                if len(parts) < 3:
+                    continue
+                name = parts[0]
+                unit = parts[2]
+                system_meter = 'power meter' in name.lower() or (
+                    bool(_IPMI_SYSTEM_POWER_RE.search(name)) and unit.lower().startswith('watt'))
+                if not system_meter and 'power supply' not in line.lower():
+                    continue
+                try:
+                    value = float(parts[1])
+                except ValueError:
+                    continue
+                if system_meter:
+                    power_meter = {
+                        'name': name,
+                        'watts': value,
+                        'unit': unit
+                    }
+                else:
+                    power_supplies.append({
+                        'name': name,
+                        'watts': value,
+                        'unit': unit,
+                        'status': 'ok' if value > 0 else 'off'
+                    })
+
         # print(f"[v0] Found {len(power_supplies)} IPMI power supplies")
         pass
     except FileNotFoundError:
@@ -7646,7 +7768,35 @@ def get_ups_info():
 # END OF CHANGES FOR get_ups_info
 
 
-def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
+# Fixed sensor names the Hardware page translates.
+_SENSOR_NAME_KEYS = {
+    "Motherboard/Chipset": "hardware.sensors.motherboardChipset",
+    "Chipset": "hardware.sensors.chipset",
+    "PCI Device": "hardware.sensors.pciDevice",
+}
+
+_SENSOR_CHIP_TTL = 60
+_sensor_chip_cache = {}
+
+
+def _sensor_chip_facts(chip):
+    """hardware_sysfs.chip_facts, kept for a minute: devices do not move
+    between two polls of the Hardware page."""
+    if not chip:
+        return {}
+    now = time.time()
+    cached = _sensor_chip_cache.get(chip)
+    if cached and now - cached[0] < _SENSOR_CHIP_TTL:
+        return cached[1]
+    try:
+        facts = hardware_sysfs.chip_facts(chip)
+    except Exception:
+        facts = {}
+    _sensor_chip_cache[chip] = (now, facts)
+    return facts
+
+
+def identify_temperature_sensor(sensor_name, adapter, chip_name=None, device_tree=False):
     """Identify what a temperature sensor corresponds to"""
     sensor_lower = sensor_name.lower()
     adapter_lower = adapter.lower() if adapter else ""
@@ -7670,8 +7820,9 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
             return f"DDR5 DIMM {dimm_num}"
         return "DDR5 Memory"   
     
-    # Motherboard/Chipset
-    if "temp1" in sensor_lower and ("isa" in adapter_lower or "acpi" in adapter_lower):
+    # Motherboard/Chipset: Super I/O and ACPI chips of x86 boards. lm-sensors
+    # also calls every device-tree platform device "ISA adapter".
+    if "temp1" in sensor_lower and ("isa" in adapter_lower or "acpi" in adapter_lower) and not device_tree:
         return "Motherboard/Chipset"
     if "pch" in sensor_lower or "chipset" in sensor_lower:
         return "Chipset"
@@ -7722,6 +7873,19 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None):
         return "PCI Device"
     
     return sensor_name
+
+
+def _name_temperature(sensor_name, adapter, chip_name, facts, pci_names=None):
+    """(name, type) of a temperature reading: the label and adapter rules
+    first, then what sysfs tells about the readings they leave unnamed."""
+    identified_name = identify_temperature_sensor(
+        sensor_name, adapter, chip_name, device_tree=bool(facts.get('of_node')),
+    )
+    if identified_name == sensor_name:
+        named = hardware_sysfs.platform_sensor(sensor_name, facts, cpu_sensors.measures_cpu, pci_names)
+        if named:
+            return named
+    return identified_name, classify_temperature_sensor(sensor_name, adapter, chip_name, identified_name)
 
 
 def classify_temperature_sensor(sensor_name, adapter, chip_name=None, identified_name=None):
@@ -7809,35 +7973,56 @@ def _parse_sensor_fans(sensors_output):
     fans = []
     if not sensors_output:
         return fans
-    current_adapter = None
-    current_chip = None
-    for line in sensors_output.split('\n'):
-        line = line.strip()
-        if not line:
-            continue
-        if not ':' in line and not line.startswith(' ') and not line.startswith('Adapter'):
-            current_chip = line
-            continue
-        if line.startswith('Adapter:'):
-            current_adapter = line.replace('Adapter:', '').strip()
-            continue
-        if ':' in line and not line.startswith(' '):
-            parts = line.split(':', 1)
-            sensor_name = parts[0].strip()
-            value_part = parts[1].strip()
-            if 'RPM' in value_part:
-                rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-                if rpm_match:
-                    fan_speed = int(float(rpm_match.group(1)))
-                    identified_name = identify_fan(sensor_name, current_adapter, current_chip)
-                    fans.append({
-                        'name': identified_name,
-                        'original_name': sensor_name,
-                        'speed': fan_speed,
-                        'unit': 'RPM',
-                        'adapter': current_adapter
-                    })
+    for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
+        if 'RPM' in value_part:
+            rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
+            if rpm_match:
+                fan_speed = int(float(rpm_match.group(1)))
+                identified_name = identify_fan(sensor_name, current_adapter, current_chip)
+                fans.append({
+                    'name': identified_name,
+                    'original_name': sensor_name,
+                    'speed': fan_speed,
+                    'unit': 'RPM',
+                    'adapter': current_adapter
+                })
     return fans
+
+
+def _power_gpu_name(chip):
+    """GPU name behind an lm-sensors PCI chip such as amdgpu-pci-0400."""
+    parts = (chip or '').split('-')
+    if len(parts) < 3 or parts[1] != 'pci':
+        return None
+    try:
+        number = int(parts[-1], 16)
+    except ValueError:
+        return None
+    slot = f"{number >> 16:04x}:{(number >> 8) & 0xFF:02x}:{(number >> 3) & 0x1F:02x}.{number & 7}"
+    try:
+        return hardware_sysfs.pci_device_names(get_cached_lspci_vmm()).get(slot)
+    except Exception:
+        return None
+
+
+def get_power_sources(power_readings, ipmi_power, ups_list):
+    """Measured power values of this host: sensors, IPMI, UPS, RAPL and PMIC."""
+    try:
+        rapl = hardware_monitor.get_power_info()
+    except Exception:
+        rapl = None
+    try:
+        pmic = hardware_monitor.get_pmic_power()
+    except Exception:
+        pmic = None
+    return hardware_monitor.build_power_sources(
+        readings=power_readings,
+        ipmi_meter=(ipmi_power or {}).get('power_meter'),
+        ups_list=ups_list,
+        rapl=rapl,
+        pmic=pmic,
+        gpu_name=_power_gpu_name,
+    )
 
 
 def get_hardware_live_info():
@@ -7850,16 +8035,25 @@ def get_hardware_live_info():
         'temperatures': [],
         'fans': [],
         'power_meter': None,
+        'power_sources': [],
         'power_supplies': [],
+        'supply_voltage': None,
         'ups': None,
         'coral_tpus': [],
         'usb_devices': [],
+        'zram': {'available': False, 'devices': []},
     }
 
+    power_readings = []
     try:
         temp_info = get_temperature_info()
         result['temperatures'] = temp_info.get('temperatures', [])
-        result['power_meter'] = temp_info.get('power_meter')
+        power_readings = temp_info.get('power_readings', [])
+    except Exception:
+        pass
+
+    try:
+        result['supply_voltage'] = hardware_monitor.get_supply_voltage_status()
     except Exception:
         pass
 
@@ -7875,13 +8069,11 @@ def get_hardware_live_info():
 
     result['fans'] = sensor_fans + ipmi_fans
 
+    ipmi_power = None
     try:
         ipmi_power = get_ipmi_power()
         if ipmi_power:
             result['power_supplies'] = ipmi_power.get('power_supplies', [])
-            # Fallback: if sensors didn't provide a power_meter, use IPMI's
-            if result['power_meter'] is None and ipmi_power.get('power_meter'):
-                result['power_meter'] = ipmi_power['power_meter']
     except Exception:
         pass
 
@@ -7889,6 +8081,12 @@ def get_hardware_live_info():
         ups_info = get_ups_info()
         if ups_info:
             result['ups'] = ups_info
+    except Exception:
+        pass
+
+    try:
+        result['power_sources'] = get_power_sources(power_readings, ipmi_power, result['ups'])
+        result['power_meter'] = hardware_monitor.primary_power_meter(result['power_sources'])
     except Exception:
         pass
 
@@ -7905,13 +8103,39 @@ def get_hardware_live_info():
     except Exception:
         pass
 
+    try:
+        result['zram'] = read_zram_metrics()
+    except Exception:
+        pass
+
     return result
+
+
+def _number_processors(temperatures):
+    """With several processors, each CPU reading says which one it belongs
+    to (1, 2...): every processor has its own sensor chip, such as
+    coretemp-isa-0000 and coretemp-isa-0001, and the readings repeat the same
+    names ("Core 0") on each."""
+    chips = {}
+    for entry in temperatures:
+        chip = entry.get('_chip') or ''
+        driver = chip.split('-', 1)[0]
+        if entry.get('type') == 'cpu' and driver in vital_signs.PER_PROCESSOR_DRIVERS:
+            chips.setdefault(driver, [])
+            if chip not in chips[driver]:
+                chips[driver].append(chip)
+    for entry in temperatures:
+        chip = entry.pop('_chip', None) or ''
+        found = chips.get(chip.split('-', 1)[0], [])
+        if entry.get('type') == 'cpu' and len(found) > 1:
+            entry['processor'] = found.index(chip) + 1
 
 
 def get_temperature_info():
     """Get detailed temperature information from sensors command"""
     temperatures = []
-    power_meter = None
+    power_readings = []
+    sensors_output = ''
     covered_storage_kinds = set()
 
     try:
@@ -7923,101 +8147,82 @@ def get_temperature_info():
     try:
         sensors_output = get_cached_sensors_output()
         if sensors_output:
-            current_adapter = None
-            current_chip = None
-            current_sensor = None
-            
-            for line in sensors_output.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                
-                # Detect chip name (e.g., "nouveau-pci-0200")
-                if not ':' in line and not line.startswith(' ') and not line.startswith('Adapter'):
-                    current_chip = line
-                    continue
+            pci_names = None
 
-                # Detect adapter line
-                if line.startswith('Adapter:'):
-                    current_adapter = line.replace('Adapter:', '').strip()
-                    continue
+            for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
+                if 'power' in sensor_name.lower() and 'W' in value_part:
+                    try:
+                        power_match = re.match(r'([\d.]+)\s*(m?)W\b', value_part)
+                        if power_match:
+                            power_value = float(power_match.group(1))
+                            if power_match.group(2):
+                                power_value /= 1000
+                            power_readings.append({
+                                'chip': current_chip,
+                                'label': sensor_name,
+                                'watts': round(power_value, 2),
+                                'adapter': current_adapter,
+                            })
+                    except ValueError:
+                        pass
 
-                # Detect sensor name (lines without ':' at the start are sensor names)
-                if ':' in line and not line.startswith(' '):
-                    parts = line.split(':', 1)
-                    sensor_name = parts[0].strip()
-                    value_part = parts[1].strip()
-                    
-                    if 'power' in sensor_name.lower() and 'W' in value_part:
-                        try:
-                            # Extract power value (e.g., "182.00 W" -> 182.00)
-                            power_match = re.search(r'([\d.]+)\s*W', value_part)
-                            if power_match:
-                                power_value = float(power_match.group(1))
-                                power_meter = {
-                                    'name': sensor_name,
-                                    'watts': power_value,
-                                    'adapter': current_adapter
-                                }
-                                # print(f"[v0] Power meter sensor: {sensor_name} = {power_value}W")
-                                pass
-                        except ValueError:
-                            pass
-                    
-                    # Parse temperature sensors
-                    elif '°C' in value_part or 'C' in value_part:
-                        try:
-                            chip_lower = current_chip.lower() if current_chip else ""
-                            if (
-                                ("nvme" in chip_lower and "nvme" in covered_storage_kinds)
-                                or ("drivetemp" in chip_lower and "drivetemp" in covered_storage_kinds)
-                            ):
-                                continue
+                # Parse temperature sensors
+                elif '°C' in value_part or 'C' in value_part:
+                    try:
+                        chip_lower = current_chip.lower() if current_chip else ""
+                        if (
+                            ("nvme" in chip_lower and "nvme" in covered_storage_kinds)
+                            or ("drivetemp" in chip_lower and "drivetemp" in covered_storage_kinds)
+                        ):
+                            continue
 
-                            # Extract temperature value
-                            temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                            if temp_match:
-                                temp_value = float(temp_match.group(1))
-                                
-                                # Extract high and critical values if present
-                                high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
-                                crit_match = re.search(r'crit\s*=\s*([+-]?[\d.]+)', value_part)
-                                
-                                high_value = float(high_match.group(1)) if high_match else 0
-                                crit_value = float(crit_match.group(1)) if crit_match else 0
-                                # Skip internal NVMe sensors (only keep Composite)
-                                if current_chip and 'nvme' in current_chip.lower():
-                                    sensor_lower_check = sensor_name.lower()
-                                    # Skip "Sensor 1", "Sensor 2", "Sensor 8", etc. (keep only "Composite")
-                                    if sensor_lower_check.startswith('sensor') and sensor_lower_check.replace('sensor', '').strip().split()[0].isdigit():
-                                        continue                                
-                                
-                                identified_name = identify_temperature_sensor(sensor_name, current_adapter, current_chip)
-                                sensor_type = classify_temperature_sensor(
-                                    sensor_name,
-                                    current_adapter,
-                                    current_chip,
-                                    identified_name,
-                                )
-                                
-                                temperatures.append({
-                                    'name': identified_name,
-                                    'original_name': sensor_name,
-                                    'current': temp_value,
-                                    'high': high_value,
-                                    'critical': crit_value,
-                                    'adapter': current_adapter,
-                                    'type': sensor_type
-                                })
-                        except ValueError:
-                            pass
+                        # Extract temperature value
+                        temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
+                        if temp_match:
+                            temp_value = float(temp_match.group(1))
+
+                            # Extract high and critical values if present
+                            high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
+                            crit_match = re.search(r'crit\s*=\s*([+-]?[\d.]+)', value_part)
+
+                            high_value = float(high_match.group(1)) if high_match else 0
+                            crit_value = float(crit_match.group(1)) if crit_match else 0
+                            # Skip internal NVMe sensors (only keep Composite)
+                            if current_chip and 'nvme' in current_chip.lower():
+                                sensor_lower_check = sensor_name.lower()
+                                # Skip "Sensor 1", "Sensor 2", "Sensor 8", etc. (keep only "Composite")
+                                if sensor_lower_check.startswith('sensor') and sensor_lower_check.replace('sensor', '').strip().split()[0].isdigit():
+                                    continue
+
+                            facts = _sensor_chip_facts(current_chip)
+                            if facts.get('interface') and pci_names is None:
+                                pci_names = hardware_sysfs.pci_device_names(get_cached_lspci_vmm())
+                            identified_name, sensor_type = _name_temperature(
+                                sensor_name, current_adapter, current_chip, facts, pci_names,
+                            )
+
+                            entry = {
+                                'name': identified_name,
+                                'original_name': sensor_name,
+                                '_chip': current_chip,
+                                'current': temp_value,
+                                'high': high_value,
+                                'critical': crit_value,
+                                'adapter': current_adapter,
+                                'type': sensor_type
+                            }
+                            if identified_name in _SENSOR_NAME_KEYS:
+                                entry['name_key'] = _SENSOR_NAME_KEYS[identified_name]
+                            if facts.get('isa_on_device_tree'):
+                                # The adapter text says nothing about this sensor
+                                entry['adapter_generic'] = True
+                            temperatures.append(entry)
+                    except ValueError:
+                        pass
         
         # print(f"[v0] Found {len(temperatures)} temperature sensors")
         pass
-        if power_meter:
-            # print(f"[v0] Found power meter: {power_meter['watts']}W")
-            pass
-            
+
     except FileNotFoundError:
         # print("[v0] sensors command not found")
         pass
@@ -8025,18 +8230,15 @@ def get_temperature_info():
         # print(f"[v0] Error getting temperature info: {e}")
         pass
 
-    if power_meter is None:
+    _number_processors(temperatures)
+
+    # lm-sensors already prints hwmon power inputs; read sysfs only without it.
+    if not sensors_output:
         try:
-            rapl_power = hardware_monitor.get_power_info()
-            if rapl_power:
-                power_meter = rapl_power
-                # print(f"[v0] Power meter from RAPL: {power_meter.get('watts', 0)}W")
-                pass
-        except Exception as e:
-            # print(f"[v0] Error getting RAPL power info: {e}")
-            pass   
-    
-    
+            power_readings = hardware_monitor.get_hwmon_power_readings()
+        except Exception:
+            power_readings = []
+
     try:
         hba_temps = hardware_monitor.get_hba_temperatures()
         for hba_temp in hba_temps:
@@ -8050,7 +8252,7 @@ def get_temperature_info():
 
     return {
         'temperatures': temperatures,
-        'power_meter': power_meter
+        'power_readings': power_readings,
     }
 
 
@@ -8089,6 +8291,8 @@ def get_detailed_gpu_info(gpu):
         'driver_version': None # Added driver_version
     }
     
+    amd_gtt = None  # (used, total) in MB, when amdgpu_top reports the GTT
+
     # Intel GPU monitoring with intel_gpu_top
     if 'intel' in vendor:
         # print(f"[v0] Intel GPU detected, checking for intel_gpu_top...", flush=True)
@@ -8815,6 +9019,14 @@ def get_detailed_gpu_info(gpu):
                                         pass
                                         data_retrieved = True
                                 
+                                # On an integrated Radeon most of what the GPU uses
+                                # is in the GTT, the system memory it shares.
+                                if isinstance(vram.get('Total GTT'), dict) and isinstance(vram.get('Total GTT Usage'), dict):
+                                    try:
+                                        amd_gtt = (int(vram['Total GTT Usage']['value']), int(vram['Total GTT']['value']))
+                                    except (KeyError, TypeError, ValueError):
+                                        pass
+
                                 if 'Total VRAM' in vram:
                                     total_vram = vram['Total VRAM']
                                     if 'value' in total_vram:
@@ -9061,8 +9273,11 @@ def get_detailed_gpu_info(gpu):
         # print(f"[v0] Unsupported GPU vendor: {vendor}", flush=True)
         pass
 
-    # print(f"[v0] ===== Exiting get_detailed_gpu_info for GPU {slot} =====", flush=True)
-    pass
+    try:
+        import gpu_shared_memory
+        gpu_shared_memory.apply(detailed_info, vendor, slot, amd_gtt)
+    except Exception:
+        pass
     return detailed_info
 
 
@@ -9534,6 +9749,7 @@ def _get_hardware_info_uncached():
             'cpu': {},
             'motherboard': {},
             'memory_modules': [],
+            'memory': {},
             'storage_devices': [],
             'network_cards': [],
             'graphics_cards': [],
@@ -9555,7 +9771,7 @@ def _get_hardware_info_uncached():
             result = subprocess.run(['lscpu'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
                 # Tolerant parsing: lscpu prints "-" for Socket(s) on ARM.
-                hardware_data['cpu'] = system_board_info.parse_lscpu(result.stdout)
+                hardware_data['cpu'] = system_board_info.read_cpu(result.stdout)
         except Exception as e:
             # print(f"[v0] Error getting CPU info: {e}")
             pass
@@ -9584,8 +9800,7 @@ def _get_hardware_info_uncached():
             pass
         
         # Boards without DMI (Raspberry Pi, SBCs) describe themselves in the device tree
-        if not hardware_data['motherboard']:
-            hardware_data['motherboard'] = system_board_info.read_device_tree_board()
+        hardware_data['motherboard'] = system_board_info.board_identity(hardware_data['motherboard'])
         
         # BIOS Information
         try:
@@ -9608,76 +9823,21 @@ def _get_hardware_info_uncached():
             # print(f"[v0] Error getting BIOS info: {e}")
             pass
         
-        # Memory Modules
+        # Memory: SMBIOS modules first, then EDAC, the device tree and /proc/meminfo
+        dmidecode_memory = ''
         try:
             result = subprocess.run(['dmidecode', '-t', 'memory'], capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
-                current_module = {}
-                for line in result.stdout.split('\n'):
-                    line = line.strip()
-                    
-                    if line.startswith('Memory Device'):
-                        # Ensure only modules with size and not 'No Module Installed' are appended
-                        if current_module and current_module.get('size') and current_module.get('size') != 'No Module Installed' and current_module.get('size') != 0:
-                            hardware_data['memory_modules'].append(current_module)
-                        current_module = {}
-                    elif line.startswith('Size:'):
-                        size_str = line.split(':', 1)[1].strip()
-                        if size_str and size_str != 'No Module Installed' and size_str != 'Not Specified':
-                            try:
-                                # Parse size like "32768 MB" or "32 GB"
-                                parts = size_str.split()
-                                if len(parts) >= 2:
-                                    value = float(parts[0])
-                                    unit = parts[1].upper()
-                                    
-                                    # Convert to KB
-                                    if unit == 'GB':
-                                        size_kb = value * 1024 * 1024
-                                    elif unit == 'MB':
-                                        size_kb = value * 1024
-                                    elif unit == 'KB':
-                                        size_kb = value
-                                    else:
-                                        size_kb = value  # Assume KB if no unit
-                                    
-                                    current_module['size'] = size_kb
-                                    # print(f"[v0] Parsed memory size: {size_str} -> {size_kb} KB")
-                                    pass
-                                else:
-                                    # Handle cases where unit might be missing but value is present
-                                    current_module['size'] = float(size_str) if size_str else 0
-                                    # print(f"[v0] Parsed memory size (no unit): {size_str} -> {current_module['size']} KB")
-                                    pass
-                            except (ValueError, IndexError) as e:
-                                # print(f"[v0] Error parsing memory size '{size_str}': {e}")
-                                pass
-                                current_module['size'] = 0 # Default to 0 if parsing fails
-                        else:
-                            current_module['size'] = 0 # Default to 0 if no size or explicitly 'No Module Installed'
-                    elif line.startswith('Type:'):
-                        current_module['type'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Configured Memory Speed:'):
-                        current_module['configured_speed'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Speed:'):
-                        current_module['max_speed'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Manufacturer:'):
-                        current_module['manufacturer'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Serial Number:'):
-                        current_module['serial'] = line.split(':', 1)[1].strip()
-                    elif line.startswith('Locator:'):
-                        current_module['slot'] = line.split(':', 1)[1].strip()
-                
-                # Append the last module if it's valid
-                if current_module and current_module.get('size') and current_module.get('size') != 'No Module Installed' and current_module.get('size') != 0:
-                    hardware_data['memory_modules'].append(current_module)
-                
-                # print(f"[v0] Memory modules: {len(hardware_data['memory_modules'])} installed")
-                pass
-        except Exception as e:
-            # print(f"[v0] Error getting memory info: {e}")
+                dmidecode_memory = result.stdout
+        except Exception:
             pass
-        
+        try:
+            memory = memory_info.read_memory(dmidecode_memory)
+            hardware_data['memory_modules'] = memory.pop('modules')
+            hardware_data['memory'] = memory
+        except Exception:
+            pass
+
         # Storage Devices - simplified version without hardware info
         try:
             result = subprocess.run(['lsblk', '-J', '-o', 'NAME,SIZE,TYPE,MOUNTPOINT,MODEL'], 
@@ -9687,7 +9847,7 @@ def _get_hardware_info_uncached():
                 lsblk_data = json.loads(result.stdout)
                 storage_devices = []
                 for device in lsblk_data.get('blockdevices', []):
-                    if device.get('type') == 'disk':
+                    if device.get('type') == 'disk' and disk_identity.is_physical_disk(device.get('name', '')):
                         storage_devices.append({
                             'name': device.get('name', ''),
                             'size': device.get('size', ''),
@@ -9710,7 +9870,7 @@ def _get_hardware_info_uncached():
                 lsblk_data = json.loads(result.stdout)
                 storage_devices = []
                 for device in lsblk_data.get('blockdevices', []):
-                    if device.get('type') == 'disk':
+                    if device.get('type') == 'disk' and disk_identity.is_physical_disk(device.get('name', '')):
                         disk_name = device.get('name', '')
                         
                         # Get SMART data for this disk
@@ -9794,6 +9954,9 @@ def _get_hardware_info_uncached():
                                 storage_device[key] = card[key]
                         if card.get('interface'):
                             storage_device['interface'] = card['interface']
+                        media_kind = disk_identity.media_kind(disk_name)
+                        if media_kind:
+                            storage_device['media_kind'] = media_kind
                         
                         storage_devices.append(storage_device)
                 
@@ -10014,6 +10177,23 @@ def _get_hardware_info_uncached():
                                     if current_module:
                                         device['kernel_module'] = current_module
                                     break
+
+            # Network adapters as the kernel sees them, PCI or not. A
+            # network-class PCI function that backs none of them (an SoC I/O
+            # controller) is listed as a controller, not as a network card.
+            adapters = hardware_sysfs.network_adapters()
+            hardware_data['network_adapters'] = adapters
+            for device in hardware_data['pci_devices']:
+                if device.get('type') != 'Network Controller':
+                    continue
+                if not hardware_sysfs.pci_function_is_nic(device['slot'], device.get('driver', ''), adapters):
+                    device['type'] = 'System Controller'
+                    device.pop('network_subtype', None)
+                    continue
+                address = hardware_sysfs.full_pci_address(device['slot'])
+                interfaces = [a['name'] for a in adapters if a.get('pci_slot') == address]
+                if interfaces:
+                    device['interfaces'] = interfaces
             
             # print(f"[v0] Total PCI devices found: {len(hardware_data['pci_devices'])}")
             pass
@@ -10064,7 +10244,6 @@ def _get_hardware_info_uncached():
         
         temp_info = get_temperature_info()
         hardware_data['sensors']['temperatures'] = temp_info['temperatures']
-        hardware_data['power_meter'] = temp_info['power_meter']
         
         ipmi_fans = get_ipmi_fans()
         if ipmi_fans:
@@ -10077,8 +10256,19 @@ def _get_hardware_info_uncached():
         ups_info = get_ups_info()
         if ups_info:
             hardware_data['ups'] = ups_info
+
+        try:
+            hardware_data['power_sources'] = get_power_sources(temp_info['power_readings'], ipmi_power, ups_info)
+            hardware_data['power_meter'] = hardware_monitor.primary_power_meter(hardware_data['power_sources'])
+        except Exception:
+            hardware_data['power_sources'] = []
         
         hardware_data['gpus'] = get_gpu_info()
+        # SoC GPUs are not PCI devices: they come from their DRM nodes
+        try:
+            hardware_data['gpus'].extend(hardware_sysfs.platform_gpus(vendor_names=system_board_info.vendor_name))
+        except Exception:
+            pass
 
         # Enrich PCI devices with GPU info where applicable
         for pci_device in hardware_data['pci_devices']:
@@ -10107,6 +10297,15 @@ def _get_hardware_info_uncached():
         return {}
 
 
+@app.route('/api/system/updates', methods=['GET'])
+@require_auth
+def api_system_updates():
+    """The host packages with an update available, for the list behind the
+    count of the overview. Reading only: nothing is installed here."""
+    count = get_available_updates()
+    return jsonify({'count': count, 'packages': _system_info_cache.get('available_updates_list', [])})
+
+
 @app.route('/api/system', methods=['GET'])
 @require_auth
 def api_system():
@@ -10125,8 +10324,16 @@ def api_system():
         # Preview restyle: cached + buffers in GB
         memory_cached_gb = round((getattr(memory, 'cached', 0) + getattr(memory, 'buffers', 0)) / (1024 ** 3), 1)
         
-        # Get temperature
+        # Get temperature, the sensor it comes from, and the module that
+        # would give the CPU's own sensor when it is missing.
         temp = get_cpu_temperature()
+        try:
+            temp_sensor = vital_signs.cpu_sensor()[0]
+            temp_driver_hint = vital_signs.missing_cpu_driver()
+            # With several processors the temperature is the hottest one's.
+            temp_packages = vital_signs.cpu_packages()
+        except Exception:
+            temp_sensor, temp_driver_hint, temp_packages = None, None, []
         
         # Get uptime
         uptime = get_uptime()
@@ -10151,11 +10358,6 @@ def api_system():
         # Get temperature sparkline (last 1h) for overview mini chart
         temp_sparkline = get_temperature_sparkline(60)
 
-        try:
-            zram = read_zram_metrics()
-        except Exception:
-            zram = {'available': False, 'devices': []}
-
         return jsonify({
             'cpu_usage': round(cpu_usage, 1),
             'cpu_user': cpu_user_pct,
@@ -10164,8 +10366,10 @@ def api_system():
             'memory_total': round(memory_total_gb, 1),
             'memory_used': round(memory_used_gb, 1),
             'memory_cached': memory_cached_gb,
-            'zram': zram,
             'temperature': temp,
+            'temperature_sensor': temp_sensor,
+            'temperature_driver_hint': temp_driver_hint,
+            'temperature_packages': temp_packages if len(temp_packages) > 1 else [],
             'temperature_sparkline': temp_sparkline,
             'uptime': uptime,
             'load_average': list(load_avg),
@@ -10897,6 +11101,62 @@ def _parse_smart_attributes(output_lines):
                 })
     return attributes
 
+
+def _scsi_self_tests(data):
+    """Return the active SCSI test separately from the completed history."""
+    active, history = {}, []
+    # Recent smartctl reports the fraction completed. Earlier reports may
+    # only have the running flag in the newest log entry (issue #763).
+    status = data.get('scsi_self_test_status') or {}
+    legacy = (data.get('scsi_self_test') or {}).get('status') or {}
+    if status.get('in_progress'):
+        active['status'] = 'running'
+        completed = status.get('completion_percent')
+        if isinstance(completed, (int, float)) and 0 <= completed <= 100:
+            active['progress'] = completed
+    elif legacy.get('value') == 15:
+        active['status'] = 'running'
+        remaining = legacy.get('remaining_percent')
+        if isinstance(remaining, (int, float)) and 0 <= remaining <= 100:
+            active['progress'] = 100 - remaining
+
+    # smartmontools scsiprint.cpp emits up to 20 numbered entries, newest
+    # first. Keep support for the table form without duplicating entries.
+    rows = (data.get('scsi_self_test_log') or {}).get('table') or []
+    if 'scsi_self_test_0' in data:
+        rows = [data.get(f'scsi_self_test_{i}') for i in range(20)]
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            continue
+        code = row.get('code') or {}
+        outcome = row.get('result') or {}
+        label = code.get('string') or 'Unknown'
+        kind = 'other'
+        if code.get('value') in (1, 5) or 'short' in label.lower():
+            kind = 'short'
+        elif code.get('value') in (2, 6) or 'long' in label.lower() or 'extended' in label.lower():
+            kind = 'long'
+        result_code = outcome.get('value')
+        if row.get('self_test_in_progress') or result_code == 15:
+            if index == 0:
+                active['status'] = 'running'
+                if kind != 'other':
+                    active['test_type'] = kind
+            continue
+        # smartctl reports SCSI failures as codes 3–7. Aborted tests
+        # (1–2) and reserved codes have no pass/fail verdict.
+        if type(result_code) is not int or result_code not in (0, 3, 4, 5, 6, 7):
+            continue
+        history.append({
+            'type': kind,
+            'type_str': label,
+            'status': 'passed' if result_code == 0 else 'failed',
+            'status_str': outcome.get('string', ''),
+            'lifetime_hours': (row.get('power_on_time') or {}).get('hours'),
+        })
+    return active, history
+
+
 @app.route('/api/storage/smart/<disk_name>', methods=['GET'])
 @require_auth
 def api_smart_status(disk_name):
@@ -11178,22 +11438,17 @@ def api_smart_status(disk_name):
 
             # --- Detect device protocol (ATA vs SCSI/SAS) ---
             device_protocol = data.get('device', {}).get('protocol', '')
-            is_scsi = device_protocol == 'SCSI' or 'scsi_error_counter_log' in data or 'scsi_grown_defect_list' in data
+            is_scsi = device_protocol in ('SCSI', 'SAS') or any(key in data for key in (
+                'scsi_error_counter_log', 'scsi_grown_defect_list', 'scsi_self_test_0', 'scsi_self_test_status',
+            ))
 
             ata_data = data.get('ata_smart_data', {})
             capabilities = ata_data.get('capabilities', {})
 
             # --- Detect test in progress ---
             if is_scsi:
-                # SCSI: check background self-test status
-                scsi_selftest_status = data.get('scsi_self_test', {}).get('status', {})
-                scsi_st_value = scsi_selftest_status.get('value', 0)
-                # value 15 = in progress on SCSI
-                if scsi_st_value == 15:
-                    result['status'] = 'running'
-                    remaining_pct = scsi_selftest_status.get('remaining_percent')
-                    if remaining_pct is not None:
-                        result['progress'] = 100 - remaining_pct
+                active, self_test_history = _scsi_self_tests(data)
+                result.update(active)
             else:
                 self_test_block = ata_data.get('self_test', {})
                 st_status = self_test_block.get('status', {})
@@ -11208,13 +11463,17 @@ def api_smart_status(disk_name):
             # Fallback text detection in case JSON misses it
             if result['status'] != 'running':
                 try:
+                    # SAS drives report the running test in the first log row, not -c.
+                    query = ['-l', 'selftest'] if is_scsi else ['-c']
                     cproc = subprocess.run(
-                        ['smartctl', '-c', *resolved_type_args, device],
+                        ['smartctl', *query, *resolved_type_args, device],
                         capture_output=True,
                         text=True,
                         timeout=10,
                     )
-                    if 'Self-test routine in progress' in cproc.stdout or '% of test remaining' in cproc.stdout:
+                    running_row = is_scsi and re.search(
+                        r'^#[ \t]*1[ \t]+.*Self test in progress', cproc.stdout, re.I | re.M)
+                    if running_row or 'Self-test routine in progress' in cproc.stdout or '% of test remaining' in cproc.stdout:
                         result['status'] = 'running'
                         match = re.search(r'(\d+)% of test remaining', cproc.stdout)
                         if match:
@@ -11277,25 +11536,8 @@ def api_smart_status(disk_name):
                 error_log_count = data.get('ata_smart_error_log', {}).get('summary', {}).get('count', 0)
 
             # --- Self-test history ---
-            self_test_history = []
-            if is_scsi:
-                # SCSI self-test log format
-                scsi_st_table = data.get('scsi_self_test_log', {}).get('table', [])
-                for entry in scsi_st_table:
-                    code = entry.get('code', {})
-                    type_str = code.get('string', 'Unknown')
-                    t_norm = 'short' if 'Short' in type_str or 'short' in type_str else 'long' if ('Extended' in type_str or 'Long' in type_str or 'long' in type_str) else 'other'
-                    result_val = entry.get('result', {}).get('value', 0)
-                    passed_flag = result_val == 0  # 0 = completed without error
-                    result_str = entry.get('result', {}).get('string', '')
-                    self_test_history.append({
-                        'type': t_norm,
-                        'type_str': type_str,
-                        'status': 'passed' if passed_flag else 'failed',
-                        'status_str': result_str,
-                        'lifetime_hours': entry.get('power_on_time', {}).get('hours'),
-                    })
-            else:
+            if not is_scsi:
+                self_test_history = []
                 st_table = data.get('ata_smart_self_test_log', {}).get('standard', {}).get('table', [])
                 for entry in st_table:
                     type_str = entry.get('type', {}).get('string', 'Unknown')
@@ -11882,12 +12124,14 @@ def api_smart_run_test(disk_name):
             # Start background monitor to save JSON when test completes
             sleep_interval = 10 if test_type == 'short' else 60
             smart_check_cmd = shlex.join(['smartctl', '-c', *smart_type_args, device])
+            # SCSI/SAS drives tell a running test only in the first row of their log.
+            smart_log_cmd = shlex.join(['smartctl', '-l', 'selftest', *smart_type_args, device])
             smart_report_cmd = shlex.join(['smartctl', '-a', '--json=c', *smart_type_args, device])
             json_path_quoted = shlex.quote(json_path)
             subprocess.Popen(
                 f'''
                 sleep 5
-                while {smart_check_cmd} 2>/dev/null | grep -qiE 'Self-test routine in progress|[1-9][0-9]?% of test remaining'; do
+                while {{ {smart_check_cmd} 2>/dev/null; {smart_log_cmd} 2>/dev/null | grep -E '^# ?1[^0-9]'; }} | grep -qiE 'Self-test routine in progress|[1-9][0-9]?% of test remaining|Self test in progress'; do
                     sleep {sleep_interval}
                 done
                 {smart_report_cmd} > {json_path_quoted} 2>/dev/null
@@ -12223,7 +12467,7 @@ def api_network_summary():
     """Optimized network summary endpoint - returns basic network info without detailed analysis"""
     try:
         net_io = psutil.net_io_counters()
-        net_if_stats = psutil.net_if_stats()
+        net_if_stats = net_if_status.net_if_stats()
         net_if_addrs = psutil.net_if_addrs()
         
         # Count active interfaces by type
@@ -12900,9 +13144,12 @@ def api_logs_counts():
         except (TypeError, ValueError):
             days = 1
 
+        import log_exclusions
+        excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
+
         def _count(extra_args):
             cmd = ['journalctl', '--quiet', '--no-pager',
-                   '--since', f'{days} days ago'] + extra_args
+                   '--since', f'{days} days ago'] + extra_args + excluded
             try:
                 out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
                 if out.returncode != 0:
@@ -12993,7 +13240,21 @@ def api_logs():
         # Longer timeout for date-range queries which may return many entries
         query_timeout = 120 if since_days else 30
 
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=query_timeout)
+        # Messages the viewer excludes are left out by journalctl, so the
+        # entries returned are the newest of the ones shown (#781).
+        import log_exclusions
+        excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
+        if excluded and '--since' in cmd:
+            # journalctl gives nothing for --since with -n and --grep: the
+            # range is read whole and its last entries are kept.
+            count = int(cmd[cmd.index('-n') + 1])
+            del cmd[cmd.index('-n'):cmd.index('-n') + 2]
+            raw_lines = log_exclusions.newest_lines(cmd + excluded, count, query_timeout)
+            result = subprocess.CompletedProcess(cmd, 0, stdout='')
+        else:
+            cmd += excluded
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=query_timeout)
+            raw_lines = result.stdout.strip().split('\n')
 
         if result.returncode == 0:
             logs = []
@@ -13001,7 +13262,6 @@ def api_logs():
                 '0': 'emergency', '1': 'alert', '2': 'critical', '3': 'error',
                 '4': 'warning', '5': 'notice', '6': 'info', '7': 'debug'
             }
-            raw_lines = result.stdout.strip().split('\n')
             total_seen = sum(1 for ln in raw_lines if ln)
             for line in raw_lines:
                 if line:
@@ -14594,6 +14854,23 @@ def api_catalog_items():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/catalog/installed-oci', methods=['GET'])
+@require_auth
+def api_catalog_installed_oci():
+    """Installation actions need both the Menux area and execution rights."""
+    from jwt_middleware import permission_error
+    error = permission_error('execute')
+    if error is not None:
+        return error
+    try:
+        import catalog_tab
+        response = jsonify(catalog_tab.installed_oci())
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except Exception:
+        return jsonify({'error': 'OCI inventory unavailable'}), 503
+
+
 @app.route('/api/catalog/items/<kind>/<item_id>', methods=['GET'])
 @require_auth
 def api_catalog_item(kind, item_id):
@@ -15067,6 +15344,7 @@ def _finalize_lxc_update(
     before_snapshot: dict | None = None,
     reboot_required: bool | None = None,
     reboot_packages=None,
+    notify: bool = True,
 ) -> dict:
     safe_run_id = _normalise_lxc_update_run_id(run_id)
     key = (int(vmid), safe_run_id)
@@ -15200,36 +15478,37 @@ def _finalize_lxc_update(
         reboot_packages=list(reboot_packages or []),
     )
     try:
-        notification_manager.emit_event(
-            event_type='lxc_update_applied',
-            severity='WARNING' if status in {'failure', 'partial'} else 'INFO',
-            data={
-                'hostname': get_proxmox_node_name(),
-                'vmid': vmid,
-                'ct_name': resolved_name,
-                'target': ', '.join(labels),
-                'result': result_words[status],
-                'duration': duration,
-                'details': details,
-                'lxc_update': {
-                    'status': status,
-                    'source': source,
-                    'targets': executed,
-                    'labels': labels,
-                    'deferred_targets': deferred,
+        if notify:
+            notification_manager.emit_event(
+                event_type='lxc_update_applied',
+                severity='WARNING' if status in {'failure', 'partial'} else 'INFO',
+                data={
+                    'hostname': get_proxmox_node_name(),
+                    'vmid': vmid,
+                    'ct_name': resolved_name,
+                    'target': ', '.join(labels),
+                    'result': result_words[status],
                     'duration': duration,
-                    'reason': str(reason)[:500] if reason else None,
-                    'before': before,
-                    'after': after,
-                    'verification_pending': verification_pending,
-                    'verification_errors': verification_errors,
-                    'reboot_required': reboot_required,
+                    'details': details,
+                    'lxc_update': {
+                        'status': status,
+                        'source': source,
+                        'targets': executed,
+                        'labels': labels,
+                        'deferred_targets': deferred,
+                        'duration': duration,
+                        'reason': str(reason)[:500] if reason else None,
+                        'before': before,
+                        'after': after,
+                        'verification_pending': verification_pending,
+                        'verification_errors': verification_errors,
+                        'reboot_required': reboot_required,
+                    },
                 },
-            },
-            source=source,
-            entity='ct',
-            entity_id=f'{vmid}:{safe_run_id}',
-        )
+                source=source,
+                entity='ct',
+                entity_id=f'{vmid}:{safe_run_id}',
+            )
     except Exception as exc:
         verification_errors.append(f'notification failed: {exc}')
         print(f'[ProxMenux] lxc_update_applied notification failed: {exc}', flush=True)
@@ -15286,7 +15565,16 @@ def _terminal_lxc_update_completed(*, script_path, params, exit_code, duration_s
     )
 
 
-set_script_completion_hook(_terminal_lxc_update_completed)
+def _terminal_script_completed(**kwargs):
+    _terminal_lxc_update_completed(**kwargs)
+    try:
+        from flask_plugins_routes import terminal_finished
+        terminal_finished(**kwargs)
+    except Exception as e:
+        print(f"[ProxMenux] Plugin run not recorded: {e}")
+
+
+set_script_completion_hook(_terminal_script_completed)
 
 
 @app.route('/api/lxc-updates/<int:vmid>/applied', methods=['POST'])
@@ -15745,12 +16033,16 @@ def api_hardware():
             'motherboard': hardware_info.get('motherboard', {}), # Corrected: use hardware_info
             'bios': hardware_info.get('motherboard', {}).get('bios', {}), # Extract BIOS info
             'memory_modules': hardware_info.get('memory_modules', []),
+            'memory': hardware_info.get('memory', {}),
             'storage_devices': hardware_info.get('storage_devices', []), # Fixed: use hardware_info
             'pci_devices': hardware_info.get('pci_devices', []),  # Fixed: use hardware_info
+            'network_adapters': hardware_info.get('network_adapters', []),
             'temperatures': hardware_info.get('sensors', {}).get('temperatures', []),
             'fans': all_fans, # Return combined fans (sensors + IPMI)
             'power_supplies': hardware_info.get('ipmi_power', {}).get('power_supplies', []),
             'power_meter': hardware_info.get('power_meter'),
+            'power_sources': hardware_info.get('power_sources', []),
+            'supply_voltage': hardware_monitor.get_supply_voltage_status(),
             'ups': hardware_info.get('ups') if hardware_info.get('ups') else None,
             'gpus': hardware_info.get('gpus', []),
             'coral_tpus': hardware_info.get('coral_tpus', []),
@@ -15806,6 +16098,15 @@ def api_gpu_realtime(slot):
         if hit and (now - hit[0]) < _GPU_REALTIME_TTL:
             return jsonify(hit[1])
 
+        if slot.startswith('platform:'):
+            gpu = next((g for g in hardware_sysfs.platform_gpus() if g.get('slot') == slot), None)
+            if not gpu:
+                return jsonify({'error': 'GPU not found'}), 404
+            platform_data = soc_gpu_stats.realtime(gpu)
+            with _gpu_realtime_cache_lock:
+                _gpu_realtime_cache[slot] = (time.time(), platform_data)
+            return jsonify(platform_data)
+
         gpus = get_gpu_info()
 
         gpu = None
@@ -15837,6 +16138,12 @@ def api_gpu_realtime(slot):
             'memory_used': gpu.get('memory_used'),
             'memory_total': gpu.get('memory_total'),
             'memory_free': gpu.get('memory_free'),
+            # System memory the GPU shares: the GTT on AMD, what an Intel
+            # GPU holds in system memory (gpu_shared_memory).
+            'shared_memory_total': gpu.get('shared_memory_total'),
+            'shared_memory_used': gpu.get('shared_memory_used'),
+            'shared_memory_free': gpu.get('shared_memory_free'),
+            'utilization_shared_memory': gpu.get('utilization_shared_memory'),
             'power_draw': gpu.get('power_draw'),
             'power_limit': gpu.get('power_limit'),
             'clock_graphics': gpu.get('clock_graphics'),
@@ -15916,7 +16223,8 @@ def api_vms_modal_cache_all():
             entry = {
                 'vmid': vmid,
                 'type': vm_type,
-                'details': _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL),
+                'details': _guest_details_for_reader(
+                    _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL)),
                 'backups': _vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL),
             }
             if vm_type == 'lxc':
@@ -15934,12 +16242,41 @@ def api_vms_modal_cache_all():
 # The endpoint returns the complete IP information.
 # Guest settings that hold credentials: left out for read-only access.
 _GUEST_SECRET_KEYS = ('cipassword', 'sshkeys')
+_MASKED = '********'
+
+
+def _masked_variable(text):
+    """A KEY=VALUE variable with its name and without its value."""
+    name, separator, _ = str(text).partition('=')
+    return f'{name}={_MASKED}' if separator else _MASKED
+
+
+def _masked_lxc_line(entry):
+    """An `lxc.environment*` line keeps the name of its variable, never its
+    value: an OCI application passes its passwords there."""
+    if not (isinstance(entry, (list, tuple)) and len(entry) == 2 and isinstance(entry[0], str)
+            and entry[0].startswith('lxc.environment')):
+        return entry
+    return [entry[0], _masked_variable(entry[1])]
+
+
+def _masked_env(value):
+    """Proxmox's `env` setting of a container, its variables separated by NUL,
+    with their names and without their values."""
+    if not value:
+        return value
+    separator = '\0' if '\0' in value else '\\0'
+    return separator.join(_masked_variable(item) for item in value.split(separator))
 
 
 def _guest_details_for_reader(details):
-    if has_full_access() or not isinstance(details.get('config'), dict):
+    if has_full_access() or not isinstance(details, dict) or not isinstance(details.get('config'), dict):
         return details
     config = {key: value for key, value in details['config'].items() if key not in _GUEST_SECRET_KEYS}
+    if isinstance(config.get('lxc'), list):
+        config['lxc'] = [_masked_lxc_line(entry) for entry in config['lxc']]
+    if isinstance(config.get('env'), str):
+        config['env'] = _masked_env(config['env'])
     return dict(details, config=config)
 
 
@@ -15969,13 +16306,15 @@ def get_vm_config(vmid):
             f'/etc/pve/qemu-server/{vmid}.conf' if vm_type == 'qemu'
             else f'/etc/pve/lxc/{vmid}.conf'
         )
-        config = _read_pve_conf_fast(conf_path)
+        snapshots = []
+        config = _read_pve_conf_fast(conf_path, snapshots=snapshots)
         if not config:
             return jsonify({'error': 'VM/LXC not found'}), 404
 
         response_data = {
             'vmid': vmid,
             'config': config,
+            'snapshots': snapshots,
             'node': node,
             'vm_type': vm_type,
         }
@@ -16086,6 +16425,70 @@ def api_lxc_oci_instance(vmid):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route('/api/lxc/<int:vmid>/oci-mark', methods=['POST'])
+@require_auth
+def api_lxc_oci_restore_mark(vmid):
+    """Put the ProxMenux mark back in the Notes of an OCI container that
+    lost it. The container and its current Notes are read live here, so
+    only a container its configuration confirms as the application's
+    gets the mark of its own installation."""
+    try:
+        import oci_instance_info
+        if not oci_instance_info.restore_mark(vmid):
+            return jsonify({"ok": False, "error": "The container is not confirmed as its OCI application"}), 409
+        _vm_cache_invalidate(vmid, _vm_details_cache, _vm_mounts_cache)
+        _invalidate_vm_list_search_notes()
+        return jsonify({"ok": True})
+    except BlockingIOError:
+        return jsonify({"ok": False, "error": "Another OCI operation is in progress"}), 409
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/lxc/<int:vmid>/oci-update-protection', methods=['PUT'])
+@require_auth
+def api_lxc_oci_update_protection(vmid):
+    """Edit a single application's or a stack's update protection. The OCI
+    engine checks both the installation and the previous value under lock."""
+    data = request.get_json(silent=True)
+    if (not isinstance(data, dict) or set(data) != {'installation_id', 'blocked', 'expected_blocked'}
+            or not isinstance(data['blocked'], bool) or not isinstance(data['expected_blocked'], bool)
+            or not isinstance(data['installation_id'], str)
+            or not re.fullmatch(r'[0-9a-f-]{36}', data['installation_id'])):
+        return jsonify({'error': 'invalid'}), 400
+    try:
+        import oci_instance_info
+        script = oci_instance_info.update_protection_script()
+        if not os.path.isfile(script):
+            return jsonify({'error': 'unavailable'}), 503
+        current = oci_instance_info.info(vmid)
+        if (not current.get('oci_instance') or current['primary_vmid'] != vmid
+                or current.get('installation_id') != data['installation_id']
+                or current.get('updates_blocked') is not data['expected_blocked']):
+            return jsonify({'error': 'changed'}), 409
+        result = subprocess.run(
+            [sys.executable, script, 'set', str(vmid), 'on' if data['blocked'] else 'off',
+             '--installation-id', data['installation_id'], '--expected', 'on' if data['expected_blocked'] else 'off'],
+            capture_output=True, text=True, timeout=60,
+            env={k: v for k, v in os.environ.items() if k not in ('PYTHONPATH', 'LD_LIBRARY_PATH')})
+        if result.returncode == 3:
+            return jsonify({'error': 'busy'}), 409
+        if result.returncode == 1:
+            return jsonify({'error': 'changed'}), 409
+        if result.returncode:
+            return jsonify({'error': 'unavailable'}), 503
+        saved = oci_instance_info.info(vmid)
+        if (not saved.get('oci_instance') or saved['primary_vmid'] != vmid
+                or saved.get('installation_id') != data['installation_id']
+                or saved.get('updates_blocked') is not data['blocked']):
+            return jsonify({'error': 'changed'}), 409
+        return jsonify({'ok': True, **saved})
+    except subprocess.TimeoutExpired:
+        return jsonify({'error': 'timeout'}), 504
+    except Exception:
+        return jsonify({'error': 'unavailable'}), 503
+
+
 @app.route('/api/lxc/<int:vmid>/oci-watchdog', methods=['POST'])
 @require_admin_scope
 def api_lxc_oci_watchdog(vmid):
@@ -16167,103 +16570,1191 @@ def api_vm_logs(vmid):
         pass
         return jsonify({'error': str(e)}), 500
 
-@app.route('/api/vms/<int:vmid>/firewall/log', methods=['GET'])
-@require_auth
-def api_vm_firewall_log(vmid):
-    """Per-VM/CT firewall log entries — proxies the official PVE API:
-    `/nodes/<node>/{lxc,qemu}/<vmid>/firewall/log`. Returns the matching
-    lines from `/var/log/pve-firewall.log` already filtered by VMID so
-    the frontend doesn't have to parse the host-wide log itself.
+class _GuestFirewallError(Exception):
+    def __init__(self, code, status):
+        super().__init__(code)
+        self.code = code
+        self.status = status
 
-    Implements issue #14554 from the helper-scripts discussions —
-    "view individual VM/CT firewall logs" — without writing any custom
-    log parsing: PVE's API does it natively.
 
-    Query string:
-      * `start` — 0-based offset into the log (default 0).
-      * `limit` — number of lines to return (default 500, cap 5000).
+def _firewall_pve_get(endpoint, ticket=None, **params):
+    """Read only, using the caller's own PVE session when one exists."""
+    if ticket:
+        query = urllib.parse.urlencode(params)
+        # A page of up to 5,000 native firewall log entries can exceed
+        # the usual session API response limit.
+        size = {'max_response_bytes': 8 * 1024 * 1024} if endpoint.endswith('/firewall/log') else {}
+        status, data = pve_auth._request('GET', endpoint + ('?' + query if query else ''), ticket=ticket, **size)
+        if status in (401, 403):
+            raise _GuestFirewallError('permission_denied', status)
+        if status == 200:
+            return data
+        raise _GuestFirewallError('firewall_read_failed', 502)
 
-    Response shape mirrors the `/api/vms/<vmid>/logs` endpoint so the
-    frontend log viewer can reuse the same renderer.
-    """
+    command = ['pvesh', 'get', endpoint, '--output-format', 'json']
+    for key, value in params.items():
+        command.extend((f'--{key}', str(value)))
     try:
-        start = max(int(request.args.get('start', 0)), 0)
-        limit = min(max(int(request.args.get('limit', 500)), 1), 5000)
-    except (TypeError, ValueError):
-        return jsonify({'error': 'start/limit must be integers'}), 400
-
-    try:
-        resources = get_cached_pvesh_cluster_resources_vm()
-        if not resources:
-            return jsonify({'error': 'Failed to enumerate cluster VMs'}), 500
-
-        vm_info = next((r for r in resources if r.get('vmid') == vmid), None)
-        if not vm_info:
-            return jsonify({'error': f'VM/LXC {vmid} not found'}), 404
-
-        vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
-        node = vm_info.get('node', 'pve')
-
-        log_result = subprocess.run(
-            [
-                'pvesh', 'get',
-                f'/nodes/{node}/{vm_type}/{vmid}/firewall/log',
-                '--start', str(start),
-                '--limit', str(limit),
-                '--output-format', 'json',
-            ],
-            capture_output=True, text=True, timeout=10,
-        )
-
-        if log_result.returncode != 0:
-            stderr = (log_result.stderr or '').strip()
-            # PVE returns this exact wording when the firewall is OFF
-            # for the guest — surface it as a structured flag so the
-            # frontend can render a "firewall disabled" callout instead
-            # of a generic error toast.
-            firewall_disabled = (
-                'firewall' in stderr.lower() and 'disable' in stderr.lower()
-            ) or '404' in stderr
-            return jsonify({
-                'vmid': vmid,
-                'name': vm_info.get('name'),
-                'type': vm_type,
-                'node': node,
-                'firewall_enabled': not firewall_disabled,
-                'logs': [],
-                'error': stderr[:300] if stderr else 'pvesh returned non-zero',
-            }), 200 if firewall_disabled else 500
-
-        entries = []
-        try:
-            data = json.loads(log_result.stdout or '[]')
-            if isinstance(data, list):
-                for row in data:
-                    if isinstance(row, dict):
-                        entries.append({
-                            'n': row.get('n'),
-                            't': row.get('t', ''),
-                        })
-        except (json.JSONDecodeError, ValueError):
-            # Older PVE versions or oddly-shaped output: fall back to
-            # plain text parsing, one entry per line.
-            for i, line in enumerate(log_result.stdout.split('\n')):
-                if line.strip():
-                    entries.append({'n': start + i, 't': line})
-
-        return jsonify({
-            'vmid': vmid,
-            'name': vm_info.get('name'),
-            'type': vm_type,
-            'node': node,
-            'firewall_enabled': True,
-            'log_lines': len(entries),
-            'logs': entries,
-        })
+        result = subprocess.run(command, capture_output=True, text=True, timeout=6, check=True)
+        return json.loads(result.stdout)
     except subprocess.TimeoutExpired:
-        return jsonify({'error': 'pvesh timed out reading firewall log'}), 504
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        raise _GuestFirewallError('firewall_read_failed', 504) from None
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        raise _GuestFirewallError('firewall_read_failed', 502) from None
+
+
+def _firewall_session(vmid, privilege):
+    # The Monitor's route permission has already run. A PVE profile can
+    # grant Monitor areas, but cannot stand in for the effective guest ACL.
+    parts = request.headers.get('Authorization', '').split()
+    if not getattr(g, 'identity', {}).get('username') or len(parts) != 2:
+        return None, {}
+    ticket = parts[1]
+    if not pve_auth.is_ticket(ticket):
+        return None, {}
+    path = f'/vms/{vmid}'
+    grants = _firewall_pve_get('/access/permissions', ticket, path=path)
+    if not isinstance(grants, dict):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    privileges = grants.get(path, {})
+    # The value is the propagation flag. A present key with value 0 grants
+    # this privilege on this exact path.
+    if not isinstance(privileges, dict) or privilege not in privileges:
+        raise _GuestFirewallError('permission_denied', 403)
+    return ticket, privileges
+
+
+def _firewall_guest(vmid):
+    guests = pve_mirror.read_vmlist()
+    if guests is None:
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    guest = guests.get(str(vmid))
+    if guest is None:
+        raise _GuestFirewallError('guest_changed', 404)
+    node = guest['node']
+    vm_type = guest['type']
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*', node):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    try:
+        config = os.stat(pve_mirror.guest_config_path(node, vm_type, vmid))
+    except FileNotFoundError:
+        raise _GuestFirewallError('guest_changed', 409) from None
+    except OSError:
+        raise _GuestFirewallError('firewall_read_failed', 502) from None
+    return node, vm_type, (config.st_ino, config.st_mtime_ns, config.st_size)
+
+
+def _firewall_optional_get(path, expected_type, ticket):
+    try:
+        data = _firewall_pve_get(path, ticket)
+    except _GuestFirewallError as error:
+        if error.status == 401:
+            raise
+        return None
+    return data if isinstance(data, expected_type) else None
+
+
+def _firewall_switch(value):
+    if value in (1, '1'):
+        return True
+    if value in (0, '0'):
+        return False
+    return None
+
+
+def _firewall_nic_flag(config):
+    if not isinstance(config, str) or not config:
+        return None
+    flags = [value for key, _, value in (item.partition('=') for item in config.split(','))
+             if key == 'firewall']
+    if len(flags) > 1:
+        return None
+    return _firewall_switch(flags[0]) if flags else False
+
+
+def _firewall_interfaces(config, prerequisites):
+    if config is None:
+        return None
+    interfaces = []
+    names = set()
+    for row in config:
+        if not isinstance(row, dict) or not isinstance(row.get('key'), str):
+            return None
+        name = row['key']
+        if not re.fullmatch(r'net[0-9]+', name):
+            continue
+        if name in names or not any(key in row for key in ('value', 'pending', 'delete')):
+            return None
+        names.add(name)
+        active = 'value' in row
+        flag = _firewall_nic_flag(row.get('value'))
+        conditions = (*prerequisites, flag)
+        coverage = 'absent'
+        if active:
+            coverage = 'disabled' if False in conditions else 'configured' if all(conditions) else 'unknown'
+        pending = None
+        if row.get('delete') in (1, 2, '1', '2'):
+            pending = 'remove'
+        elif 'pending' in row:
+            pending = 'change' if active else 'add'
+        interfaces.append({'name': name, 'flag': flag, 'coverage': coverage, 'pending': pending,
+                           'pending_flag': _firewall_nic_flag(row.get('pending'))})
+    return sorted(interfaces, key=lambda row: int(row['name'][3:]))
+
+
+def _firewall_service(backend, state):
+    service = {'iptables': 'pve-firewall', 'nftables': 'proxmox-firewall'}.get(backend)
+    if service is None or state is None or state.get('service') != service:
+        return 'unknown'
+    if state.get('unit-state') == 'not-found':
+        return 'unavailable'
+    if state.get('active-state') == 'active' or (
+            'active-state' not in state and state.get('state') == 'running'):
+        return 'running'
+    if state.get('active-state') in ('inactive', 'failed') or (
+            'active-state' not in state and state.get('state') in ('dead', 'failed')):
+        return 'stopped'
+    return 'unknown'
+
+
+def _firewall_overview_native(base, node_path, ticket):
+    guest_path = f'{base}/firewall/options'
+    if ticket:
+        def read(path, expected_type):
+            if path == guest_path:
+                return _firewall_pve_get(path, ticket)
+            return _firewall_optional_get(path, expected_type, ticket)
+
+        return guest_firewall_reads.collect(base, node_path, read)
+
+    # gevent's subprocess implementation can time out in threaded HTTP mode
+    # when several PVE commands are spawned concurrently in the Monitor.
+    helper = os.path.join(os.path.dirname(__file__), 'guest_firewall_reads.py')
+    command = [sys.executable, '-I', '-B', helper, *base.split('/')[2:]]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=18, check=True)
+        overview = json.loads(result.stdout)
+        if not isinstance(overview, dict):
+            raise _GuestFirewallError('firewall_read_failed', 502)
+    except subprocess.TimeoutExpired:
+        raise _GuestFirewallError('firewall_read_failed', 504) from None
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        raise _GuestFirewallError('firewall_read_failed', 502) from None
+    if overview.get('guest') is None:
+        overview['guest'] = _firewall_pve_get(guest_path)
+    return overview
+
+
+def _firewall_status(base, node_path, ticket):
+    overview = _firewall_overview_native(base, node_path, ticket)
+    guest, cluster, host, config, service_state = (overview[key] for key in ('guest', 'cluster', 'host', 'config', 'service'))
+    if not isinstance(guest, dict):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    nft = _firewall_switch(host.get('nftables', 0)) if host is not None else None
+    backend = {True: 'nftables', False: 'iptables', None: None}[nft]
+    service = _firewall_service(backend, service_state)
+
+    # Cluster enable can be a timestamp (the native timed preview setting).
+    cluster_value = cluster.get('enable', 0) if cluster is not None else None
+    cluster_enabled = _firewall_switch(cluster_value)
+    if type(cluster_value) is int and cluster_value > 1:
+        # Match the integer-second timeout in PVE's cluster option parser.
+        cluster_enabled = int(time.time()) - cluster_value <= 60
+    guest_enabled = _firewall_switch(guest.get('enable', 0))
+    # PVE may fall back to the legacy backend when nftables is configured
+    # but its package is unavailable. A service reading cannot prove that.
+    service_running = {'running': True, 'stopped': False}.get(service)
+    prerequisites = (cluster_enabled, guest_enabled, service_running)
+    interfaces = _firewall_interfaces(config, prerequisites)
+    coverage = {row['coverage'] for row in interfaces or []} - {'absent'}
+    if False in prerequisites or coverage == {'disabled'}:
+        status = 'disabled'
+    elif None in prerequisites or interfaces is None or 'unknown' in coverage:
+        status = 'unknown'
+    elif not coverage:
+        status = 'noInterfaces'
+    elif coverage == {'configured', 'disabled'}:
+        status = 'partial'
+    else:
+        status = 'configured'
+    return {'status': status, 'cluster_enabled': cluster_enabled, 'guest_enabled': guest_enabled,
+            'backend': backend, 'service': service, 'interfaces': interfaces,
+            'log_levels': {direction: guest.get(f'log_level_{direction}', 'nolog')
+                           for direction in ('in', 'out')}}
+
+
+def _firewall_rules(base, ticket, *, with_digest=False):
+    data = _firewall_pve_get(f'{base}/firewall/rules', ticket)
+    if not isinstance(data, list) or any(
+        not isinstance(row, dict) or type(row.get('pos')) is not int
+        or not isinstance(row.get('type'), str) or not isinstance(row.get('action'), str)
+        for row in data
+    ):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    fields = ('type', 'action', 'macro', 'iface', 'proto', 'source', 'dest', 'sport', 'dport',
+              'icmp-type', 'ipversion', 'log', 'comment')
+    result = {'rules': [
+        {'pos': row['pos'], 'enabled': _firewall_switch(row.get('enable')),
+         **{key: str(row[key]) for key in fields
+            if isinstance(row.get(key), (str, int)) and (key != 'log' or row[key] != 'nolog')}}
+        for row in data
+    ]}
+    if with_digest:
+        result['digests'] = {row['pos']: row['digest'] for row in data
+                             if isinstance(row.get('digest'), str) and re.fullmatch(r'[0-9a-f]{40}', row['digest'])}
+    return result
+
+
+_FIREWALL_WRITE_LOCKS = tuple(threading.Lock() for _ in range(16))
+_FIREWALL_LOG_LEVELS = ('nolog', 'emerg', 'alert', 'crit', 'err', 'warning', 'notice', 'info', 'debug')
+_FIREWALL_PORT_PROTOCOLS = {'tcp', '6', 'udp', '17', 'dccp', '33', 'sctp', '132', 'udplite', '136'}
+# Names accepted by PVE::Firewall for the icmp-type property. Numeric types
+# from older rules are stored in dport and must survive an unrelated edit.
+_FIREWALL_ICMP_TYPES = {
+    'icmp': (
+        'echo-reply', 'destination-unreachable', 'network-unreachable', 'host-unreachable',
+        'protocol-unreachable', 'port-unreachable', 'fragmentation-needed', 'source-route-failed',
+        'network-unknown', 'host-unknown', 'network-prohibited', 'host-prohibited',
+        'TOS-network-unreachable', 'TOS-host-unreachable', 'communication-prohibited',
+        'host-precedence-violation', 'precedence-cutoff', 'source-quench', 'redirect',
+        'network-redirect', 'host-redirect', 'TOS-network-redirect', 'TOS-host-redirect',
+        'echo-request', 'router-advertisement', 'router-solicitation', 'time-exceeded',
+        'ttl-zero-during-transit', 'ttl-zero-during-reassembly', 'parameter-problem',
+        'ip-header-bad', 'required-option-missing', 'timestamp-request', 'timestamp-reply',
+        'address-mask-request', 'address-mask-reply', 'any',
+    ),
+    'ipv6-icmp': (
+        'destination-unreachable', 'no-route', 'communication-prohibited', 'beyond-scope',
+        'address-unreachable', 'port-unreachable', 'failed-policy', 'reject-route', 'packet-too-big',
+        'time-exceeded', 'ttl-zero-during-transit', 'ttl-zero-during-reassembly', 'parameter-problem',
+        'bad-header', 'unknown-header-type', 'unknown-option', 'echo-request', 'echo-reply',
+        'router-solicitation', 'router-advertisement', 'neighbor-solicitation', 'neighbour-solicitation',
+        'neighbor-advertisement', 'neighbour-advertisement', 'redirect',
+    ),
+}
+_FIREWALL_RULE_OPTIONAL = {
+    'protocol': 'proto', 'macro': 'macro', 'source': 'source', 'dest': 'dest', 'sport': 'sport',
+    'dport': 'dport', 'icmp-type': 'icmp-type', 'iface': 'iface', 'comment': 'comment', 'log': 'log',
+}
+
+
+def _firewall_can_manage(ticket, privileges):
+    identity = getattr(g, 'identity', {})
+    # The Monitor gives an anonymous request an admin profile only in open
+    # mode. A signed-in PVE admin also needs the ACL on this exact guest.
+    return ('admin' in identity.get('permissions', ())
+            and (not ticket or 'VM.Config.Network' in privileges))
+
+
+def _firewall_rule_revision(guest, rules):
+    data = json.dumps((guest, rules), sort_keys=True, separators=(',', ':')).encode()
+    return hashlib.sha256(data).hexdigest()
+
+
+def _firewall_rules_snapshot(guest, native, can_write):
+    rules = native['rules']
+    digests = native['digests']
+    return {
+        'rules': rules,
+        'add_rule_revision': _firewall_rule_revision(guest, native) if can_write else None,
+        'editable_rule_positions': [rule['pos'] for rule in rules
+                                    if can_write and rule['pos'] in digests and _firewall_editable(rule)],
+        'writable_rule_positions': list(digests) if can_write else [],
+    }
+
+
+def _firewall_protocols():
+    try:
+        with open('/usr/share/proxmox-firewall/data/protocols.json', encoding='utf-8') as file:
+            data = json.load(file)
+        return ({name: int(row['id']) for name, row in data['byname'].items()}
+                | {number: int(number) for number in data['byid']})
+    except FileNotFoundError:
+        # Older PVE versions read the operating system's protocol table.
+        with open('/etc/protocols', encoding='utf-8') as file:
+            rows = [line.partition('#')[0].split() for line in file]
+        protocols = {row[0]: int(row[1]) for row in rows if len(row) >= 2 and row[1].isdecimal()}
+        return protocols | {str(number): number for number in protocols.values()} | {'icmpv6': 58}
+
+
+def _firewall_macros(ticket):
+    rows = _firewall_pve_get('/cluster/firewall/macros', ticket)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and isinstance(row.get('macro'), str) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return {row['macro'].lower(): row['macro'] for row in rows}
+
+
+def _firewall_port_list(value):
+    import socket
+
+    value = re.sub(r' *(,|:) *', r'\1', value)
+    count = 0
+    for item in value.split(','):
+        if re.fullmatch(r'[0-9]{1,5}(?::[0-9]{1,5})?', item):
+            start, *end = map(int, item.split(':'))
+            if not 1 <= start <= (end[0] if end else start) <= 65535:
+                raise ValueError
+            count += 1 + len(end)
+        elif re.fullmatch(r'[A-Za-z][A-Za-z0-9_.+-]*', item):
+            try:
+                socket.getservbyname(item)
+            except OSError:
+                raise ValueError from None
+        else:
+            raise ValueError
+    if count > 15:
+        raise ValueError
+    return value
+
+
+def _firewall_rule_address(value):
+    from ipaddress import ip_address, ip_network
+
+    # Keep existing address references intact. PVE resolves them using the
+    # caller's privileges. Managing or listing those objects is a separate API.
+    if re.fullmatch(r'\+(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+|(?:(?:dc|guest)/)?[A-Za-z][A-Za-z0-9_-]+', value):
+        return value, None
+    if '-' in value:
+        start, end = map(ip_address, (item.strip() for item in value.split('-')))
+        if start.version != end.version or start > end:
+            raise ValueError
+        return f'{start}-{end}', start.version
+    addresses = [item.strip() for item in value.split(',')]
+    versions = {ip_network(item, strict=False).version for item in addresses}
+    if len(versions) != 1:
+        raise ValueError
+    return ','.join(addresses), versions.pop()
+
+
+def _firewall_address_references(base, ticket):
+    rows = _firewall_pve_get(f'{base}/firewall/refs', ticket)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    references = {}
+    for row in rows:
+        kind, scope, name = (row.get(key) for key in ('type', 'scope', 'name'))
+        if (kind not in ('alias', 'ipset') or scope not in ('guest', 'dc', 'sdn')
+                or (scope == 'sdn' and kind != 'ipset') or not isinstance(name, str)
+                or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]+', name)):
+            continue
+        prefix = '+' if kind == 'ipset' else ''
+        value = f'{prefix}{scope}/{name}'
+        # Native refs can carry an unqualified value even when there are two
+        # objects with the same name. Preserve the native type and pin its scope.
+        if row.get('ref') in (f'{prefix}{name}', value):
+            references[value] = {'value': value, 'name': name, 'type': kind, 'scope': scope}
+    return sorted(references.values(), key=lambda row: (row['name'].casefold(), row['type'], row['scope']))
+
+
+def _firewall_check_address_references(base, values, ticket):
+    if not values:
+        return
+    available = _firewall_address_references(base, ticket)
+    for value in values:
+        kind = 'ipset' if value.startswith('+') else 'alias'
+        scope, _, name = value.removeprefix('+').rpartition('/')
+        if not any(row['type'] == kind and (not scope or row['scope'] == scope)
+                   and (row['name'] == name if kind == 'ipset' else row['name'].lower() == name.lower())
+                   for row in available):
+            raise _GuestFirewallError('firewall_reference_changed', 409)
+
+
+def _firewall_security_group_name(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{1,17}', value) is not None
+
+
+def _firewall_security_groups(ticket):
+    rows = _firewall_pve_get('/cluster/firewall/groups', ticket)
+    if not isinstance(rows, list) or not all(
+            isinstance(row, dict) and _firewall_security_group_name(row.get('group')) for row in rows):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return sorted({row['group'] for row in rows}, key=lambda name: (name.casefold(), name))
+
+
+def _firewall_check_security_group(name, ticket):
+    if name is None:
+        return
+    try:
+        groups = _firewall_security_groups(ticket)
+    except _GuestFirewallError:
+        raise _GuestFirewallError('firewall_groups_unavailable', 502) from None
+    if name not in groups:
+        raise _GuestFirewallError('firewall_group_changed', 409)
+
+
+def _firewall_group_rule_parameters(body, current):
+    if (not body.keys() <= {'direction', 'action', 'iface', 'comment'}
+            or not _firewall_security_group_name(body.get('action'))):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    iface, comment = (body.get(key, '') for key in ('iface', 'comment'))
+    if (not isinstance(iface, str) or not re.fullmatch(r'(?:net[0-9]{1,13})?', iface)
+            or not isinstance(comment, str) or len(comment) > 240
+            or any(not char.isprintable() for char in comment)):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    if comment != (current or {}).get('comment'):
+        comment = comment.strip()
+    # Keep any native fields exposed by an existing rule that this form
+    # cannot edit. The write below sends only changed values.
+    preserved = {key: value for key, value in (current or {}).items()
+                 if key in _FIREWALL_RULE_OPTIONAL.values() and key not in ('iface', 'comment')}
+    return {**preserved, 'type': 'group', 'action': body['action'],
+            **({'iface': iface} if iface else {}), **({'comment': comment} if comment else {})}
+
+
+def _firewall_rule_parameters(body, current=None, ticket=None):
+    group = isinstance(body, dict) and body.get('direction') == 'GROUP'
+    if current is not None and (current['type'] == 'group') != group:
+        raise _GuestFirewallError('firewall_rule_not_editable', 409)
+    if group:
+        return _firewall_group_rule_parameters(body, current)
+    limits = {'direction': 3, 'action': 6, 'protocol': 64, 'macro': 64, 'source': 512,
+              'dest': 512, 'sport': 128, 'dport': 128, 'icmp-type': 64,
+              'iface': 16, 'comment': 240, 'log': 7}
+    if not isinstance(body, dict) or not body.keys() <= limits.keys():
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    rule = {}
+    preserved = ('macro', 'dest', 'sport', 'icmp-type', 'log')
+    previous_fields = current or {}
+    for key, limit in limits.items():
+        # Older editors sent no expansion fields and could omit the log.
+        # Keep their existing values unless the caller explicitly includes them.
+        value = body.get(key, previous_fields.get(key, '') if key in preserved else '')
+        if not isinstance(value, str) or len(value) > limit or any(not char.isprintable() for char in value):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        rule[key] = value.strip()
+    direction, action, protocol = (rule.pop(key) for key in ('direction', 'action', 'protocol'))
+    if direction not in ('IN', 'OUT') or action not in ('ACCEPT', 'DROP', 'REJECT'):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    family = 'ipv6-icmp' if protocol == 'icmpv6' else protocol
+    icmp_types = _FIREWALL_ICMP_TYPES.get(family, ())
+    try:
+        if protocol and protocol not in _firewall_protocols():
+            raise ValueError
+        match = {key: rule[key] for key in ('macro', 'sport', 'dport', 'icmp-type')} | {'proto': protocol}
+        existing_match = all(previous_fields.get(key, '') == value for key, value in match.items())
+        if rule['macro'] and (protocol or rule['sport'] or rule['dport'] or rule['icmp-type']) and not existing_match:
+            raise ValueError
+        if rule['icmp-type'] and (rule['icmp-type'] not in icmp_types or rule['dport']):
+            raise ValueError
+        if rule['sport'] and protocol not in _FIREWALL_PORT_PROTOCOLS:
+            raise ValueError
+        if rule['dport'] and protocol not in _FIREWALL_PORT_PROTOCOLS:
+            # Only legacy ICMP rules use this parameter for an ICMP type.
+            legacy = rule['dport']
+            if not icmp_types or (legacy not in icmp_types and not (
+                    re.fullmatch(r'0|[1-9][0-9]{0,2}', legacy) and int(legacy) <= 255)):
+                raise ValueError
+        if protocol in _FIREWALL_PORT_PROTOCOLS:
+            for key in ('sport', 'dport'):
+                if rule[key] and rule[key] != previous_fields.get(key):
+                    rule[key] = _firewall_port_list(rule[key])
+        versions = {4 if family == 'icmp' else 6} if icmp_types else set()
+        for key in ('source', 'dest'):
+            if rule[key]:
+                address, version = _firewall_rule_address(rule[key])
+                if rule[key] != previous_fields.get(key):
+                    rule[key] = address
+                if version:
+                    versions.add(version)
+        if len(versions) > 1:
+            raise ValueError
+    except ValueError:
+        raise _GuestFirewallError('firewall_rule_invalid', 400) from None
+    if rule['iface'] and not re.fullmatch(r'net[0-9]+', rule['iface']):
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    if 'log' in body and rule['log'] not in _FIREWALL_LOG_LEVELS:
+        raise _GuestFirewallError('firewall_rule_invalid', 400)
+    if rule['log'] == 'nolog':
+        rule.pop('log')
+    if rule['macro'] and rule['macro'] != previous_fields.get('macro'):
+        rule['macro'] = _firewall_macros(ticket).get(rule['macro'].lower())
+        if rule['macro'] is None:
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+    expected = {'type': direction.lower(), 'action': action,
+                **{key: value for key, value in dict(rule, proto=protocol).items() if value}}
+    if current is not None:
+        # The editor displays existing values verbatim. Keep formatting on
+        # untouched fields while still normalizing a user's changed input.
+        for client_key, native_key in _FIREWALL_RULE_OPTIONAL.items():
+            previous = current.get(native_key)
+            if previous is not None and body.get(client_key) == previous:
+                expected[native_key] = previous
+    return expected
+
+
+def _firewall_editable(rule):
+    return rule['enabled'] is not None and (
+        (rule['type'] in ('in', 'out') and rule['action'] in ('ACCEPT', 'DROP', 'REJECT'))
+        or (rule['type'] == 'group' and _firewall_security_group_name(rule['action'])))
+
+
+def _firewall_write_rule(base, parameters, ticket, method, position):
+    path = f'{base}/firewall/rules' if position is None else f'{base}/firewall/rules/{position}'
+    native_method = 'PUT' if method == 'PATCH' else method
+    _firewall_write_native(path, parameters, ticket, native_method)
+
+
+def _firewall_write_native(path, parameters, ticket, native_method, *, settings=False, objects=False):
+    domain = 'objects' if objects else 'settings' if settings else 'rule'
+    invalid = f'firewall_{domain}_invalid'
+    changed = f'firewall_{"rules" if domain == "rule" else domain}_changed'
+    uncertain = f'firewall_{domain}_uncertain'
+    if ticket:
+        status = pve_auth.write_firewall_rule(path, parameters, ticket, method=native_method)
+        if status in (401, 403):
+            raise _GuestFirewallError('permission_denied', status)
+        if status in (400, 422):
+            raise _GuestFirewallError(invalid, 400)
+        if status == 409:
+            raise _GuestFirewallError(changed, 409)
+        if status != 200:
+            raise _GuestFirewallError(uncertain, 502)
+        return
+    # Separate arguments: pvesh rejects an empty value written as --key=.
+    command = ['pvesh', {'POST': 'create', 'PUT': 'set', 'DELETE': 'delete'}[native_method], path,
+               *(arg for key, value in parameters.items() for arg in (f'--{key}', str(value)))]
+    try:
+        subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
+    except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        raise _GuestFirewallError(uncertain, 502) from None
+
+
+def _firewall_object_name(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{1,63}', value)
+
+
+def _firewall_object_address(value, *, entry=False):
+    from ipaddress import ip_interface
+
+    if not isinstance(value, str) or len(value) > 128 or '%' in value:
+        raise _GuestFirewallError('firewall_objects_invalid', 400)
+    if entry and re.fullmatch(r'(?:(?:guest|dc)/)?[A-Za-z][A-Za-z0-9_-]{1,63}', value):
+        return value
+    try:
+        address = ip_interface(value)
+    except ValueError:
+        raise _GuestFirewallError('firewall_objects_invalid', 400) from None
+    if entry:
+        if address.network.prefixlen == 0:
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        if address.network.prefixlen != address.max_prefixlen:
+            return str(address.network)
+    return str(address.ip) if '/' not in value or address.network.prefixlen == address.max_prefixlen else str(address)
+
+
+def _firewall_object_rows(path, ticket, kind):
+    key = 'cidr' if kind == 'entry' else 'name'
+    data = _firewall_pve_get(path, ticket)
+    if not isinstance(data, list) or not all(isinstance(row, dict) and isinstance(row.get(key), str) for row in data):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    if kind != 'entry' and not all(_firewall_object_name(row[key])
+                                  and (kind != 'alias' or isinstance(row.get('cidr'), str)) for row in data):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    return data
+
+
+def _firewall_objects_read(base, ticket, selected):
+    aliases = _firewall_object_rows(f'{base}/firewall/aliases', ticket, 'alias')
+    sets = _firewall_object_rows(f'{base}/firewall/ipset', ticket, 'ipset')
+    selected = selected if any(row['name'] == selected for row in sets) else ''
+    entries = _firewall_object_rows(f'{base}/firewall/ipset/{selected}', ticket, 'entry') if selected else []
+    return {'alias': aliases, 'ipset': sets, 'entry': entries}, selected
+
+
+def _firewall_object_row(row, kind):
+    key = 'cidr' if kind == 'entry' else 'name'
+    comment = row.get('comment')
+    result = {key: row[key], 'comment': comment if isinstance(comment, str) else ''}
+    if kind == 'alias':
+        result['cidr'] = row['cidr']
+    if kind == 'entry':
+        result['nomatch'] = _firewall_switch(row.get('nomatch', 0)) is True
+    return result
+
+
+def _firewall_objects_view(guest, native, selected, can_write):
+    return {
+        'aliases': [_firewall_object_row(row, 'alias') for row in native['alias']],
+        'ipsets': [_firewall_object_row(row, 'ipset') for row in native['ipset']],
+        'entries': [_firewall_object_row(row, 'entry') for row in native['entry']],
+        'selected': selected,
+        'revision': _firewall_rule_revision(guest, (selected, native)) if can_write else None,
+    }
+
+
+def _firewall_object_is_used(base, ticket, kind, name, sets):
+    prefix = '+' if kind == 'ipset' else ''
+    targets = {f'{prefix}{name}', f'{prefix}guest/{name}'}
+    if kind == 'alias':
+        targets = {value.lower() for value in targets}
+
+    def refers(value):
+        return isinstance(value, str) and (value.lower() if kind == 'alias' else value) in targets
+
+    rules = _firewall_rules(base, ticket)['rules']
+    if any(refers(rule.get(key)) for rule in rules for key in ('source', 'dest')):
+        return True
+    return kind == 'alias' and any(
+        refers(member['cidr']) for row in sets
+        for member in _firewall_object_rows(f'{base}/firewall/ipset/{row["name"]}', ticket, 'entry')
+    )
+
+
+def _firewall_objects_comparable(rows, kind):
+    normalized = []
+    for row in rows:
+        row = row.copy()
+        if kind != 'ipset':
+            row['cidr'] = _firewall_object_address(row['cidr'], entry=kind == 'entry')
+        normalized.append(json.dumps(row, sort_keys=True))
+    return sorted(normalized)
+
+
+def _firewall_objects_operation(base, ticket, guest, native, selected, body):
+    kind, action, target = (body.get(key) for key in ('kind', 'action', 'target'))
+    data = body.get('data')
+    invalid = _GuestFirewallError('firewall_objects_invalid', 400)
+    changed = _GuestFirewallError('firewall_objects_changed', 409)
+    if (kind not in ('alias', 'ipset', 'entry') or action not in ('create', 'update', 'delete')
+            or not isinstance(data, dict) or not isinstance(target, str)):
+        raise invalid
+    if kind == 'entry':
+        if not selected:
+            raise changed
+        if target:
+            _firewall_object_address(target, entry=True)
+    elif target and not _firewall_object_name(target):
+        raise invalid
+    key = 'cidr' if kind == 'entry' else 'name'
+    rows = native[kind]
+    current = next((row for row in rows if row[key] == target), None)
+    if action == 'create' and target:
+        raise invalid
+    if action != 'create' and current is None:
+        raise changed
+    if action == 'delete':
+        if data:
+            raise invalid
+        desired = None
+    else:
+        fields = {'comment', key} | {'alias': {'cidr'}, 'ipset': set(), 'entry': {'nomatch'}}[kind]
+        if set(data) != fields:
+            raise invalid
+        comment = data['comment']
+        if not isinstance(comment, str) or len(comment) > 240 or not all(char.isprintable() for char in comment):
+            raise invalid
+        desired = {'comment': comment.strip()}
+        if kind == 'entry':
+            if type(data['nomatch']) is not bool or (current and data['cidr'] != target):
+                raise invalid
+            desired.update(cidr=_firewall_object_address(data['cidr'], entry=True), nomatch=data['nomatch'])
+        else:
+            if not _firewall_object_name(data['name']):
+                raise invalid
+            desired['name'] = data['name']
+            if kind == 'alias':
+                desired['cidr'] = _firewall_object_address(data['cidr'])
+
+    # Native Proxmox protects individual updates with a collection digest.
+    # The outer revision also protects changes on empty lists and set deletes.
+    digest = current.get('digest') if current else None
+    if current and not (kind == 'ipset' and action == 'delete'):
+        if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{40}', digest):
+            raise changed
+    previous = _firewall_object_row(current, kind) if current else None
+    case_only = bool(kind == 'alias' and current and desired and target.lower() == desired[key].lower())
+    renamed = bool(current and desired and kind != 'entry' and target != desired[key] and not case_only)
+    if desired and (action == 'create' or renamed):
+        desired_key = desired[key].lower() if kind == 'alias' else desired[key]
+        existing_keys = {row[key].lower() if kind == 'alias' else
+                         _firewall_object_address(row[key], entry=True) if kind == 'entry' else row[key]
+                         for row in rows}
+        if desired_key in existing_keys:
+            raise _GuestFirewallError('firewall_object_exists', 409)
+    if kind != 'entry' and (action == 'delete' or renamed):
+        if _firewall_object_is_used(base, ticket, kind, target, native['ipset']):
+            raise _GuestFirewallError('firewall_object_in_use', 409)
+    contents = None
+    if kind == 'ipset' and (action == 'delete' or renamed):
+        contents = native['entry'] if selected == target else _firewall_object_rows(
+            f'{base}/firewall/ipset/{target}', ticket, 'entry')
+        if action == 'delete' and contents:
+            raise _GuestFirewallError('firewall_ipset_not_empty', 409)
+
+    path = f'{base}/firewall/' + {'alias': 'aliases', 'ipset': 'ipset', 'entry': f'ipset/{selected}'}[kind]
+    method = {'create': 'POST', 'update': 'PUT', 'delete': 'DELETE'}[action]
+    if action == 'create':
+        parameters = desired.copy()
+        if kind == 'entry' and re.match(r'[A-Za-z][A-Za-z0-9_-]+(?:/|$)', desired['cidr']):
+            _firewall_check_address_references(base, [desired['cidr']], ticket)
+    elif kind == 'ipset' and action == 'update':
+        method = 'POST'  # PVE updates an IP set comment by renaming it to itself.
+        parameters = {**desired, 'rename': target, 'digest': digest}
+    else:
+        # Native alias PUT resolves the path case-insensitively and uses its
+        # spelling as the display name for a case-only edit.
+        path += f'/{desired[key] if case_only else target}'
+        parameters = {} if kind == 'ipset' else {'digest': digest}
+        if desired:
+            parameters.update({field: value for field, value in desired.items() if field != key})
+            if renamed:
+                parameters['rename'] = desired[key]
+    if 'nomatch' in parameters:
+        parameters['nomatch'] = int(parameters['nomatch'])
+
+    if _firewall_guest(body['vmid']) != guest:
+        raise _GuestFirewallError('guest_changed', 409)
+    if previous != desired:
+        _firewall_write_native(path, parameters, ticket, method, objects=True)
+    try:
+        resulting_set = selected
+        if kind == 'ipset' and selected == target and (renamed or action == 'delete'):
+            resulting_set = desired['name'] if desired else ''
+        readback, resulting_set = _firewall_objects_read(base, ticket, resulting_set)
+        for group, original in native.items():
+            expected = [_firewall_object_row(row, group) for row in original]
+            if kind == group:
+                if previous:
+                    expected.remove(previous)
+                if desired:
+                    expected.append(desired)
+            actual = [_firewall_object_row(row, group) for row in readback[group]]
+            if _firewall_objects_comparable(expected, group) != _firewall_objects_comparable(actual, group):
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if renamed and kind == 'ipset' and selected != target:
+            members = _firewall_object_rows(f'{base}/firewall/ipset/{desired["name"]}', ticket, 'entry')
+            if members != contents:
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if kind != 'entry' and (action == 'delete' or renamed):
+            if _firewall_object_is_used(base, ticket, kind, target, readback['ipset']):
+                raise _GuestFirewallError('firewall_objects_uncertain', 502)
+        if _firewall_guest(body['vmid']) != guest:
+            raise _GuestFirewallError('guest_changed', 409)
+        return _firewall_objects_view(guest, readback, resulting_set, True)
+    except _GuestFirewallError:
+        raise _GuestFirewallError('firewall_objects_uncertain', 502) from None
+
+
+@app.route('/api/vms/<int:vmid>/firewall/objects', methods=['GET', 'POST'])
+@require_auth
+def api_vm_firewall_objects(vmid):
+    try:
+        writing = request.method == 'POST'
+        body = request.get_json(silent=True) if writing else request.args
+        if writing and (not isinstance(body, dict)
+                        or body.keys() != {'node', 'type', 'selected', 'revision', 'kind', 'action', 'target', 'data'}):
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        selected = body.get('selected', '')
+        if selected != '' and not _firewall_object_name(selected):
+            raise _GuestFirewallError('firewall_objects_invalid', 400)
+        ticket, privileges = _firewall_session(vmid, 'VM.Audit')
+        can_write = _firewall_can_manage(ticket, privileges)
+        if writing and not can_write:
+            raise _GuestFirewallError('permission_denied', 403)
+        with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
+            guest = _firewall_guest(vmid)
+            node, kind, _ = guest
+            if (node, kind) != (body.get('node'), body.get('type')):
+                raise _GuestFirewallError('guest_changed', 409)
+            base = f'/nodes/{node}/{kind}/{vmid}'
+            native, selected = _firewall_objects_read(base, ticket, selected)
+            result = _firewall_objects_view(guest, native, selected, can_write)
+            if writing:
+                if body['revision'] != result['revision'] or body['selected'] != selected:
+                    raise _GuestFirewallError('firewall_objects_changed', 409)
+                result = _firewall_objects_operation(base, ticket, guest, native, selected, dict(body, vmid=vmid))
+            elif _firewall_guest(vmid) != guest:
+                raise _GuestFirewallError('guest_changed', 409)
+        return jsonify({'vmid': vmid, 'node': node, 'type': kind, **result})
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code}), error.status
+
+
+def _firewall_settings_native(base, ticket):
+    node, vm_type, vmid = base.split('/')[2:]
+    if not ticket:
+        helper = os.path.join(os.path.dirname(__file__), 'guest_firewall_overview.pl')
+        try:
+            result = subprocess.run(['perl', helper, node, vm_type, vmid, 'settings'],
+                                    capture_output=True, text=True, timeout=4, check=True)
+            data = json.loads(result.stdout)
+            if isinstance(data, dict) and data.keys() == {'options', 'config', 'pending'}:
+                return data['options'], data['config'], data['pending']
+        except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError, ValueError):
+            pass
+
+    options = _firewall_pve_get(f'{base}/firewall/options', ticket)
+    config = _firewall_pve_get(f'{base}/config', ticket)
+    pending = _firewall_pve_get(f'{base}/pending', ticket)
+    return options, config, pending
+
+
+_FIREWALL_GUEST_OPTION_OVERRIDES = ('dhcp', 'ndp', 'radv', 'macfilter', 'ipfilter')
+
+
+def _firewall_settings_values(options):
+    if not isinstance(options, dict):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    values = {'enabled': _firewall_switch(options.get('enable', 0)),
+              'policy_in': options.get('policy_in', 'DROP'), 'policy_out': options.get('policy_out', 'ACCEPT'),
+              'log_level_in': options.get('log_level_in', 'nolog'),
+              'log_level_out': options.get('log_level_out', 'nolog')}
+    if values['enabled'] is None:
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    for key in _FIREWALL_GUEST_OPTION_OVERRIDES:
+        # An absent flag delegates to the native firewall, whose defaults
+        # are not necessarily the defaults advertised by the API schema.
+        values[key] = None
+        if key in options:
+            raw = options[key]
+            flag = _firewall_switch(raw) if type(raw) in (bool, int, str) else None
+            if flag is None:
+                raise _GuestFirewallError('firewall_read_failed', 502)
+            values[key] = flag
+    return values
+
+
+def _firewall_settings_snapshot(guest, options, config, pending):
+    if not all(isinstance(value, dict) and isinstance(value.get('digest'), str)
+               and re.fullmatch(r'[0-9a-f]{40}', value['digest']) for value in (options, config)):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    interfaces = _firewall_interfaces(pending, ()) if isinstance(pending, list) else None
+    if interfaces is None:
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    values = _firewall_settings_values(options)
+    nets = {row['key']: row for row in pending if re.fullmatch(r'net[0-9]+', row['key'])}
+    revision = _firewall_rule_revision(guest, (options['digest'], config['digest'], nets))
+    return values, interfaces, revision, options['digest'], config['digest'], nets
+
+
+@app.route('/api/vms/<int:vmid>/firewall/settings', methods=['GET', 'PUT'])
+@require_auth
+def api_vm_firewall_settings(vmid):
+    applied = []
+    try:
+        ticket, privileges = _firewall_session(vmid, 'VM.Audit')
+        if not _firewall_can_manage(ticket, privileges):
+            raise _GuestFirewallError('permission_denied', 403)
+        updating = request.method == 'PUT'
+        body = request.get_json(silent=True) if updating else request.args
+        if updating and (not isinstance(body, dict) or set(body) != {'node', 'type', 'revision', 'options', 'interfaces'}):
+            raise _GuestFirewallError('firewall_settings_invalid', 400)
+        if not updating and 'network' in body:
+            raise _GuestFirewallError('firewall_settings_invalid', 400)
+        with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
+            guest = _firewall_guest(vmid)
+            node, vm_type, _ = guest
+            if (node, vm_type) != (body.get('node'), body.get('type')):
+                raise _GuestFirewallError('guest_changed', 409)
+            base = f'/nodes/{node}/{vm_type}/{vmid}'
+            native_options, config, pending = _firewall_settings_native(base, ticket)
+            values, interfaces, revision, options_digest, config_digest, nets = _firewall_settings_snapshot(
+                guest, native_options, config, pending)
+            identity = {'vmid': vmid, 'node': node, 'type': vm_type}
+            if not updating:
+                if _firewall_guest(vmid) != guest:
+                    raise _GuestFirewallError('guest_changed', 409)
+                # An older Monitor tab reads this field even in the normal settings dialog.
+                return jsonify({**identity, 'settings': values, 'interfaces': interfaces, 'revision': revision, 'bridges': []})
+            if body['revision'] != revision:
+                raise _GuestFirewallError('firewall_settings_changed', 409)
+
+            invalid = _GuestFirewallError('firewall_settings_invalid', 400)
+            options = body['options']
+            policy = ('ACCEPT', 'DROP', 'REJECT')
+            choices = {'policy_in': policy, 'policy_out': policy,
+                       'log_level_in': _FIREWALL_LOG_LEVELS, 'log_level_out': _FIREWALL_LOG_LEVELS}
+            if not isinstance(options, dict):
+                raise invalid
+            for key, value in options.items():
+                if key == 'enabled':
+                    valid = type(value) is bool
+                elif key in _FIREWALL_GUEST_OPTION_OVERRIDES:
+                    valid = value is None or type(value) is bool
+                else:
+                    valid = key in choices and value in choices[key]
+                if not valid:
+                    raise invalid
+            network = {}
+            flags = body['interfaces']
+            available = {row['name']: row['flag'] for row in interfaces if not row['pending'] and row['flag'] is not None}
+            if not isinstance(flags, dict) or any(key not in available or type(flag) is not bool for key, flag in flags.items()):
+                raise invalid
+            for key, flag in flags.items():
+                if flag != available[key]:
+                    fields = [item for item in nets[key]['value'].split(',') if not item.startswith('firewall=')]
+                    network[key] = ','.join([*fields, f'firewall={int(flag)}'])
+
+            changed = {key: value for key, value in options.items() if values[key] != value}
+            option_params = {('enable' if key == 'enabled' else key): int(value) if type(value) is bool else value
+                             for key, value in changed.items() if value is not None}
+            resets = sorted(key for key, value in changed.items() if value is None)
+            if resets:
+                option_params['delete'] = ','.join(resets)
+            if _firewall_guest(vmid) != guest:
+                raise _GuestFirewallError('guest_changed', 409)
+            writes = []
+            if option_params:
+                writes.append(('settings', f'{base}/firewall/options', {**option_params, 'digest': options_digest}))
+            if network:
+                writes.append(('interfaces', f'{base}/config', {**network, 'digest': config_digest}))
+            # Disable before changing NIC flags. When enabling, prepare the NICs first.
+            if changed.get('enabled') is not False:
+                writes.reverse()
+            for part, path, parameters in writes:
+                if _firewall_guest(vmid)[:2] != guest[:2]:
+                    raise _GuestFirewallError('guest_changed', 409)
+                _firewall_write_native(path, parameters, ticket, 'PUT', settings=True)
+                if part == 'settings':
+                    try:
+                        readback = _firewall_settings_values(_firewall_pve_get(path, ticket))
+                    except _GuestFirewallError:
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502) from None
+                    if any(readback[key] != value for key, value in changed.items()):
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502)
+                else:
+                    try:
+                        pending = _firewall_pve_get(f'{base}/pending', ticket)
+                    except _GuestFirewallError:
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502) from None
+                    rows = _firewall_interfaces(pending, ()) if isinstance(pending, list) else None
+                    observed = {row['key']: row.get('pending', row.get('value')) for row in pending
+                                if row.get('delete') not in (1, 2, '1', '2')} if rows is not None else {}
+                    if any(not _firewall_interface_matches(definition, observed.get(name))
+                           for name, definition in network.items()):
+                        raise _GuestFirewallError('firewall_settings_uncertain', 502)
+                applied.append(part)
+            if _firewall_guest(vmid)[:2] != guest[:2]:
+                raise _GuestFirewallError('guest_changed', 409)
+            return jsonify({**identity, 'saved': True, 'applied': applied, 'interface': None,
+                            'pending': [row['name'] for row in (rows if network else [])
+                                        if row['name'] in network and row['pending']]})
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code, 'applied': applied}), error.status
+
+
+def _firewall_interface_matches(definition, actual):
+    if not isinstance(actual, str):
+        return False
+    expected = set(definition.split(','))
+    observed = set(actual.split(','))
+    for field in expected - observed:
+        if field == 'firewall=0' and _firewall_nic_flag(actual) is False:
+            continue
+        if '=' not in field and any(item.startswith(f'{field}=') for item in observed):
+            # PVE can include the generated MAC in a model returned on readback.
+            continue
+        return False
+    return True
+
+
+@app.route('/api/vms/<int:vmid>/firewall/rules', methods=['POST', 'PUT', 'PATCH', 'DELETE'])
+@require_auth
+def api_write_vm_firewall_rule(vmid):
+    try:
+        ticket, privileges = _firewall_session(vmid, 'VM.Audit')
+        if not _firewall_can_manage(ticket, privileges):
+            raise _GuestFirewallError('permission_denied', 403)
+        body = request.get_json(silent=True)
+        method = request.method
+        creating = method == 'POST'
+        moving = method == 'PATCH' and isinstance(body, dict) and 'to' in body
+        fields = {'node', 'type', 'revision'} | {
+            'POST': {'rule'}, 'PUT': {'pos', 'rule'},
+            'PATCH': {'pos', 'to' if moving else 'enabled'}, 'DELETE': {'pos'},
+        }[method]
+        if not isinstance(body, dict) or (set(body) != fields and (not creating or set(body) != fields | {'enabled'})):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        # Clients that opened the previous form may still be submitting a draft for a disabled rule.
+        enabled = body.get('enabled', False)
+        if type(enabled) is not bool:
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        position = body.get('pos')
+        if not creating and (type(position) is not int or position < 0):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        target = body.get('to')
+        if moving and (type(target) is not int or target < 0 or target == position):
+            raise _GuestFirewallError('firewall_rule_invalid', 400)
+        parameters = _firewall_rule_parameters(body['rule'], ticket=ticket) if creating else {}
+        # Serialise writes from this Monitor. Native PVE takes its own lock;
+        # it does not support a conditional digest for an insertion.
+        with _FIREWALL_WRITE_LOCKS[vmid % len(_FIREWALL_WRITE_LOCKS)]:
+            guest = _firewall_guest(vmid)
+            node, vm_type, _ = guest
+            if (node, vm_type) != (body['node'], body['type']):
+                raise _GuestFirewallError('guest_changed', 409)
+            base = f'/nodes/{node}/{vm_type}/{vmid}'
+            native = _firewall_rules(base, ticket, with_digest=True)
+            before = native['rules']
+            if body['revision'] != _firewall_rule_revision(guest, native):
+                raise _GuestFirewallError('firewall_rules_changed', 409)
+            if _firewall_guest(vmid) != guest:
+                raise _GuestFirewallError('guest_changed', 409)
+            expected = parameters.copy()
+            group = parameters['action'] if parameters.get('type') == 'group' else None
+            if not creating:
+                index = next((i for i, row in enumerate(before) if row['pos'] == position), None)
+                digest = native['digests'].get(position)
+                if index is None or not digest:
+                    raise _GuestFirewallError('firewall_rule_not_editable', 409)
+                current = before[index]
+                parameters['digest'] = digest
+                if moving:
+                    if target >= len(before) or any(row['pos'] != i for i, row in enumerate(before)):
+                        raise _GuestFirewallError('firewall_rule_invalid', 400)
+                    # PVE inserts before the original slot. Convert the
+                    # requested final position, including an append.
+                    parameters['moveto'] = target + int(position < target)
+                    order = before.copy()
+                    order.insert(target, order.pop(index))
+                    expected = [dict(row, pos=i) for i, row in enumerate(order)]
+                elif method == 'PUT':
+                    if not _firewall_editable(current):
+                        raise _GuestFirewallError('firewall_rule_not_editable', 409)
+                    enabled = current['enabled']
+                    requested = _firewall_rule_parameters(body['rule'], current, ticket)
+                    if requested['type'] == 'group':
+                        group = requested['action']
+                    cleared = set(_FIREWALL_RULE_OPTIONAL.values()) & (current.keys() - requested.keys())
+                    changes = {key: value for key, value in requested.items() if current.get(key) != value}
+                    if not cleared and not changes:
+                        return jsonify({'vmid': vmid, 'node': node, 'type': vm_type, 'updated': True})
+                    parameters.update(changes)
+                    expected = dict(requested, pos=position, enabled=enabled)
+                    if cleared:
+                        parameters['delete'] = ','.join(sorted(cleared))
+                elif method == 'PATCH':
+                    if current['enabled'] is None:
+                        raise _GuestFirewallError('firewall_rule_not_editable', 409)
+                    expected = {key: value for key, value in current.items() if key != 'ipversion'} | {'enabled': enabled}
+            if 'iface' in parameters:
+                config = _firewall_pve_get(f'{base}/pending', ticket)
+                if not isinstance(config, list) or not any(
+                        isinstance(row, dict) and row.get('key') == parameters['iface']
+                        and isinstance(row.get('value'), str) for row in config):
+                    raise _GuestFirewallError('firewall_rule_invalid', 400)
+            if creating or (method == 'PATCH' and not moving):
+                parameters['enable'] = int(enabled)
+            references = [parameters[key] for key in ('source', 'dest') if key in parameters
+                          and _firewall_rule_address(parameters[key])[1] is None]
+            _firewall_check_address_references(base, references, ticket)
+            _firewall_check_security_group(group, ticket)
+            _firewall_write_rule(base, parameters, ticket, method, position)
+            try:
+                readback = _firewall_rules(base, ticket, with_digest=moving)
+                after = readback['rules']
+                if moving:
+                    confirmed = after == expected
+                elif method == 'DELETE':
+                    confirmed = after == before[:index] + [dict(row, pos=row['pos'] - 1) for row in before[index + 1:]]
+                elif not creating:
+                    confirmed = (len(after) == len(before)
+                                 and after[:index] == before[:index] and after[index + 1:] == before[index + 1:]
+                                 and {key: value for key, value in after[index].items() if key != 'ipversion'} == expected)
+                else:
+                    confirmed = (len(after) == len(before) + 1 and after[0]['pos'] == 0
+                                 and after[0]['enabled'] is enabled
+                                 and all(after[0].get(key) == value for key, value in expected.items())
+                                 and after[1:] == [dict(row, pos=row['pos'] + 1) for row in before])
+                if _firewall_guest(vmid) != guest or not confirmed:
+                    raise _GuestFirewallError('firewall_rule_uncertain', 502)
+                _firewall_check_address_references(base, references, ticket)
+                _firewall_check_security_group(group, ticket)
+            except _GuestFirewallError:
+                raise _GuestFirewallError('firewall_rule_uncertain', 502) from None
+        result_key = 'moved' if moving else {'POST': 'created', 'PUT': 'updated', 'PATCH': 'updated', 'DELETE': 'deleted'}[method]
+        result = {'vmid': vmid, 'node': node, 'type': vm_type, result_key: True}
+        if moving:
+            result['rules_snapshot'] = _firewall_rules_snapshot(guest, readback, can_write=True)
+        return jsonify(result), 201 if creating else 200
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code}), error.status
+
+
+def _firewall_log(base, vmid, ticket, start, limit):
+    data = _firewall_pve_get(f'{base}/firewall/log', ticket, start=start, limit=limit)
+    if not isinstance(data, list):
+        raise _GuestFirewallError('firewall_read_failed', 502)
+    entries = []
+    for row in data:
+        if not isinstance(row, dict) or not isinstance(row.get('t'), str):
+            raise _GuestFirewallError('firewall_read_failed', 502)
+        if row['t'] == 'no content':
+            continue
+        # Native log lines start with the guest VMID. This also rejects PVE's
+        # in-band log-file read error instead of showing it as a packet.
+        if not row['t'].startswith(f'{vmid} ') or type(row.get('n')) is not int:
+            raise _GuestFirewallError('firewall_read_failed', 502)
+        entries.append({'n': row['n'], 't': row['t']})
+    return {'log_lines': len(entries), 'logs': entries}
+
+
+@app.route('/api/vms/<int:vmid>/firewall/<section>', methods=['GET'])
+@require_auth
+def api_vm_firewall(vmid, section):
+    if section not in ('status', 'rules', 'log', 'rule-options'):
+        return jsonify({'error': 'firewall_read_failed'}), 404
+    expected_node, expected_type = request.args.get('node'), request.args.get('type')
+    # The documented log endpoint also accepts its original VMID-only URL.
+    legacy_log = section == 'log' and expected_node is None and expected_type is None
+    if not legacy_log and (not expected_node or expected_type not in ('qemu', 'lxc')):
+        return jsonify({'error': 'guest_changed'}), 400
+    if section == 'log':
+        try:
+            start = max(int(request.args.get('start', 0)), 0)
+            limit = min(max(int(request.args.get('limit', 500)), 1), 5000)
+        except ValueError:
+            return jsonify({'error': 'start/limit must be integers'}), 400
+    try:
+        ticket, privileges = _firewall_session(vmid, 'VM.Console' if section == 'log' else 'VM.Audit')
+        node, vm_type, signature = _firewall_guest(vmid)
+        if expected_node and (node, vm_type) != (expected_node, expected_type):
+            raise _GuestFirewallError('guest_changed', 409)
+        node_path = f'/nodes/{node}'
+        base = f'{node_path}/{vm_type}/{vmid}'
+        if section == 'log':
+            result = _firewall_log(base, vmid, ticket, start, limit)
+            if legacy_log:
+                # Old consumers expect these fields on a successful log GET.
+                # The scoped route uses the separate coverage endpoint.
+                name_key = 'hostname' if vm_type == 'lxc' else 'name'
+                try:
+                    config = pve_mirror.read_guest_config(node, vm_type, vmid)
+                except OSError:
+                    config = None
+                name = pve_mirror.config_properties(config, (name_key,)).get(name_key) if config else None
+                result.update(name=name, firewall_enabled=True)
+        elif section == 'rules':
+            native = _firewall_rules(base, ticket, with_digest=True)
+            result = _firewall_rules_snapshot((node, vm_type, signature), native, _firewall_can_manage(ticket, privileges))
+        elif section == 'rule-options':
+            if not _firewall_can_manage(ticket, privileges):
+                raise _GuestFirewallError('permission_denied', 403)
+            protocols = _firewall_protocols()
+            result = {
+                'macros': sorted(_firewall_macros(ticket).values(), key=str.casefold),
+                'protocols': [{'value': value, 'number': number, 'ports': value in _FIREWALL_PORT_PROTOCOLS}
+                              for value, number in sorted(protocols.items(), key=lambda item: (item[0].isdigit(), item[0]))],
+                'icmp_types': _FIREWALL_ICMP_TYPES,
+            }
+            try:
+                result['address_references'] = _firewall_address_references(base, ticket)
+            except _GuestFirewallError:
+                # Keep the editor usable for manual IP/CIDR input if the
+                # scoped catalogue is denied or unavailable.
+                result['address_references'] = None
+            try:
+                result['security_groups'] = _firewall_security_groups(ticket)
+            except _GuestFirewallError:
+                result['security_groups'] = None
+        else:
+            result = _firewall_status(base, node_path, ticket)
+            result['can_configure'] = _firewall_can_manage(ticket, privileges)
+        if _firewall_guest(vmid) != (node, vm_type, signature):
+            raise _GuestFirewallError('guest_changed', 409)
+        return jsonify({'vmid': vmid, 'node': node, 'type': vm_type, **result})
+    except _GuestFirewallError as error:
+        return jsonify({'error': error.code}), error.status
 
 
 @app.route('/api/vms/<int:vmid>/config', methods=['POST'])
@@ -16398,6 +17889,10 @@ def api_vm_control(vmid):
             vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
             node = vm_info.get('node', 'pve')
             if vm_type == 'lxc':
+                import oci_instance_info
+                if oci_instance_info.operation_in_progress(vmid):
+                    return jsonify({'error': 'An OCI operation is working on this container or waits '
+                                             'for its recovery in OCI manager Apps'}), 409
                 import lxc_check_job
                 try:
                     operation_lock = lxc_check_job.acquire(vmid)
@@ -16613,6 +18108,23 @@ def api_vm_config_update(vmid):
             
             vm_type = 'lxc' if vm_info.get('type') == 'lxc' else 'qemu'
             node = vm_info.get('node', 'pve')
+            if vm_type == 'lxc':
+                # The mark of an OCI application stays in its Notes.
+                current = subprocess.run(
+                    ['pvesh', 'get', f'/nodes/{node}/lxc/{vmid}/config', '--output-format', 'json'],
+                    capture_output=True, text=True, timeout=30)
+                previous = None
+                if current.returncode == 0:
+                    try:
+                        value = json.loads(current.stdout)
+                        previous = (value.get('description') or '') if isinstance(value, dict) else None
+                    except ValueError:
+                        pass
+                if previous is None:
+                    return jsonify({'success': False, 'error': 'The current notes could not be read'}), 502
+                import oci_instance_info
+                description = oci_instance_info.keep_mark(
+                    previous, description, oci_instance_info.notes_of_copy(vmid, previous))
             
             # Update configuration with description
             config_result = subprocess.run(
@@ -16628,6 +18140,7 @@ def api_vm_config_update(vmid):
                 return jsonify({
                     'success': True,
                     'vmid': vmid,
+                    'description': description,
                     'message': f'Successfully updated configuration for {vm_info.get("name")}'
                 })
             else:
@@ -16641,92 +18154,6 @@ def api_vm_config_update(vmid):
         # print(f"Error updating VM configuration: {e}")
         pass
         return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/scripts/execute', methods=['POST'])
-@require_auth
-def execute_script():
-    """Execute a script with real-time logging"""
-    try:
-        data = request.json
-        script_name = data.get('script_name')
-        script_params = data.get('params', {})
-        
-
-        script_relative_path = data.get('script_relative_path')
-
-        if not script_relative_path:
-            return jsonify({'error': 'script_relative_path is required'}), 400
-
-
-        BASE_SCRIPTS_DIR = '/usr/local/share/proxmenux/scripts'
-        script_path = os.path.join(BASE_SCRIPTS_DIR, script_relative_path)
-
-
-        # Inside the scripts folder only: a sibling such as `scripts-other`
-        # shares the prefix, and a symlink could point anywhere.
-        script_path = os.path.realpath(script_path)
-        if os.path.commonpath([script_path, os.path.realpath(BASE_SCRIPTS_DIR)]) != os.path.realpath(BASE_SCRIPTS_DIR):
-            return jsonify({'error': 'Invalid script path'}), 403
-
-        
-        if not os.path.exists(script_path):
-            return jsonify({'success': False, 'error': 'Script file not found'}), 404
-        
-        # Create session and start execution in background thread
-        session_id = script_runner.create_session(script_name)
-        
-        def run_script():
-            script_runner.execute_script(script_path, session_id, script_params)
-        
-        thread = threading.Thread(target=run_script, daemon=True)
-        thread.start()
-        
-        return jsonify({
-            'success': True,
-            'session_id': session_id
-        })
-        
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/status/<session_id>', methods=['GET'])
-@require_auth
-def get_script_status(session_id):
-    """Get status of a running script"""
-    try:
-        status = script_runner.get_session_status(session_id)
-        return jsonify(status)
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/respond', methods=['POST'])
-@require_auth
-def respond_to_script():
-    """Respond to script interaction"""
-    try:
-        data = request.json
-        session_id = data.get('session_id')
-        interaction_id = data.get('interaction_id')
-        value = data.get('value')
-        
-        result = script_runner.respond_to_interaction(session_id, interaction_id, value)
-        return jsonify(result)
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-@app.route('/api/scripts/logs/<session_id>', methods=['GET'])
-@require_auth
-def stream_script_logs(session_id):
-    """Stream logs from a running script"""
-    try:
-        def generate():
-            for log_entry in script_runner.stream_logs(session_id):
-                yield f"data: {log_entry}\n\n"
-        
-        return Response(generate(), mimetype='text/event-stream')
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
 
 
 # ── Host Backup (Sprint 13D, 1.3.0 preview) ──────────────────
@@ -17097,6 +18524,9 @@ def _backup_job_summary(env_file: str) -> dict:
 
     if backend == 'pbs':
         destination = job.get('PBS_REPOSITORY') or ''
+        ns = _pbs_job_namespace(job)
+        if ns:
+            destination = f'{destination} (ns: {ns})'
         bid = job.get('PBS_BACKUP_ID')
         if bid:
             destination = f'{destination} :: host/{bid}'
@@ -17465,7 +18895,157 @@ def api_host_backups_default_paths():
         return jsonify({'paths': [], 'error': str(e)}), 500
 
 
+# PBS namespace: up to 7 levels separated by '/', each level as PBS
+# accepts it. An empty namespace is the datastore root.
+_PBS_NS_LEVEL_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*')
+
+# Destination names a job may refer to, the rule the runner
+# (hb_pbs_destination_name_valid) applies: storage ids and the names
+# the Monitor accepts. A job naming anything else runs by repository.
+_PBS_JOB_DEST_RE = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9._-]*')
+
+
+def _valid_pbs_namespace(ns: str) -> bool:
+    if not ns:
+        return True
+    parts = ns.split('/')
+    return len(parts) <= 7 and all(_PBS_NS_LEVEL_RE.fullmatch(p) for p in parts)
+
+
+def _pbs_job_destination(job: dict) -> str:
+    name = job.get('PBS_DESTINATION') or ''
+    return name if _PBS_JOB_DEST_RE.fullmatch(name) else ''
+
+
+def _pbs_ns_args(dest) -> list:
+    """`--ns <namespace>` for a destination that has one; nothing for
+    the datastore root, so those commands stay as they always were."""
+    ns = ((dest or {}).get('namespace') or '').strip()
+    return ['--ns', ns] if ns else []
+
+
+def _pbs_client_error(msg: str, dest) -> str:
+    """Explain the error a client older than 2.2 gives for `--ns`."""
+    if (dest or {}).get('namespace') and "'ns'" in msg and 'additional properties' in msg:
+        return msg + ' (this proxmox-backup-client is too old for PBS namespaces; 2.2 or later is required)'
+    return msg
+
+
+def _pbs_listing_namespaces(dest, dests=None) -> list:
+    """Namespaces to list for a destination: its own and then the
+    datastore root, which holds the backups taken before the namespace
+    was honoured. The root is left to a destination without a namespace
+    on the same repository when there is one, so nothing is listed twice."""
+    ns = ((dest or {}).get('namespace') or '').strip()
+    if not ns:
+        return ['']
+    if dests is None:
+        dests = _pbs_destinations_raw()
+    root_owner = any(d.get('repository') == dest.get('repository')
+                     and not (d.get('namespace') or '').strip() for d in dests)
+    return [ns] if root_owner else [ns, '']
+
+
+def _pbs_dest_at(dest, payload):
+    """The destination in the namespace a snapshot was listed in
+    (`repo_namespace`): its own or the datastore root, None for any
+    other. Clients that do not send it get the destination's own."""
+    if 'repo_namespace' not in payload:
+        return dest
+    ns = str(payload.get('repo_namespace') or '').strip()
+    if ns == ((dest or {}).get('namespace') or '').strip():
+        return dest
+    if not ns:
+        return {**dest, 'namespace': ''}
+    return None
+
+
+def _resolve_pbs_namespace_sidecar(name: str) -> str:
+    """Namespace of a destination added through ProxMenux."""
+    path = f'{_BACKUP_STATE_DIR}/pbs-namespace-{name}.txt'
+    try:
+        with open(path) as f:
+            # Read as the shell does (tr -d '\r\n').
+            return f.read().replace('\r', '').replace('\n', '').strip()
+    except OSError:
+        return ''
+
+
 def _list_pbs_destinations() -> list:
+    """PBS repos available, each annotated with the jobs that use it."""
+    repos = _pbs_destinations_raw()
+    # Annotate each repo with the jobs that currently depend on it so
+    # the UI can warn before deleting a destination that's in use.
+    for r in repos:
+        r['jobs_using'] = _jobs_using_pbs(r['repository'], r['name'])
+    return repos
+
+
+def _pbs_job_namespace(job: dict, dests=None) -> str:
+    """Namespace a PBS job writes to, read from its destination now.
+    Same rule as hb_pbs_namespace_for: the destination the job names,
+    with the job's repository, or, for jobs saved without one or whose
+    destination no longer exists, the destinations sharing its
+    repository when they agree on a single namespace."""
+    if dests is None:
+        dests = _pbs_destinations_raw()
+    name = _pbs_job_destination(job)
+    repo = job.get('PBS_REPOSITORY') or ''
+    named = [d for d in dests if name and d.get('name') == name
+             and (not repo or d.get('repository') == repo)]
+    if named:
+        return named[0].get('namespace') or ''
+    return _pbs_repo_namespace(dests, repo)
+
+
+def _pbs_repo_namespace(dests: list, repo: str, default=''):
+    """The one namespace every destination with this repository uses,
+    or `default` when there is none or they disagree."""
+    found = {d.get('namespace') or '' for d in dests if repo and d.get('repository') == repo}
+    return found.pop() if len(found) == 1 else default
+
+
+def _pbs_destination_for(name: str, repo: str):
+    """Destination a job payload refers to: by name and, when given, its
+    repository (a manual destination can share a name with a storage on
+    another server), or for clients that only send the repository, the
+    first one with that repository when all of them write to the same
+    namespace. A repository shared by destinations with different
+    namespaces names none of them, so the job keeps writing where it did."""
+    dests = _pbs_destinations_raw()
+    if name:
+        return next((d for d in dests if d.get('name') == name
+                     and (not repo or d.get('repository') == repo)), None)
+    if repo and _pbs_repo_namespace(dests, repo, None) is not None:
+        return next(d for d in dests if d.get('repository') == repo)
+    return None
+
+
+def _pbs_destination_line(dest) -> list:
+    """`PBS_DESTINATION=<name>` for a destination with a namespace, the
+    name the runner reads it by. Jobs on the datastore root go without
+    it, so their job file stays readable by older versions."""
+    if dest and (dest.get('namespace') or '').strip():
+        return [f"PBS_DESTINATION={dest['name']}"]
+    return []
+
+
+def _pbs_destination_password(dest) -> str:
+    """Secret of the destination a job was pointed at. A storage reads
+    its own `.pw` first, so a manual destination with the same name never
+    supplies it."""
+    if dest.get('source') == 'proxmox':
+        try:
+            with open(f"/etc/pve/priv/storage/{dest['name']}.pw") as f:
+                pw = f.read().strip()
+            if pw:
+                return pw
+        except OSError:
+            pass
+    return _resolve_pbs_password(dest['name'])
+
+
+def _pbs_destinations_raw() -> list:
     """PBS repos available: from /etc/pve/storage.cfg + the proxmenux
     manual list ($HB_STATE_DIR/pbs-manual-configs.txt). Same layout
     hb_collect_pbs_configs uses."""
@@ -17473,7 +19053,7 @@ def _list_pbs_destinations() -> list:
     seen: set = set()
 
     # From PVE storage.cfg
-    cfg_path = '/etc/pve/storage.cfg'
+    cfg_path = _PVE_STORAGE_CFG
     if os.path.exists(cfg_path):
         try:
             with open(cfg_path) as f:
@@ -17483,6 +19063,7 @@ def _list_pbs_destinations() -> list:
                 current_datastore = None
                 current_username = None
                 current_fingerprint = None
+                current_namespace = None
                 for raw in f:
                     line = raw.rstrip('\n')
                     m = re.match(r'^([a-z]+):\s+(\S+)', line)
@@ -17493,6 +19074,7 @@ def _list_pbs_destinations() -> list:
                                 repos.append({
                                     'name': current_name,
                                     'repository': repo,
+                                    'namespace': current_namespace or '',
                                     'fingerprint': current_fingerprint,
                                     'source': 'proxmox',
                                 })
@@ -17500,6 +19082,7 @@ def _list_pbs_destinations() -> list:
                         current_type = m.group(1)
                         current_name = m.group(2) if current_type == 'pbs' else None
                         current_server = current_datastore = current_username = current_fingerprint = None
+                        current_namespace = None
                         continue
                     if current_type != 'pbs' or current_name is None:
                         continue
@@ -17515,12 +19098,15 @@ def _list_pbs_destinations() -> list:
                         current_username = val
                     elif key == 'fingerprint':
                         current_fingerprint = val
+                    elif key == 'namespace':
+                        current_namespace = val
                 if current_type == 'pbs' and current_name and current_server and current_datastore:
                     repo = f"{current_username or 'root@pam'}@{current_server}:{current_datastore}"
                     if (current_name, repo) not in seen:
                         repos.append({
                             'name': current_name,
                             'repository': repo,
+                            'namespace': current_namespace or '',
                             'fingerprint': current_fingerprint,
                             'source': 'proxmox',
                         })
@@ -17542,6 +19128,7 @@ def _list_pbs_destinations() -> list:
                         repos.append({
                             'name': name,
                             'repository': repo,
+                            'namespace': _resolve_pbs_namespace_sidecar(name),
                             # A manual destination never reaches
                             # storage.cfg, so the sidecar is the only
                             # place its fingerprint exists.
@@ -17551,10 +19138,6 @@ def _list_pbs_destinations() -> list:
                         seen.add((name, repo))
         except OSError:
             pass
-    # Annotate each repo with the jobs that currently depend on it so
-    # the UI can warn before deleting a destination that's in use.
-    for r in repos:
-        r['jobs_using'] = _jobs_using_pbs(r['repository'])
     return repos
 
 
@@ -17677,13 +19260,22 @@ def _delete_job_internal(job_id: str) -> None:
             pass
 
 
-def _jobs_using_pbs(repo: str) -> list:
+def _jobs_using_pbs(repo: str, name: str = '') -> list:
     """Return the list of job_ids whose .env points at this PBS
-    repository. Used by the DELETE-destination confirm flow so the
-    operator sees what gets cascade-removed."""
+    destination: by name and repository when the job records a name, by
+    repository otherwise. Used by the DELETE-destination confirm flow
+    so the operator sees what gets cascade-removed."""
     if not repo or not os.path.isdir(_BACKUP_JOBS_DIR):
         return []
     out: list = []
+    dests = _pbs_destinations_raw() if name else []
+    known = {(d.get('name'), d.get('repository')) for d in dests}
+    # A job without a name on a repository whose destinations disagree
+    # on the namespace writes to the datastore root, so it belongs to
+    # the destinations without one.
+    own_ns = next(((d.get('namespace') or '') for d in dests
+                   if d.get('name') == name and d.get('repository') == repo), '')
+    nameless_here = not own_ns or _pbs_repo_namespace(dests, repo, None) is not None
     for fname in os.listdir(_BACKUP_JOBS_DIR):
         if not fname.endswith('.env'):
             continue
@@ -17691,7 +19283,16 @@ def _jobs_using_pbs(repo: str) -> list:
             env = _parse_job_env(f'{_BACKUP_JOBS_DIR}/{fname}')
         except OSError:
             continue
-        if env.get('BACKEND') == 'pbs' and env.get('PBS_REPOSITORY') == repo:
+        if env.get('BACKEND') != 'pbs':
+            continue
+        job_dest = _pbs_job_destination(env)
+        job_repo = env.get('PBS_REPOSITORY') or ''
+        # A job whose destination no longer exists runs by repository.
+        if job_dest and name and (job_dest, job_repo) in known:
+            belongs = job_dest == name and job_repo == repo
+        else:
+            belongs = job_repo == repo and nameless_here
+        if belongs:
             out.append(fname[:-4])
     return out
 
@@ -18935,7 +20536,8 @@ def api_pbs_recovery_available():
     bury each other."""
     out: list = []
     errors: list = []
-    for repo in _list_pbs_destinations():
+    dests = _list_pbs_destinations()
+    for repo in dests:
         pwd = _resolve_pbs_password(repo['name'])
         if not pwd:
             errors.append({'repo_name': repo['name'], 'error': 'no password available'})
@@ -18945,25 +20547,34 @@ def api_pbs_recovery_available():
         fp = _resolve_pbs_fingerprint(repo['name'])
         if fp:
             env['PBS_FINGERPRINT'] = fp
-        try:
-            r = subprocess.run(
-                ['proxmox-backup-client', 'snapshot', 'list',
-                 '--repository', repo['repository'], '--output-format', 'json'],
-                capture_output=True, text=True, timeout=30, env=env,
-            )
-        except (subprocess.TimeoutExpired, OSError) as e:
-            errors.append({'repo_name': repo['name'], 'error': str(e)})
-            continue
-        if r.returncode != 0:
-            errors.append({'repo_name': repo['name'], 'error': (r.stderr.strip() or r.stdout.strip())[:200]})
-            continue
-        try:
-            items = json.loads(r.stdout)
-        except (json.JSONDecodeError, ValueError):
-            continue
+        listed: list = []
+        for index, ns in enumerate(_pbs_listing_namespaces(repo, dests)):
+            where = {**repo, 'namespace': ns}
+            try:
+                r = subprocess.run(
+                    ['proxmox-backup-client', 'snapshot', 'list',
+                     '--repository', repo['repository'], *_pbs_ns_args(where),
+                     '--output-format', 'json'],
+                    capture_output=True, text=True, timeout=30, env=env,
+                )
+            except (subprocess.TimeoutExpired, OSError) as e:
+                if index == 0:
+                    errors.append({'repo_name': repo['name'], 'error': str(e)})
+                continue
+            # The datastore root is only a fallback: a token limited to
+            # the namespace is refused there, and that is no error.
+            if r.returncode != 0:
+                if index == 0:
+                    errors.append({'repo_name': repo['name'],
+                                   'error': _pbs_client_error((r.stderr.strip() or r.stdout.strip())[:200], where)})
+                continue
+            try:
+                listed.extend((ns, it) for it in json.loads(r.stdout))
+            except (json.JSONDecodeError, ValueError, TypeError):
+                continue
         # Group by backup-id (per source host) and keep the newest.
         latest: dict = {}
-        for it in items:
+        for ns, it in listed:
             if it.get('backup-type') != 'host':
                 continue
             bid = it.get('backup-id') or ''
@@ -18981,6 +20592,7 @@ def api_pbs_recovery_available():
                 latest[bid] = {
                     'repo_name': repo['name'],
                     'repo_repository': repo['repository'],
+                    'repo_namespace': ns,
                     'backup_id': bid,
                     'source_host': _pbs_keyrecovery_source_host(bid),
                     'backup_time': t,
@@ -19014,6 +20626,9 @@ def api_pbs_recovery_restore():
             break
     if not repo:
         return jsonify({'error': f'PBS repository "{repo_name}" not found'}), 404
+    repo = _pbs_dest_at(repo, payload)
+    if not repo:
+        return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     pwd = _resolve_pbs_password(repo_name)
     if not pwd:
         return jsonify({'error': f'no password available for PBS "{repo_name}"'}), 400
@@ -19031,11 +20646,12 @@ def api_pbs_recovery_restore():
         r = subprocess.run(
             ['proxmox-backup-client', 'restore', snapshot,
              'keyrecovery.conf', blob_path,
-             '--repository', repo['repository']],
+             '--repository', repo['repository'], *_pbs_ns_args(repo)],
             capture_output=True, text=True, timeout=60, env=env,
         )
         if r.returncode != 0:
-            return jsonify({'error': f'PBS restore failed: {(r.stderr.strip() or r.stdout.strip())[:200]}'}), 500
+            err = _pbs_client_error((r.stderr.strip() or r.stdout.strip())[:200], repo)
+            return jsonify({'error': f'PBS restore failed: {err}'}), 500
         if not os.path.isfile(blob_path):
             return jsonify({'error': 'PBS restore did not produce a blob'}), 500
         # Decrypt to a temp file first; only rename onto the real
@@ -19508,10 +21124,18 @@ def api_host_backups_job_create():
 
     # Backend-specific fields
     if backend == 'pbs':
+        pbs_dest_name = (payload.get('pbs_destination') or '').strip()
         pbs_repo = (payload.get('pbs_repository') or '').strip()
         pbs_pass = payload.get('pbs_password') or ''
+        pbs_dest = _pbs_destination_for(pbs_dest_name, pbs_repo)
+        if pbs_dest_name and not pbs_dest:
+            return jsonify({'error': f"PBS destination '{pbs_dest_name}' not found"}), 400
+        if pbs_dest:
+            pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
+        if not pbs_pass and pbs_dest:
+            pbs_pass = _pbs_destination_password(pbs_dest)
         # When the operator picked an existing PBS destination from the
         # dropdown the password isn't typed again — auto-resolve it from
         # the saved configs (proxmenux manual sidecar OR /etc/pve/priv/
@@ -19529,6 +21153,9 @@ def api_host_backups_job_create():
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
         pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
+        if not pbs_fingerprint and pbs_dest:
+            pbs_fingerprint = (pbs_dest.get('fingerprint')
+                               or _resolve_pbs_fingerprint(pbs_dest['name']))
         if not pbs_fingerprint:
             pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Client-side encryption. Three modes:
@@ -19548,6 +21175,8 @@ def api_host_backups_job_create():
             return jsonify({'error': "pbs_encrypt_mode must be 'none', 'new' or 'existing'"}), 400
 
         lines.append(f'PBS_REPOSITORY={pbs_repo}')
+        # The runner reads the destination's namespace by this name.
+        lines.extend(_pbs_destination_line(pbs_dest))
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_fingerprint:
@@ -19755,6 +21384,8 @@ def _backup_job_detail(env_file: str) -> dict:
         'pve_parent_job_id': raw.get('PVE_PARENT_JOB') or None,
         'retention': {k: v for k, v in retention.items() if v is not None},
         'pbs_repository': raw.get('PBS_REPOSITORY') or None,
+        'pbs_destination': raw.get('PBS_DESTINATION') or None,
+        'pbs_namespace': (_pbs_job_namespace(raw) or None) if raw.get('BACKEND') == 'pbs' else None,
         'pbs_backup_id': raw.get('PBS_BACKUP_ID') or None,
         'pbs_fingerprint': raw.get('PBS_FINGERPRINT') or None,
         'has_pbs_password': bool(raw.get('PBS_PASSWORD')),
@@ -19995,7 +21626,20 @@ def api_host_backups_job_update(job_id):
 
     # Backend-specific
     if backend == 'pbs':
-        pbs_repo = (payload.get('pbs_repository') or existing.get('PBS_REPOSITORY') or '').strip()
+        pbs_dest_name = (payload.get('pbs_destination') or '').strip()
+        payload_repo = (payload.get('pbs_repository') or '').strip()
+        pbs_repo = (payload_repo or existing.get('PBS_REPOSITORY') or '').strip()
+        pbs_dest = _pbs_destination_for(pbs_dest_name, payload_repo) if pbs_dest_name else None
+        if pbs_dest_name and not pbs_dest:
+            return jsonify({'error': f"PBS destination '{pbs_dest_name}' not found"}), 400
+        if not pbs_dest_name:
+            kept = existing.get('PBS_DESTINATION') or ''
+            if kept and (not payload_repo or payload_repo == existing.get('PBS_REPOSITORY')):
+                pbs_dest = _pbs_destination_for(kept, pbs_repo)
+            if not pbs_dest:
+                pbs_dest = _pbs_destination_for('', pbs_repo)
+        if pbs_dest:
+            pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
         # Empty-string password means "keep the existing one"; missing
@@ -20004,11 +21648,18 @@ def api_host_backups_job_update(job_id):
         # ALSO empty (e.g. job created against a PVE-managed PBS where
         # the password lives in /etc/pve/priv/storage/<name>.pw), fall
         # through to _resolve_pbs_password so the runner doesn't choke.
+        # A job moved to another repository never keeps the old secret
+        # or fingerprint: they belong to the previous server.
+        moved = pbs_repo != (existing.get('PBS_REPOSITORY') or '').strip()
         new_pass = payload.get('pbs_password')
-        if new_pass is None or new_pass == '':
-            pbs_pass = existing.get('PBS_PASSWORD', '')
-        else:
+        if new_pass:
             pbs_pass = new_pass
+        elif moved:
+            pbs_pass = ''
+        else:
+            pbs_pass = existing.get('PBS_PASSWORD', '')
+        if not pbs_pass and pbs_dest:
+            pbs_pass = _pbs_destination_password(pbs_dest)
         if not pbs_pass:
             for dest in _list_pbs_destinations():
                 if dest.get('repository') == pbs_repo:
@@ -20019,7 +21670,11 @@ def api_host_backups_job_update(job_id):
         if not pbs_backup_id:
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint') or existing.get('PBS_FINGERPRINT') or '').strip()
+        pbs_fingerprint = (payload.get('pbs_fingerprint')
+                           or ('' if moved else existing.get('PBS_FINGERPRINT')) or '').strip()
+        if not pbs_fingerprint and pbs_dest:
+            pbs_fingerprint = (pbs_dest.get('fingerprint')
+                               or _resolve_pbs_fingerprint(pbs_dest['name']))
         if not pbs_fingerprint:
             pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption: matches job-create + manual-run. The Web sends
@@ -20040,6 +21695,7 @@ def api_host_backups_job_update(job_id):
         if pbs_encrypt_mode not in ('none', 'new', 'existing'):
             return jsonify({'error': "pbs_encrypt_mode must be 'none', 'new' or 'existing'"}), 400
         lines.append(f'PBS_REPOSITORY={pbs_repo}')
+        lines.extend(_pbs_destination_line(pbs_dest))
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_encrypt_mode == 'new':
@@ -20219,10 +21875,18 @@ def api_host_backups_manual_run():
     ]
 
     if backend == 'pbs':
+        pbs_dest_name = (payload.get('pbs_destination') or '').strip()
         pbs_repo = (payload.get('pbs_repository') or '').strip()
+        pbs_dest = _pbs_destination_for(pbs_dest_name, pbs_repo)
+        if pbs_dest_name and not pbs_dest:
+            return jsonify({'error': f"PBS destination '{pbs_dest_name}' not found"}), 400
+        if pbs_dest:
+            pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
         pbs_pass = payload.get('pbs_password') or ''
+        if not pbs_pass and pbs_dest:
+            pbs_pass = _pbs_destination_password(pbs_dest)
         pbs_backup_id = (payload.get('pbs_backup_id') or '').strip()
         if not pbs_backup_id:
             import socket
@@ -20234,6 +21898,9 @@ def api_host_backups_manual_run():
             # form when they need a separate retention bucket.
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
         pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
+        if not pbs_fingerprint and pbs_dest:
+            pbs_fingerprint = (pbs_dest.get('fingerprint')
+                               or _resolve_pbs_fingerprint(pbs_dest['name']))
         if not pbs_fingerprint:
             pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption mode: matches the job-create endpoint exactly.
@@ -20251,6 +21918,7 @@ def api_host_backups_manual_run():
         if pbs_encrypt_mode not in ('none', 'new', 'existing'):
             return jsonify({'error': "pbs_encrypt_mode must be 'none', 'new' or 'existing'"}), 400
         lines.append(f'PBS_REPOSITORY={pbs_repo}')
+        lines.extend(_pbs_destination_line(pbs_dest))
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_fingerprint:
@@ -20580,10 +22248,10 @@ def api_host_backups_dest_borg_remove(name):
 @require_auth
 def api_host_backups_dest_pbs_add():
     """Add a manual PBS configuration. Body: {name, server, datastore,
-    username, password, fingerprint?}. Writes name|repo to
+    username, password, fingerprint?, namespace?}. Writes name|repo to
     pbs-manual-configs.txt, plus pbs-pass-<name>.txt and (optionally)
-    pbs-fingerprint-<name>.txt — the same layout hb_configure_pbs_manual
-    produces."""
+    pbs-fingerprint-<name>.txt and pbs-namespace-<name>.txt — the same
+    layout hb_configure_pbs_manual produces."""
     payload = request.get_json(silent=True) or {}
     name = _safe_dest_name(payload.get('name'))
     if not name:
@@ -20593,8 +22261,12 @@ def api_host_backups_dest_pbs_add():
     username = (payload.get('username') or 'root@pam').strip()
     password = payload.get('password') or ''
     fingerprint = (payload.get('fingerprint') or '').strip()
+    namespace = (payload.get('namespace') or '').strip()
     if not server or not datastore:
         return jsonify({'error': 'server and datastore are required'}), 400
+    if not _valid_pbs_namespace(namespace):
+        return jsonify({'error': 'invalid namespace: up to 7 levels separated by /, '
+                                 'each made of letters, digits, _, - or .'}), 400
     # POST is upsert-by-name: if `name` already exists and password
     # is omitted, keep the saved one (the edit-destination flow uses
     # this to update server/datastore/fingerprint without forcing
@@ -20647,9 +22319,18 @@ def api_host_backups_dest_pbs_add():
                     os.remove(fp_file)
             except OSError:
                 pass
+        # Clients that do not send the field leave the namespace as it is.
+        ns_file = f'{_BACKUP_STATE_DIR}/pbs-namespace-{name}.txt'
+        if namespace:
+            with open(ns_file, 'w') as f:
+                f.write(namespace)
+            os.chmod(ns_file, 0o600)
+        elif 'namespace' in payload and os.path.exists(ns_file):
+            os.remove(ns_file)
     except OSError as e:
         return jsonify({'error': f'failed to persist PBS config: {e}'}), 500
-    return jsonify({'status': 'ok', 'name': name, 'repository': repo})
+    return jsonify({'status': 'ok', 'name': name, 'repository': repo,
+                    'namespace': _resolve_pbs_namespace_sidecar(name)})
 
 
 @app.route('/api/host-backups/destinations/pbs/<name>', methods=['DELETE'])
@@ -20670,13 +22351,14 @@ def api_host_backups_dest_pbs_remove(name):
     if force:
         # Find the repo string for this name first, then look up the
         # jobs that depend on it. We do this BEFORE deleting the
-        # config so the lookup still works.
-        for d in _list_pbs_destinations():
-            if d.get('name') == safe:
-                for jid in _jobs_using_pbs(d.get('repository') or ''):
-                    _delete_job_internal(jid)
-                    cascaded.append(jid)
-                break
+        # config so the lookup still works. A storage with the same name
+        # is not this destination.
+        for d in _pbs_destinations_raw():
+            if d.get('name') == safe and d.get('source') == 'manual':
+                for jid in _jobs_using_pbs(d.get('repository') or '', safe):
+                    if jid not in cascaded:
+                        _delete_job_internal(jid)
+                        cascaded.append(jid)
     cfg = f'{_BACKUP_STATE_DIR}/pbs-manual-configs.txt'
     if not os.path.exists(cfg):
         return jsonify({'error': 'no manual PBS configs file'}), 404
@@ -20692,6 +22374,7 @@ def api_host_backups_dest_pbs_remove(name):
     for f in (
         f'{_BACKUP_STATE_DIR}/pbs-pass-{safe}.txt',
         f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{safe}.txt',
+        f'{_BACKUP_STATE_DIR}/pbs-namespace-{safe}.txt',
     ):
         try:
             if os.path.exists(f):
@@ -21057,7 +22740,7 @@ def _pbs_secret_for(repo_name: str) -> tuple[str, str]:
     return pass_text, fp_text
 
 
-def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, str | None]:
+def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15, dests=None) -> tuple[list, str | None]:
     """Run proxmox-backup-client snapshot list for one PBS config and
     return (snapshots, error). Snapshots come back as the raw JSON the
     client emits, with the source repo name attached for the UI."""
@@ -21067,24 +22750,35 @@ def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, s
     env = {**os.environ, 'PBS_PASSWORD': pwd}
     if fp:
         env['PBS_FINGERPRINT'] = fp
-    try:
-        r = subprocess.run(
-            ['proxmox-backup-client', 'snapshot', 'list',
-             '--repository', repo['repository'],
-             '--output-format', 'json'],
-            capture_output=True, text=True, timeout=timeout, env=env,
-        )
-    except (subprocess.TimeoutExpired, OSError) as e:
-        return [], str(e)
-    if r.returncode != 0:
-        return [], (r.stderr.strip() or r.stdout.strip() or
-                    f'proxmox-backup-client exited {r.returncode}')
-    try:
-        items = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        return [], 'snapshot list output was not valid JSON'
+    listed: list = []
+    error = None
+    for index, ns in enumerate(_pbs_listing_namespaces(repo, dests)):
+        where = {**repo, 'namespace': ns}
+        try:
+            r = subprocess.run(
+                ['proxmox-backup-client', 'snapshot', 'list',
+                 '--repository', repo['repository'], *_pbs_ns_args(where),
+                 '--output-format', 'json'],
+                capture_output=True, text=True, timeout=timeout, env=env,
+            )
+        except (subprocess.TimeoutExpired, OSError) as e:
+            if index == 0:
+                error = str(e)
+            continue
+        # The datastore root is only a fallback: a token limited to the
+        # namespace is refused there, and that is no error.
+        if r.returncode != 0:
+            if index == 0:
+                error = _pbs_client_error(r.stderr.strip() or r.stdout.strip() or
+                                          f'proxmox-backup-client exited {r.returncode}', where)
+            continue
+        try:
+            listed.extend((ns, it) for it in json.loads(r.stdout))
+        except (json.JSONDecodeError, TypeError):
+            if index == 0:
+                error = 'snapshot list output was not valid JSON'
     out: list = []
-    for it in items:
+    for ns, it in listed:
         backup_type = it.get('backup-type', '')
         # The host-backup tab lists ONLY backups taken with the
         # ProxMenux host-backup flow (`backup-type: host`). PBS
@@ -21124,6 +22818,7 @@ def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, s
             'backend': 'pbs',
             'repo_name': repo['name'],
             'repo_repository': repo['repository'],
+            'repo_namespace': ns,
             'snapshot': snapshot,
             'backup_type': backup_type,
             'backup_id': backup_id,
@@ -21135,7 +22830,7 @@ def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15) -> tuple[list, s
             'fingerprint': it.get('fingerprint'),
             'encrypted': encrypted,
         })
-    return out, None
+    return out, error
 
 
 @app.route('/api/host-backups/remote-archives', methods=['GET'])
@@ -21150,8 +22845,9 @@ def api_host_backups_remote_archives():
     errors: list = []
 
     if backend_filter in ('', 'pbs'):
-        for repo in _list_pbs_destinations():
-            items, err = _list_pbs_snapshots_for_repo(repo)
+        pbs_dests = _list_pbs_destinations()
+        for repo in pbs_dests:
+            items, err = _list_pbs_snapshots_for_repo(repo, dests=pbs_dests)
             if err:
                 errors.append({'backend': 'pbs', 'repo_name': repo['name'], 'error': err})
             snapshots.extend(items)
@@ -21201,6 +22897,9 @@ def api_host_backups_remote_archive_delete():
         repo = next((r for r in _list_pbs_destinations() if r['name'] == repo_nm), None)
         if not repo:
             return jsonify({'error': f"PBS destination '{repo_nm}' not found"}), 404
+        repo = _pbs_dest_at(repo, payload)
+        if not repo:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
         pwd, fp = _pbs_secret_for(repo_nm)
         if not pwd:
             return jsonify({'error': f"no password available for PBS repo '{repo_nm}'"}), 400
@@ -21210,14 +22909,14 @@ def api_host_backups_remote_archive_delete():
         try:
             r = subprocess.run(
                 ['proxmox-backup-client', 'snapshot', 'forget',
-                 snapshot, '--repository', repo['repository']],
+                 snapshot, '--repository', repo['repository'], *_pbs_ns_args(repo)],
                 capture_output=True, text=True, timeout=30, env=env,
             )
         except (subprocess.TimeoutExpired, OSError) as e:
             return jsonify({'error': str(e)}), 500
         if r.returncode != 0:
-            msg = (r.stderr.strip() or r.stdout.strip() or
-                   f'proxmox-backup-client exited {r.returncode}')
+            msg = _pbs_client_error(r.stderr.strip() or r.stdout.strip() or
+                                    f'proxmox-backup-client exited {r.returncode}', repo)
             # Surface PBS's own "protected" error as a 409 so the UI
             # can show a clearer message than the generic 500.
             status = 409 if 'protected' in msg.lower() else 500
@@ -21540,13 +23239,13 @@ def _run_pbs_export(task_id: str, repo: dict, snapshot: str, output_path: str):
         target_tree = os.path.join(staging, 'tree')
         os.makedirs(target_tree, exist_ok=True)
         cmd = ['proxmox-backup-client', 'restore',
-               '--repository', repo['repository']]
+               '--repository', repo['repository'], *_pbs_ns_args(repo)]
         if os.path.isfile(_PBS_KEYFILE_PATH):
             cmd.extend(['--keyfile', _PBS_KEYFILE_PATH])
         cmd.extend([snapshot, 'hostcfg.pxar', target_tree])
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, env=env)
         if r.returncode != 0:
-            err = (r.stderr.strip() or 'pbs restore failed')
+            err = _pbs_client_error(r.stderr.strip() or 'pbs restore failed', repo)
             # Fingerprint mismatch is the most common encrypted-restore
             # failure and the error message alone doesn't tell the
             # operator whether the installed keyfile is the wrong one
@@ -21621,6 +23320,9 @@ def api_host_backups_remote_archive_export():
         repo = next((r for r in _list_pbs_destinations() if r['name'] == repo_name), None)
         if not repo:
             return jsonify({'error': f'PBS repo not found: {repo_name}'}), 404
+        repo = _pbs_dest_at(repo, payload)
+        if not repo:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     else:
         repo = next((r for r in _list_borg_destinations() if r['name'] == repo_name), None)
         if not repo:
@@ -21800,7 +23502,7 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
         if fp:
             env['PBS_FINGERPRINT'] = fp
         cmd = ['proxmox-backup-client', 'restore',
-               '--repository', repo_dict['repository'],
+               '--repository', repo_dict['repository'], *_pbs_ns_args(repo_dict),
                snapshot, 'hostcfg.pxar', staging]
         if os.path.isfile(_PBS_KEYFILE_PATH):
             cmd.extend(['--keyfile', _PBS_KEYFILE_PATH])
@@ -21809,7 +23511,8 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
         except (subprocess.TimeoutExpired, OSError) as e:
             return False, str(e)
         if r.returncode != 0:
-            return False, (r.stderr.strip() or r.stdout.strip() or 'pbs restore failed')[:500]
+            return False, _pbs_client_error(
+                (r.stderr.strip() or r.stdout.strip() or 'pbs restore failed')[:500], repo_dict)
         return True, None
 
     if source == 'borg':
@@ -22032,6 +23735,9 @@ def api_host_backups_inspect_archive():
                 break
         if not repo_dict:
             return jsonify({'error': f'PBS repo "{repo_name}" not configured'}), 404
+        repo_dict = _pbs_dest_at(repo_dict, payload)
+        if not repo_dict:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     elif source == 'borg':
         repo_name = (payload.get('repo_name') or '').strip()
         snapshot = (payload.get('snapshot') or '').strip()
@@ -22137,6 +23843,9 @@ def api_host_backups_restore_prepare():
                 break
         if not repo_dict:
             return jsonify({'error': f'PBS repo "{repo_name}" not configured'}), 404
+        repo_dict = _pbs_dest_at(repo_dict, payload)
+        if not repo_dict:
+            return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
     elif source == 'borg':
         repo_name = (payload.get('repo_name') or '').strip()
         snapshot = (payload.get('snapshot') or '').strip()
@@ -22749,6 +24458,15 @@ _DOCKER_ENGINE_INTEGRATED_COMMAND = (
     'update_docker_engine.py --vmid "$VMID"'
 )
 _scheduled_fired_this_minute: set = set()
+# Scheduled OCI updates share the engine's registry lock: they run one after
+# another, and one that finds the registry busy waits and tries again. Each
+# waits for the runs queued before it, however long they take: a container
+# whose previous run is still queued or running is not queued again.
+_SCHEDULED_OCI_LOCK = threading.Lock()
+_SCHEDULED_OCI_QUEUED: set = set()
+_SCHEDULED_OCI_QUEUED_LOCK = threading.Lock()
+_SCHEDULED_OCI_BUSY_ATTEMPTS = 3
+_SCHEDULED_OCI_BUSY_WAIT = 120
 _LXC_UPDATE_LOG_DIR = "/usr/local/share/proxmenux/logs/lxc-updates"
 _LXC_UPDATE_LOG_RE = re.compile(r'^[1-9][0-9]*-scheduled-[a-f0-9]{32}\.log$')
 _LXC_UPDATE_LOG_KEEP_PER_CT = 10
@@ -23203,7 +24921,7 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
     reboot_packages: list[str] = []
     reboot_check_error: str | None = None
 
-    def finish(status: str, actual_target: str, executed: list[str]) -> dict:
+    def finish(status: str, actual_target: str, executed: list[str], notify: bool = True) -> dict:
         reason = '; '.join(dict.fromkeys(value for value in reasons if value)) or None
         duration_seconds = max(0, int(time.monotonic() - started_at))
         labels = _lxc_update_target_labels(requested_targets, [], before)
@@ -23245,6 +24963,7 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
             before_snapshot=before,
             reboot_required=reboot_required,
             reboot_packages=reboot_packages,
+            **({} if notify else {'notify': False}),
         )
         return {
             'status': status,
@@ -23275,40 +24994,95 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
         # may have intentionally stopped the CT after the scheduler's first
         # observation, and the OCI transaction can start a replacement CT
         # while validating its new image.
-        if _fast_guest_status(vmid, 'lxc') != 'running':
-            reason_code = 'stopped_container'
-            reasons.append('container was stopped before scheduled update could begin')
+        with _SCHEDULED_OCI_QUEUED_LOCK:
+            already_queued = vmid in _SCHEDULED_OCI_QUEUED
+            if not already_queued:
+                _SCHEDULED_OCI_QUEUED.add(vmid)
+        if already_queued:
+            reasons.append('the previous scheduled update of this container is still running')
             return finish('skipped', 'oci_image', [])
-        command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
-                   'manage', str(vmid), '--action', 'update', '--unattended']
-        storage = (sched.get('backup_storage') or '').strip()
-        if sched.get('backup') and storage:
-            command += ['--keep-backup', storage]
-        command.append('--acknowledge-external-data')
-        delay = int(sched.get('release_delay_days') or 0)
-        if delay > 0:
-            command += ['--min-image-age-days', str(delay)]
         try:
-            proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                  timeout=4 * 3600, env=dict(os.environ, TERM='dumb'))
-        except subprocess.TimeoutExpired:
-            reasons.append('the OCI image update did not finish in time')
-            return finish('failure', 'oci_image', [])
-        output = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\r', '', (proc.stdout or '') + (proc.stderr or ''))
-        _append_lxc_update_log(log_path, output)
+            _SCHEDULED_OCI_LOCK.acquire()
+            try:
+                started_at = time.monotonic()
+                before = _lxc_update_snapshot(vmid)
+                if _fast_guest_status(vmid, 'lxc') != 'running':
+                    reason_code = 'stopped_container'
+                    reasons.append('container was stopped before scheduled update could begin')
+                    return finish('skipped', 'oci_image', [])
+                # A backup can bring a protected application to a host still
+                # running an engine that does not know exit code 15.
+                import oci_instance_info
+                if (not os.path.isfile(oci_instance_info.update_protection_script())
+                        and oci_instance_info.info(vmid).get('updates_blocked')):
+                    reason_code = 'oci_updates_blocked'
+                    reasons.append('OCI image updates are blocked for this application')
+                    return finish('skipped', 'oci_image', [], notify=False)
+                command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
+                           'manage', str(vmid), '--action', 'update', '--unattended']
+                storage = (sched.get('backup_storage') or '').strip()
+                if sched.get('backup') and storage:
+                    command += ['--keep-backup', storage]
+                command.append('--acknowledge-external-data')
+                delay = int(sched.get('release_delay_days') or 0)
+                if delay > 0:
+                    command += ['--min-image-age-days', str(delay)]
+                # No time limit: the update runs in a scope of its own and this run
+                # waits for its result, however long the image takes to download.
+                for attempt in range(1, _SCHEDULED_OCI_BUSY_ATTEMPTS + 1):
+                    proc = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                          env=dict(os.environ, TERM='dumb'))
+                    output = re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Z0-9]|\r', '', (proc.stdout or '') + (proc.stderr or ''))
+                    _append_lxc_update_log(log_path, output)
+                    if proc.returncode != 3 or attempt == _SCHEDULED_OCI_BUSY_ATTEMPTS:
+                        break
+                    _append_lxc_update_log(log_path, f'Another OCI operation was running; trying again in {_SCHEDULED_OCI_BUSY_WAIT}s\n')
+                    time.sleep(_SCHEDULED_OCI_BUSY_WAIT)
+            finally:
+                _SCHEDULED_OCI_LOCK.release()
+        finally:
+            with _SCHEDULED_OCI_QUEUED_LOCK:
+                _SCHEDULED_OCI_QUEUED.discard(vmid)
+        # The exit codes of `manage --unattended`.
         if proc.returncode == 0:
             return finish('success', 'oci_image', ['oci_image'])
-        if proc.returncode == 5:
+        if proc.returncode == 11:
+            reasons.append('the image is already up to date')
+            return finish('skipped', 'oci_image', [], notify=False)
+        if proc.returncode == 15:
+            reason_code = 'oci_updates_blocked'
+            reasons.append('OCI image updates are blocked for this application')
+            return finish('skipped', 'oci_image', [], notify=False)
+        if proc.returncode in (5, 8, 13):
             deferred_targets.append('oci_image')
-            reasons.append(f'the new image is younger than {delay} days')
+            reasons.append({
+                5: f'the new image was first seen less than {delay} days ago',
+                8: 'the registry could not be read to check the age of the new image',
+                13: f'the image tag keeps moving to new images; none was first seen at least {delay} days ago',
+            }[proc.returncode])
             return finish('deferred', 'oci_image', [])
-        if proc.returncode == 4:
-            reasons.append('the container has changes made outside ProxMenux; review them in OCI manager Apps')
+        if proc.returncode == 14:
+            # Replacing the container deletes its snapshots in Proxmox: only a
+            # person agrees to lose them, from the menu or the Monitor.
+            reason_code = 'oci_snapshots'
+            reasons.append('has Proxmox snapshots; update it from the menu or the Monitor')
             return finish('skipped', 'oci_image', [])
-        if proc.returncode == 3:
-            reasons.append('another OCI operation was running')
+        skipped = {
+            2: 'the container is no longer a registered OCI application',
+            3: 'another OCI operation was running',
+            4: 'the update needs a decision that a scheduled run cannot take; run it from OCI manager Apps',
+            7: 'an interrupted OCI operation needs recovery; recover it in OCI manager Apps',
+            10: 'the container no longer matches its OCI record; it was not modified',
+        }
+        if proc.returncode in skipped:
+            reasons.append(skipped[proc.returncode])
             return finish('skipped', 'oci_image', [])
-        reasons.append('the OCI image update failed; the previous installation is restored when the update started')
+        if proc.returncode == 12:
+            reasons.append('the OCI image update failed; the previous installation was restored')
+        elif proc.returncode == 9:
+            reasons.append('the OCI image update failed and left an operation that needs recovery; recover it in OCI manager Apps')
+        else:
+            reasons.append('the OCI image update failed; the log of this run shows what was done')
         return finish('failure', 'oci_image', [])
     if not os.path.isfile(_APPLY_UPDATES_SCRIPT):
         reasons.append('update runner is not installed')
@@ -23602,6 +25376,14 @@ def _scheduler_loop():
 if __name__ == '__main__':
     import sys
     import logging
+
+    # A new token on every start, ready before any script reports.
+    try:
+        os.unlink(_INTERNAL_TOKEN_FILE)
+    except OSError:
+        pass
+    if _internal_token() is None:
+        print("[startup] internal route token could not be written", file=sys.stderr)
 
     # The root terminal menu shares the Monitor's checker and sidecar cache.
     # This local socket changes neither the web API nor its authentication.
@@ -23989,6 +25771,17 @@ if __name__ == '__main__':
             ssl_ctx = None
     
     try:
+        import plugin_access
+        plugin_access.configure(bool(ssl_ctx and ssl_loaded))
+    except Exception as e:
+        print(f"[ProxMenux] Plugin access not configured: {e}")
+    try:
+        import plugin_collector
+        plugin_collector.start()
+    except Exception as e:
+        print(f"[ProxMenux] Plugin collectors not started: {e}")
+
+    try:
         if ssl_ctx and ssl_loaded:
             # Try gevent with SSL for proper WebSocket (WSS) support
             try:
@@ -24057,6 +25850,7 @@ if __name__ == '__main__':
                 server = pywsgi.WSGIServer(
                     ('::', 8008),
                     app,
+                    handler_class=gevent_websocket_handler(),
                     ssl_context=ssl_context
                 )
                 gevent_available = True
@@ -24083,9 +25877,23 @@ if __name__ == '__main__':
                 print("[ProxMenux] Starting Flask server with SSL (using flask-sock for WebSockets)...")
                 app.run(host='::', port=8008, debug=False, ssl_context=ssl_context, threaded=True)
         else:
-            # HTTP mode - use Flask dev server (simpler, works fine without SSL)
-            print("[ProxMenux] Starting Flask server with HTTP...")
-            app.run(host='::', port=8008, debug=False, threaded=True)
+            # HTTP mode: gevent as well. Werkzeug's development server writes
+            # an HTTP response onto the stream after a WebSocket closes, and
+            # Chromium browsers read it as a corrupt frame ("Invalid frame
+            # header") and reconnect (#782). Its request log stays off, as
+            # the Werkzeug one was.
+            try:
+                from gevent import pywsgi
+                print("[ProxMenux] Starting gevent server with HTTP...")
+                server = pywsgi.WSGIServer(
+                    ('::', 8008), app, handler_class=gevent_websocket_handler(), log=None
+                )
+                gevent_available = True
+                server.serve_forever()
+            except ImportError as e:
+                print(f"[ProxMenux] gevent not available ({e})")
+                print("[ProxMenux] Starting Flask server with HTTP...")
+                app.run(host='::', port=8008, debug=False, threaded=True)
     except Exception as e:
         if ssl_ctx and not gevent_available:
             print(f"[ProxMenux] SSL startup failed ({e}), falling back to HTTP")

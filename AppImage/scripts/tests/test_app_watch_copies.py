@@ -204,5 +204,16 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual(self.read()["apps"][0]["name"], "Sonarr")
 
 
+    def test_deleting_the_last_app_takes_both_copies(self):
+        self.ct.machine("1" * 32)
+        lxc_apps._write_sidecar(111, sidecar("Sonarr", "w-sonarr", 8989), copies=True)
+        self.assertIsNotNone(copies.read_container(111))
+        self.assertTrue(lxc_apps.delete_app(111, "a1b2c3d4e5f6"))
+        self.assertIsNone(self.read())
+        self.assertIsNone(copies.read_container(111))
+        self.assertIsNone(copies.read_cluster(111))
+        self.assertIsNone(lxc_apps.reconcile_copies(111))
+        self.assertIsNone(self.read())
+
 if __name__ == "__main__":
     unittest.main()

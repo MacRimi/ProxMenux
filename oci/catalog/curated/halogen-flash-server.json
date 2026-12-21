@@ -1,0 +1,567 @@
+{
+  "schema_version": "0.5.0",
+  "kind": "proxmenux.oci-template",
+  "id": "image-halogen-flash-server",
+  "status": "generated-unvalidated",
+  "catalog_ui": {
+    "title": {
+      "en_US": "Halogen Flash Server"
+    },
+    "tagline": {
+      "en_US": "LLM inference server for the AMD Strix Halo GPU (gfx1151) with OpenAI and Anthropic compatible APIs."
+    },
+    "description": {
+      "en_US": "Halogen Flash Server is an inference server written for one GPU only: the integrated GPU of the AMD Ryzen AI Max processors (Strix Halo, gfx1151). It runs Qwen3.8-Flash-Next, Qwen3.8-27B and Qwen4-35B-A3B and serves them on one port through OpenAI compatible (Chat Completions, Responses) and Anthropic compatible (Messages) APIs, with tool calls, structured output and optional image input. On the first start it downloads the chosen model from Hugging Face into the models volume. It does not include an interactive Web UI: clients such as Open WebUI, Home Assistant, Codex or Claude Code connect to its API. The engine is closed source and free to use under the Peonist EULA; the model weights have their own licenses."
+    },
+    "category": "ai",
+    "category_label": "AI / Coding & Dev-Tools",
+    "author": "Peonist",
+    "developer": "Peonist",
+    "icon": null,
+    "thumbnail": null,
+    "screenshots": [],
+    "architectures": [
+      "amd64"
+    ],
+    "launch": {
+      "scheme": "http",
+      "port": 8731,
+      "path": "/health"
+    },
+    "website": "https://peonist.ai/halogen/",
+    "documentation": "https://peonist-ai.github.io/halogen-flash-server/",
+    "repository": "https://github.com/peonist-ai/halogen-flash-server",
+    "tips": [
+      "It runs only on the integrated GPU of the AMD Ryzen AI Max processors (gfx1151). The host kernel needs CONFIG_HSA_AMD_SVM and the gfx1151 KFD fixes (Linux 6.18.4 or newer), and the UMA frame buffer in the BIOS should be set to its minimum.",
+      "OpenAI clients use http://<IP>:8731/v1 and Anthropic clients http://<IP>:8731. /health reports the version and the state of the engine.",
+      "Each installation serves one model: the tokenizer is kept beside the weights in /models. To serve another model, install another instance with its own models volume."
+    ],
+    "mini_changelog": [],
+    "display_version": null,
+    "updated_at": null
+  },
+  "source": {
+    "provider": "official",
+    "repository": "https://github.com/peonist-ai/halogen-flash-server",
+    "revision": "0f2d16acb6a556c2ea1877098b2af905487533e09379aab211ebfeecbdc21122",
+    "image_repository_url": "https://github.com/peonist-ai/halogen-flash-server/pkgs/container/halogen-flash-server",
+    "readme_pushed_at": "",
+    "compose_sha256": "0f2d16acb6a556c2ea1877098b2af905487533e09379aab211ebfeecbdc21122",
+    "generated_at": "2026-12-18T20:43:33+00:00"
+  },
+  "container_contract": {
+    "service_name": "halogen-flash-server",
+    "container_name": "halogen-flash-server",
+    "image": {
+      "reference": "ghcr.io/peonist-ai/halogen-flash-server:latest",
+      "registry": "ghcr.io",
+      "repository": "ghcr.io/peonist-ai/halogen-flash-server",
+      "tag": "latest",
+      "digest": null,
+      "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
+    },
+    "environment": [
+      {
+        "name": "HALOGEN_DOWNLOAD",
+        "example": "peonist-ai/halogen-qwen4-35b-a3b-ht4",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose",
+        "prompt": "Model to download on the first start",
+        "choices": [
+          {
+            "value": "peonist-ai/halogen-qwen4-35b-a3b-ht4",
+            "label": "Qwen4-35B-A3B (download of about 41 GB)"
+          },
+          {
+            "value": "peonist-ai/halogen-qwen3.8-flash-next",
+            "label": "Qwen3.8-Flash-Next (download of about 120 GB, 128 GB machines only)"
+          },
+          {
+            "value": "peonist-ai/halogen-qwen3.8-27b-ht4",
+            "label": "Qwen3.8-27B (download of about 15 GB)"
+          }
+        ]
+      },
+      {
+        "name": "HALOGEN_VISION_TOWER",
+        "example": "0",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose",
+        "prompt": "Image input",
+        "choices": [
+          {
+            "value": "0",
+            "label": "Text only"
+          },
+          {
+            "value": "1",
+            "label": "Text and images (about 2 GB more RAM)"
+          }
+        ]
+      },
+      {
+        "name": "HALOGEN_API_KEY",
+        "example": "",
+        "required": false,
+        "sensitive": true,
+        "source": "docker-compose",
+        "prompt": "API key the clients must send",
+        "enable_prompt": "Require an API key on the Halogen API?"
+      }
+    ],
+    "volumes": [
+      {
+        "id": "models",
+        "container_path": "/models",
+        "compose_source_example": "./models",
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume",
+          "host-bind"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 128
+        }
+      }
+    ],
+    "ports": [
+      {
+        "container_port": 8731,
+        "published_example": 8731,
+        "protocol": "tcp",
+        "required": true,
+        "proxmox_behavior": "listener-on-dedicated-lxc-address-no-nat"
+      }
+    ],
+    "related_services": [],
+    "restart": "unless-stopped",
+    "stop_grace_period": "60s",
+    "original_compose": "name: halogen-flash-server\nservices:\n  halogen-flash-server:\n    environment:\n      HALOGEN_API_KEY: ${GENERATED_HALOGEN_API_KEY}\n      HALOGEN_DOWNLOAD: peonist-ai/halogen-qwen4-35b-a3b-ht4\n      HALOGEN_VISION_TOWER: '0'\n    image: ghcr.io/peonist-ai/halogen-flash-server:latest\n    ports:\n    - 8731:8731\n    volumes:\n    - ./models:/models\n"
+  },
+  "compose_stack": {
+    "project_name": "halogen-flash-server",
+    "deployment_model": "one-native-oci-lxc-per-compose-service",
+    "user_experience": "single-application-install",
+    "main_service": "halogen-flash-server",
+    "service_count": 1,
+    "services": [
+      {
+        "name": "halogen-flash-server",
+        "image": "ghcr.io/peonist-ai/halogen-flash-server:latest",
+        "is_main": true,
+        "role": "frontend",
+        "vmid_offset": 0,
+        "depends_on": [],
+        "frontend_network": true,
+        "private_network": false,
+        "compose": {
+          "environment": {
+            "HALOGEN_API_KEY": "${GENERATED_HALOGEN_API_KEY}",
+            "HALOGEN_DOWNLOAD": "peonist-ai/halogen-qwen4-35b-a3b-ht4",
+            "HALOGEN_VISION_TOWER": "0"
+          },
+          "image": "ghcr.io/peonist-ai/halogen-flash-server:latest",
+          "ports": [
+            "8731:8731"
+          ],
+          "volumes": [
+            "./models:/models"
+          ]
+        }
+      }
+    ],
+    "top_level": {
+      "name": "halogen-flash-server"
+    },
+    "networking": {
+      "frontend": "selected-proxmox-bridge",
+      "private_required": false,
+      "private_creation": "automatic-create-if-missing",
+      "private_address_allocation": "automatic-static-address-per-service",
+      "service_discovery": "private-addresses-with-compose-service-host-aliases",
+      "dependency_external_access": "disabled-unless-service-publishes-ports",
+      "prompt_user_for_private_network": false
+    },
+    "storage": [
+      {
+        "id": "halogen-flash-server-volume-0",
+        "service": "halogen-flash-server",
+        "container_path": "/models",
+        "mode": "managed-volume",
+        "user_selectable": false,
+        "backup": true,
+        "shared_with_other_lxc": false,
+        "source_path": null,
+        "source_path_prompt": null
+      }
+    ],
+    "orchestration": {
+      "reserve_vmids_atomically": 1,
+      "start_order": [
+        "halogen-flash-server"
+      ],
+      "stop_order": [
+        "halogen-flash-server"
+      ],
+      "dependency_readiness": "compose-healthcheck-then-port-or-process-fallback",
+      "rollback_on_failure": "remove-new-rootfs-preserve-created-persistent-volumes"
+    },
+    "installer_inputs": {
+      "prompted": [
+        "stack_name",
+        "base_vmid",
+        "rootfs_storage",
+        "persistent_data_destinations",
+        "frontend_bridge",
+        "frontend_ipv4_mode"
+      ],
+      "automatic": [
+        "dependent_vmids",
+        "private_bridge",
+        "private_subnet",
+        "private_service_addresses",
+        "compose_service_aliases",
+        "generated_secrets",
+        "dependency_start_and_stop_order"
+      ],
+      "generated_secrets": [
+        {
+          "id": "halogen-api-key",
+          "strategy": "generate-cryptographically-random-at-install",
+          "bindings": [
+            {
+              "service": "halogen-flash-server",
+              "environment_variable": "HALOGEN_API_KEY"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "first_run": {
+    "endpoints": [
+      {
+        "label": "Halogen API (no Web UI)",
+        "scheme": "http",
+        "port": 8731,
+        "path": "/health",
+        "source": "halogen-http-api"
+      }
+    ],
+    "credentials": []
+  },
+  "proxmox": {
+    "runtime": "native-oci-lxc",
+    "technology_status": "proxmox-technology-preview",
+    "defaults": {
+      "unprivileged": true,
+      "ostype": "auto-from-image",
+      "cores": 16,
+      "memory_mb": 98304,
+      "swap_mb": 0,
+      "rootfs_size_gb": 16,
+      "rootfs_storage": "local-lvm",
+      "volume_storage": "local-lvm",
+      "template_storage": "local",
+      "bridge": "vmbr0",
+      "ipv4": "dhcp",
+      "firewall": true,
+      "host_managed_network": true,
+      "onboot": false,
+      "features": [
+        "nesting=1"
+      ],
+      "shutdown_timeout_seconds": 60
+    },
+    "image_metadata_policy": {
+      "entrypoint": "import-from-oci-image",
+      "cmd": "import-from-oci-image",
+      "environment": "import-image-env-then-apply-compose-overrides",
+      "user": "import-from-oci-image",
+      "working_dir": "import-from-oci-image",
+      "stop_signal": "import-from-oci-image"
+    },
+    "adaptations": [
+      {
+        "id": "imported-compose-source",
+        "upstream_behavior": "The source definition deploys the complete Docker Compose application model.",
+        "native_lxc_behavior": "The source model is preserved and remains blocked until every service option has a reviewed native Proxmox mapping.",
+        "reason": "Catalog import must not imply runtime compatibility.",
+        "behavioral_impact": "No automatic installation before review.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "rolling-latest-image",
+        "upstream_behavior": "A discovered Compose may pin a release tag or digest.",
+        "native_lxc_behavior": "ProxMenux selects the same image repository with the latest tag for catalog installations.",
+        "reason": "The automatic catalog intentionally offers rolling latest images; pinned versions belong to the future manual installer.",
+        "behavioral_impact": "The installed release can be newer than the discovered Compose revision.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "dedicated-lxc-network",
+        "upstream_behavior": "Docker publishes selected container ports on the Docker host.",
+        "native_lxc_behavior": "A reviewed native application will listen on its original container ports at a dedicated LXC address.",
+        "reason": "A native LXC has its own address and does not require Docker port NAT.",
+        "behavioral_impact": "Published ports are metadata; ProxMenux URLs use the matching container target port.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "compose-shm-size",
+        "upstream_behavior": "Compose sets the size of the container /dev/shm tmpfs.",
+        "native_lxc_behavior": "ProxMenux mounts a native LXC tmpfs at /dev/shm with the same requested capacity.",
+        "reason": "The OCI image runs directly as an LXC and therefore needs the equivalent Proxmox mount entry.",
+        "behavioral_impact": "None expected.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-command",
+        "upstream_behavior": "Compose replaces the image Cmd while retaining its Entrypoint.",
+        "native_lxc_behavior": "ProxMenux reads the official OCI Entrypoint and combines it with the Compose command as the native LXC init command.",
+        "reason": "Proxmox stores the effective OCI process as one entrypoint string.",
+        "behavioral_impact": "None expected.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-privileged-mode",
+        "upstream_behavior": "Compose selects whether the container runs in privileged mode.",
+        "native_lxc_behavior": "ProxMenux keeps the LXC unprivileged by default and exposes the broad Compose privilege request only as an explicit compatibility option.",
+        "reason": "A Compose privilege request is source metadata, not proof that the image technically requires a privileged LXC.",
+        "behavioral_impact": "A privileged LXC has weaker isolation from the Proxmox host.",
+        "validation": "native-equivalent"
+      },
+      {
+        "id": "compose-process-runtime",
+        "upstream_behavior": "Compose can replace Entrypoint, User and WorkingDir and request an init process or interactive terminal.",
+        "native_lxc_behavior": "ProxMenux applies the process overrides through native LXC init directives; lxc-init provides PID 1 supervision and the CT console provides terminal access.",
+        "reason": "The OCI process must start with the same identity, command and working directory without Docker.",
+        "behavioral_impact": "Compose stdin_open and tty become access through the Proxmox LXC console.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-healthcheck",
+        "upstream_behavior": "Docker periodically executes the declared container healthcheck.",
+        "native_lxc_behavior": "For a single-service LXC, ProxMenux translates HTTP localhost checks into a mandatory first-start service check.",
+        "reason": "Proxmox has no persistent Docker health state, while the installer still must detect a failed first boot.",
+        "behavioral_impact": "The check runs during installation rather than continuously after installation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-cpu-priority",
+        "upstream_behavior": "Docker cpu_shares sets a relative scheduling weight with 1024 as its neutral value.",
+        "native_lxc_behavior": "ProxMenux converts the relative weight to Proxmox cpuunits with 100 as its neutral value and lets the user review it.",
+        "reason": "Both settings express relative CPU priority on different scales.",
+        "behavioral_impact": "Rounding and Proxmox minimum limits can slightly change very low weights.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-resource-limits",
+        "upstream_behavior": "mem_limit sets the memory ceiling; ulimits sets process soft/hard resource limits.",
+        "native_lxc_behavior": "mem_limit supplies the editable Proxmox memory default, rounded up to MiB; ulimits maps to lxc.prlimit with -1 represented as unlimited.",
+        "reason": "Use native Proxmox memory and LXC prlimits, without a wrapper or changing the host kernel configuration.",
+        "behavioral_impact": "User-selected memory overrides Compose. Swap is a separate choice. Kernel restrictions still apply; nproc counts processes by real UID, not by container.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-network-identity",
+        "upstream_behavior": "Compose can set hostname, MAC address, extra hosts and attach a service to Docker networks.",
+        "native_lxc_behavior": "ProxMenux applies hostname and MAC to net0, writes additional host aliases into the LXC and uses its dedicated bridge connection for single-service networks.",
+        "reason": "A dedicated LXC has its own network namespace and does not need a Docker bridge per service.",
+        "behavioral_impact": "host-gateway resolves to the IPv4 address of the selected Proxmox bridge.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-network-mode",
+        "upstream_behavior": "Docker host mode removes Docker network isolation; bridge and default use a Docker-managed network.",
+        "native_lxc_behavior": "The OCI process uses the dedicated LXC network namespace directly, so host, bridge and default all listen on the LXC address without Docker NAT.",
+        "reason": "The LXC is the application host and already has its own address and port namespace.",
+        "behavioral_impact": "host means the LXC host, never the Proxmox host; this preserves Proxmox network isolation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-capabilities-and-sysctls",
+        "upstream_behavior": "Compose can add Linux capabilities and set kernel parameters in the container network namespace.",
+        "native_lxc_behavior": "ProxMenux validates requested capabilities against the native LXC capability set and writes namespaced network settings as lxc.sysctl directives.",
+        "reason": "A native OCI-LXC already starts with the namespaced capability set; lxc.cap.keep would incorrectly discard unrelated required capabilities.",
+        "behavioral_impact": "Host-global capabilities such as SYS_MODULE remain blocked until their host prerequisite is explicitly adapted.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "docker-engine-metadata",
+        "upstream_behavior": "Compose labels annotate Docker objects and the json-file logging driver rotates Docker-managed logs.",
+        "native_lxc_behavior": "Labels remain source metadata; Docker json-file settings are not applied because the OCI process runs directly under LXC.",
+        "reason": "There is no Docker object or Docker json-file log behind a native OCI-LXC application.",
+        "behavioral_impact": "Docker-only label consumers and Docker log-driver rotation do not exist in the native deployment.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-device-passthrough",
+        "upstream_behavior": "Compose passes host character devices or requests an NVIDIA runtime GPU.",
+        "native_lxc_behavior": "ProxMenux converts recognized device declarations to native Proxmox dev resources; NVIDIA profiles also inject compatible host driver libraries read-only.",
+        "reason": "Native OCI-LXC does not execute Docker device or NVIDIA runtime hooks.",
+        "behavioral_impact": "Hardware is exposed only after explicit user confirmation and host-path validation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-host-ipc",
+        "upstream_behavior": "ipc: host shares the Docker host IPC namespace, commonly to avoid Docker's small default shared-memory allocation.",
+        "native_lxc_behavior": "The application keeps the LXC IPC namespace and receives a configurable 1 GiB /dev/shm instead of sharing Proxmox host IPC.",
+        "reason": "Processes in a single native LXC already share one IPC namespace; retaining isolation is safer than exposing host IPC.",
+        "behavioral_impact": "The application cannot exchange IPC objects with processes on the Proxmox host.",
+        "validation": "not-requested-by-compose"
+      }
+    ],
+    "installer_profile": {
+      "volume_preparations": [
+        {
+          "container_path": "/models",
+          "remove_lost_found": true,
+          "owner_strategy": "mapped-root",
+          "only_when_mount_type": "managed-volume"
+        }
+      ],
+      "device_requests": [
+        {
+          "id": "amd-kfd",
+          "kind": "character-device",
+          "enable_prompt": "Pass the AMD compute device (/dev/kfd) to the container",
+          "enabled_default": true,
+          "required_for_runtime": true,
+          "path_prompt": "AMD compute device",
+          "host_path_default": "/dev/kfd",
+          "container_path_strategy": "same-as-host",
+          "mode": "0660",
+          "deny_write": false,
+          "gid_strategy": "host-device-gid"
+        },
+        {
+          "id": "gpu-render",
+          "kind": "character-device",
+          "enable_prompt": "Pass the AMD GPU render device to the container",
+          "enabled_default": true,
+          "required_for_runtime": true,
+          "path_prompt": "GPU render device",
+          "host_path_default": "/dev/dri/renderD128",
+          "container_path_strategy": "same-as-host",
+          "drm_vendor_ids": [
+            "0x1002"
+          ],
+          "mode": "0660",
+          "deny_write": false,
+          "gid_strategy": "host-device-gid"
+        }
+      ],
+      "tmpfs_mounts": [
+        {
+          "id": "compose-ipc-shm",
+          "container_path": "/dev/shm",
+          "default_size_mb": 8192,
+          "minimum_size_mb": 64,
+          "size_prompt": "Shared memory size for the GPU workload in MB",
+          "mount_options": [
+            "rw",
+            "nosuid",
+            "nodev"
+          ]
+        }
+      ],
+      "resources": {
+        "rlimits": [
+          {
+            "name": "memlock",
+            "soft": "unlimited",
+            "hard": "unlimited"
+          }
+        ]
+      },
+      "startup_healthcheck": {
+        "scheme": "http",
+        "port": 8731,
+        "path": "/health",
+        "timeout_seconds": 3600,
+        "request_timeout_seconds": 15,
+        "stability_seconds": 10,
+        "verify_tls": false
+      },
+      "completion_notes": [
+        "The first start downloads the chosen model into /models and then loads it. The API answers on port 8731 only after that, which can take from several minutes to more than half an hour.",
+        "OpenAI compatible API: http://<IP>:8731/v1. Anthropic compatible API: http://<IP>:8731/v1/messages.",
+        "Changing HALOGEN_DOWNLOAD later does not replace the model already in /models."
+      ],
+      "gpu_validation": {
+        "device_inventory": "host-sysfs-and-stat",
+        "application_acceleration": "requires-workload-test",
+        "tone_mapping": "not-implied-by-device-access"
+      }
+    }
+  },
+  "compatibility": {
+    "automatic_install_candidate": true,
+    "validated": false,
+    "supported_compose_keys": [
+      "cap_add",
+      "command",
+      "container_name",
+      "cpu_shares",
+      "deploy",
+      "devices",
+      "entrypoint",
+      "environment",
+      "extra_hosts",
+      "group_add",
+      "healthcheck",
+      "hostname",
+      "image",
+      "init",
+      "ipc",
+      "labels",
+      "logging",
+      "mac_address",
+      "mem_limit",
+      "network_mode",
+      "networks",
+      "ports",
+      "privileged",
+      "restart",
+      "runtime",
+      "security_opt",
+      "shm_size",
+      "stdin_open",
+      "stop_grace_period",
+      "stop_signal",
+      "sysctls",
+      "tmpfs",
+      "tty",
+      "ulimits",
+      "user",
+      "volumes",
+      "working_dir"
+    ],
+    "untranslated_blockers": [],
+    "policy": "Single-image definitions are installable when every declared Compose option has a native Proxmox translation. Multi-image and unsupported runtime features remain blocked until their orchestrator or mapping is available."
+  },
+  "validation": {
+    "schema": "passed-at-generation",
+    "clean_install": "pending",
+    "service_health": "pending",
+    "restart_persistence": "pending",
+    "backup_restore": "pending",
+    "update_preserves_data": "pending"
+  },
+  "lifecycle": {
+    "update_strategy": "resolve-latest-image-then-apply-reviewed-native-lxc-update",
+    "registry_state": {
+      "resolved_architecture": null,
+      "resolved_digest": null,
+      "image_version_label": null,
+      "image_created": null
+    },
+    "change_detection": "compare-compose-sha256-and-resolved-latest-image-digest",
+    "automatic_unattended_updates": false
+  }
+}

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 import uuid
 
@@ -106,7 +107,20 @@ def validate(deployment, vmid, identity=None):
 
 
 def include_content():
-    return f'lxc.hook.start-host = /usr/bin/python3 -I {HELPER} start\n'
+    # The include lives in the cluster filesystem and outlives ProxMenux on a
+    # node: where the helper is missing the member starts without its routes.
+    return (f"lxc.hook.start-host = /bin/sh -c 'test -f {HELPER} || exit 0; "
+            f"exec /usr/bin/python3 -I {HELPER} start \"$@\"' hook\n")
+
+
+def _previous_contents():
+    """Includes written by earlier releases: still owned, and brought to the
+    current hook by refresh()."""
+    return (f'lxc.hook.start-host = /usr/bin/python3 -I {HELPER} start\n'.encode(),)
+
+
+def _owned_include(data):
+    return data == include_content().encode() or data in _previous_contents()
 
 
 def own(line, vmid):
@@ -175,9 +189,19 @@ restore = install
 publish = install
 
 
+def current_section(text):
+    """The running configuration: snapshot and pending sections follow it."""
+    lines = []
+    for line in text.splitlines():
+        if line.startswith('['):
+            break
+        lines.append(line)
+    return '\n'.join(lines)
+
+
 def check(config, deployment, vmid, identity=None, require_host_assets=True):
     spec = validate(deployment, vmid, identity)
-    text = config.decode() if isinstance(config, bytes) else config
+    text = current_section(config.decode() if isinstance(config, bytes) else config)
     includes = [line for line in text.splitlines() if line.startswith('lxc.include: ')
                 and str(DIRECTORY) + '/' in line]
     expected = [f'lxc.include: {include_path(vmid)}'] if spec else []
@@ -186,7 +210,7 @@ def check(config, deployment, vmid, identity=None, require_host_assets=True):
     if spec and require_host_assets:
         _managed_directory(DIRECTORY)
         _managed_directory(HELPER.parent)
-        if _read(include_path(vmid)) != include_content().encode():
+        if not _owned_include(_read(include_path(vmid))):
             raise RouteError('Managed public route include was changed')
         if json.loads(_read(contract_path(vmid))) != spec:
             raise RouteError('Managed public route contract was changed')
@@ -205,15 +229,40 @@ def remove(vmid, identity=None):
     validate({'stack_public_routes': spec}, vmid, identity)
     include = include_path(vmid)
     if include.exists() or include.is_symlink():
-        if _read(include) != include_content().encode():
+        if not _owned_include(_read(include)):
             raise RouteError('Managed public route include was changed')
         include.unlink()
     path.unlink()
     return True
 
 
+def refresh():
+    """Bring the includes of this node's members from earlier releases to the
+    current hook. One changed by hand is left as it is, and so is a member of
+    another node, whose own engine may still require the earlier form.
+    Returns how many were updated."""
+    if not DIRECTORY.exists() and not DIRECTORY.is_symlink():
+        return 0
+    _managed_directory(DIRECTORY)
+    current, updated = include_content().encode(), 0
+    for path in sorted(DIRECTORY.iterdir()):
+        if not re.fullmatch(r'[1-9][0-9]*\.conf', path.name):
+            continue
+        # CONFIGS holds only the containers of this node.
+        if not (CONFIGS / path.name).is_file():
+            continue
+        try:
+            data = _read(path)
+        except RouteError:
+            continue
+        if data != current and _owned_include(data):
+            _write(path, current)
+            updated += 1
+    return updated
+
+
 def _config(vmid):
-    text = _read(CONFIGS / f'{_vmid(vmid)}.conf').decode()
+    text = current_section(_read(CONFIGS / f'{_vmid(vmid)}.conf').decode())
     matches = re.findall(r'proxmenux-instance=([0-9a-f-]{36})(?![0-9a-f-])', text)
     if len(set(matches)) != 1:
         raise RouteError('Public route container identity is unknown')
@@ -233,7 +282,11 @@ def _config(vmid):
 
 
 def live_contract(spec):
-    """Validate actual PVE ownership and both ends of every generated route."""
+    """Validate actual PVE ownership and the private end of every generated
+    route. The public end follows the frontend's net1 as it is in Proxmox:
+    a changed fixed address is routed, and a frontend without one has no
+    route, so a change there never stops the member from starting.
+    Returns the MAC address of the owner and the routes to install."""
     vmid = spec['vmid']
     identity, networks, text = _config(vmid)
     check(text, {'stack_public_routes': spec}, vmid, identity)
@@ -243,22 +296,32 @@ def live_contract(spec):
     primary_identity, primary_networks, _ = _config(spec['primary_vmid'])
     if primary_identity != spec['stack_id'] or primary_networks.get('net0', {}).get('bridge') != spec['private_bridge']:
         raise RouteError('Public route stack ownership differs')
+    network = ipaddress.IPv4Interface(spec['private_address']).network
+    routes, destinations = [], set()
     for route in spec['routes']:
         target_identity, target_networks, _ = _config(route['target_vmid'])
         private, frontend = target_networks.get('net0', {}), target_networks.get('net1', {})
         try:
             private_ip = ipaddress.IPv4Interface(private.get('ip'))
-            public_ip = ipaddress.IPv4Interface(frontend.get('ip'))
         except (ValueError, TypeError) as error:
-            raise RouteError('Public route target is not a static frontend') from error
+            raise RouteError('Public route target ownership or addresses differ') from error
         if (target_identity != route['target_installation_id'] or private.get('bridge') != spec['private_bridge']
-                or private_ip.network != ipaddress.IPv4Interface(spec['private_address']).network
-                or str(private_ip.ip) != route['via'] or str(public_ip.ip) != route['destination']):
+                or private_ip.network != network or str(private_ip.ip) != route['via']):
             raise RouteError('Public route target ownership or addresses differ')
+        try:
+            destination = _address(str(ipaddress.IPv4Interface(frontend.get('ip')).ip))
+        except (ValueError, TypeError):
+            destination = None
+        if destination is None or destination in network or destination in destinations:
+            print(f"Public route skipped: CT {route['target_vmid']} has no usable fixed address on net1",
+                  file=sys.stderr)
+            continue
+        destinations.add(destination)
+        routes.append(dict(route, destination=str(destination)))
     mac = source.get('hwaddr', '').lower()
     if not re.fullmatch(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}', mac):
         raise RouteError('Public route private hardware address is unknown')
-    return mac
+    return mac, routes
 
 
 def namespace_fd(path):
@@ -283,7 +346,7 @@ def _namespace_command(fd, *args):
     return process.stdout
 
 
-def apply(spec, fd, mac):
+def apply(spec, fd, mac, routes=None):
     source = ipaddress.IPv4Interface(spec['private_address'])
     interfaces = json.loads(_namespace_command(fd, '-j', 'address', 'show', 'dev', 'eth0'))
     if (len(interfaces) != 1 or interfaces[0].get('address', '').lower() != mac
@@ -291,7 +354,7 @@ def apply(spec, fd, mac):
                        and item.get('prefixlen') == source.network.prefixlen
                        for item in interfaces[0].get('addr_info', []))):
         raise RouteError('Network namespace does not belong to the public route owner')
-    for route in spec['routes']:
+    for route in spec['routes'] if routes is None else routes:
         _namespace_command(fd, '-4', 'route', 'replace', route['destination'] + '/32',
                            'via', route['via'], 'dev', 'eth0', 'src', str(source.ip))
 
@@ -305,13 +368,13 @@ def start():
     vmid = _vmid(int(name))
     spec = json.loads(_read(contract_path(vmid)))
     validate({'stack_public_routes': spec}, vmid)
-    mac = live_contract(spec)
+    mac, routes = live_contract(spec)
     pid = os.environ.get('LXC_PID', '')
     if not re.fullmatch(r'[1-9][0-9]*', pid):
         raise RouteError('LXC did not provide its init process identity')
     fd = namespace_fd(f'/proc/{pid}/ns/net')
     try:
-        apply(spec, fd, mac)
+        apply(spec, fd, mac, routes)
     finally:
         os.close(fd)
 
@@ -325,6 +388,7 @@ def main():
     install_parser.add_argument('vmid', type=int)
     install_parser.add_argument('--deployment', required=True)
     install_parser.add_argument('--installation-id', required=True)
+    commands.add_parser('refresh')
     args = parser.parse_args()
     if os.geteuid() != 0:
         raise RouteError('Public routes require root')
@@ -334,6 +398,8 @@ def main():
         if args.hook_arguments != expected:
             raise RouteError('Unexpected public route hook invocation')
         start()
+    elif args.operation == 'refresh':
+        refresh()
     else:
         line = install(json.loads(Path(args.deployment).read_text()), args.vmid, args.installation_id)
         if line:

@@ -66,6 +66,16 @@ class ExternalTagsTests(unittest.TestCase):
         self.assertIsNone(reconcile.propose(record(), current))
         self.assertEqual(transaction.external_changes(record(), current), {'cores': 4, 'memory': 2048})
 
+    def test_a_snapshot_of_the_user_needs_no_adoption_and_stops_only_a_replacement(self):
+        saved, current = record(), config('oci;proxmenux') + b'parent: before-upgrade\n'
+        self.assertIsNone(reconcile.propose(saved, current))
+        with patch.object(transaction, 'refuse_high_availability'):
+            with self.assertRaisesRegex(ValueError, 'snapshots in Proxmox.*before-upgrade'):
+                transaction.preflight(saved, copy.deepcopy(saved), current)
+            for kept in ({'adopting': True}, {'in_place': True}):
+                with self.subTest(**kept):
+                    transaction.preflight(saved, copy.deepcopy(saved), current, **kept)
+
     def test_tag_changes_do_not_bypass_identity_or_network_checks(self):
         current = config('homelab').replace(MARKER.encode(), b'22222222-2222-4222-8222-222222222222')
         with self.assertRaises(ValueError):
@@ -152,7 +162,7 @@ class TagReplayTests(unittest.TestCase):
         def command(*args):
             if args[:2] == ('pct', 'config'):
                 return current
-            if args[:3] == ('pvesh', 'get', '/cluster/ha/resources'):
+            if args[:3] in (('pvesh', 'get', '/cluster/ha/resources'), ('pvesh', 'get', '/cluster/replication')):
                 return b'[]'
             if args[:2] == ('pct', 'status'):
                 return b'status: running'
@@ -166,6 +176,8 @@ class TagReplayTests(unittest.TestCase):
               patch.object(transaction.layer_paths, 'prepare', return_value=None),
               patch.object(transaction, 'image_from_archive', return_value=image),
               patch.object(transaction.work_backup, 'locate', side_effect=lambda directory, *_: directory),
+              patch.object(transaction, 'check_restore_room'),
+              patch.object(transaction, 'check_host_network'),
               patch.object(transaction, 'open_log'),
               patch.object(transaction, 'checkpoint', side_effect=checkpoint),
               redirect_stdout(io.StringIO()), self.assertRaises(Prepared)):

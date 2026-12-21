@@ -32,12 +32,12 @@ A modern, responsive dashboard for monitoring Proxmox VE systems built with Next
 
 The application runs as a standalone AppImage on your Proxmox server and serves a web interface accessible from any device on your network.
 
-**Full documentation:** [proxmenux.com/docs/monitor](https://proxmenux.com/docs/monitor) — per-feature walkthroughs, API reference and integration guides.
+**Full documentation:** [proxmenux.com/en/docs/monitor](https://proxmenux.com/en/docs/monitor) — per-feature walkthroughs, API reference and integration guides.
 
 
 ## Screenshots
 
-A tour of the Monitor's main areas. See the [public documentation](https://proxmenux.com/docs/monitor) for the full walkthrough.
+A tour of the Monitor's main areas. See the [public documentation](https://proxmenux.com/en/docs/monitor) for the full walkthrough.
 
 ### Dashboard overview
 

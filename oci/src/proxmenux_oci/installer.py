@@ -8,23 +8,32 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
 from . import host
 from . import network as access
+from . import password_hash
 from .i18n import source_text, translate
-from .ui import DialogUI, ReadableTags, TerminalUI, UserCancelled
+from .ui import AnswerError, DialogUI, ReadableTags, TerminalUI, UserCancelled
 from .custom_mounts import ask_custom_mounts
+from .host_paths import ask_host_path, offer_host_access
 from .extra_devices import device_permissions
 
 
 class InstallError(RuntimeError):
     pass
+
+
+class PlanError(InstallError):
+    """A plan this host cannot carry out that no answer of the wizard caused,
+    so asking the last question again does not help."""
 
 
 DEFAULT_MODE = "default"
@@ -43,6 +52,31 @@ def own_address_value(pattern: str, ipv4: str) -> str:
     if ipv4 in ("dhcp", "host"):
         return pattern
     return pattern.replace(CONTAINER_ADDRESS, ipv4.split("/", 1)[0])
+
+
+def generated_secret(name: str, generated: dict[str, Any]) -> str:
+    """A random secret: hexadecimal, or base64 for an application that wants
+    a key of an exact number of bytes in that form."""
+    size = int(generated.get("bytes", 16))
+    if generated.get("strategy") == "token-hex":
+        return secrets.token_hex(size)
+    if generated.get("strategy") == "token-base64":
+        return base64.b64encode(secrets.token_bytes(size)).decode()
+    raise InstallError(f"{name}: {translate('unsupported credential generator')}")
+
+
+def hashed_password(name: str, spec: dict[str, Any], environment: list[dict[str, Any]]) -> str:
+    """The hash of a password set before it, for an application that takes
+    only the hash of its login password: the password is the one the
+    installation shows. Its own key in the profile keeps it from an engine
+    that cannot make it (see catalog_refresh.filter_compatible_recipes)."""
+    password = next((item["value"] for item in environment if item["name"] == spec.get("of")), "")
+    if not password or spec.get("algorithm") != "argon2id":
+        raise InstallError(f"{name}: {translate('unsupported credential generator')}")
+    try:
+        return password_hash.argon2id(password)
+    except RuntimeError as error:
+        raise InstallError(f"{name}: {error}") from None
 
 
 def _example_default(name: str, example: str | None, timezone: str | None = None) -> str | None:
@@ -193,6 +227,29 @@ def ups_device_request(item: dict[str, Any], advanced: bool) -> dict[str, Any]:
     return item
 
 
+def default_serial_paths(item: dict[str, Any], ui, attached=()) -> list[str]:
+    """The node of a serial or user-chosen device in a default installation:
+    the declared one when this host has it, otherwise the only USB serial
+    adapter connected that no guest and no other device of this plan uses,
+    once the user accepts it. Without one, a device the application can run
+    without is left out with a notice; a required one stops the plan."""
+    path = str(item.get("host_path_default") or "")
+    if path and os.path.exists(path):
+        return [path]
+    from .extra_devices import usb_passthrough
+    found = [row for row in host.usb_devices() if row["path"].startswith("/dev/tty") and row["path"] not in attached]
+    missing = f"{translate('The USB device is not connected')}: {path or item['id']}"
+    if len(found) == 1 and not usb_passthrough().guests_using(found[0]["path"]):
+        adapter = found[0]
+        if ui.confirm(f"{missing}\n\n{translate('Use this USB serial adapter instead?')}\n"
+                      f"{adapter['name']} · {adapter['path']}", False):
+            return [adapter["path"]]
+    if item.get("required_for_runtime"):
+        raise PlanError(missing)
+    ui.message(f"{missing}\n\n{translate('The application is installed without it; it can be added later with Modify.')}")
+    return []
+
+
 def _nut_config():
     from .extra_devices import usb_passthrough
     usb_passthrough()
@@ -262,6 +319,46 @@ def external_services_notice(template: dict[str, Any]) -> str | None:
     return "\n\n".join(lines)
 
 
+HOSTNAME_LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+
+
+def checked_vmid(text: Any) -> int | None:
+    """A VMID typed in the wizard: free on every node, VMs included, and not
+    held by a record of the OCI registry. None for the next free one."""
+    text = str(text or "").strip()
+    if not text:
+        return None
+    import oci_instances
+    import oci_stack_vmids
+    try:
+        vmid = oci_stack_vmids.vmid(text)
+    except ValueError as error:
+        raise AnswerError(str(error)) from None
+    if oci_instances.guest_exists(vmid):
+        raise AnswerError(f"{translate('This VMID is already in use in the cluster.')} {vmid}")
+    if vmid in oci_instances.held_vmids(oci_instances.ROOT):
+        raise AnswerError(f"VMID {vmid} {translate('belongs to another OCI installation')}")
+    return vmid
+
+
+def checked_hostname(value: Any) -> str:
+    """A hostname Proxmox accepts: RFC 1123 labels, optionally joined by dots."""
+    value = str(value or "").strip()
+    if len(value) > 253 or not re.fullmatch(rf"({HOSTNAME_LABEL}\.)*{HOSTNAME_LABEL}", value):
+        raise AnswerError(f"{translate('Invalid hostname (letters, digits and hyphens; each part up to 63 characters, not starting or ending with a hyphen):')} {value}")
+    return value
+
+
+def ask_whole_number(ui, prompt: str, default: Any, minimum: int, maximum: int | None = None) -> int:
+    """A whole number checked as soon as it is answered, so a value out of
+    range asks that same question again."""
+    value = int(ui.ask(prompt, str(default)))
+    if value < minimum or (maximum is not None and value > maximum):
+        limits = f"{minimum}-{maximum}" if maximum is not None else f"{translate('minimum')} {minimum}"
+        raise AnswerError(f"{prompt}: {limits}")
+    return value
+
+
 def _hostname_default(value: str) -> str:
     hostname = re.sub(r"[^a-z0-9-]+", "-", value.casefold()).strip("-")[:63].rstrip("-")
     return hostname or "oci-app"
@@ -280,13 +377,32 @@ def _is_system_bind(item: dict[str, Any]) -> bool:
     return target in exact_system_files or target.startswith(system_prefixes) or source.startswith(system_prefixes)
 
 
-def _shared_host_path_default(template: dict[str, Any], item: dict[str, Any]) -> str:
+def _shared_host_path_default(template: dict[str, Any], item: dict[str, Any], root: str | None = None) -> str:
     if _is_system_bind(item):
         return str(item.get("compose_source_example") or item["container_path"])
+    volume_name = re.sub(r"[^a-z0-9]+", "-", item["container_path"].casefold()).strip("-")
+    return f"{root or _shared_app_root(template)}/{volume_name or 'data'}"
+
+
+def _shared_app_root(template: dict[str, Any]) -> str:
     app_id = template["id"].removeprefix("image-")
     app_id = app_id.removeprefix("linuxserver-")
-    volume_name = re.sub(r"[^a-z0-9]+", "-", item["container_path"].casefold()).strip("-")
-    return f"/mnt/oci-shared/{app_id}/{volume_name or 'data'}"
+    return f"{host.SHARED_ROOT}/{app_id}"
+
+
+def _free_shared_app_root(template: dict[str, Any], hostname: str) -> str:
+    """The directory below which the host directories of a new installation
+    are proposed: the one of the application, unless another container
+    already mounts it or something inside it, as a second installation of the
+    same application does. One mounting a directory above it, as a file
+    share of the shared root, does not count."""
+    base = _shared_app_root(template)
+    if not host.host_bind_users(base, within=True):
+        return base
+    name = _hostname_default(hostname)
+    candidates = ([f"{base}-{name}"] if not base.endswith(f"/{name}") else []) + [f"{base}-{n}" for n in range(2, 100)]
+    return next((path for path in candidates
+                 if not host.host_bind_users(path, within=True) and not os.path.exists(path)), base)
 
 
 def _ask_size(ui, container_path: str, default: int) -> int:
@@ -356,10 +472,10 @@ def ask_shared_directories(ui, template: dict[str, Any], mounts: list[dict[str, 
         name = str(ui.ask(translate("Name of the directory to share (lowercase letters, digits, - or _)"))).strip()
         target = f"{root}/{name}"
         if not SHARED_DIRECTORY_NAME.fullmatch(name) or name in reserved:
-            raise ValueError(translate("The name must start with a lowercase letter and use only lowercase "
-                                       "letters, digits, - or _"))
+            raise AnswerError(translate("The name must start with a lowercase letter and use only lowercase "
+                                        "letters, digits, - or _"))
         if target in taken:
-            raise ValueError(f"{translate('This directory is already shared:')} {target}")
+            raise AnswerError(f"{translate('This directory is already shared:')} {target}")
         location = ui.choose(f"{translate('Where to store')} {target}", labels, "managed-volume")
         if location is None:
             raise UserCancelled(translate("Volume configuration cancelled"))
@@ -378,34 +494,49 @@ def ask_shared_directories(ui, template: dict[str, Any], mounts: list[dict[str, 
             if preparation not in profile.setdefault("volume_preparations", []):
                 profile["volume_preparations"].append(preparation)
         else:
-            mount["source"] = ui.ask(f"{translate('Host path for')} {target}",
-                                     f"/mnt/oci-shared/{app_id}/{name}")
-            # A directory that is already there belongs to whoever made it. The
-            # identity the application writes with is the one of its volumes,
-            # shifted by the range of an unprivileged container.
-            owner = profile.get("volume_owner") or {}
-            shift = 100000 if unprivileged else 0
-            uid, gid = int(owner.get("uid", 0)) + shift, int(owner.get("gid", 0)) + shift
-            if os.path.isdir(mount["source"]) and not host.can_write(mount["source"], uid, gid):
-                title = source_text(template["catalog_ui"]["title"]) or app_id
-                # The rules name the identity of the application and, in an
-                # unprivileged container, the one its root has on the host.
-                ids = ", ".join(str(value) for value in dict.fromkeys([uid, gid, *([shift] if shift else [])]))
-                if ui.confirm(translate(
-                        "{path} already exists and belongs to another user of the host, so {app} cannot "
-                        "write to it.\n\nProxMenux can add access rules (ACL) to this directory, to "
-                        "everything inside it and to what is created there later, for the users and groups "
-                        "{app} runs as on the host (IDs {ids}). The owner of the files does not change and "
-                        "whatever reads or writes them today keeps doing so; the owner of the directory "
-                        "also gets access to the files {app} creates.\n\nGrant {app} access to this "
-                        "directory?").format(path=mount["source"], app=title, ids=ids), True):
-                    mount["grant_access"] = True
+            # Whether the application can write to a directory that is already
+            # there is asked once its identity is known (offer_host_access).
+            mount["source"] = ask_host_path(ui, f"{translate('Host path for')} {target}",
+                                            f"{host.SHARED_ROOT}/{app_id}/{name}")
         from .custom_mounts import validate_mount
         mount["container_path"] = validate_mount(mount, [*mounts, *added])
         added.append(mount)
         taken.add(target)
         if not ui.confirm(translate("Add another directory to share?"), False):
             return added
+
+
+def _review_existing_data(ui, template: dict[str, Any], profile: dict[str, Any],
+                          mounts: list[dict[str, Any]]) -> bool:
+    """A writable host directory that already holds data, in an installation
+    that generates passwords or keys: the data may need the values it was
+    written with. True when the user enters them instead of generating them."""
+    generated = profile.get("generated_sensitive_environment") or {}
+    names = [item["name"] for item in template["container_contract"]["environment"]
+             if item.get("sensitive") and item["name"] in generated]
+    if not names or _answers_from_recipe(ui):
+        return False
+    from .host_paths import system_path
+    title = source_text(template["catalog_ui"]["title"]) or template["id"].removeprefix("image-")
+    while True:
+        filled = [mount for mount in mounts if mount["type"] == "host-bind" and not mount.get("read_only")
+                  and not system_path(str(mount["source"])) and host.holds_entries(str(mount["source"]))]
+        if not filled:
+            return False
+        text = translate("These host directories already hold data: {paths}\n\nThe installation generates new "
+                         "values for {names}. If {app} saved the earlier ones with its data, such as an "
+                         "encryption key or a database password, it may not open that data with new ones.").format(
+            paths=", ".join(mount["source"] for mount in filled), names=", ".join(names), app=title)
+        choice = ui.choose(text, [("previous", translate("Enter the previous values")),
+                                  ("another", translate("Choose other host directories")),
+                                  ("continue", translate("Continue with new values"))], "previous")
+        if choice is None:
+            raise UserCancelled(translate("Volume configuration cancelled"))
+        if choice != "another":
+            return choice == "previous"
+        for mount in filled:
+            mount["source"] = ask_host_path(ui, f"{translate('Host path for')} {mount['container_path']}",
+                                            mount["source"])
 
 
 def ask_application_extra_paths(ui, existing: list[str], storage: str) -> list[dict[str, Any]]:
@@ -433,8 +564,8 @@ def ask_application_resources(ui, cores: int, memory_mb: int, swap_mb: int) -> d
     """CPU and memory of the application container of a multi-container
     application. An advanced installation asks them; a default one does not."""
     if not _answers_from_recipe(ui):
-        cores = int(ui.ask(translate("CPU cores"), str(cores)))
-        memory_mb = int(ui.ask(translate("Memory in MB"), str(memory_mb)))
+        cores = ask_whole_number(ui, translate("CPU cores"), cores, 1)
+        memory_mb = ask_whole_number(ui, translate("Memory in MB"), memory_mb, 256)
     if cores < 1 or memory_mb < 256:
         raise InstallError(translate("Invalid resources"))
     return {"cores": cores, "memory_mb": memory_mb, "swap_mb": swap_mb}
@@ -535,7 +666,14 @@ def build_deployment(
         return _build_rclone_deployment(template, ui)
     advanced = mode != DEFAULT_MODE
     defaults = template["proxmox"]["defaults"]
-    installer_profile = template["proxmox"].get("installer_profile", {})
+    # An application published as several images asks which one in every
+    # mode; the GPU profiles are the ones that image supports.
+    from . import image_choice
+    image_choice.ask(template, ui)
+    installer_profile = image_choice.restrict(template["proxmox"].get("installer_profile", {}), template)
+    # An application that only runs on a GPU says so before any other question.
+    if missing_gpu := unmet_gpu_requirement(installer_profile):
+        raise InstallError(missing_gpu)
     security_profile = template["proxmox"].get("security_profile", {})
     host_monitor = installer_profile.get("host_monitor")
     monitor_scope = "host" if host_monitor else None
@@ -620,22 +758,22 @@ def build_deployment(
     # starts, unless a stack is planning this container and asked them itself.
     silent = not advanced and _answers_from_recipe(ui)
     if advanced:
-        vmid_text = ui.ask(translate("VMID (empty = next free)"), "", required=False)
-        hostname = ui.ask(translate("Hostname"), hostname_default)
-        cores = int(ui.ask(translate("CPU cores"), str(cores_default)))
+        vmid = checked_vmid(ui.ask(translate("VMID (empty = next free)"), "", required=False))
+        hostname = checked_hostname(ui.ask(translate("Hostname"), hostname_default))
+        cores = ask_whole_number(ui, translate("CPU cores"), cores_default, 1, host.cpu_count())
         cpu_units = (int(ui.ask(translate("Relative CPU priority (cpuunits)"),
                                 str(_cpu_units_default(int(cpu_shares)))))
                      if cpu_shares is not None else None)
-        memory = int(ui.ask(translate("Memory in MB"), str(memory_default)))
-        swap = int(ui.ask(translate("Swap in MB"), str(defaults["swap_mb"])))
+        memory = ask_whole_number(ui, translate("Memory in MB"), memory_default, 16)
+        swap = ask_whole_number(ui, translate("Swap in MB"), defaults["swap_mb"], 0)
         rootfs_storage = ask_storage(ui, translate("Storage for rootfs"), "rootdir", defaults["rootfs_storage"])
-        rootfs_size = int(ui.ask(translate("Rootfs size in GB"), str(defaults["rootfs_size_gb"])))
+        rootfs_size = ask_whole_number(ui, translate("Rootfs size in GB"), defaults["rootfs_size_gb"], 1)
         template_storage = ask_storage(ui, translate("Storage for the OCI image cache"), "vztmpl",
                                        defaults["template_storage"])
         # Each container volume asks for its own storage; this is the first one proposed.
         volume_storage = rootfs_storage
     else:
-        vmid_text = ""
+        vmid = None
         hostname = hostname_default
         if silent:
             rootfs_storage = ask_storage(ui, "", "rootdir", defaults["rootfs_storage"], DEFAULT_MODE)
@@ -654,6 +792,7 @@ def build_deployment(
         swap = int(defaults["swap_mb"])
 
     mounts: list[dict[str, Any]] = []
+    shared_root: str | None = None
     host_bind_policies = installer_profile.get("host_bind_policies", {})
     required_host_path_prompts = set(installer_profile.get("required_host_path_prompts", []))
     labels = {"managed-volume": translate("Container volume (included in backups)"),
@@ -688,9 +827,19 @@ def build_deployment(
             source = volume_storage
             backup = item["managed_volume"]["backup"]
         else:
-            source = _shared_host_path_default(template, item)
-            if (chosen or item["container_path"] in required_host_path_prompts) and not _is_system_bind(item):
-                source = ui.ask(f"{translate('Host path for')} {item['container_path']}", source)
+            if shared_root is None and not _is_system_bind(item):
+                # A second installation of the application gets directories
+                # of its own instead of those the first one writes to.
+                shared_root = (_shared_app_root(template) if _answers_from_recipe(ui)
+                               else _free_shared_app_root(template, hostname))
+            source = _shared_host_path_default(template, item, shared_root)
+            # A directory that is not offered is still asked when it would land
+            # below a mount point that is not mounted now.
+            prompted = (chosen or item["container_path"] in required_host_path_prompts
+                        or (not _answers_from_recipe(ui) and host.unmounted_mountpoint(source) is not None))
+            if prompted and not _is_system_bind(item):
+                source = ask_host_path(ui, f"{translate('Host path for')} {item['container_path']}", source,
+                                       alternative=source)
             size = None
             backup = False
         policy = host_bind_policies.get(item["container_path"], {})
@@ -723,6 +872,7 @@ def build_deployment(
             mounts.append({"type": "host-bind", "container_path": item["target"],
                            "source": item["source"], "size_gb": None, "backup": False,
                            "read_only": True, "create_if_missing": False})
+    previous_secrets = _review_existing_data(ui, template, installer_profile, mounts)
 
     tmpfs_mounts: list[dict[str, Any]] = []
     for item in installer_profile.get("tmpfs_mounts", []):
@@ -789,6 +939,11 @@ def build_deployment(
             memory_dependent.append((item, label, default))
             continue
         generated = installer_profile.get("generated_sensitive_environment", {}).get(name)
+        hashed = installer_profile.get("generated_password_hashes", {}).get(name)
+        if hashed:
+            environment.append({"name": name, "value": hashed_password(name, hashed, environment),
+                                "sensitive": True})
+            continue
         if "choices" in item:
             value = choose_environment_value(item, ui, default)
             selected_choice = next(choice for choice in item["choices"] if choice["value"] == value)
@@ -810,7 +965,14 @@ def build_deployment(
             if advanced:
                 shown = ui.ask(label, value.replace(CONTAINER_ADDRESS, ADDRESS_SHOWN), required=True)
                 value = shown.replace(ADDRESS_SHOWN, CONTAINER_ADDRESS)
-            environment.append({"name": name, "value": value, "sensitive": False})
+            entry = {"name": name, "value": value, "sensitive": False}
+            # What the value is built from, so it follows a new fixed address
+            # of the container. DHCP gives the address at the end of the
+            # installation, which records it then.
+            if (CONTAINER_ADDRESS in item["container_address"] and CONTAINER_ADDRESS not in value
+                    and value == own_address_value(item["container_address"], ipv4)):
+                entry.update(address_template=item["container_address"], address=ipv4.split("/", 1)[0])
+            environment.append(entry)
             continue
         if item.get("prompt_user", True) is False:
             if default in (None, "") and item["required"]:
@@ -818,7 +980,12 @@ def build_deployment(
             if default not in (None, "") or item["required"]:
                 environment.append({"name": name, "value": default or "", "sensitive": item["sensitive"]})
             continue
-        if not item["required"]:
+        required = item["required"]
+        if item.get("enable_prompt"):
+            if not ui.confirm(translate(item["enable_prompt"]), False):
+                continue
+            required = True
+        elif not required:
             # The image keeps its own default for every optional setting.
             if not advanced:
                 continue
@@ -841,16 +1008,15 @@ def build_deployment(
                 if not ui.confirm(question, False):
                     continue
         if item["sensitive"]:
-            if generated and (not advanced or not generated.get("prompt", True)):
+            if generated and (not advanced or not generated.get("prompt", True)) and not previous_secrets:
                 value = ""
             else:
                 prompt = f"{label} ({translate('empty = generate')})" if generated else label
-                value = ui.password(prompt, required=item["required"] and not generated)
+                ask = ui.password if item.get("mask_input", True) else ui.ask
+                value = ask(prompt, required=required and not generated)
             if not value and generated:
-                if generated.get("strategy") != "token-hex":
-                    raise InstallError(f"{name}: {translate('unsupported credential generator')}")
-                value = secrets.token_hex(int(generated.get("bytes", 16)))
-            if not value and item["required"]:
+                value = generated_secret(name, generated)
+            if not value and required:
                 raise InstallError(f"{name}: {translate('a value is required')}")
             minimum = installer_profile.get("minimum_secret_length", {}).get(name)
             if minimum and len(value) < int(minimum):
@@ -858,8 +1024,8 @@ def build_deployment(
         elif not advanced and default not in (None, ""):
             value = default
         else:
-            value = ui.ask(label, default, required=item["required"])
-        if value or item["required"]:
+            value = ui.ask(label, default, required=required)
+        if value or required:
             environment.append({"name": name, "value": value, "sensitive": item["sensitive"]})
 
     devices, selected_hardware_profile, post_start_configurations, environment = configure_acceleration(
@@ -958,7 +1124,7 @@ def build_deployment(
         "host_monitor": host_monitor,
         "monitor_scope": monitor_scope,
         "host_firewall": host_firewall,
-        "vmid": int(vmid_text) if vmid_text else None,
+        "vmid": vmid,
         "ostype": defaults.get("ostype", "auto-from-image"),
         "hostname": hostname,
         "template_storage": template_storage,
@@ -1012,6 +1178,7 @@ def build_deployment(
         from . import mount_idmap
         if mount_idmap.eligible(deployment) and mount_idmap.backend().supported():
             mount_idmap.configure(ui, deployment, installer_profile, ask=True)
+    offer_host_access(ui, template, deployment, installer_profile)
     return deployment
 
 
@@ -1027,12 +1194,10 @@ def _build_rclone_deployment(
                       + "\n\n" + translate("Create this LXC in privileged mode?"), False):
         raise UserCancelled(translate("Privileged installation declined"))
 
-    vmid_text = ui.ask(translate("VMID (empty = next free)"), "", required=False)
-    hostname = ui.ask(translate("Hostname"), schema["hostname"]["default"])
-    cores = int(ui.ask(translate("CPU cores"), str(defaults["cores"])))
-    memory = int(ui.ask(translate("Memory in MB"), str(defaults["memory_mb"])))
-    if cores < 1 or memory < 256:
-        raise InstallError(translate("Invalid resources"))
+    vmid = checked_vmid(ui.ask(translate("VMID (empty = next free)"), "", required=False))
+    hostname = checked_hostname(ui.ask(translate("Hostname"), schema["hostname"]["default"]))
+    cores = ask_whole_number(ui, translate("CPU cores"), defaults["cores"], 1, host.cpu_count())
+    memory = ask_whole_number(ui, translate("Memory in MB"), defaults["memory_mb"], 256)
     rootfs_storage = ask_storage(ui, translate("Storage for rootfs"), "rootdir", schema["rootfs_storage"]["default"])
     config_storage = ask_storage(ui, translate("Storage for the persistent configuration"), "rootdir",
                                  schema["config_storage"]["default"])
@@ -1044,8 +1209,8 @@ def _build_rclone_deployment(
         raise InstallError(translate("The Rclone rootfs needs at least 2 GB"))
     if config_size < schema["config_size_gb"]["minimum"]:
         raise InstallError(translate("The Rclone configuration needs at least 1 GB"))
-    data_host_path = ui.ask(translate("Shared directory for copy/sync operations"),
-                            schema["data_host_path"]["default"])
+    data_host_path = ask_host_path(ui, translate("Shared directory for copy/sync operations"),
+                                   schema["data_host_path"]["default"])
     username = ui.ask(translate("Web UI user"), schema["webui_username"]["default"])
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", username):
         raise InstallError(translate("The web UI user contains characters that are not allowed"))
@@ -1059,7 +1224,7 @@ def _build_rclone_deployment(
     vlan_tag = access.ask_vlan_tag(ui)
 
     return {
-        "vmid": int(vmid_text) if vmid_text else None,
+        "vmid": vmid,
         "hostname": hostname,
         "template_storage": template_storage,
         "rootfs": {"storage": rootfs_storage, "size_gb": rootfs_size},
@@ -1179,7 +1344,12 @@ def _ask_immich_acceleration(ui, rootfs_storage: str | None = None) -> tuple[str
     names = {"intel": "Intel", "amd": "AMD", "nvidia": "NVIDIA"}
     vendors = [vendor for vendor in names if found[vendor]]
     if not vendors:
-        real.message(translate("No usable GPU was found on this host. Immich will be installed on the CPU."))
+        if found.get("soc"):
+            real.message(translate("The GPU of this host, {gpus}, is not supported by Immich for video transcoding "
+                                   "or recognition. Immich will be installed on the CPU.").format(
+                gpus=host.soc_gpu_names(found)))
+        else:
+            real.message(translate("No usable GPU was found on this host. Immich will be installed on the CPU."))
         return software
     # Recognition on an AMD GPU depends on ROCm: it is offered when the host
     # can run it, marked as experimental on a GPU ROCm does not support
@@ -1294,7 +1464,7 @@ def _build_immich_deployment(
         media_root = None
     else:
         media_default = defaults["shared_media_root"].replace("${stack_name}", stack_name)
-        media_root = essential_ui(ui).ask(translate("Shared host directory"), media_default)
+        media_root = ask_host_path(essential_ui(ui), translate("Shared host directory"), media_default)
         media_storage = None
         media_size = None
     database_storage = ask_storage(ui, translate("Local storage for PostgreSQL"), "rootdir", chosen_storage or defaults["database_storage"])
@@ -1414,7 +1584,7 @@ def _build_nextcloud_stack_deployment(
         shared_default = defaults["shared_application_root"].replace(
             "${stack_name}", stack_name
         )
-        application_root = essential_ui(ui).ask(translate("Shared host directory"), shared_default)
+        application_root = ask_host_path(essential_ui(ui), translate("Shared host directory"), shared_default)
         application_storage = None
         application_size = None
 
@@ -1552,8 +1722,8 @@ def _build_paperless_stack_deployment(
         transfer_default = defaults["shared_transfer_root"].replace(
             "${stack_name}", stack_name
         )
-        transfer_root = essential_ui(ui).ask(
-            translate("Shared directory for consume and export"), transfer_default
+        transfer_root = ask_host_path(
+            essential_ui(ui), translate("Shared directory for consume and export"), transfer_default
         )
 
     extra_mounts = ask_application_extra_paths(
@@ -1667,7 +1837,7 @@ def _build_tandoor_stack_deployment(
         media_default = defaults["shared_media_root"].replace(
             "${stack_name}", stack_name
         )
-        media_root = essential_ui(ui).ask(translate("Shared host directory"), media_default)
+        media_root = ask_host_path(essential_ui(ui), translate("Shared host directory"), media_default)
         media_storage = None
         media_size = None
 
@@ -1847,7 +2017,7 @@ def _run_remote_install(
             shutil.copy2(project_root / 'remote' / 'oci_installation_state.py', temporary / 'oci_installation_state.py')
             shutil.copy2(project_root / 'remote' / 'oci_instances.py', temporary / 'oci_instances.py')
             shutil.copy2(project_root / 'remote' / 'oci_image_mountpoints.py', temporary / 'oci_image_mountpoints.py')
-            for helper in ('oci_layer_paths.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_volume_files.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_extra_network.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 shutil.copy2(project_root / 'remote' / helper, temporary / helper)
             if deployment_kind in stack_installers:
                 shutil.copy2(project_root / "remote" / "oci_stack_vmids.py", temporary / "oci_stack_vmids.py")
@@ -1886,7 +2056,7 @@ def _run_remote_install(
             archive.add(project_root / 'remote' / 'haos_healthcheck.py', arcname='haos_healthcheck.py')
             archive.add(project_root / 'remote' / 'oci_installation_state.py', arcname='oci_installation_state.py')
             archive.add(project_root / 'remote' / 'oci_instances.py', arcname='oci_instances.py')
-            for helper in ('oci_layer_paths.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_volume_files.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_extra_network.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 archive.add(project_root / 'remote' / helper, arcname=helper)
             if deployment_kind in stack_installers:
                 archive.add(project_root / "remote" / "oci_stack_vmids.py", arcname="oci_stack_vmids.py")
@@ -1986,6 +2156,10 @@ def _run_remote_rclone_mount(
 
 
 def _stream_process(command: list[str], standard_input: bytes | None = None) -> dict[str, Any] | None:
+    """Relay the installer's output until it exits. Ctrl-C, a closed terminal
+    or a stop request reach the installer, which rolls back what it created:
+    this front end keeps reading until then, so the rollback is neither cut
+    short by a closed pipe nor left without its files."""
     environment = os.environ.copy()
     environment["OCI_SPINNER"] = "1" if sys.stdout.isatty() else "0"
     process = subprocess.Popen(
@@ -1996,22 +2170,63 @@ def _stream_process(command: list[str], standard_input: bytes | None = None) -> 
         text=False,
         env=environment,
     )
+    interrupted: list[int] = []
+    previous = {}
+
+    def interrupt(number, _frame):
+        interrupted.append(number)
+        # The terminal signals the whole foreground group; a stop request
+        # sent to this process alone is passed on.
+        if number == signal.SIGTERM and process.poll() is None:
+            try:
+                process.send_signal(signal.SIGTERM)
+            except OSError:
+                pass
+
+    if threading.current_thread() is threading.main_thread():
+        for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+            previous[number] = signal.signal(number, interrupt)
+    try:
+        result = _relay_process(process, standard_input)
+        return_code = process.wait()
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+    if return_code != 0:
+        if signal.SIGINT in interrupted:
+            raise KeyboardInterrupt()
+        raise InstallError(f"{translate('The installation ended with exit code')} {return_code}")
+    return result
+
+
+def _relay_process(process: subprocess.Popen, standard_input: bytes | None) -> dict[str, Any] | None:
     if standard_input is not None:
         assert process.stdin is not None
-        process.stdin.write(standard_input)
-        process.stdin.close()
+        try:
+            process.stdin.write(standard_input)
+            process.stdin.close()
+        except BrokenPipeError:
+            pass
     result: dict[str, Any] | None = None
     assert process.stdout is not None
     pending = b""
     binary_output = getattr(sys.stdout, "buffer", None)
+    relaying = [True]
 
     def emit(data: bytes) -> None:
-        if binary_output is not None:
-            binary_output.write(data)
-            binary_output.flush()
-        else:
-            sys.stdout.write(data.decode("utf-8", errors="replace"))
-            sys.stdout.flush()
+        if not relaying[0]:
+            return
+        try:
+            if binary_output is not None:
+                binary_output.write(data)
+                binary_output.flush()
+            else:
+                sys.stdout.write(data.decode("utf-8", errors="replace"))
+                sys.stdout.flush()
+        except (OSError, ValueError):
+            # The terminal is gone: the installer is still followed to its end.
+            relaying[0] = False
+            _silence_output()
 
     while True:
         chunk = os.read(process.stdout.fileno(), 1024)
@@ -2044,10 +2259,17 @@ def _stream_process(command: list[str], standard_input: bytes | None = None) -> 
         else:
             emit(pending)
     process.stdout.close()
-    return_code = process.wait()
-    if return_code != 0:
-        raise InstallError(f"{translate('The installation ended with exit code')} {return_code}")
     return result
+
+
+def _silence_output() -> None:
+    try:
+        null = os.open(os.devnull, os.O_WRONLY)
+        for fd in (1, 2):
+            os.dup2(null, fd)
+        os.close(null)
+    except OSError:
+        pass
 
 def detected_detector_devices(installer_profile, root=Path("/")):
     """Object detection devices the template accepts and this host has.
@@ -2100,12 +2322,20 @@ def configure_detector(installer_profile, devices, ui, root=Path("/")):
 
 def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
     """Whether the host has what an acceleration profile needs: the NVIDIA
-    runtime, a GPU of the vendor it is written for, or ROCm's compute device."""
+    runtime, a GPU of the vendor it is written for, a SoC GPU with the
+    capability it asks for, or ROCm's compute device."""
     vendors = {"0x8086": "intel", "0x1002": "amd"}
+    # An image published for some architectures only.
+    architectures = profile.get("architectures")
+    if architectures and found.get("arch") and found["arch"] not in architectures:
+        return False
     # An image built for ROCm carries the kernels of some GPU generations
     # only; on an older one its compute process aborts.
     targets = profile.get("amd_gfx_targets")
     if targets and host.rocm_support(found.get("amd_gfx_target"), tuple(targets)) is None:
+        return False
+    # The same for a CUDA image built for newer NVIDIA generations only.
+    if host.nvidia_below(profile.get("nvidia_min_compute_capability"), found.get("nvidia_gpus")):
         return False
     for request in profile.get("device_requests", []):
         if request.get("kind") == "nvidia-runtime":
@@ -2117,10 +2347,77 @@ def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
             if not Path(path).is_char_device():
                 return False
         elif path.startswith("/dev/dri/"):
+            if request.get("gpu_capability"):
+                if not _soc_nodes(request, found):
+                    return False
+                continue
             wanted = [vendors[item] for item in request.get("drm_vendor_ids", []) if item in vendors] or list(vendors.values())
             if not any(found[vendor] for vendor in wanted):
                 return False
     return True
+
+
+def _gpu_profile(profile: dict[str, Any]) -> bool:
+    """An acceleration profile that needs a GPU: the CPU one passes no device."""
+    return bool(profile.get("device_requests"))
+
+
+def unmet_gpu_requirement(installer_profile: dict[str, Any], found: dict[str, Any] | None = None) -> str | None:
+    """Why this host cannot run an application that only runs on a GPU, or
+    None. Read from the recipe: acceleration profiles without a CPU one, or
+    a GPU device the application needs to start."""
+    hardware = installer_profile.get("hardware_acceleration") or {}
+    profiles = hardware.get("profiles") or []
+    required = [item for item in installer_profile.get("device_requests", []) if item.get("required_for_runtime")]
+    if not (profiles and all(_gpu_profile(item) for item in profiles)) and not required:
+        return None
+    found = found if found is not None else host.gpus()
+    if profiles and all(_gpu_profile(item) for item in profiles) and not any(
+            _profile_usable(item, found) for item in profiles):
+        warning = (hardware.get("unsupported_gpu") or {}).get("warning")
+        if warning:
+            return translate(warning)
+        return translate("This application only runs on a GPU, and this host has none of the ones it "
+                         "supports: {gpus}.").format(gpus=", ".join(translate(item["label"]) for item in profiles))
+    missing = [item for item in required if not _profile_usable({"device_requests": [item]}, found)]
+    if missing:
+        return translate("This application needs a device this host does not have: {devices}.").format(
+            devices=", ".join(f"{translate(item.get('path_prompt') or item['id'])} "
+                              f"({item.get('host_path_default') or item.get('kind')})" for item in missing))
+    return None
+
+
+def _profiles_for_other_architectures(profiles: list[dict[str, Any]], usable: list[dict[str, Any]],
+                                      found: dict[str, Any]) -> list[str]:
+    """The architectures of the profiles the GPU of the host could use but whose
+    images are not published for the architecture of the host."""
+    offered = {item["id"] for item in usable}
+    left_out = [item for item in profiles if item["id"] not in offered and item.get("architectures")
+                and _profile_usable({**item, "architectures": None}, found)]
+    return sorted({architecture for item in left_out for architecture in item["architectures"]})
+
+
+def _soc_nodes(request: dict[str, Any], found: dict[str, Any]) -> list[str]:
+    """The render nodes of the SoC GPUs with the capability a request asks for."""
+    capability = request.get("gpu_capability")
+    return [gpu["render"] for gpu in found.get("soc") or [] if capability in gpu.get("capabilities", [])]
+
+
+def nvidia_too_old_note(profiles: list[dict[str, Any]], usable: list[dict[str, Any]],
+                        found: dict[str, Any]) -> str | None:
+    """Why an NVIDIA profile is not offered when the GPU of the host is of an
+    older generation than its image needs, or None."""
+    offered = {item["id"] for item in usable}
+    unknown = {**found, "nvidia_gpus": []}
+    left_out = [item for item in profiles if item["id"] not in offered
+                and item.get("nvidia_min_compute_capability") and _profile_usable(item, unknown)]
+    if not left_out:
+        return None
+    minimum = min(host.compute_capability(item["nvidia_min_compute_capability"]) or (0, 0) for item in left_out)
+    gpus = ", ".join(f"{item['name']} ({item['compute_capability']})" for item in found.get("nvidia_gpus") or [])
+    return translate("The NVIDIA acceleration of this application needs a GPU with CUDA compute capability "
+                     "{minimum} or newer, and this host has {gpus}, so it is not offered.").format(
+        minimum=f"{minimum[0]}.{minimum[1]}", gpus=gpus)
 
 
 def confirm_experimental_rocm(ui) -> bool:
@@ -2144,6 +2441,7 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
     selected_profile: dict[str, Any] | None = None
     profile_device_requests: list[dict[str, Any]] = []
     post_start_configurations: list[dict[str, Any]] = []
+    found: dict[str, Any] | None = None
     hardware = installer_profile.get("hardware_acceleration")
     if hardware:
         profiles = hardware.get("profiles", [])
@@ -2151,17 +2449,53 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         # Only what this host can run is offered; the profile already in use
         # stays in the list so a recreation never loses it.
         found = host.gpus()
+        # A recipe can ask to come with the GPU of the host already chosen,
+        # the first of its list the host can run, instead of the CPU.
+        for wanted in hardware.get("preselect_detected", []):
+            profile = next((item for item in profiles if item["id"] == wanted), None)
+            if profile and _profile_usable(profile, found):
+                default_profile = wanted
+                break
         usable = [item for item in profiles
                   if item["id"] == default_profile or _profile_usable(item, found)]
         experimental = {item["id"] for item in usable if item.get("amd_gfx_targets") and host.rocm_support(
             found.get("amd_gfx_target"), tuple(item["amd_gfx_targets"])) == "experimental"}
         options = [(item["id"], item["label"]) for item in usable]
-        asked = advanced or not installer_profile.get("selkies")
-        if asked and len(usable) < len(profiles) and len(usable) == 1:
+        # A Selkies application keeps the CPU in the default installation,
+        # unless its recipe asks for the GPU choice there too.
+        asked = (advanced or not installer_profile.get("selkies")
+                 or installer_profile["selkies"].get("gpu_prompt") == "every-mode")
+        too_old = nvidia_too_old_note(profiles, usable, found)
+        if asked and len(usable) < len(profiles) and len(usable) == 1 and not _gpu_profile(usable[0]):
             # Nothing but the CPU is left: say why there is nothing to choose.
-            ui.message(translate("No usable GPU was found on this host. The application will be installed "
-                                 "without hardware acceleration."))
+            # A recipe whose image cannot use the AMD or Intel GPU the host
+            # has says so, and what to install for it instead.
+            unsupported = (hardware.get("unsupported_gpu") or {}).get("warning")
+            if unsupported and (found.get("amd") or found.get("intel") or too_old):
+                text = translate(unsupported)
+            elif too_old:
+                # The note already names the GPU the host has; "no usable GPU" would contradict it.
+                text = ""
+            elif other_architecture := _profiles_for_other_architectures(profiles, usable, found):
+                text = translate("The GPU of this host, {gpus}, needs images of this application that are "
+                                 "published for {architectures} only, not for {architecture}. The application "
+                                 "will be installed without hardware acceleration.").format(
+                    gpus=", ".join(name for vendor, name in (("intel", "Intel"), ("amd", "AMD"),
+                                                             ("nvidia", "NVIDIA")) if found.get(vendor)),
+                    architectures=", ".join(other_architecture), architecture=found["arch"])
+            elif found.get("soc"):
+                text = translate("The GPU of this host, {gpus}, renders graphics, but none of the GPU options of "
+                                 "this application supports it. The application will be installed without "
+                                 "hardware acceleration.").format(gpus=host.soc_gpu_names(found))
+            else:
+                text = translate("No usable GPU was found on this host. The application will be installed "
+                                 "without hardware acceleration.")
+            ui.message("\n\n".join(part for part in (too_old, text) if part))
             asked = False
+        elif asked and too_old:
+            ui.message(too_old)
+            # The one GPU option left is the one this host can run: nothing to choose.
+            asked = len(usable) > 1
         while True:
             selected_hardware_profile = (
                 ui.choose(
@@ -2216,6 +2550,14 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         *profile_device_requests,
     ]
     for item in device_requests:
+        if (not item.get("selected_by_hardware_profile") and not item.get("required_for_runtime")
+                and not item.get("drm_vendor_ids") and not item.get("gpu_capability")
+                and str(item.get("host_path_default", "")).startswith("/dev/dri/renderD")):
+            # A render node with no GPU named is for VA-API, which the GPU of a
+            # SoC does not have: it is not offered when that is the only GPU.
+            found = host.gpus() if found is None else found
+            if found.get("soc") and not found["intel"] and not found["amd"]:
+                continue
         enabled = item.get("selected_by_hardware_profile", False) or (
             ui.confirm(translate(item["enable_prompt"]), item.get("enabled_default", False)) if advanced
             else item.get("enabled_default", False) or item.get("required_for_runtime", False))
@@ -2242,8 +2584,12 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         else:
             # The render node proposed is one of the GPU the profile is for;
             # renderD128 is not always it on a host with two GPUs.
+            if found is None and (item.get("drm_vendor_ids") or item.get("gpu_capability")):
+                found = host.gpus()
             nodes = [node for vendor_id, vendor in (("0x8086", "intel"), ("0x1002", "amd"))
-                     if vendor_id in item.get("drm_vendor_ids", []) for node in host.gpus()[vendor]]
+                     if vendor_id in item.get("drm_vendor_ids", []) for node in found[vendor]]
+            if item.get("gpu_capability"):
+                nodes = _soc_nodes(item, found)
             if nodes and item["host_path_default"] not in nodes:
                 item = {**item, "host_path_default": nodes[0]}
             from .extra_devices import by_identity, choose_usb_device, device_node
@@ -2251,6 +2597,8 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
             if item.get("purpose") == "ups":
                 item = ups_device_request(item, advanced)
                 host_paths = ups_paths(item, advanced, ui, attached)
+            elif not advanced and item.get("purpose") in ("serial", "user-selected-device"):
+                host_paths = default_serial_paths(item, ui, attached)
             elif not advanced:
                 host_paths = [item["host_path_default"]]
             elif item.get("purpose") in ("serial", "user-selected-device"):
@@ -2278,6 +2626,12 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
                     ]
                 if item.get("drm_vendor_ids"):
                     device["drm_vendor_ids"] = item["drm_vendor_ids"]
+                if item.get("gpu_capability"):
+                    # The GPU of a SoC is identified by the kernel driver of the node chosen.
+                    gpus = [gpu for gpu in found.get("soc") or []
+                            if item["gpu_capability"] in gpu.get("capabilities", [])]
+                    device["drm_drivers"] = sorted({gpu["driver"] for gpu in gpus if gpu["render"] == host_path}
+                                                   or {gpu["driver"] for gpu in gpus})
                 if item.get("uid_from_environment"):
                     name = item["uid_from_environment"]
                     uid = next((entry["value"] for entry in environment if entry["name"] == name), "")

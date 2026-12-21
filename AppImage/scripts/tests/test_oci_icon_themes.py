@@ -44,6 +44,21 @@ class IconThemesTests(unittest.TestCase):
                 patch.object(managed_installs, "_fetch_helpers_cache", return_value={}):
             self.assertEqual(lxc_apps.oci_icon_themes(), {})
 
+    def test_a_refreshed_catalog_is_read_at_once(self):
+        # An application added by a catalog refresh gets its dark icon without
+        # waiting for the cache of the previous catalog to expire.
+        with tempfile.TemporaryDirectory() as directory:
+            old, new = Path(directory) / "old.json", Path(directory) / "new.json"
+            old.write_text(json.dumps({"applications": []}))
+            new.write_text(json.dumps({"applications": [
+                {"id": "cups", "icon": "https://icons.invalid/cups.webp", "icon_dark": "invert"}]}))
+            with patch.object(lxc_apps, "_oci_icon_themes_cache", None), \
+                    patch.object(managed_installs, "_fetch_helpers_cache", return_value={}):
+                with patch.object(lxc_apps, "_oci_catalog_index_path", return_value=str(old)):
+                    self.assertEqual(lxc_apps.oci_icon_themes(), {})
+                with patch.object(lxc_apps, "_oci_catalog_index_path", return_value=str(new)):
+                    self.assertEqual(lxc_apps.oci_icon_themes(), {"https://icons.invalid/cups.webp": "invert"})
+
     def test_community_scripts_logos_are_served_too(self):
         self.helpers = {
             "cockpit": {"logo": "https://icons.invalid/cockpit.webp", "logo_dark": "https://icons.invalid/cockpit-light.webp"},

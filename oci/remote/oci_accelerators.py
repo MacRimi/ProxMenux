@@ -15,8 +15,9 @@ def dynamic_mode(deployment):
 
 
 def check_dynamic(config, value, deployment):
+    import oci_console
     hooks = [line.split(': ', 1)[1] for line in config.decode().splitlines()
-             if line.startswith('lxc.hook.mount: ')]
+             if line.startswith('lxc.hook.mount: ') and not oci_console.is_dhcp_hook(line)]
     if len(hooks) != 1:
         raise ValueError(translate('The dynamic NVIDIA hook is missing or duplicated'))
     match = re.fullmatch(r'/usr/local/lib/proxmenux/oci/nvidia-mount-([a-f0-9]{64})\.sh', hooks[0])
@@ -27,12 +28,18 @@ def check_dynamic(config, value, deployment):
     return dynamic.validate(config, value, value, hooks[0], match[1], capabilities)
 
 
+def runtime_inventory(observed_gpu):
+    # Older observations may lack the runtime inventory; the live host fills it.
+    value = (observed_gpu or {}).get(nvidia.KEY)
+    return value if value is not None else nvidia.snapshot()
+
+
 def verify_baseline(expected, deployment):
     if not dynamic_mode(deployment):
         verify(expected)
         return
     drm.verify({p: v for p, v in expected.items() if p != nvidia.KEY})
-    if dynamic.gpu_identity(expected[nvidia.KEY]) != dynamic.gpu_identity(nvidia.snapshot()):
+    if dynamic.gpu_identity(runtime_inventory(expected)) != dynamic.gpu_identity(nvidia.snapshot()):
         raise ValueError(translate('The selected GPU changed'))
 
 
@@ -68,8 +75,8 @@ def verify(expected):
         nvidia.verify(expected[nvidia.KEY])
 
 
-def check(config, deployment):
-    config = runtime_settings.filter_config(config, deployment)
+def check(config, deployment, *ids_configs):
+    config = runtime_settings.filter_config(config, deployment, *ids_configs)
     expected = planned(deployment)
     value = expected.get(nvidia.KEY)
     if value:
@@ -121,7 +128,8 @@ def validate_runtime(vmid, deployment):
 def check_recovery_entries(config, state):
     runtime_settings.check_recovery(config, state)
     for key in ('record', 'candidate_contract'):
-        config = runtime_settings.filter_config(config, state.get(key, {}).get('deployment', {}))
+        config = runtime_settings.filter_config(config, state.get(key, {}).get('deployment', {}),
+                                                *runtime_settings.recovery_ids(state))
     entries = nvidia.mount_lines(config)
     if not entries:
         return

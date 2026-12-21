@@ -28,14 +28,19 @@ STORAGE_RE = re.compile(r'[A-Za-z0-9._-]{1,64}')
 
 
 def gib(size):
-    return f'{size / 1024**3:.1f} GB'
+    """A size for a message: in MB below one GB, so that a small amount
+    never reads as 0.0 GB."""
+    if size >= 1024**3:
+        return f'{size / 1024**3:.1f} GB'
+    return f'{int(-(-max(size, 0) // 1024**2))} MB'
 
 
-def required(vmids):
+def required(vmids, extra=0):
     """The data in use on the backed-up volumes plus a margin: data that is
-    already compressed does not shrink."""
+    already compressed does not shrink. `extra` is written next to the
+    backup, such as the content carried from the rootfs."""
     import oci_instance_transaction as transaction
-    return int(sum(transaction.backup_size(vmid) for vmid in vmids) * 1.1) + 1024**3
+    return int(sum(transaction.backup_size(vmid) for vmid in vmids) * 1.1) + 1024**3 + int(extra)
 
 
 def available(path):
@@ -89,13 +94,13 @@ def explain(needed, free, storage=None, storage_free=None):
             f"{translate('Free space on the host, or choose another storage for this backup from Manage installed OCI applications.')}")
 
 
-def locate(default, vmids, record, owner):
+def locate(default, vmids, record, owner, extra=0):
     """The directory the backups of one operation are written under: `default`
     when they fit there, otherwise a folder of its own on the storage chosen
     for the application. Nothing is created. Raises ValueError with what is
     needed when there is no room."""
     default = Path(default)
-    needed = required(vmids)
+    needed = required(vmids, extra)
     free = available(default)
     if free >= needed:
         return default
@@ -158,7 +163,8 @@ def clear(directory):
     base = recall(directory)
     if base != directory and not base.exists():
         return
-    for backup in list(base.glob('backup/vzdump-lxc-*')) + list(base.glob('backup-*/vzdump-lxc-*')):
+    # The content of the rootfs an update carried into the new container.
+    for backup in [base / 'rootfs-carry.tar', *base.glob('backup/vzdump-lxc-*'), *base.glob('backup-*/vzdump-lxc-*')]:
         if backup.is_file() and not backup.is_symlink():
             backup.unlink()
     if base == directory:
@@ -226,21 +232,38 @@ def unreleased(root, vmid):
 def application(root, vmid):
     """The containers of the application `vmid` belongs to."""
     record = instances.read(root, vmid)
-    primary_id = int((record.get('stack_member') or {}).get('primary_vmid') or vmid)
-    primary = record if primary_id == vmid else instances.read(root, primary_id)
+    # A member whose main container is gone or now another installation is
+    # an application of its own.
+    primary = instances.stack_primary(root, record) or record
     members = [int(member['vmid']) for member in (primary.get('stack') or {}).get('members') or []]
-    return primary_id, members or [vmid]
+    return primary['vmid'], members or [vmid]
 
 
-def status(root, vmid, only_needed=False):
+def carry_room(vmid, record, deployment, template=None):
+    """The bytes an update of a single container writes next to its backup
+    from the rootfs, counted as the update counts them; with the recipe of
+    the operation (`template`), also what moves into a new volume."""
+    import oci_instance_transaction as transaction
+    carried = transaction.carried_rootfs_paths(record, deployment, template=template)
+    return transaction.rootfs_carry_room(vmid, record, deployment, carried)
+
+
+def status(root, vmid, only_needed=False, update=False):
     """What the menu needs to know before an operation: whether the backup
     fits on the system disk, the storage chosen earlier and the ones that
     have room. The menu can skip unused alternatives once a destination fits;
-    the default retains the complete status used by the maintenance CLI."""
+    the default retains the complete status used by the maintenance CLI.
+    `update` counts what the update of a single container carries from its
+    rootfs, as the update does."""
     primary_id, vmids = application(root, vmid)
     record = instances.read(root, primary_id)
     default = instances.location(root, primary_id).parent
-    needed, free = required(vmids), available(default)
+    extra = 0
+    if update and not record.get('stack') and not record.get('stack_member'):
+        import oci_instance_transaction as transaction
+        candidate = transaction.candidate_contract(record, 'update')
+        extra = carry_room(primary_id, record, candidate['deployment'], candidate.get('template'))
+    needed, free = required(vmids, extra), available(default)
     saved = (record.get('deployment') or {}).get(KEY)
     fits = free >= needed
     path = storage_path(saved) if saved and not (only_needed and fits) else None

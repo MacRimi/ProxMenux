@@ -1,12 +1,17 @@
 """Validate declared volatile mounts and native network sysctl includes."""
 import argparse
+from collections import Counter
+import contextlib
+import fcntl
 import json
 import os
 from pathlib import Path
 import re
 import posixpath
 import stat
+import subprocess
 import tempfile
+import time
 
 import oci_nested_mounts as nested_mounts
 import oci_usb_passthrough as usb_passthrough
@@ -155,17 +160,216 @@ def host_monitor_include(includes):
         return False
 
 
+# The only seccomp profile the installer writes: the one of a container that
+# asks for it relaxed.
+SECCOMP_CONTENT = '2\ndenylist\n[all]\n'
+
+
+def cluster_seccomp_path(vmid):
+    """The relaxed seccomp profile of a container, in the folder every node
+    reads, so a migrated or restored container still finds it."""
+    return CLUSTER_DIR / f'{int(vmid)}.seccomp'
+
+
 def seccomp_path(vmid):
-    """The seccomp profile the installer writes for a container that asks for
-    it relaxed."""
+    """Where installations made before the cluster folder keep the profile:
+    the folder of the node that installed the container."""
     return Path(f'/etc/pve/lxc/{int(vmid)}.proxmenux-seccomp')
 
 
-def check(config, deployment, vmid):
-    expected = tmpfs_lines(deployment, config)
+def seccomp_paths(vmid):
+    return (cluster_seccomp_path(vmid), seccomp_path(vmid))
+
+
+def restore_seccomp(config, deployment, vmid):
+    """Write again the relaxed seccomp profile the configuration names, when
+    the plan asks for it: a container that moved to another node or was
+    restored does not bring it. Returns the profiles written."""
+    if isinstance(config, bytes):
+        config = config.decode()
+    if ((deployment.get('security') or {}).get('options') or {}).get('seccomp_profile') != 'unconfined':
+        return []
+    written = []
+    for line in config.split('\n[', 1)[0].splitlines():
+        key, _, value = line.partition(': ')
+        path = Path(value.strip())
+        if key != 'lxc.seccomp.profile' or path not in seccomp_paths(vmid):
+            continue
+        if path.is_symlink():
+            raise ValueError(translate('The seccomp profile is not restored over a symbolic link'))
+        try:
+            if path.read_text() == SECCOMP_CONTENT:
+                continue
+        except OSError:
+            pass
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # pmxcfs assigns its own permissions.
+        path.write_text(SECCOMP_CONTENT)
+        written.append(path)
+    return written
+
+
+LOCAL_CONFIGS = Path('/etc/pve/lxc')
+GUEST_CONFIGS = Path('/etc/pve/nodes')
+# The lock Proxmox takes around every change to a container's configuration,
+# and how long it waits for it.
+PVE_LOCKS = Path('/run/lock/lxc')
+PVE_LOCK_WAIT = 10
+
+
+def migrate_legacy_seccomp(root):
+    """Move the relaxed seccomp profile of the containers of this node that
+    still name it in the folder of the node that installed them to the folder
+    every node reads, so a migrated container still starts. The configuration
+    and the record change together, under the registry lock; a snapshot or
+    another guest that still names the old profile keeps it. Returns the
+    containers moved."""
+    import oci_instances as instances
+    moved = []
+    with instances.locked(root):
+        for path in sorted(root.glob('*/oci-compose.json')):
+            try:
+                vmid = int(path.parent.name)
+                record = instances.read(root, vmid)
+                options = (record.get('deployment', {}).get('security') or {}).get('options') or {}
+                if (record.get('status') != 'installed' or record.get('pending_transaction')
+                        or record.get('pending_stack_transaction') or options.get('seccomp_profile') != 'unconfined'):
+                    continue
+                if _move_seccomp(root, vmid, record):
+                    moved.append(vmid)
+                else:
+                    # Kept earlier for a clone or a snapshot that named it.
+                    _drop_unused_legacy(vmid)
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
+                continue
+    return moved
+
+
+@contextlib.contextmanager
+def _pve_config_lock(vmid):
+    """Proxmox's lock on the configuration of `vmid`: True while held, False
+    when it was not free within the time Proxmox itself waits."""
+    PVE_LOCKS.mkdir(parents=True, exist_ok=True)
+    with open(PVE_LOCKS / f'pve-config-{int(vmid)}.lock', 'a') as handle:
+        deadline = time.monotonic() + PVE_LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    yield False
+                    return
+                time.sleep(0.1)
+        try:
+            yield True
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _profile_named(path):
+    """Whether a guest configuration of the cluster, in any section, names
+    the profile: a clone or a restored copy keeps the line of its original."""
+    line = f'lxc.seccomp.profile: {path}'
+    try:
+        return any(line in conf.read_text(errors='ignore').split('\n')
+                   for conf in GUEST_CONFIGS.glob('*/lxc/*.conf'))
+    except OSError:
+        return True
+
+
+def _drop_unused_legacy(vmid):
+    """Remove the node-local profile of `vmid` once no guest configuration of
+    the cluster names it any more, in any section."""
+    legacy = seccomp_path(vmid)
+    if legacy.is_symlink() or not legacy.is_file() or _profile_named(legacy):
+        return
+    try:
+        if legacy.read_text() == SECCOMP_CONTENT:
+            legacy.unlink()
+    except OSError:
+        pass
+
+
+def _move_seccomp(root, vmid, record):
+    import oci_instances as instances
+    from oci_installation_state import sha
+    legacy, shared = seccomp_path(vmid), cluster_seccomp_path(vmid)
+    old_line, new_line = f'lxc.seccomp.profile: {legacy}', f'lxc.seccomp.profile: {shared}'
+    conf = LOCAL_CONFIGS / f'{vmid}.conf'
+    if conf.is_symlink() or not conf.is_file():
+        return False
+    observed = record['observed']['config']
+    if (observed.split('\n').count(old_line) != 1
+            or old_line not in conf.read_text().partition('\n[')[0].split('\n')):
+        return False
+    # A start of the watchdog reads the profile the configuration names; the
+    # registry lock held here keeps a new one from beginning.
+    if instances.watchdog_start([vmid]) is not None:
+        return False
+    if shared.is_symlink():
+        raise ValueError(translate('The seccomp profile is not restored over a symbolic link'))
+    with _pve_config_lock(vmid) as held:
+        if not held:
+            return False
+        if instances.identity(instances.command('pct', 'config', str(vmid))) != record['installation_id']:
+            return False
+        baseline = record['observed'].get('api_config_sha256')
+        api_path = f'/nodes/{instances.local_node()}/lxc/{vmid}/config'
+        unchanged = bool(baseline) and instances.api_hash(
+            instances.command('pvesh', 'get', api_path, '--output-format', 'json')) == baseline
+        text = conf.read_text()
+        current, separator, snapshots = text.partition('\n[')
+        lines = current.split('\n')
+        # A backup, migration or snapshot in progress owns the configuration.
+        if lines.count(old_line) != 1 or any(line.startswith('lock:') for line in lines):
+            return False
+        shared.parent.mkdir(parents=True, exist_ok=True)
+        if not shared.is_file() or shared.read_text() != SECCOMP_CONTENT:
+            # pmxcfs assigns its own permissions.
+            shared.write_text(SECCOMP_CONTENT)
+        lines[lines.index(old_line)] = new_line
+        conf.write_text('\n'.join(lines) + separator + snapshots)
+        try:
+            config = '\n'.join(new_line if line == old_line else line for line in observed.split('\n'))
+            updated = dict(record, observed=dict(record['observed'], config=config,
+                                                 config_sha256=sha(config.encode())))
+            if unchanged:
+                updated['observed']['api_config_sha256'] = instances.api_hash(
+                    instances.command('pvesh', 'get', api_path, '--output-format', 'json'))
+            instances.write(instances.location(root, vmid), updated)
+        except BaseException:
+            conf.write_text(text)
+            raise
+        _drop_unused_legacy(vmid)
+    try:
+        import oci_carried_record
+        # An edit in place, as any other change of settings: a container
+        # restored or rolled back is still recognised as such.
+        oci_carried_record.carry(root, vmid, mount_stopped=False)
+    except Exception:
+        # The copies are written again the next time the application is managed.
+        pass
+    return True
+
+
+def rendered_ids(config):
+    """The users the tmpfs mounts of a running container were rendered with,
+    each as a configuration: a tmpfs owned by the image user keeps the one it
+    was mounted with until a user set in Proxmox since reaches it on the
+    next rebuild."""
+    pairs = dict.fromkeys(re.findall(r'^lxc\.mount\.entry: tmpfs .*[ ,]uid=([0-9]+),gid=([0-9]+)[ ,]',
+                                     config.decode(), re.MULTILINE))
+    return [f'lxc.init.uid: {uid}\nlxc.init.gid: {gid}\n'.encode() for uid, gid in pairs]
+
+
+def check(config, deployment, vmid, *ids_configs):
+    """The tmpfs mounts and includes of a container. A tmpfs owned by the
+    image user follows the user of the configuration, or the one of any of
+    the ids_configs."""
     lines = config.decode().splitlines()
-    actual = [line.split(': ',1)[1] for line in lines if line.startswith('lxc.mount.entry: tmpfs ')]
-    if sorted(actual) != sorted(expected):
+    actual = sorted(line.split(': ',1)[1] for line in lines if line.startswith('lxc.mount.entry: tmpfs '))
+    if not any(actual == sorted(tmpfs_lines(deployment, source)) for source in (config, *ids_configs)):
         raise ValueError(translate('The tmpfs mounts of the container differ from the saved record'))
     includes = [line.split(': ',1)[1] for line in lines if line.startswith('lxc.include: ')]
     if deployment.get('host_monitor'):
@@ -185,6 +389,51 @@ def check(config, deployment, vmid):
             raise ValueError(translate('The sysctl content was modified outside the saved record'))
 
 
+# Lines a user can set in Proxmox in place of the engine's: who the
+# application runs as, where it starts and how it is stopped.
+LXC_OVERRIDES = ('lxc.init.uid', 'lxc.init.gid', 'lxc.init.groups', 'lxc.init.cwd', 'lxc.signal.halt')
+
+
+def lxc_key(line):
+    return line.split(':', 1)[0].strip()
+
+
+def without_custom_lxc(config, *deployments):
+    """The configuration without the raw lxc.* lines the user added in Proxmox
+    and the deployments carry: a new container gets them back as they are, and
+    they are not part of what is checked. Each is taken out as many times as
+    a deployment carries it: the same line written by the engine stays. A
+    line in place of the engine's (LXC_OVERRIDES) stays as well: the container
+    runs with it, its tmpfs owners included."""
+    custom = Counter()
+    for deployment in deployments:
+        custom |= Counter(line for line in deployment.get('custom_lxc', []) if lxc_key(line) not in LXC_OVERRIDES)
+    if not custom:
+        return config
+    kept = []
+    for line in config.splitlines(keepends=True):
+        text = line.decode().rstrip('\n')
+        if custom[text] > 0:
+            custom[text] -= 1
+        else:
+            kept.append(line)
+    return b''.join(kept)
+
+
+def engine_lxc(deployment, config):
+    """The raw lxc.* lines the engine writes for a deployment: those of its USB
+    devices and of its tmpfs mounts."""
+    try:
+        written = set(usb_passthrough.lines(deployment))
+    except ValueError:
+        written = set()
+    try:
+        written |= {f'lxc.mount.entry: {line}' for line in tmpfs_lines(deployment, config)}
+    except (ValueError, KeyError):
+        pass
+    return written
+
+
 FILE_BIND = re.compile(r'(/\S+) \S+ none bind,create=file(,ro)? 0 0')
 
 
@@ -200,30 +449,38 @@ def file_binds(config):
     return found
 
 
-def filter_config(config, deployment, runtime_config=None):
+def filter_config(config, deployment, *ids_configs):
     """The configuration without the entries of the mounts the deployment
     declares itself: what is left belongs to the acceleration profile."""
-    config = usb_passthrough.without(nested_mounts.without(config))
-    declared = set(tmpfs_lines(deployment, runtime_config if runtime_config is not None else config))
+    import oci_console
+    config = without_custom_lxc(oci_console.without_dhcp_hook(usb_passthrough.without(nested_mounts.without(config))),
+                                deployment)
+    declared = {line for source in (config, *ids_configs) for line in tmpfs_lines(deployment, source)}
     files = {m['source'] for m in deployment.get('mounts', []) if m.get('type') == 'host-bind'}
-
-    custom = {line.encode() for line in deployment.get('custom_lxc', [])}
 
     def own(line):
         entry = line.decode().strip().split(': ', 1)[1]
         match = FILE_BIND.fullmatch(entry)
         return entry in declared or bool(match and match.group(1) in files)
     return b''.join(line for line in config.splitlines(keepends=True)
-                    if not line.startswith(b'lxc.include: ') and line.rstrip(b'\n') not in custom and not (
+                    if not line.startswith(b'lxc.include: ') and not (
                         line.startswith(b'lxc.mount.entry: ') and own(line)))
+
+
+def recovery_ids(state):
+    """The configurations a tmpfs owned by the image user of a journal can
+    have been rendered with: the one before the operation, and the owners its
+    tmpfs mounts had then."""
+    before_config = state.get('before_config')
+    if not isinstance(before_config, str):
+        return []
+    return [before_config.encode(), *rendered_ids(before_config.encode())]
 
 
 def check_recovery(config, state):
     plans = [state.get(key, {}).get('deployment', {}) for key in ('record', 'candidate_contract')]
-    configs = [config]
-    before_config = state.get('before_config')
-    if isinstance(before_config, str):
-        configs.append(before_config.encode())
+    config = without_custom_lxc(config, *plans)
+    configs = [config, *recovery_ids(state)]
     permitted = {line for plan in plans for source in configs for line in tmpfs_lines(plan, source)}
     for line in config.decode().splitlines():
         if line.startswith('lxc.mount.entry: tmpfs ') and line.split(': ', 1)[1] not in permitted:
@@ -268,6 +525,10 @@ def restore(deployment, vmid):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--render-tmpfs', nargs=2, metavar=('DEPLOYMENT', 'CONFIG'))
+    parser.add_argument('--migrate-seccomp', action='store_true')
     args = parser.parse_args()
-    if args.render_tmpfs:
+    if args.migrate_seccomp:
+        import oci_instances
+        migrate_legacy_seccomp(oci_instances.ROOT)
+    elif args.render_tmpfs:
         print(render_tmpfs(*args.render_tmpfs), end='')

@@ -114,7 +114,7 @@
           }
         },
         {
-          "p": "Los hallazgos pueden filtrarse por área: Sistema, Almacenamiento, Red, Seguridad, Backups, Invitados y Hardware. Cada hallazgo conserva su evidencia, con la fuente de la que se leyó."
+          "p": "Los hallazgos pueden filtrarse por área: Sistema, Almacenamiento, Red, Seguridad, Backups, VM y LXC, y Hardware. Cada hallazgo conserva su evidencia, con la fuente de la que se leyó."
         }
       ]
     },
@@ -200,7 +200,7 @@
               "CPU, memoria, placa, BIOS, controladoras e IOMMU.",
               "Discos, SMART, horas de funcionamiento y eventos registrados.",
               "Adaptadores, bonds, bridges, latencia y conexiones.",
-              "Almacenamiento, invitados con sus discos e interfaces, y backups.",
+              "Almacenamiento, VM y LXC con sus discos e interfaces, y backups.",
               "Passthrough PCI y el software que gestiona ProxMenux."
             ]
           }

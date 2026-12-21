@@ -16,7 +16,7 @@
       
       "summary": "Secure remote access without opening ports",
       "description": "Deploy a managed VPN gateway using Tailscale for zero-trust access to your Proxmox infrastructure. Access ProxMenux Monitor, Proxmox UI, VMs, and LXC containers from anywhere without exposing ports to the internet.",
-      "documentation_url": "https://macrimi.github.io/ProxMenux/docs/secure-gateway",
+      "documentation_url": "https://macrimi.github.io/ProxMenux/en/docs/monitor/dashboard/security",
       "code_url": "https://github.com/MacRimi/ProxMenux/tree/main/Scripts/oci",
       
       "features": [

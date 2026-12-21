@@ -11,16 +11,20 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { ArrowLeft, BadgeCheck, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Search, Settings2, X } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useI18n, useT } from "../lib/i18n/provider"
-import { useAccess } from "../lib/access"
+import { useAccess, type Capabilities } from "../lib/access"
 import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/category-color"
 import { getCategoryLabel } from "../lib/category-label"
-import { ThemeAwareLogo } from "./lxc-app-panel"
-import { CategoryIcon, CategoryTile } from "./category-icons"
+import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
+import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
 import { Button } from "./ui/button"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { CloudVmCreate } from "./cloud-vm-wizard"
+import { CatalogPlugins } from "./catalog-plugins"
+import { Gallery } from "./catalog-gallery"
+import { PluginRepositoriesDialog } from "./plugin-repositories"
 
 type Kind = "oci" | "cs" | "pmx"
 type Group = "app" | "tool"
@@ -54,7 +58,11 @@ interface CatalogItem {
   third_party?: Maintainer | null
   // Opened at once instead of its sheet: in the terminal, or with the LXC
   // wizard of VMs & LXCs.
-  opens?: "terminal" | "plain-lxc" | ""
+  opens?: "terminal" | "plain-lxc" | "cloud-vm" | "cloud-vm-template" | ""
+  // A symbol of the Catalog that says what a tool of the menu is.
+  symbol?: string
+  // The day an OCI application became new on this host.
+  added?: string
   // The first screenshot of an application, for the featured banner.
   shot?: string
   // Who publishes the image of an OCI application, and how many LXC its
@@ -112,7 +120,7 @@ interface CatalogDetail extends CatalogItem {
 
 // A view of the tab: a category of applications, every application, or one
 // of the groups of tools.
-type View = { type: "category"; name: string } | { type: "all" } | { type: "section"; key: string }
+type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string } | { type: "plugins" }
 
 const CS_LOGO = "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/community-scripts.webp"
 const PMX_LOGO = "/images/proxmenux-logo.png"
@@ -138,9 +146,134 @@ const sameKey = (item: CatalogItem) => item.same || appKey(item.name)
 const PUBLISHER_ORDER: Record<string, number> = { official: 0, linuxserver: 1, other: 2 }
 const publisherRank = (item: CatalogItem) => item.publisher ? PUBLISHER_ORDER[item.publisher.kind] ?? 3 : 3
 const RUN_SCRIPT = "/usr/local/share/proxmenux/scripts/catalog/run_item.sh"
+// What running an item needs, as the Monitor asks: a ProxMenux option opens
+// its menu, which reaches every option of ProxMenux.
+const canRun = (item: CatalogItem, capabilities: Capabilities) =>
+  item.kind === "pmx" ? capabilities.admin : capabilities.execute
 const SETTINGS_KEY = "proxmenux-catalog-settings"
 
-const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string }>()
+const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }>()
+
+// Installation state belongs to this node and session, not to the catalog
+// revision or language. Match recipe IDs, never the name shared across sources.
+type InstalledOci = ReadonlySet<string> | "checking" | "error"
+const InstalledOciContext = createContext<{
+  status: InstalledOci
+  refresh: (ready?: (installed: ReadonlySet<string>) => void) => void
+} | null>(null)
+
+function useInstalledOci(items: CatalogItem[] | null, language: string, openId?: string) {
+  const enabled = !!items?.some(item => item.kind === "oci")
+  const [status, setStatus] = useState<InstalledOci>("checking")
+  const pending = useRef<AbortController | null>(null)
+
+  function refresh(ready?: (installed: ReadonlySet<string>) => void) {
+    if (!enabled) return
+    pending.current?.abort()
+    const request = new AbortController()
+    pending.current = request
+    setStatus("checking")
+    const timeout = window.setTimeout(() => {
+      if (pending.current !== request) return
+      request.abort()
+      pending.current = null
+      setStatus("error")
+    }, 30000)
+    fetchApi<{ installed?: string[]; supported?: boolean }>("/api/catalog/installed-oci", { signal: request.signal })
+      .then(data => {
+        if (request.signal.aborted) return
+        // An older engine explicitly opts out. Never interpret a failed
+        // request or a malformed reply as an empty inventory.
+        const ids = data?.supported === false ? [] : data?.installed
+        if (!Array.isArray(ids) || !ids.every(id => typeof id === "string" && id.length > 0)) {
+          setStatus("error")
+          return
+        }
+        const installed = new Set(ids)
+        setStatus(installed)
+        ready?.(installed)
+      })
+      .catch(() => { if (!request.signal.aborted) setStatus("error") })
+      .finally(() => {
+        window.clearTimeout(timeout)
+        if (pending.current === request) pending.current = null
+      })
+  }
+
+  // A quiet catalog refresh replaces items only for a new revision.
+  useEffect(() => {
+    // Discard the old result while a terminal is open or access is lost.
+    // The next render must not reuse it before the new request starts.
+    if (!enabled) {
+      setStatus("checking")
+      return
+    }
+    const cancel = () => { pending.current?.abort(); pending.current = null }
+    const visible = () => {
+      if (document.visibilityState === "hidden") {
+        cancel()
+        setStatus("checking")
+      } else if (!pending.current) refresh()
+    }
+    visible()
+    window.addEventListener("focus", visible)
+    document.addEventListener("visibilitychange", visible)
+    return () => {
+      cancel()
+      window.removeEventListener("focus", visible)
+      document.removeEventListener("visibilitychange", visible)
+    }
+  }, [enabled, items, language, openId])
+
+  return enabled ? { status, refresh } : null
+}
+
+function InstalledBadge({ item, banner = false }: { item: CatalogItem; banner?: boolean }) {
+  const t = useT()
+  const status = useContext(InstalledOciContext)?.status
+  if (item.kind !== "oci" || !status || typeof status === "string" || !status.has(item.id)) return null
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${banner
+      ? "border-emerald-200/30 bg-emerald-950/30 text-emerald-200"
+      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"}`}>
+      <Check className="h-3 w-3" />{t("catalog.sheet.installed")}
+    </span>
+  )
+}
+
+function OciInstallActions({ item, onRun }: { item: CatalogDetail; onRun: (advanced: boolean) => void }) {
+  const t = useT()
+  const inventory = useContext(InstalledOciContext)
+  const status = inventory?.status ?? "checking"
+  const disabled = item.installable === false || typeof status === "string" || status.has(item.id)
+  function install(advanced: boolean) {
+    if (disabled) return
+    // Another session may have installed the application since the sheet opened.
+    inventory?.refresh(installed => { if (!installed.has(item.id)) onRun(advanced) })
+  }
+  return (
+    <>
+      {status === "checking" ? (
+        <p role="status" className="m-0 text-xs text-muted-foreground">{t("catalog.sheet.checkingInstalled")}</p>
+      ) : status === "error" ? (
+        <div className="grid gap-2">
+          <p role="alert" className="m-0 text-xs text-destructive">{t("catalog.sheet.checkInstalledError")}</p>
+          <Button variant="outline" size="sm" onClick={() => inventory?.refresh()}>{t("actions.retry")}</Button>
+        </div>
+      ) : status.has(item.id) && (
+        <p role="status" className="m-0 text-sm text-muted-foreground">{t("catalog.sheet.alreadyInstalled")}</p>
+      )}
+      <button type="button" disabled={disabled} onClick={() => install(false)}
+        className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+        {t("catalog.sheet.install")}
+      </button>
+      <button type="button" disabled={disabled} onClick={() => install(true)}
+        className="rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">
+        {t("catalog.sheet.installAdvanced")}
+      </button>
+    </>
+  )
+}
 
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 
@@ -250,6 +383,10 @@ function SourceMark({ item }: { item: CatalogItem }) {
   if (kind === "cs") {
     return <img src={CS_LOGO} alt={t("catalog.sourceCs")} title={t("catalog.sourceCs")} className="h-6 w-6 flex-shrink-0 rounded-md" />
   }
+  // A tool of the menu that shows what it is carries the mark of ProxMenux.
+  if (kind === "pmx" && item.group === "tool" && (item.icon || hasSymbol(item.symbol))) {
+    return <img src={PMX_LOGO} alt="ProxMenux" title="ProxMenux" className="h-6 w-6 flex-shrink-0 object-contain" />
+  }
   if (kind === "oci") {
     return (
       <span title={t("catalog.sourceOci")}
@@ -335,6 +472,13 @@ function ItemIcon({ item, size }: { item: CatalogItem; size: "card" | "sheet" })
   const own = item.kind === "pmx" && !item.icon
   const src = own ? (item.group === "tool" ? PMX_LOGO : "") : item.icon
   const scale = useIconScale(src)
+  const isLight = useIsLightTheme()
+  // A tool that says what it is shows that, in the colour of its section;
+  // the mark of ProxMenux goes beside its name.
+  if (own && item.group === "tool" && hasSymbol(item.symbol)) {
+    return <SymbolIcon name={item.symbol!} className={size === "card" ? "h-9 w-9" : "h-10 w-10"}
+      color={categoryChipStyle(chipKey(item), isLight).color} />
+  }
   if (own && item.group === "app") return <CategoryIcon category={item.category} className={size === "card" ? "h-8 w-8" : "h-9 w-9"} />
   if (!src) return <span className="text-[10px] font-mono text-muted-foreground uppercase">{item.name.slice(0, 2)}</span>
   return (
@@ -398,6 +542,7 @@ function ItemCard({ item, onOpen }: { item: CatalogItem; onOpen: () => void }) {
       </div>
       {item.summary && <p className="w-full text-sm text-muted-foreground line-clamp-2 m-0">{item.summary}</p>}
       <div className="flex w-full flex-wrap items-center gap-1.5 mt-auto pt-2 border-t border-dashed border-border/60 text-[11px] text-muted-foreground">
+        <InstalledBadge item={item} />
         {item.category && (
           <span className="max-w-full truncate rounded-full border px-2 py-0.5" style={categoryChipStyle(chipKey(item), isLight)}>
             {categoryText(t, item, titles)}
@@ -457,7 +602,10 @@ function Featured({ items, onOpen }: { items: CatalogItem[]; onOpen: (item: Cata
         </div>
       )}
       <div className="relative flex h-full flex-col justify-center gap-3 p-6 pb-12 md:max-w-[50%]">
-        <span className="text-xs font-semibold uppercase tracking-wider text-white/70">{t("catalog.featured")}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-white/70">{t("catalog.featured")}</span>
+          <InstalledBadge item={item} banner />
+        </div>
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid h-14 w-14 flex-shrink-0 place-items-center overflow-hidden rounded-xl border border-white/10 bg-card">
             <ItemIcon item={item} size="card" />
@@ -489,61 +637,6 @@ function Featured({ items, onOpen }: { items: CatalogItem[]; onOpen: (item: Cata
   )
 }
 
-function Gallery({ shots: all, credits = [], name }: { shots: string[]; credits?: { label: string; url: string }[]; name: string }) {
-  const t = useT()
-  const [i, setI] = useState(0)
-  // A shot that does not load is left out, and the gallery shows the next.
-  const [broken, setBroken] = useState<Set<string>>(new Set())
-  const shots = all.filter(s => !broken.has(s))
-  const drop = (src: string) => setBroken(b => new Set(b).add(src))
-  if (!shots.length) return null
-  const at = i < shots.length ? i : 0
-  const show = (n: number) => setI((n + shots.length) % shots.length)
-  const credit = credits[all.indexOf(shots[at])]
-  return (
-    <div className="px-5 sm:px-6 grid gap-2.5">
-      {/* The shot fills the frame by its width or by its height, whichever
-          comes first, and never overflows it. */}
-      <div className="relative w-full aspect-video max-h-[440px] rounded-lg border border-border bg-muted/30 overflow-hidden">
-        {/* A shot narrower or lower than the frame leaves room at its sides:
-            the same shot, enlarged and blurred, fills it with its colours. */}
-        <img key={`${shots[at]}-backdrop`} src={shots[at]} alt="" aria-hidden
-          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" />
-        <img src={shots[at]} alt={`${name} ${at + 1}`} onError={() => drop(shots[at])} className="absolute inset-0 h-full w-full object-contain" />
-        {shots.length > 1 && (
-          <>
-            <button type="button" onClick={() => show(at - 1)} aria-label="‹"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full border border-border bg-card/85 grid place-items-center hover:bg-card">
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button type="button" onClick={() => show(at + 1)} aria-label="›"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full border border-border bg-card/85 grid place-items-center hover:bg-card">
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <span className="absolute top-2.5 right-2.5 rounded-full border border-border bg-card/85 px-2 py-0.5 text-xs font-mono tabular-nums">{at + 1} / {shots.length}</span>
-          </>
-        )}
-      </div>
-      {credit?.label && (
-        <p className="m-0 text-xs text-muted-foreground">
-          {t("catalog.sheet.imageSource")}:{" "}
-          <a href={credit.url} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline break-all">{credit.label}</a>
-        </p>
-      )}
-      {shots.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-0.5">
-          {shots.map((src, n) => (
-            <button key={src} type="button" onClick={() => setI(n)} aria-current={n === at}
-              className={`relative flex-shrink-0 h-[60px] w-24 rounded-md border-2 bg-muted/30 overflow-hidden ${n === at ? "border-foreground" : "border-transparent"}`}>
-              <img src={src} alt="" onError={() => drop(src)} className="absolute inset-0 h-full w-full object-contain" />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
 const Heading = ({ children }: { children: React.ReactNode }) => (
   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>
 )
@@ -557,7 +650,7 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
   const { language } = useI18n()
   const isLight = useIsLightTheme()
   // Installing or running opens a terminal on the host: a session that
-  // cannot run anything reads the sheet without those buttons.
+  // cannot run the item reads the sheet without those buttons.
   const { capabilities } = useAccess()
   const [detail, setDetail] = useState<CatalogDetail | null>(null)
   const [failed, setFailed] = useState(false)
@@ -598,6 +691,7 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
 
   const badges = (
     <>
+      <InstalledBadge item={item} />
       {item.category && (
         <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium" style={categoryChipStyle(chipKey(item), isLight)}>
           {categoryText(t, item, titles)}
@@ -864,18 +958,9 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
                   )}
                 </dl>
 
-                {capabilities.execute && <div className="grid gap-2">
+                {canRun(item, capabilities) && <div className="grid gap-2">
                   {item.kind === "oci" ? (
-                    <>
-                      <button type="button" disabled={d.installable === false} onClick={() => onRun(false)}
-                        className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-                        {t("catalog.sheet.install")}
-                      </button>
-                      <button type="button" disabled={d.installable === false} onClick={() => onRun(true)}
-                        className="rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">
-                        {t("catalog.sheet.installAdvanced")}
-                      </button>
-                    </>
+                    <OciInstallActions item={d} onRun={onRun} />
                   ) : (
                     <button type="button" onClick={() => onRun(false)}
                       className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white">
@@ -918,6 +1003,7 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       <span className="truncate font-medium">{other.name}</span>
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        <InstalledBadge item={other} />
                         {other.kind === "oci" ? <PublisherMark item={other} />
                           : <span>{other.kind === "cs" ? t("catalog.sourceCs") : "ProxMenux"}{other.type ? ` · ${typeLabel(t, other)}` : ""}</span>}
                       </span>
@@ -952,6 +1038,8 @@ export function CatalogTab() {
   const { language } = useI18n()
   const [items, setItems] = useState<CatalogItem[] | null>(itemsCache.get(language)?.items || null)
   const [sections, setSections] = useState<Section[]>(itemsCache.get(language)?.sections || [])
+  // How many days an OCI application counts as new; none with an older engine.
+  const [newDays, setNewDays] = useState(itemsCache.get(language)?.newDays || 0)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState("")
@@ -959,6 +1047,12 @@ export function CatalogTab() {
   const [open, setOpen] = useState<CatalogItem | null>(null)
   const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
+  const [vmWizard, setVmWizard] = useState<"image" | "template" | null>(null)
+  const [pluginCount, setPluginCount] = useState(0)
+  const [repositoriesOpen, setRepositoriesOpen] = useState(false)
+  // Repositories of other developers, once the Monitor accepts them.
+  const [addedRepositories, setAddedRepositories] = useState<number | null>(null)
+  const [pluginsVersion, setPluginsVersion] = useState(0)
   const { capabilities } = useAccess()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [showSettings, setShowSettings] = useState(false)
@@ -968,8 +1062,11 @@ export function CatalogTab() {
   // LXC wizard opens the Monitor's own. Without the rights to run either,
   // its sheet still describes it.
   function openItem(item: CatalogItem) {
-    if (item.opens === "plain-lxc" && capabilities.admin) setLxcWizard(true)
-    else if (item.opens === "terminal" && capabilities.execute) setRun({ item, advanced: false })
+    if (item.kind === "oci") setOpen(item)
+    else if (item.opens === "plain-lxc" && capabilities.admin) setLxcWizard(true)
+    else if (item.opens === "cloud-vm" && capabilities.admin) setVmWizard("image")
+    else if (item.opens === "cloud-vm-template" && capabilities.admin) setVmWizard("template")
+    else if (item.opens === "terminal" && canRun(item, capabilities)) setRun({ item, advanced: false })
     else setOpen(item)
   }
 
@@ -978,7 +1075,7 @@ export function CatalogTab() {
 
   useEffect(() => {
     const cached = itemsCache.get(language)
-    if (cached) { setItems(cached.items); setSections(cached.sections) } else { setItems(null) }
+    if (cached) { setItems(cached.items); setSections(cached.sections); setNewDays(cached.newDays || 0) } else { setItems(null) }
     setFailed(false)
     let active = true
     const timers: ReturnType<typeof setTimeout>[] = []
@@ -987,16 +1084,18 @@ export function CatalogTab() {
       // answers in a few bytes instead of the whole list.
       const known = quiet ? itemsCache.get(language)?.catalog : undefined
       const query = known ? `&known=${encodeURIComponent(known)}` : ""
-      return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; refreshing?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
+      return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; new_days?: number; refreshing?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
         .then(data => {
           if (!active || data.unchanged) return
+          followIconThemes(data.catalog)
           const previous = itemsCache.get(language)
           // A quiet reload only replaces the cards when a newer catalog arrived.
           if (quiet && previous?.catalog === data.catalog) return
-          const loaded = { items: data.items || [], sections: data.sections || [], catalog: data.catalog }
+          const loaded = { items: data.items || [], sections: data.sections || [], catalog: data.catalog, newDays: data.new_days || 0 }
           itemsCache.set(language, loaded)
           setItems(loaded.items)
           setSections(loaded.sections)
+          setNewDays(loaded.newDays)
           // The catalog is being refreshed in the background: look again
           // later, without telling the user anything.
           if (!quiet && data.refreshing) timers.push(setTimeout(() => load(true), 45000), setTimeout(() => load(true), 120000))
@@ -1010,6 +1109,14 @@ export function CatalogTab() {
     document.addEventListener("visibilitychange", onVisible)
     return () => { active = false; timers.forEach(clearTimeout); document.removeEventListener("visibilitychange", onVisible) }
   }, [language, attempt])
+
+  // How many plugin repositories were added, for the Catalog settings.
+  useEffect(() => {
+    if (!showSettings || !capabilities.admin) return
+    fetchApi<{ repositories?: { official: boolean }[]; third_party?: boolean }>("/api/plugins/repositories")
+      .then(data => setAddedRepositories(data.third_party ? (data.repositories || []).filter(r => !r.official).length : null))
+      .catch(() => setAddedRepositories(null))
+  }, [showSettings, capabilities.admin, pluginsVersion])
 
   useEffect(() => {
     if (!showSettings) return
@@ -1073,11 +1180,21 @@ export function CatalogTab() {
   const titles = useMemo(() => new Map(sections.map(section =>
     [section.key, section.kind === "cs" ? getCategoryLabel(t, section.title) : section.title] as [string, string])), [sections, t])
 
+  // The OCI applications new in the last days, newest first, by the day the
+  // engine gives each one; each one leaves the list once its days are over.
+  const newApps = useMemo(() => {
+    if (!newDays) return []
+    const since = new Date(Date.now() - newDays * 86400000).toISOString().slice(0, 10)
+    return apps.filter(i => i.added && i.added > since)
+      .sort((a, b) => (b.added || "").localeCompare(a.added || "") || a.name.localeCompare(b.name))
+  }, [apps, newDays])
+
   const listed = useMemo(() => {
-    if (!view || view.type === "section") return []
+    if (!view || view.type === "section" || view.type === "plugins") return []
+    if (view.type === "new") return newApps
     const list = view.type === "category" ? apps.filter(i => i.category === view.name) : apps
     return [...list].sort((a, b) => a.name.localeCompare(b.name) || publisherRank(a) - publisherRank(b))
-  }, [view, apps])
+  }, [view, apps, newApps])
 
   const sectionView = useMemo(() => {
     if (view?.type !== "section") return null
@@ -1102,12 +1219,22 @@ export function CatalogTab() {
 
   const viewTitle = !view ? "" : view.type === "category" ? getCategoryLabel(t, view.name)
     : view.type === "all" ? t("catalog.allApps")
+    : view.type === "new" ? t("catalog.newApps", { days: newDays })
+    : view.type === "plugins" ? t("catalog.plugins")
     : titles.get(view.key) || ""
   const viewIcon = !view ? "" : view.type === "category" ? view.name : view.type === "all" ? "__all"
-    : `__section_${view.key}`
-  const viewCount = sectionView ? sectionView.own.length + sectionView.external.length : listed.length
+    : view.type === "new" ? "__new" : view.type === "plugins" ? "__plugins" : `__section_${view.key}`
+  const viewCount = view?.type === "plugins" ? pluginCount
+    : sectionView ? sectionView.own.length + sectionView.external.length : listed.length
 
+  // PBS only lists scripts. Closing the OCI terminal enables a fresh check,
+  // including when installation failed or was cancelled.
+  const installedOci = useInstalledOci(
+    capabilities.execute && run?.item.kind !== "oci" ? items : null,
+    language, open?.kind === "oci" ? open.id : undefined,
+  )
   return (
+    <InstalledOciContext.Provider value={installedOci}>
     <SectionTitles.Provider value={titles}>
     <div className="grid gap-6">
       <div className="relative flex gap-2" ref={settingsRef}>
@@ -1145,6 +1272,19 @@ export function CatalogTab() {
               <Switch checked={settings.broadSearch} onCheckedChange={v => updateSettings({ ...settings, broadSearch: v })}
                 className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-input border border-border" />
             </div>
+            {capabilities.admin && addedRepositories !== null && (
+              <div className="flex items-start justify-between gap-4">
+                <div className="grid gap-0.5">
+                  <span className="font-medium">{t("plugins.repositories.title")}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {addedRepositories ? t("plugins.repositories.summary", { count: addedRepositories }) : t("plugins.repositories.onlyOfficial")}
+                  </span>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => { setShowSettings(false); setRepositoriesOpen(true) }}>
+                  {t("plugins.repositories.manage")}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1184,7 +1324,7 @@ export function CatalogTab() {
               {shownSections.filter(section => section.kind === "pmx").map(section => (
                 <Tile key={section.key} icon={`__section_${section.key}`} label={section.title} onClick={() => setView({ type: "section", key: section.key })} />
               ))}
-              <Tile icon="__plugins" label={t("catalog.plugins")} hint={t("catalog.pluginsSoon")} disabled />
+              {capabilities.admin && <Tile icon="__plugins" label={t("catalog.plugins")} onClick={() => setView({ type: "plugins" })} />}
             </div>
           </section>
           {shownSections.some(section => section.kind === "cs") && (
@@ -1201,6 +1341,9 @@ export function CatalogTab() {
           <section className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.categories")}</h2>
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {newDays > 0 && <Tile icon="__new" label={t("catalog.newApps", { days: newDays })}
+                hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
+                onClick={() => setView({ type: "new" })} />}
               <Tile icon="__all" label={t("catalog.allApps")} onClick={() => setView({ type: "all" })} />
               {categories.map(name => (
                 <Tile key={name} icon={name} label={getCategoryLabel(t, name)} onClick={() => setView({ type: "category", name })} />
@@ -1221,7 +1364,9 @@ export function CatalogTab() {
             <h2 className="m-0 text-lg font-semibold">{viewTitle}</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{t("catalog.itemsCount", { count: viewCount })}</span>
           </div>
-          {sectionView ? (
+          {view.type === "plugins" ? (
+            <CatalogPlugins key={pluginsVersion} onCount={setPluginCount} />
+          ) : sectionView ? (
             <>
               {sectionView.own.length > 0 && grid(sectionView.own)}
               {sectionView.external.length > 0 && (
@@ -1232,6 +1377,8 @@ export function CatalogTab() {
               )}
               {!viewCount && <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}
             </>
+          ) : view.type === "new" ? (
+            listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.noNewAppsDetail", { days: newDays })}</p>
           ) : listed.length ? grid(listed) : <p className="py-12 text-center text-muted-foreground">{t("catalog.emptyView")}</p>}
         </section>
       )}
@@ -1239,7 +1386,13 @@ export function CatalogTab() {
       {open && <Sheet key={open.key} item={open} onClose={() => setOpen(null)} onRun={advanced => { setRun({ item: open, advanced }); setOpen(null) }}
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
 
+      {capabilities.admin && (
+        <PluginRepositoriesDialog open={repositoriesOpen} onOpenChange={setRepositoriesOpen}
+          onChanged={() => setPluginsVersion(n => n + 1)} />
+      )}
+
       {lxcWizard && <PlainLxcCreate open onOpenChange={setLxcWizard} onCreated={() => {}} />}
+      {vmWizard && <CloudVmCreate open source={vmWizard} onOpenChange={next => { if (!next) setVmWizard(null) }} />}
 
       {run && (
         <ScriptTerminalModal
@@ -1257,5 +1410,6 @@ export function CatalogTab() {
       )}
     </div>
     </SectionTitles.Provider>
+    </InstalledOciContext.Provider>
   )
 }

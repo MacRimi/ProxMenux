@@ -157,10 +157,24 @@ class UpdateCheck:
         return ''
 
 
+def _update_label(row):
+    """An application with an update, and the release it moves to when its
+    image follows its versions."""
+    label = f"CT {row['vmid']} · {row['title']}"
+    return f"{label} → {row['version']}" if row.get('version') else label
+
+
 def select_updates(project, ui, available):
     """Nothing is preselected, including when exactly one update is available."""
+    blocked = [row for row in available if row.get('updates_blocked')]
+    if blocked:
+        ui.message(translate('Updates available but blocked in OCI management') + '\n\n'
+                   + '\n'.join(_update_label(row) for row in blocked), translate('Updates available'))
+        available = [row for row in available if not row.get('updates_blocked')]
+        if not available:
+            return False
     choices = [('all', translate('Select all'))]
-    choices += [(str(row['vmid']), f"CT {row['vmid']} · {row['title']}") for row in available]
+    choices += [(str(row['vmid']), _update_label(row)) for row in available]
     defaults = []
     while True:
         try:
@@ -174,14 +188,14 @@ def select_updates(project, ui, available):
         if not selected:
             return False
         defaults = [str(row['vmid']) for row in selected]
-        names = '\n'.join(f"  CT {row['vmid']} · {row['title']}" for row in selected)
+        names = '\n'.join(f"  {_update_label(row)}" for row in selected)
         if ui.review(names, translate('Update selected OCI applications'),
                      question=translate('Review and update these applications?'), default=False):
             break
     from .management import saved_inventory
     # A change/removal since the check invalidates that application's result.
     checker = UpdateCheck(project)
-    still_available = {row['vmid'] for row in checker.status()['available']}
+    still_available = {row['vmid'] for row in checker.status()['available'] if not row.get('updates_blocked')}
     current = {row['vmid']: row for row in saved_inventory(project)}
     for row in selected:
         vmid = row['vmid']

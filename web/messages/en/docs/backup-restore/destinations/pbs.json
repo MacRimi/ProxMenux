@@ -37,7 +37,9 @@
       }
     ],
     "menuTitle": "Selection menu",
-    "menuBody": "Both sources are shown in a single menu, each row tagged with its origin (<code>[proxmox]</code> or <code>[manual]</code>). Entries whose password could not be resolved are tagged with a <code>⚠ no password</code> warning — selecting one triggers a password re-entry before the backup starts. The fingerprint is passed to <code>proxmox-backup-client</code> via the <code>PBS_FINGERPRINT</code> environment variable; when absent, the client asks the user to accept the server certificate interactively on the first backup."
+    "menuBody": "Both sources are shown in a single menu, each row tagged with its origin (<code>[proxmox]</code> or <code>[manual]</code>). Entries whose password could not be resolved are tagged with a <code>⚠ no password</code> warning — selecting one triggers a password re-entry before the backup starts. The fingerprint is passed to <code>proxmox-backup-client</code> via the <code>PBS_FINGERPRINT</code> environment variable; when absent, the client asks the user to accept the server certificate interactively on the first backup.",
+    "namespaceTitle": "Namespace",
+    "namespaceBody": "Host backups go to the namespace of the destination: the <code>namespace</code> option of a PBS storage in <code>storage.cfg</code>, or the <em>Namespace (optional)</em> field of a destination added in ProxMenux, kept in <code>pbs-namespace-NAME.txt</code>. Empty means the datastore root; nested namespaces are separated with <code>/</code>, up to 7 levels. Scheduled jobs read the namespace from their destination at every run, so changing it in Proxmox applies to the next run. Retention, listings, restores and keyfile recovery use the same namespace, and also look in the datastore root, where backups taken before the namespace was used stay listed and restorable."
   },
   "backupCommand": {
     "heading": "The backup command",

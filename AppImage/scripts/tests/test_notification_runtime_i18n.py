@@ -2,6 +2,7 @@ import json
 import re
 import sqlite3
 import string
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -30,7 +31,7 @@ def _placeholders(value):
 
 
 class RuntimeCatalogTests(unittest.TestCase):
-    RUNTIME_LANGUAGES = ("en", "de", "es", "fr", "it", "pt", "sk", "sv")
+    RUNTIME_LANGUAGES = notification_manager.RUNTIME_NOTIFICATION_LANGUAGES
 
     @classmethod
     def setUpClass(cls):
@@ -260,9 +261,9 @@ class RuntimeCatalogTests(unittest.TestCase):
         _title, body = notification_templates.enrich_with_emojis(
             'pve_update', rendered['title'], rendered['body'], versions,
         )
-        self.assertIn('Une nouvelle version Proxmox VE est disponible.', body.splitlines())
-        self.assertIn('📦 Actuel\u00a0: 9.2.18', body.splitlines())
-        self.assertIn('🆕 Nouveau\u00a0: 9.2.20', body.splitlines())
+        self.assertIn('Une nouvelle version de Proxmox VE est disponible.', body.splitlines())
+        self.assertIn('📦 Actuelle\u00a0: 9.2.18', body.splitlines())
+        self.assertIn('🆕 Nouvelle\u00a0: 9.2.20', body.splitlines())
         self.assertIn('🔧 pve-manager 9.2.18 → 9.2.20', body.splitlines())
 
     def test_field_icons_preserve_horizontal_colon_spacing_and_literal_labels(self):
@@ -880,10 +881,28 @@ class RuntimeCatalogTests(unittest.TestCase):
             )
 
     def test_build_bundles_runtime_catalogs(self):
+        source = (APPIMAGE_DIR / "components" / "notification-settings.tsx").read_text(encoding="utf-8")
+        options = re.search(r"const NOTIFICATION_LANGUAGES = \[(.*?)\]", source, re.S)
+        self.assertIsNotNone(options)
+        self.assertCountEqual(re.findall(r'value: "([^"]+)"', options.group(1)), self.RUNTIME_LANGUAGES)
+
+        # Stage only the catalog copy loop. A two-letter language code can
+        # occur anywhere in the script without being included in the bundle.
         build = (SCRIPTS_DIR / "build_appimage.sh").read_text(encoding="utf-8")
-        for language in self.RUNTIME_LANGUAGES:
-            self.assertIn(language, build)
-        self.assertIn('$APP_DIR/usr/share/proxmenux/messages', build)
+        loop = re.search(r"^for locale in .*?^done$", build, re.M | re.S)
+        self.assertIsNotNone(loop)
+        with tempfile.TemporaryDirectory() as app_dir:
+            subprocess.run(
+                ["bash", "-eu", "-c", loop.group(0)], check=True,
+                env={"APPIMAGE_ROOT": str(APPIMAGE_DIR), "APP_DIR": app_dir},
+            )
+            catalogs = Path(app_dir) / "usr/share/proxmenux/messages"
+            for language in self.RUNTIME_LANGUAGES:
+                with self.subTest(language=language):
+                    original = APPIMAGE_DIR / "messages" / language / "common.json"
+                    bundled = catalogs / language / "common.json"
+                    self.assertTrue(bundled.is_file(), language)
+                    self.assertEqual(bundled.read_bytes(), original.read_bytes())
 
     def test_missing_event_type_names_exist_in_both_ui_catalogs(self):
         for language in self.RUNTIME_LANGUAGES:

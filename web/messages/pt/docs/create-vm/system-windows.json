@@ -230,6 +230,11 @@
     "heading": "Relacionado",
     "items": [
       {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM a partir de modelo",
+        "tail": " — prepare uma VM Windows como modelo com o Cloudbase-Init e crie VMs a partir dele com nome, senha e rede próprios."
+      },
+      {
         "href": "/docs/utils/UUp-Dump-ISO-Creator",
         "label": "Criador de ISO do UUP Dump",
         "tail": " — gerar ISOs de instalação atualizadas do Windows no host Proxmox."

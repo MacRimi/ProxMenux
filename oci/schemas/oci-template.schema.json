@@ -133,6 +133,8 @@
               "example": {"type": ["string", "null"]},
               "prompt": {"type": "string", "minLength": 1},
               "prompt_user": {"type": "boolean"},
+              "mask_input": {"type": "boolean"},
+              "enable_prompt": {"type": "string", "minLength": 1},
               "default_by_memory_mb": {"type": "array", "minItems": 1, "items": {"type": "array", "minItems": 2, "maxItems": 2, "prefixItems": [{"type": "integer", "minimum": 0}, {"type": "string", "minLength": 1}]}},
               "choices": {
                 "type": "array", "minItems": 1, "uniqueItems": true,
@@ -161,6 +163,15 @@
               "then": {
                 "properties": {"sensitive": {"const": false}, "prompt_user": {"const": true}},
                 "not": {"required": ["container_address"]}
+              }
+            }, {
+              "if": {"required": ["mask_input"]},
+              "then": {"properties": {"sensitive": {"const": true}}}
+            }, {
+              "if": {"required": ["enable_prompt"]},
+              "then": {
+                "properties": {"required": {"const": false}, "sensitive": {"const": true}, "prompt_user": {"const": true}, "mask_input": {"const": true}},
+                "not": {"anyOf": [{"required": ["choices"]}, {"required": ["container_address"]}, {"required": ["default_by_memory_mb"]}]}
               }
             }]
           }

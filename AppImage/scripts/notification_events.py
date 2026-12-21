@@ -26,6 +26,7 @@ from typing import Optional, Dict, Any, Tuple, Callable
 from pathlib import Path
 
 from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis
+from hardware_monitor import SUPPLY_VOLTAGE_ERROR_KEY
 
 
 # ─── Shared State for Cross-Watcher Coordination ──────────────────
@@ -142,6 +143,20 @@ class NotificationEvent:
         return f"NotificationEvent({self.event_type}, {self.severity}, fp={self.fingerprint[:40]})"
 
 
+class SnapshotBatch(NotificationEvent):
+    """One bounded, deterministic inventory per poll, with a delivery receipt."""
+
+    def __init__(self, hostname, rows):
+        # Leave additional snapshots for the next poll rather than truncating
+        # the inventory or consuming all the Storage notification slots.
+        self.keys = tuple(sorted(rows)[:12])
+        self.delivered = None  # Only the dispatcher sets this, after its DB commit.
+        batch_id = hashlib.sha256('\n'.join(self.keys).encode()).hexdigest()
+        data = {'hostname': hostname, 'snapshots': [rows[key] for key in self.keys]}
+        super().__init__('guest_snapshot_old', 'WARNING', data, source='health',
+                         entity='storage', entity_id=batch_id)
+
+
 _HOSTNAME_CACHE: Dict[str, Any] = {'value': None, 'ts': 0.0}
 _HOSTNAME_CACHE_TTL = 5.0  # seconds
 
@@ -246,8 +261,12 @@ def capture_journal_context(keywords: list, lines: int = 30,
         
         # Use journalctl with grep to filter relevant lines
         # Use -b 0 to only include logs from the current boot (not previous boots)
+        # smartd logs every change of a normalized attribute value ("SMART
+        # Usage Attribute: 194 Temperature_Celsius changed from 61 to 62"):
+        # routine readings, not evidence of a fault.
         cmd = (
             f"journalctl -b 0 --since='{since}' --no-pager -n 500 2>/dev/null | "
+            f"grep -vE 'SMART (Usage|Prefailure) Attribute: .* changed from' | "
             f"grep -iE '{pattern}' | tail -n {lines}"
         )
         
@@ -283,6 +302,31 @@ def _fstrim_failed_only_unsupported() -> bool:
         return False
     failures = [line.lower() for line in output.splitlines() if 'fitrim ioctl failed' in line.lower()]
     return bool(failures) and all(any(text in line for text in _FSTRIM_UNSUPPORTED) for line in failures)
+
+
+def _service_output(unit: str, invocation: str = '') -> list:
+    """The last lines a failed service wrote itself, which usually say why it
+    stopped. systemd's own lines about the unit are left out."""
+    if invocation and re.fullmatch(r'[0-9a-f]{32}', invocation):
+        selector = [f'_SYSTEMD_INVOCATION_ID={invocation}']
+    else:
+        selector = ['-u', unit, '--since', '-5min']
+    try:
+        output = subprocess.run(
+            ['journalctl', *selector, '-o', 'json', '-n', '20', '--no-pager'],
+            capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    lines = []
+    for raw in output.splitlines():
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        message = entry.get('MESSAGE')
+        if entry.get('_SYSTEMD_UNIT') == unit and isinstance(message, str) and message.strip():
+            lines.append(message.strip()[:200])
+    return lines[-3:]
 
 
 # ─── smartd observation helper (shared by JournalWatcher & ProxmoxHookWatcher) ──
@@ -526,6 +570,7 @@ class JournalWatcher:
         # Dedup: track recent events to avoid duplicates
         self._recent_events: Dict[str, float] = {}
         self._dedup_window = 30  # seconds
+        self._recent_service_failures: Dict[str, float] = {}
 
         # Linux emits an OOM diagnosis as a multi-line kernel block. Buffer it
         # until the authoritative `Killed process` line arrives so the alert
@@ -797,7 +842,8 @@ class JournalWatcher:
         self._check_auth_failure(msg, syslog_id, entry)
         self._check_fail2ban(msg, syslog_id)
         self._check_kernel_critical(msg, syslog_id, priority, entry)
-        self._check_service_failure(msg, unit)
+        # systemd names the unit its messages are about in UNIT.
+        self._check_service_failure(msg, entry.get('UNIT') or unit, entry.get('INVOCATION_ID', ''))
         self._check_disk_io(msg, syslog_id, priority)
         self._check_cluster_events(msg, syslog_id)
         self._check_system_shutdown(msg, syslog_id)
@@ -1313,8 +1359,13 @@ class JournalWatcher:
         desc = translations.get(func_name, func_name)
         return desc
     
-    def _check_service_failure(self, msg: str, unit: str):
-        """Detect critical service failures with enriched context."""
+    def _check_service_failure(self, msg: str, unit: str, invocation: str = ''):
+        """Detect critical service failures with enriched context.
+
+        One failure writes several lines ("Main process exited", "Failed with
+        result", "Failed to start"). All of them name the same unit, so they
+        are one event: the first line carries the exit status, and the last
+        lines the service itself wrote say why it stopped."""
         # Skip while apt/dpkg is running. PVE services (pve-cluster,
         # pveproxy, pvedaemon, corosync…) get killed and restarted as a
         # normal part of every package upgrade, so their `service_fail`
@@ -1352,7 +1403,13 @@ class JournalWatcher:
         for pattern in service_patterns:
             match = re.search(pattern, msg)
             if match:
-                service_name = match.group(1)
+                if unit.endswith('.service') and unit != 'init.scope':
+                    service_name = unit[:-len('.service')]
+                else:
+                    # "Failed to start <unit> - <description>."
+                    service_name = match.group(1).split(' - ', 1)[0].rstrip('.')
+                    if service_name.endswith('.service'):
+                        service_name = service_name[:-len('.service')]
                 display_name = service_name
                 
                 # Enrich PVE VM/CT services with guest name and context
@@ -1368,9 +1425,18 @@ class JournalWatcher:
                 # Emit directly -- the BurstAggregator in NotificationManager
                 # will automatically batch multiple service failures that
                 # arrive within the aggregation window (90s).
+                now = time.time()
+                if now - self._recent_service_failures.get(service_name, 0) < self._dedup_window:
+                    return
+                self._recent_service_failures = {
+                    name: seen for name, seen in self._recent_service_failures.items()
+                    if now - seen < self._dedup_window}
+                self._recent_service_failures[service_name] = now
+                output = _service_output(f'{service_name}.service', invocation)
                 self._emit('service_fail', 'WARNING', {
                     'service_name': display_name,
-                    'reason': msg[:300],
+                    'reason': '\n'.join([msg[:300]] + output),
+                    'output': output[-1] if output else '',
                     'hostname': self._hostname,
                 }, entity='node', entity_id=service_name)
                 return
@@ -1882,6 +1948,23 @@ class JournalWatcher:
                     self._cluster_clean_stops()[node_name] = time.time()
             return
 
+        # This node's own quorum, as corosync logs it:
+        #   [QUORUM] This node is within the non-primary component and will NOT provide any services.
+        #   [QUORUM] This node is within the primary component and will provide service.
+        # A peer that leaves while this node is outside the quorum may have
+        # been lost because of this node or its network.
+        if 'this node is within the non-primary component' in msg_lower:
+            with _JOURNAL_EMIT_LOCK:
+                if getattr(self, '_cluster_isolated_at', None) is None:
+                    self._cluster_isolated_at = time.time()
+            return
+        if 'this node is within the primary component' in msg_lower:
+            with _JOURNAL_EMIT_LOCK:
+                if getattr(self, '_cluster_isolated_at', None) is not None:
+                    self._cluster_isolated_at = None
+                    self._cluster_quorum_back_at = time.time()
+            return
+
         # Corosync membership change. This is what corosync really logs on
         # the surviving nodes when a peer leaves or comes back:
         #   [TOTEM ] A new membership (1.55) was formed. Members left: 2
@@ -1943,10 +2026,20 @@ class JournalWatcher:
         with _JOURNAL_EMIT_LOCK:
             if self._cluster_pending().pop(node_name, None) is None:
                 return  # it came back in time
-            self._emit_unlocked('node_disconnect', 'CRITICAL', {
+            data = {
                 'node_name': node_name,
                 'hostname': self._hostname,
-            }, entity='cluster', entity_id=node_name)
+            }
+            if getattr(self, '_cluster_isolated_at', None) is not None:
+                data['local_quorum_lost'] = True
+            self._emit_unlocked('node_disconnect', 'CRITICAL', data,
+                                entity='cluster', entity_id=node_name)
+
+    def _local_quorum_lost_since(self, since: float) -> bool:
+        """This node was outside the quorum at some point after `since`."""
+        if getattr(self, '_cluster_isolated_at', None) is not None:
+            return True
+        return getattr(self, '_cluster_quorum_back_at', 0) >= since
 
     def _node_rejoined(self, node_name: str):
         with _JOURNAL_EMIT_LOCK:
@@ -1963,16 +2056,21 @@ class JournalWatcher:
             # The clean stop is logged just before the node leaves.
             if stopped_at is not None and 0 <= left_at - stopped_at <= self.CLUSTER_CLEAN_STOP_WINDOW_SECONDS:
                 data['clean_stop'] = True
+            elif self._local_quorum_lost_since(left_at):
+                data['local_quorum_lost'] = True
             self._emit('node_reconnect', 'INFO', data, entity='cluster', entity_id=node_name)
             return
         if time.time() - getattr(self, '_cluster_own_join_at', 0) < self.CLUSTER_OWN_JOIN_WINDOW_SECONDS:
             return  # we joined them, they did not come back
         if startup_grace.is_real_system_boot() and _shared_state.is_startup_health_grace():
             return  # this host just booted: it is us joining them
-        self._emit('node_reconnect', 'INFO', {
+        data = {
             'node_name': node_name,
             'hostname': self._hostname,
-        }, entity='cluster', entity_id=node_name)
+        }
+        if self._local_quorum_lost_since(time.time() - self.CLUSTER_CLEAN_STOP_WINDOW_SECONDS):
+            data['local_quorum_lost'] = True
+        self._emit('node_reconnect', 'INFO', data, entity='cluster', entity_id=node_name)
 
     def _corosync_node_names(self) -> Dict[str, str]:
         """Map corosync node IDs to node names from corosync.conf."""
@@ -2865,6 +2963,7 @@ class PollingCollector:
         self._notified_proxmenux_beta_version: str | None = None
         # In-memory cache: error_key -> last notification timestamp
         self._last_notified: Dict[str, float] = {}
+        self._snapshot_batch: Optional[SnapshotBatch] = None
         # In-memory cache: error_key -> severity actually sent in the last
         # notification. Decoupled from `_known_errors[k].severity` (which
         # always reflects the most-recent DB row) so a recovery message
@@ -3060,6 +3159,7 @@ class PollingCollector:
     _STORAGE_EVENT_PREFIXES = (
         ('lxc_disk_', 'lxc_disk_low'),
         ('vm_disk_', 'vm_disk_low'),
+        ('guest_snapshot_', 'guest_snapshot_old'),
         ('lxc_mount_', 'lxc_mount_low'),
         ('pve_storage_full_', 'pve_storage_full'),
         ('zfs_pool_full_', 'zfs_pool_full'),
@@ -3072,6 +3172,9 @@ class PollingCollector:
     def _alert_event_type(self, category: str, error_key: str) -> str:
         """The event an active health error is reported as. Storage errors
         use the specific template their key prefix names."""
+        if error_key == SUPPLY_VOLTAGE_ERROR_KEY:
+            # A sensor alarm kept with temperature; its event is not a temperature.
+            return 'system_problem'
         if category == 'storage':
             for prefix, event_type in self._STORAGE_EVENT_PREFIXES:
                 if error_key.startswith(prefix):
@@ -3098,6 +3201,12 @@ class PollingCollector:
         
         now = time.time()
         current_keys: Dict[str, dict] = {}
+        snapshots = {}
+        pending = self._snapshot_batch
+        if pending is not None and pending.delivered is not None:
+            if pending.delivered:
+                self._last_notified.update(dict.fromkeys(pending.keys, now))
+            self._snapshot_batch = None
         
         for error in errors:
             error_key = error.get('error_key', '')
@@ -3135,11 +3244,23 @@ class PollingCollector:
             if startup_grace.should_suppress_category(category):
                 continue
             
+            # Snapshot keys include the creation timestamp. Notify once per
+            # snapshot, even across a restart, without a daily reminder.
+            is_snapshot = error_key.startswith('guest_snapshot_')
+            if is_snapshot:
+                import guest_snapshots
+                if self._snapshot_batch is not None or error_key in self._last_notified:
+                    continue
+                days = guest_snapshots.age_limit()
+                stamp = error_key.rsplit('_', 1)[-1]
+                if not days or not stamp.isdecimal() or now - int(stamp) <= days * 86400:
+                    continue
+
             # On first poll, seed _last_notified for all existing errors so we
             # don't re-notify old persistent errors that were already sent before
             # a service restart.  Only genuinely NEW errors (appearing after the
             # first poll) will trigger immediate notifications.
-            if not self._first_poll_done:
+            if not self._first_poll_done and not is_snapshot:
                 if error_key not in self._last_notified:
                     self._last_notified[error_key] = now
                 continue
@@ -3262,6 +3383,14 @@ class PollingCollector:
                 except (json.JSONDecodeError, TypeError):
                     pass
             
+            if is_snapshot:
+                # Only expose public snapshot metadata, not arbitrary fields
+                # from health history or a stale threshold from a previous scan.
+                if data.get('guest') and data.get('snapshot') and data.get('created'):
+                    snapshots[error_key] = dict(guest=data['guest'], snapshot=data['snapshot'],
+                                                created=data['created'], days=days)
+                continue
+
             self._queue.put(NotificationEvent(
                 event_type, emit_severity, data, source='health',
                 entity=entity, entity_id=eid or error_key,
@@ -3276,6 +3405,10 @@ class PollingCollector:
             # during the same-key 24h cooldown window.
             self._notified_severity[error_key] = emit_severity
         
+        if snapshots:
+            self._snapshot_batch = SnapshotBatch(self._hostname, snapshots)
+            self._queue.put(self._snapshot_batch)
+
         # ── Emit recovery notifications for errors that resolved ──
         resolved_keys = set(self._known_errors.keys()) - set(current_keys.keys())
         for key in resolved_keys:
@@ -3283,6 +3416,13 @@ class PollingCollector:
             category = old_meta.get('category', '')
             reason = old_meta.get('reason', '')
             first_seen = old_meta.get('first_seen', '')
+
+            # Removing a snapshot, migrating the guest or disabling the rule
+            # should not cause a second "recovered" message.
+            if key.startswith('guest_snapshot_'):
+                self._last_notified.pop(key, None)
+                self._notified_severity.pop(key, None)
+                continue
 
             # A guest moving to another cluster node — or a legacy foreign
             # record created by the old cluster-wide capacity scan — has not
@@ -3393,7 +3533,10 @@ class PollingCollector:
                         device_line = line.strip()
                         break
             
-            if reason_summary and device_line:
+            if key.startswith('storage_unavailable_'):
+                # What is known now, not the status it had while it was down.
+                clean_reason = f"Storage '{key[len('storage_unavailable_'):]}' is available again"
+            elif reason_summary and device_line:
                 clean_reason = f'{reason_summary}\n{device_line} (recovered)'
             elif reason_summary:
                 clean_reason = f'{reason_summary} (recovered)'
@@ -3416,6 +3559,9 @@ class PollingCollector:
             # this layer fills the remaining edge cases when only one
             # of the two is missing.
             category_label = category or 'health'
+            if key == SUPPLY_VOLTAGE_ERROR_KEY:
+                # Kept with temperature; named after the Health block that shows it.
+                category_label = 'cpu'
             duration_label = duration or 'unknown'
             data = {
                 'hostname': self._hostname,
@@ -3962,7 +4108,10 @@ class PollingCollector:
             # has been refreshed. Suppress the per-app emit here so the user
             # does not receive the individual messages before that summary.
             # Explicit UI checks keep the default notify=True behaviour.
-            lxc_apps.refresh_all_apps(force=False, notify=False)
+            # Results younger than a cycle are checked again too, so an app
+            # checked a little less than a cycle ago does not wait for the
+            # next one; a restart of the Monitor reuses fresher results.
+            lxc_apps.refresh_all_apps(force=False, notify=False, max_age=lxc_apps.SWEEP_MAX_AGE_SEC)
             # Docker images have an independent lifecycle from both the OS
             # packages and the Docker engine.  Refresh their read-only
             # registry digest inventory on the same daily cadence; this never

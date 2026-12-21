@@ -23,8 +23,7 @@
   },
   "topRow": {
     "heading": "Obere Reihe: Speicherübersicht",
-    "intro": "Vier Karten fassen beim Öffnen Gesamtkapazität, lokale Nutzung, entfernte Nutzung und physische Laufwerke zusammen. Sie geben schnelle Antworten; die Karten darunter enthalten die Details.",
-    "imageAlt": "Registerkarte Speicher mit vier Karten: Gesamtspeicher, lokale Nutzung, entfernte Nutzung und physische Laufwerke",
+    "intro": "Vier Karten fassen beim Öffnen Gesamtkapazität, lokale Nutzung, entfernte Nutzung und physische Laufwerke zusammen. Sie geben schnelle Antworten; die Karten darunter enthalten die Details. Als Administrator können Sie den Host über „Speicher analysieren“ oberhalb der Karten prüfen. Bei laufenden LXC-Containern und VMs finden Sie die Schaltfläche in der Detailansicht unter der Anzeige zur Festplattenbelegung.",
     "imageCaption": "Obere Reihe: Gesamtkapazität und Laufwerksanzahl, lokal und entfernt belegte Bytes sowie physische Laufwerke nach Typ mit Zustandsübersicht.",
     "headerCard": "Karte",
     "headerWhat": "Was es zeigt",
@@ -53,6 +52,18 @@
     ],
     "calloutTitle": "Speicher von der Überwachung ausschließen",
     "calloutBody": "Im Speichermenü lässt sich der Speicher als <em>von Überwachung ausgeschlossen</em> markieren. Die Einstellung liegt in <code>excluded_storages</code> und gilt für Dashboard und Health Monitor: keine Benachrichtigungen und kein Einfluss auf den Gesamtstatus."
+  },
+  "cleanup": {
+    "heading": "Speicherplatz auf einem System freigeben",
+    "steps": "Öffnen Sie als Administrator <strong>Speicher analysieren</strong> für den Host, einen lokalen LXC oder eine Linux-VM und wählen Sie <strong>Speicherplatz freigeben</strong>. Gäste müssen laufen und dürfen nicht gesperrt sein. Starten Sie bei einer VM zuerst die Analyse über den QEMU-Gastagenten. Wählen Sie die Kategorien und prüfen Sie die Vorschau. Setzen Sie das Häkchen beim Warnhinweis und bestätigen Sie innerhalb von zwei Minuten. Nur verfügbare Kategorien werden bereinigt.",
+    "apt": "<code>apt-get clean</code> entfernt heruntergeladene Paketdateien.",
+    "images": "<code>docker image prune --force</code> entfernt Images ohne Tag, die kein Container verwendet.",
+    "builder": "<code>docker builder prune --force</code> entfernt nicht referenzierte Einträge aus dem Build-Cache.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> entfernt archivierte Journaldateien, deren Beginn mehr als 30 Tage zurückliegt.",
+    "journalTitle": "Auch neuere Einträge können verloren gehen",
+    "journalWarning": "Maßgeblich ist der Beginn der Datei oder ein früherer Zeitstempel der Datei. Das gesamte Archiv wird gelöscht, selbst wenn es noch Einträge von gestern enthält.",
+    "kept": "Installierte Pakete, Container, Images mit Tag, von gestoppten Containern verwendete Images, Volumes und Anwendungsdaten bleiben erhalten.",
+    "paths": "Freigegebene Pfade sind ausgeschlossen. Auf einem Host mit ProxMenux Log2RAM ist der lokale Link von <code>/var/log/journal</code> auf <code>/var/hdd.journal</code> zulässig. Auf Alpine und Systemen mit getrennten Verzeichnissen <code>/bin</code> und <code>/usr/bin</code> kann die Analyse funktionieren, obwohl für die Bereinigung Werkzeuge oder Pfade fehlen."
   },
   "zfs": {
     "heading": "ZFS Poolkarte",
@@ -104,7 +115,7 @@
     "smartIntro": "Verfügbare Aktionen in drei Bereichen:",
     "smartItems": [
       "<strong>SMART-Test starten</strong> — zwei Schaltflächen. <em>Kurzer Test (~2 Min.)</em> wartet auf das Ergebnis und zeigt es im Dialog. <em>Erweiterter Test (Hintergrund)</em> kann bei großen Laufwerken Stunden dauern, läuft auf dem Server weiter und benachrichtigt bei Abschluss.",
-      "<strong>Letzter Test</strong> — Typ, Status (<em>bestanden</em> / <em>fehlgeschlagen</em>) und Zeitstempel des letzten Laufs.",
+      "<strong>Letzter Test</strong> zeigt den Testtyp und das Ergebnis (<em>bestanden</em> oder <em>fehlgeschlagen</em>). Bei SAS-Laufwerken bleibt das letzte Ergebnis während eines Tests oder nach einem Abbruch erhalten. Der Fortschritt wird angezeigt, wenn das Laufwerk ihn meldet.",
       "<strong>SMART-Attribute</strong> — vollständige Tabelle mit ID, Name, Wert, schlechtestem Wert und Status In Ordnung, Warnung oder Kritisch. SATA/SAS zeigt die nummerierte Liste. NVMe verwendet <code>nvme smart-log</code>: Temperatur, verfügbare Reserve, verbrauchter Anteil, gelesene/geschriebene Einheiten, Hostzugriffe, Controller-Auslastungszeit, Einschaltzyklen, unsichere Abschaltungen, Medienfehler, Fehlerprotokolleinträge und Zeit im Warn-/Kritischbereich der Gesamttemperatur."
     ],
     "pdfTitle": "Vollständigen SMART-Bericht anzeigen (PDF)",
@@ -224,6 +235,31 @@
         "section": "Dauerhafte Beobachtungen",
         "endpoint": "/api/storage/observations",
         "source": "SQLite-Tabelle, die Health Monitor in jedem Zyklus aktualisiert und nach Auflösung aktiver Fehler beibehält."
+      },
+      {
+        "section": "Speicher analysieren · Host",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "Die Analyse liest nur Daten und zeigt bis zu acht der größten Verzeichnisse direkt unter <code>/</code> an. Weitere Einhängepunkte bleiben ausgespart. Die Begrenzung auf 24 Sekunden und die maximale Ausgabegröße können zu unvollständigen Ergebnissen führen."
+      },
+      {
+        "section": "Speicher analysieren · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "Im Container läuft dieselbe Analyse. Falls Docker verfügbar ist, kann es außerdem schätzen, wie viel Speicher sich bei Images und im Build-Cache freigeben ließe. Es wird nichts gelöscht."
+      },
+      {
+        "section": "Speicher analysieren · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Standardmäßig zeigt der Bericht nur die zwischengespeicherten Gesamtwerte des QEMU-Gastagenten. Beim Öffnen werden in der VM keine Befehle ausgeführt."
+      },
+      {
+        "section": "Linux-VM untersuchen",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Die Analyse mit reinem Lesezugriff in der Linux-VM startet nur auf ausdrückliche Anforderung durch einen Administrator. Sie erfordert den QEMU-Gastagenten mit aktiviertem <code>guest-exec</code> und die GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> und <code>du</code>) unter <code>/usr/bin</code>."
+      },
+      {
+        "section": "Speicherplatz freigeben",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "Die Vorschau liest nur Daten. Ein Strich bedeutet, dass keine verlässliche Schätzung vorliegt. Docker kann Images mitzählen, die erhalten bleiben. Die Änderung des freien Speichers auf <code>/</code> kann vom physischen Speichergewinn auf dem Host abweichen."
       }
     ],
     "outro": "Überprüfung der Sammelkette auf dem Host:",

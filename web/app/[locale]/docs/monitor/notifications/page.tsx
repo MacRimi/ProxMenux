@@ -31,12 +31,12 @@ export async function generateMetadata({
       "proxmox alerts",
       "proxmox notification webhook",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/notifications" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/notifications` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/notifications",
+      url: `https://proxmenux.com/${locale}/docs/monitor/notifications`,
     },
     twitter: {
       card: "summary_large_image",
@@ -201,7 +201,7 @@ export default async function NotificationsPage({
       </ol>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/settings/notifications-active.png" alt={t("enabling.activeAlt")} />
+        <Screenshot src="/monitor/settings/notifications-active.png" alt={t("enabling.activeShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("enabling.activeCaption", { em })}</figcaption>
       </figure>
 

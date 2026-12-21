@@ -230,6 +230,11 @@
     "heading": "Relaterat",
     "items": [
       {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM från mall",
+        "tail": " — förbered en Windows-VM som mall med Cloudbase-Init och skapa VM:ar från den med eget namn, lösenord och nätverk."
+      },
+      {
         "href": "/docs/utils/UUp-Dump-ISO-Creator",
         "label": "UUP Dump ISO-skapare",
         "tail": " - generera uppdaterad Windows-installation ISOs på Proxmox-värden."

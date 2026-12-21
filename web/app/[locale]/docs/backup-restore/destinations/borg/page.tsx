@@ -24,12 +24,12 @@ export async function generateMetadata({
       "borg-linux64",
       "borgbackup deduplication",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/destinations/borg" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/destinations/borg` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/destinations/borg",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/destinations/borg`,
     },
     twitter: {
       card: "summary_large_image",

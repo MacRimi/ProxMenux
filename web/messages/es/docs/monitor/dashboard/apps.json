@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Panel Apps: un lanzador para todos los enlaces web | ProxMenux",
-    "description": "Utiliza el panel Apps para abrir enlaces web registrados en LXCs y enlaces personalizados, organizarlos por categoría y acceder al sistema invitado que aloja cada servicio."
+    "description": "Utiliza el panel Apps para abrir enlaces web registrados en LXCs y enlaces personalizados, organizarlos por categoría y volver a la VM o el LXC que aloja cada servicio."
   },
   "header": {
     "title": "Panel: pestaña Apps",
@@ -25,7 +25,7 @@
         "managedFrom": "VMs y LXCs → modal del LXC → App"
       },
       {
-        "source": "Enlace personalizado asociado a un invitado",
+        "source": "Enlace personalizado asociado a una VM o un LXC",
         "appears": "La URL de un servicio asociado a una VM o un LXC concretos.",
         "managedFrom": "Apps → Editar"
       },
@@ -46,14 +46,14 @@
       "El logotipo utiliza primero el definido para el enlace web y, cuando corresponde, recurre al logotipo general de la aplicación.",
       "La etiqueta de categoría utiliza el mismo color y nombre que el enlace correspondiente en la pestaña App del LXC.",
       "La etiqueta del invitado identifica la VM o LXC asociado. Púlsala para abrir su ventana: LXC abre <strong>App</strong> y VM abre <strong>Estado</strong>.",
-      "La flecha morada hacia arriba indica que existe una actualización para esa aplicación o imagen Docker concreta. No representa el total de actualizaciones del invitado."
+      "La flecha morada hacia arriba indica que existe una actualización para esa aplicación o imagen Docker concreta. No representa el total de actualizaciones de la VM o el LXC."
     ]
   },
   "toolbar": {
     "heading": "Buscar, filtrar y ordenar",
     "intro": "La barra de herramientas permite reducir una colección grande sin modificar los registros guardados.",
     "items": [
-      "La búsqueda tiene en cuenta el nombre de la aplicación, el nombre del invitado, el VMID y la categoría.",
+      "La búsqueda tiene en cuenta el nombre de la aplicación, el nombre de la VM o el LXC, el VMID y la categoría.",
       "El filtro de categoría permite mostrar una categoría concreta o todas las aplicaciones.",
       "Ordena por <strong>Nombre</strong>, <strong>ID</strong> o <strong>Categoría</strong>. Ordenar por categoría añade encabezados entre grupos de tarjetas.",
       "El orden se recuerda en este navegador. Búsqueda y filtro de categoría se restablecen al volver a la página.",
@@ -115,7 +115,7 @@
   },
   "persistence": {
     "heading": "Persistencia y comportamiento de la caché",
-    "intro": "El panel está diseñado para abrirse con los datos ya disponibles en el Monitor, sin volver a analizar todos los invitados.",
+    "intro": "El panel está diseñado para abrirse con los datos ya disponibles en el Monitor, sin volver a analizar todas las VM y todos los LXC.",
     "items": [
       "Los enlaces personalizados se guardan atómicamente en <code>/etc/proxmenux/custom_links.json</code> y se cargan en memoria al iniciar Monitor.",
       "Los enlaces registrados en LXCs siguen formando parte del registro guardado de cada aplicación; el panel Apps no los duplica en el archivo de enlaces personalizados.",

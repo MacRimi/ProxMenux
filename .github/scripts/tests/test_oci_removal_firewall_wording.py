@@ -19,6 +19,7 @@ REMOVE = ROOT / 'oci/remote/oci_remove.py'
 INSTALL = ROOT / 'oci/remote/install_oci.sh'
 PREVIEW = 'Private network targeted for release if no other guest uses it:'
 CONFIRM = 'Remove the application? Its container disks are deleted, and only a backup can bring them back.'
+MEMBER_CONFIRM = 'Remove the container? Its disks are deleted, and only a backup can bring them back.'
 RESULT = 'Removal command finished; review any warnings above.'
 BRIDGE = 'Private network of the application released:'
 BRIDGE_FAILURE = 'Could not complete private network release:'
@@ -31,7 +32,8 @@ WHOLE = ('It cannot be removed on its own, because the application would stop '
          'working: continuing targets the whole application for removal.')
 TARGETS = 'Containers targeted for removal:'
 DATA = 'Container data targeted for deletion:'
-KEYS = (PREVIEW, CONFIRM, RESULT, BRIDGE, BRIDGE_FAILURE, SUCCESS, FIREWALL, PORT, OPTIONAL, MEMBERS, WHOLE, TARGETS, DATA)
+KEYS = (PREVIEW, CONFIRM, MEMBER_CONFIRM, RESULT, BRIDGE, BRIDGE_FAILURE, SUCCESS, FIREWALL,
+        PORT, OPTIONAL, MEMBERS, WHOLE, TARGETS, DATA)
 
 
 def extract(path, name, scope):
@@ -39,9 +41,55 @@ def extract(path, name, scope):
         # Operational cache cleanup is exercised by the engine tests; keep wording tests inert.
         scope.setdefault('compose_jobs', SimpleNamespace(forget_completed=lambda *args: None))
         scope.setdefault('public_routes', SimpleNamespace(remove=lambda *args: None))
+        scope.setdefault('usb_passthrough', SimpleNamespace(release=lambda *args: False))
+        removal_scope(path, scope)
     node = next(n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == name)
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
     return scope[name]
+
+
+REMOVE_HELPERS = ('removal_plan', 'refuse_high_availability', 'member_record', '_blocked', 'current_settings',
+                  '_destroy', '_remove_routes', 'leftover_member')
+
+
+def removal_scope(path, scope):
+    """The helpers the extracted remove() calls, running on the fakes of the scope."""
+    for name in REMOVE_HELPERS:
+        if name not in scope:
+            node = next(n for n in ast.parse(path.read_text()).body
+                        if isinstance(n, ast.FunctionDef) and n.name == name)
+            exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
+    scope.setdefault('host_directories_of', lambda records: scope['host_directories'](None, []))
+    scope.setdefault('granted_directories_of', lambda records: scope['granted_directories'](None, []))
+    scope.setdefault('private_network', lambda primary, config=None: (
+        (scope['private_bridge'](primary), '10.77.9.0/24') if scope['private_bridge'](primary) else None))
+    scope.setdefault('foreign_bridge', lambda bridge, subnet: False)
+    scope.setdefault('extra_network', SimpleNamespace(release_unused=lambda *args, **kwargs: True,
+                                                      bridges_of=lambda config: set(), registry=lambda root: {}))
+    scope.setdefault('SYS_NET', Path('/inert/net'))
+    scope.setdefault('STACK_CONTRACTS', Path('/inert/priv'))
+    scope.setdefault('_oci_registrations_only', lambda vmid: True)
+    scope.setdefault('_high_availability', lambda: set())
+    fake = scope.get('instances')
+    if fake is not None:
+        for name, value in (('has_contract', lambda root, vmid: False), ('other_guest', lambda record, config: False),
+                            ('guest_exists', lambda vmid: False), ('retire', lambda root, vmid, record: None),
+                            ('unpublished_member', lambda record: False),
+                            ('pending_assembly_members', lambda root: set()),
+                            ('await_watchdog_start', lambda vmids, timeout=None: None)):
+            if not hasattr(fake, name):
+                setattr(fake, name, value)
+
+
+def summary_planner(primary_id, primary, members, records):
+    """A removal plan for the summary, from the configurations its reader returns."""
+    def plan(root, vmid, reader, answers=None, incomplete=None):
+        rows = []
+        for member in members:
+            config = reader(member)
+            rows.append((member, records.get(member), config, 'destroy' if config else 'gone'))
+        return primary_id, primary, rows
+    return plan
 
 
 class RemovalWordings(unittest.TestCase):
@@ -50,12 +98,13 @@ class RemovalWordings(unittest.TestCase):
         instances.ROOT = Path('/inert')
         instances.read = lambda root, vmid: {'installation_id': 'owned'}
         remover = ModuleType('oci_remove')
-        remover.members_of = lambda root, vmid: (101, {'stack': {}, 'deployment':
-            {'host_firewall': {'port': 8080}} if firewall else {}}, [102, 101])
+        remover.removal_plan = summary_planner(101, {'stack': {}, 'deployment':
+            {'host_firewall': {'port': 8080}} if firewall else {}}, [102, 101], {})
         remover.guest_config = lambda member: None
-        remover.host_directories = lambda root, members: []
-        remover.granted_directories = lambda root, members: []
-        remover.private_bridge = lambda primary: bridge
+        remover.current_settings = extract(REMOVE, 'current_settings', {})
+        remover.host_directories_of = lambda records: []
+        remover.private_network = lambda primary, config=None: (bridge, '10.77.9.0/24') if bridge else None
+        remover.leftover_member = lambda primary: False
         remover.bridge_in_use = lambda bridge, removed: False
         state = ModuleType('oci_installation_state')
         state.parse_config = lambda raw: {}
@@ -82,11 +131,12 @@ class RemovalWordings(unittest.TestCase):
         instances.ROOT = Path('/inert')
         instances.read = lambda root, vmid: {'installation_id': 'owned'}
         remover = ModuleType('oci_remove')
-        remover.members_of = lambda root, vmid: (101, {'stack': {}}, [102, 101])
+        remover.removal_plan = summary_planner(101, {'stack': {}}, [102, 101], {})
         remover.guest_config = lambda member: None
-        remover.host_directories = lambda root, members: []
-        remover.granted_directories = lambda root, members: []
-        remover.private_bridge = lambda primary: None
+        remover.current_settings = extract(REMOVE, 'current_settings', {})
+        remover.host_directories_of = lambda records: []
+        remover.private_network = lambda primary, config=None: None
+        remover.leftover_member = lambda primary: False
         state = ModuleType('oci_installation_state')
         state.parse_config = lambda raw: {}
         with patch.dict(sys.modules, {'oci_instances': instances, 'oci_remove': remover,
@@ -101,7 +151,7 @@ class RemovalWordings(unittest.TestCase):
         calls = []
         ui = SimpleNamespace(review=lambda message, title, **kw: calls.append((message, kw)) or False,
                              message=lambda *args: self.fail('unexpected error'))
-        scope = {'_removal_summary': lambda project, vmid: 'Preview',
+        scope = {'_removal_summary': lambda project, vmid, answers=None, targeted=None, incomplete=None: targeted.append(101) or 'Preview',
                  '_run_lifecycle': lambda *args: self.fail('must not run'),
                  'translate': lambda value: value, 'sys': SimpleNamespace(executable='python3'),
                  'Path': Path, 'OSError': OSError, 'ValueError': ValueError, 'KeyError': KeyError}
@@ -110,7 +160,8 @@ class RemovalWordings(unittest.TestCase):
 
     def test_shared_bridge_and_skipped_member_are_not_reported_removed(self):
         events = []
-        records = {102: {'installation_id': 'owned'}, 101: {'installation_id': 'owned'}}
+        records = {102: {'installation_id': 'owned', 'stack_member': {'stack_id': 'owned', 'primary_vmid': 101}},
+                   101: {'installation_id': 'owned'}}
         scope = {'members_of': lambda root, vmid: (101, records[101], [102, 101]),
                  'instances': SimpleNamespace(read=lambda root, vmid: records[vmid],
                      identity=lambda raw: 'reassigned' if raw == b'reassigned' else 'owned',
@@ -163,7 +214,8 @@ class RemovalWordings(unittest.TestCase):
         record = {'installation_id': 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'}
         if firewall_failure or firewall_success:
             record['deployment'] = {'host_firewall': {'source': '192.0.2.0/24', 'port': 8080}}
-        records = {101: record, 102: {'installation_id': 'owned'}}
+        records = {101: record, 102: {'installation_id': 'owned',
+                                      'stack_member': {'stack_id': record['installation_id'], 'primary_vmid': 101}}}
 
         def fake_command(args, **kwargs):
             commands.append(tuple(args))
@@ -180,7 +232,7 @@ class RemovalWordings(unittest.TestCase):
 
         fake_subprocess = SimpleNamespace(run=fake_command, CalledProcessError=subprocess.CalledProcessError)
         scope = {'members_of': lambda root, vmid: (101, record, [102, 101]),
-                 'instances': SimpleNamespace(ROOT=Path('/inert'), locked=lambda root: nullcontext(),
+                 'instances': SimpleNamespace(ROOT=Path('/inert'), locked=lambda root, timeout=0: nullcontext(), OPERATION_WAIT=0,
                      read=lambda root, vmid: records[vmid],
                      identity=lambda cfg: record['installation_id'] if cfg == b'primary' else
                          'other' if cfg == b'reassigned' else 'owned',
@@ -263,7 +315,7 @@ class RemovalWordings(unittest.TestCase):
 
     def test_a_failed_bridge_release_warns_instead_of_claiming_it(self):
         events = []
-        scope = {'members_of': lambda root, vmid: (101, {}, [101]),
+        scope = {'members_of': lambda root, vmid: (101, {'installation_id': 'owned'}, [101]),
                  'instances': SimpleNamespace(read=lambda root, vmid: {'installation_id': 'owned'},
                      identity=lambda cfg: 'owned', location=lambda root, vmid: Path('/inert/absent/record.json')),
                  'guest_config': lambda vmid: b'owned', 'host_directories': lambda *args: [], 'granted_directories': lambda *args: [],
@@ -347,6 +399,8 @@ class RemovalWordings(unittest.TestCase):
         for path in sorted((ROOT / 'lang').glob('*.json')):
             cache = json.loads(path.read_text())
             module._language, module._cache = path.stem, cache
+            self.assertTrue(cache.get(MEMBER_CONFIRM), path)
+            self.assertNotEqual(module.translate(MEMBER_CONFIRM), module.translate(CONFIRM), path)
             for key in KEYS:
                 self.assertEqual(module.translate(key), cache.get(key) or key)
             module._cache = {}

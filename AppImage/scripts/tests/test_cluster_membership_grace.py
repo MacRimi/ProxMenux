@@ -155,7 +155,73 @@ class MembershipGraceTests(unittest.TestCase):
         self.assertEqual(restarted['body'], 'Corosync, the cluster communication service, was stopped on node pve '
                                             'and started again. The node rejoined the cluster after 3 s.')
         plain = nt.render_template('node_reconnect', {'node_name': 'pve', 'hostname': 'pve1'}, language='en')
-        self.assertIn('rejoined the cluster successfully', plain['body'])
+        self.assertEqual(plain['body'], "Node pve is back in this node's cluster membership.")
+
+    # #791: pve1 lost its links. Its corosync saw pve leave, and pve1 itself
+    # fell outside the quorum (a two-node cluster with a QDevice).
+    ISOLATED = [
+        (0, 'corosync', '  [TOTEM ] A new membership (2.4100) was formed. Members left: 1'),
+        (0, 'corosync', '  [QUORUM] This node is within the non-primary component and will NOT provide any services.'),
+        (1, 'corosync', '  [TOTEM ] A new membership (2.4104) was formed. Members joined: 1'),
+        (0, 'corosync', '  [QUORUM] This node is within the primary component and will provide service.'),
+    ]
+
+    def test_a_rejoin_while_this_node_was_outside_the_quorum_says_so(self):
+        watcher = self.watcher('pmxlab2')
+        self.feed(watcher, 'pmxlab2', self.ISOLATED)
+        self.expire_timers()
+        self.assertEqual(watcher.events, [('node_reconnect', 'INFO', {
+            'node_name': 'pmxlab1', 'downtime_seconds': 1, 'hostname': 'pmxlab2',
+            'local_quorum_lost': True})])
+        # The next absence, with this node in the quorum, is the peer's alone.
+        watcher.events.clear()
+        self.feed(watcher, 'pmxlab2', [
+            (60, 'corosync', '  [TOTEM ] A new membership (2.4108) was formed. Members left: 1'),
+            (5, 'corosync', '  [TOTEM ] A new membership (2.410c) was formed. Members joined: 1'),
+        ])
+        self.assertEqual(watcher.events, [('node_reconnect', 'INFO', {
+            'node_name': 'pmxlab1', 'downtime_seconds': 5, 'hostname': 'pmxlab2'})])
+
+    def test_a_departure_reported_while_this_node_is_outside_the_quorum_says_so(self):
+        watcher = self.watcher('pmxlab2')
+        self.feed(watcher, 'pmxlab2', self.ISOLATED[:2])
+        self.expire_timers()
+        self.assertEqual(watcher.events, [('node_disconnect', 'CRITICAL', {
+            'node_name': 'pmxlab1', 'hostname': 'pmxlab2', 'local_quorum_lost': True})])
+
+    def test_a_departure_after_this_node_regained_the_quorum_is_the_peers(self):
+        watcher = self.watcher('pmxlab1')
+        self.feed(watcher, 'pmxlab1', [
+            (0, 'corosync', '  [QUORUM] This node is within the non-primary component and will NOT provide any services.'),
+            (5, 'corosync', '  [QUORUM] This node is within the primary component and will provide service.'),
+            (60, 'corosync', '  [TOTEM ] A new membership (1.59) was formed. Members left: 3'),
+        ])
+        self.expire_timers()
+        self.assertEqual(watcher.events, [('node_disconnect', 'CRITICAL',
+                                           {'node_name': 'pmxlab3', 'hostname': 'pmxlab1'})])
+
+    def test_the_notices_speak_from_this_nodes_view(self):
+        rejoin = nt.render_template('node_reconnect', {
+            'node_name': 'pve', 'downtime_seconds': 1, 'hostname': 'PVE1', 'local_quorum_lost': True}, language='en')
+        self.assertEqual(rejoin['title'], 'PVE1: Contact with node pve restored')
+        self.assertEqual(rejoin['body'], "Node pve was absent from this node's cluster membership for 1 s.\n\n"
+                                         'This node was outside the cluster quorum during that time, so the cause '
+                                         'may be on this node or its network.')
+        away = nt.render_template('node_disconnect', {
+            'node_name': 'pve', 'hostname': 'PVE1', 'local_quorum_lost': True}, language='en')
+        self.assertEqual(away['title'], 'PVE1: Lost contact with node pve')
+        self.assertTrue(away['body'].endswith('This node is outside the cluster quorum, so the cause may be '
+                                              'on this node or its network.'))
+        burst = nt.render_template('burst_generic', {
+            'hostname': 'PVE1', 'event_type': 'node_reconnect', 'count': '1', 'total_count': '2',
+            'window': '33s', 'details': '  - pve'}, language='en')
+        self.assertEqual(burst['title'], 'PVE1: Node contact restored (+1 more in 33s)')
+        for language in ('es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv'):
+            rendered = nt.render_template('node_reconnect', {
+                'node_name': 'pve', 'downtime_seconds': 1, 'hostname': 'PVE1', 'local_quorum_lost': True},
+                language=language)
+            self.assertNotIn('{', rendered['title'] + rendered['body'], language)
+            self.assertIn('\n\n', rendered['body'], language)
 
 
 if __name__ == '__main__':

@@ -18,14 +18,16 @@ import oci_resource_modify as resources
 import oci_gpu_devices as devices
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
-from oci_installation_state import parse_config, sha
+from oci_installation_state import image_environment, parse_config, sha
 from oci_ui import translate, msg_info, msg_ok, msg_warn
 
 PERL_UPDATE = r'''
 use strict; use warnings; use JSON::PP;
 use PVE::RPCEnvironment; use PVE::INotify; use PVE::API2::LXC::Config;
 PVE::RPCEnvironment->setup_default_cli_env();
-my $p = decode_json(do { local $/; <STDIN> });
+# The values stay as their UTF-8 bytes: decoded characters would be written
+# to the configuration as Latin-1, which the application cannot read.
+my $p = JSON::PP->new->decode(do { local $/; <STDIN> });
 $p->{node} = PVE::INotify::nodename();
 PVE::API2::LXC::Config->update_vm($p);
 '''
@@ -61,11 +63,31 @@ def environment_values(items):
     return result
 
 
+def edited_environment(current, image, wanted, unset):
+    env = current.copy()
+    defaults = image_environment((image or {}).get('defaults', {}).get('Env'))
+    for name in unset:
+        # Removing an override reveals the image's value, if it has one.
+        if name in defaults:
+            env[name] = defaults[name]
+        else:
+            env.pop(name, None)
+    env.update(wanted)
+    return env
+
+
+def encode_environment(env):
+    return '\0'.join(f'{name}={value}' for name, value in env.items())
+
+
 def changes(record, candidate, config):
     """Only unchanged recipes and native settings; adapters keep their installer."""
     old = transaction.with_default_healthcheck(copy.deepcopy(record))
     candidate = transaction.with_default_healthcheck(copy.deepcopy(candidate))
-    if (old['template'] != candidate['template'] or old['deployment'].get('host_monitor')
+    # A derived check follows the variables, which this path applies itself.
+    if (transaction.without_derived_healthcheck(old['template'])
+            != transaction.without_derived_healthcheck(candidate['template'])
+            or old['deployment'].get('host_monitor')
             or any(k in record for k in ('stack', 'stack_member', 'native_stack_intent'))
             or old['deployment'].get('stack_managed')):
         return None
@@ -91,6 +113,10 @@ def changes(record, candidate, config):
         if transaction.nested_mounts.without(config) != config:
             # The installer also regenerates the recursive bind entries and
             # hooks associated with these mounts.
+            return None
+        # A volume that takes what the rootfs keeps at its path is made by a
+        # rebuild, which carries that content into it.
+        if transaction.rootfs_volume_paths(record, candidate['template'], after):
             return None
         old_mounts = {m['container_path']: m for m in before.get('mounts', [])}
         for mount in after.get('mounts', []):
@@ -135,7 +161,8 @@ def plan(record, candidate, config):
             raise ValueError(translate('Unsupported network settings'))
         if not re.fullmatch(r'[A-Za-z0-9_.:-]+', network['bridge']):
             raise ValueError(translate('Invalid bridge'))
-        if not Path('/sys/class/net', network['bridge'], 'bridge').is_dir():
+        import oci_extra_network
+        if not oci_extra_network.bridge_exists(network['bridge']):
             raise ValueError(translate('The selected bridge does not exist'))
         address = network['ipv4']
         if address not in ('dhcp', 'manual'):
@@ -160,16 +187,12 @@ def plan(record, candidate, config):
             raise ValueError(translate('The MAC address of the container cannot be kept'))
         values['net0'] = ','.join(k+'='+v for k, v in fields.items())
     if 'environment' in changed:
-        env = environment(config)
         previous = environment_values(old.get('environment', []))
         wanted = environment_values(new.get('environment', []))
-        defaults = dict(item.split('=', 1) for item in record['observed']['image'].get('defaults', {}).get('Env', []) if '=' in item)
-        for name in previous.keys() - wanted.keys():
-            if name in defaults: env[name] = defaults[name]
-            else: env.pop(name, None)
-        env.update(wanted)
-        if env: values['env'] = '\0'.join(k+'='+v for k, v in env.items())
-        else: delete.append('env')
+        current = environment(config)
+        env = edited_environment(current, record['observed']['image'], wanted, previous.keys() - wanted.keys())
+        if env: values['env'] = encode_environment(env)
+        elif current: delete.append('env')
     if 'devices' in changed:
         inventory = devices.planned(new)
         existing = {v['path']: k for k, v in ((k, devices.device_fields(v))
@@ -189,6 +212,11 @@ def plan(record, candidate, config):
                            f"gid={devices.container_gid(device, info)},"
                            f"deny-write={1 if device.get('deny_write') else 0}")
     if 'mounts' in changed:
+        # A new mount on a data path kept in the rootfs would hide its data,
+        # and the next update would no longer carry it: the update's own rule.
+        if {m['container_path'] for m in new.get('mounts', [])} - {m['container_path'] for m in old.get('mounts', [])}:
+            transaction.carried_rootfs_paths(record, new)
+            transaction.rootfs_carry_room(record['vmid'], record, new, [])
         actual = transaction.mounts(config)
         used = {m['key'] for m in actual.values()}
         wanted = {m['container_path']: m for m in new.get('mounts', [])}
@@ -267,7 +295,7 @@ def set_config(vmid, installation_id, expected, values, delete=()):
     payload = dict(values, vmid=vmid, digest=hashlib.sha1(raw).hexdigest())
     if delete: payload['delete'] = ','.join(delete)
     transaction.log('Applying native settings: '+', '.join(sorted(set(values) | set(delete))))
-    process = subprocess.run(['perl', '-e', PERL_UPDATE], input=json.dumps(payload).encode(),
+    process = subprocess.run(['perl', '-e', PERL_UPDATE], input=json.dumps(payload, ensure_ascii=False).encode(),
                              capture_output=True, timeout=120)
     # API errors may include secret values. Only keep the exit status.
     if process.returncode:
@@ -284,6 +312,14 @@ def untouched(before, after, keys):
     return keep(before) == keep(after)
 
 
+def refuse_high_availability(vmid, operation, running):
+    """Proxmox leaves the stop and start of a container that HA manages to
+    the HA manager, which acts later: an edit that needs a restart would reach
+    the running container."""
+    if operation['restart'] and running:
+        transaction.refuse_high_availability(vmid)
+
+
 def restore_settings(root, record, before, now, operation):
     vmid = record['vmid']
     keys = set(operation['values']) | set(operation['delete'])
@@ -293,7 +329,7 @@ def restore_settings(root, record, before, now, operation):
     remove = [k for k in keys if k not in original and k != 'env' and k in parse_config(now)]
     if 'env' in keys:
         env = environment(before)
-        if env: restore['env'] = '\0'.join(k+'='+v for k, v in env.items())
+        if env: restore['env'] = encode_environment(env)
         elif environment(now): remove.append('env')
     if restore or remove:
         set_config(vmid, record['installation_id'], now, restore, remove)
@@ -334,15 +370,32 @@ def recover(root, journal):
         # planned edit is present. Refuse unknown partial/concurrent changes.
         verify_values(now, operation)
     host_mounts.verify_sources(state.get('original_host_sources', {}))
+    if now != before:
+        refuse_high_availability(vmid, operation,
+                                 transaction.run('pct', 'status', str(vmid)).strip() == b'status: running')
     tx_record = restore_settings(root, record, before, now, operation) if now != before else copy.deepcopy(record)
     if state['was_running']:
-        if transaction.run('pct', 'status', str(vmid)).strip() != b'status: running':
-            transaction.run('pct', 'start', str(vmid))
-        transaction.healthcheck(vmid, record['template'])
+        restored_healthcheck(vmid, record, state.get('probed_healthcheck'))
     instances.write(instances.location(root, vmid), tx_record)
     state['phase'] = 'rolled-back'
     instances.write(journal, state)
     msg_ok(translate('Previous installation restored'))
+
+
+def restored_healthcheck(vmid, record, check):
+    """The settings were restored and verified: a container that does not
+    start or an application that does not answer is reported, and the record
+    is still restored, since a modification left pending would only block the
+    container."""
+    if (transaction.run('pct', 'status', str(vmid)).strip() != b'status: running'
+            and not transaction.start_restored(vmid)):
+        return
+    try:
+        transaction.healthcheck(vmid, record['template'], check=check)
+    except ValueError as error:
+        transaction.log(f'restored application not responding: {error}')
+        msg_warn(f"{translate('The previous installation was restored as it was, but the application does not respond:')} "
+                 f"{error}")
 
 
 def removed_volumes(candidate, config):
@@ -378,14 +431,25 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
     operation = plan(record, candidate, config)
     if not operation:
         raise ValueError(translate('The changes need the application installer'))
+    for mount in candidate['deployment'].get('mounts', []):
+        if mount['type'] == 'host-bind' and mount.get('create_if_missing'):
+            host_mounts.refuse_unmounted(mount['source'])
     original_sources, desired_sources = transaction.freeze_host_sources(
         record, candidate, acknowledge_external_data)
     vmid = record['vmid']
     folder = instances.location(root, vmid).parent / 'modifications' / uuid.uuid4().hex
     running = transaction.run('pct', 'status', str(vmid)).strip() == b'status: running'
+    refuse_high_availability(vmid, operation, running)
+    base = probed = None
+    if operation['restart'] and running:
+        # Asked before it is stopped: the way it answers now is how it is
+        # checked after the restart, and after a rollback.
+        base, probed = transaction.learn_before_stop(vmid, record['template'], config)
     journal = {'kind': 'native-modify', 'id': folder.name, 'vmid': vmid, 'operation': 'recreate',
                'record': record, 'config': config.decode(), 'operation_plan': operation,
                'phase': 'prepared', 'was_running': running, 'original_host_sources': original_sources}
+    if probed is not None:
+        journal['probed_healthcheck'] = probed
     instances.write(folder / 'before.json', journal)
     transaction.open_log(folder)
     transaction._run['journal'] = folder / 'before.json'
@@ -426,7 +490,10 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
         instances.write(folder / 'before.json', journal)
         if operation['restart'] and running:
             transaction.run('pct', 'start', str(vmid))
-            transaction.healthcheck(vmid, candidate['template'])
+            target = transaction.effective_healthcheck(candidate['template'],
+                                                       transaction.config_environment(updated_config))
+            transaction.healthcheck(vmid, candidate['template'],
+                                    check=transaction.adapted_healthcheck(probed, base, target), modified=True)
         observed = record['observed']
         fresh = instances.observe(vmid, record['installation_id'], observed['archive_path'],
                                   observed['resolved_registry_digest'], observed['image'])
@@ -435,6 +502,8 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
             raise ValueError(translate('The instance changed while it was being edited; open Modify again'))
         result = copy.deepcopy(record)
         result.update(deployment=copy.deepcopy(candidate['deployment']), observed=fresh)
+        # The volumes keep their owner until an update gives them the new user.
+        transaction.remember_application_ids(record, result)
         instances.write(instances.location(root, vmid), result)
         journal['phase'] = 'committed'
         instances.write(folder / 'before.json', journal)
@@ -449,9 +518,7 @@ def apply(root, record, candidate, config, acknowledge_external_data=False):
             else:
                 restored = copy.deepcopy(record)
             if operation['restart'] and running:
-                if transaction.run('pct', 'status', str(vmid)).strip() != b'status: running':
-                    transaction.run('pct', 'start', str(vmid))
-                transaction.healthcheck(vmid, record['template'])
+                restored_healthcheck(vmid, record, probed)
             instances.write(instances.location(root, vmid), restored)
             journal['phase'] = 'rolled-back'
             instances.write(folder / 'before.json', journal)

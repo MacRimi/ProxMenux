@@ -25,12 +25,12 @@ export async function generateMetadata({
       "proxmenux script header",
       "proxmox bash contribution",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/about/contributing" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/about/contributing` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/about/contributing",
+      url: `https://proxmenux.com/${locale}/docs/about/contributing`,
     },
     twitter: {
       card: "summary",

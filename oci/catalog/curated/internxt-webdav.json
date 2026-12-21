@@ -1,0 +1,435 @@
+{
+  "schema_version": "0.5.0",
+  "kind": "proxmenux.oci-template",
+  "id": "image-internxt-webdav",
+  "status": "generated-unvalidated",
+  "catalog_ui": {
+    "title": {
+      "en_US": "Internxt WebDAV"
+    },
+    "tagline": {
+      "en_US": ""
+    },
+    "description": {
+      "en_US": "Access your Internxt Drive files from WebDAV clients over HTTPS."
+    },
+    "category": "sharing",
+    "category_label": "Files & Sharing",
+    "author": "Internxt",
+    "developer": "Internxt",
+    "icon": "https://avatars.githubusercontent.com/u/30803427?v=4",
+    "thumbnail": null,
+    "screenshots": [],
+    "architectures": [
+      "amd64",
+      "arm64"
+    ],
+    "launch": {
+      "scheme": "https",
+      "port": 3005,
+      "path": "/"
+    },
+    "website": "https://internxt.com/webdav-rclone",
+    "documentation": "https://github.com/internxt/cli/blob/main/docker/README.md",
+    "repository": "https://github.com/internxt/cli",
+    "tips": [
+      "Use a WebDAV client with the separate WebDAV credentials shown after installation.",
+      "If you use two-factor authentication, enter your Internxt Base32 TOTP secret when prompted.",
+      "Internxt WebDAV currently requires an Internxt account password without whitespace.",
+      "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year."
+    ],
+    "mini_changelog": [],
+    "display_version": null,
+    "updated_at": null
+  },
+  "source": {
+    "provider": "github",
+    "repository": "https://github.com/internxt/cli",
+    "revision": "614d2433655ea07316e4f5306186770cbcfabd8c",
+    "image_repository_url": "https://hub.docker.com/r/internxt/webdav",
+    "readme_pushed_at": "",
+    "compose_sha256": "c6edef2102304fdaadf38fc2acfe521749b7239bd581f7d3e363bbd159f56c4a",
+    "generated_at": "2026-12-11T16:49:09.610988+00:00",
+    "readme_raw_url": "https://raw.githubusercontent.com/internxt/cli/614d2433655ea07316e4f5306186770cbcfabd8c/docker/README.md"
+  },
+  "container_contract": {
+    "service_name": "internxt-webdav",
+    "container_name": "internxt-webdav",
+    "image": {
+      "reference": "docker.io/internxt/webdav:latest",
+      "registry": "docker.io",
+      "repository": "docker.io/internxt/webdav",
+      "tag": "latest",
+      "digest": null,
+      "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
+    },
+    "environment": [
+      {
+        "name": "INXT_USER",
+        "example": "",
+        "required": true,
+        "sensitive": true,
+        "mask_input": false,
+        "source": "docker-compose",
+        "prompt": "Internxt account email"
+      },
+      {
+        "name": "INXT_PASSWORD",
+        "example": "",
+        "required": true,
+        "sensitive": true,
+        "source": "docker-compose",
+        "prompt": "Internxt account password"
+      },
+      {
+        "name": "INXT_OTPTOKEN",
+        "example": "",
+        "required": false,
+        "sensitive": true,
+        "source": "docker-compose",
+        "prompt": "Internxt TOTP secret (Base32)",
+        "enable_prompt": "Does your Internxt account use two-factor authentication (2FA)?"
+      },
+      {
+        "name": "WEBDAV_PROTOCOL",
+        "example": "https",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose",
+        "prompt_user": false
+      },
+      {
+        "name": "WEBDAV_PORT",
+        "example": "3005",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose",
+        "prompt_user": false
+      },
+      {
+        "name": "WEBDAV_CUSTOM_AUTH",
+        "example": "true",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose",
+        "prompt_user": false
+      },
+      {
+        "name": "WEBDAV_USERNAME",
+        "example": "internxt",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose",
+        "prompt_user": false
+      },
+      {
+        "name": "WEBDAV_PASSWORD",
+        "example": "",
+        "required": true,
+        "sensitive": true,
+        "source": "docker-compose",
+        "prompt": "WebDAV password"
+      }
+    ],
+    "volumes": [
+      {
+        "id": "certs",
+        "container_path": "/root/.internxt-cli/certs",
+        "compose_source_example": null,
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 1
+        }
+      }
+    ],
+    "ports": [
+      {
+        "container_port": 3005,
+        "published_example": 3005,
+        "protocol": "tcp",
+        "required": true,
+        "proxmox_behavior": "listener-on-dedicated-lxc-address-no-nat"
+      }
+    ],
+    "related_services": [],
+    "restart": "unless-stopped",
+    "stop_grace_period": null,
+    "original_compose": "name: internxt-webdav\nservices:\n  internxt-webdav:\n    environment:\n      INXT_OTPTOKEN: ${GENERATED_INXT_OTPTOKEN}\n      INXT_PASSWORD: ${GENERATED_INXT_PASSWORD}\n      INXT_USER: ''\n      WEBDAV_CUSTOM_AUTH: 'true'\n      WEBDAV_PASSWORD: ${GENERATED_WEBDAV_PASSWORD}\n      WEBDAV_PORT: '3005'\n      WEBDAV_PROTOCOL: https\n      WEBDAV_USERNAME: internxt\n    image: docker.io/internxt/webdav:latest\n    ports:\n    - 3005:3005\n"
+  },
+  "compose_stack": {
+    "project_name": "internxt-webdav",
+    "deployment_model": "one-native-oci-lxc-per-compose-service",
+    "user_experience": "single-application-install",
+    "main_service": "internxt-webdav",
+    "service_count": 1,
+    "services": [
+      {
+        "name": "internxt-webdav",
+        "image": "docker.io/internxt/webdav:latest",
+        "is_main": true,
+        "role": "frontend",
+        "vmid_offset": 0,
+        "depends_on": [],
+        "frontend_network": true,
+        "private_network": false,
+        "compose": {
+          "environment": {
+            "INXT_OTPTOKEN": "${GENERATED_INXT_OTPTOKEN}",
+            "INXT_PASSWORD": "${GENERATED_INXT_PASSWORD}",
+            "INXT_USER": "",
+            "WEBDAV_CUSTOM_AUTH": "true",
+            "WEBDAV_PASSWORD": "${GENERATED_WEBDAV_PASSWORD}",
+            "WEBDAV_PORT": "3005",
+            "WEBDAV_PROTOCOL": "https",
+            "WEBDAV_USERNAME": "internxt"
+          },
+          "image": "docker.io/internxt/webdav:latest",
+          "ports": [
+            "3005:3005"
+          ]
+        }
+      }
+    ],
+    "top_level": {
+      "name": "internxt-webdav"
+    },
+    "networking": {
+      "frontend": "selected-proxmox-bridge",
+      "private_required": false,
+      "private_creation": "automatic-create-if-missing",
+      "private_address_allocation": "automatic-static-address-per-service",
+      "service_discovery": "private-addresses-with-compose-service-host-aliases",
+      "dependency_external_access": "disabled-unless-service-publishes-ports",
+      "prompt_user_for_private_network": false
+    },
+    "storage": [],
+    "orchestration": {
+      "reserve_vmids_atomically": 1,
+      "start_order": [
+        "internxt-webdav"
+      ],
+      "stop_order": [
+        "internxt-webdav"
+      ],
+      "dependency_readiness": "compose-healthcheck-then-port-or-process-fallback",
+      "rollback_on_failure": "remove-new-rootfs-preserve-created-persistent-volumes"
+    },
+    "installer_inputs": {
+      "prompted": [
+        "stack_name",
+        "base_vmid",
+        "rootfs_storage",
+        "persistent_data_destinations",
+        "frontend_bridge",
+        "frontend_ipv4_mode"
+      ],
+      "automatic": [
+        "dependent_vmids",
+        "private_bridge",
+        "private_subnet",
+        "private_service_addresses",
+        "compose_service_aliases",
+        "generated_secrets",
+        "dependency_start_and_stop_order"
+      ],
+      "generated_secrets": [
+        {
+          "id": "inxt-otptoken",
+          "strategy": "generate-cryptographically-random-at-install",
+          "bindings": [
+            {
+              "service": "internxt-webdav",
+              "environment_variable": "INXT_OTPTOKEN"
+            }
+          ]
+        },
+        {
+          "id": "inxt-password",
+          "strategy": "generate-cryptographically-random-at-install",
+          "bindings": [
+            {
+              "service": "internxt-webdav",
+              "environment_variable": "INXT_PASSWORD"
+            }
+          ]
+        },
+        {
+          "id": "webdav-password",
+          "strategy": "generate-cryptographically-random-at-install",
+          "bindings": [
+            {
+              "service": "internxt-webdav",
+              "environment_variable": "WEBDAV_PASSWORD"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "first_run": {
+    "endpoints": [
+      {
+        "label": "WebDAV",
+        "scheme": "https",
+        "port": 3005,
+        "path": "/",
+        "source": "upstream-docker-documentation"
+      }
+    ],
+    "credentials": [
+      {
+        "label": "WebDAV",
+        "type": "configured-or-installer-generated",
+        "username": "internxt",
+        "password": null,
+        "password_environment": "WEBDAV_PASSWORD",
+        "change_required": false,
+        "source": "oci-installer",
+        "retrieval": null
+      }
+    ]
+  },
+  "proxmox": {
+    "runtime": "native-oci-lxc",
+    "technology_status": "proxmox-technology-preview",
+    "defaults": {
+      "unprivileged": true,
+      "ostype": "auto-from-image",
+      "cores": 2,
+      "memory_mb": 1024,
+      "swap_mb": 512,
+      "rootfs_size_gb": 8,
+      "rootfs_storage": "local-lvm",
+      "volume_storage": "local-lvm",
+      "template_storage": "local",
+      "bridge": "vmbr0",
+      "ipv4": "dhcp",
+      "firewall": true,
+      "host_managed_network": true,
+      "onboot": false,
+      "features": [],
+      "shutdown_timeout_seconds": 30
+    },
+    "image_metadata_policy": {
+      "entrypoint": "import-from-oci-image",
+      "cmd": "import-from-oci-image",
+      "environment": "import-image-env-then-apply-compose-overrides",
+      "user": "import-from-oci-image",
+      "working_dir": "import-from-oci-image",
+      "stop_signal": "import-from-oci-image"
+    },
+    "adaptations": [
+      {
+        "id": "internxt-handle-container-shutdown",
+        "upstream_behavior": "The image entrypoint runs its login, WebDAV server and keepalive loop without a signal handler.",
+        "native_lxc_behavior": "Run the upstream entrypoint under a small PID 1 shell which handles TERM and stops the container.",
+        "reason": "The shell entrypoint ignores the usual shutdown signal when it is PID 1 in an OCI LXC.",
+        "behavioral_impact": "Proxmox can stop the container without waiting for a forced shutdown.",
+        "validation": "recipe-specific"
+      }
+    ],
+    "installer_profile": {
+      "generated_sensitive_environment": {
+        "WEBDAV_PASSWORD": {
+          "strategy": "token-hex",
+          "bytes": 24,
+          "prompt": false
+        }
+      },
+      "startup_healthcheck": {
+        "scheme": "https",
+        "port": 3005,
+        "path": "/",
+        "timeout_seconds": 150,
+        "request_timeout_seconds": 5,
+        "stability_seconds": 4,
+        "verify_tls": false,
+        "accept_any_status": true
+      },
+      "completion_notes": [
+        "Use a WebDAV client with the separate WebDAV credentials shown after installation.",
+        "Internxt WebDAV currently requires an Internxt account password without whitespace.",
+        "Internxt generates a self-signed HTTPS certificate. Verify its fingerprint before trusting it in your WebDAV client. It is renewed after one year."
+      ],
+      "runtime": {
+        "compose_entrypoint": [
+          "/bin/sh",
+          "-c",
+          "stop() { kill -TERM \"$child\" 2>/dev/null || true; exit 0; }; if [ -n \"${INXT_OTPTOKEN:-}\" ]; then INXT_OTPTOKEN=$(printf \"%s\" \"$INXT_OTPTOKEN\" | tr -d \"[:space:]\" | tr \"[:lower:]\" \"[:upper:]\"); export INXT_OTPTOKEN; fi; /app/docker/entrypoint.sh & child=$!; trap stop TERM INT; wait \"$child\""
+        ],
+        "working_directory": "/app",
+        "halt_signal": "SIGTERM"
+      }
+    }
+  },
+  "compatibility": {
+    "automatic_install_candidate": true,
+    "validated": false,
+    "supported_compose_keys": [
+      "cap_add",
+      "command",
+      "container_name",
+      "cpu_shares",
+      "deploy",
+      "devices",
+      "entrypoint",
+      "environment",
+      "extra_hosts",
+      "group_add",
+      "healthcheck",
+      "hostname",
+      "image",
+      "init",
+      "ipc",
+      "labels",
+      "logging",
+      "mac_address",
+      "mem_limit",
+      "network_mode",
+      "networks",
+      "ports",
+      "privileged",
+      "restart",
+      "runtime",
+      "security_opt",
+      "shm_size",
+      "stdin_open",
+      "stop_grace_period",
+      "stop_signal",
+      "sysctls",
+      "tmpfs",
+      "tty",
+      "ulimits",
+      "user",
+      "volumes",
+      "working_dir"
+    ],
+    "untranslated_blockers": [],
+    "policy": "Single-image definitions are installable when every declared Compose option has a native Proxmox translation. Multi-image and unsupported runtime features remain blocked until their orchestrator or mapping is available."
+  },
+  "validation": {
+    "schema": "passed-at-generation",
+    "clean_install": "pending",
+    "service_health": "pending",
+    "restart_persistence": "pending",
+    "backup_restore": "pending",
+    "update_preserves_data": "pending"
+  },
+  "lifecycle": {
+    "update_strategy": "resolve-latest-image-then-apply-reviewed-native-lxc-update",
+    "registry_state": {
+      "resolved_architecture": null,
+      "resolved_digest": null,
+      "image_version_label": null,
+      "image_created": null
+    },
+    "change_detection": "compare-compose-sha256-and-resolved-latest-image-digest",
+    "automatic_unattended_updates": false
+  }
+}

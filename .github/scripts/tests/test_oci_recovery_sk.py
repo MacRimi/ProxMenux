@@ -143,7 +143,7 @@ class PendingRecoveryTests(PendingRecoveryFixture):
         self.no_effects()
 
     def test_unattended_does_not_turn_pending_menu_into_an_automatic_restore(self):
-        self.assertEqual(menu.direct_management(ROOT/'oci', 110, 'update', unattended=True), 1)
+        self.assertEqual(menu.direct_management(ROOT/'oci', 110, 'update', unattended=True), menu.EXIT_PENDING)
         self.no_effects()
 
     def test_registration_cli_retains_its_separate_entry_point(self):

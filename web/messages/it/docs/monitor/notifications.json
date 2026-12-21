@@ -43,7 +43,6 @@
       "Registra il destinatario webhook in <code>/etc/pve/notifications.cfg</code>. Senza HTTPS usa <code>POST http://127.0.0.1:8008/api/notifications/webhook</code>; con HTTPS usa il listener HTTP locale separato sulla porta 8009. Le notifiche PVE entrano così nel processo di Monitor. Vedi <pvelink>Integrazione webhook PVE</pvelink>.",
       "Avvia il thread di invio in background, che legge la coda ed elabora gli eventi."
     ],
-    "activeAlt": "Notifiche attive: schede dei canali, nome visualizzato e sezione espandibile per la riscrittura IA",
     "activeCaption": "Stato attivo: schede Telegram, Gotify, Discord, email, Pushover e Apprise, nome visualizzato, categorie per canale e sezione <em>Avanzate: miglioramento IA</em>."
   },
   "sources": {
@@ -125,7 +124,7 @@
     "groupAlt": "Modulo Telegram per un supergruppo: token nascosto, ID chat negativo con prefisso -100 e ID argomento predefinito impostato su 3",
     "groupCaption": "Supergruppo: l’ID chat inizia con <code>-100…</code>. Il campo <em>ID argomento predefinito</em> indica dove inviare le notifiche delle categorie che non hanno un ID argomento specifico.",
     "step3Title": "3 · Salva e prova",
-    "step3Body": "Inserisci token e ID chat, salva e premi <em>Invia prova</em>. Se non arriva, consulta la cronologia per l’errore: token non valido, bot assente dal gruppo o bloccato, ecc."
+    "step3Body": "Nella scheda Telegram incolla il token del bot e l’ID della chat, salva e premi <em>Invia test</em> in fondo al pannello. Il messaggio di prova dovrebbe arrivare entro un secondo. In caso contrario, consulta la cronologia per conoscere il motivo dell’errore (token non valido, bot assente dal gruppo, bot bloccato dall’utente, ecc.). L’opzione <em>Notifiche silenziose</em> è disattivata per impostazione predefinita. Se la attivi, i messaggi INFO e WARNING e le notifiche di ripristino (OK) arrivano senza suono, mentre gli avvisi CRITICAL mantengono le normali impostazioni audio."
   },
   "discord": {
     "heading": "Discord",
@@ -366,7 +365,7 @@
       },
       {
         "group": "Risorse",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Se sono disponibili dati, l’avviso <code>cpu_high</code> del monitoraggio dell’integrità elenca fino a 3 processi con il maggior consumo di CPU. Per ciascuno mostra nome, PID e percentuale della capacità totale di CPU dell’host, senza la riga di comando."
       },
       {
         "group": "Archiviazione",

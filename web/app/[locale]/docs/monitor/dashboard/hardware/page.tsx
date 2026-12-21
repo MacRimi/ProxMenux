@@ -35,7 +35,7 @@ export default async function HardwareTabPage({
       sections: { systemInfoItems: string[]; thermalItems: string[] }
       graphics: { tools: GpuTool[]; whereGoItems: string[] }
       coral: { pathsItems: string[] }
-      power: { items: string[] }
+      power: { sources: string[] }
       dataCollected: { rows: DataRow[] }
       whereNext: { items: WhereNextItem[] }
     } } } }
@@ -47,7 +47,7 @@ export default async function HardwareTabPage({
   const gpuTools = hw.graphics.tools
   const whereGoItems = hw.graphics.whereGoItems
   const coralPathsItems = hw.coral.pathsItems
-  const powerItems = hw.power.items
+  const powerSources = hw.power.sources
   const dataRows = hw.dataCollected.rows
   const whereNextItems = hw.whereNext.items
 
@@ -138,6 +138,7 @@ export default async function HardwareTabPage({
             <li key={idx}>{t.rich(`thresholds.items.${idx}`, { strong })}</li>
           ))}
         </ul>
+        <p className="mt-2">{t.rich("thresholds.cpuScale", { amber, red })}</p>
         {t.rich("thresholds.outro", { link: thresholdsLink })}
       </Callout>
 
@@ -154,10 +155,19 @@ export default async function HardwareTabPage({
         ))}
       </ul>
 
-      <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("sections.memoryTitle")}</h3>
+      <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("sections.memorySectionTitle")}</h3>
       <p className="mb-4 text-gray-800 leading-relaxed">
         {t.rich("sections.memoryBody", { code })}
       </p>
+      <figure className="my-6">
+        <Screenshot
+          src="/monitor/hardware/hw-memory.png"
+          alt={t("sections.memoryImageAlt")}
+        />
+        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
+          {t("sections.memoryImageCaption")}
+        </figcaption>
+      </figure>
 
       <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("sections.thermalTitle")}</h3>
       <p className="mb-4 text-gray-800 leading-relaxed">
@@ -168,6 +178,16 @@ export default async function HardwareTabPage({
           <li key={idx}>{t.rich(`sections.thermalItems.${idx}`, { strong, code })}</li>
         ))}
       </ul>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("sections.thermalCpu")}</p>
+      <figure className="my-6">
+        <Screenshot
+          src="/monitor/hardware/hw-thermal.png"
+          alt={t("sections.thermalImageAlt")}
+        />
+        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
+          {t("sections.thermalImageCaption")}
+        </figcaption>
+      </figure>
 
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("graphics.heading")}</h2>
       <p className="mb-4 text-gray-800 leading-relaxed">
@@ -239,10 +259,10 @@ export default async function HardwareTabPage({
       <figure className="my-6">
         <Screenshot
           src="/monitor/hardware/hw-gpu-nvidia-modal.png"
-          alt={t("graphics.nvidiaImageAlt")}
+          alt={t("graphics.nvidiaModalAlt")}
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
-          {t("graphics.nvidiaImageCaption")}
+          {t("graphics.nvidiaModalCaption")}
         </figcaption>
       </figure>
 
@@ -409,10 +429,10 @@ export default async function HardwareTabPage({
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">
         {t("power.heading")} <em>{t("power.subHeading")}</em>
       </h2>
-      <p className="mb-4 text-gray-800 leading-relaxed">{t("power.intro")}</p>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("power.readingsIntro")}</p>
       <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
-        {powerItems.map((_, idx) => (
-          <li key={idx}>{t.rich(`power.items.${idx}`, { strong })}</li>
+        {powerSources.map((_, idx) => (
+          <li key={idx}>{t.rich(`power.sources.${idx}`, { strong, code })}</li>
         ))}
       </ul>
 
@@ -429,10 +449,10 @@ export default async function HardwareTabPage({
       <figure className="my-6">
         <Screenshot
           src="/monitor/hardware/hw-cpu-power.png"
-          alt={t("power.cpuImageAlt")}
+          alt={t("power.cpuReadingAlt")}
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
-          {t("power.cpuImageCaption")}
+          {t("power.cpuReadingCaption")}
         </figcaption>
       </figure>
 

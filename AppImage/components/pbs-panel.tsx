@@ -13,7 +13,7 @@ import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog"
-import { PBSDatastoreCard, type PBSDatastore } from "./pbs-datastore-usage"
+import { PBSDatastoreCard, datastoreColumns, type PBSDatastore } from "./pbs-datastore-usage"
 import { PBSProblemMessage } from "./pbs-problem-message"
 import { pbsDiagnostic, pbsResultText, pbsServiceState, pbsTaskType, formatPBSDuration } from "../lib/pbs-messages"
 import { fetchApi } from "../lib/api-config"
@@ -259,7 +259,7 @@ export function PBSPanel({ localOnly = false, view = "all" }: { localOnly?: bool
         <CardHeader><CardTitle className="flex items-center text-foreground"><Database className="mr-2 h-5 w-5" />{t("pbs.datastores")}</CardTitle></CardHeader>
         <CardContent>
           {data.datastores?.length === 0 && <p className="text-sm text-muted-foreground">{t("pbs.noDatastores")}</p>}
-          {data.datastores && data.datastores.length > 0 && <div className="space-y-4">
+          {data.datastores && data.datastores.length > 0 && <div className="space-y-2" style={datastoreColumns(data.datastores, t)}>
             {data.datastores.map(store => <PBSDatastoreCard key={store.name} store={store} />)}
           </div>}
         </CardContent>

@@ -34,7 +34,7 @@
               {
                 "icon": "fileText",
                 "title": "Política: ¿qué se espera?",
-                "body": "Declara qué invitados necesitan backup o deben arrancar con el host, qué almacenamiento es esencial y los umbrales de las comprobaciones."
+                "body": "Declara qué VM y LXC necesitan backup o deben arrancar con el host, qué almacenamiento es esencial y los umbrales de las comprobaciones."
               }
             ]
           }
@@ -108,7 +108,7 @@
               {
                 "label": "Política",
                 "href": "/docs/monitor/audit-report/policy",
-                "tail": "invitados, almacenamiento y umbrales."
+                "tail": "VM y LXC, almacenamiento y umbrales."
               },
               {
                 "label": "Informes y comparaciones",

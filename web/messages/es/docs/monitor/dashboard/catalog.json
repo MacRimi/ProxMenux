@@ -79,7 +79,7 @@
               ],
               [
                 "Herramientas de ProxMenux",
-                "Un recuadro por cada sección del menú de consola. <strong>Plugins de ProxMenux</strong> aparece como <strong>Próximamente</strong>."
+                "Un recuadro por cada sección del menú de consola, y <strong>Plugins de ProxMenux</strong>, visible solo para el perfil <strong>Administrador</strong>."
               ],
               [
                 "Herramientas de Community Scripts",
@@ -87,13 +87,13 @@
               ],
               [
                 "Categorías de apps",
-                "<strong>Todas las apps</strong> y un recuadro por categoría, empezando por la que tiene más aplicaciones."
+                "<strong>Nuevas en los últimos 30 días</strong>, <strong>Todas las apps</strong> y un recuadro por categoría, empezando por la que tiene más aplicaciones."
               ]
             ]
           }
         },
         {
-          "p": "Un recuadro abre su sección o categoría: una lista de tarjetas con un botón <strong>Catálogo</strong> para volver y el número de elementos. Una sección del menú mantiene el orden del menú y muestra aparte, bajo <strong>Scripts externos</strong>, los scripts de otros proyectos que ejecuta el menú. Una categoría se ordena por nombre."
+          "p": "Un recuadro abre su sección o categoría: una lista de tarjetas con un botón <strong>Catálogo</strong> para volver y el número de elementos. Una sección del menú mantiene el orden del menú y muestra aparte, bajo <strong>Scripts externos</strong>, los scripts de otros proyectos que ejecuta el menú. Una categoría se ordena por nombre. <strong>Nuevas en los últimos 30 días</strong> lista las aplicaciones OCI nuevas en este host, de la más reciente a la más antigua. Cada una sale de la lista 30 días después de ser nueva: desde el día en que entró en el catálogo o, si es posterior, desde el día en que este host la recibió."
         },
         {
           "figure": {
@@ -103,7 +103,7 @@
           }
         },
         {
-          "p": "Cada tarjeta muestra el icono, el nombre, un resumen y la categoría o sección. Las aplicaciones OCI añaden la marca <strong>OCI</strong> y quien las publica: <strong>Oficial</strong> cuando la imagen la publica el propio proyecto, LinuxServer.io o el nombre de otro editor. Los Community Scripts añaden su logotipo y lo que crean: <strong>LXC</strong>, <strong>VM</strong>, un cambio en el host o un add-on para un invitado existente. Las opciones del menú que ejecutan un script de otro proyecto se marcan como <strong>Terceros</strong>, con su nombre. Las aplicaciones muestran las arquitecturas que admiten, <code>amd64</code> y <code>arm64</code>; en un host ARM64 solo aparecen las aplicaciones y los scripts que lo admiten."
+          "p": "Cada tarjeta muestra el icono, el nombre, un resumen y la categoría o sección. Las aplicaciones OCI añaden la marca <strong>OCI</strong> y quien las publica: <strong>Oficial</strong> cuando la imagen la publica el propio proyecto, LinuxServer.io o el nombre de otro editor. Los Community Scripts añaden su logotipo y lo que crean: <strong>LXC</strong>, <strong>VM</strong>, un cambio en el host o un add-on para un LXC o una VM existente. Las opciones del menú que ejecutan un script de otro proyecto se marcan como <strong>Terceros</strong>, con su nombre. Las aplicaciones muestran las arquitecturas que admiten, <code>amd64</code> y <code>arm64</code>; en un host ARM64 solo aparecen las aplicaciones y los scripts que lo admiten."
         },
         {
           "figure": {
@@ -208,7 +208,7 @@
             "rows": [
               [
                 "Aplicación OCI",
-                "La instalación de OCI manager Apps, en su modo por defecto o avanzado. Requiere Proxmox VE 9.1 o posterior; en una versión anterior la instalación se detiene en el terminal con ese mensaje. La aplicación instalada se gestiona después como se describe en <ociMonitorLink>OCI manager Apps en ProxMenux Monitor</ociMonitorLink>."
+                "La instalación de OCI manager Apps, en su modo por defecto o avanzado. Requiere Proxmox VE 9.1 o posterior; en una versión anterior la instalación se detiene en el terminal con ese mensaje. La aplicación instalada se gestiona después como se describe en <ociMonitorLink>OCI manager Apps en ProxMenux Monitor</ociMonitorLink>. Si tienes permiso para instalar, verás qué recetas OCI ya están instaladas en este nodo. Los dos botones quedan desactivados para esas recetas, incluso con el contenedor detenido. Una aplicación con varios contenedores cuenta como una sola. Para instalar otra copia, abre OCI manager Apps desde el menú de la consola."
               ],
               [
                 "Herramienta de ProxMenux o VM",
@@ -303,6 +303,11 @@
                 "href": "/docs/monitor/dashboard/settings#navigation-order",
                 "label": "Pestaña Ajustes",
                 "tail": "el orden de las pestañas en la barra superior."
+              },
+              {
+                "href": "/docs/monitor/plugins",
+                "label": "Plugins",
+                "tail": "las apps de otros proyectos que instala el recuadro Plugins de ProxMenux."
               }
             ]
           }

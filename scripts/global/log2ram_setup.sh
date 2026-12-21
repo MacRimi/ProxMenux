@@ -48,6 +48,17 @@ pmx_log2ram_current_hours() {
     echo "${hours:-$(pmx_log2ram_default_hours)}"
 }
 
+# Log2RAM moves the journal and the task logs to disk when it starts, so an
+# update needs a reboot while any of them is still a folder in the RAM copy.
+pmx_log2ram_reboot_pending() {
+    local root="${PMX_L2R_ROOT:-}" name
+    [[ -n "$root" ]] || mountpoint -q /var/log || return 0
+    for name in journal pve proxmox-backup; do
+        [[ -d "$root/var/log/$name" && ! -L "$root/var/log/$name" ]] && return 0
+    done
+    return 1
+}
+
 # Size-based rotation for the API logs of Proxmox Backup Server, whose
 # package ships no rule for them.
 _pmx_log2ram_pbs_logrotate() {

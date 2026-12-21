@@ -45,7 +45,13 @@ def _load_runtime_catalog(language: str) -> Dict[str, Any]:
     path = RUNTIME_CATALOG_DIR / language / 'common.json'
     try:
         with path.open(encoding='utf-8') as handle:
-            return json.load(handle).get('runtime', {}).get('notifications', {})
+            catalog = json.load(handle)
+            messages = catalog.get('runtime', {}).get('notifications', {})
+            # Use the same label as the CPU usage panel in the Monitor.
+            label = _catalog_value(catalog, 'details.processes.topByCpu')
+            if label:
+                messages['topProcessesCpu'] = label
+            return messages
     except (OSError, ValueError, TypeError):
         return {}
 
@@ -1337,16 +1343,16 @@ TEMPLATES = {
         'default_enabled': True,
     },
     'node_disconnect': {
-        'title': '{hostname}: Node {node_name} disconnected',
-        'body': 'Node {node_name} has disconnected from the cluster.',
-        'label': 'Node disconnected',
+        'title': '{hostname}: Lost contact with node {node_name}',
+        'body': "Node {node_name} has been absent from this node's cluster membership for over a minute.",
+        'label': 'Node contact lost',
         'group': 'cluster',
         'default_enabled': True,
     },
     'node_reconnect': {
-        'title': '{hostname}: Node {node_name} reconnected',
-        'body': 'Node {node_name} has rejoined the cluster successfully.',
-        'label': 'Node reconnected',
+        'title': '{hostname}: Contact with node {node_name} restored',
+        'body': "Node {node_name} is back in this node's cluster membership.",
+        'label': 'Node contact restored',
         'group': 'cluster',
         'default_enabled': True,
     },
@@ -1648,6 +1654,14 @@ TEMPLATES = {
         'default_enabled': True,
     },
 
+    'guest_snapshot_old': {
+        'title': '{hostname}: old snapshot on {guest}',
+        'body': 'Snapshot {snapshot} on {guest} was created on {created}. The age limit is {days} d.',
+        'label': 'Guest snapshot older than the limit',
+        'group': 'storage',
+        'default_enabled': True,
+    },
+
     # Aggregate filesystem usage reported by the QEMU guest agent for a
     # running VM. Fires when the guest is filling up regardless of
     # whether the storage is a virtual disk or a PCI-passthrough drive
@@ -1853,7 +1867,7 @@ TEMPLATES = {
     },
     'burst_service_fail': {
         'title': '{hostname}: +{count} more services failed in {window}',
-        'body': '+{count} additional service failures detected in {window} ({total_count} total).\nThis typically indicates a node reboot or PVE service restart.\n\nAdditional failures:\n{details}',
+        'body': '+{count} additional service failures detected in {window} ({total_count} total).\n\nAdditional failures:\n{details}',
         'label': 'Service fail burst',
         'group': 'services',
         'default_enabled': True,
@@ -2017,6 +2031,13 @@ def render_template(event_type: str, data: Dict[str, Any],
                                    seconds=data['downtime_seconds'])
         if rejoined:
             template['body'] = rejoined
+    if event_type in ('node_disconnect', 'node_reconnect') and data.get('local_quorum_lost'):
+        # Membership is this node's view: when this node was outside the
+        # quorum too, the cause may be here rather than on the peer.
+        key = 'cluster.localQuorumLost' if event_type == 'node_disconnect' else 'cluster.localQuorumWasLost'
+        note = runtime_message(key, language)
+        if note:
+            template['body'] = template['body'] + '\n\n' + note
     backup_title_target = ''
     if event_type == 'backup_complete':
         template['title'] = runtime_message('backup.unconfirmedTitle', language,
@@ -2267,6 +2288,17 @@ def render_template(event_type: str, data: Dict[str, Any],
                 body_text = template['body'].format_map(safe_vars)
             except (ValueError, IndexError):
                 body_text = template['body']
+    elif event_type == 'guest_snapshot_old' and data.get('snapshots'):
+        # Render only after the channel language has been selected. Preserve
+        # every guest, snapshot name and creation time, including in a batch.
+        rows = data['snapshots']
+        if len(rows) == 1:
+            title = template['title'].format_map(_SafeDict(safe_vars, **rows[0]))
+        else:
+            summary = runtime_message('guestSnapshotSummary', language,
+                                      days=rows[0]['days'], count=len(rows))
+            title = f"{safe_vars['hostname']} · {summary or template['label']}"
+        body_text = '\n'.join(template['body'].format_map(_SafeDict(row)) for row in rows)
     elif event_type in ('backup_complete', 'backup_fail') and pve_message:
         parsed = _parse_vzdump_message(pve_message)
         if parsed:
@@ -2538,6 +2570,7 @@ EVENT_EMOJI = {
     'mount_stale':          '\U0001F517',         # link (broken connection feel)
     'mount_readonly':       '\U0001F512',         # lock
     'lxc_disk_low':         '\U0001F4BE',         # floppy disk (near-full)
+    'guest_snapshot_old':   '🕒',
     'vm_disk_low':          '\U0001F4BE',         # floppy disk — same shape as LXC counterpart
     'lxc_mount_low':        '\U0001F4C2',         # 📂 folder near-full
     'pve_storage_full':     '\U0001F4E6',         # 📦 package (running out)
@@ -3191,6 +3224,7 @@ class AIEnhancer:
                 - ai_model: Optional model override
                 - ai_language: Target language code (en, es, fr, etc.)
                 - ai_ollama_url: URL for Ollama server (optional)
+                - ai_ollama_thinking_mode: auto, disabled or enabled (optional)
         """
         self.config = config
         self._provider = None
@@ -3220,11 +3254,16 @@ class AIEnhancer:
             else:
                 base_url = ''
             
+            provider_options = {}
+            if provider_name == 'ollama':
+                provider_options['thinking_mode'] = self.config.get('ai_ollama_thinking_mode', 'auto')
+
             self._provider = get_provider(
                 provider_name,
                 api_key=self.config.get('ai_api_key', ''),
                 model=self.config.get('ai_model', ''),
                 base_url=base_url,
+                **provider_options,
             )
         except Exception as e:
             print(f"[AIEnhancer] Failed to initialize provider: {e}")

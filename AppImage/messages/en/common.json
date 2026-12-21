@@ -151,6 +151,164 @@
       "target_operation_pending": "An operation is already in progress for this container or template."
     }
   },
+  "cloudVm": {
+    "create": "Create VM from cloud image",
+    "description": "A virtual machine, or a template to clone them from, ready in a minute: the official cloud image of a Linux distribution, checked against the checksum it publishes and set up by cloud-init at its first boot.",
+    "steps": "Steps",
+    "system": "System",
+    "access": "Access",
+    "resources": "Resources",
+    "network": "Network",
+    "review": "Review",
+    "node": "Node",
+    "vmid": "VM ID",
+    "image": "Cloud image",
+    "selectImage": "Select a system",
+    "imageHelp": "Downloaded from its distribution when the machine is created; Proxmox checks it against the published checksum.",
+    "mode": "Create",
+    "mode_vm": "A virtual machine",
+    "mode_template": "A template to clone virtual machines from",
+    "templateHelp": "A template is not started: clone it in Proxmox to create virtual machines in seconds.",
+    "template": "Template",
+    "name": "Name",
+    "start": "Start after creation",
+    "onboot": "Start at boot",
+    "agent": "Install the QEMU guest agent at the first boot",
+    "snippetsAdded": "No storage keeps snippets: they will be added to the local storage for the cloud-init file that installs it.",
+    "snippetsUnavailable": "No storage keeps snippets and none can take them: the machine is created without the agent.",
+    "user": "User",
+    "access_ssh_key": "SSH key",
+    "access_password": "Password",
+    "access_both": "SSH key and password",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "publicKeys": "Public SSH keys, one per line",
+    "keyFile": "Load a .pub file",
+    "keys": "keys",
+    "storage": "Storage",
+    "selectStorage": "Select a storage",
+    "disk": "Disk (GiB)",
+    "cores": "Cores",
+    "ram": "RAM (MiB)",
+    "cpu": "CPU model",
+    "cpu_x86-64-v2-AES": "x86-64-v2-AES · works on every node of a cluster",
+    "cpu_x86-64-v3": "x86-64-v3 · Haswell and newer",
+    "cpu_host": "host · every feature of this host's CPU",
+    "bridge": "Bridge",
+    "vlan": "VLAN tag",
+    "staticIp": "Fixed address",
+    "cidr": "Address/prefix",
+    "gateway": "Gateway",
+    "dns": "DNS servers",
+    "hostDns": "The host's",
+    "agentInstalled": "installed at the first boot",
+    "agentNotInstalled": "not installed",
+    "contentAdded_import": "The local storage will also keep imported disks, where Proxmox downloads the image.",
+    "contentAdded_snippets": "The local storage will also keep snippets, for the cloud-init file that installs the guest agent.",
+    "checksumNote": "Proxmox downloads the image and checks it against the checksum its distribution publishes before the machine is created; the image is removed afterwards.",
+    "yes": "yes",
+    "no": "no",
+    "cancel": "Cancel",
+    "close": "Close",
+    "back": "Back",
+    "next": "Next",
+    "edit": "Edit",
+    "retry": "Retry",
+    "check": "Check",
+    "checking": "Checking…",
+    "confirmCreate": "Create the virtual machine",
+    "confirmTemplate": "Create the template",
+    "newDraft": "Create another",
+    "loading": "Loading…",
+    "closeHint": "Proxmox keeps working if you close this window; it opens again here with its progress.",
+    "partialHelp": "The machine exists in Proxmox: review it there, and the log of the step that did not finish.",
+    "showLog": "Show the log",
+    "hideLog": "Hide the log",
+    "logUnavailable": "No log yet.",
+    "phase": {
+      "submit": "Send the request to Proxmox",
+      "download": "Download and check the image",
+      "create": "Create the virtual machine",
+      "createTemplate": "Create the machine of the template",
+      "template": "Turn it into a template",
+      "start": "Start the virtual machine",
+      "clone": "Clone the template",
+      "configure": "Apply the settings",
+      "resize": "Grow the disk"
+    },
+    "status": {
+      "awaiting": "Sending the request to Proxmox…",
+      "running": "Creating…",
+      "unknown": "The result is not known yet. Checking the task in Proxmox…",
+      "succeeded": "Done.",
+      "failed": "It could not be created.",
+      "partial": "The machine was created, but not every step finished.",
+      "not_submitted": "The request did not reach Proxmox."
+    },
+    "reason": {
+      "download_failed": "The image could not be downloaded or did not match its checksum.",
+      "create_failed": "Proxmox could not create the virtual machine.",
+      "template_failed": "The machine was created, but it could not be turned into a template.",
+      "start_failed": "The machine was created, but it did not start.",
+      "other": "The operation stopped before it finished. Review the task log in Proxmox.",
+      "clone_failed": "The template could not be cloned.",
+      "configure_failed": "The clone was created, but its settings could not be applied."
+    },
+    "warning": {
+      "agent_not_installed": "The QEMU guest agent will not be installed: no storage keeps snippets.",
+      "ssh_password_off": "SSH sign-in with the password will stay off: no storage keeps snippets. The password works on the console of the machine.",
+      "storage_space_low": "The storage has less free space than the disk of the machine.",
+      "password_kept_in_config": "Proxmox keeps the password of a Windows clone as it is in the configuration of the VM: Cloudbase-Init needs it that way."
+    },
+    "error": {
+      "unavailable": "The operation is not available right now. Try again.",
+      "password_mismatch": "The passwords do not match.",
+      "invalid_field": "Review the values of this step.",
+      "invalid_ssh_key": "Paste a public SSH key (a .pub file), never a private key.",
+      "plan_changed": "Something changed since the review: check it again.",
+      "warnings_unaccepted": "Review the warnings again.",
+      "confirmation_required": "Confirm the creation.",
+      "bridge_unavailable": "The bridge is not available.",
+      "cpu_too_old_for_image": "This system needs the x86-64-v3 CPU model or host.",
+      "image_unavailable": "The image or its checksum could not be read from its distribution.",
+      "import_storage_unavailable": "No storage can keep the downloaded image.",
+      "node_not_local": "The machine is created on the node this Monitor runs on.",
+      "request_conflict": "This request was already sent with other values.",
+      "storage_unavailable": "The storage cannot keep virtual machine disks.",
+      "target_operation_pending": "Another operation is creating this VM ID.",
+      "vlan_unsupported": "This bridge does not carry VLANs.",
+      "vmid_in_use": "This VM ID is already in use.",
+      "receipt_invalid": "This operation can no longer be followed here.",
+      "storage_unavailable_browser": "The browser does not keep the progress of this operation; allow site storage.",
+      "template_unavailable": "That template is no longer available.",
+      "disk_too_small": "The disk cannot be smaller than the disk of the template.",
+      "password_too_weak": "Windows asks for at least 8 characters with three of: lowercase, uppercase, digits and symbols.",
+      "vm_running": "The VM is still running: let Sysprep shut it down first.",
+      "vm_not_prepared": "The VM is not a Windows VM prepared as a template."
+    },
+    "createVm": "Create VM from cloud image or template",
+    "sourceLabel": "Create from",
+    "sourceImage": "Cloud image (Linux)",
+    "sourceTemplate": "Template (Linux or Windows)",
+    "createFromTemplate": "Create VM from template",
+    "templateDescription": "A full clone of a template with a Cloud-Init drive, Linux or Windows, that starts with its own name, user, password or SSH keys and network.",
+    "templateSource": "Template",
+    "selectTemplate": "Select a template",
+    "templateSourceHelp": "Templates of this node with a Cloud-Init drive. The clone is a full copy on the storage you choose.",
+    "noTemplates": "This node has no template with a Cloud-Init drive yet.",
+    "noTemplatesLinux": "Linux: create one from a cloud image.",
+    "templateFromImage": "Create a template from a cloud image",
+    "noTemplatesWindows": "Windows: in the ProxMenux menu, Create VM > Windows > Prepare VM as template installs Windows with the ProxMenux disc. Once its script has run inside Windows, the VM appears here to be converted.",
+    "preparedTitle": "Windows VMs prepared as templates",
+    "preparedHelp": "Once the ProxMenux script inside Windows has run Sysprep, the VM shuts down and can become a template.",
+    "preparedRunning": "Running: run ProxMenux-Template.cmd inside Windows; it shuts down when it ends.",
+    "convert": "Convert to template",
+    "confirmConvert": "Confirm: convert",
+    "convertDetail": "Installation, VirtIO and ProxMenux discs removed · Cloud-Init drive added",
+    "windowsUserHelp": "Set when the template was prepared: Cloudbase-Init gives this user the password below.",
+    "windowsPasswordHelp": "Windows asks for at least 8 characters with three of: lowercase, uppercase, digits and symbols.",
+    "cloneNote": "The clone is a full copy of the template; Cloud-Init applies its name, user, password, keys and network at its first boot."
+  },
   "catalog": {
     "searchPlaceholder": "Search apps and tools…",
     "settings": "Catalog settings",
@@ -162,6 +320,9 @@
     "featuredOpen": "View details",
     "categories": "App categories",
     "allApps": "All apps",
+    "newApps": "New in the last {days} days",
+    "noNewApps": "None right now",
+    "noNewAppsDetail": "No applications were added in the last {days} days.",
     "toolsPmx": "ProxMenux tools",
     "thirdParty": "Third party",
     "publisherOfficial": "Official",
@@ -171,7 +332,6 @@
     "addonInGuest": "In an existing LXC or VM",
     "addonOnHost": "On the Proxmox host",
     "plugins": "ProxMenux plugins",
-    "pluginsSoon": "Coming soon",
     "groups": {
       "apps": "Apps",
       "tools": "Tools"
@@ -238,6 +398,10 @@
       "documentation": "Documentation",
       "repository": "Source code",
       "install": "Install",
+      "installed": "Installed",
+      "alreadyInstalled": "Already installed on this node. To add another instance, use OCI manager Apps in the ProxMenux menu.",
+      "checkingInstalled": "Checking installed applications…",
+      "checkInstalledError": "Could not check which applications are installed on this node.",
       "installAdvanced": "Advanced installation",
       "runScript": "Run script",
       "createVm": "Create VM",
@@ -378,15 +542,40 @@
       "datastoreUnavailable": "The datastore filesystem is not available."
     },
     "taskTypes": {
-      "backup": "Backup", "restore": "Restore", "verify": "Verification",
-      "verifyGroup": "Backup group verification", "verifySnapshot": "Snapshot verification",
-      "prune": "Prune", "garbageCollection": "Garbage collection", "sync": "Synchronization",
-      "updateCheck": "Check for updates", "terminal": "Terminal", "createDatastore": "Create datastore",
+      "backup": "Backup",
+      "restore": "Restore",
+      "verify": "Verification",
+      "verifyGroup": "Backup group verification",
+      "verifySnapshot": "Snapshot verification",
+      "prune": "Prune",
+      "garbageCollection": "Garbage collection",
+      "sync": "Synchronization",
+      "updateCheck": "Check for updates",
+      "terminal": "Terminal",
+      "createDatastore": "Create datastore",
       "other": "Other task ({type})"
     },
-    "states": { "ok": "OK", "unknown": "Unknown", "warnings": "Warnings: {count}", "warning": "Warning", "error": "Error" },
-    "serviceStates": { "active": "Active", "inactive": "Inactive", "failed": "Failed", "activating": "Starting", "deactivating": "Stopping", "unknown": "Unknown" },
-    "durationUnits": { "seconds": "{count} s", "minutes": "{count} min", "hours": "{count} h", "days": "{count} d" }
+    "states": {
+      "ok": "OK",
+      "unknown": "Unknown",
+      "warnings": "Warnings: {count}",
+      "warning": "Warning",
+      "error": "Error"
+    },
+    "serviceStates": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "failed": "Failed",
+      "activating": "Starting",
+      "deactivating": "Stopping",
+      "unknown": "Unknown"
+    },
+    "durationUnits": {
+      "seconds": "{count} s",
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "days": "{count} d"
+    }
   },
   "app": {
     "title": "ProxMenux Monitor",
@@ -483,12 +672,6 @@
     "loadAxis": "Load",
     "memory": "Memory",
     "memoryUsage": "Memory Usage",
-    "zram": "ZRAM",
-    "zramCapacity": "Capacity",
-    "zramSwapUsed": "Swap used",
-    "zramAlgorithm": "Algorithm",
-    "zramCompressionRatio": "Compression ratio",
-    "zramPhysicalMemory": "Physical memory used",
     "user": "User",
     "system": "System",
     "cores": "Cores",
@@ -538,6 +721,20 @@
     "kernel": "Kernel:",
     "availableUpdates": "Available Updates:",
     "packages": "packages",
+    "updates": {
+      "title": "Available updates",
+      "description": "List of packages pending update.",
+      "filterPlaceholder": "Filter packages",
+      "package": "Package",
+      "installed": "Installed",
+      "available": "Available",
+      "security": "Security",
+      "none": "No package updates are pending.",
+      "noMatches": "No package matches the filter.",
+      "loadFailed": "Could not read the available updates.",
+      "new": "New",
+      "viewList": "View packages"
+    },
     "systemOverview": "System Overview",
     "loadAverage1m": "Load Average (1m):",
     "cpuThreads": "CPU Threads:",
@@ -557,6 +754,83 @@
     "errors": {
       "serverUnavailableTitle": "Monitor server is not available",
       "serverUnavailableDescription": "Unable to connect to the Monitor server. Make sure the service is running and try again."
+    },
+    "temperatureSensor": "Sensor: {sensor}",
+    "loadCpuSensorModule": "No CPU sensor: load the {module} module (modprobe {module})",
+    "notTheCpuSensor": "From {sensor}, not the CPU sensor: load the {module} module"
+  },
+  "storageAnalysis": {
+    "open": "Analyze space",
+    "title": "Storage usage",
+    "host": "Host",
+    "scope": "The scan is read-only and excludes other mounts.",
+    "guest": "Filesystem totals reported by the QEMU guest agent. No commands run inside the VM.",
+    "vmScan": "Inspect Linux VM",
+    "vmHint": "Run read-only checks inside this Linux VM through the QEMU guest agent. Other mounts are excluded.",
+    "vmUnavailable": "The VM could not be inspected. Check the guest agent and Linux command availability.",
+    "loading": "Checking disk usage…",
+    "largest": "Largest directories on /",
+    "used": "Used",
+    "detail": "Included in the directories above",
+    "estimate": "Potential savings estimated by Docker",
+    "images": "Images",
+    "build": "Build cache",
+    "split": "Docker uses a separate mount. The containerd directory still takes up space on the root filesystem.",
+    "partial": "Directory sizes could not be collected within the limits of this scan.",
+    "busy": "A scan is already running. Try again shortly.",
+    "stopped": "The guest is stopped.",
+    "agent": "No recent disk data from the QEMU guest agent.",
+    "target": "The selected guest is not on this node.",
+    "unavailable": "Disk usage is unavailable.",
+    "system": "System (/)",
+    "contentsLoading": "Listing what this storage holds…",
+    "contentsScope": "Read-only. Proxmox lists what the storage holds; nothing is changed or deleted.",
+    "byGuest": "By VM and LXC",
+    "guestColumn": "VM / LXC",
+    "disks": "Disks",
+    "snapshots": "Snapshots",
+    "backups": "Backups",
+    "otherContent": "Other content",
+    "content": {
+      "backup": "Backups of removed guests",
+      "iso": "ISO images",
+      "vztmpl": "Container templates",
+      "import": "Import files",
+      "snippets": "Snippets",
+      "other": "Other"
+    },
+    "empty": "This storage holds nothing yet.",
+    "thinNote": "Disks show the space they really take up out of the space assigned to them; a thin pool fills up as that space grows. Proxmox gives no reading for the disks of stopped guests, which show the space assigned.",
+    "pbsNote": "Backup sizes are before deduplication: the space they take up on the backup server is smaller.",
+    "allocated": "assigned",
+    "cleanup": {
+      "title": "Free up space",
+      "apt": "APT package cache",
+      "journal": "Archived journal files started more than 30 days ago",
+      "images": "Untagged Docker images unused by any container",
+      "builder": "Dangling Docker build cache",
+      "preview": "Preview cleanup",
+      "cancel": "Cancel",
+      "confirm": "Permanently delete selected items",
+      "warning": "Only available categories will be cleaned. This cannot be undone. Tagged images, volumes and application data are preserved.",
+      "estimates": "Estimates may overlap. Actual savings can vary.",
+      "free": "Free space on /",
+      "delta": "Change in free space on /",
+      "note": "The change in filesystem space may differ from the physical space recovered on the host.",
+      "ok": "Completed",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "unknown": "Outcome unknown. Scan again before retrying.",
+      "changed": "The preview expired or the target changed. Scan again.",
+      "unsupported": "Missing or unsupported tools.",
+      "rescan": "Scan again",
+      "working": "Cleaning up…",
+      "journalWarning": "Entire files are deleted, including any recent entries they contain.",
+      "edit": "Change selection",
+      "locked": "The target is locked. Try again later.",
+      "previous": "An earlier step did not finish.",
+      "unavailable": "Unavailable on this target.",
+      "shared": "Shared or external path."
     }
   },
   "storage": {
@@ -626,6 +900,80 @@
         "log": "Log",
         "cache": "Cache",
         "spare": "Spare"
+      },
+      "onlineCount": "{online}/{total} online"
+    },
+    "zfsBoot": {
+      "title": "Boot disks",
+      "description": "Every disk of the host's ZFS root pool carries its own boot partition, so the host starts from any of them.",
+      "legacyBios": "Legacy BIOS (GRUB)",
+      "boots": "Boots · {mode}",
+      "notBootable": "No boot partition",
+      "missingDisk": "Missing disk",
+      "resilvering": "Resilver in progress.",
+      "canGrow": "The disks are larger than the pool: it can grow by {size}.",
+      "growsBy": "The pool grows by {size}.",
+      "replaces": "Replaces",
+      "newDisk": "New disk",
+      "copiedFrom": "Partitions copied from",
+      "stepsTitle": "Steps",
+      "chooseDisk": "Select the new disk. All its content is replaced:",
+      "noCandidates": "There is no empty disk to use. A disk is offered when it has no partitions, no file system and no use in Proxmox.",
+      "confirm": "Type the serial number of the new disk to confirm:",
+      "review": "Review",
+      "back": "Back",
+      "cancel": "Cancel",
+      "close": "Close",
+      "keepsRunning": "The operation runs on the host: closing this window does not stop it.",
+      "done": "Done: every disk of the pool can boot the host.",
+      "leftAsIs": "The pool and its disks are left as they are now; review them before trying again.",
+      "titles": {
+        "replace": "Replace a disk of the pool",
+        "attach": "Add a mirror disk",
+        "grow": "Grow the pool to the size of its disks"
+      },
+      "actions": {
+        "replace": "Replace",
+        "attach": "Add mirror",
+        "grow": "Grow pool"
+      },
+      "steps": {
+        "partition": "Copy the partition table",
+        "stretch": "and stretch the ZFS partition to the end of the disk",
+        "replace": "Replace the disk in the pool (zpool replace)",
+        "attach": "Add the disk to the pool as a mirror (zpool attach)",
+        "boot": "Prepare its boot partition (proxmox-boot-tool)",
+        "resilver": "Copy the pool to the new disk (resilver)",
+        "clean": "Remove the boot entries of disks no longer in the pool",
+        "grow": "Grow the pool to the size of its disks"
+      },
+      "phases": {
+        "partition": "Copying the partition table...",
+        "replace": "Replacing the disk in the pool...",
+        "attach": "Adding the disk as a mirror...",
+        "boot": "Preparing the boot partition...",
+        "resilver": "Copying the pool to the new disk (resilver)...",
+        "clean": "Cleaning the boot entries...",
+        "grow": "Growing the pool..."
+      },
+      "warnings": {
+        "content_replaced": "All the content of the new disk is replaced.",
+        "old_disk_stays_readable": "The replaced disk keeps its data until it is wiped.",
+        "sector_size_slow": "The new disk has larger physical sectors than the pool uses: it works, with lower write performance."
+      },
+      "errors": {
+        "boot_mode_unknown": "The boot partitions of the pool are not all configured the same way.",
+        "confirmation_required": "The serial number typed does not match the new disk.",
+        "disk_too_small": "The new disk is smaller than the disk it copies its partitions from.",
+        "disk_unavailable": "That disk is no longer free.",
+        "no_healthy_disk": "No healthy disk of the pool can lend its partitions.",
+        "operation_running": "Another boot disk operation is running.",
+        "operation_unavailable": "That operation is not available for this pool now.",
+        "plan_changed": "The pool changed since the review. Check it again.",
+        "pool_busy": "The pool is resilvering. Wait until it finishes.",
+        "sector_size_unsupported": "The sectors of the new disk are larger than the pool allows (ashift).",
+        "runner_stopped": "The operation stopped on the host before finishing.",
+        "generic": "The operation could not be completed ({code})."
       }
     },
     "local": "Local",
@@ -679,6 +1027,12 @@
     "powerCycles": "Power Cycles",
     "powerOn": "Power On",
     "crcErrors": "CRC Errors",
+    "emmcReserve": "Spare Blocks",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Warning",
+      "urgent": "Urgent"
+    },
     "reallocatedShort": "Realloc. Sectors",
     "serialShort": "S/N:",
     "viewDetails": "View details",
@@ -1273,7 +1627,12 @@
     "idle": "Idle",
     "idleTitle": "Not read while nothing is using it, so it can spin down. Its temperature is shown again as soon as the disk is in use.",
     "diskExcluded": "Excluded",
-    "diskExcludedTitle": "Excluded from periodic reads in Settings."
+    "diskExcludedTitle": "Excluded from periodic reads in Settings.",
+    "observationVia": "via {bridge}",
+    "observationPreviousConnection": "Recorded through another connection, such as an earlier USB enclosure: not counted for this disk.",
+    "activeCount": "{active}/{total} active",
+    "totalCapacity": "total capacity",
+    "mountsAccessibleCount": "{ok}/{total} accessible"
   },
   "details": {
     "temperature": {
@@ -1373,6 +1732,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Snapshots",
+      "unknown": "Creation date unavailable",
+      "future": "Future date"
+    },
     "loadingTitle": "Loading VMs and LXCs...",
     "loadingDescription": "Fetching VM and LXC container status",
     "loadingError": "Error loading virtual machines: {error}",
@@ -1615,6 +1979,8 @@
       "target": "Remove {name} (LXC {vmid})?",
       "checking": "Checking the current LXC state...",
       "blocked": "Removal is blocked:",
+      "ociManaged": "This container is an application of OCI manager Apps. It is removed with OCI manager Apps, together with everything it created for it: its volumes and, in an application of several containers, the other ones. It shows what will be deleted and asks before removing anything.",
+      "removeWithOci": "Remove with OCI manager Apps",
       "reviewProtection": "Disable protection…",
       "disableProtection": "Disable protection",
       "disableProtectionHint": "Disable removal protection for {name} (LXC {vmid})? This setting remains off if you close this dialog.",
@@ -1642,6 +2008,7 @@
         "bound_directory": "The container has a host directory or hook configured.",
         "custom_lxc_configuration": "The container has custom LXC configuration.",
         "oci_managed": "The container is managed by OCI. Use the OCI application management flow.",
+        "oci_copy": "The container is a copy of an OCI application installed in another container. Remove it in Proxmox.",
         "rootfs_ambiguous": "The root disk is not an unambiguous local LXC volume.",
         "ha_managed": "The container is managed by Proxmox HA.",
         "replication_configured": "The container has Proxmox replication configured.",
@@ -1731,6 +2098,7 @@
       "controlNotConfirmed": "The operation has not been confirmed complete. Check the guest status before trying again.",
       "controlWarning": "Proxmox completed the action with warnings ({count}). See the task log in Proxmox for details.",
       "saveNotesFailed": "Error saving notes. Please try again.",
+      "restoreMarkFailed": "The mark could not be restored: the container is no longer confirmed as its OCI application, or another OCI operation is under way.",
       "appNotFound": "This application is no longer available. Refresh the page and try again.",
       "saveCustomCommandFailed": "Could not save the custom update command: {message}",
       "removeCustomCommandConfirm": "Remove the custom update command for \"{name}\"?",
@@ -1777,7 +2145,230 @@
       "disabledHint": "Enable it in the Proxmox UI under {type} -> Firewall -> Options and add at least one rule with log: info or higher so packets start being recorded. New entries will appear here automatically on the next refresh.",
       "readFailed": "Failed to read firewall log",
       "empty": "No firewall events recorded yet.",
-      "emptyHint": "Rules with log: info or higher will populate this view as packets arrive."
+      "emptyHint": "Rules with log: info or higher will populate this view as packets arrive.",
+      "section": {
+        "status": "Overview",
+        "rules": "Rules",
+        "log": "Logs"
+      },
+      "reading": "Reading firewall data…",
+      "guestChanged": "This guest moved or changed. Close its details and open it again from the list.",
+      "denied": "You do not have permission to read these firewall data.",
+      "readError": "Could not read firewall data from Proxmox.",
+      "stale": "Showing the last successful reading.",
+      "configurationHint": "Coverage reflects Proxmox settings and the node service. A network test verifies packet filtering.",
+      "cluster": "Firewall in the cluster",
+      "guest": "Firewall for this guest",
+      "guestDisabled": "Firewall is off for this guest",
+      "nodeService": "Firewall service on the node",
+      "interfaces": "Network interfaces",
+      "interfacesUnknown": "Could not verify the network interfaces.",
+      "interfacesEmpty": "No network interfaces are configured.",
+      "interfaceFlag": "Firewall on the interface · {state}",
+      "rulesEmpty": "This guest has no firewall rules of its own.",
+      "activeRuleHelp": "Proxmox adds an enabled rule at the top of this guest’s list. If the firewall is active, the rule can affect traffic immediately.",
+      "addGroupRule": "Add group rule",
+      "groupRuleTitle": "Security group rule",
+      "securityGroup": "Security group",
+      "selectSecurityGroup": "Select a security group",
+      "groupsEmpty": "No security groups are defined in the datacenter.",
+      "groupsUnavailable": "Could not load the datacenter security groups.",
+      "groupMissing": "The group {name} is no longer available. Select another group.",
+      "groupChanged": "The selected security group is no longer available. The list is being refreshed.",
+      "enableGroupRule": "Enable rule",
+      "disabledGroupRuleHelp": "Proxmox adds the rule at the top of the list. By default, the rule is disabled.",
+      "disabledGroupRuleSaved": "Disabled group rule added.",
+      "activeEditHelp": "The rule stays enabled. If the firewall is active, the changes can affect traffic immediately.",
+      "inactiveEditHelp": "The rule stays disabled after saving.",
+      "activeRuleSaved": "The rule was added and enabled.",
+      "ruleUpdated": "Rule changes were saved.",
+      "ruleNotEditable": "This rule can no longer be edited here. Review the refreshed list.",
+      "ruleState": "Rule status",
+      "ruleOn": "Enabled",
+      "clusterDisabled": "The cluster firewall is disabled",
+      "serviceStopped": "The firewall service on this node is stopped",
+      "noProtectedInterfaces": "Firewall is disabled on every network interface",
+      "openClusterFirewall": "Open Security → Firewall",
+      "rulesInactive": "Rules are not filtering traffic. {reason}.",
+      "configure": "Configure firewall",
+      "settingsDescription": "Guest firewall settings for {guest} on {node}.",
+      "protocolsAndFilters": "Protocols and address filters",
+      "overrideDefault": "Default",
+      "overrideOn": "On",
+      "overrideOff": "Off",
+      "overrideHelp": "Choose Default to let Proxmox decide how this option is applied.",
+      "ipFilterHelp": "The IP filter option applies to all interfaces. Existing ipfilter-netX sets apply separately.",
+      "settingsSaved": "Firewall settings saved.",
+      "settingsPending": "Saved in Proxmox. Changes to {interfaces} are pending.",
+      "settingsNicPending": "Pending change",
+      "settingsChanged": "The configuration changed while this form was open. Reload it before saving.",
+      "settingsUncertain": "The save could not be verified. Reload the settings and check them before trying again.",
+      "settingsPartial": "Proxmox accepted part of the changes. Reload the settings and check what was saved before trying again.",
+      "settingsInvalid": "Check the network and firewall values. Proxmox may reject values that conflict with the existing configuration.",
+      "settingsImpact": "Firewall changes can affect access to the guest immediately.",
+      "enableImpact": "Check the rules first. If no rule matches, the default policy applies.",
+      "settingsPrerequisite": "Filtering requires the cluster firewall and a running firewall service.",
+      "noLog": "Off",
+      "ruleLogLevel": "Rule log level",
+      "ruleMacro": "Proxmox macro",
+      "noMacro": "No macro",
+      "anyProtocol": "Any protocol",
+      "sourcePort": "Source port",
+      "destinationAddress": "Destination address",
+      "destinationAddressPlaceholder": "e.g. 192.0.2.0/24 or 2001:db8::/64",
+      "destinationAddressHint": "Leave blank to match any destination.",
+      "objects": {
+        "title": "Aliases and IP sets",
+        "description": "Manage the aliases and IP sets belonging to guest {id}.",
+        "aliases": "Aliases",
+        "ipsets": "IP sets",
+        "entries": "Entries in {name}",
+        "noAliases": "This guest has no aliases.",
+        "noSets": "This guest has no IP sets.",
+        "noEntries": "This IP set has no entries.",
+        "name": "Name",
+        "address": "IP address or CIDR",
+        "entryAddress": "IP address, CIDR, or alias",
+        "comment": "Comment (optional)",
+        "nomatch": "Exclude from matching",
+        "remove": "Remove",
+        "confirmRemove": "Remove {name}?",
+        "saved": "Firewall objects were updated.",
+        "readError": "Could not read the guest’s aliases and IP sets.",
+        "denied": "You do not have permission for this operation.",
+        "guestChanged": "The target guest changed. Reopen its Firewall.",
+        "changed": "Firewall objects changed. Review the refreshed list and try again.",
+        "invalid": "Check the name, address, or other settings.",
+        "exists": "An object or entry with this name or address already exists.",
+        "missingAlias": "This alias is no longer available.",
+        "inUse": "This object is referenced by a firewall rule or IP set entry. Remove the reference before removing or renaming the object.",
+        "notEmpty": "Remove the entries before removing this IP set.",
+        "uncertain": "Could not verify the change. Review the refreshed list before trying again.",
+        "editor": {
+          "create": {
+            "alias": "Add alias",
+            "ipset": "Add IP set",
+            "entry": "Add entry"
+          },
+          "update": {
+            "alias": "Edit alias",
+            "ipset": "Edit IP set",
+            "entry": "Edit entry"
+          },
+          "delete": {
+            "alias": "Remove alias",
+            "ipset": "Remove IP set",
+            "entry": "Remove entry"
+          }
+        }
+      },
+      "chooseAddressReference": "Choose an alias or IP set",
+      "addressReferencesFor": "Choose an alias or IP set for {field}",
+      "addressReferencesEmpty": "This guest has no available aliases or IP sets.",
+      "addressReferencesUnavailable": "Could not load aliases and IP sets. You can still enter an address manually.",
+      "addressReferenceChanged": "The selected alias or IP set is no longer available. Choose an available item or enter an address manually.",
+      "addressReferenceType": {
+        "alias": "Alias",
+        "ipset": "IP set"
+      },
+      "addressReferenceScope": {
+        "guest": "This guest",
+        "dc": "Datacenter",
+        "sdn": "SDN"
+      },
+      "icmpType": "ICMP type",
+      "icmpv6Type": "ICMPv6 type",
+      "anyIcmpType": "Any type",
+      "ruleAllTraffic": "This rule matches all traffic in the selected direction and on the selected interface.",
+      "logLevelFilter": "Filter by log level",
+      "allLogLevels": "All levels",
+      "noMatchingLogLevels": "No records match the selected levels.",
+      "setting": {
+        "policy_in": "Default inbound policy",
+        "policy_out": "Default outbound policy",
+        "log_level_in": "Inbound logging",
+        "log_level_out": "Outbound logging",
+        "dhcp": "DHCP",
+        "ndp": "IPv6 neighbor discovery (NDP)",
+        "radv": "Send IPv6 router advertisements",
+        "macfilter": "MAC address filter",
+        "ipfilter": "Default IP address filters"
+      },
+      "ruleOff": "Disabled",
+      "enableRule": "Enable",
+      "disableRule": "Disable",
+      "deleteRule": "Delete",
+      "dragRule": "Drag rule {position} or open move actions",
+      "moveRule": "Move rule",
+      "moveMenu": "Move",
+      "moveRuleFirst": "Move to start",
+      "moveRuleUp": "Move up",
+      "moveRuleDown": "Move down",
+      "moveRuleLast": "Move to end",
+      "confirmMoveRule": "Move firewall rule?",
+      "confirmMovePosition": "Move from position {from} to {to}.",
+      "movingRule": "Moving rule…",
+      "ruleMoved": "Firewall rule was moved.",
+      "confirmEnableRule": "Enable firewall rule?",
+      "confirmDisableRule": "Disable firewall rule?",
+      "confirmDeleteRule": "Delete firewall rule?",
+      "confirmRuleTarget": "Rule {position} on {guest} ({rule}).",
+      "ruleTrafficImpact": "If the firewall is active, the change can affect traffic immediately.",
+      "ruleEnabled": "The rule was enabled.",
+      "ruleDisabled": "The rule was disabled.",
+      "ruleDeleted": "The rule was deleted.",
+      "ruleInvalid": "Check the rule’s macro, protocol, ports, addresses and interface. Ports require a protocol that supports them.",
+      "rulesChanged": "The rules changed while the form was open. Review the refreshed list before saving again.",
+      "ruleSaveUncertain": "The save could not be verified. Check the refreshed list before trying again.",
+      "loggingDisabled": "The firewall is off, so no new events are being logged.",
+      "policyLoggingDisabled": "Default policies do not log. Individual rules may still log events.",
+      "logIdentityHint": "Proxmox matches records by VMID. If the ID was reused, older records may belong to a previous guest.",
+      "coverage": {
+        "configured": "Firewall configured",
+        "disabled": "Firewall off",
+        "partial": "Firewall on some interfaces",
+        "noInterfaces": "This guest has no active network interface",
+        "unknown": "Coverage unverified",
+        "absent": "Not yet active"
+      },
+      "flag": {
+        "on": "On",
+        "off": "Off",
+        "unknown": "Unverified"
+      },
+      "service": {
+        "running": "Running",
+        "stopped": "Stopped",
+        "unavailable": "Unavailable",
+        "unknown": "Unverified"
+      },
+      "pending": {
+        "add": "Pending addition · firewall {state}",
+        "change": "Pending change · firewall {state}",
+        "remove": "Pending removal"
+      },
+      "direction": {
+        "in": "Incoming",
+        "out": "Outgoing",
+        "group": "Group"
+      },
+      "action": {
+        "ACCEPT": "Allow",
+        "DROP": "Drop",
+        "REJECT": "Reject"
+      },
+      "field": {
+        "iface": "Interface",
+        "macro": "Macro",
+        "proto": "Protocol",
+        "source": "Source",
+        "sport": "Source port",
+        "dest": "Destination",
+        "dport": "Destination port",
+        "icmp-type": "ICMP type",
+        "ipversion": "IP version",
+        "log": "Logging"
+      }
     },
     "consoleLog": {
       "title": "Console output",
@@ -1801,6 +2392,11 @@
       "notAvailableHint": "The console log is set up when ProxMenux installs the container from its OCI image."
     },
     "ociUpdates": {
+      "blockUpdates": "Block updates",
+      "updatesBlocked": "Updates blocked",
+      "protectionHelp": "Blocks manual and scheduled updates for the entire application. Notifications continue and schedules are kept.",
+      "protectionChanged": "The installation or its update settings changed. Reopen this container to see the current state.",
+      "protectionFailed": "Could not confirm the change. Reopen this container to check before trying again.",
       "notTracked": "Registering the application in the App tab follows its image here.",
       "installedImage": "Installed image",
       "newImage": "New image {image} available",
@@ -1808,20 +2404,30 @@
       "memberNote": "This container belongs to a multi-container application whose main container is {primary}, and it is not updated on its own. Updates are applied from the main container, which updates all {count} containers together.",
       "openPrimary": "Open the main container",
       "pendingNote": "An operation on this container was interrupted; Recover opens its recovery.",
+      "unmanagedNetworkNote": "The second network device (net1) of this application is not host-managed, so Proxmox does not give it its address and it stays down. Modify offers to fix it.",
+      "busyNote": "An OCI operation is working on this container or waits for its recovery.",
       "update": "Update",
       "modify": "Modify",
       "recover": "Recover",
       "registerRestored": "Register again",
+      "restoreMark": "Restore the mark",
       "terminalTitleUpdate": "Update OCI application",
       "terminalTitleRecoverPrevious": "Recover the previous OCI installation",
       "terminalTitleModify": "Modify OCI application",
+      "terminalTitleRemove": "Remove OCI application",
       "terminalTitleRecover": "Register restored OCI applications",
       "terminalDescription": "Runs the same process as the ProxMenux menu: OCI manager Apps → Manage installed OCI applications.",
       "keepBackup": "Keep the backup taken before updating",
       "noKeepBackup": "The backup taken before updating is not kept",
       "keepBackupHelp": "Every update backs up the container before replacing its image, to restore it if the update fails. With this option that backup is kept in the chosen storage; on Proxmox Backup Server a backup is written before the update.",
       "scheduleHelp": "Only the image is updated, and only when its registry publishes a new one.",
-      "releaseDelayHelp": "A new image is installed only once it is at least this old."
+      "releaseDelayHelp": "A new image is installed only once this much time has passed since ProxMenux first detected it.",
+      "snapshotsNote": "Snapshots of this container in Proxmox: {names}. Update and Modify replace the container: they list these snapshots and remove them only once you agree, after the backup of the operation. Scheduled updates skip this application.",
+      "incompleteNote": "The installation of this application did not complete; its container was kept. It can be removed.",
+      "incompleteCheckNote": "The installation stopped because the application did not answer in time; its container was kept. Check again finishes the installation once the application answers.",
+      "checkAgain": "Check again",
+      "remove": "Remove",
+      "terminalTitleCheck": "Check the OCI installation again"
     },
     "options": {
       "title": "Options",
@@ -1903,7 +2509,9 @@
         "Thursday",
         "Friday",
         "Saturday"
-      ]
+      ],
+      "reasonOciUpdatesBlocked": "The scheduled update was skipped because updates were blocked for this application.",
+      "reasonOciSnapshots": "Skipped: the container has snapshots in Proxmox. Update it from the menu or the Monitor, which ask before removing them."
     },
     "cronChip": {
       "detected": "host cron detected",
@@ -2053,6 +2661,15 @@
       "ociBody": "This container was created from an OCI image outside OCI manager Apps. It is updated by replacing its image, which ProxMenux does not manage for it.",
       "ociRestoredTitle": "Restored OCI application",
       "ociRestoredBody": "This container was restored from a backup and this host has no record of its OCI application, so it cannot be updated here yet. Register again opens the registration of restored OCI applications on this node, as in OCI manager Apps → Manage installed OCI applications.",
+      "ociRestoredRefusedTitle": "Restored OCI application not registered",
+      "ociRestoredRefusedBody": "This container carries the mark of an OCI application, but ProxMenux did not register it on this host:",
+      "ociMarkMissingTitle": "OCI application without its mark",
+      "ociMarkMissingConfirmedBody": "The Notes of this container no longer carry the ProxMenux mark of its OCI application. Its disks, mount points, network and image are still those of the application: Restore the mark adds it back at the end of the Notes and keeps their text.",
+      "ociMarkMissingBody": "The Notes of this container no longer carry the ProxMenux mark of its OCI application, and its configuration cannot confirm it as the application. OCI manager Apps → Manage installed OCI applications shows the mark to add back to its Notes if it is still the application, and otherwise forgets its OCI record without touching the container.",
+      "ociMarkOtherTitle": "Container that replaced an OCI application",
+      "ociMarkOtherBody": "This container carries no ProxMenux mark, and its disks, mount points, network or image differ from those of the OCI application that had this VMID, so it is not taken for that application. The saved OCI record of that application can be forgotten in OCI manager Apps → Manage installed OCI applications; this container is not touched.",
+      "ociCopyTitle": "Copy of an OCI application",
+      "ociCopyBody": "This container carries the mark of the OCI application in CT {vmid}: it is a clone of it or a backup restored beside it. OCI manager Apps manages only CT {vmid} and does not update, recover or remove this copy.",
       "dockerImagesTitle": "Docker images",
       "dockerAppTitle": "Docker",
       "dockerImagesSubheading": "Images",
@@ -2331,6 +2948,11 @@
       "upstreamErrorNetwork": "Network error: {detail}",
       "upstreamErrorGithubRateLimit": "GitHub's request limit has been reached. Configure an optional token in Settings → GitHub API, or try again later.",
       "upstreamErrorRegistry": "The image registry could not be reached. It is checked again in a few minutes.",
+      "upstreamErrorPostgresMajor": "The new image moves to another PostgreSQL major version. The data must be migrated before updating.",
+      "upstreamErrorRegistryRefused": "The image registry refused access to the image. A private image needs an account for its registry.",
+      "upstreamErrorImageNotFound": "The registry no longer publishes this image or its tag.",
+      "upstreamErrorPlatform": "The image is not published for the architecture of this node.",
+      "upstreamErrorMember": "{member}: {reason}",
       "upstreamErrorGeneric": "Upstream check failed: {detail}",
       "portDescriptionPlaceholder": "Description (e.g. Web UI, go2rtc, admin)",
       "portPortPlaceholder": "port",
@@ -2411,6 +3033,11 @@
       "detectorTestNoVersion": "No version was detected",
       "detectorTestNoUpstream": "No upstream source configured",
       "detectorTestFailed": "Detector test failed",
+      "detectorRegistryUnreachable": "Could not reach the image registry. Try again later.",
+      "detectorMissingRecord": "No matching OCI installation record was found for this container.",
+      "detectorEngineUnavailable": "The OCI engine is unavailable.",
+      "detectorStackMember": "This container belongs to a multi-container application. Its updates are checked from the main container.",
+      "detectorMissingDigest": "The registry did not return an image digest.",
       "deleteFailed": "Delete failed",
       "dismissFailed": "Could not dismiss detection",
       "restoreFailed": "Could not restore detection",
@@ -2468,6 +3095,8 @@
       "ociImage": "Image",
       "ociNewImage": "New image",
       "ociImageCurrent": "Version",
+      "ociMembersUpdated": "New image for: {members}",
+      "ociCatalogImage": "The catalog now installs this application from {reference}. Updates keep the image this installation was made with.",
       "refreshData": "Refresh data",
       "refreshingData": "Refreshing…"
     }
@@ -2735,8 +3364,8 @@
         "burst_system": "Multiple system problems",
         "burst_generic": "Multiple related events",
         "split_brain": "Cluster events",
-        "node_disconnect": "Node disconnected",
-        "node_reconnect": "Node reconnected",
+        "node_disconnect": "Node contact lost",
+        "node_reconnect": "Node contact restored",
         "system_startup": "System startup report",
         "system_shutdown": "System shutting down",
         "system_reboot": "System rebooting",
@@ -2772,6 +3401,7 @@
         "mount_stale": "Remote mount is stale",
         "mount_readonly": "Remote mount is read-only",
         "lxc_disk_low": "LXC rootfs nearly full",
+        "guest_snapshot_old": "Guest snapshot older than the limit",
         "vm_disk_low": "VM filesystems nearly full",
         "lxc_mount_low": "LXC mount nearly full",
         "pve_storage_full": "PVE storage nearly full",
@@ -2807,6 +3437,8 @@
         "topicDefaultWithId": "default ({id})",
         "richMessages": "Rich messages",
         "richMessagesDescription": "Enrich notifications with contextual emojis and icons",
+        "telegramSilent": "Silent notifications",
+        "telegramSilentHint": "Send information, warnings and recovery notices without sound. Critical alerts keep their usual sound settings.",
         "richCards": "Rich cards (Telegram)",
         "richCardsDescription": "Format alerts as native cards with tables, badges and accordions",
         "sendTest": "Send test",
@@ -2883,6 +3515,11 @@
         "testConnection": "Test connection",
         "ollamaUrl": "Ollama URL",
         "ollamaApiKeyHint": "Leave empty for a standard Ollama server. If your proxy or gateway requires a key, it is sent as Authorization: Bearer. This field does not enable authentication on the server.",
+        "ollamaThinkingMode": "Thinking mode",
+        "ollamaThinkingAuto": "Automatic (model default)",
+        "ollamaThinkingDisabled": "Disabled (recommended)",
+        "ollamaThinkingEnabled": "Enabled",
+        "ollamaThinkingHint": "Disabling thinking can reduce latency and leave more tokens for the notification. Models that require thinking may still reason. The connection test uses the lowest available reasoning mode. Models without thinking support ignore this setting.",
         "getKey": "Get key",
         "loadModelsPlaceholder": "Click Load to fetch models",
         "selectModel": "Select model",
@@ -3148,6 +3785,11 @@
           "title": "Disk space - LXC rootfs",
           "description": "Per-container root disk, evaluated against the rootfs size from PVE."
         },
+        "guest_snapshots": {
+          "title": "VM and LXC snapshots",
+          "description": "Notify once when a snapshot is older than this limit. Set it to 0 to turn off alerts.",
+          "days": "Age limit in days"
+        },
         "vm_disk": {
           "title": "Disk space - VMs",
           "description": "Filesystems of running VMs as the QEMU guest agent reports them, passthrough drives included. VMs without the guest agent are not evaluated."
@@ -3209,6 +3851,7 @@
     "invalidTotp": "Incorrect 2FA code",
     "tooManyAttempts": "Too many login attempts. Please wait a moment and try again.",
     "loginFailed": "Login failed",
+    "authFileUnreadable": "ProxMenux Monitor cannot read its authentication file. Reset it from the ProxMenux menu with \"Reset ProxMenux Monitor Password\".",
     "signingIn": "Signing in...",
     "signIn": "Sign In",
     "twoFactorTitle": "Two-Factor Authentication",
@@ -3655,6 +4298,9 @@
       "hostTitle": "Host firewall",
       "hostActive": "Host firewall is active for this node.",
       "clusterRequiredHint": "Enable the cluster firewall first, then enable the host firewall.",
+      "backendUnusableTitle": "The firewall cannot apply rules with this kernel",
+      "backendUnusableDescription": "The firewall applies its rules with the legacy variant of {tools}, which the running kernel does not support. Rules are saved but not applied. Install proxmox-firewall and enable nftables in the host firewall options, or switch the iptables, ip6tables and ebtables alternatives to their -nft variants.",
+      "enabledNotApplied": "Enabled, but no rules are applied with this kernel.",
       "quickAccessRules": "Quick access rules",
       "port8008": "Monitor port 8008",
       "port8006AlwaysAllowed": "Proxmox port 8006 is always allowed.",
@@ -4030,7 +4676,19 @@
         "updateAuthKeyFailed": "Failed to update auth key",
         "couldNotLoadSetupData": "Could not load setup data.",
         "packageInstallFailed": "Tailscale could not be installed in the gateway container: {detail}. The container was removed. This usually means it got no address or Internet access on its bridge; check that and try again.",
-        "packageInstallFailedKept": "Tailscale could not be installed in the gateway container: {detail}. Remove container {vmid} before trying again. This usually means it got no address or Internet access on its bridge."
+        "packageInstallFailedKept": "Tailscale could not be installed in the gateway container: {detail}. Remove container {vmid} before trying again. This usually means it got no address or Internet access on its bridge.",
+        "tailscaleLoginFailed": "Tailscale could not log in: {detail}. The container was removed; check the auth key and deploy again.",
+        "tailscaleLoginFailedKept": "Tailscale could not log in: {detail}. Remove container {vmid} before trying again.",
+        "tailscaleNotConnected": "The auth key was accepted and the machine was registered in the tailnet, but the gateway did not connect to the Tailscale control server. The container was removed. If the key is single-use, it is now used up. Remove the offline machine from the Machines list of the Tailscale admin console before deploying again.",
+        "tailscaleNotConnectedKept": "The auth key was accepted and the machine was registered in the tailnet, but the gateway did not connect to the Tailscale control server. Remove container {vmid} before trying again. If the key is single-use, it is now used up. Remove the offline machine from the Machines list of the Tailscale admin console before deploying again.",
+        "startFailed": "The gateway container could not start: {detail}. The container was removed.",
+        "startFailedKept": "The gateway container could not start: {detail}. Remove container {vmid} before trying again.",
+        "lxcConfigFailed": "The settings of the gateway container could not be written: {detail}. The container was removed.",
+        "lxcConfigFailedKept": "The settings of the gateway container could not be written: {detail}. Remove container {vmid} before trying again.",
+        "identityGone": "Container {vmid} of Secure Gateway no longer exists. Remove Secure Gateway to clear its entry.",
+        "identityOther": "Container {vmid} is now another guest; nothing was done to it. Remove Secure Gateway to clear its entry; the container is left untouched.",
+        "identityUnverified": "Container {vmid} could not be verified as the Secure Gateway container; nothing was done to it. Confirm that it is the gateway to manage it again.",
+        "actionFailed": "The action could not be completed."
       },
       "messages": {
         "updateApplied": "Update was applied.",
@@ -4113,7 +4771,8 @@
       },
       "installed": {
         "description": "Secure Gateway is deployed and managed by the Monitor.",
-        "uptime": "Uptime"
+        "uptime": "Uptime",
+        "unverifiedNotice": "Container {vmid} ({hostname}) only partly matches the container Secure Gateway deployed: its hostname or its settings were changed. Nothing is done to it until you confirm that it is the gateway."
       },
       "actions": {
         "start": "Start",
@@ -4124,7 +4783,8 @@
         "back": "Back",
         "continue": "Continue",
         "deploying": "Deploying...",
-        "deployGateway": "Deploy gateway"
+        "deployGateway": "Deploy gateway",
+        "adopt": "Confirm it is the gateway"
       },
       "updates": {
         "lastChecked": "Last checked",
@@ -4140,14 +4800,17 @@
         "newKey": "New auth key",
         "generateAt": "Generate it at",
         "adminKeys": "Tailscale Admin → Keys",
-        "updateKey": "Update key"
+        "updateKey": "Update key",
+        "needsApproval": "Auth key updated. Approve the machine in the Machines list of the Tailscale admin console so it can connect."
       },
       "tailscale": {
         "openAdmin": "Open Tailscale Admin"
       },
       "remove": {
         "title": "Remove Secure Gateway?",
-        "description": "This stops and removes the gateway container. Tailscale state may remain in saved data if the backend preserves it."
+        "description": "This stops and removes the gateway container. Tailscale state may remain in saved data if the backend preserves it.",
+        "staleDescription": "Container {vmid} is no longer the gateway container. Only the entry of Secure Gateway is removed; no container is touched.",
+        "unverifiedDescription": "Container {vmid} could not be verified as the gateway, so it is left untouched and only the entry of Secure Gateway is removed. To remove the container too, first confirm that it is the gateway."
       },
       "postDeploy": {
         "title": "Finish setup in Tailscale Admin",
@@ -4170,7 +4833,8 @@
         "accessAfterApproval": "After approval, you can open",
         "or": "or",
         "fromAnyDevice": "from any device on your tailnet.",
-        "doLater": "I'll do this later"
+        "doLater": "I'll do this later",
+        "deviceApproval": "This tailnet asks its admin to approve new devices. Approve the machine in the Machines list of the Tailscale admin console so it can connect."
       },
       "notInstalled": {
         "subtitle": "Tailscale gateway is not deployed yet.",
@@ -4304,7 +4968,10 @@
       "byService": "Filter by service",
       "allServices": "All services",
       "dateRange": "Date range",
-      "daysAgo": "Last {count} days"
+      "daysAgo": "Last {count} days",
+      "excludePlaceholder": "Hide entries that contain…",
+      "excludeRemove": "Show the entries with {text} again",
+      "hiddenTexts": "Hidden entries containing"
     },
     "levels": {
       "error": "Error",
@@ -4370,7 +5037,10 @@
       "backupTitle": "Backup details",
       "backupDescription": "Complete information about this backup",
       "notificationTitle": "Notification details",
-      "notificationDescription": "Complete information about this notification"
+      "notificationDescription": "Complete information about this notification",
+      "hideTitle": "Hide the entries that contain this text",
+      "hideButton": "Hide",
+      "hideHint": "Leave only the part that repeats, such as the error. The list and the counters leave these entries out in this browser; the journal is not changed."
     },
     "download": {
       "taskLog": "Proxmox task log",
@@ -4450,7 +5120,7 @@
       "groupedAppUpdates": "Grouped application update notifications — one complete message per scan instead of one per application, grouped by LXC with the installed and available versions.",
       "adminTokenScope": "Administrative scope — opening a Monitor terminal and disabling authentication now require a full-admin token, so a read-only API token issued to a monitoring integration stays read-only (reported by @f3rs3n).",
       "ociAppTab": "OCI containers in the App tab — a container installed by OCI manager Apps is recognised from its installation record: the application and its image, a new image detected by digest, and a link to the image repository.",
-      "ociUpdatesTab": "Updates for OCI containers — Update and Modify open the same flow as the OCI menu, the backup taken before updating can be kept in a backup storage, and the image can be updated on a schedule.",
+      "ociUpdatesTab": "Updates for OCI containers — Update and Modify open the same flow as the OCI menu, the backup taken before updating can be kept in a backup storage, and the image can be updated on a schedule. You can block updates from the main container and still receive update notifications.",
       "ociLogsTab": "Logs tab for OCI containers — the console output of the application, kept on the host and followed live, with a filter and a download. The Proxmox console of these containers opens a shell.",
       "appsUpdateShortcut": "The update icon on the Apps page opens the container straight on its Updates tab.",
       "webhookHttps": "Proxmox notifications reach the Monitor with HTTPS enabled — they are delivered on a local-only address and no longer fail with a certificate error.",
@@ -4482,7 +5152,20 @@
       "arm64": "ARM64 — ProxMenux Monitor runs natively on ARM64 hosts (contributed by @domotick and @jcastro), and an ARM host is offered only what runs on ARM.",
       "ociEngine": "OCI manager Apps — Update and Modify work on Proxmox VE 9.2.33 and later, updates are faster, a failed update restores the previous installation by itself, and many new applications join the catalog.",
       "notifications": "Notifications — Telegram rich cards and a topic for each category in a supergroup (contributed by @devil1210 and @ilopmar), and Rich messages for Apprise.",
-      "russian": "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91)."
+      "russian": "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91).",
+      "pluginsCatalog": "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
+      "cloudImageVms": "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
+      "guestSnapshots": "Snapshots of VMs and LXC — the details of a guest list its snapshots with their creation time, and an optional age limit warns about each snapshot older than it (contributed by @jcastro).",
+      "storageTools": "Storage — a read-only analysis of the space used on the host, an LXC or a VM, SAS SMART tests with their progress (contributed by @jcastro), and the ZFS boot disks of Proxmox replaced or mirrored from Disk Manager.",
+      "pendingHostUpdates": "Pending host updates — the list of what a host update would install, each package with its installed and new version, and the security updates marked.",
+      "ociUpdateSafety": "OCI manager Apps — updates keep what you change in Proxmox and list the Proxmox snapshots they would remove before asking, Modify adds a private network, and new applications such as Unsloth, Penpot and Documenso join the catalog.",
+      "notificationDetails": "Notifications — high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro), and a failed service arrives as one message that says why.",
+      "hiddenLogEntries": "System Logs and GPU — entries can be hidden by a text they contain (suggested by @V4ler1an), and the GPU details show the memory it shares with the system.",
+      "securityHardening": "Security — a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), and read-only accounts see the names of variables without their values.",
+      "guestFirewall": "Firewall of each VM and LXC — its rules, aliases, IP sets and filtering options are edited from its details in the Monitor (contributed by @Vaso73).",
+      "storageBootDisks": "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
+      "hardwareMemoryCpu": "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several."
     }
   },
   "network": {
@@ -4737,12 +5420,49 @@
     }
   },
   "hardware": {
+    "supplyVoltage": {
+      "title": "Power supply",
+      "ok": "OK",
+      "undervoltage": "Undervoltage detected",
+      "overvoltage": "Overvoltage detected",
+      "description": "The hardware reports when the supply voltage falls outside its safe range."
+    },
+    "power": {
+      "noWholeMachine": "No sensor measures this machine as a whole. Each value below says what it covers.",
+      "scopes": {
+        "system": {
+          "title": "Whole machine",
+          "covers": "Everything this machine draws."
+        },
+        "ups": {
+          "title": "UPS output",
+          "covers": "Everything plugged into this UPS, which can include other devices."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Processor package only. RAM, disks, cards and the power supply are not included."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM and the board's internal rails. Disks, PCIe cards, USB devices and the power supply are not included."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "This GPU only."
+        },
+        "sensor": {
+          "title": "Power sensor",
+          "covers": "Only the circuit this sensor is wired to."
+        }
+      }
+    },
     "loading": {
       "title": "Loading hardware data...",
       "description": "Detecting CPU, GPU, storage and PCI devices",
       "realtimeData": "Loading real-time data..."
     },
     "sections": {
+      "memory": "Memory",
       "systemInformation": "System Information",
       "motherboard": "Motherboard",
       "memoryModules": "Memory Modules",
@@ -4765,7 +5485,48 @@
       "interfaceInformation": "Interface Information",
       "usbDevices": "USB Devices"
     },
+    "memory": {
+      "eccNone": "No ECC",
+      "eccMultiBit": "Multi-bit ECC",
+      "eccSingleBit": "Single-bit ECC",
+      "singleChannel": "Single channel",
+      "dualChannel": "Dual channel",
+      "channels": "{count} channels",
+      "processors": "{count} processors",
+      "processor": "Processor {number}",
+      "channel": "Channel {name}",
+      "slotMap": "Slot map",
+      "slotsBadge": "{used} of {total} slots in use",
+      "groupSlots": "{used} of {total} slots",
+      "empty": "empty",
+      "rankOne": "{count} rank",
+      "ranks": "{count} ranks",
+      "balanced": "Memory is split evenly across the processors.",
+      "unbalanced": "Memory is not split evenly across the processors: {detail}.",
+      "mode": "Mode",
+      "errorCorrection": "Error correction",
+      "maxCapacity": "Board maximum",
+      "ratedSpeed": "(rated {value})",
+      "ofMax": "of {max}",
+      "freeSlots": "{count} free slots to expand.",
+      "freeSlotOne": "1 free slot to expand.",
+      "allSlotsFull": "All slots are in use: it grows with larger modules.",
+      "boardFull": "The board is at its maximum.",
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Capacity",
+        "swapUsed": "Swap used",
+        "algorithm": "Algorithm",
+        "compressionRatio": "Compression ratio",
+        "physicalMemory": "Physical memory used",
+        "stored": "Data stored",
+        "notSwap": "Not used as swap",
+        "writeback": "Writeback",
+        "written": "{size} written"
+      }
+    },
     "systemInfo": {
+      "memoryOnboard": "Memory {size}",
       "socket": "{count} socket",
       "sockets": "{count} sockets",
       "socketsLabel": "Sockets",
@@ -4778,7 +5539,13 @@
       "biosVendor": "BIOS vendor",
       "noBoardData": "No data from the manufacturer",
       "memoryModules": "{count} memory modules",
-      "schematic": "Mainboard schematic"
+      "schematic": "Mainboard schematic",
+      "soc": "SoC"
+    },
+    "sensors": {
+      "motherboardChipset": "Motherboard/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "PCI Device"
     },
     "counts": {
       "installed": "{count} installed",
@@ -4821,6 +5588,11 @@
       "currentDriver": "Current Driver",
       "consumer": "Consumer",
       "graphicsClock": "Graphics Clock",
+      "gpuUtilization": "GPU Utilization",
+      "encoder": "Encoder",
+      "decoder": "Decoder",
+      "maxGraphicsClock": "Max Graphics Clock",
+      "socTemperature": "SoC Temperature",
       "memoryClock": "Memory Clock",
       "powerDraw": "Power Draw",
       "temperature": "Temperature",
@@ -4838,6 +5610,8 @@
       "runtimeState": "Runtime State",
       "edgeTpuRuntime": "Edge TPU Runtime",
       "thresholds": "Thresholds",
+      "sensorHigh": "high {value} °C",
+      "sensorCritical": "crit. {value} °C",
       "hardwareWarnings": "Hardware Warnings",
       "currentDraw": "Current Draw",
       "currentOutput": "Current Output",
@@ -4875,7 +5649,9 @@
       "interface": "Interface",
       "rotationRate": "Rotation Rate",
       "classCode": "Class Code",
-      "serial": "Serial"
+      "serial": "Serial",
+      "sharedMemory": "Shared memory",
+      "voltage": "Voltage"
     },
     "values": {
       "cores": "{count} cores",
@@ -4926,7 +5702,8 @@
       "vendorSpecific": "Vendor Specific",
       "communications": "Communications",
       "integrated": "Integrated",
-      "discrete": "Discrete"
+      "discrete": "Discrete",
+      "systemController": "System Controller"
     },
     "gpu": {
       "monitoringTitle": "GPU Real-Time Monitoring",
@@ -4945,7 +5722,10 @@
       "virtualFunctions": "Virtual Functions",
       "switchModeVmTitle": "GPU in Switch Mode VM",
       "switchModeVmDescription": "This GPU is assigned to a virtual machine via VFIO passthrough. Real-time monitoring is not available from the host because the GPU is controlled by the VM.",
-      "extendedMonitoringUnavailable": "Extended Monitoring Not Available"
+      "extendedMonitoringUnavailable": "Extended Monitoring Not Available",
+      "sharedMemoryGtt": "GTT: system memory the GPU can use besides its own. On an integrated Radeon most of what the GPU uses is here.",
+      "sharedMemorySoc": "This GPU has no memory of its own and uses system memory. This is what it is using now.",
+      "platformNoLiveData": "The driver of this GPU does not report its load or its clock."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5193,6 +5973,7 @@
       "manuallyAdded": "Manually added",
       "nameCredentialsLocked": "Name and credentials are locked while jobs use this destination.",
       "namePassphraseLocked": "Repository name and passphrase are locked while jobs use this destination.",
+      "namespaceHelp": "Leave empty to use the datastore root. Separate nested namespaces with /, for example hosts/pve1.",
       "noBorgInDialog": "Borg destination editing is available from the Borg setup flow.",
       "noBorgInWizard": "Borg is not available for PVE-attached jobs.",
       "noPbsInDialog": "PBS destination editing is available from the PBS setup flow.",
@@ -5357,6 +6138,8 @@
       "start": "failed to start: {value}",
       "borgTargetsUpdate": "failed to update borg-targets.txt: {value}",
       "pbsTargetsUpdate": "failed to update pbs-manual-configs.txt: {value}",
+      "pbsNamespaceDestination": "invalid namespace for this PBS destination",
+      "pbsNamespaceFormat": "invalid namespace: up to 7 levels separated by /, each made of letters, digits, _, - or .",
       "unitsUpdate": "failed to update systemd units: {value}",
       "borgTargetsWrite": "failed to write borg-targets.txt: {value}",
       "jobWrite": "failed to write job files: {value}",
@@ -5448,6 +6231,7 @@
       "mode": "Mode",
       "name": "Name",
       "nameLabel": "Name",
+      "namespaceOptional": "Namespace (optional)",
       "newRecoveryPassphrase": "New recovery passphrase",
       "nextRun": "Next run",
       "normalizedLabel": "Normalized",
@@ -5549,7 +6333,19 @@
       "starting": "starting...",
       "stepOf": "Step {step} of {total}",
       "summary": "Summary",
-      "waitingForRunner": "Waiting for runner to start..."
+      "waitingForRunner": "Waiting for runner to start...",
+      "activeCount": "{active}/{total} active",
+      "runningNow": "Running",
+      "stateActive": "Active",
+      "stateDisabled": "Disabled",
+      "columns": {
+        "job": "Job",
+        "schedule": "Schedule",
+        "retention": "Retention",
+        "nextRun": "Next run",
+        "lastRun": "Last run",
+        "state": "State"
+      }
     },
     "keyfileActions": {
       "deleteDialogDescription": "Encrypted PBS backups will need the same keyfile before they can be restored.",
@@ -5941,7 +6737,11 @@
         "sunday02": "Every Sunday at 02:00",
         "every6h": "Every 6 hours",
         "hourly": "Every hour"
-      }
+      },
+      "columnJob": "Job",
+      "activeCount": "{active}/{total} active",
+      "stateActive": "Active",
+      "stateDisabled": "Disabled"
     },
     "weekdays": {
       "friday": "Friday",
@@ -6003,7 +6803,8 @@
       "noReboot": "No reboot required",
       "rebootMarker": "The operating system requires a reboot.",
       "rebootUnknown": "Could not determine whether a reboot is required.",
-      "rebootKernel": "A reboot is required to activate {installed}. Currently running: {running}."
+      "rebootKernel": "A reboot is required to activate {installed}. Currently running: {running}.",
+      "rebootProxmenux": "ProxMenux changes take effect after the next reboot: {changes}."
     },
     "title": "System health status",
     "description": "Detailed checks of all system components",
@@ -6038,6 +6839,7 @@
     "checks": {
       "cpu_usage": "CPU usage",
       "cpu_temperature": "Temperature",
+      "power_supply": "Power supply",
       "ram_usage": "RAM usage",
       "swap_usage": "Swap usage",
       "root_filesystem": "Root filesystem",
@@ -6056,6 +6858,7 @@
       "log_error_spike": "Error spike",
       "log_persistent_errors": "Persistent errors",
       "log_critical_errors": "Critical errors",
+      "log_known_errors": "Known errors",
       "pve_version": "Proxmox VE version",
       "security_updates": "Security updates",
       "system_age": "System age",
@@ -6072,6 +6875,10 @@
       "noTemperatureSensor": "No temperature sensor detected - install lm-sensors if hardware supports it",
       "cpuHighSustained": "Sustained high CPU usage",
       "temperatureElevated": "Temperature elevated",
+      "supplyVoltageNormal": "Supply voltage normal",
+      "supplyUndervoltage": "Power supply undervoltage detected ({sources})",
+      "supplyOvervoltage": "Power supply overvoltage detected ({sources})",
+      "supplyUndervoltageLog": "Undervoltage detected in the kernel log ({time})",
       "cpuSustained": "CPU >{threshold}% sustained for {seconds}s",
       "cpuCheckFailed": "CPU check failed: {error}",
       "sensorHighSamplesSpan": "Sensor temperature {temperature}°C >80°C; high samples span {duration}",
@@ -6140,6 +6947,9 @@
       "startupStorageNotFound": "Checking Proxmox storage after startup: {storage} is not yet visible on the server",
       "startupStorageUnavailable": "Checking Proxmox storage after startup: {storage} is not ready yet",
       "startupStorageStatus": "Checking Proxmox storage after startup: {storage} (current status: {status})",
+      "storageUnconfirmed": "Checking Proxmox storage {storage}: its status is not confirmed yet",
+      "storageUnconfirmedLasting": "Proxmox storage {storage} has not answered its status check for {minutes} minutes",
+      "guestSnapshotAge": "Created {created} · Age limit {days} d",
       "storageAvailable": "{type} storage is available",
       "storageUsage": "{percent}% used",
       "mountReachable": "{type} mount is reachable",
@@ -6164,7 +6974,6 @@
     "noIssues": "No issues detected",
     "updateNow": "Update now",
     "updateSystem": "Update system",
-    "packagePlanNote": "The plan also includes new packages, such as a new kernel. The overview counts updates to existing packages only.",
     "snapshotUnavailable": "New health results are not available yet.",
     "lastKnownResults": "Showing the last available results with their original check time.",
     "dismissedItems": "Dismissed items ({count})",
@@ -7112,6 +7921,7 @@
           "rationale": "The `enable` option in the datacenter firewall and in the node's own, and how many rules are written. Proxmox applies the node's rules only while the datacenter switch is on. These options do not say what any rule filters.",
           "summary": {
             "bothEnabled": "Datacenter and node firewall activation is configured",
+            "backendCannotApply": "Firewall activation is configured, but the running kernel lacks the modules its legacy tools need, so no rule is applied",
             "datacenterOff": "The firewall is disabled at datacenter level, so node rules are not applied",
             "nodeOff": "The firewall is enabled at datacenter level but not on this node",
             "evaluationFailed": "The check could not be evaluated"
@@ -7821,7 +8631,935 @@
       "ticket": "terminal or download ticket"
     }
   },
-"runtime": {"consoleTui":{"title":"PROXMENUX MONITOR","tabs":{"node":"Node","cluster":"Cluster"},"panels":{"cpu":"CPU","memory":"MEMORY","network":"NET","disk":"DISK","cluster":"CLUSTER","topCpu":"TOP CPU (host cores)","topCpuShort":"TOP CPU","topMemory":"TOP MEMORY","nodes":"NODES","guests":"GUESTS","history":"HISTORY"},"labels":{"load":"load","threads":"thr","temp":"temp","arc":"ARC","available":"avail","zram":"ZRAM","swap":"swap","rx":"RX","tx":"TX","read":"R","write":"W","used":"used","uptime":"up","hostCores":"host cores","quorumOk":"QUORUM OK","noQuorum":"NO QUORUM","standalone":"STANDALONE","coverage":"coverage","online":"online","offline":"offline","unknown":"unknown","running":"running","stopped":"stopped","sort":"sort","moreNodes":"+{count} nodes","moreGuests":"+{count} guests","hostOther":"host other","prev":"prev","peak":"peak","max":"max","window":"{window} window (w)","now":"now","last60":"last 60 min","peakShort":"pk","noHistory":"no history","minPerCol":"{minutes} min/col","colsPerMin":"1 min = {cols} cols","secPerCol":"1 col = {seconds} s","live":"live {window}","minAgo":"min ago","other":"OTHER","outsideTop":"outside the top lists","footprint":"footprint","shareOfVcpu":"share of vCPU","guests":"guests","noCluster":"no cluster (corosync.conf absent)","kernel":"kernel"},"status":{"data":"data {age}","noData":"no data","stale":"{age} old","starting":"Monitor starting...","waitingForData":"waiting for data","monitorUnavailable":"MONITOR UNAVAILABLE","terminalTooSmall":"Terminal too small (80x24)"},"columns":{"type":"TYPE","id":"ID","name":"NAME","node":"NODE","status":"STATUS","cpu":"CPU","mem":"MEM","root":"ROOT","guests":"GUESTS","up":"UP","cores":"CORES","uptime":"UPTIME","ha":"HA","tags":"TAGS","usedAssigned":"USED/ASSIGN","cpuPercent":"CPU%","vcpu":"vCPU","hostCores":"HOST","memUsed":"MEM USED","load":"LOAD","guest":"GUEST","usedTotal":"USED/TOTAL","usedAssignedLong":"USED/ASSIGNED"},"footer":{"quit":"q quit","switch":"Tab cluster","switchNode":"Tab node","refresh":"r refresh","glyphs":"a glyphs","otherTty":"Ctrl+Alt+F2","sort":"c/m sort","window":"w 1m/5m","zoom":"+/- text ({position}/{count})","otherTtyHint":"other TTY"}},"notifications":{"cluster":{"rejoinedBody":"Node {node_name} lost contact with the cluster and rejoined after {seconds} s.","restartedBody":"Corosync, the cluster communication service, was stopped on node {node_name} and started again. The node rejoined the cluster after {seconds} s."},"templates":{"state_change":{"title":"{hostname}: {category} changed to {current}{entity_suffix}","body":"{category} status changed from {previous} to {current}.\n{reason}","label":"Health state changed"},"new_error":{"title":"{hostname}: New {severity} - {category}{entity_suffix}","body":"{reason}","label":"New health issue"},"error_resolved":{"title":"{hostname}: Resolved - {category}{entity_suffix}","body":"The {category} issue has been resolved.\n{reason}\n🚦 Previous severity: {original_severity}\n⏱️ Duration: {duration}","label":"Recovery notification"},"error_escalated":{"title":"{hostname}: Escalated to {severity} - {category}{entity_suffix}","body":"{reason}","label":"Health issue escalated"},"health_degraded":{"title":"{title_or_default}","body":"{reason}","label":"Health check degraded"},"lxc_updates_available":{"title":"{hostname}: {count} LXC(s) with package updates available","body":"📊 {count} LXC(s) with pending package updates (📦 {total_packages} total, 🔒 {security_count} security):\n\n{ct_list}","label":"LXC updates available"},"lxc_update_applied":{"title":"{hostname}: LXC {ct_name} ({vmid}) update {result}","body":"{details}","label":"LXC update applied"},"oci_update_completed":{"title":"{hostname}: {app_name} updated","body":"{app_name} was updated to its new image and its data was kept.\nContainers: {containers}","label":"OCI application updated"},"oci_update_failed":{"title":"{hostname}: {app_name} update did not complete","body":"The update of {app_name} did not complete.\nReason: {reason}\nContainers: {containers}\nOpen Manage installed OCI applications to check its state.","label":"OCI application update failed"},"oci_recreate_completed":{"title":"{hostname}: {app_name} recreated","body":"{app_name} was recreated with its saved configuration and its data was kept.\nContainers: {containers}","label":"OCI application recreated"},"oci_recreate_failed":{"title":"{hostname}: {app_name} recreation did not complete","body":"The recreation of {app_name} did not complete.\nReason: {reason}\nContainers: {containers}\nOpen Manage installed OCI applications to check its state.","label":"OCI application recreation failed"},"oci_modify_completed":{"title":"{hostname}: {app_name} modified","body":"{app_name} was modified with its new options and its data was kept.\nContainers: {containers}","label":"OCI application modified"},"oci_modify_failed":{"title":"{hostname}: {app_name} modification did not complete","body":"The modification of {app_name} did not complete.\nReason: {reason}\nContainers: {containers}\nOpen Manage installed OCI applications to check its state.","label":"OCI application modification failed"},"oci_watchdog_restarted":{"title":"{hostname}: {app_name} restarted after it stopped","body":"{app_name} stopped on its own and the watchdog started it again.\nContainers: {containers}","label":"OCI application restarted by the watchdog"},"oci_watchdog_failed":{"title":"{hostname}: {app_name} could not be kept running","body":"The watchdog could not keep {app_name} running: it stopped again or did not start after several attempts, and it is left stopped.\nContainers: {containers}\nStart it by hand once the cause is solved; the watchdog then watches it again.","label":"OCI application left stopped by the watchdog"},"app_update_available":{"title":"{hostname}: {app_name} update available on CT {vmid}","body":"{app_name} on CT {vmid} ({ct_name}) has a new version:\n    {installed} → {latest}","label":"App update available"},"docker_stack_update_available":{"title":"{hostname}: Docker updates available on CT {vmid}","body":"Container {ct_name} (CT {vmid}) has {count} Docker update(s):\n{details}","label":"Docker updates available"},"vm_start":{"title":"{hostname}: VM {vmname} ({vmid}) started","body":"Virtual machine {vmname} (ID: {vmid}) is now running.","label":"VM started"},"vm_start_warning":{"title":"{hostname}: VM {vmname} ({vmid}) started with warnings","body":"Virtual machine {vmname} (ID: {vmid}) started successfully but has warnings.\nWarnings: {reason}","label":"VM started (warnings)"},"vm_stop":{"title":"{hostname}: VM {vmname} ({vmid}) stopped","body":"Virtual machine {vmname} (ID: {vmid}) has been stopped.","label":"VM stopped"},"vm_shutdown":{"title":"{hostname}: VM {vmname} ({vmid}) shut down","body":"Virtual machine {vmname} (ID: {vmid}) has been cleanly shut down.","label":"VM shutdown"},"vm_fail":{"title":"{hostname}: VM {vmname} ({vmid}) FAILED","body":"Virtual machine {vmname} (ID: {vmid}) has crashed or failed to start.\nReason: {reason}","label":"VM FAILED"},"vm_restart":{"title":"{hostname}: VM {vmname} ({vmid}) restarted","body":"Virtual machine {vmname} (ID: {vmid}) has been restarted.","label":"VM restarted"},"ct_start":{"title":"{hostname}: CT {vmname} ({vmid}) started","body":"Container {vmname} (ID: {vmid}) is now running.","label":"CT started"},"ct_start_warning":{"title":"{hostname}: CT {vmname} ({vmid}) started with warnings","body":"Container {vmname} (ID: {vmid}) started successfully but has warnings.\nWarnings: {reason}","label":"CT started (warnings)"},"ct_stop":{"title":"{hostname}: CT {vmname} ({vmid}) stopped","body":"Container {vmname} (ID: {vmid}) has been stopped.","label":"CT stopped"},"ct_shutdown":{"title":"{hostname}: CT {vmname} ({vmid}) shut down","body":"Container {vmname} (ID: {vmid}) has been cleanly shut down.","label":"CT shutdown"},"ct_restart":{"title":"{hostname}: CT {vmname} ({vmid}) restarted","body":"Container {vmname} (ID: {vmid}) has been restarted.","label":"CT restarted"},"ct_fail":{"title":"{hostname}: CT {vmname} ({vmid}) FAILED","body":"Container {vmname} (ID: {vmid}) has crashed or failed to start.\nReason: {reason}","label":"CT FAILED"},"migration_start":{"title":"{hostname}: Migration started — {vmname} ({vmid})","body":"Live migration of {vmname} (ID: {vmid}) to node {target_node} has started.","label":"Migration started"},"migration_complete":{"title":"{hostname}: Migration complete — {vmname} ({vmid})","body":"{vmname} (ID: {vmid}) successfully migrated to node {target_node}.","label":"Migration complete"},"migration_warning":{"title":"{hostname}: Migration complete with warnings — {vmname} ({vmid})","body":"{vmname} (ID: {vmid}) migrated to node {target_node} but encountered warnings.\nWarnings: {reason}","label":"Migration (warnings)"},"migration_fail":{"title":"{hostname}: Migration FAILED — {vmname} ({vmid})","body":"Migration of {vmname} (ID: {vmid}) to node {target_node} failed.\nReason: {reason}","label":"Migration FAILED"},"replication_fail":{"title":"{hostname}: Replication FAILED — {vmname} ({vmid})","body":"Replication of {vmname} (ID: {vmid}) failed.\nReason: {reason}","label":"Replication FAILED"},"replication_complete":{"title":"{hostname}: Replication complete — {vmname} ({vmid})","body":"Replication of {vmname} (ID: {vmid}) completed successfully.","label":"Replication complete"},"backup_start":{"title":"{hostname}: Backup started on {storage}","body":"Backup job started on storage {storage}.\n{reason}","label":"Backup started"},"backup_complete":{"title":"{hostname} → {storage}: Backup complete — {vmname} ({vmid})","body":"Backup of {vmname} (ID: {vmid}) completed successfully on {storage}.\nSize: {size}","label":"Backup complete"},"backup_warning":{"title":"{hostname} → {storage}: Backup complete with warnings — {vmname} ({vmid})","body":"Backup of {vmname} (ID: {vmid}) on {storage} completed but encountered warnings.\nWarnings: {reason}","label":"Backup (warnings)"},"backup_fail":{"title":"{hostname} → {storage}: Backup FAILED — {vmname} ({vmid})","body":"Backup of {vmname} (ID: {vmid}) failed on {storage}.\nReason: {reason}","label":"Backup FAILED"},"host_backup_start":{"title":"{hostname}: Host backup started → {backend_label}","body":"Job: {job_id}\nBackend: {backend_label}\nDestination: {destination}\nProfile: {profile_mode}","label":"Host backup started"},"host_backup_complete":{"title":"{hostname}: Host backup complete → {backend_label}","body":"Job: {job_id}\nBackend: {backend_label}\nDestination: {destination}\nData size: {data_size}\nArchive size: {archive_size}\nDuration: {duration}","label":"Host backup complete"},"host_backup_fail":{"title":"{hostname}: Host backup FAILED → {backend_label}","body":"Job: {job_id}\nBackend: {backend_label}\nDestination: {destination}\nDuration before failure: {duration}\nReason: {reason}\nLog: {log_file}","label":"Host backup FAILED"},"snapshot_complete":{"title":"{hostname}: Snapshot created — {vmname} ({vmid})","body":"Snapshot \"{snapshot_name}\" created for {vmname} (ID: {vmid}).","label":"Snapshot created"},"snapshot_fail":{"title":"{hostname}: Snapshot FAILED — {vmname} ({vmid})","body":"Snapshot creation for {vmname} (ID: {vmid}) failed.\nReason: {reason}","label":"Snapshot FAILED"},"cpu_high":{"title":"{hostname}: High CPU usage — {value}%","body":"CPU usage has reached {value}% on {cores} cores.\n{details}","label":"High CPU usage"},"ram_high":{"title":"{hostname}: High memory usage — {value}%","body":"Memory usage: {used} / {total} ({value}%).\n{details}","label":"High memory usage"},"temp_high":{"title":"{hostname}: High sensor temperature — {value}°C","body":"Sensor temperature has reached {value}°C (threshold: {threshold}°C).\n{details}","label":"High temperature"},"disk_space_low":{"title":"{hostname}: Low disk space on {mount}","body":"Filesystem {mount}: {used}% used ({available} available).\nFree up disk space to avoid service disruption.","label":"Low disk space"},"disk_io_error":{"title":"{hostname}: Disk failure detected — {device}","body":"I/O error or disk failure detected on device {device}.\n{reason}","label":"Disk failure / I/O error"},"storage_unavailable":{"title":"{hostname}: Storage unavailable — {storage_name}","body":"PVE storage \"{storage_name}\" (type: {storage_type}) is not accessible.\nReason: {reason}","label":"Storage unavailable"},"smart_test_complete":{"title":"{hostname}: SMART test completed — {device}","body":"SMART {test_type} test on /dev/{device} has completed.\nResult: {result}\nDuration: {duration}","label":"SMART test completed"},"smart_test_failed":{"title":"{hostname}: SMART test FAILED — {device}","body":"SMART {test_type} test on /dev/{device} has failed.\nResult: {result}\nReason: {reason}","label":"SMART test FAILED"},"gpu_mode_switch":{"title":"{hostname}: GPU mode changed to {new_mode}","body":"GPU passthrough mode has been switched.\nGPU: {gpu_name} ({gpu_pci})\nPrevious mode: {old_mode}\nNew mode: {new_mode}\n{details}","label":"GPU mode switched"},"gpu_passthrough_blocked":{"title":"{hostname}: {guest_type} {guest_id} blocked at startup","body":"PCIe passthrough guard prevented {guest_type} {guest_id} ({guest_name}) from starting.\nReason: {reason}\n{details}","label":"GPU passthrough blocked"},"pci_passthrough_conflict":{"title":"{hostname}: PCIe device conflict detected — {device_pci}","body":"A PCIe device is assigned to multiple guests.\nDevice: {device_pci}\nConflicting guests: {guest_list}\nAction required: Stop one of the guests or reassign the device.","label":"PCIe device conflict"},"load_high":{"title":"{hostname}: High system load — {value}","body":"System load average is {value} on {cores} cores.\n{details}","label":"High system load"},"network_down":{"title":"{hostname}: Network connectivity lost{entity_suffix}","body":"The node has lost network connectivity.\nReason: {reason}","label":"Network connectivity lost"},"network_latency":{"title":"{hostname}: High network latency — {value}ms","body":"Latency to gateway: {value}ms (threshold: {threshold}ms).\nThis may indicate network congestion or hardware issues.","label":"High network latency"},"auth_fail":{"title":"{hostname}: Authentication failure","body":"Failed login attempt detected.\nSource IP: {source_ip}\nUser: {username}\nService: {service}","label":"Authentication failure"},"ip_block":{"title":"{hostname}: IP blocked by Fail2Ban","body":"IP address {source_ip} has been banned.\nJail: {jail}\nFailed attempts: {failures}","label":"IP blocked by Fail2Ban"},"firewall_issue":{"title":"{hostname}: Firewall issue detected{entity_suffix}","body":"A firewall configuration issue has been detected.\nReason: {reason}","label":"Firewall issue detected"},"user_permission_change":{"title":"{hostname}: User permission changed","body":"User: {username}\nChange: {change_details}","label":"User permission changed"},"split_brain":{"title":"{hostname}: Cluster event reported","body":"A cluster event was reported:\n{reason}","label":"Cluster event"},"node_disconnect":{"title":"{hostname}: Node {node_name} disconnected","body":"Node {node_name} has disconnected from the cluster.","label":"Node disconnected"},"node_reconnect":{"title":"{hostname}: Node {node_name} reconnected","body":"Node {node_name} has rejoined the cluster successfully.","label":"Node reconnected"},"system_startup":{"title":"{hostname}: {reason}","body":"{summary}","label":"System startup report"},"system_shutdown":{"title":"{hostname}: System shutting down","body":"The node is shutting down.\n{reason}","label":"System shutting down"},"system_reboot":{"title":"{hostname}: System rebooting","body":"The node is rebooting.\n{reason}","label":"System rebooting"},"system_restore_completed":{"title":"{hostname}: Host restore finished","body":"Post-restore tasks completed in background.\n\nGuest configurations copied: {guests}\nBind-mount stub directories created: {stubs}\nStale node dirs removed: {stale_nodes}\nComponents reinstalled: {components}\nDuration: {duration}\n{warnings_block}","label":"Host restore completed"},"system_problem":{"title":"{hostname}: System problem detected{entity_suffix}","body":"A system-level problem has been detected.\nReason: {reason}","label":"System problem detected"},"service_fail":{"title":"{hostname}: Service failed — {service_name}","body":"System service \"{service_name}\" has failed.\nReason: {reason}","label":"Service failed"},"oom_kill":{"title":"{hostname}: OOM Kill — {process}","body":"Process \"{process}\" was killed by the Out-of-Memory manager.\n{reason}","label":"Out of memory kill"},"service_fail_batch":{"title":"{hostname}: {service_count} services failed{entity_suffix}","body":"{reason}","label":"Service fail batch"},"cron_output":{"title":"{hostname}: {pve_title}","body":"{reason}","label":"Cron job output (per-cron stdout via mail)"},"system_mail":{"title":"{hostname}: {pve_title}","body":"{reason}","label":"Smartd / mail bounces (PVE system mail)"},"apt_listchanges":{"title":"{hostname}: {pve_title}","body":"Upstream package information forwarded by Proxmox VE through apt-listchanges. The following text comes from the package maintainer and is not a ProxMenux recommendation.\n\n{reason}","label":"apt-listchanges package notices"},"custom":{"title":"{title}","body":"{message}","label":"Script and API notifications"},"webhook_test":{"title":"{hostname}: Webhook test received","body":"PVE webhook connectivity test successful.\n{reason}","label":"Webhook test"},"update_available":{"title":"{hostname}: Updates available","body":"Total updates: {total_count}\nSecurity: {security_count}\nProxmox: {pve_count}\nKernel: {kernel_count}\nImportant packages:\n{important_list}","label":"Updates available (legacy)"},"unknown_persistent":{"title":"{hostname}: Check unavailable - {category}{entity_suffix}","body":"Health check for {category} has been unavailable for 3+ cycles.\n{reason}","label":"Check unavailable"},"health_persistent":{"title":"{hostname}: {count} active health issue(s){entity_suffix}","body":"The following health issues remain unresolved:\n{issue_list}\n\nThis digest is sent once every 24 hours while issues persist.","label":"Active health issues (daily)"},"health_issue_new":{"title":"{hostname}: New health issue — {category}{entity_suffix}","body":"New {severity} issue detected in: {category}\nDetails: {reason}","label":"New health issue"},"health_issue_resolved":{"title":"{hostname}: Resolved - {category}{entity_suffix}","body":"{category} issue has been resolved.\n{reason}\nDuration: {duration}","label":"Health issue resolved"},"update_summary":{"title":"{hostname}: Updates available","body":"Total updates: {total_count}\nSecurity updates: {security_count}\nProxmox-related updates: {pve_count}\nKernel updates: {kernel_count}\nImportant packages:\n{important_list}","label":"Host package updates"},"pve_update":{"title":"{hostname}: Proxmox VE {new_version} available","body":"A new Proxmox VE release is available.\nCurrent: {current_version}\nNew: {new_version}\n{details}","label":"Proxmox VE update available"},"update_complete":{"title":"{hostname}: System update completed","body":"System packages have been successfully updated.\n{details}","label":"Host update completed"},"ai_model_migrated":{"title":"{hostname}: AI model updated","body":"The AI model for notifications has been automatically updated.\nProvider: {provider}\nPrevious model: {old_model}\nNew model: {new_model}\n\n{message}","label":"AI model auto-updated"},"proxmenux_update":{"title":"{hostname}: ProxMenux {new_version} available","body":"A new version of ProxMenux is available.\nCurrent: {current_version}\nNew: {new_version}","label":"ProxMenux update available"},"mount_stale":{"title":"{hostname}: stale remote mount {mount_target}","body":"Remote mount {mount_target} ({fstype}) from {mount_source} is stale{lxc_scope}.\nStat timed out or returned an error: {error}\n\nApps writing to this path will silently land on the underlying filesystem and may fill the disk. Remount or fix connectivity ASAP.","label":"Remote mount stale"},"mount_readonly":{"title":"{hostname}: remote mount {mount_target} is read-only","body":"Remote mount {mount_target} ({fstype}) from {mount_source} is mounted read-only{lxc_scope}. Writes will fail. If this was unintentional, remount with rw.","label":"Remote mount read-only"},"lxc_disk_low":{"title":"{hostname}: CT {vmid} rootfs at {usage_percent}%","body":"CT {vmid} ({name}) rootfs is at {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nA full LXC rootfs prevents the container from booting cleanly. Either expand the rootfs (pct resize {vmid} rootfs +1G) or free space inside the container.","label":"LXC rootfs near full"},"vm_disk_low":{"title":"{hostname}: VM {vmid} filesystems at {usage_percent}%","body":"VM {vmid} ({name}) guest filesystems are at {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nReported by the QEMU guest agent. Includes every persistent filesystem the guest mounts on a block device — virtual disks and PCI-passthrough drives alike. Free up space inside the guest or expand the affected storage before writes start to fail.","label":"VM filesystems near full"},"lxc_mount_low":{"title":"{hostname}: CT {vmid} mount {mount} at {usage_percent}%","body":"Mount {mount} inside CT {vmid} ({name}) is at {usage_percent}% used.\nFilesystem type: {fstype}\n\nA full mount inside a container often blocks the application silently — writes either fail or, worse, land on the rootfs and trigger the rootfs alert next. Free up space on the mount or expand it.","label":"LXC mount near full"},"pve_storage_full":{"title":"{hostname}: PVE storage {storage_name} at {usage_percent}%","body":"Proxmox storage \"{storage_name}\" (type: {storage_type}) is at {usage_percent}% used.\n\nOnce full, no new VM/CT can be provisioned and existing guests may fail to write. Move/delete unused volumes or expand the underlying pool/LV/RBD image.","label":"PVE storage near full"},"zfs_pool_full":{"title":"{hostname}: ZFS pool {pool_name} at {usage_percent}%","body":"ZFS pool \"{pool_name}\" is at {usage_percent}% capacity.\n\nZFS performance and write reliability degrade sharply above ~80% capacity (CoW needs free space for new blocks). Free up snapshots, prune old datasets, or add more vdevs to the pool.","label":"ZFS pool near full"},"post_install_update":{"title":"{hostname}: {count} ProxMenux optimization update(s) available","body":"{count} ProxMenux optimization update(s) available on this host.\n\n🛠️ Available versions:\n{tool_list}\n\n💡 Apply from:\n  • ProxMenux Monitor → Settings → ProxMenux Optimizations\n  • Or open the ProxMenux menu → Settings post-install Proxmox → \"Apply available updates\"","label":"ProxMenux optimization updates available"},"secure_gateway_update_available":{"title":"{hostname}: {app_name} update available{update_title_suffix}","body":"{app_name} (managed by ProxMenux) has 📦 {package_count} package update(s) pending in its container.\n{version_line}\n\n💡 Open ProxMenux Monitor > Security > Secure Gateway and click \"Update\" to apply.\n\n🗂️ Packages:\n{package_list}","label":"Secure Gateway update available"},"nvidia_driver_update_available":{"title":"{hostname}: NVIDIA driver update available — v{latest_version}","body":"A newer maintenance release is available for the installed NVIDIA driver branch.\n🔹 Currently installed: v{current_version}\n🟢 Latest available:    v{latest_version}\n\n{upgrade_reason}\n\n💡 To reinstall:\n  • From the ProxMenux post-install menu: {menu_label}\n\nReinstalling rebuilds the DKMS module against the running kernel and requires a reboot to load the new driver.","label":"NVIDIA driver update available"},"coral_driver_update_available":{"title":"{hostname}: Coral TPU driver update available — {latest_version}","body":"A newer {variant_label} is available.\n🔹 Currently installed: {current_version}\n🟢 Latest available:    {latest_version}\n\n{upgrade_reason}\n\n💡 To reinstall:\n  • From the ProxMenux post-install menu: {menu_label}\n\n{reboot_note}","label":"Coral TPU driver update available"},"burst_auth_fail":{"title":"{hostname}: +{count} more auth failures in {window}","body":"+{count} additional authentication failures detected in {window} ({total_count} total).\nSources: {entity_list}","label":"Auth failures burst"},"burst_ip_block":{"title":"{hostname}: Fail2Ban banned +{count} more IPs in {window}","body":"+{count} additional IPs banned by Fail2Ban in {window} ({total_count} total).\nIPs: {entity_list}","label":"IP block burst"},"burst_disk_io":{"title":"{hostname}: +{count} more disk I/O errors on {entity_list}","body":"+{count} additional I/O errors detected in {window} ({total_count} total).\nDevices: {entity_list}","label":"Disk I/O burst"},"burst_cluster":{"title":"{hostname}: Cluster flapping detected (+{count} more changes)","body":"Cluster state changed +{count} more times in {window} ({total_count} total).\nNodes: {entity_list}","label":"Cluster flapping burst"},"burst_service_fail":{"title":"{hostname}: +{count} more services failed in {window}","body":"+{count} additional service failures detected in {window} ({total_count} total).\nThis typically indicates a node reboot or PVE service restart.\n\nAdditional failures:\n{details}","label":"Service fail burst"},"burst_system":{"title":"{hostname}: +{count} more system problems in {window}","body":"+{count} additional system problems detected in {window} ({total_count} total).\n\nAdditional issues:\n{details}","label":"System problems burst"},"burst_generic":{"title":"{hostname}: {event_type} (+{count} more in {window})","body":"{event_type}: {count} more in {window} ({total_count} in total).\n\nAdditional events:\n{details}","label":"Generic burst"},"kernel_warning":{"title":"{hostname}: Kernel diagnostic event detected","body":"The kernel recorded a diagnostic event: {kernel_details}","label":"Kernel warnings and diagnostic traces"}},"lxcUpdate":{"status":{"success":"succeeded","failure":"failed","partial":"completed partially","deferred":"deferred","skipped":"skipped"},"source":{"scheduled":"Scheduled","manual":"Manual"},"sourceLabel":"Source","targets":"Targets","osPending":"OS packages pending: {before} → {after}","osUnverified":"OS packages: update command executed; result not verified","applications":"Applications: {items}","applicationsUnverified":"Applications: updater executed; no tracked version change was observed","dockerEngineChange":"Docker Engine: {before} → {after}","dockerEngineVerified":"Docker Engine: verified at {version}","dockerEngineUnverified":"Docker Engine: update command executed; version not verified","dockerImagesPending":"Docker images pending: {before} → {after}","dockerImagesChanged":"Docker images changed: {images}","deferredTargets":"Deferred targets: {targets}","reason":"Reason: {reason}","restartRequired":"Restart required: {value}","yes":"yes","no":"no","verificationPending":"Verification pending until the container is running","verificationWarning":"Verification warning: {error}","duration":"Duration: {duration}"},"fallback":{"unknownTitle":"{hostname}: {event_type}","healthCheckDegraded":"Health check degraded","none":"none","temperatureAlertTitle":"{hostname}: Sensor temperature alert","temperatureAlertBody":"Temperature alert recorded without a complete measurement payload.","recordedReason":"Recorded reason: {reason}","recordedDetails":"Recorded details: {details}"},"fields":{"vmid":"VM/CT","name":"Name","device":"Device","sourceIp":"Source IP","node":"Node","category":"Category","service":"Service","jail":"Jail","user":"User","count":"Count","window":"Window","affected":"Affected"},"vzdump":{"size":"Size: {value}","duration":"Duration: {value}","file":"File","backups":"{count} backups","failed":"{count} failed","total":"Total: {value}","time":"Time: {value}"},"startup":{"issuesTitle":"{hostname}: System startup - {count} issue(s) detected","completeTitle":"{hostname}: System startup completed","operational":"All systems operational.","vmCountOne":"{count} VM","vmCountMany":"{count} VMs","ctCountOne":"{count} CT","ctCountMany":"{count} CTs","started":"✅ {counts} started","vmFailed":"❌ VM failed: {name} - {reason}","ctFailed":"❌ CT failed: {name} - {reason}","unknownError":"unknown error","storageUnavailable":"⚠️ Storage: {count} unavailable ({names})","servicesFailed":"⚠️ Services: {count} failed ({names})","duration":"⏱️ Startup completed in {minutes} min"},"appUpdates":{"singleTitle":"{hostname}: {app_name} update available on CT {vmid}","singleBody":"{app_name} on CT {vmid} ({ct_name}) has a new version:\n    {installed} → {latest}","emptyTitle":"{hostname}: Application updates available","emptyBody":"Application updates are available.","batchTitle":"{hostname}: {count} application updates available","batchLeadOneContainer":"{count} applications in {container_count} LXC container have a newer version:","batchLeadManyContainers":"{count} applications in {container_count} LXC containers have a newer version:","additional":"… {count} additional application(s)","app":"app","unknown":"unknown"},"healthDegraded":{"categories":{"cpu":"CPU usage and temperature","memory":"Memory and swap","storage":"Storage mounts and space","disks":"Disk I/O and errors","network":"Network interfaces","vms":"VMs and containers","services":"PVE services","logs":"System logs","updates":"System updates","security":"Security"},"severity":{"critical":"Critical","warning":"Warning"},"singleTitle":"{hostname}: {severity} health status – {category}","multipleTitle":"{hostname}: {count} health checks degraded","multipleLine":"• {severity}: {category}\n  {reason}","reasons":{"cpuSustained":"CPU is above {threshold}% for {duration}s."}},"digest":{"title":"{hostname}: 24h summary ({timestamp})","readFailed":"digest read failed: {error}","empty":"No INFO events buffered for this digest window.","lead":"{count} INFO events grouped by category:\n","more":"  • … and {count} more","footer":"(Critical/Warning events arrived at the time they happened, not in this digest.)","quietTitle":"{hostname}: {count} events buffered during Quiet Hours","groups":{"vm_ct":"VM a CT","backup":"Backup","resources":"Resources","storage":"Storage","network":"Network","security":"Security","cluster":"Cluster","services":"Services","health":"Health","updates":"Updates","hardware":"Hardware","system":"System","other":"Other"}},"test":{"title":"ProxMenux Test","welcome":"Welcome to ProxMenux Monitor!","verify":"This is a test message to verify your notification channel is working correctly.","configuration":"Channel configuration:","iconsEnabled":"Icons: enabled","iconsDisabled":"Icons: disabled","aiEnabled":"AI: enabled ({info})","aiDisabled":"AI: disabled","alerts":"You will receive alerts about system events, health status changes, and security incidents.","photoCaption":"You can use this image as the profile photo for your notification bot."},"channels":{"discord":{"category":"Category","host":"Host","severity":"Severity"},"email":{"report":"{group} Report","details":"Details","host":"Host","footer":"ProxMenux Notification Service","severity":{"critical":"Critical","warning":"Warning","info":"Information","ok":"Resolved","default":"Notice"},"groups":{"vm_ct":"Virtual Machine / Container","backup":"Backup & Snapshot","resources":"System Resources","storage":"Storage","network":"Network","security":"Security","cluster":"Cluster","services":"System Services","health":"Health Monitor","updates":"System Updates","system":"System","hardware":"Hardware","other":"System Notification"},"fields":{"vmCtId":"VM/CT ID","name":"Name","action":"Action","targetNode":"Target Node","reason":"Reason","storage":"Storage","status":"Status","size":"Size","duration":"Duration","snapshot":"Snapshot","metric":"Metric","currentValue":"Current Value","threshold":"Threshold","cpuCores":"CPU Cores","memory":"Memory","temperature":"Temperature","mountPoint":"Mount Point","usage":"Usage","available":"Available","device":"Device","severity":"Severity","storageName":"Storage Name","type":"Type","interface":"Interface","latency":"Latency","event":"Event","sourceIp":"Source IP","username":"Username","service":"Service","jail":"Jail","failures":"Failures","change":"Change","node":"Node","quorum":"Quorum","nodesAffected":"Nodes Affected","process":"Process","category":"Category","previousSeverity":"Previous Severity","activeIssues":"Active Issues","totalUpdates":"Total Updates","securityUpdates":"Security Updates","proxmoxUpdates":"Proxmox Updates","kernelUpdates":"Kernel Updates","importantPackages":"Important Packages","currentVersion":"Current Version","newVersion":"New Version","channel":"Channel"},"status":{"failed":"Failed","completed":"Completed","started":"Started","unconfirmed":"Unconfirmed","completed_with_warnings":"Completed with warnings"}}},"temperature":{"sampleSpan":"High samples span {duration}."},"backup":{"unconfirmedTitle":"{hostname}: Backup outcome unconfirmed","confirmedTitle":"{hostname}: Backup complete","confirmedBody":"Backup completed successfully.","errorTitle":"{hostname}: Backup error reported","errorBody":"The backup report contains an error.","unconfirmedBody":"The backup outcome is not confirmed.","warningTitle":"{hostname}: Backup completed with warnings","warningBody":"Backup completed with warnings.","diagnosticsOmitted":"Additional diagnostic lines or text omitted: {count}. Original report retained.","quotaCause":"A storage quota prevented the backup from completing.","quotaAffected":"Backups {ids}: a storage quota prevented completion.","quotaCheck":"Check the quota of backup storage {storage} before retrying.","causeMissing":"Backups {ids}: the summary does not identify the cause; check the full logs of those tasks."}}},
+  "runtime": {
+    "consoleTui": {
+      "title": "PROXMENUX MONITOR",
+      "tabs": {
+        "node": "Node",
+        "cluster": "Cluster"
+      },
+      "panels": {
+        "cpu": "CPU",
+        "memory": "MEMORY",
+        "network": "NET",
+        "disk": "DISK",
+        "cluster": "CLUSTER",
+        "topCpu": "TOP CPU (host cores)",
+        "topCpuShort": "TOP CPU",
+        "topMemory": "TOP MEMORY",
+        "nodes": "NODES",
+        "guests": "GUESTS",
+        "history": "HISTORY"
+      },
+      "labels": {
+        "load": "load",
+        "threads": "thr",
+        "temp": "temp",
+        "arc": "ARC",
+        "available": "avail",
+        "zram": "ZRAM",
+        "swap": "swap",
+        "rx": "RX",
+        "tx": "TX",
+        "read": "R",
+        "write": "W",
+        "used": "used",
+        "uptime": "up",
+        "hostCores": "host cores",
+        "quorumOk": "QUORUM OK",
+        "noQuorum": "NO QUORUM",
+        "standalone": "STANDALONE",
+        "coverage": "coverage",
+        "online": "online",
+        "offline": "offline",
+        "unknown": "unknown",
+        "running": "running",
+        "stopped": "stopped",
+        "sort": "sort",
+        "moreNodes": "+{count} nodes",
+        "moreGuests": "+{count} guests",
+        "hostOther": "host other",
+        "prev": "prev",
+        "peak": "peak",
+        "max": "max",
+        "window": "{window} window (w)",
+        "now": "now",
+        "last60": "last 60 min",
+        "peakShort": "pk",
+        "noHistory": "no history",
+        "minPerCol": "{minutes} min/col",
+        "colsPerMin": "1 min = {cols} cols",
+        "secPerCol": "1 col = {seconds} s",
+        "live": "live {window}",
+        "minAgo": "min ago",
+        "other": "OTHER",
+        "outsideTop": "outside the top lists",
+        "footprint": "footprint",
+        "shareOfVcpu": "share of vCPU",
+        "guests": "guests",
+        "noCluster": "no cluster (corosync.conf absent)",
+        "kernel": "kernel"
+      },
+      "status": {
+        "data": "data {age}",
+        "noData": "no data",
+        "stale": "{age} old",
+        "starting": "Monitor starting...",
+        "waitingForData": "waiting for data",
+        "monitorUnavailable": "MONITOR UNAVAILABLE",
+        "terminalTooSmall": "Terminal too small (80x24)"
+      },
+      "columns": {
+        "type": "TYPE",
+        "id": "ID",
+        "name": "NAME",
+        "node": "NODE",
+        "status": "STATUS",
+        "cpu": "CPU",
+        "mem": "MEM",
+        "root": "ROOT",
+        "guests": "GUESTS",
+        "up": "UP",
+        "cores": "CORES",
+        "uptime": "UPTIME",
+        "ha": "HA",
+        "tags": "TAGS",
+        "usedAssigned": "USED/ASSIGN",
+        "cpuPercent": "CPU%",
+        "vcpu": "vCPU",
+        "hostCores": "HOST",
+        "memUsed": "MEM USED",
+        "load": "LOAD",
+        "guest": "GUEST",
+        "usedTotal": "USED/TOTAL",
+        "usedAssignedLong": "USED/ASSIGNED"
+      },
+      "footer": {
+        "quit": "q quit",
+        "switch": "Tab cluster",
+        "switchNode": "Tab node",
+        "refresh": "r refresh",
+        "glyphs": "a glyphs",
+        "otherTty": "Ctrl+Alt+F2",
+        "sort": "c/m sort",
+        "window": "w 1m/5m",
+        "zoom": "+/- text ({position}/{count})",
+        "otherTtyHint": "other TTY"
+      }
+    },
+    "notifications": {
+      "guestSnapshotSummary": "Snapshots older than {days} d ({count})",
+      "cluster": {
+        "rejoinedBody": "Node {node_name} was absent from this node's cluster membership for {seconds} s.",
+        "restartedBody": "Corosync, the cluster communication service, was stopped on node {node_name} and started again. The node rejoined the cluster after {seconds} s.",
+        "localQuorumLost": "This node is outside the cluster quorum, so the cause may be on this node or its network.",
+        "localQuorumWasLost": "This node was outside the cluster quorum during that time, so the cause may be on this node or its network."
+      },
+      "templates": {
+        "state_change": {
+          "title": "{hostname}: {category} changed to {current}{entity_suffix}",
+          "body": "{category} status changed from {previous} to {current}.\n{reason}",
+          "label": "Health state changed"
+        },
+        "new_error": {
+          "title": "{hostname}: New {severity} - {category}{entity_suffix}",
+          "body": "{reason}",
+          "label": "New health issue"
+        },
+        "error_resolved": {
+          "title": "{hostname}: Resolved - {category}{entity_suffix}",
+          "body": "The {category} issue has been resolved.\n{reason}\n🚦 Previous severity: {original_severity}\n⏱️ Duration: {duration}",
+          "label": "Recovery notification"
+        },
+        "error_escalated": {
+          "title": "{hostname}: Escalated to {severity} - {category}{entity_suffix}",
+          "body": "{reason}",
+          "label": "Health issue escalated"
+        },
+        "health_degraded": {
+          "title": "{title_or_default}",
+          "body": "{reason}",
+          "label": "Health check degraded"
+        },
+        "lxc_updates_available": {
+          "title": "{hostname}: {count} LXC(s) with package updates available",
+          "body": "📊 {count} LXC(s) with pending package updates (📦 {total_packages} total, 🔒 {security_count} security):\n\n{ct_list}",
+          "label": "LXC updates available"
+        },
+        "lxc_update_applied": {
+          "title": "{hostname}: LXC {ct_name} ({vmid}) update {result}",
+          "body": "{details}",
+          "label": "LXC update applied"
+        },
+        "oci_update_completed": {
+          "title": "{hostname}: {app_name} updated",
+          "body": "{app_name} was updated to its new image and its data was kept.\nContainers: {containers}",
+          "label": "OCI application updated"
+        },
+        "oci_update_failed": {
+          "title": "{hostname}: {app_name} update did not complete",
+          "body": "The update of {app_name} did not complete.\nReason: {reason}\nContainers: {containers}\nOpen Manage installed OCI applications to check its state.",
+          "label": "OCI application update failed"
+        },
+        "oci_recreate_completed": {
+          "title": "{hostname}: {app_name} recreated",
+          "body": "{app_name} was recreated with its saved configuration and its data was kept.\nContainers: {containers}",
+          "label": "OCI application recreated"
+        },
+        "oci_recreate_failed": {
+          "title": "{hostname}: {app_name} recreation did not complete",
+          "body": "The recreation of {app_name} did not complete.\nReason: {reason}\nContainers: {containers}\nOpen Manage installed OCI applications to check its state.",
+          "label": "OCI application recreation failed"
+        },
+        "oci_modify_completed": {
+          "title": "{hostname}: {app_name} modified",
+          "body": "{app_name} was modified with its new options and its data was kept.\nContainers: {containers}",
+          "label": "OCI application modified"
+        },
+        "oci_modify_failed": {
+          "title": "{hostname}: {app_name} modification did not complete",
+          "body": "The modification of {app_name} did not complete.\nReason: {reason}\nContainers: {containers}\nOpen Manage installed OCI applications to check its state.",
+          "label": "OCI application modification failed"
+        },
+        "oci_watchdog_restarted": {
+          "title": "{hostname}: {app_name} restarted after it stopped",
+          "body": "{app_name} stopped on its own and the watchdog started it again.\nContainers: {containers}",
+          "label": "OCI application restarted by the watchdog"
+        },
+        "oci_watchdog_failed": {
+          "title": "{hostname}: {app_name} could not be kept running",
+          "body": "The watchdog could not keep {app_name} running: it stopped again or did not start after several attempts, and it is left stopped.\nContainers: {containers}\nStart it by hand once the cause is solved; the watchdog then watches it again.",
+          "label": "OCI application left stopped by the watchdog"
+        },
+        "app_update_available": {
+          "title": "{hostname}: {app_name} update available on CT {vmid}",
+          "body": "{app_name} on CT {vmid} ({ct_name}) has a new version:\n    {installed} → {latest}",
+          "label": "App update available"
+        },
+        "docker_stack_update_available": {
+          "title": "{hostname}: Docker updates available on CT {vmid}",
+          "body": "Container {ct_name} (CT {vmid}) has {count} Docker update(s):\n{details}",
+          "label": "Docker updates available"
+        },
+        "vm_start": {
+          "title": "{hostname}: VM {vmname} ({vmid}) started",
+          "body": "Virtual machine {vmname} (ID: {vmid}) is now running.",
+          "label": "VM started"
+        },
+        "vm_start_warning": {
+          "title": "{hostname}: VM {vmname} ({vmid}) started with warnings",
+          "body": "Virtual machine {vmname} (ID: {vmid}) started successfully but has warnings.\nWarnings: {reason}",
+          "label": "VM started (warnings)"
+        },
+        "vm_stop": {
+          "title": "{hostname}: VM {vmname} ({vmid}) stopped",
+          "body": "Virtual machine {vmname} (ID: {vmid}) has been stopped.",
+          "label": "VM stopped"
+        },
+        "vm_shutdown": {
+          "title": "{hostname}: VM {vmname} ({vmid}) shut down",
+          "body": "Virtual machine {vmname} (ID: {vmid}) has been cleanly shut down.",
+          "label": "VM shutdown"
+        },
+        "vm_fail": {
+          "title": "{hostname}: VM {vmname} ({vmid}) FAILED",
+          "body": "Virtual machine {vmname} (ID: {vmid}) has crashed or failed to start.\nReason: {reason}",
+          "label": "VM FAILED"
+        },
+        "vm_restart": {
+          "title": "{hostname}: VM {vmname} ({vmid}) restarted",
+          "body": "Virtual machine {vmname} (ID: {vmid}) has been restarted.",
+          "label": "VM restarted"
+        },
+        "ct_start": {
+          "title": "{hostname}: CT {vmname} ({vmid}) started",
+          "body": "Container {vmname} (ID: {vmid}) is now running.",
+          "label": "CT started"
+        },
+        "ct_start_warning": {
+          "title": "{hostname}: CT {vmname} ({vmid}) started with warnings",
+          "body": "Container {vmname} (ID: {vmid}) started successfully but has warnings.\nWarnings: {reason}",
+          "label": "CT started (warnings)"
+        },
+        "ct_stop": {
+          "title": "{hostname}: CT {vmname} ({vmid}) stopped",
+          "body": "Container {vmname} (ID: {vmid}) has been stopped.",
+          "label": "CT stopped"
+        },
+        "ct_shutdown": {
+          "title": "{hostname}: CT {vmname} ({vmid}) shut down",
+          "body": "Container {vmname} (ID: {vmid}) has been cleanly shut down.",
+          "label": "CT shutdown"
+        },
+        "ct_restart": {
+          "title": "{hostname}: CT {vmname} ({vmid}) restarted",
+          "body": "Container {vmname} (ID: {vmid}) has been restarted.",
+          "label": "CT restarted"
+        },
+        "ct_fail": {
+          "title": "{hostname}: CT {vmname} ({vmid}) FAILED",
+          "body": "Container {vmname} (ID: {vmid}) has crashed or failed to start.\nReason: {reason}",
+          "label": "CT FAILED"
+        },
+        "migration_start": {
+          "title": "{hostname}: Migration started — {vmname} ({vmid})",
+          "body": "Live migration of {vmname} (ID: {vmid}) to node {target_node} has started.",
+          "label": "Migration started"
+        },
+        "migration_complete": {
+          "title": "{hostname}: Migration complete — {vmname} ({vmid})",
+          "body": "{vmname} (ID: {vmid}) successfully migrated to node {target_node}.",
+          "label": "Migration complete"
+        },
+        "migration_warning": {
+          "title": "{hostname}: Migration complete with warnings — {vmname} ({vmid})",
+          "body": "{vmname} (ID: {vmid}) migrated to node {target_node} but encountered warnings.\nWarnings: {reason}",
+          "label": "Migration (warnings)"
+        },
+        "migration_fail": {
+          "title": "{hostname}: Migration FAILED — {vmname} ({vmid})",
+          "body": "Migration of {vmname} (ID: {vmid}) to node {target_node} failed.\nReason: {reason}",
+          "label": "Migration FAILED"
+        },
+        "replication_fail": {
+          "title": "{hostname}: Replication FAILED — {vmname} ({vmid})",
+          "body": "Replication of {vmname} (ID: {vmid}) failed.\nReason: {reason}",
+          "label": "Replication FAILED"
+        },
+        "replication_complete": {
+          "title": "{hostname}: Replication complete — {vmname} ({vmid})",
+          "body": "Replication of {vmname} (ID: {vmid}) completed successfully.",
+          "label": "Replication complete"
+        },
+        "backup_start": {
+          "title": "{hostname}: Backup started on {storage}",
+          "body": "Backup job started on storage {storage}.\n{reason}",
+          "label": "Backup started"
+        },
+        "backup_complete": {
+          "title": "{hostname} → {storage}: Backup complete — {vmname} ({vmid})",
+          "body": "Backup of {vmname} (ID: {vmid}) completed successfully on {storage}.\nSize: {size}",
+          "label": "Backup complete"
+        },
+        "backup_warning": {
+          "title": "{hostname} → {storage}: Backup complete with warnings — {vmname} ({vmid})",
+          "body": "Backup of {vmname} (ID: {vmid}) on {storage} completed but encountered warnings.\nWarnings: {reason}",
+          "label": "Backup (warnings)"
+        },
+        "backup_fail": {
+          "title": "{hostname} → {storage}: Backup FAILED — {vmname} ({vmid})",
+          "body": "Backup of {vmname} (ID: {vmid}) failed on {storage}.\nReason: {reason}",
+          "label": "Backup FAILED"
+        },
+        "host_backup_start": {
+          "title": "{hostname}: Host backup started → {backend_label}",
+          "body": "Job: {job_id}\nBackend: {backend_label}\nDestination: {destination}\nProfile: {profile_mode}",
+          "label": "Host backup started"
+        },
+        "host_backup_complete": {
+          "title": "{hostname}: Host backup complete → {backend_label}",
+          "body": "Job: {job_id}\nBackend: {backend_label}\nDestination: {destination}\nData size: {data_size}\nArchive size: {archive_size}\nDuration: {duration}",
+          "label": "Host backup complete"
+        },
+        "host_backup_fail": {
+          "title": "{hostname}: Host backup FAILED → {backend_label}",
+          "body": "Job: {job_id}\nBackend: {backend_label}\nDestination: {destination}\nDuration before failure: {duration}\nReason: {reason}\nLog: {log_file}",
+          "label": "Host backup FAILED"
+        },
+        "snapshot_complete": {
+          "title": "{hostname}: Snapshot created — {vmname} ({vmid})",
+          "body": "Snapshot \"{snapshot_name}\" created for {vmname} (ID: {vmid}).",
+          "label": "Snapshot created"
+        },
+        "snapshot_fail": {
+          "title": "{hostname}: Snapshot FAILED — {vmname} ({vmid})",
+          "body": "Snapshot creation for {vmname} (ID: {vmid}) failed.\nReason: {reason}",
+          "label": "Snapshot FAILED"
+        },
+        "cpu_high": {
+          "title": "{hostname}: High CPU usage — {value}%",
+          "body": "CPU usage has reached {value}% on {cores} cores.\n{details}",
+          "label": "High CPU usage"
+        },
+        "ram_high": {
+          "title": "{hostname}: High memory usage — {value}%",
+          "body": "Memory usage: {used} / {total} ({value}%).\n{details}",
+          "label": "High memory usage"
+        },
+        "temp_high": {
+          "title": "{hostname}: High sensor temperature — {value}°C",
+          "body": "Sensor temperature has reached {value}°C (threshold: {threshold}°C).\n{details}",
+          "label": "High temperature"
+        },
+        "disk_space_low": {
+          "title": "{hostname}: Low disk space on {mount}",
+          "body": "Filesystem {mount}: {used}% used ({available} available).\nFree up disk space to avoid service disruption.",
+          "label": "Low disk space"
+        },
+        "disk_io_error": {
+          "title": "{hostname}: Disk failure detected — {device}",
+          "body": "I/O error or disk failure detected on device {device}.\n{reason}",
+          "label": "Disk failure / I/O error"
+        },
+        "storage_unavailable": {
+          "title": "{hostname}: Storage unavailable — {storage_name}",
+          "body": "PVE storage \"{storage_name}\" (type: {storage_type}) is not accessible.\nReason: {reason}",
+          "label": "Storage unavailable"
+        },
+        "smart_test_complete": {
+          "title": "{hostname}: SMART test completed — {device}",
+          "body": "SMART {test_type} test on /dev/{device} has completed.\nResult: {result}\nDuration: {duration}",
+          "label": "SMART test completed"
+        },
+        "smart_test_failed": {
+          "title": "{hostname}: SMART test FAILED — {device}",
+          "body": "SMART {test_type} test on /dev/{device} has failed.\nResult: {result}\nReason: {reason}",
+          "label": "SMART test FAILED"
+        },
+        "gpu_mode_switch": {
+          "title": "{hostname}: GPU mode changed to {new_mode}",
+          "body": "GPU passthrough mode has been switched.\nGPU: {gpu_name} ({gpu_pci})\nPrevious mode: {old_mode}\nNew mode: {new_mode}\n{details}",
+          "label": "GPU mode switched"
+        },
+        "gpu_passthrough_blocked": {
+          "title": "{hostname}: {guest_type} {guest_id} blocked at startup",
+          "body": "PCIe passthrough guard prevented {guest_type} {guest_id} ({guest_name}) from starting.\nReason: {reason}\n{details}",
+          "label": "GPU passthrough blocked"
+        },
+        "pci_passthrough_conflict": {
+          "title": "{hostname}: PCIe device conflict detected — {device_pci}",
+          "body": "A PCIe device is assigned to multiple guests.\nDevice: {device_pci}\nConflicting guests: {guest_list}\nAction required: Stop one of the guests or reassign the device.",
+          "label": "PCIe device conflict"
+        },
+        "load_high": {
+          "title": "{hostname}: High system load — {value}",
+          "body": "System load average is {value} on {cores} cores.\n{details}",
+          "label": "High system load"
+        },
+        "network_down": {
+          "title": "{hostname}: Network connectivity lost{entity_suffix}",
+          "body": "The node has lost network connectivity.\nReason: {reason}",
+          "label": "Network connectivity lost"
+        },
+        "network_latency": {
+          "title": "{hostname}: High network latency — {value}ms",
+          "body": "Latency to gateway: {value}ms (threshold: {threshold}ms).\nThis may indicate network congestion or hardware issues.",
+          "label": "High network latency"
+        },
+        "auth_fail": {
+          "title": "{hostname}: Authentication failure",
+          "body": "Failed login attempt detected.\nSource IP: {source_ip}\nUser: {username}\nService: {service}",
+          "label": "Authentication failure"
+        },
+        "ip_block": {
+          "title": "{hostname}: IP blocked by Fail2Ban",
+          "body": "IP address {source_ip} has been banned.\nJail: {jail}\nFailed attempts: {failures}",
+          "label": "IP blocked by Fail2Ban"
+        },
+        "firewall_issue": {
+          "title": "{hostname}: Firewall issue detected{entity_suffix}",
+          "body": "A firewall configuration issue has been detected.\nReason: {reason}",
+          "label": "Firewall issue detected"
+        },
+        "user_permission_change": {
+          "title": "{hostname}: User permission changed",
+          "body": "User: {username}\nChange: {change_details}",
+          "label": "User permission changed"
+        },
+        "split_brain": {
+          "title": "{hostname}: Cluster event reported",
+          "body": "A cluster event was reported:\n{reason}",
+          "label": "Cluster event"
+        },
+        "node_disconnect": {
+          "title": "{hostname}: Lost contact with node {node_name}",
+          "body": "Node {node_name} has been absent from this node's cluster membership for over a minute.",
+          "label": "Node contact lost"
+        },
+        "node_reconnect": {
+          "title": "{hostname}: Contact with node {node_name} restored",
+          "body": "Node {node_name} is back in this node's cluster membership.",
+          "label": "Node contact restored"
+        },
+        "system_startup": {
+          "title": "{hostname}: {reason}",
+          "body": "{summary}",
+          "label": "System startup report"
+        },
+        "system_shutdown": {
+          "title": "{hostname}: System shutting down",
+          "body": "The node is shutting down.\n{reason}",
+          "label": "System shutting down"
+        },
+        "system_reboot": {
+          "title": "{hostname}: System rebooting",
+          "body": "The node is rebooting.\n{reason}",
+          "label": "System rebooting"
+        },
+        "system_restore_completed": {
+          "title": "{hostname}: Host restore finished",
+          "body": "Post-restore tasks completed in background.\n\nGuest configurations copied: {guests}\nBind-mount stub directories created: {stubs}\nStale node dirs removed: {stale_nodes}\nComponents reinstalled: {components}\nDuration: {duration}\n{warnings_block}",
+          "label": "Host restore completed"
+        },
+        "system_problem": {
+          "title": "{hostname}: System problem detected{entity_suffix}",
+          "body": "A system-level problem has been detected.\nReason: {reason}",
+          "label": "System problem detected"
+        },
+        "service_fail": {
+          "title": "{hostname}: Service failed — {service_name}",
+          "body": "System service \"{service_name}\" has failed.\nReason: {reason}",
+          "label": "Service failed"
+        },
+        "oom_kill": {
+          "title": "{hostname}: OOM Kill — {process}",
+          "body": "Process \"{process}\" was killed by the Out-of-Memory manager.\n{reason}",
+          "label": "Out of memory kill"
+        },
+        "service_fail_batch": {
+          "title": "{hostname}: {service_count} services failed{entity_suffix}",
+          "body": "{reason}",
+          "label": "Service fail batch"
+        },
+        "cron_output": {
+          "title": "{hostname}: {pve_title}",
+          "body": "{reason}",
+          "label": "Cron job output (per-cron stdout via mail)"
+        },
+        "system_mail": {
+          "title": "{hostname}: {pve_title}",
+          "body": "{reason}",
+          "label": "Smartd / mail bounces (PVE system mail)"
+        },
+        "apt_listchanges": {
+          "title": "{hostname}: {pve_title}",
+          "body": "Upstream package information forwarded by Proxmox VE through apt-listchanges. The following text comes from the package maintainer and is not a ProxMenux recommendation.\n\n{reason}",
+          "label": "apt-listchanges package notices"
+        },
+        "custom": {
+          "title": "{title}",
+          "body": "{message}",
+          "label": "Script and API notifications"
+        },
+        "webhook_test": {
+          "title": "{hostname}: Webhook test received",
+          "body": "PVE webhook connectivity test successful.\n{reason}",
+          "label": "Webhook test"
+        },
+        "update_available": {
+          "title": "{hostname}: Updates available",
+          "body": "Total updates: {total_count}\nSecurity: {security_count}\nProxmox: {pve_count}\nKernel: {kernel_count}\nImportant packages:\n{important_list}",
+          "label": "Updates available (legacy)"
+        },
+        "unknown_persistent": {
+          "title": "{hostname}: Check unavailable - {category}{entity_suffix}",
+          "body": "Health check for {category} has been unavailable for 3+ cycles.\n{reason}",
+          "label": "Check unavailable"
+        },
+        "health_persistent": {
+          "title": "{hostname}: {count} active health issue(s){entity_suffix}",
+          "body": "The following health issues remain unresolved:\n{issue_list}\n\nThis digest is sent once every 24 hours while issues persist.",
+          "label": "Active health issues (daily)"
+        },
+        "health_issue_new": {
+          "title": "{hostname}: New health issue — {category}{entity_suffix}",
+          "body": "New {severity} issue detected in: {category}\nDetails: {reason}",
+          "label": "New health issue"
+        },
+        "health_issue_resolved": {
+          "title": "{hostname}: Resolved - {category}{entity_suffix}",
+          "body": "{category} issue has been resolved.\n{reason}\nDuration: {duration}",
+          "label": "Health issue resolved"
+        },
+        "update_summary": {
+          "title": "{hostname}: Updates available",
+          "body": "Total updates: {total_count}\nSecurity updates: {security_count}\nProxmox-related updates: {pve_count}\nKernel updates: {kernel_count}\nImportant packages:\n{important_list}",
+          "label": "Host package updates"
+        },
+        "pve_update": {
+          "title": "{hostname}: Proxmox VE {new_version} available",
+          "body": "A new Proxmox VE release is available.\nCurrent: {current_version}\nNew: {new_version}\n{details}",
+          "label": "Proxmox VE update available"
+        },
+        "update_complete": {
+          "title": "{hostname}: System update completed",
+          "body": "System packages have been successfully updated.\n{details}",
+          "label": "Host update completed"
+        },
+        "ai_model_migrated": {
+          "title": "{hostname}: AI model updated",
+          "body": "The AI model for notifications has been automatically updated.\nProvider: {provider}\nPrevious model: {old_model}\nNew model: {new_model}\n\n{message}",
+          "label": "AI model auto-updated"
+        },
+        "proxmenux_update": {
+          "title": "{hostname}: ProxMenux {new_version} available",
+          "body": "A new version of ProxMenux is available.\nCurrent: {current_version}\nNew: {new_version}",
+          "label": "ProxMenux update available"
+        },
+        "mount_stale": {
+          "title": "{hostname}: stale remote mount {mount_target}",
+          "body": "Remote mount {mount_target} ({fstype}) from {mount_source} is stale{lxc_scope}.\nStat timed out or returned an error: {error}\n\nApps writing to this path will silently land on the underlying filesystem and may fill the disk. Remount or fix connectivity ASAP.",
+          "label": "Remote mount stale"
+        },
+        "mount_readonly": {
+          "title": "{hostname}: remote mount {mount_target} is read-only",
+          "body": "Remote mount {mount_target} ({fstype}) from {mount_source} is mounted read-only{lxc_scope}. Writes will fail. If this was unintentional, remount with rw.",
+          "label": "Remote mount read-only"
+        },
+        "lxc_disk_low": {
+          "title": "{hostname}: CT {vmid} rootfs at {usage_percent}%",
+          "body": "CT {vmid} ({name}) rootfs is at {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nA full LXC rootfs prevents the container from booting cleanly. Either expand the rootfs (pct resize {vmid} rootfs +1G) or free space inside the container.",
+          "label": "LXC rootfs near full"
+        },
+        "guest_snapshot_old": {
+          "title": "{hostname}: old snapshot on {guest}",
+          "body": "Snapshot {snapshot} on {guest} was created on {created}. The age limit is {days} d.",
+          "label": "Guest snapshot older than the limit"
+        },
+        "vm_disk_low": {
+          "title": "{hostname}: VM {vmid} filesystems at {usage_percent}%",
+          "body": "VM {vmid} ({name}) guest filesystems are at {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nReported by the QEMU guest agent. Includes every persistent filesystem the guest mounts on a block device — virtual disks and PCI-passthrough drives alike. Free up space inside the guest or expand the affected storage before writes start to fail.",
+          "label": "VM filesystems near full"
+        },
+        "lxc_mount_low": {
+          "title": "{hostname}: CT {vmid} mount {mount} at {usage_percent}%",
+          "body": "Mount {mount} inside CT {vmid} ({name}) is at {usage_percent}% used.\nFilesystem type: {fstype}\n\nA full mount inside a container often blocks the application silently — writes either fail or, worse, land on the rootfs and trigger the rootfs alert next. Free up space on the mount or expand it.",
+          "label": "LXC mount near full"
+        },
+        "pve_storage_full": {
+          "title": "{hostname}: PVE storage {storage_name} at {usage_percent}%",
+          "body": "Proxmox storage \"{storage_name}\" (type: {storage_type}) is at {usage_percent}% used.\n\nOnce full, no new VM/CT can be provisioned and existing guests may fail to write. Move/delete unused volumes or expand the underlying pool/LV/RBD image.",
+          "label": "PVE storage near full"
+        },
+        "zfs_pool_full": {
+          "title": "{hostname}: ZFS pool {pool_name} at {usage_percent}%",
+          "body": "ZFS pool \"{pool_name}\" is at {usage_percent}% capacity.\n\nZFS performance and write reliability degrade sharply above ~80% capacity (CoW needs free space for new blocks). Free up snapshots, prune old datasets, or add more vdevs to the pool.",
+          "label": "ZFS pool near full"
+        },
+        "post_install_update": {
+          "title": "{hostname}: {count} ProxMenux optimization update(s) available",
+          "body": "{count} ProxMenux optimization update(s) available on this host.\n\n🛠️ Available versions:\n{tool_list}\n\n💡 Apply from:\n  • ProxMenux Monitor → Settings → ProxMenux Optimizations\n  • Or open the ProxMenux menu → Settings post-install Proxmox → \"Apply available updates\"",
+          "label": "ProxMenux optimization updates available"
+        },
+        "secure_gateway_update_available": {
+          "title": "{hostname}: {app_name} update available{update_title_suffix}",
+          "body": "{app_name} (managed by ProxMenux) has 📦 {package_count} package update(s) pending in its container.\n{version_line}\n\n💡 Open ProxMenux Monitor > Security > Secure Gateway and click \"Update\" to apply.\n\n🗂️ Packages:\n{package_list}",
+          "label": "Secure Gateway update available"
+        },
+        "nvidia_driver_update_available": {
+          "title": "{hostname}: NVIDIA driver update available — v{latest_version}",
+          "body": "A newer maintenance release is available for the installed NVIDIA driver branch.\n🔹 Currently installed: v{current_version}\n🟢 Latest available:    v{latest_version}\n\n{upgrade_reason}\n\n💡 To reinstall:\n  • From the ProxMenux post-install menu: {menu_label}\n\nReinstalling rebuilds the DKMS module against the running kernel and requires a reboot to load the new driver.",
+          "label": "NVIDIA driver update available"
+        },
+        "coral_driver_update_available": {
+          "title": "{hostname}: Coral TPU driver update available — {latest_version}",
+          "body": "A newer {variant_label} is available.\n🔹 Currently installed: {current_version}\n🟢 Latest available:    {latest_version}\n\n{upgrade_reason}\n\n💡 To reinstall:\n  • From the ProxMenux post-install menu: {menu_label}\n\n{reboot_note}",
+          "label": "Coral TPU driver update available"
+        },
+        "burst_auth_fail": {
+          "title": "{hostname}: +{count} more auth failures in {window}",
+          "body": "+{count} additional authentication failures detected in {window} ({total_count} total).\nSources: {entity_list}",
+          "label": "Auth failures burst"
+        },
+        "burst_ip_block": {
+          "title": "{hostname}: Fail2Ban banned +{count} more IPs in {window}",
+          "body": "+{count} additional IPs banned by Fail2Ban in {window} ({total_count} total).\nIPs: {entity_list}",
+          "label": "IP block burst"
+        },
+        "burst_disk_io": {
+          "title": "{hostname}: +{count} more disk I/O errors on {entity_list}",
+          "body": "+{count} additional I/O errors detected in {window} ({total_count} total).\nDevices: {entity_list}",
+          "label": "Disk I/O burst"
+        },
+        "burst_cluster": {
+          "title": "{hostname}: Cluster flapping detected (+{count} more changes)",
+          "body": "Cluster state changed +{count} more times in {window} ({total_count} total).\nNodes: {entity_list}",
+          "label": "Cluster flapping burst"
+        },
+        "burst_service_fail": {
+          "title": "{hostname}: +{count} more services failed in {window}",
+          "body": "+{count} additional service failures detected in {window} ({total_count} total).\n\nAdditional failures:\n{details}",
+          "label": "Service fail burst"
+        },
+        "burst_system": {
+          "title": "{hostname}: +{count} more system problems in {window}",
+          "body": "+{count} additional system problems detected in {window} ({total_count} total).\n\nAdditional issues:\n{details}",
+          "label": "System problems burst"
+        },
+        "burst_generic": {
+          "title": "{hostname}: {event_type} (+{count} more in {window})",
+          "body": "{event_type}: {count} more in {window} ({total_count} in total).\n\nAdditional events:\n{details}",
+          "label": "Generic burst"
+        },
+        "kernel_warning": {
+          "title": "{hostname}: Kernel diagnostic event detected",
+          "body": "The kernel recorded a diagnostic event: {kernel_details}",
+          "label": "Kernel warnings and diagnostic traces"
+        }
+      },
+      "lxcUpdate": {
+        "status": {
+          "success": "succeeded",
+          "failure": "failed",
+          "partial": "completed partially",
+          "deferred": "deferred",
+          "skipped": "skipped"
+        },
+        "source": {
+          "scheduled": "Scheduled",
+          "manual": "Manual"
+        },
+        "sourceLabel": "Source",
+        "targets": "Targets",
+        "osPending": "OS packages pending: {before} → {after}",
+        "osUnverified": "OS packages: update command executed; result not verified",
+        "applications": "Applications: {items}",
+        "applicationsUnverified": "Applications: updater executed; no tracked version change was observed",
+        "dockerEngineChange": "Docker Engine: {before} → {after}",
+        "dockerEngineVerified": "Docker Engine: verified at {version}",
+        "dockerEngineUnverified": "Docker Engine: update command executed; version not verified",
+        "dockerImagesPending": "Docker images pending: {before} → {after}",
+        "dockerImagesChanged": "Docker images changed: {images}",
+        "deferredTargets": "Deferred targets: {targets}",
+        "reason": "Reason: {reason}",
+        "restartRequired": "Restart required: {value}",
+        "yes": "yes",
+        "no": "no",
+        "verificationPending": "Verification pending until the container is running",
+        "verificationWarning": "Verification warning: {error}",
+        "duration": "Duration: {duration}"
+      },
+      "fallback": {
+        "unknownTitle": "{hostname}: {event_type}",
+        "healthCheckDegraded": "Health check degraded",
+        "none": "none",
+        "temperatureAlertTitle": "{hostname}: Sensor temperature alert",
+        "temperatureAlertBody": "Temperature alert recorded without a complete measurement payload.",
+        "recordedReason": "Recorded reason: {reason}",
+        "recordedDetails": "Recorded details: {details}"
+      },
+      "fields": {
+        "vmid": "VM/CT",
+        "name": "Name",
+        "device": "Device",
+        "sourceIp": "Source IP",
+        "node": "Node",
+        "category": "Category",
+        "service": "Service",
+        "jail": "Jail",
+        "user": "User",
+        "count": "Count",
+        "window": "Window",
+        "affected": "Affected"
+      },
+      "vzdump": {
+        "size": "Size: {value}",
+        "duration": "Duration: {value}",
+        "file": "File",
+        "backups": "{count} backups",
+        "failed": "{count} failed",
+        "total": "Total: {value}",
+        "time": "Time: {value}"
+      },
+      "startup": {
+        "issuesTitle": "{hostname}: System startup - {count} issue(s) detected",
+        "completeTitle": "{hostname}: System startup completed",
+        "operational": "All systems operational.",
+        "vmCountOne": "{count} VM",
+        "vmCountMany": "{count} VMs",
+        "ctCountOne": "{count} CT",
+        "ctCountMany": "{count} CTs",
+        "started": "✅ {counts} started",
+        "vmFailed": "❌ VM failed: {name} - {reason}",
+        "ctFailed": "❌ CT failed: {name} - {reason}",
+        "unknownError": "unknown error",
+        "storageUnavailable": "⚠️ Storage: {count} unavailable ({names})",
+        "servicesFailed": "⚠️ Services: {count} failed ({names})",
+        "duration": "⏱️ Startup completed in {minutes} min"
+      },
+      "appUpdates": {
+        "singleTitle": "{hostname}: {app_name} update available on CT {vmid}",
+        "singleBody": "{app_name} on CT {vmid} ({ct_name}) has a new version:\n    {installed} → {latest}",
+        "emptyTitle": "{hostname}: Application updates available",
+        "emptyBody": "Application updates are available.",
+        "batchTitle": "{hostname}: {count} application updates available",
+        "batchLeadOneContainer": "{count} applications in {container_count} LXC container have a newer version:",
+        "batchLeadManyContainers": "{count} applications in {container_count} LXC containers have a newer version:",
+        "additional": "… {count} additional application(s)",
+        "app": "app",
+        "unknown": "unknown"
+      },
+      "healthDegraded": {
+        "categories": {
+          "cpu": "CPU usage and temperature",
+          "memory": "Memory and swap",
+          "storage": "Storage mounts and space",
+          "disks": "Disk I/O and errors",
+          "network": "Network interfaces",
+          "vms": "VMs and containers",
+          "services": "PVE services",
+          "logs": "System logs",
+          "updates": "System updates",
+          "security": "Security"
+        },
+        "severity": {
+          "critical": "Critical",
+          "warning": "Warning"
+        },
+        "singleTitle": "{hostname}: {severity} health status – {category}",
+        "multipleTitle": "{hostname}: {count} health checks degraded",
+        "multipleLine": "• {severity}: {category}\n  {reason}",
+        "reasons": {
+          "cpuSustained": "CPU is above {threshold}% for {duration}s."
+        }
+      },
+      "digest": {
+        "title": "{hostname}: 24h summary ({timestamp})",
+        "readFailed": "digest read failed: {error}",
+        "empty": "No INFO events buffered for this digest window.",
+        "lead": "{count} INFO events grouped by category:\n",
+        "more": "  • … and {count} more",
+        "footer": "(Critical/Warning events arrived at the time they happened, not in this digest.)",
+        "quietTitle": "{hostname}: {count} events buffered during Quiet Hours",
+        "groups": {
+          "vm_ct": "VM a CT",
+          "backup": "Backup",
+          "resources": "Resources",
+          "storage": "Storage",
+          "network": "Network",
+          "security": "Security",
+          "cluster": "Cluster",
+          "services": "Services",
+          "health": "Health",
+          "updates": "Updates",
+          "hardware": "Hardware",
+          "system": "System",
+          "other": "Other"
+        }
+      },
+      "test": {
+        "title": "ProxMenux Test",
+        "welcome": "Welcome to ProxMenux Monitor!",
+        "verify": "This is a test message to verify your notification channel is working correctly.",
+        "configuration": "Channel configuration:",
+        "iconsEnabled": "Icons: enabled",
+        "iconsDisabled": "Icons: disabled",
+        "aiEnabled": "AI: enabled ({info})",
+        "aiDisabled": "AI: disabled",
+        "alerts": "You will receive alerts about system events, health status changes, and security incidents.",
+        "photoCaption": "You can use this image as the profile photo for your notification bot."
+      },
+      "channels": {
+        "discord": {
+          "category": "Category",
+          "host": "Host",
+          "severity": "Severity"
+        },
+        "email": {
+          "report": "{group} Report",
+          "details": "Details",
+          "host": "Host",
+          "footer": "ProxMenux Notification Service",
+          "severity": {
+            "critical": "Critical",
+            "warning": "Warning",
+            "info": "Information",
+            "ok": "Resolved",
+            "default": "Notice"
+          },
+          "groups": {
+            "vm_ct": "Virtual Machine / Container",
+            "backup": "Backup & Snapshot",
+            "resources": "System Resources",
+            "storage": "Storage",
+            "network": "Network",
+            "security": "Security",
+            "cluster": "Cluster",
+            "services": "System Services",
+            "health": "Health Monitor",
+            "updates": "System Updates",
+            "system": "System",
+            "hardware": "Hardware",
+            "other": "System Notification"
+          },
+          "fields": {
+            "vmCtId": "VM/CT ID",
+            "name": "Name",
+            "action": "Action",
+            "targetNode": "Target Node",
+            "reason": "Reason",
+            "storage": "Storage",
+            "status": "Status",
+            "size": "Size",
+            "duration": "Duration",
+            "snapshot": "Snapshot",
+            "metric": "Metric",
+            "currentValue": "Current Value",
+            "threshold": "Threshold",
+            "cpuCores": "CPU Cores",
+            "memory": "Memory",
+            "temperature": "Temperature",
+            "mountPoint": "Mount Point",
+            "usage": "Usage",
+            "available": "Available",
+            "device": "Device",
+            "severity": "Severity",
+            "storageName": "Storage Name",
+            "type": "Type",
+            "interface": "Interface",
+            "latency": "Latency",
+            "event": "Event",
+            "sourceIp": "Source IP",
+            "username": "Username",
+            "service": "Service",
+            "jail": "Jail",
+            "failures": "Failures",
+            "change": "Change",
+            "node": "Node",
+            "quorum": "Quorum",
+            "nodesAffected": "Nodes Affected",
+            "process": "Process",
+            "category": "Category",
+            "previousSeverity": "Previous Severity",
+            "activeIssues": "Active Issues",
+            "totalUpdates": "Total Updates",
+            "securityUpdates": "Security Updates",
+            "proxmoxUpdates": "Proxmox Updates",
+            "kernelUpdates": "Kernel Updates",
+            "importantPackages": "Important Packages",
+            "currentVersion": "Current Version",
+            "newVersion": "New Version",
+            "channel": "Channel"
+          },
+          "status": {
+            "failed": "Failed",
+            "completed": "Completed",
+            "started": "Started",
+            "unconfirmed": "Unconfirmed",
+            "completed_with_warnings": "Completed with warnings"
+          }
+        }
+      },
+      "temperature": {
+        "sampleSpan": "High samples span {duration}."
+      },
+      "backup": {
+        "unconfirmedTitle": "{hostname}: Backup outcome unconfirmed",
+        "confirmedTitle": "{hostname}: Backup complete",
+        "confirmedBody": "Backup completed successfully.",
+        "errorTitle": "{hostname}: Backup error reported",
+        "errorBody": "The backup report contains an error.",
+        "unconfirmedBody": "The backup outcome is not confirmed.",
+        "warningTitle": "{hostname}: Backup completed with warnings",
+        "warningBody": "Backup completed with warnings.",
+        "diagnosticsOmitted": "Additional diagnostic lines or text omitted: {count}. Original report retained.",
+        "quotaCause": "A storage quota prevented the backup from completing.",
+        "quotaAffected": "Backups {ids}: a storage quota prevented completion.",
+        "quotaCheck": "Check the quota of backup storage {storage} before retrying.",
+        "causeMissing": "Backups {ids}: the summary does not identify the cause; check the full logs of those tasks."
+      }
+    }
+  },
   "monitorLinks": {
     "thisNode": "This node",
     "checking": "Checking nodes…",
@@ -7879,5 +9617,134 @@
     "invalidJson": "Invalid JSON response from {endpoint}",
     "unauthorized": "Unauthorized: {endpoint}",
     "forbidden": "Your profile does not allow this action."
+  },
+  "plugins": {
+    "back": "Back",
+    "openWindow": "Open in a new window",
+    "status": {
+      "installing": "Installing",
+      "updating": "Updating",
+      "install_failed": "Installation failed",
+      "update_failed": "Update failed",
+      "installingNote": "The installer did not finish. Run it again to complete the installation.",
+      "updatingNote": "The update did not finish. Run it again to complete it.",
+      "install_failedNote": "The installer failed. Check its output and run it again.",
+      "update_failedNote": "The update failed. Check its output and run it again.",
+      "uninstalling": "Uninstalling",
+      "uninstall_failed": "Uninstall incomplete",
+      "uninstallingNote": "The uninstaller did not finish. Run it again to complete the uninstall.",
+      "uninstall_failedNote": "The uninstaller failed, so the uninstall is incomplete. Check its output and run it again."
+    },
+    "permissions": {
+      "root": "Runs its service or its collector as root (the collector still in a read-only system)",
+      "hostService": "Installs a service on the host",
+      "lxcApp": "Creates an LXC container for its app",
+      "networkAny": "Connects to any network address",
+      "monitorApi": "Reads the Monitor API with a read-only token of its own, revoked when it is uninstalled"
+    },
+    "unsupported": {
+      "product": "This plugin is not for this Proxmox product.",
+      "architecture": "This plugin is not for the architecture of this server.",
+      "monitor": "This plugin needs a newer version of ProxMenux Monitor.",
+      "hardware": "This plugin is only for {hardware}."
+    },
+    "catalog": {
+      "thirdParty": "Third-party repository",
+      "updateAvailable": "Update available",
+      "installed": "Installed",
+      "loadFailed": "Could not load the plugins.",
+      "empty": "No plugins are available for this server.",
+      "terminalInstall": "Install {name}",
+      "terminalUpdate": "Update {name}",
+      "terminalDescription": "The installer of the plugin, run from its folder.",
+      "actionFailed": "The action failed.",
+      "version": "Version",
+      "page": "Page",
+      "size": "Size",
+      "author": "Author",
+      "license": "License",
+      "port": "Port",
+      "repository": "Repository",
+      "asks": "What it asks for",
+      "runsOnHost": "Runs its app on this server, on port {port}",
+      "keepsData": "Keeps its data in",
+      "homepage": "Website",
+      "thirdPartyNote": "ProxMenux does not review the repository {name}. Installing from it is your responsibility.",
+      "otherSource": "A plugin with this id is already installed from another source.",
+      "standalone": "Standalone",
+      "standaloneHint": "It keeps its own address ({address}) and its own sign-in, without a tab in the Monitor.",
+      "updateNote": "A new version of the plugin is available: {from} → {to}.",
+      "confirmInstall": "This plugin asks for full access to the host. Type {id} to confirm.",
+      "confirmUpdate": "The new version asks for new permissions or packages, or moves its app to another port. Type {id} to confirm.",
+      "install": "Install",
+      "update": "Update the plugin to {version}",
+      "retry": "Run it again",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "orphan": "No origin",
+      "orphanNote": "Its repository was removed or it was copied by hand: it keeps working, without updates.",
+      "invalidNote": "Its manifest is not valid: {problems}",
+      "filterAll": "All",
+      "pluginVersion": "Plugin version",
+      "address": "Address:",
+      "uninstall": "Uninstall",
+      "uninstallTitle": "Uninstall {name}?",
+      "uninstallRemoves": "Removes the plugin and its tab from this server.",
+      "uninstallRuns": "Runs the uninstaller of its app in the terminal.",
+      "uninstallKeeps": "Keeps the data of the app in",
+      "terminalUninstall": "Uninstall {name}",
+      "installsPackages": "Installs the packages",
+      "hardware": "Hardware",
+      "service": "Service",
+      "serviceHint": "It runs as a service on this server, without a web interface of its own.",
+      "program": "Program on this server",
+      "programHint": "Its installer adds to this server the program its blocks read their data from.",
+      "forceRemove": "Remove without the uninstaller",
+      "forceRemoveTitle": "Remove {name} without its uninstaller?",
+      "forceRemoveNote": "Removes the plugin and its tab from the Monitor without running the uninstaller again. What its app installed on the server stays there.",
+      "integrated": "Inside the Monitor (recommended)",
+      "integratedHint": "It opens in a tab of the {page} page with your Monitor session, without a sign-in of its own, and is reached only through the Monitor.",
+      "integratedInstalled": "It opens in a tab of the {page} page of the Monitor."
+    },
+    "repositories": {
+      "title": "Plugin repositories",
+      "description": "Where the plugins of the Catalog come from: the official ones, which come with ProxMenux, and the git repositories you add.",
+      "refresh": "Check for updates",
+      "empty": "No repositories added.",
+      "official": "Official",
+      "unreviewed": "Not reviewed",
+      "count": "Plugins: {count}",
+      "officialNote": "Come with each ProxMenux update",
+      "checked": "checked {date}",
+      "invalid": "{id} is not shown",
+      "remove": "Remove",
+      "removeNote": "Its installed plugins keep working, without updates.",
+      "warning": "ProxMenux does not review the repositories you add. Installing plugins from them is your responsibility.",
+      "address": "Repository address",
+      "add": "Add",
+      "loadFailed": "Could not load the repositories.",
+      "failed": "The action failed.",
+      "summary": "{count} added",
+      "onlyOfficial": "Only the official plugins",
+      "manage": "Manage"
+    },
+    "blocks": {
+      "yes": "Yes",
+      "no": "No",
+      "from": "From the plugin {name}",
+      "waiting": "Waiting for its first reading…",
+      "updated": "Updated {date}",
+      "status": {
+        "ok": "OK",
+        "warning": "Warning",
+        "critical": "Critical",
+        "error": "Error",
+        "off": "Off"
+      }
+    },
+    "tab": {
+      "failed": "{name} could not be opened.",
+      "retry": "Try again"
+    }
   }
 }

@@ -168,6 +168,149 @@ def missing_sources(config):
             and not Path(value.split(',', 1)[0]).exists()]
 
 
+FSTAB = Path('/etc/fstab')
+STORAGE_CONFIG = Path('/etc/pve/storage.cfg')
+# Storages Proxmox mounts itself, by default below /mnt/pve.
+MOUNTED_STORAGES = ('nfs', 'cifs', 'cephfs', 'glusterfs')
+
+
+def _inside(path, root):
+    return path == root or path.startswith(root.rstrip('/') + '/')
+
+
+def _storage_sections(text):
+    sections = []
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        if not line[0].isspace() and ':' in line:
+            kind, _, name = line.partition(':')
+            sections.append((kind.strip(), name.strip(), {}))
+        elif sections:
+            key, _, value = line.strip().partition(' ')
+            sections[-1][2][key] = value.strip()
+    return sections
+
+
+def declared_mountpoints(fstab=None, storage_config=None, node=None):
+    """The mount points the host declares, with the file that declares each:
+    /etc/fstab and the storages of Proxmox this node mounts."""
+    fstab, storage_config = fstab or FSTAB, storage_config or STORAGE_CONFIG
+    node = node or os.uname().nodename.split('.')[0]
+    found = []
+    try:
+        lines = fstab.read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 3 or fields[0].startswith('#') or fields[2] == 'swap':
+            continue
+        point = os.path.normpath(_field(fields[1]))
+        if point.startswith('/') and point != '/':
+            found.append((point, str(fstab)))
+    try:
+        text = storage_config.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        text = ''
+    for kind, name, settings in _storage_sections(text):
+        # A storage that is disabled, or kept for other nodes, is not mounted here.
+        nodes = [value.strip() for value in settings.get('nodes', '').split(',') if value.strip()]
+        if 'disable' in settings or (nodes and node not in nodes):
+            continue
+        point = None
+        if kind in MOUNTED_STORAGES:
+            point = settings.get('path') or f'/mnt/pve/{name}'
+        elif kind in ('dir', 'btrfs') and settings.get('is_mountpoint', 'no') not in ('no', '0', 'off', ''):
+            marker = settings['is_mountpoint']
+            point = marker if marker.startswith('/') else settings.get('path')
+        if point and point.startswith('/') and point != '/':
+            found.append((os.path.normpath(point), str(storage_config)))
+    return found
+
+
+def mounted_points(mountinfo=None):
+    try:
+        lines = (mountinfo or MOUNTINFO).read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return set()
+    return {_field(fields[4]) for fields in (line.split() for line in lines) if len(fields) > 4}
+
+
+def unmounted_mountpoint(path, fstab=None, storage_config=None, mountinfo=None, node=None):
+    """The declared mount point holding `path` that is not mounted now, with
+    the file that declares it: what is written there lands on the disk below
+    and is hidden once it is mounted. None when there is none or the host does
+    not tell what is mounted."""
+    mounted = mounted_points(mountinfo)
+    if not mounted:
+        return None
+    path = os.path.normpath(path)
+    missing = [(point, origin) for point, origin in declared_mountpoints(fstab, storage_config, node)
+               if _inside(path, point) and point not in mounted]
+    return max(missing, key=lambda item: len(item[0])) if missing else None
+
+
+def refuse_unmounted(source):
+    """A missing host directory is never created below a declared mount point
+    that is not mounted: it would land on the disk below and be hidden later."""
+    if os.path.lexists(source):
+        return
+    found = unmounted_mountpoint(source)
+    if found:
+        raise ValueError(f"{translate('The host directory is below a mount point that is not mounted:')} "
+                         f"{source} ({found[0]})")
+
+
+SYSTEM_PATHS = ('/dev', '/proc', '/sys', '/run', '/var/run', '/etc', '/usr', '/bin', '/sbin', '/lib', '/lib64', '/boot')
+
+
+def can_write(path, uid, gid):
+    """Whether this identity of the host can create files in an existing
+    directory, by its owner, its group, everybody else or an ACL entry. The
+    root user of the host, as a privileged container runs, always can."""
+    try:
+        status = os.stat(path)
+    except OSError:
+        return False
+    if uid == 0:
+        return True
+    if status.st_uid == uid:
+        bits = status.st_mode >> 6
+    elif status.st_gid == gid:
+        bits = status.st_mode >> 3
+    else:
+        bits = status.st_mode
+    if bits & 3 == 3:
+        return True
+    try:
+        listing = subprocess.run(['getfacl', '-cpn', path], capture_output=True, text=True, check=False).stdout
+    except OSError:
+        return False
+    for line in listing.splitlines():
+        fields = line.split(':')
+        if (len(fields) >= 3 and fields[0] in ('user', 'group') and fields[1] == str(uid if fields[0] == 'user' else gid)
+                and 'w' in fields[2][:3] and 'x' in fields[2][:3]):
+            return True
+    return False
+
+
+def unwritable(source, uid, gid, target=''):
+    """Whether an application writing as uid:gid on the host cannot create
+    files in an existing host directory it mounts. Directories of the system
+    are left out: what a recipe mounts from them is not data it writes."""
+    values = [os.path.normpath(value) for value in (source, target) if value]
+    if any(_inside(value, root) for value in values for root in SYSTEM_PATHS):
+        return False
+    return os.path.isdir(source) and not can_write(source, uid, gid)
+
+
+def unwritable_warning(source, uid, gid):
+    text = translate('The application cannot write to this existing host directory; give its user and group on '
+                     'the host write access to it, or choose another directory:')
+    return f'{text} {source} (UID {uid}, GID {gid})'
+
+
 def capture_sources(config):
     result = {}
     for key, value in parse_config(config).items():
@@ -176,3 +319,21 @@ def capture_sources(config):
             if source.startswith('/'):
                 result[source] = snapshot(source)
     return result
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == 'refuse-unmounted':
+        try:
+            refuse_unmounted(sys.argv[2])
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            raise SystemExit(1)
+    elif len(sys.argv) == 6 and sys.argv[1] == 'unwritable' and sys.argv[4].isdigit() and sys.argv[5].isdigit():
+        # Exit 0 and the warning when the application cannot write there.
+        source, target, uid, gid = sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+        if not unwritable(source, uid, gid, target):
+            raise SystemExit(1)
+        print(unwritable_warning(source, uid, gid))
+    else:
+        raise SystemExit('usage: oci_host_mounts.py refuse-unmounted PATH | unwritable PATH TARGET UID GID')

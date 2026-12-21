@@ -120,6 +120,7 @@ class RemovalCleanupTests(unittest.TestCase):
         logs.mkdir(exist_ok=True)
         with patch.object(oci_remove.oci_console, "LOG_DIR", logs), \
              patch.object(oci_remove.instances, "guest_exists", lambda vmid: vmid in existing), \
+             patch.object(oci_remove.instances, "cluster_guests", lambda: {vmid: "lxc" for vmid in existing}), \
              patch.object(oci_remove.instances, "has_contract", lambda root, vmid: (root / str(vmid) / "oci-compose.json").exists()), \
              patch.object(oci_remove.instances, "release_orphan", self.retire):
             return oci_remove.sweep_orphans(registry), registry, logs
@@ -134,7 +135,9 @@ class RemovalCleanupTests(unittest.TestCase):
     def test_sweep_removes_what_is_left_of_containers_that_no_longer_exist(self):
         registry = self.root / "instances"
         (registry / "151").mkdir(parents=True)
-        (registry / "151/oci-compose.json").write_text("{}")
+        (registry / "151/oci-compose.json").write_text(json.dumps({
+            "schema_version": 1, "vmid": 151, "installation_id": "11111111-2222-4333-8444-555555555555",
+            "status": "installed", "deployment": {}}))
         (self.legacy / "9901.proxmenux-sysctls").write_text("x\n")
         (self.cluster / "100.sysctls").write_text("x\n")
         cleaned, registry, logs = self.sweep(existing={100})
@@ -156,20 +159,27 @@ class RemovalCleanupTests(unittest.TestCase):
     def test_sweep_keeps_an_operation_left_halfway(self):
         registry = self.root / "instances"
         (registry / "152").mkdir(parents=True)
-        (registry / "152/oci-compose.json").write_text(json.dumps({"pending_transaction": "x"}))
+        (registry / "152/oci-compose.json").write_text(json.dumps({
+            "schema_version": 1, "vmid": 152, "installation_id": "11111111-2222-4333-8444-555555555556",
+            "status": "updating", "deployment": {}, "pending_transaction": "x"}))
         (self.cluster / "152.sysctls").write_text("x\n")
         self.assertEqual(self.sweep()[0], [])
         self.assertTrue((self.cluster / "152.sysctls").exists())
 
     def test_private_network_of_a_stack_and_of_an_arr_suite_application(self):
         stack = {"stack": {"deployment": {"network": {"private_bridge": "vmbr10", "private_subnet": "10.77.0.0/24"}}}}
-        suite = {"deployment": {"network": {"bridge": "vmbr11", "ipv4": "10.77.1.31/24"}}}
-        lan = {"deployment": {"network": {"bridge": "vmbr0", "ipv4": "192.168.0.40/24"}}}
-        dhcp = {"deployment": {"network": {"bridge": "vmbr0", "ipv4": "dhcp"}}}
-        self.assertEqual(oci_remove.private_bridge(stack), "vmbr10")
-        self.assertEqual(oci_remove.private_bridge(suite), "vmbr11")
-        self.assertIsNone(oci_remove.private_bridge(lan))
-        self.assertIsNone(oci_remove.private_bridge(dhcp))
+        suite = {"deployment": {"network": {"bridge": "vmbr11", "ipv4": "10.77.1.31/24"}, "stack_managed": False}}
+        lan = {"deployment": {"network": {"bridge": "vmbr0", "ipv4": "192.168.0.40/24"}, "stack_managed": False}}
+        dhcp = {"deployment": {"network": {"bridge": "vmbr0", "ipv4": "dhcp"}, "stack_managed": False}}
+        self.assertEqual(oci_remove.private_network(stack), ("vmbr10", "10.77.0.0/24"))
+        self.assertEqual(oci_remove.private_network(suite), ("vmbr11", "10.77.1.0/24"))
+        self.assertIsNone(oci_remove.private_network(lan))
+        self.assertIsNone(oci_remove.private_network(dhcp))
+
+    def test_an_ordinary_application_on_a_lan_in_the_private_range_has_no_private_network(self):
+        # Its LAN bridge is never released, whatever the address.
+        app = {"deployment": {"network": {"bridge": "vmbr0", "ipv4": "10.77.0.40/16"}}}
+        self.assertIsNone(oci_remove.private_network(app))
 
     def test_the_suite_network_is_kept_while_another_application_uses_it(self):
         (self.nodes / "amd/lxc/180.conf").write_text("net0: name=eth0,bridge=vmbr11,ip=10.77.1.30/24\n")

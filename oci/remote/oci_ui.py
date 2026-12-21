@@ -36,6 +36,17 @@ def _load_language() -> str:
     return _language
 
 
+# The languages of the ProxMenux website (web/i18n/routing.ts).
+SITE_LOCALES = ("en", "es", "de", "fr", "it", "pt", "sk", "sv", "ru")
+
+
+def docs_locale() -> str:
+    """The language of the ProxMenux documentation links: the one of ProxMenux
+    when the website has it, English otherwise."""
+    language = _load_language()
+    return language if language in SITE_LOCALES else "en"
+
+
 def translate(text: str) -> str:
     global _cache
     if _load_language() == "en":

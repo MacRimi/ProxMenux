@@ -38,6 +38,8 @@ interface LxcRemoveDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onRemoved: (vmid: number) => void
+  /** Opens the removal of OCI manager Apps for a container it manages. */
+  onRemoveOci?: (vmid: number) => void
 }
 
 const resultStyle: Record<LxcRemovalTaskResult["state"], string> = {
@@ -56,7 +58,7 @@ function errorBody(error: unknown): { error?: string; preview?: RemovalPreview }
   return null
 }
 
-export function LxcRemoveDialog({ target, open, onOpenChange, onRemoved }: LxcRemoveDialogProps) {
+export function LxcRemoveDialog({ target, open, onOpenChange, onRemoved, onRemoveOci }: LxcRemoveDialogProps) {
   const t = useT()
   const [preview, setPreview] = useState<RemovalPreview | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -234,6 +236,9 @@ export function LxcRemoveDialog({ target, open, onOpenChange, onRemoved }: LxcRe
 
   const displayTarget = preview?.target.vmid === target?.vmid ? preview?.target : null
   const blocked = Boolean(displayTarget && preview && !preview.eligible)
+  // An OCI application has volumes, host directories, hooks and LXC lines of
+  // its own: they are not obstacles, and OCI manager Apps removes all of it.
+  const ociManaged = Boolean(blocked && preview?.reasons.includes("oci_managed") && onRemoveOci)
   const terminal = active?.result
   const previewErrorText = previewError === "target_changed"
     ? t("vmLxc.remove.targetChanged")
@@ -302,6 +307,10 @@ export function LxcRemoveDialog({ target, open, onOpenChange, onRemoved }: LxcRe
               </div>
             </div>
           </div>
+        ) : ociManaged ? (
+          <div className="rounded-md border border-blue-500/30 bg-blue-500/5 p-3 text-sm text-muted-foreground" role="status">
+            {t("vmLxc.remove.ociManaged")}
+          </div>
         ) : blocked && preview ? (
           <div className="rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm" role="alert">
             <p className="font-medium text-red-400">{t("vmLxc.remove.blocked")}</p>
@@ -349,8 +358,8 @@ export function LxcRemoveDialog({ target, open, onOpenChange, onRemoved }: LxcRe
         <DialogFooter className="gap-2 sm:gap-0">
           {terminal?.state === "unknown" && <Button type="button" variant="outline" onClick={refreshTask}>{t("vmLxc.remove.checkTask")}</Button>}
           {target && terminal?.state === "failed" && <Button type="button" variant="outline" onClick={reviewAfterFailure}>{t("vmLxc.remove.reviewAgain")}</Button>}
-          {!terminal && (previewError || blocked) && !confirmProtection && <Button type="button" variant="outline" onClick={() => void refreshPreview()} disabled={loadingPreview || submitting || changingProtection}>{t("vmLxc.remove.checkAgain")}</Button>}
-          {!terminal && blocked && preview?.protection_check && !confirmProtection && (
+          {!terminal && (previewError || blocked) && !ociManaged && !confirmProtection && <Button type="button" variant="outline" onClick={() => void refreshPreview()} disabled={loadingPreview || submitting || changingProtection}>{t("vmLxc.remove.checkAgain")}</Button>}
+          {!terminal && blocked && !ociManaged && preview?.protection_check && !confirmProtection && (
             <Button type="button" variant="outline" disabled={changingProtection} onClick={() => setConfirmProtection(true)}>
               {t("vmLxc.remove.reviewProtection")}
             </Button>
@@ -365,6 +374,15 @@ export function LxcRemoveDialog({ target, open, onOpenChange, onRemoved }: LxcRe
             <Button type="button" variant="outline" disabled={changingProtection} onClick={() => void disableProtection()}>
               {changingProtection && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t("vmLxc.remove.disableProtection")}
+            </Button>
+          )}
+          {target && !terminal && ociManaged && (
+            <Button type="button" variant="destructive" onClick={() => {
+              const vmid = target.vmid
+              changeOpen(false)
+              onRemoveOci?.(vmid)
+            }}>
+              {t("vmLxc.remove.removeWithOci")}
             </Button>
           )}
           {target && !terminal && !blocked && !previewError && (

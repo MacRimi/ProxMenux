@@ -1,0 +1,14 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "Run large mixture-of-experts language models such as Qwen4-35B-A3B on one GPU, with a web chat and OpenAI- and Anthropic-compatible APIs."
+    },
+    "description": {
+      "en_US": "Strata is an inference engine for large mixture-of-experts language models. It keeps the experts that do not fit the graphics card in system memory and runs them on the CPU, so models such as Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3.8-Flash-Next and Inkling-2-Mini run on a single consumer GPU. On the first start the container downloads the selected model from Hugging Face, prepares it for the card and serves it on port 8080: a web chat, an OpenAI-compatible API at /v1 and an Anthropic-compatible API for coding tools, all protected by an API key. The models, presets and tuning results are kept in /data, so image updates do not download them again. Strata needs a GPU: NVIDIA RTX 20 or newer with driver 580 or newer, NVIDIA GTX 10, Tesla P100 or V100 with driver 575 or newer, or AMD Radeon RX 9000, Radeon AI PRO R9700, RX 7000 or Ryzen AI Max. There is no CPU-only mode."
+    },
+    "screenshots": [
+      "https://raw.githubusercontent.com/Niko1221/Strata/eb6613fa60b2cf8ce565bd240950988ff67baf22/docs/media/app-chat.png",
+      "https://raw.githubusercontent.com/Niko1221/Strata/eb6613fa60b2cf8ce565bd240950988ff67baf22/docs/media/terminal-monitor.png"
+    ]
+  }
+}

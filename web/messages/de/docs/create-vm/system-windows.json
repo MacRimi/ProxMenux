@@ -230,6 +230,11 @@
     "heading": "Verwandte Themen",
     "items": [
       {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM aus Vorlage",
+        "tail": " — eine Windows-VM mit Cloudbase-Init als Vorlage vorbereiten und daraus VMs mit eigenem Namen, Passwort und Netzwerk erstellen."
+      },
+      {
         "href": "/docs/utils/UUp-Dump-ISO-Creator",
         "label": "UUP-Dump-ISO-Erstellung",
         "tail": " — aktuelle Windows-Installations-ISOs auf dem Proxmox-Host erstellen."

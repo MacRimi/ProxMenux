@@ -33,6 +33,16 @@ class GuessedEndpointCheckTests(unittest.TestCase):
         self.assertTrue(transaction.effective_healthcheck(GUESSED)['accept_non_http'])
         self.assertNotIn('accept_non_http', transaction.effective_healthcheck(DECLARED))
 
+    def test_a_saved_guessed_check_is_derived_again(self):
+        template = dict(GUESSED, container_contract={'environment': [{'name': 'DB_PORT', 'example': '3306'}]},
+                        proxmox={'installer_profile': {}})
+        saved = transaction.with_default_healthcheck({'template': template, 'deployment': {}})['template']
+        check = saved['proxmox']['installer_profile']['startup_healthcheck']
+        self.assertTrue(check['derived'] and check['accept_non_http'])
+        moved = transaction.effective_healthcheck(saved, {'DB_PORT': '3307'})
+        self.assertEqual((moved['port'], moved['accept_non_http']), (3307, True))
+        self.assertNotIn('derived', moved)
+
     def run_probe(self, exit_code, code='000', accept_non_http='true', any_status='true'):
         with tempfile.TemporaryDirectory() as directory:
             fake = Path(directory) / 'curl'

@@ -75,6 +75,16 @@ export function getAuthToken(): string | null {
  * @param options - Fetch options
  * @returns Promise with the response data
  */
+/**
+ * End the sessions of the integrated plugin apps in this browser, when the
+ * Monitor session ends. It only removes their cookies, so it needs no token.
+ */
+export function endPluginSessions(): Promise<void> {
+  return fetch(getApiUrl("/api/plugins/sign-out"), { method: "POST", credentials: "include", keepalive: true })
+    .then(() => undefined)
+    .catch(() => undefined)
+}
+
 export async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = getApiUrl(endpoint)
 

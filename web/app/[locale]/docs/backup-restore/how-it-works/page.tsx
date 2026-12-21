@@ -23,12 +23,12 @@ export async function generateMetadata({
       "proxmox rsync backup",
       "apply_cluster_postboot",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/how-it-works" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/how-it-works` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/how-it-works",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/how-it-works`,
     },
     twitter: {
       card: "summary_large_image",

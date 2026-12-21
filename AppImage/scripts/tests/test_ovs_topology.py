@@ -113,6 +113,7 @@ class OvsTopology(unittest.TestCase):
               'psutil': types.SimpleNamespace(net_if_addrs=lambda: dict.fromkeys(names, []),
                                              net_if_stats=lambda: stats,
                                              net_io_counters=lambda **kw: dict.fromkeys(names, counter) if kw else counter),
+              'net_if_status': types.SimpleNamespace(net_if_stats=lambda: stats),
               '_ensure_net_rate_sampler': lambda: None, '_compute_per_nic_rates_live': lambda _: {},
               '_is_bond_master': lambda _: False, '_is_physical_dev': lambda name: name.startswith('eno'),
               '_ethtool_max_speed': lambda _: 1000,

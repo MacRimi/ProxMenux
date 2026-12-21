@@ -33,7 +33,8 @@
 #   - Uninstall ProxMenux
 #       Always shown. Interactive uninstall with optional
 #       dependency removal (jq, dialog, python3-*, ...) and
-#       restoration of /root/.bashrc + /etc/motd backups.
+#       restoration of /root/.bashrc + /etc/motd backups. The
+#       records of the OCI applications (oci/instances) stay.
 # ==========================================================
 
 # Configuration ============================================
@@ -134,6 +135,15 @@ remove_usbip_sharing() {
         rm -rf /etc/proxmenux/usbip
     fi
     rmdir /etc/proxmenux 2>/dev/null || true
+}
+
+# The OCI watchdog runs from the engine removed with ProxMenux.
+remove_oci_watchdog() {
+    local unit=/etc/systemd/system/proxmenux-oci-watchdog.service
+    [[ -f "$unit" ]] || return 0
+    systemctl disable --now proxmenux-oci-watchdog.service >/dev/null 2>&1 || true
+    pmx_remove_file "$unit"
+    systemctl daemon-reload >/dev/null 2>&1 || true
 }
 
 uninstall_proxmenux_monitor() {
@@ -487,11 +497,12 @@ toggle_monitor_service() {
 MONITOR_SETUP_CODE_FILE="$BASE_DIR/monitor-setup-code"
 
 # How the Monitor is reached, as the Monitor reads its auth.json: undecided,
-# password, proxmox, read_only or open.
+# password, proxmox, read_only or open; unreadable when the file exists but
+# cannot be read, which keeps the Monitor closed.
 monitor_access_mode() {
     local auth_file="$MONITOR_CONFIG_DIR/auth.json"
-    [ -f "$auth_file" ] || { echo "undecided"; return; }
-    python3 - "$auth_file" <<'PY' 2>/dev/null || echo "undecided"
+    [ -e "$auth_file" ] || [ -L "$auth_file" ] || { echo "undecided"; return; }
+    python3 - "$auth_file" <<'PY' 2>/dev/null || echo "unreadable"
 import json, sys
 config = json.load(open(sys.argv[1]))
 if config.get("enabled"):
@@ -533,6 +544,12 @@ show_monitor_setup_code() {
                    --msgbox "\n$(translate "ProxMenux Monitor is open without a password: no setup code is needed to add one.")" 10 70
             return
             ;;
+        unreadable)
+            dialog --clear --backtitle "$BACKTITLE" \
+                   --title "$(translate "Show Monitor Setup Code")" \
+                   --msgbox "\n$(translate "The authentication file of ProxMenux Monitor cannot be read, so nobody can sign in.")\n\n$(translate "To start again without an account, use:") $(translate "Reset ProxMenux Monitor Password")" 12 70
+            return
+            ;;
     esac
 
     if [ ! -s "$MONITOR_SETUP_CODE_FILE" ]; then
@@ -569,21 +586,31 @@ reset_monitor_password() {
     # username + password on the next visit.
 
     local auth_file="$MONITOR_CONFIG_DIR/auth.json"
+    local unreadable=0
 
-    if [ ! -f "$auth_file" ]; then
+    if [ ! -e "$auth_file" ] && [ ! -L "$auth_file" ]; then
         dialog --clear --backtitle "$BACKTITLE" \
                --title "$(translate "Reset Monitor Password")" \
                --msgbox "\n\n$(translate "ProxMenux Monitor authentication is not configured on this host — there is no password to reset.")" 11 70
         return
     fi
 
-    if ! dialog --clear --backtitle "$BACKTITLE" \
+    # A file the Monitor cannot read is set aside whole: there is nothing in
+    # it to keep.
+    if [ "$(monitor_access_mode)" = "unreadable" ]; then
+        unreadable=1
+        if ! dialog --clear --backtitle "$BACKTITLE" \
+                    --title "$(translate "Reset Monitor Password")" \
+                    --yesno "\n$(translate "The authentication file of ProxMenux Monitor cannot be read, so nobody can sign in.")\n\n  • $(translate "It will be set aside as a backup and the Monitor will start again without an account.")\n  • $(translate "API tokens (Home Assistant, scripts) will have to be created again.")\n  • $(translate "The next visit to the dashboard will show the initial setup wizard.")\n\n$(translate "Continue?")" 16 78; then
+            return
+        fi
+    elif ! dialog --clear --backtitle "$BACKTITLE" \
                 --title "$(translate "Reset Monitor Password")" \
                 --yesno "\n$(translate "This will RESET the ProxMenux Monitor login credentials on this host:")\n\n  • $(translate "Username and password will be cleared.")\n  • $(translate "Two-factor authentication and backup codes will be removed.")\n  • $(translate "API tokens (Home Assistant, scripts) will keep working.")\n  • $(translate "The next visit to the dashboard will show the initial setup wizard.")\n\n$(translate "Continue?")" 16 78; then
         return
     fi
 
-    if ! command -v jq >/dev/null 2>&1; then
+    if [ "$unreadable" = 0 ] && ! command -v jq >/dev/null 2>&1; then
         dialog --clear --backtitle "$BACKTITLE" \
                --title "$(translate "Reset Monitor Password")" \
                --msgbox "\n\n$(translate "jq is required for this operation but is not installed.")" 10 60
@@ -614,9 +641,12 @@ reset_monitor_password() {
     msg_info "$(translate "Clearing login credentials...")"
     local tmp
     tmp=$(mktemp)
+    if [ "$unreadable" = 1 ]; then
+        rm -f "$tmp" "$auth_file"
+        msg_ok "$(translate "Unreadable authentication file set aside.")"
     # The next account set up takes over the main administrator's uid, so
     # its API tokens keep working (auth_manager.PREVIOUS_ADMIN).
-    if jq '
+    elif jq '
             .previous_admin = ((([.users[]? | select(.legacy == true)] + [.users[]? | select(.profile == "admin")])
                                 | map(select(.uid)) | first
                                 | if . then {uid: .uid, session_version: (.session_version // 0)} else null end)
@@ -944,6 +974,36 @@ uninstall_proxmenu() {
         dialog --msgbox "$(translate "Check pending plain LXC operations before uninstalling ProxMenux.")" 10 70
         return 1
     fi
+    # The records of the OCI applications stay for a later installation. One
+    # whose update or recovery stopped halfway is recovered first: its record
+    # and backup are what brings the application back.
+    local oci_registry="$BASE_DIR/oci/instances" oci_pending=""
+    local oci_pending_check='
+import sys
+from pathlib import Path
+registry = Path(sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+try:
+    import oci_instances as instances
+    names = sorted((path.name for path in registry.iterdir() if path.name.isdecimal()), key=int)
+except Exception:
+    sys.exit(0)
+pending = []
+for name in names:
+    try:
+        if instances.operation_pending(instances.read(registry, int(name))):
+            pending.append("CT " + name)
+    except Exception:
+        continue
+print(", ".join(pending))
+'
+    if [[ -d "$oci_registry" ]]; then
+        oci_pending=$(/usr/bin/python3 -I -B -c "$oci_pending_check" "$oci_registry" "$BASE_DIR/oci/engine/remote" 2>/dev/null)
+    fi
+    if [[ -n "$oci_pending" ]]; then
+        dialog --msgbox "$(translate "An update or recovery of these OCI applications stopped halfway. Before uninstalling ProxMenux, open each one in the OCI management menu and recover it:")\n\n$oci_pending" 14 70
+        return 1
+    fi
     pmx_journal_context "uninstall_proxmenu" "$FUNC_VERSION"
     if ! dialog --clear --backtitle "$BACKTITLE" \
                 --title "Uninstall ProxMenux" \
@@ -974,8 +1034,52 @@ uninstall_proxmenu() {
         fi
     fi
 
+    # Members of multi-container applications keep their route hook after
+    # ProxMenux is gone: it must be the form that does nothing without it.
+    local public_routes="$BASE_DIR/oci/engine/remote/oci_stack_public_routes.py"
+    if [[ -f "$public_routes" ]] && ! /usr/bin/python3 -I -B "$public_routes" refresh >/dev/null 2>&1; then
+        [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+        dialog --msgbox "$(translate "The network routes of multi-container applications could not be updated. Check that the cluster has quorum and try again.")" 10 70
+        return 1
+    fi
+
+    # The OCI registry lock is held to the end, so no OCI operation starts
+    # between the check below and the removal.
+    local oci_lock_fd="" keep_oci_records=0 oci_kept_note=""
+    if [[ -d "$oci_registry" && ! -L "$BASE_DIR/oci" && ! -L "$oci_registry" && ! -L "$oci_registry/.lock" ]]; then
+        if ! exec {oci_lock_fd}>> "$oci_registry/.lock"; then
+            [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+            dialog --msgbox "$(translate "Uninstallation stopped. Review pending operations before trying again.")" 10 70
+            return 1
+        fi
+        chmod 600 "$oci_registry/.lock" 2>/dev/null
+        if ! flock -n "$oci_lock_fd"; then
+            dialog --infobox "$(translate "Waiting for the OCI operation in progress to finish...")" 5 70
+            if ! flock -w 30 "$oci_lock_fd"; then
+                exec {oci_lock_fd}>&-
+                [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+                dialog --msgbox "$(translate "An OCI application operation is in progress. Wait for it to finish and try again.")" 10 70
+                return 1
+            fi
+        fi
+        oci_pending=$(/usr/bin/python3 -I -B -c "$oci_pending_check" "$oci_registry" "$BASE_DIR/oci/engine/remote" 2>/dev/null)
+        if [[ -n "$oci_pending" ]]; then
+            exec {oci_lock_fd}>&-
+            [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
+            dialog --msgbox "$(translate "An update or recovery of these OCI applications stopped halfway. Before uninstalling ProxMenux, open each one in the OCI management menu and recover it:")\n\n$oci_pending" 14 70
+            return 1
+        fi
+        if [[ -n "$(find "$oci_registry" -mindepth 1 -maxdepth 1 ! -name .lock -print -quit 2>/dev/null)" ]]; then
+            keep_oci_records=1
+            # Translated now: the translations go with ProxMenux.
+            oci_kept_note="$(translate "The records of the OCI applications were kept, so reinstalling ProxMenux finds them again:")"
+        fi
+    fi
+
     # Perform uninstallation with progress bar
     (
+        # The lock stays with this shell, never with a process started below.
+        [[ -n "$oci_lock_fd" ]] && exec {oci_lock_fd}>&-
         if [[ -f "$BASE_DIR/scripts/lxc/plain_lxc.py" ]] && ! /usr/bin/python3 -I -B \
             "$BASE_DIR/scripts/lxc/plain_lxc.py" --check-uninstall >/dev/null; then
             echo "100" ; echo "$(translate "Plain LXC state needs review; uninstallation stopped.")"
@@ -994,10 +1098,18 @@ uninstall_proxmenu() {
 
         echo "50" ; echo "Removing ProxMenu files..."
         remove_usbip_sharing
+        remove_oci_watchdog
         pmx_remove_file "$INSTALL_DIR/$MENU_SCRIPT"
         pmx_remove_file "/usr/local/bin/proxmenux-console"
-        pmx_record_execution "Remove ProxMenux application directory" "rm -rf $BASE_DIR"
-        rm -rf "$BASE_DIR"
+        if [[ "$keep_oci_records" == 1 ]]; then
+            pmx_record_execution "Remove ProxMenux application directory (OCI records kept)" \
+                "find $BASE_DIR -mindepth 1 -maxdepth 1 ! -name oci -exec rm -rf {} +; find $BASE_DIR/oci -mindepth 1 -maxdepth 1 ! -name instances -exec rm -rf {} +"
+            find "$BASE_DIR" -mindepth 1 -maxdepth 1 ! -name oci -exec rm -rf {} +
+            find "$BASE_DIR/oci" -mindepth 1 -maxdepth 1 ! -name instances -exec rm -rf {} +
+        else
+            pmx_record_execution "Remove ProxMenux application directory" "rm -rf $BASE_DIR"
+            rm -rf "$BASE_DIR"
+        fi
         remove_registry_logins
         
         # Remove selected dependencies
@@ -1032,7 +1144,12 @@ uninstall_proxmenu() {
         fi
 
         # The change journal above writes under BASE_DIR again.
-        rm -rf "$BASE_DIR"
+        if [[ "$keep_oci_records" == 1 ]]; then
+            find "$BASE_DIR" -mindepth 1 -maxdepth 1 ! -name oci -exec rm -rf {} +
+            find "$BASE_DIR/oci" -mindepth 1 -maxdepth 1 ! -name instances -exec rm -rf {} +
+        else
+            rm -rf "$BASE_DIR"
+        fi
         
         echo "100" ; echo "Uninstallation complete!"
         sleep 1
@@ -1043,6 +1160,7 @@ uninstall_proxmenu() {
 
     local uninstall_worker_status="${PIPESTATUS[0]}"
     if [[ "$uninstall_worker_status" != 0 ]]; then
+        [[ -n "$oci_lock_fd" ]] && exec {oci_lock_fd}>&-
         [[ -n "$plain_lxc_lock_fd" ]] && exec {plain_lxc_lock_fd}>&-
         dialog --msgbox "$(translate "Uninstallation stopped. Review pending operations before trying again.")" 10 70
         return 1
@@ -1053,11 +1171,16 @@ uninstall_proxmenu() {
     if [ -n "$deps_to_remove" ]; then
         final_message+="The following dependencies were removed:\n$deps_to_remove\n\n"
     fi
+    local final_height=12 final_width=60
+    if [[ -n "$oci_kept_note" ]]; then
+        final_message+="$oci_kept_note\n$oci_registry\n\n"
+        final_height=16 final_width=72
+    fi
     final_message+="Thank you for using ProxMenux!"
     
     dialog --clear --backtitle "$BACKTITLE" \
            --title "Uninstallation Complete" \
-           --msgbox "$final_message" 12 60
+           --msgbox "$final_message" "$final_height" "$final_width"
     clear    
     exit 0
 }

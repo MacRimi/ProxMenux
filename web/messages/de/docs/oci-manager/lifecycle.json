@@ -58,6 +58,11 @@
                 "Entfernen: Löschen Sie die Anwendung und ihre Container",
                 "Der LXC oder jedes Mitglied eines Stacks und seine Verträge werden gelöscht",
                 "Host-Verzeichnisse mit ihren Inhalten"
+              ],
+              [
+                "Aktualisierungen des Images sperren",
+                "Manuelle, gebündelte und geplante Image-Aktualisierungen werden für alle Container der Anwendung gesperrt.",
+                "Die Suche nach Updates, Benachrichtigungen und der Zeitplan. Zum Fortsetzen die Sperre aufheben."
               ]
             ]
           }
@@ -353,6 +358,9 @@
           "p": "Vor der Bestätigung wird eine Zusammenfassung aus der tatsächlichen Konfiguration erstellt: die zu entfernenden Container, die damit gelöschten Daten, das freigegebene private Netzwerk und die erhaltenen Hostverzeichnisse. Die Bestätigung steht standardmäßig auf <strong>Nein</strong>, da die Daten gelöschter Laufwerke anschließend nicht wiederhergestellt werden können."
         },
         {
+          "p": "Wird die Installation vor der Registrierung des Stacks unterbrochen, prüfen und entfernen Sie jeden Container einzeln unter <strong>Verwalten</strong>. Prüfen Sie vor der Bestätigung die Laufwerke des Containers. Die Verzeichnisse auf dem Host bleiben erhalten. Nach der Registrierung wird die gesamte Anwendung entfernt."
+        },
+        {
           "table": {
             "headers": [
               "Ressource",
@@ -464,6 +472,10 @@
               [
                 "Containerfestplatten",
                 "Proxmox verschiebt sie mit dem Container. Für HA müssen ihre Daten auf dem Zielknoten verfügbar sein, über gemeinsamen Speicher oder eine unterstützte Replikationskonfiguration."
+              ],
+              [
+                "Speicherreplikation",
+                "Ein Update baut den Container mit neuen Festplatten neu auf. ProxMenux entfernt den Replikationsjob samt seinen Kopien auf dem Zielknoten, bevor der Container neu aufgebaut wird, und erstellt ihn mit denselben Einstellungen erneut, wenn das Update oder seine Wiederherstellung endet; die erste Synchronisierung kopiert den gesamten Container. Ist der Zielknoten offline, stoppt das Update, bevor etwas geändert wird."
               ],
               [
                 "Host-Verzeichnisse und Geräte",

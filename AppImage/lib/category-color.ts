@@ -31,12 +31,14 @@ export function hueForCategory(text: string): number {
 // OKLCH is perceptually uniform — L=0.80 looks equally bright for a
 // blue and a yellow. HSL fails this because eyes weight green/yellow
 // more, so the same L% renders visually darker for blues.
-export function categoryChipStyle(text: string, isLight: boolean): {
-  backgroundColor: string
-  color: string
-  borderColor: string
-} {
-  const h = hueForCategory(text)
+export function categoryChipStyle(text: string, isLight: boolean): ChipStyle {
+  return chipStyleForHue(hueForCategory(text), isLight)
+}
+
+export interface ChipStyle { backgroundColor: string; color: string; borderColor: string }
+
+// The same chip for a hue chosen by hand, inside the allowed ranges.
+export function chipStyleForHue(h: number, isLight: boolean): ChipStyle {
   if (isLight) {
     return {
       backgroundColor: `oklch(0.55 0.20 ${h} / 0.14)`,

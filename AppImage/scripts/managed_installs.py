@@ -366,7 +366,8 @@ def _detect_oci_apps() -> list[dict]:
             # Cache the CT vmid so `_detect_lxc_containers` can flag the
             # matching LXC row as OCI-managed (avoids the LXC update flow
             # competing with the Secure Gateway panel's own updater).
-            "_vmid": app.get("vmid"),
+            # Another guest that now holds the VMID is not the app.
+            "_vmid": None if (app.get("status") or {}).get("stale") else app.get("vmid"),
         })
     return out
 
@@ -391,7 +392,7 @@ def _get_oci_managed_vmids() -> dict[str, str]:
     for app in installed:
         vmid = app.get("vmid")
         app_id = app.get("id") or app.get("app_id")
-        if vmid is None or not app_id:
+        if vmid is None or not app_id or (app.get("status") or {}).get("stale"):
             continue
         mapping[str(vmid)] = str(app_id)
     return mapping

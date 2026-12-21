@@ -43,7 +43,6 @@
       "Enregistre une cible webhook dans <code>/etc/pve/notifications.cfg</code>. Sans HTTPS, elle utilise <code>POST http://127.0.0.1:8008/api/notifications/webhook</code> ; avec HTTPS, le récepteur HTTP local du port 8009. Les notifications PVE entrent dans le traitement du Monitor. Voir <pvelink>Intégration webhook PVE</pvelink>.",
       "Lance le thread d’envoi en arrière-plan, qui consulte la file et traite chaque événement."
     ],
-    "activeAlt": "Carte active avec onglets des canaux, nom d’affichage et options avancées d’IA repliables",
     "activeCaption": "État actif : canaux Telegram / Gotify / Discord / e-mail / Pushover / Apprise, nom d’affichage, catégories par canal et section <em>Avancé : amélioration par IA</em>."
   },
   "sources": {
@@ -125,7 +124,7 @@
     "groupAlt": "Formulaire Telegram avec jeton masqué, ID négatif commençant par -100 pour un supergroupe et ID de sujet 3",
     "groupCaption": "Supergroupe — Chat ID commence par <code>-100…</code> et l'option <em>Topic ID</em> cible un thread spécifique.",
     "step3Title": "3 · Enregistrer et tester",
-    "step3Body": "Collez jeton et ID, enregistrez, puis <em>Envoyer un test</em>. Le message devrait arriver en une seconde. Sinon, l’Historique indique la cause : jeton invalide, bot absent du groupe ou bloqué par l’utilisateur."
+    "step3Body": "Collez jeton et ID, enregistrez, puis <em>Envoyer un test</em>. Le message devrait arriver en une seconde. Sinon, l’Historique indique la cause : jeton invalide, bot absent du groupe ou bloqué par l’utilisateur. Dans Telegram, l’option <em>Notifications silencieuses</em> est désactivée par défaut. Si vous l’activez, les messages INFO et WARNING ainsi que les avis de retour à la normale (OK) arrivent sans son et les alertes CRITICAL conservent leurs réglages sonores habituels."
   },
   "discord": {
     "heading": "Discord",
@@ -226,7 +225,8 @@
     "togglesIntro": "Chaque canal contrôle séparément ses catégories et événements. Une catégorie désactivée supprime ses événements pour ce canal. Les réglages individuels s’appliquent aux catégories actives ; aucun interrupteur global d’événement n’existe dans le répartiteur.",
     "togglesItems": [
       "<strong>Contrôle de catégorie par canal.</strong> Désactiver VM/CT supprime <code>vm_start</code> et ses équivalents. Stockage : <code>&lt;channel&gt;.events.&lt;group&gt;</code>.",
-      "<strong>Contrôle d’événement par canal.</strong> Dans une catégorie active, choisissez par exemple <em>envoyer <code>backup_complete</code> à Discord, pas à Telegram</em>. Stockage : <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>."
+      "<strong>Contrôle d’événement par canal.</strong> Dans une catégorie active, choisissez par exemple <em>envoyer <code>backup_complete</code> à Discord, pas à Telegram</em>. Stockage : <code>&lt;channel&gt;.event.&lt;event_type&gt;</code>.",
+      "<strong>Identifiant de sujet Telegram par catégorie.</strong> Pour chaque catégorie activée, vous pouvez indiquer un sujet du supergroupe Telegram (<code>telegram.topic_id.&lt;group&gt;</code>). Les alertes de cette catégorie arrivent dans ce sujet. Si le champ reste vide, Telegram utilise l’<em>identifiant de sujet par défaut</em> du canal."
     ],
     "togglesOutro": "Chaque catégorie affiche <em>activés</em> / <em>total</em> et un interrupteur pour tout le groupe, tel les sauvegardes <code>info</code> ou mises à jour, sans l’ouvrir."
   },
@@ -365,7 +365,7 @@
       },
       {
         "group": "Ressources",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Si les données sont disponibles, l’alerte <code>cpu_high</code> du moniteur de santé affiche jusqu’à 3 processus parmi les plus gourmands en CPU. Elle indique leur nom, leur PID et le pourcentage de la capacité CPU totale de l’hôte utilisé par chacun, sans afficher les lignes de commande."
       },
       {
         "group": "Stockage",

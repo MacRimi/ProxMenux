@@ -142,6 +142,10 @@
               [
                 "Atualizações agendadas",
                 "A imagem é atualizada no horário escolhido somente se o registro publicar uma nova, com a opção de esperar que ela tenha 1, 3, 7 ou 14 dias. Um contêiner com alterações feitas fora do ProxMenux é ignorado e reportado."
+              ],
+              [
+                "Bloquear atualizações",
+                "Edite esta opção no contentor principal. Todos os contentores mantêm a imagem instalada, mesmo durante as atualizações agendadas. Continuará a receber notificações."
               ]
             ]
           }

@@ -38,7 +38,7 @@
       },
       {
         "card": "Teplota",
-        "what": "Teplota CPU v °C s označením stavu (nízka / zvýšená / vysoká) a minigrafom posledných 5 minút v pozadí. Bez snímača sa zobrazí <em>N/A</em>. Kliknutie otvorí podrobnosti.",
+        "what": "Teplota CPU v °C so stavovým štítkom (V poriadku / Zvýšené / Vysoké) a 5-minútovým grafom. Monitor uprednostňuje senzory CPU (coretemp, k10temp, zenpower, zóny balíka alebo SoC) a ak nie sú k dispozícii, použije tepelnú zónu ACPI (acpitz), ktorá nemusí merať priamo CPU. Kliknutím na hodnotu sa otvoria podrobnosti. Bez hodnoty karta zobrazí <em>Nedostupné</em> a navrhne modul, ak chýba ovládač CPU.",
         "source": "sensors / coretemp"
       }
     ],

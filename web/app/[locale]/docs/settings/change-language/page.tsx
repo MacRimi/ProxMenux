@@ -18,7 +18,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/settings/change-language",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/settings/change-language`,
     },
   }
 }

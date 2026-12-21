@@ -43,7 +43,6 @@
       "Zaregistruje webhook v <code>/etc/pve/notifications.cfg</code>. Bez HTTPS používa <code>POST http://127.0.0.1:8008/api/notifications/webhook</code>; s HTTPS lokálny HTTP prijímač na porte 8009. Oznámenia PVE vstúpia do spracovania Monitora. Pozrite <pvelink>Integrácia webhooku PVE</pvelink>.",
       "Spustí odosielacie vlákno na pozadí, ktoré číta front udalostí a spracúva každú udalosť."
     ],
-    "activeAlt": "Aktívna karta oznámení s kanálmi, zobrazovaným názvom a rozbaľovacími nastaveniami AI",
     "activeCaption": "Aktívny stav: kanály Telegram / Gotify / Discord / e-mail / Pushover / Apprise, zobrazovaný názov, kategórie kanála a časť <em>Pokročilé: Vylepšenie pomocou AI</em>."
   },
   "sources": {
@@ -125,7 +124,7 @@
     "groupAlt": "Formulár Telegramu s maskovaným tokenom, záporným ID chatu začínajúcim na -100 a predvoleným ID témy 3",
     "groupCaption": "ID chatu superskupiny začína na <code>-100…</code>. <em>Predvolené ID témy</em> určuje vlákno pre kategórie bez vlastného ID. V jednotlivých kategóriách môžete zadať iné ID témy.",
     "step3Title": "3 · Uložte a otestujte",
-    "step3Body": "Vložte token a ID chatu, uložte a vyberte <em>Odoslať test</em>. Správa má prísť do sekundy. Pri chybe História uvedie dôvod, napríklad neplatný token, chýbajúce členstvo v skupine alebo blokovanie používateľom."
+    "step3Body": "Vložte token a ID chatu, uložte a vyberte <em>Odoslať test</em>. Správa má prísť do sekundy. Pri chybe História uvedie dôvod, napríklad neplatný token, chýbajúce členstvo v skupine alebo blokovanie používateľom. V Telegrame je možnosť <em>Tiché upozornenia</em> predvolene vypnutá. Ak ju zapnete, správy INFO a WARNING aj oznámenia o obnovení prevádzky (OK) prídu bez zvuku a pre upozornenia CRITICAL zostanú v platnosti bežné nastavenia zvuku."
   },
   "discord": {
     "heading": "Discord",
@@ -366,7 +365,7 @@
       },
       {
         "group": "Zdroje",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Ak sú k dispozícii údaje, upozornenie <code>cpu_high</code> z monitora zdravia uvádza najviac 3 procesy s najvyšším využitím CPU. Pri každom zobrazí názov, PID a percentuálny podiel na celkovej kapacite CPU hostiteľa. Príkazový riadok sa nezobrazuje."
       },
       {
         "group": "Úložisko",

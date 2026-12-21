@@ -34,12 +34,12 @@ export async function generateMetadata({
       "proxmox traefik",
       "proxmox fail2ban dashboard",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/access-auth" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/access-auth` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/access-auth",
+      url: `https://proxmenux.com/${locale}/docs/monitor/access-auth`,
     },
     twitter: {
       card: "summary",
@@ -270,7 +270,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       </div>
 
       <figure className="my-6">
-        <Screenshot src="/monitor/security/create-user-form.png" alt={t("firstLaunch.createImageAlt")} />
+        <Screenshot src="/monitor/security/create-user-form.png" alt={t("firstLaunch.createShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("firstLaunch.createImageCaption")}</figcaption>
       </figure>
 
@@ -325,7 +325,7 @@ http://<proxmox-lan-ip>:8008      # works from any device on your tailnet`}
       </ul>
 
       <figure className="my-6">
-        <Screenshot src="/monitor/login-screen.png" alt={t("password.loginImageAlt")} />
+        <Screenshot src="/monitor/login-screen.png" alt={t("password.loginShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("password.loginImageCaption")}</figcaption>
       </figure>
 
@@ -827,6 +827,10 @@ menu    # Settings → Show Monitor Setup Code`}</pre>
 
       <Callout variant="troubleshoot" title={t("troubleshoot.no2faTitle")}>
         {t.rich("troubleshoot.no2faBodyUsers", { code, strong })}
+      </Callout>
+
+      <Callout variant="troubleshoot" title={t("troubleshoot.unreadableTitle")}>
+        {t.rich("troubleshoot.unreadableBody", { code, strong })}
       </Callout>
 
       <Callout variant="troubleshoot" title={t("troubleshoot.forbiddenTitle")}>

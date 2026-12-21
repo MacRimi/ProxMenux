@@ -51,6 +51,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from build_translation_cache import (  # noqa: E402
     clean_translation,
     protect_technical_terms,
+    restore_leading_capital,
+    restore_sentence_spacing,
     restore_technical_terms,
     translate_appimage,
     translate_google_web,
@@ -174,6 +176,20 @@ def translate_one(
     else:
         raise ValueError(f"Unknown provider: {provider}")
     return clean_translation(raw) or text
+
+
+def polish_translation(source: str, translated: str) -> str:
+    """What every provider gets wrong, fixed as in the terminal catalogue:
+    the blank between sentences it translated apart, the capital the source
+    starts with, and a final period the source does not have."""
+    if not translated or translated == source:
+        return translated
+    translated = restore_sentence_spacing(translated, source)
+    translated = restore_leading_capital(source, translated)
+    end = source.rstrip()[-1:]
+    if translated.endswith(".") and not translated.endswith("...") and (end.isalnum() or end in ")}"):
+        translated = translated[:-1]
+    return translated
 
 
 def read_json(path: Path) -> dict:
@@ -403,7 +419,8 @@ def main() -> int:
                     args.appimage_path,
                 )
                 translated = restore_technical_terms(translated, technical_terms)
-                target_flat[key] = restore_placeholders(translated, placeholders)
+                target_flat[key] = polish_translation(
+                    en_value, restore_placeholders(translated, placeholders))
                 print(
                     f"  [{lang} {index}/{len(missing)}] {key}: "
                     f"{en_value[:60]!r} → {target_flat[key][:60]!r}",

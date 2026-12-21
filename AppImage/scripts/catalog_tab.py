@@ -8,6 +8,7 @@ as the menu.
 from __future__ import annotations
 
 import copy
+from functools import lru_cache
 import html
 import json
 import os
@@ -45,11 +46,6 @@ _scripts_cache: tuple[float, list] | None = None
 _scripts_renewing = False
 _SCRIPTS_TTL = 6 * 3600
 _SCRIPTS_DISK = "/var/lib/proxmenux/catalog_scripts.json"
-
-_details_lock = threading.Lock()
-_details_cache: dict[str, tuple[float, dict]] = {}
-_DETAILS_TTL = 24 * 3600
-_POCKETBASE = "https://db.community-scripts.org/api/collections/script_scripts/records"
 
 
 _LANG_DIR = "/usr/local/share/proxmenux/lang"
@@ -172,16 +168,21 @@ def _deep_merge(target: dict, overlay: dict) -> None:
             target[key] = copy.deepcopy(value)
 
 
-def _oci_template(item: dict) -> dict:
-    """The recipe of an application with its overlay applied, as the engine
-    composes it, limited to what the sheet shows."""
-    root = lxc_apps.oci_catalog_dir()
+def _recipe_paths(root: str, item: dict) -> tuple[str, str]:
     relative = item.get("template") or ""
     if not relative and str(item.get("curated_path") or "").startswith("catalog/"):
         relative = item["curated_path"][len("catalog/"):]
-    template = _read_json(os.path.join(root, relative)) if relative else None
+    return (os.path.join(root, relative) if relative else "",
+            os.path.join(root, "overlays", f"{item['id']}.json"))
+
+
+def _oci_template(item: dict) -> dict:
+    """The recipe of an application with its overlay applied, as the engine
+    composes it, limited to what the sheet shows."""
+    source, override = _recipe_paths(lxc_apps.oci_catalog_dir(), item)
+    template = _read_json(source) if source else None
     template = template if isinstance(template, dict) else {}
-    overlay = _read_json(os.path.join(root, "overlays", f"{item['id']}.json"))
+    overlay = _read_json(override)
     if isinstance(overlay, dict):
         overlay = {k: v for k, v in overlay.items() if k not in ("environment_overrides", "environment_additions")}
         _deep_merge(template, overlay)
@@ -244,6 +245,53 @@ def _catalog_recipes() -> tuple[dict, dict, dict]:
     with _shots_lock:
         _shots_cache = (root, shots, {key: [i["id"] for i in items] for key, items in by_name.items()}, containers)
     return shots, _shots_cache[2], containers
+
+
+@lru_cache(maxsize=2048)
+def _recipe_key(path: str, stamp: tuple) -> str:
+    with open(path, encoding="utf-8") as handle:
+        key = json.load(handle).get("id")
+    return key if isinstance(key, str) else ""
+
+
+def _file_key(path: str) -> str:
+    # A host upgrade can replace a catalog at the same path. Cache only the
+    # id from each unchanged file, never whether it is installed.
+    try:
+        info = os.stat(path)
+    except FileNotFoundError:
+        return ""
+    return _recipe_key(path, (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size))
+
+
+def installed_oci() -> dict:
+    """Only public ids for this catalog, fresh even on an unchanged catalog.
+    Run the same reader as the wizard, also after a host engine upgrade."""
+    helper = os.path.join(lxc_apps._OCI_ENGINE_DIR, "remote", "oci_catalog_installed.py")
+    try:
+        os.stat(helper)
+    except FileNotFoundError:
+        return {"installed": [], "supported": False}  # Older host engine.
+    result = subprocess.run([sys.executable, helper], capture_output=True, timeout=10, check=True)
+    keys = json.loads(result.stdout)
+    if not isinstance(keys, list) or not all(isinstance(key, str) and key for key in keys):
+        raise ValueError("Invalid OCI inventory")
+    if not keys:
+        return {"installed": []}
+    installed = set(keys)
+    root = lxc_apps.oci_catalog_dir()
+    found = set()
+    with open(os.path.join(root, "index.json"), encoding="utf-8") as handle:
+        items = json.load(handle)["applications"]
+    for item in items:
+        if not item.get("id") or item.get("hidden") or not item.get("automatic_install_candidate"):
+            continue
+        # Some entries have no template_id. Use the same files as the sheet,
+        # with the overlay taking precedence over the original recipe.
+        source, override = _recipe_paths(root, item)
+        if (_file_key(override) or _file_key(source)) in installed:
+            found.add(item["id"])
+    return {"installed": sorted(found)}
 
 
 _same_lock = threading.Lock()
@@ -613,34 +661,13 @@ def _script_item(entry: dict) -> dict:
     }
 
 
-def _pocketbase(slug: str) -> dict:
-    """The full record of a script from the Community Scripts database:
-    resources, version and dates the published catalog leaves out."""
-    with _details_lock:
-        cached = _details_cache.get(slug)
-        if cached and time.time() - cached[0] < _DETAILS_TTL:
-            return cached[1]
-    record: dict = {}
-    try:
-        query = urllib.parse.urlencode({"filter": f"(slug='{slug}')", "perPage": 1})
-        request = urllib.request.Request(f"{_POCKETBASE}?{query}", headers={"User-Agent": "ProxMenux-Monitor"})
-        with urllib.request.urlopen(request, timeout=10) as response:
-            items = json.loads(response.read().decode("utf-8")).get("items") or []
-        record = items[0] if items and isinstance(items[0], dict) else {}
-    except Exception:
-        record = {}
-    with _details_lock:
-        _details_cache[slug] = (time.time(), record)
-    return record
-
-
 def _script_detail(slug: str) -> dict | None:
     entry = _script_entries().get(slug)
     if not entry:
         return None
-    record = _pocketbase(slug)
-    method = next((m for m in record.get("install_methods") or [] if isinstance(m, dict)), {})
-    resources = method.get("resources") or {}
+    # Resources, version and dates come from the published catalog: the
+    # Community Scripts API is only queried by ProxMenux's own GitHub Action.
+    resources = entry.get("resources") if isinstance(entry.get("resources"), dict) else {}
     notes = [{"type": "warning", "text": _plain(n)} for n in entry.get("warnings") or [] if _plain(n)]
     notes += [{"type": "info", "text": _plain(n)} for n in entry.get("notes") or [] if _plain(n)]
     credentials = entry.get("default_credentials") if isinstance(entry.get("default_credentials"), dict) else {}
@@ -653,9 +680,9 @@ def _script_detail(slug: str) -> dict | None:
         **dict(zip(("screenshots", "screenshot_credits"), _screens(_cs_screens(slug, entry.get("name") or slug)))),
         "links": {
             "community": f"https://community-scripts.org/scripts/{urllib.parse.quote(slug)}",
-            "website": _web_link(entry.get("website") or record.get("website")),
-            "documentation": _web_link(entry.get("documentation") or record.get("documentation")),
-            "repository": _web_link(record.get("repository")),
+            "website": _web_link(entry.get("website")),
+            "documentation": _web_link(entry.get("documentation")),
+            "repository": _web_link(entry.get("repository")),
             "script": f"https://github.com/community-scripts/ProxmoxVE/blob/main/{script}" if script else "",
         },
         "ports": [{"port": entry.get("port"), "protocol": "tcp"}] if entry.get("port") else [],
@@ -665,10 +692,10 @@ def _script_detail(slug: str) -> dict | None:
             "disk_gb": resources.get("hdd"),
             "os": " ".join(str(v) for v in (resources.get("os"), resources.get("version")) if v),
         },
-        "config_path": entry.get("config_path") or method.get("config_path") or "",
-        "version": (record.get("repository_data") or {}).get("version") or "",
-        "last_change": record.get("last_update_commit") or "",
-        "updated": record.get("script_updated") or "",
+        "config_path": entry.get("config_path") or entry.get("method_config_path") or "",
+        "version": entry.get("version") or "",
+        "last_change": entry.get("last_update_commit") or "",
+        "updated": entry.get("script_updated") or "",
         "default_login": ({"username": str(credentials.get("username") or ""),
                            "password": str(credentials.get("password") or "")}
                           if credentials.get("username") or credentials.get("password") else None),
@@ -792,7 +819,8 @@ def _option_item(option: dict, language: str = "en") -> dict:
         "summary": option.get("description") or _option_text(option, language),
         "icon": icon if icon.startswith("https://") else "",
         "category": (option.get("category") if app else "") or option.get("kind") or "",
-        "architectures": [],
+        # Only an option that cannot run everywhere declares its architectures.
+        "architectures": [a for a in option.get("architectures") or [] if a in ("amd64", "arm64")],
         "type": option.get("type") or "",
         "group": "app" if app else "tool",
         # The section of the main menu it belongs to; opening the section
@@ -808,7 +836,9 @@ def _option_item(option: dict, language: str = "en") -> dict:
         "terms": option.get("terms") or "",
         # Opened at once instead of its sheet: in the terminal, or with the
         # Monitor's own LXC wizard.
-        "opens": option.get("catalog_opens") if option.get("catalog_opens") in ("terminal", "plain-lxc") else "",
+        "opens": option.get("catalog_opens") if option.get("catalog_opens") in ("terminal", "plain-lxc", "cloud-vm", "cloud-vm-template") else "",
+        # A symbol of the Catalog that says what a tool is, beside the mark of ProxMenux.
+        "symbol": symbol if re.fullmatch(r"[a-z][a-z-]{0,31}", symbol := str(option.get("symbol") or "")) else "",
     }
 
 
@@ -921,6 +951,37 @@ def _refresh_catalog() -> bool:
     return True
 
 
+# Which OCI applications are new is the engine's rule, the same the OCI menu
+# shows: the later of the day an application was added to the catalog and the
+# day this host first had it, for the days the engine says.
+_NEWS_CODE = ("import sys; sys.path.insert(0, sys.argv[1] + '/src'); "
+              "from proxmenux_oci import catalog_news; catalog_news.main([sys.argv[1]])")
+_news_cache: tuple | None = None
+
+
+def _news() -> dict:
+    """{"days": window, "dates": {id: day}}; no window when the engine cannot
+    say, as an engine older than this rule."""
+    global _news_cache
+    key = (lxc_apps.oci_catalog_dir(), time.strftime("%Y-%m-%d"))
+    if _news_cache and _news_cache[0] == key:
+        return _news_cache[1]
+    engine = lxc_apps._OCI_ENGINE_DIR
+    if not os.path.isfile(os.path.join(engine, "src", "proxmenux_oci", "catalog_news.py")):
+        return {"days": 0, "dates": {}}
+    try:
+        result = subprocess.run([sys.executable, "-c", _NEWS_CODE, engine],
+                                capture_output=True, text=True, timeout=30)
+        answer = json.loads(result.stdout) if result.returncode == 0 else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        answer = {}
+    if not (isinstance(answer, dict) and isinstance(answer.get("days"), int)
+            and isinstance(answer.get("dates"), dict)):
+        return {"days": 0, "dates": {}}
+    _news_cache = (key, answer)
+    return answer
+
+
 def list_items(language: str = "en", known: str | None = None) -> dict:
     """Every item of the tab and the sections of its tools, with what the
     search, the cards and the tiles need. `catalog` names the OCI catalog in
@@ -942,12 +1003,17 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     oci = [_oci_item(i, table) for i in _oci_index()
            if i.get("id") and not i.get("hidden") and i.get("automatic_install_candidate")
            and _for_this_architecture(i.get("architectures"), architecture)]
+    news = _news()
+    for item in oci:
+        if news["dates"].get(item["id"]):
+            item["added"] = news["dates"][item["id"]]
     # A VM the menu creates with a Community Scripts installer, or an option
     # that runs one, is already listed as that script.
     sections = _sections(language)
     shown = {section["name"] for section in sections}
     options = [_option_item(o, language) for o in _options(language)
                if o.get("via") != "community-scripts" and (o.get("group") == "app" or o.get("section") in shown)]
+    options = [i for i in options if _for_this_architecture(i["architectures"] or [architecture], architecture)]
     pmx = [{"key": section["name"], "kind": "pmx", "title": section.get("title") or section["name"],
             "external": [key for key in section.get("external") or []
                          if isinstance(key, str) and key.startswith(("cs:", "pmx:"))]}
@@ -955,7 +1021,7 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     # The same application keeps one category in every source: that of its
     # OCI image. An installed script keeps the one Community Scripts gives it.
     items = [_as_same_app(item) for item in oci + scripts + options]
-    return {"items": items, "sections": pmx + cs,
+    return {"items": items, "sections": pmx + cs, "new_days": news["days"],
             "catalog": os.path.basename(lxc_apps.oci_catalog_dir()), "refreshing": _refresh_catalog()}
 
 

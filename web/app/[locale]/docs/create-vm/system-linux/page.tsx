@@ -21,7 +21,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/create-vm/system-linux",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/create-vm/system-linux`,
       images: [
         {
           url: "/vm/menu_linux.png",
@@ -70,6 +70,9 @@ export default async function SystemLinuxPage({
   const code = (chunks: React.ReactNode) => <code>{chunks}</code>
   const strong = (chunks: React.ReactNode) => <strong>{chunks}</strong>
   const em = (chunks: React.ReactNode) => <em>{chunks}</em>
+  const cloudLink = (chunks: React.ReactNode) => (
+    <Link href="/docs/create-vm/cloud-image" className="text-blue-600 hover:underline">{chunks}</Link>
+  )
   const gpuLink = (chunks: React.ReactNode) => (
     <Link href="/docs/hardware/gpu-vm-passthrough" className="text-blue-600 hover:underline">{chunks}</Link>
   )
@@ -85,7 +88,7 @@ export default async function SystemLinuxPage({
       />
 
       <Callout variant="info" title={t("intro.title")}>
-        {t("intro.body")}
+        {t.rich("intro.body", { cloudLink })}
       </Callout>
 
       <div className="flex flex-col items-center my-6">

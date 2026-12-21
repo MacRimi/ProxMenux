@@ -90,19 +90,21 @@ class RenderTests(unittest.TestCase):
 
 
 class WriteTests(unittest.TestCase):
-    def test_the_files_are_written_for_the_root_of_the_container(self):
+    def test_the_files_are_written_for_the_root_of_the_container_in_the_group_of_their_folder(self):
+        # The image makes /etc/nut root:nut 2770 and runs upsd as nut (#762).
         with tempfile.TemporaryDirectory() as temp:
             rootfs = Path(temp)
             (rootfs / 'etc/nut').mkdir(parents=True)
             (rootfs / 'etc/nut/ups.conf').write_text('# example of the image\n')
+            group = os.lstat(rootfs / 'etc/nut').st_gid
             with mock.patch.object(nut.os, 'chown') as chown:
                 written = nut.write(rootfs, {'devices': [ups('3-3', '0463', 'ffff')], 'environment': ENVIRONMENT},
-                                    100000, 100000)
+                                    100000)
             self.assertEqual(written, ['/etc/nut/.setup', '/etc/nut/ups.conf', '/etc/nut/upsd.conf',
                                        '/etc/nut/upsd.users', '/etc/nut/upsmon.conf'])
             self.assertIn('driver = usbhid-ups', (rootfs / 'etc/nut/ups.conf').read_text())
             self.assertEqual(oct((rootfs / 'etc/nut/upsd.users').stat().st_mode & 0o777), '0o640')
-            self.assertTrue(all(call.args[1:] == (100000, 100000) for call in chown.call_args_list))
+            self.assertTrue(all(call.args[1:] == (100000, group) for call in chown.call_args_list))
             self.assertFalse(list((rootfs / 'etc/nut').glob('.*.proxmenux')))
 
     def test_a_link_in_the_container_is_not_followed(self):
@@ -111,7 +113,7 @@ class WriteTests(unittest.TestCase):
             (rootfs / 'etc/nut').mkdir(parents=True)
             (rootfs / 'etc/nut/ups.conf').symlink_to('/etc/passwd')
             with self.assertRaises(ValueError):
-                nut.write(rootfs, {'devices': [ups('3-3')], 'environment': ENVIRONMENT}, 0, 0)
+                nut.write(rootfs, {'devices': [ups('3-3')], 'environment': ENVIRONMENT}, 0)
 
 
 class InstallerTests(unittest.TestCase):

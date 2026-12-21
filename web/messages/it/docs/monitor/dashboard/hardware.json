@@ -30,8 +30,7 @@
       "<strong>CPU</strong> — modello, microarchitettura, socket/core/thread, frequenze base e boost, funzionalità di virtualizzazione (VT-x / AMD-V) e topologia della cache.",
       "<strong>Scheda madre</strong> — produttore, modello, versione e data BIOS, UUID SMBIOS. Aiuta a trovare la pagina corretta del produttore per gli aggiornamenti firmware."
     ],
-    "memoryTitle": "Moduli memoria",
-    "memoryBody": "Una riga per slot occupato da <code>dmidecode</code>: etichetta, capacità del modulo, tipo (DDR4 / DDR5 / varianti ECC), velocità configurata e nominale, produttore, codice prodotto e numero di serie. Gli slot vuoti sono attenuati per mostrare le possibilità di espansione.",
+    "memorySectionTitle": "Memoria",
     "thermalTitle": "Monitoraggio termico",
     "thermalIntro": "Sette blocchi con dati da <code>lm-sensors</code>, <code>sysfs</code> e lettori specifici per strumento. I sensori hwmon di storage sono associati al dispositivo a blocchi fisico, con modello e percorso <code>/dev/...</code>. Un blocco si nasconde se la categoria non contiene sensori.",
     "thermalItems": [
@@ -52,7 +51,7 @@
     "lxcImageAlt": "Schede grafiche: iGPU Intel UHD Graphics con i915 e NVIDIA Quadro P1000 con nvidia, entrambe pronte per container LXC",
     "lxcImageCaption": "Stesso nodo dopo aver cambiato la scheda NVIDIA al driver nativo — entrambe le GPU ora pronte per contenitori LXC.",
     "realtimeTitle": "Finestra di monitoraggio in tempo reale",
-    "realtimeBody": "Un clic apre il monitoraggio per slot, che interroga lo strumento del produttore ogni tre secondi. Mostra produttore, tipo, slot PCI, driver, moduli del kernel, utilizzo dei motori (Render/3D, Video, Blitter, VideoEnhance), frequenze grafiche e di memoria, temperatura, consumo se disponibile, VRAM e processi attivi con carico per processo. Dati da <code>/api/gpu/&lt;slot&gt;/realtime</code>.",
+    "realtimeBody": "Fai clic su una scheda GPU per aprire il monitoraggio dello slot. Ogni tre secondi il Monitor interroga lo strumento del produttore. La finestra mostra produttore, tipo, slot PCI, driver, moduli del kernel, utilizzo in tempo reale dei motori (Render/3D, Video, Blitter, VideoEnhance), frequenze di GPU e memoria, temperatura, consumo energetico se disponibile, uso della VRAM e memoria condivisa. Per le GPU AMD indica la memoria GTT totale, usata e libera; per le GPU integrate Intel, la memoria di sistema occupata dai processi della GPU. La tabella dei processi attivi riporta il carico sui motori per ciascun processo. I dati provengono da <code>/api/gpu/&lt;slot&gt;/realtime</code>.",
     "toolsIntro": "Lo strumento del fornitore utilizzato per GPU:",
     "headerVendor": "Produttore",
     "headerTool": "Strumento",
@@ -82,8 +81,6 @@
         "projectLabel": "Rilevato e identificato come BMC; nessun monitoraggio in tempo reale."
       }
     ],
-    "nvidiaImageAlt": "Monitoraggio NVIDIA Quadro P1000: produttore NVIDIA, driver nvidia caricato, frequenza grafica 1.26 GHz, memoria 2.50 GHz, temperatura 50 °C, motori allo 0 %, nessun processo attivo, memoria totale 4096 MiB",
-    "nvidiaImageCaption": "NVIDIA Quadro P1000 con driver proprietario: frequenze, temperatura, barre di utilizzo dei motori e processi attivi.",
     "intelImageAlt": "Monitoraggio iGPU Intel UHD Graphics con i915: consumo 11.31 W, carico video 1 % e processo ffmpeg che usa 8 MB",
     "intelImageCaption": "Intel iGPU con <code>i915</code> attivo. La tabella dei processi attivi raccoglie un lavoro ffmpeg utilizzando il motore video.",
     "amdImageAlt": "Monitoraggio GPU integrata AMD Lucienne con amdgpu: motori allo 0 % e amdgpu_top come processo attivo",
@@ -145,15 +142,8 @@
   "power": {
     "heading": "Consumo energetico",
     "subHeading": "(condizionale)",
-    "intro": "Appare se l'host fornisce telemetria di potenza. Mostra due fonti indipendenti quando disponibili:",
-    "items": [
-      "<strong>Consumo totale ACPI / IPMI</strong> — potenza di tutto il sistema misurata da un sensore della scheda madre o dal BMC. Tipico delle schede server.",
-      "<strong>Consumo del package CPU</strong> — contatori Intel RAPL o equivalente AMD. Distingue il consumo CPU dal resto sulle schede consumer prive di sensore totale."
-    ],
     "supplyImageAlt": "Consumo: 198 W totali via ACPI e due alimentatori con stato OK e potenza di uscita di 185 W e 5 W",
-    "supplyImageCaption": "Scheda server con un sensore ACPI e due alimentatori via IPMI: il secondo è ridondante, a riposo con 5 W.",
-    "cpuImageAlt": "Consumo su scheda consumer: solo 8.7 W di CPU tramite Intel RAPL",
-    "cpuImageCaption": "Scheda consumer senza sensore totale: mostra solo il consumo CPU tramite RAPL."
+    "supplyImageCaption": "Scheda server con un sensore ACPI e due alimentatori via IPMI: il secondo è ridondante, a riposo con 5 W."
   },
   "psu": {
     "heading": "Alimentatori",

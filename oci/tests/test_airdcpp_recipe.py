@@ -13,6 +13,7 @@ from proxmenux_oci.installer import build_deployment, DEFAULT_MODE, ADVANCED_MOD
 from test_advanced_flow_order import RecordingUI, storages, addresses
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 class AirDCppRecipeTests(unittest.TestCase):
     def test_import_roundtrip_keeps_udp_and_all_persistent_paths(self):
         catalog = Catalog(ROOT)

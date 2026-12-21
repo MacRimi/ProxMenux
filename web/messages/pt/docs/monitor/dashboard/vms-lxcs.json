@@ -54,8 +54,7 @@
     "heading": "Janela de detalhes do sistema convidado",
     "intro": "A janela mostra nome, VMID, tipo, estado e tempo de atividade. As abas adaptam-se ao sistema: <strong>Estado</strong>, <strong>App</strong> e <strong>Atualizações</strong> para aplicações LXC, <strong>Montagens</strong> quando existem, <strong>Registros</strong> para contêineres OCI manager Apps, <strong>Backups</strong> e <strong>Firewall</strong>. A barra fixa mantém os controles de ciclo de vida e o terminal LXC disponíveis.",
     "statusTitle": "Página 1 — Estado",
-    "statusImageAlt": "Detalhes do sistema — Estado com CPU, memória e disco em tempo real, E/S de disco e rede, logotipo do sistema e Recursos / Endereços IP",
-    "statusImageCaption": "Estado: CPU, memória e disco com barras no topo; totais de E/S (disco lido/escrito, rede recebida/enviada); depois Recursos com Notas, + Info e lista de endereços IP.",
+    "snapshotAge": "No separador Status, pode consultar a data de criação e a idade de cada instantâneo de uma VM ou de um contentor LXC. Em Configurações → Limites do Monitor de Integridade → Instantâneos de VM e LXC, defina a idade máxima em dias. O monitor verifica os instantâneos a cada 15 minutos e assinala uma única vez cada um que ultrapasse o limite. Cada aviso agrupa até 12 instantâneos. O valor predefinido 0 desativa os avisos sem eliminar os instantâneos.",
     "statusIntro": "A aba inicial permite verificar o estado do sistema. Três blocos:",
     "liveTitle": "1. Linha de métricas ao vivo",
     "liveItems": [
@@ -63,20 +62,12 @@
       "<strong>Memória</strong> — <em>utilizada / máxima</em> em GB com barra.",
       "<strong>Disco</strong> — <em>utilizado / máximo</em> da imagem de disco principal, no mesmo formato."
     ],
-    "ioTitle": "2. Total I/O + Logotipo do sistema operacional",
     "ioItems": [
       "<strong>E/S de disco</strong> — totais de leitura (↓) e escrita (↑) desde a inicialização. Ajuda a detectar aumentos súbitos face à atividade habitual do sistema convidado.",
-      "<strong>E/S de rede</strong> — recepção (↓) e envio (↑) acumulados, com o mesmo princípio.",
-      "<strong>Logotipo do sistema</strong> — ícone Debian / Ubuntu / Alpine / Windows / etc. conforme o sistema detectado. Ajuda a identificar as janelas abertas."
+      "<strong>E/S de rede</strong> — recepção (↓) e envio (↑) acumulados, com o mesmo princípio."
     ],
     "resourcesTitle": "3. Bloco de recursos",
-    "resourcesIntro": "Configuração segundo o Proxmox: núcleos CPU, memória (<code>maxmem</code> configurado) e swap. Duas seções expansíveis no cabeçalho:",
-    "resourcesItems": [
-      "<strong>Notas</strong> — descrição editável do sistema convidado. Salvar chama <code>PUT /api/vms/&lt;vmid&gt;/config</code> e escreve em <code>/etc/pve/qemu-server/&lt;vmid&gt;.conf</code> ou <code>/etc/pve/lxc/&lt;vmid&gt;.conf</code>.",
-      "<strong>+ Info</strong> — campos extras que são muito verbosos para a visualização padrão: modo bios, tipo de máquina, estado do agente, entradas hostpci passthrough, pontos de montagem (CT), ordem de inicialização."
-    ],
     "ipsTitle": "4. Endereços IP",
-    "ipsBody": "Cada endereço IPv4 ou IPv6 aparece em uma etiqueta verde. A lista fica vazia com o sistema parado ou em uma VM sem agente QEMU; os LXC comunicam os endereços diretamente.",
     "appTitle": "Página 2 — Aplicação (LXC apenas)",
     "appIntro": "Registra aplicações LXC, salva links web e compara versões opcionalmente. As sugestões vêm da cache inicial; <strong>Procurar aplicações</strong> repete a detecção neste LXC após novas instalações.",
     "appLinkLead": "Veja o",
@@ -109,7 +100,6 @@
     "logsTitle": "Tab 5 — Registros (apenas contêineres OCI)",
     "logsBody": "Só para contêineres OCI manager Apps. Mostra o console do processo principal da imagem em <code>/var/log/proxmenux/oci/VMID.console.log</code>: últimas 100, 500 ou 1000 linhas, acompanhamento em tempo real enquanto ativo, filtro e download. Relê o arquivo ao abrir, mesmo com o contêiner parado. Detalhes: <ociLink>Contêineres OCI no ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Página 6 — Backups",
-    "backupsImageAlt": "Detalhes do sistema — Backups com lista de cópias disponíveis, destinos, tamanhos e botão Criar cópia",
     "backupsImageCaption": "Todas as cópias do sistema nos armazenamentos Proxmox configurados, da mais recente à mais antiga. O cabeçalho mostra a contagem.",
     "backupsIntro": "Lista as cópias do sistema nos armazenamentos Proxmox, da mais recente à mais antiga. O contador no título permite ver se existem cópias. Cada linha mostra:",
     "backupsItems": [
@@ -119,15 +109,6 @@
     ],
     "backupsOutro": "O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação.",
     "firewallTitle": "Página 7 — Firewall",
-    "firewallIntro": "Lê o registro do firewall Proxmox de cada sistema diretamente do host, sem serviço adicional nem consultas periódicas. A aba está sempre presente; o conteúdo depende da ativação do firewall e de uma regra registrar pacotes.",
-    "firewallItems": [
-      "<strong>Firewall desativado</strong> — um aviso a laranja indica onde o ativar no Proxmox (<em>&lt;Container|VM&gt; → Firewall → Options</em>) e recorda que pelo menos uma regra precisa de <code>log: info</code> ou nível superior para os pacotes aparecerem.",
-      "<strong>Firewall ativo, sem eventos</strong> — a vista vazia lembra o requisito de registro, útil logo após a ativação.",
-      "<strong>Eventos presentes</strong> — painel monoespaçado com deslocamento e entradas originais por ação: <green>ACCEPT</green> verde, <orange>REJECT</orange> laranja, <red>DROP</red> vermelho. O contador no cabeçalho mostra as entradas carregadas."
-    ],
-    "firewallRefresh": "<em>Atualizar</em> carrega as entradas recentes a pedido. Sem atualização automática, a lista mostra o momento da abertura ou do último clique. A origem é <code>/var/log/pve-firewall.log</code>, filtrada por VMID através de <code>GET /api/vms/&lt;vmid&gt;/firewall/log</code>.",
-    "firewallCalloutTitle": "Porquê tê-lo aqui quando a UI Proxmox já o mostra?",
-    "firewallCalloutBody": "Evita mudar para o Proxmox e mantém a vista do mesmo VMID: inicie o sistema, verifique montagens e eventos do firewall e volte a pará-lo no painel. As regras editam-se no Proxmox; o Monitor não as altera.",
     "actionBarTitle": "Barra de ação inferior",
     "actionBarIntro": "Sempre visível no pé do modal, independentemente da aba ativa:",
     "consoleItem": "<strong>Console</strong>, apenas em LXC ativos, abre <code>pct enter &lt;vmid&gt;</code> no contêiner. Usa xterm.js e WebSocket como a <link>aba Terminal</link>, com a <strong>barra móvel</strong>: ESC, TAB, setas, Enter e Ctrl+C / Ctrl+X / Ctrl+R. Funciona em celular ou tablet. Para VM use o console Proxmox noVNC.",

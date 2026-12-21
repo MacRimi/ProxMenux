@@ -22,7 +22,12 @@ import hashlib
 import html
 import ipaddress
 import json
+from pathlib import Path
 import re
+import sys
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "global"))
+from docs_locale import docs_locale  # noqa: E402
 
 
 GIB = 1024 ** 3
@@ -301,7 +306,7 @@ def normalize(spec, schema_version=1):
 
 NOTES_LOGO = "https://raw.githubusercontent.com/MacRimi/ProxMenux/main/images/logo_desc.png"
 NOTES_BADGES = (
-    ("Docs", "https://macrimi.github.io/ProxMenux/docs/create-vm/lxc",
+    ("Docs", "https://macrimi.github.io/ProxMenux/{locale}/docs/create-vm/lxc",
      "https://img.shields.io/badge/%F0%9F%93%9A_Docs-blue"),
     ("Code", "https://github.com/MacRimi/ProxMenux/tree/main/scripts/lxc",
      "https://img.shields.io/badge/%F0%9F%92%BB_Code-green"),
@@ -332,8 +337,9 @@ def notes_html(spec, hardware_names, request_id):
     if hardware_names:
         details.append("Hardware: " + ", ".join(esc(name) for name in hardware_names))
     details.append("Unprivileged" + (" &middot; nesting" if spec["nesting"] else ""))
+    locale = docs_locale()
     badges = " ".join(
-        f'<a href="{url}" target="_blank" rel="noopener noreferrer"><img src="{badge}" alt="{label}"></a>'
+        f'<a href="{url.format(locale=locale)}" target="_blank" rel="noopener noreferrer"><img src="{badge}" alt="{label}"></a>'
         for label, url, badge in NOTES_BADGES)
     rows = "".join(f"<p>{line}</p>" for line in details)
     return f"""<div align="center">

@@ -17,6 +17,11 @@ on:
       - 'tests/test_appimage_arch.py'
       - 'AppImage/scripts/system_board_info.py'
       - 'tests/test_system_board_info.py'
+      - 'AppImage/scripts/hardware_sysfs.py'
+      - 'AppImage/scripts/cpu_sensors.py'
+      - 'tests/test_hardware_sysfs.py'
+      - 'AppImage/scripts/soc_gpu_stats.py'
+      - 'tests/test_soc_gpu_stats.py'
   workflow_dispatch:
 
 permissions:
@@ -51,6 +56,8 @@ jobs:
           test "$(uname -m)" = '${{ matrix.arch }}'
           python -B -m unittest discover -s tests -p test_appimage_arch.py -v
           python -B -m unittest discover -s tests -p test_system_board_info.py -v
+          python -B -m unittest discover -s tests -p test_hardware_sysfs.py -v
+          python -B -m unittest discover -s tests -p test_soc_gpu_stats.py -v
       - name: Refresh package indexes for bundled monitoring tools
         # Third-party runner repositories occasionally fail; the build reports missing tools.
         run: sudo apt-get update || true

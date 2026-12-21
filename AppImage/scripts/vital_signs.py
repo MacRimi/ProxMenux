@@ -13,6 +13,7 @@ import time
 
 import psutil
 
+import cpu_sensors
 import health_thresholds
 
 # How often the sampler reads each value, in seconds.
@@ -30,9 +31,6 @@ wake_event = threading.Event()
 _readings = {}
 _cpu_counters = None
 
-# Intel, AMD (two drivers), generic ARM, then the ACPI thermal zone, which
-# is usually the motherboard.
-_CPU_SENSORS = ('coretemp', 'k10temp', 'cpu_thermal', 'zenpower', 'acpitz')
 
 
 def refresh_intervals(thresholds=None):
@@ -143,21 +141,57 @@ def temperatures(max_age=LIVE_MAX_AGE):
     return reading
 
 
+# Drivers with one sensor device per processor. psutil lists the readings of
+# every device of a driver under its name, one processor after another.
+PER_PROCESSOR_DRIVERS = ('coretemp', 'k10temp', 'zenpower')
+
+
+def _cpu_sensor_name(readings):
+    found = [(cpu_sensors.rank(name), name) for name, entries in readings.items() if entries]
+    found = [entry for entry in found if entry[0] is not None]
+    return min(found)[1] if found else None
+
+
+def cpu_packages(readings=None):
+    """The temperature of each processor, in order, from the CPU's sensor; []
+    when the host has none. Each processor counts once: its package reading
+    (Intel "Package id N"), or the first reading of its device (AMD Tctl)."""
+    readings = temperatures() if readings is None else readings
+    name = _cpu_sensor_name(readings)
+    if name is None:
+        return []
+    entries = readings[name]
+    if name not in PER_PROCESSOR_DRIVERS:
+        return [entries[0].current]
+    packages = ([entry for entry in entries if (entry.label or '').startswith('Package id')]
+                or [entry for entry in entries if entry.label == entries[0].label])
+    return [entry.current for entry in packages]
+
+
+def cpu_sensor(readings=None):
+    """(name, temperature) of the CPU's sensor, or (None, 0) when the host
+    has none: with several processors, the hottest. Sensors of other devices
+    are never taken for it."""
+    readings = temperatures() if readings is None else readings
+    packages = cpu_packages(readings)
+    if not packages:
+        return None, 0
+    return _cpu_sensor_name(readings), max(packages)
+
+
 def cpu_temperature(readings=None):
-    """The CPU's own sensor, or the first one reported; 0 without sensors."""
-    readings = temperatures() if readings is None else readings
-    for name in _CPU_SENSORS:
-        if readings.get(name):
-            return readings[name][0].current
-    for entries in readings.values():
-        if entries:
-            return entries[0].current
-    return 0
+    """The temperature of the CPU's sensor; 0 when the host has none."""
+    return cpu_sensor(readings)[1]
 
 
-def highest_temperature(readings=None):
-    """The highest temperature any sensor reports, or None."""
+_cpuinfo = None
+
+
+def missing_cpu_driver(readings=None):
+    """The module that would give the CPU's own sensor (k10temp, coretemp)
+    when it is not loaded, or None."""
+    global _cpuinfo
+    if _cpuinfo is None:
+        _cpuinfo = cpu_sensors.read_cpuinfo()
     readings = temperatures() if readings is None else readings
-    values = [float(entry.current) for entries in readings.values() for entry in entries
-              if isinstance(entry.current, (int, float)) and 0 < entry.current < 150]
-    return max(values) if values else None
+    return cpu_sensors.driver_to_load(_cpuinfo, readings.keys())

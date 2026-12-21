@@ -1364,6 +1364,7 @@ show_uninstall_menu() {
     else
         msg_error "$(translate "Some optimizations could not be uninstalled; their configuration was preserved.")"
     fi
+    [[ "${NECESSARY_REBOOT:-0}" -eq 1 ]] && pmx_mark_reboot_required "optimizations uninstalled"
     msg_warn "$(translate "A system reboot is recommended to ensure all changes take effect.")"
     echo -e
     msg_success "$(translate "Press Enter to continue...")"

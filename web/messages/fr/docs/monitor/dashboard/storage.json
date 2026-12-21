@@ -23,8 +23,7 @@
   },
   "topRow": {
     "heading": "Rangée supérieure : aperçu du stockage",
-    "intro": "À l’ouverture, quatre cartes résument capacité totale, utilisation locale, utilisation distante et inventaire des disques physiques. Elles donnent une réponse rapide ; les cartes inférieures présentent les détails.",
-    "imageAlt": "Onglet Stockage avec quatre cartes : stockage total, utilisation locale, utilisation distante et disques physiques",
+    "intro": "À l’ouverture, quatre cartes résument capacité totale, utilisation locale, utilisation distante et inventaire des disques physiques. Elles donnent une réponse rapide ; les cartes inférieures présentent les détails. Pour vérifier l’hôte, les administrateurs peuvent cliquer sur « Analyser l’espace » au-dessus des cartes. Pour un conteneur LXC ou une VM en cours d’exécution, le même bouton figure sous la jauge d’occupation du disque dans la vue détaillée.",
     "imageCaption": "Rangée supérieure : capacité totale et nombre de disques, octets utilisés localement et à distance, répartition des disques physiques par type et état.",
     "headerCard": "Carte",
     "headerWhat": "Ce qu'il montre",
@@ -53,6 +52,18 @@
     ],
     "calloutTitle": "Exclure un stockage de la surveillance",
     "calloutBody": "Le menu de chaque stockage permet de le marquer <em>exclu de la surveillance</em>. Le réglage est conservé dans <code>excluded_storages</code> et appliqué par le tableau de bord et Health Monitor : aucune notification ni influence sur l’état global."
+  },
+  "cleanup": {
+    "heading": "Libérer de l’espace sur une machine",
+    "steps": "En tant qu’administrateur, ouvrez <strong>Analyser l’espace</strong> pour l’hôte, un LXC local ou une VM Linux, puis choisissez <strong>Libérer de l’espace</strong>. Les invités doivent être en cours d’exécution et déverrouillés. Pour une VM, lancez d’abord l’analyse avec l’agent invité QEMU. Sélectionnez les catégories et vérifiez l’aperçu. Cochez la case de l’avertissement et confirmez dans les deux minutes. Seules les catégories disponibles seront nettoyées.",
+    "apt": "<code>apt-get clean</code> supprime les fichiers des paquets téléchargés.",
+    "images": "<code>docker image prune --force</code> supprime les images sans étiquette qu’aucun conteneur n’utilise.",
+    "builder": "<code>docker builder prune --force</code> supprime les éléments du cache de construction sans référence.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> supprime les fichiers journaux archivés dont la première entrée date de plus de 30 jours.",
+    "journalTitle": "Des entrées récentes peuvent disparaître",
+    "journalWarning": "Le système retient la date de début du fichier ou un horodatage antérieur du même fichier. Il supprime l’archive entière, même si elle contient des entrées d’hier.",
+    "kept": "Le nettoyage préserve les paquets installés, les conteneurs, les images étiquetées, celles que les conteneurs arrêtés utilisent, les volumes et les données des applications.",
+    "paths": "Les chemins partagés sont exclus. Sur un hôte équipé de Log2RAM de ProxMenux, le lien local de <code>/var/log/journal</code> vers <code>/var/hdd.journal</code> est pris en charge. Sous Alpine et sur les systèmes où <code>/bin</code> et <code>/usr/bin</code> sont distincts, l’analyse peut fonctionner même si des outils ou des chemins nécessaires au nettoyage manquent."
   },
   "zfs": {
     "heading": "Carte Pools ZFS",
@@ -104,7 +115,7 @@
     "smartIntro": "Actions disponibles en trois sections :",
     "smartItems": [
       "<strong>Lancer un test SMART</strong> — deux boutons. <em>Test court (~2 min)</em> attend le résultat et l’affiche dans le dialogue. <em>Test étendu (arrière-plan)</em> peut durer des heures sur les grands disques, continue sur le serveur et notifie à la fin.",
-      "<strong>Dernier test</strong> — type, état (<em>réussi</em> / <em>échoué</em>) et date du dernier test.",
+      "<strong>Dernier test</strong> indique le type de test et son résultat (<em>réussi</em> ou <em>échoué</em>). Sur les disques SAS, les tests en cours ou interrompus laissent le dernier résultat intact. La progression s’affiche si le disque la communique.",
       "<strong>Attributs SMART</strong> — tableau complet avec ID, nom, valeur, pire valeur et état correct, avertissement ou critique. SATA/SAS affiche la liste numérotée. NVMe utilise <code>nvme smart-log</code> : température, réserve disponible, pourcentage utilisé, unités lues/écrites, lectures/écritures hôte, temps d’occupation du contrôleur, cycles d’alimentation, arrêts non sûrs, erreurs du support, entrées du journal d’erreurs et temps de température composite en avertissement/critique."
     ],
     "pdfTitle": "Afficher le rapport SMART complet (PDF)",
@@ -224,6 +235,31 @@
         "section": "Observations permanentes",
         "endpoint": "/api/storage/observations",
         "source": "Table SQLite actualisée par Health Monitor à chaque cycle et conservée après résolution des erreurs actives."
+      },
+      {
+        "section": "Analyser l’espace · hôte",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "L’analyse en lecture seule affiche jusqu’à huit des répertoires les plus volumineux situés directement sous <code>/</code>. Elle exclut les autres points de montage. La limite de 24 secondes et la taille maximale de la réponse peuvent entraîner des résultats partiels."
+      },
+      {
+        "section": "Analyser l’espace · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "La même analyse s’effectue dans le conteneur. Si Docker est disponible, il peut aussi estimer l’espace récupérable sur les images et le cache de compilation. Rien n’est supprimé."
+      },
+      {
+        "section": "Analyser l’espace · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Par défaut, le rapport consulte uniquement les totaux de l’agent invité QEMU conservés en cache. Son ouverture n’exécute aucune commande dans la VM."
+      },
+      {
+        "section": "Analyser la VM Linux",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Seule une demande explicite d’un administrateur lance l’analyse en lecture seule dans la VM Linux. Elle nécessite l’agent invité QEMU avec <code>guest-exec</code> activé et les outils GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> et <code>du</code>) dans <code>/usr/bin</code>."
+      },
+      {
+        "section": "Libérer de l’espace",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "L’aperçu est en lecture seule. Un tiret indique qu’aucune estimation fiable n’est disponible. Docker peut inclure dans son estimation des images qui seront conservées. La variation de l’espace libre sur <code>/</code> peut différer du gain physique sur l’hôte."
       }
     ],
     "outro": "Vérifier la chaîne de collecte sur l'hôte:",

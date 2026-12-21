@@ -18,7 +18,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/post-install/optional",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/post-install/optional`,
       images: [
         {
           url: "https://macrimi.github.io/ProxMenux/optional-settings-image.png",

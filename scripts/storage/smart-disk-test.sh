@@ -77,6 +77,15 @@ _smart_resolve_type() {
   done
 }
 
+# Whether a self-test runs: ATA tells it in its capabilities, SCSI/SAS only in
+# the first row of the self-test log.
+SMART_RUNNING='Self-test routine in progress|[1-9][0-9]?% of test remaining|Self test in progress'
+_smart_test_running() {
+  { smartctl -c "${SMARTCTL_TYPE_ARGS[@]}" "$1" 2>/dev/null
+    smartctl -l selftest "${SMARTCTL_TYPE_ARGS[@]}" "$1" 2>/dev/null | grep -E '^# ?1[^0-9]'
+  } | grep -iE "$SMART_RUNNING"
+}
+
 _smart_disk_label() {
   local disk="$1"
   local model size
@@ -296,7 +305,7 @@ while true; do
         msg_info "$(translate 'Starting SMART short self-test...')"
         OUTPUT=$(smartctl -t short "${SMARTCTL_TYPE_ARGS[@]}" "$SELECTED_DISK" 2>/dev/null)
         stop_spinner
-        if echo "$OUTPUT" | grep -qi "Test will complete"; then
+        if echo "$OUTPUT" | grep -qiE "Test will complete|has begun"; then
           msg_ok "$(translate 'Short self-test started on') $SELECTED_DISK"
           ESTIMATE=$(echo "$OUTPUT" | grep -i "complete after" | head -1)
           [[ -n "$ESTIMATE" ]] && msg_ok "$ESTIMATE"
@@ -356,7 +365,7 @@ while true; do
         msg_info "$(translate 'Starting SMART long self-test...')"
         OUTPUT=$(smartctl -t long "${SMARTCTL_TYPE_ARGS[@]}" "$SELECTED_DISK" 2>/dev/null)
         stop_spinner
-        if echo "$OUTPUT" | grep -qi "Test will complete"; then
+        if echo "$OUTPUT" | grep -qiE "Test will complete|has begun"; then
           msg_ok "$(translate 'Long self-test started on') $SELECTED_DISK"
           ESTIMATE=$(echo "$OUTPUT" | grep -i "complete after" | head -1)
           [[ -n "$ESTIMATE" ]] && msg_ok "$ESTIMATE"
@@ -366,7 +375,7 @@ while true; do
           DISK_LABEL_SAFE=$(printf '%q' "$DISK_LABEL")
           NOTIFY_SCRIPT="/usr/bin/notification_manager.py"
           nohup bash -c "
-            while smartctl ${SMARTCTL_TYPE_SAFE} -c ${DISK_SAFE} 2>/dev/null | grep -qiE 'Self-test routine in progress|[1-9][0-9]?% of test remaining'; do
+            while { smartctl ${SMARTCTL_TYPE_SAFE} -c ${DISK_SAFE} 2>/dev/null; smartctl ${SMARTCTL_TYPE_SAFE} -l selftest ${DISK_SAFE} 2>/dev/null | grep -E '^# ?1[^0-9]'; } | grep -qiE '${SMART_RUNNING}'; do
               sleep 60
             done
             smartctl ${SMARTCTL_TYPE_SAFE} -a --json=c ${DISK_SAFE} > ${JSON_SAFE} 2>/dev/null
@@ -375,7 +384,7 @@ while true; do
             if [[ -f \"${NOTIFY_SCRIPT}\" ]]; then
               HOSTNAME=\$(hostname -s)
               TEST_RESULT=\$(smartctl ${SMARTCTL_TYPE_SAFE} -l selftest ${DISK_SAFE} 2>/dev/null | grep -E '^# ?1')
-              if echo \"\$TEST_RESULT\" | grep -qi 'Completed without error'; then
+              if echo \"\$TEST_RESULT\" | grep -qiE 'Completed without error|Completed +-'; then
                 python3 \"${NOTIFY_SCRIPT}\" --action send --type smart_test_complete --severity INFO \
                   --title \"\${HOSTNAME}: SMART Long Test Completed\" \
                   --message \"Disk ${DISK_SAFE} (${DISK_LABEL_SAFE}) - Long self-test completed successfully.\" 2>/dev/null || true
@@ -411,8 +420,7 @@ while true; do
         fi
       else
         msg_info "$(translate 'Reading SMART self-test log...')"
-        # Active test: only "X% of test remaining" appears when a test is actually running
-        ACTIVE=$(smartctl -c "${SMARTCTL_TYPE_ARGS[@]}" "$SELECTED_DISK" 2>/dev/null | grep -iE "[1-9][0-9]?% of test remaining|Self-test routine in progress")
+        ACTIVE=$(_smart_test_running "$SELECTED_DISK")
         # Log: grab only result rows (^# N ...) and the column header (^Num)
         LOG_OUT=$(smartctl -l selftest "${SMARTCTL_TYPE_ARGS[@]}" "$SELECTED_DISK" 2>/dev/null)
         LOG_HEADER=$(echo "$LOG_OUT" | grep -E "^Num")

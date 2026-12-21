@@ -9,10 +9,13 @@ import { Button } from "./ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import { SystemOverview } from "./system-overview"
 import { StorageOverview } from "./storage-overview"
+import { StorageUsage } from "./storage-usage"
+import { PluginPageTabs } from "./plugin-page-tabs"
 import { NetworkMetrics } from "./network-metrics"
 import { VirtualMachines } from "./virtual-machines"
 import { AppsDashboard } from "./apps-dashboard"
 import { CatalogTab } from "./catalog-tab"
+import { CatalogPlugins } from "./catalog-plugins"
 import Hardware from "./hardware"
 import { SystemLogs } from "./system-logs"
 import { AuditReport } from "./audit-report"
@@ -50,6 +53,7 @@ import {
   ShieldCheck,
   ClipboardCheck,
   Info,
+  Puzzle,
   DatabaseBackup,
   Database,
   ChevronDown,
@@ -165,6 +169,8 @@ function MonitorDashboard({ product }: { product: Product }) {
       case "pbs-tasks":  return areas.tasks
       case "terminal": return capabilities.terminal
       case "audit":    return capabilities.admin
+      // A Proxmox Backup Server has no Catalog: its plugins have their own entry.
+      case "plugins":  return isPbs && capabilities.admin
       default:         return true
     }
   }
@@ -188,6 +194,10 @@ function MonitorDashboard({ product }: { product: Product }) {
   const [componentKey, setComponentKey] = useState(0)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [activeTab, setActiveTab] = useState("overview")
+  const [focusSecurityFirewall, setFocusSecurityFirewall] = useState(false)
+  useEffect(() => {
+    if (activeTab !== "security") setFocusSecurityFirewall(false)
+  }, [activeTab])
   // On first mount, land on whatever the user's custom order says is
   // the leading tab. localStorage isn't available during SSR so this
   // runs post-hydration; the tiny flash is acceptable and matches the
@@ -508,6 +518,7 @@ function MonitorDashboard({ product }: { product: Product }) {
       case "logs":      return t("navigation.systemLogs")
       case "security":  return t("navigation.security")
       case "audit":     return t("navigation.audit")
+      case "plugins":   return t("catalog.plugins")
       case "settings":  return t("navigation.settings")
       case "about":     return t("navigation.about")
       case "profile":   return t("navigation.profile")
@@ -730,6 +741,7 @@ function MonitorDashboard({ product }: { product: Product }) {
                 { value: "logs",     label: t("navigation.systemLogs"), Icon: ScrollText,  default: false },
                 { value: "security", label: t("navigation.security"),   Icon: ShieldCheck, default: false },
                 { value: "audit",    label: t("navigation.audit"),      Icon: ClipboardCheck, default: false },
+                { value: "plugins",  label: t("catalog.plugins"),       Icon: Puzzle,      default: false },
                 { value: "settings", label: t("navigation.settings"),   Icon: SettingsIcon, default: false },
                 { value: "about",    label: t("navigation.about"),      Icon: Info,        default: false },
               ].filter(item => (!isPbs || item.value !== "audit") && tabVisible(item.value))
@@ -911,6 +923,7 @@ function MonitorDashboard({ product }: { product: Product }) {
                               {areas.logs && btn("logs",     ScrollText,  t("navigation.systemLogs"))}
                               {btn("security", ShieldCheck, t("navigation.security"))}
                               {!isPbs && capabilities.admin && btn("audit",    ClipboardCheck, t("navigation.audit"))}
+                              {tabVisible("plugins") && btn("plugins", Puzzle, t("catalog.plugins"))}
                               {btn("settings", SettingsIcon, t("navigation.settings"))}
                               {btn("about",    Info,         t("navigation.about"))}
                             </React.Fragment>
@@ -954,13 +967,17 @@ function MonitorDashboard({ product }: { product: Product }) {
               5 s / 59 s refresh intervals keep the data fresh in the
               background — reopening the tab is instant. */}
           {areas.general && <TabsContent value="overview" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
-            <SystemOverview key={`overview-${componentKey}`} product={product} active={activeTab === "overview"} />
+            <PluginPageTabs page="overview">
+              <SystemOverview key={`overview-${componentKey}`} product={product} active={activeTab === "overview"} />
+            </PluginPageTabs>
           </TabsContent>}
 
           {isPbs && (
             <TabsContent value="datastores" className="space-y-4 md:space-y-6 mt-0">
-              <PBSPanel key={`datastores-${componentKey}`} localOnly view="datastores" />
-              <StorageOverview key={`datastore-disks-${componentKey}`} disksOnly />
+              <PluginPageTabs page="datastores">
+                <PBSPanel key={`datastores-${componentKey}`} localOnly view="datastores" />
+                <StorageOverview key={`datastore-disks-${componentKey}`} disksOnly />
+              </PluginPageTabs>
             </TabsContent>
           )}
           {isPbs && (
@@ -970,16 +987,22 @@ function MonitorDashboard({ product }: { product: Product }) {
           )}
           {isPbs && <>
             <TabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
-              <NetworkMetrics key={`network-${componentKey}`} />
+              <PluginPageTabs page="network">
+                <NetworkMetrics key={`network-${componentKey}`} />
+              </PluginPageTabs>
             </TabsContent>
             <TabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
-              <Hardware key={`hardware-${componentKey}`} />
+              <PluginPageTabs page="hardware">
+                <Hardware key={`hardware-${componentKey}`} />
+              </PluginPageTabs>
             </TabsContent>
           </>}
 
           {!isPbs && <>
           <TabsContent value="apps" className="space-y-4 md:space-y-6 mt-0">
-            <AppsDashboard key={`apps-${componentKey}`} />
+            <PluginPageTabs page="apps">
+              <AppsDashboard key={`apps-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           <TabsContent value="catalog" className="space-y-4 md:space-y-6 mt-0">
@@ -987,11 +1010,15 @@ function MonitorDashboard({ product }: { product: Product }) {
           </TabsContent>
 
           <TabsContent value="storage" className="space-y-4 md:space-y-6 mt-0">
-            <StorageOverview key={`storage-${componentKey}`} />
+            <PluginPageTabs page="storage" actions={<StorageUsage />}>
+              <StorageOverview key={`storage-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           <TabsContent value="network" className="space-y-4 md:space-y-6 mt-0">
-            <NetworkMetrics key={`network-${componentKey}`} />
+            <PluginPageTabs page="network">
+              <NetworkMetrics key={`network-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           {/* forceMount so the modal-data prefetcher (inside VirtualMachines)
@@ -1001,16 +1028,25 @@ function MonitorDashboard({ product }: { product: Product }) {
               is inactive — mount cost is ~zero (no polling loop that
               other components run). */}
           {areas.guests && <TabsContent value="vms" forceMount className="space-y-4 md:space-y-6 mt-0 data-[state=inactive]:hidden">
-            <VirtualMachines key={`vms-${componentKey}`} />
+            <PluginPageTabs page="vms">
+              <VirtualMachines key={`vms-${componentKey}`} onClusterFirewall={() => {
+                setFocusSecurityFirewall(true)
+                setActiveTab("security")
+              }} />
+            </PluginPageTabs>
           </TabsContent>}
 
           <TabsContent value="hardware" className="space-y-4 md:space-y-6 mt-0">
-            <Hardware key={`hardware-${componentKey}`} />
+            <PluginPageTabs page="hardware">
+              <Hardware key={`hardware-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
           </>}
 
           <TabsContent value="logs" className="space-y-4 md:space-y-6 mt-0">
-            <SystemLogs key={`logs-${componentKey}`} />
+            <PluginPageTabs page="logs">
+              <SystemLogs key={`logs-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
 
           {!isPbs && <>
@@ -1019,9 +1055,17 @@ function MonitorDashboard({ product }: { product: Product }) {
           </TabsContent>
 
           <TabsContent value="backup" className="space-y-4 md:space-y-6 mt-0">
-            <BackupTab key={`backup-${componentKey}`} />
+            <PluginPageTabs page="backup">
+              <BackupTab key={`backup-${componentKey}`} />
+            </PluginPageTabs>
           </TabsContent>
           </>}
+
+          {tabVisible("plugins") && (
+            <TabsContent value="plugins" className="space-y-4 md:space-y-6 mt-0">
+              <CatalogPlugins onCount={() => {}} />
+            </TabsContent>
+          )}
 
           {capabilities.terminal && (
             <TabsContent value="terminal" className="mt-0">
@@ -1030,7 +1074,7 @@ function MonitorDashboard({ product }: { product: Product }) {
           )}
 
           <TabsContent value="security" className="space-y-4 md:space-y-6 mt-0">
-            <Security key={`security-${componentKey}`} hostType={product} />
+            <Security key={`security-${componentKey}`} hostType={product} focusFirewall={focusSecurityFirewall} />
           </TabsContent>
 
           {/* Profile tab — not surfaced in the top tabs nav. The only

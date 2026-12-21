@@ -12,8 +12,12 @@ const dialog = fs.readFileSync(path.join(root, 'components/lxc-remove-dialog.tsx
 const vmPage = fs.readFileSync(path.join(root, 'components/virtual-machines.tsx'), 'utf8')
 
 assert.match(vmPage, /capabilities\.admin && selectedVM\?\.type === "lxc"/, 'only administrators see the LXC action')
-assert.match(vmPage, /disabled=\{selectedVM\?\.status !== "stopped" \|\| controlLoading\}\s+aria-describedby=\{showRemovalHint \? removalHintId : undefined\}\s+onClick=\{\(\) => setRemoveLxcOpen\(true\)\}/,
+assert.match(vmPage, /disabled=\{\(selectedVM\?\.status !== "stopped" && !ociGuest\) \|\| controlLoading\}\s+aria-describedby=\{showRemovalHint \? removalHintId : undefined\}\s+onClick=\{\(\) => setRemoveLxcOpen\(true\)\}/,
   'the direct button explains the running restriction and opens only the review dialog')
+// OCI manager Apps stops an application itself: its container can be removed running.
+assert.match(vmPage, /const ociGuest = Boolean\(selectedVM && isOciGuest\(selectedVM\)\)/, 'an OCI container is recognised')
+assert.match(vmPage, /const showRemovalHint = canRemove && !ociGuest && selectedVM\?\.status === "running"/,
+  'the running hint is not shown for an OCI container')
 assert.match(dialog, /typedVmid === String\(preview\.target\.vmid\)/, 'the exact VMID gates the submit button')
 assert.match(dialog, /const \[purge, setPurge\] = useState\(false\)/, 'purging job configuration defaults to off')
 assert.match(dialog, /const \[destroyUnreferenced, setDestroyUnreferenced\] = useState\(false\)/,

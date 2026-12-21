@@ -377,6 +377,12 @@ class HealthPersistence:
         if 'first_occurrence' not in obs_columns and 'first_seen' in obs_columns:
             # Old schema had first_seen/last_seen instead of first_occurrence/last_occurrence
             pass  # The code should handle both column names
+
+        # How the disk was connected when each observation was recorded: the
+        # USB bridge (`usb:vendor:product`) or `direct`. Empty for older rows.
+        for column in ('transport', 'transport_name'):
+            if column not in obs_columns:
+                cursor.execute(f'ALTER TABLE disk_observations ADD COLUMN {column} TEXT')
         
         if 'occurrence_count' not in obs_columns:
             try:
@@ -1000,6 +1006,7 @@ class HealthPersistence:
                                     # flow honest (invalidates the storage cache, groups with the
                                     # other capacity events).
                                     ('storage', 'vm_disk_'),
+                                    ('storage', 'guest_snapshot_'),
                                     ('memory', 'memory_'),
                                     ('pve_services', 'pve_service_'), ('vms', 'vmct_'), ('vms', 'vm_'), ('vms', 'ct_'),
                                     # ── Storage keys — HealthMonitor emits these under `storage` category
@@ -1013,7 +1020,7 @@ class HealthPersistence:
                                     ('storage', 'zfs_pool_full_'),
                                     ('disks', 'disk_smart_'), ('disks', 'disk_'), ('disks', 'smart_'), ('disks', 'zfs_pool_'),
                                     ('logs', 'log_'), ('network', 'net_'),
-                                    ('temperature', 'temp_')]:
+                                    ('temperature', 'temp_'), ('temperature', 'power_supply_')]:
                     if error_key == prefix or error_key.startswith(prefix):
                         category = cat
                         break
@@ -1598,8 +1605,8 @@ class HealthPersistence:
             nonlocal _network_interfaces_cache
             if _network_interfaces_cache is None:
                 try:
-                    import psutil
-                    _network_interfaces_cache = set(psutil.net_if_stats().keys())
+                    from net_if_status import net_if_stats
+                    _network_interfaces_cache = set(net_if_stats().keys())
                 except Exception:
                     _network_interfaces_cache = set()
             return _network_interfaces_cache
@@ -2755,16 +2762,26 @@ class HealthPersistence:
                 # last date; a different one is a new row. Observations are never
                 # dismissed nor hidden: the `dismissed` column stays in the table
                 # for databases of earlier versions and is not used.
+                # An error seen through a USB enclosure is kept apart from the
+                # same error through another one: it may be the enclosure's.
+                transport, transport_name = self._disk_transport(clean_dev)
+                if transport and transport != 'direct':
+                    error_signature = f'{error_signature}@{transport}'
+
                 cursor.execute(f'''
                     INSERT INTO disk_observations
                         (disk_registry_id, {type_col}, error_signature, {first_col},
-                         {last_col}, occurrence_count, raw_message, severity, dismissed)
-                    VALUES (?, ?, ?, ?, ?, 1, ?, ?, 0)
+                         {last_col}, occurrence_count, raw_message, severity, dismissed,
+                         transport, transport_name)
+                    VALUES (?, ?, ?, ?, ?, 1, ?, ?, 0, ?, ?)
                     ON CONFLICT(disk_registry_id, {type_col}, error_signature) DO UPDATE SET
                         {last_col} = excluded.{last_col},
                         occurrence_count = occurrence_count + 1,
-                        severity = CASE WHEN excluded.severity = 'critical' THEN 'critical' ELSE severity END
-                ''', (disk_id, error_type, error_signature, now, now, raw_message, severity))
+                        severity = CASE WHEN excluded.severity = 'critical' THEN 'critical' ELSE severity END,
+                        transport = COALESCE(transport, excluded.transport),
+                        transport_name = COALESCE(transport_name, excluded.transport_name)
+                ''', (disk_id, error_type, error_signature, now, now, raw_message, severity,
+                      transport, transport_name))
 
                 conn.commit()
                 # Observation recorded - worst_health no longer updated (badge shows current SMART status)
@@ -2775,6 +2792,28 @@ class HealthPersistence:
     # A disk whose serial could not be read is recorded with none, or with the
     # word the interface shows for it: neither identifies a disk.
     _NO_SERIAL = "(serial IS NULL OR serial = '' OR serial = 'Unknown')"
+
+    @staticmethod
+    def _disk_transport(device_name):
+        """(transport, name) of a disk now: its USB bridge, ('direct', None)
+        when it is connected directly, or (None, None) when it is not present."""
+        try:
+            import disk_transport
+            clean = (device_name or '').replace('/dev/', '')
+            if not clean or not os.path.exists(os.path.join(disk_transport.SYS, 'class', 'block', clean)):
+                return None, None
+            bridge = disk_transport.usb_bridge(clean)
+            return (bridge['id'], bridge['name']) if bridge else ('direct', None)
+        except Exception:
+            return None, None
+
+    @staticmethod
+    def _bridge_in_message(message):
+        try:
+            import disk_transport
+            return disk_transport.bridge_in_message(message)
+        except Exception:
+            return None
 
     @staticmethod
     def _known_serial(serial: Optional[str]) -> str:
@@ -2835,19 +2874,10 @@ class HealthPersistence:
     def count_disk_observations(self, device_name: str, serial: Optional[str] = None) -> int:
         """How many observations a disk has: the number its badge shows, counted
         the way `get_disk_observations` lists them."""
-        try:
-            with self._db_connection() as conn:
-                cursor = conn.cursor()
-                scope = self._disk_observation_scope(cursor, device_name, serial)
-                if scope is None:
-                    return 0
-                where, params = scope
-                cursor.execute(
-                    f'SELECT COUNT(*) FROM disk_observations o WHERE {where}', params)
-                return int(cursor.fetchone()[0])
-        except Exception as e:
-            print(f"[HealthPersistence] Error counting observations: {e}")
-            return 0
+        # Those recorded through another connection (an earlier USB
+        # enclosure) are listed but not counted for the disk.
+        return sum(1 for observation in self.get_disk_observations(device_name, serial)
+                   if not observation.get('previous_connection'))
 
     def get_disk_observations(self, device_name: Optional[str] = None,
                                serial: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -2868,6 +2898,11 @@ class HealthPersistence:
             type_col = 'error_type' if 'error_type' in columns else 'observation_type'
             first_col = 'first_occurrence' if 'first_occurrence' in columns else 'first_seen'
             last_col = 'last_occurrence' if 'last_occurrence' in columns else 'last_seen'
+            transport_cols = ('o.transport, o.transport_name' if 'transport' in columns
+                              else 'NULL, NULL')
+            # How the disk is connected now, to tell the observations
+            # recorded through another connection.
+            now_transport = self._disk_transport(device_name)[0] if device_name else None
             
             if device_name or serial:
                 scope = self._disk_observation_scope(cursor, device_name, serial)
@@ -2879,7 +2914,7 @@ class HealthPersistence:
                     SELECT o.id, o.{type_col}, o.error_signature,
                            o.{first_col}, o.{last_col},
                            o.occurrence_count, o.raw_message, o.severity,
-                           d.device_name, d.serial, d.model
+                           d.device_name, d.serial, d.model, {transport_cols}
                     FROM disk_observations o
                     JOIN disk_registry d ON o.disk_registry_id = d.id
                     WHERE {where}
@@ -2890,7 +2925,7 @@ class HealthPersistence:
                     SELECT o.id, o.{type_col}, o.error_signature,
                            o.{first_col}, o.{last_col},
                            o.occurrence_count, o.raw_message, o.severity,
-                           d.device_name, d.serial, d.model
+                           d.device_name, d.serial, d.model, {transport_cols}
                     FROM disk_observations o
                     JOIN disk_registry d ON o.disk_registry_id = d.id
                     ORDER BY o.{last_col} DESC
@@ -2899,19 +2934,33 @@ class HealthPersistence:
             rows = cursor.fetchall()
             conn.close()
             
-            return [{
-                'id': r[0],
-                'error_type': r[1],
-                'error_signature': r[2],
-                'first_occurrence': r[3],
-                'last_occurrence': r[4],
-                'occurrence_count': r[5],
-                'raw_message': r[6] or '',
-                'severity': r[7],
-                'device_name': r[8],
-                'serial': r[9],
-                'model': r[10],
-            } for r in rows]
+            observations = []
+            for r in rows:
+                transport_name, previous = r[12], bool(r[11] and now_transport and r[11] != now_transport)
+                if not r[11] and now_transport:
+                    # Recorded before the connection was kept: the bridge
+                    # smartd named in the message, if any, tells it.
+                    bridge = self._bridge_in_message(r[6])
+                    if bridge:
+                        transport_name = bridge[1]
+                        previous = not now_transport.startswith(f'usb:{bridge[0]}:')
+                observations.append({
+                    'id': r[0],
+                    'error_type': r[1],
+                    'error_signature': r[2],
+                    'first_occurrence': r[3],
+                    'last_occurrence': r[4],
+                    'occurrence_count': r[5],
+                    'raw_message': r[6] or '',
+                    'severity': r[7],
+                    'device_name': r[8],
+                    'serial': r[9],
+                    'model': r[10],
+                    'transport': r[11],
+                    'transport_name': transport_name,
+                    'previous_connection': previous,
+                })
+            return observations
         except Exception as e:
             print(f"[HealthPersistence] Error getting observations: {e}")
             return []

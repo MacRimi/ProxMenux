@@ -23,8 +23,7 @@
   },
   "topRow": {
     "heading": "Horný riadok: prehľad úložísk",
-    "intro": "Po otvorení štyri karty zhŕňajú celkovú kapacitu, miestne využitie, vzdialené využitie a zoznam fyzických diskov. Poskytujú rýchle odpovede; karty nižšie obsahujú podrobnosti.",
-    "imageAlt": "Karta Úložisko so štyrmi kartami: celková kapacita, miestne využitie, vzdialené využitie a fyzické disky",
+    "intro": "Po otvorení štyri karty zhŕňajú celkovú kapacitu, miestne využitie, vzdialené využitie a zoznam fyzických diskov. Poskytujú rýchle odpovede; karty nižšie obsahujú podrobnosti. Ak chcete ako správca skontrolovať hostiteľa, vyberte možnosť „Analyzovať miesto“ nad kartami. Pri spustenom kontajneri LXC alebo virtuálnom počítači nájdete rovnaké tlačidlo v podrobnostiach pod ukazovateľom využitia disku.",
     "imageCaption": "Horný riadok: celková kapacita a počet diskov, miestne a vzdialene použité bajty a fyzické disky podľa typu so súhrnom stavu.",
     "headerCard": "Karta",
     "headerWhat": "Čo ukazuje",
@@ -53,6 +52,18 @@
     ],
     "calloutTitle": "Vylúčiť úložisko z monitorovania",
     "calloutBody": "Ponuka úložiska ho umožňuje označiť ako <em>vylúčené z monitorovania</em>. Nastavenie je v <code>excluded_storages</code> a rešpektuje ho prehľad aj Health Monitor: bez oznámení a vplyvu na celkový stav."
+  },
+  "cleanup": {
+    "heading": "Uvoľnenie miesta na jednom stroji",
+    "steps": "Ako správca otvorte <strong>Analyzovať miesto</strong> pre hostiteľa, lokálny LXC alebo virtuálny počítač s Linuxom a vyberte <strong>Uvoľniť miesto</strong>. Hosťovský systém musí byť spustený a odomknutý. Vo virtuálnom počítači najskôr spustite analýzu cez hosťovského agenta QEMU. Vyberte kategórie a skontrolujte náhľad. Začiarknite políčko pri upozornení a potvrďte akciu do dvoch minút. Vyčistia sa iba dostupné kategórie.",
+    "apt": "<code>apt-get clean</code> odstráni súbory stiahnutých balíkov.",
+    "images": "<code>docker image prune --force</code> odstráni obrazy bez značky, ktoré nepoužíva žiadny kontajner.",
+    "builder": "<code>docker builder prune --force</code> odstráni položky z vyrovnávacej pamäte zostavovania, na ktoré už nič neodkazuje.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> odstráni archivované súbory denníka, ktoré sa začali pred viac ako 30 dňami.",
+    "journalTitle": "Môžete prísť aj o novšie záznamy",
+    "journalWarning": "Systém použije dátum začiatku súboru alebo skoršiu časovú pečiatku z jeho metadát. Odstráni celý archív, aj keď obsahuje včerajšie záznamy.",
+    "kept": "Nainštalované balíky, kontajnery, obrazy so značkou, obrazy používané zastavenými kontajnermi, zväzky a údaje aplikácií sa zachovajú.",
+    "paths": "Zdieľané cesty sú vylúčené. Na hostiteľovi s Log2RAM od ProxMenux je podporovaný lokálny odkaz z <code>/var/log/journal</code> na <code>/var/hdd.journal</code>. V systéme Alpine a v systémoch s oddelenými adresármi <code>/bin</code> a <code>/usr/bin</code> môže analýza fungovať, aj keď chýbajú nástroje alebo cesty potrebné na čistenie."
   },
   "zfs": {
     "heading": "ZFS Pools karta",
@@ -104,7 +115,7 @@
     "smartIntro": "Dostupné akcie v troch častiach:",
     "smartItems": [
       "<strong>Spustiť test SMART</strong> — dve tlačidlá. <em>Krátky test (~2 min)</em> počká na výsledok a zobrazí ho v okne. <em>Rozšírený test (na pozadí)</em> môže na veľkých diskoch trvať hodiny, pokračuje na serveri a po dokončení odošle oznámenie.",
-      "<strong>Posledný test</strong> — typ, stav (<em>úspešný</em> / <em>neúspešný</em>) a čas posledného spustenia.",
+      "Položka <strong>Posledný test</strong> zobrazuje typ a výsledok testu (<em>úspešný</em> alebo <em>neúspešný</em>). Na diskoch SAS zostáva posledný výsledok nezmenený aj počas testu alebo po jeho prerušení. Priebeh testu sa zobrazí, ak ho disk hlási.",
       "<strong>Atribúty SMART</strong> — úplná tabuľka s ID, názvom, hodnotou, najhoršou hodnotou a stavom v poriadku, varovanie alebo kritické. SATA/SAS zobrazuje číslovaný zoznam. NVMe používa <code>nvme smart-log</code>: teplotu, dostupnú rezervu, použité percento, prečítané/zapísané jednotky, čítania/zápisy hostiteľa, čas vyťaženia radiča, zapnutia, nebezpečné vypnutia, chyby média, záznamy chýb a čas celkovej teploty vo varovnom/kritickom pásme."
     ],
     "pdfTitle": "Zobraziť úplnú správu SMART (PDF)",
@@ -224,6 +235,31 @@
         "section": "Trvalé pozorovania",
         "endpoint": "/api/storage/observations",
         "source": "Tabuľka SQLite aktualizovaná Health Monitor pri každom cykle a uchovaná po vyriešení aktívnych chýb."
+      },
+      {
+        "section": "Analyzovať miesto · hostiteľ",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "Analýza iba na čítanie zobrazí najviac osem najväčších adresárov priamo v <code>/</code>. Ostatné prípojné body vynechá. Časový limit 24 sekúnd a obmedzenie veľkosti výstupu môžu viesť k neúplným výsledkom."
+      },
+      {
+        "section": "Analyzovať miesto · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "Rovnaká analýza prebehne v kontajneri. Ak je k dispozícii Docker, môže tiež odhadnúť, koľko miesta by sa dalo uvoľniť odstránením obrazov a vyrovnávacej pamäte zostavovania. Nič sa neodstráni."
+      },
+      {
+        "section": "Analyzovať miesto · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "V predvolenom nastavení sa v prehľade zobrazia iba súhrnné údaje hosťovského agenta QEMU z vyrovnávacej pamäte. Otvorenie prehľadu nespustí vo virtuálnom počítači žiadne príkazy."
+      },
+      {
+        "section": "Analyzovať VM s Linuxom",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Analýza iba na čítanie vo virtuálnom počítači s Linuxom sa spustí len na výslovnú žiadosť správcu. Potrebujete hosťovského agenta QEMU s povoleným príkazom <code>guest-exec</code> a nástroje GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> a <code>du</code>) v adresári <code>/usr/bin</code>."
+      },
+      {
+        "section": "Uvoľniť miesto",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "Náhľad je určený iba na čítanie. Pomlčka znamená, že spoľahlivý odhad nie je k dispozícii. Docker môže do odhadu zahrnúť aj obrazy, ktoré sa zachovajú. Zmena voľného miesta na <code>/</code> sa môže líšiť od miesta uvoľneného na fyzickom disku hostiteľa."
       }
     ],
     "outro": "Overovanie reťazca zberu na hostiteľovi:",

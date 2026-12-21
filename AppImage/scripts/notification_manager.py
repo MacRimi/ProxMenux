@@ -21,6 +21,7 @@ import concurrent.futures
 import ipaddress
 import json
 import os
+import re
 import sys
 import time
 import socket
@@ -46,7 +47,7 @@ from notification_templates import (
     health_linked_event,
 )
 from notification_events import (
-    JournalWatcher, TaskWatcher, PollingCollector, NotificationEvent,
+    JournalWatcher, TaskWatcher, PollingCollector, NotificationEvent, SnapshotBatch,
     ProxmoxHookWatcher,
 )
 
@@ -68,7 +69,10 @@ ALLOWED_AI_LANGUAGES = (
     'en', 'sk', 'es', 'fr', 'de', 'it', 'pt', 'ru', 'sv', 'no',
     'ja', 'zh', 'ko', 'pl', 'nl', 'tr', 'ar',
 )
-_AI_BYPASS_EVENTS = frozenset({'backup_complete', 'backup_fail'})
+# A burst summary lists every event it groups: a rewrite dropped lines from it.
+_AI_BYPASS_EVENTS = frozenset({'guest_snapshot_old', 'backup_complete', 'backup_fail', 'burst_auth_fail', 'burst_ip_block',
+                               'burst_disk_io', 'burst_cluster', 'burst_service_fail', 'burst_system',
+                               'burst_generic'})
 _AI_NO_SUGGESTION_EVENTS = frozenset({
     'update_available', 'update_summary', 'pve_update',
     'proxmenux_update', 'post_install_update', 'apt_listchanges',
@@ -117,6 +121,17 @@ SENSITIVE_KEYS = {
 # loaded the page (got placeholders), saved an unrelated field, and we wrote
 # the placeholder over the real key. See audit Tier 2 #17c.
 SENSITIVE_PLACEHOLDER = '************'
+
+# The address each saved AI key is bound to, with its default: Ollama and a
+# custom OpenAI endpoint are the providers whose server the user chooses.
+AI_KEY_ADDRESSES = (
+    ('ai_ollama_url', 'http://localhost:11434', 'ai_api_key_ollama'),
+    ('ai_openai_base_url', '', 'ai_api_key_openai'),
+)
+
+
+class KeyAddressChanged(ValueError):
+    """A saved key would go to an address it was not saved with."""
 
 
 def _mask_if_set(value):
@@ -653,6 +668,11 @@ class BurstAggregator:
                 self._dropped[bucket_key] = self._dropped.get(bucket_key, 0) + 1
                 return None
 
+            # The same event again (same subject, same kind) is not one more:
+            # the first one was already delivered.
+            if any(seen.fingerprint == event.fingerprint for seen in self._buckets[bucket_key]):
+                return None
+
             self._buckets[bucket_key].append(event)
             
             # First event in bucket: pass through immediately so user gets fast alert
@@ -681,8 +701,11 @@ class BurstAggregator:
                 rule = AGGREGATION_RULES.get(rule_type, {})
                 min_count = rule.get('min_count', 2)
                 
-                if len(events) < min_count:
-                    continue  # Not enough events for a summary
+                # One more event, or fewer than make a burst of this kind, is
+                # sent as itself: its own message says more than a summary.
+                if len(events) == 2 or len(events) < min_count:
+                    summaries.extend(events[1:])
+                    continue
                 
                 summary = self._create_summary(events, rule)
                 if summary:
@@ -779,7 +802,9 @@ class BurstAggregator:
 
         # Service failures: show service name
         if etype in ('service_fail', 'service_fail_batch'):
-            return d.get('service_name', d.get('display_name', etype))
+            name = d.get('service_name', d.get('display_name', etype))
+            output = str(d.get('output') or '').strip()
+            return f"{name}: {output}"[:160] if output else name
 
         # OCI operations: the application and its container
         app_name = str(d.get('app_name') or '').strip()
@@ -868,6 +893,55 @@ def _format_backup_with_ai_bounded(*args, **kwargs):
     if result is not None:
         return result
     return format_backup_diagnostics_with_ai(*args, **kwargs, fallback_only=True)
+
+
+def _process_cpu_sample(proc: Path, deadline: float) -> dict:
+    """Read CPU ticks per process, never command lines, users or environment."""
+    snapshot = {}
+    for entry in proc.iterdir():
+        if time.monotonic() > deadline:
+            return {}  # Discard partial samples on very busy hosts.
+        if not entry.name.isdigit():
+            continue
+        try:
+            raw = (entry / 'stat').read_bytes()
+            label, _, rest = raw.rpartition(b') ')
+            name = label.split(b'(', 1)[1].decode('ascii')
+            # Kernel threads use slashes (kworker/u48:1), Perl workers spaces (pvedaemon worke).
+            if not re.fullmatch(r'[A-Za-z0-9 ._+:/-]{1,15}', name):
+                continue
+            fields = rest.split()
+            # Fields 14 and 15 are user/system ticks, 22 identifies PID reuse.
+            ticks = int(fields[11]) + int(fields[12])
+            snapshot[(entry.name, int(fields[19]), name)] = ticks
+        except (OSError, ValueError, IndexError):
+            continue  # Exited, unreadable or malformed process.
+    return snapshot
+
+
+def _top_cpu_processes(proc: Path = Path('/proc')) -> str:
+    """Sample once per alert, normalized to the whole host like the CPU panel."""
+    try:
+        deadline = time.monotonic() + 0.75
+        before = _process_cpu_sample(proc, deadline)
+        if not before:
+            return ''
+        start = time.monotonic()
+        time.sleep(0.25)
+        after = _process_cpu_sample(proc, deadline)
+        elapsed = time.monotonic() - start
+        capacity = elapsed * os.sysconf('SC_CLK_TCK') * (os.cpu_count() or 1)
+        if capacity <= 0:
+            return ''
+        busy = [(ticks - before[key], key) for key, ticks in after.items()
+                if key in before and ticks > before[key]]
+        rows = []
+        for delta, (pid, _, name) in sorted(busy, reverse=True)[:3]:
+            share = min(100.0, 100 * delta / capacity)
+            rows.append(f'{name} (PID {pid}) · {share:.1f}%')
+        return '\n'.join(rows)
+    except (OSError, ValueError):
+        return ''  # Missing procfs must not prevent a high CPU warning.
 
 
 class NotificationManager:
@@ -1049,6 +1123,7 @@ class NotificationManager:
             'ai_model': self._active_ai_model(ai_provider),
             'ai_language': self._config.get('ai_language', 'en'),
             'ai_ollama_url': self._config.get('ai_ollama_url', ''),
+            'ai_ollama_thinking_mode': self._config.get('ai_ollama_thinking_mode', 'auto'),
             # `ai_openai_base_url` was previously dropped from this dict and
             # the downstream `notification_templates.AIRewriter` read it from
             # the dict — meaning a user who configured LiteLLM / Azure as a
@@ -1301,6 +1376,16 @@ class NotificationManager:
         Per-channel category/event filters are applied in _dispatch_to_channels().
         No global category/event filter exists -- each channel decides independently.
         """
+        if isinstance(event, SnapshotBatch):
+            # Already grouped by the collector. Keep the actual identities
+            # through cooldown and the per-channel storage / event switches.
+            delivered = False
+            try:
+                if self._enabled and self.is_event_enabled(event.event_type):
+                    delivered = bool(self._dispatch_event(event, snapshot_keys=event.keys))
+            finally:
+                event.delivered = delivered
+            return
         if not self._enabled:
             return
         
@@ -1320,7 +1405,7 @@ class NotificationManager:
         
         self._dispatch_event(event)
     
-    def _dispatch_event(self, event: NotificationEvent):
+    def _dispatch_event(self, event: NotificationEvent, *, snapshot_keys=()):
         """Shared dispatch pipeline: cooldown -> rate limit -> render -> send."""
         # Every route, including the direct shutdown/reboot notice, stops here
         # when the user has turned notifications off.
@@ -1414,7 +1499,9 @@ class NotificationManager:
         finally:
             self._finish_delivery_claim(
                 event.fingerprint, claim_token, delivered=delivered,
+                snapshot_keys=snapshot_keys,
             )
+        return delivered
     
     def _filter_event(self, event_type: str, data: Optional[Dict] = None) -> tuple:
         """The event type and category whose switches decide a delivery.
@@ -1515,6 +1602,7 @@ class NotificationManager:
             buffer_title, _ = enrich_with_emojis(event_type, title, '', data)
         
         base_title, base_body, base_severity = title, body, severity
+        cpu_processes = None
         for ch_name, channel in channels.items():
             title, body, severity = base_title, base_body, base_severity
             if not self._channel_allows(ch_name, event_type, data):
@@ -1541,8 +1629,11 @@ class NotificationManager:
             # by the dispatch loop's broad except → no notifications EVER
             # delivered after Quiet Hours + Daily Digest were merged.
             if severity != 'CRITICAL' and self._in_quiet_hours(ch_name):
-                self._buffer_quiet_event(ch_name, event_type, event_group,
-                                          severity, channel_buffer_title, body)
+                buffered = self._buffer_quiet_event(ch_name, event_type, event_group,
+                                                    severity, channel_buffer_title, body)
+                if buffered and event_type == 'guest_snapshot_old':
+                    # Durable handoff. Do not enqueue it again every quiet minute.
+                    delivered = True
                 continue
 
             # ── Per-channel daily digest ──
@@ -1557,6 +1648,10 @@ class NotificationManager:
                 self._buffer_digest_event(ch_name, event_type, event_group,
                                           severity, channel_buffer_title, body)
                 continue
+
+            # Only sample alerts that will be sent, once across all channels.
+            if cpu_processes is None and source == 'health' and event_type == 'cpu_high':
+                cpu_processes = _top_cpu_processes()
             
             try:
                 ch_title, ch_body = title, body
@@ -1641,6 +1736,11 @@ class NotificationManager:
                         event_type, ch_title, ch_body, data
                     )
                 
+                # Append after enrichment to keep process names out of AI requests.
+                if cpu_processes:
+                    label = runtime_message('topProcessesCpu', self._notification_language()) or 'CPU'
+                    ch_body += f'\n\n{label}\n{cpu_processes}'
+
                 ch_data = dict(data) if data else {}
                 ch_data['_topic_group'] = event_group
                 ch_data['_use_rich_format'] = use_rich_format
@@ -2022,11 +2122,11 @@ class NotificationManager:
             group_icon = CATEGORY_EMOJI.get(group, '') if use_icons else ''
             group_prefix = f'{group_icon} ' if group_icon else ''
             lines.append(f"{group_prefix}{group_label}: {len(items)}")
-            # Quiet hours can buffer restore warnings, unlike the daily INFO
-            # digest. Keep their complete recorded body, even past the usual
-            # title preview limit, without changing either delivery policy.
+            # Keep restore warnings and snapshot inventories intact even
+            # beyond the title preview limit of the daily INFO digest.
+            inventories = ('system_restore_completed', 'guest_snapshot_old')
             visible_items = [item for index, item in enumerate(items)
-                             if index < 8 or (quiet_release and item[1] == 'system_restore_completed')]
+                             if index < 8 or (quiet_release and item[1] in inventories)]
             for ts, ev_type, title, body in visible_items:
                 hhmm = datetime.fromtimestamp(ts).strftime('%H:%M')
                 backup_icon = ''
@@ -2043,7 +2143,7 @@ class NotificationManager:
                 ) if use_icons else ''
                 event_prefix = f'{event_icon} ' if event_icon else ''
                 lines.append(f"  • {event_prefix}{hhmm}  {short_title}")
-                if quiet_release and ev_type == 'system_restore_completed' and body:
+                if quiet_release and ev_type in inventories and body:
                     lines.extend('    ' + line.strip() for line in body.splitlines() if line.strip())
             if len(items) > len(visible_items):
                 lines.append(runtime_message('digest.more', language, count=len(items) - len(visible_items)))
@@ -2064,7 +2164,7 @@ class NotificationManager:
 
     def _buffer_quiet_event(self, ch_name: str, event_type: str,
                             event_group: str, severity: str,
-                            title: str, body: str) -> None:
+                            title: str, body: str) -> bool:
         """Append a sub-CRITICAL event to the channel's quiet-hours
         buffer in SQLite. Mirrors `_buffer_digest_event` — same shape,
         different table.
@@ -2082,8 +2182,10 @@ class NotificationManager:
             )
             conn.commit()
             conn.close()
+            return True
         except Exception as e:
             print(f"[NotificationManager] quiet_pending write failed: {e}")
+            return False
 
     def _maybe_flush_quiet_hours(self) -> None:
         """Detect per-channel quiet-hours close (in→out transition) and
@@ -2187,7 +2289,8 @@ class NotificationManager:
             'digest.quietTitle', language, hostname=host, count=len(rows),
         )
         use_icons = self._config.get(f'{ch_name}.rich_format', 'false') == 'true'
-        quiet_details = any(row[1] in ('backup_complete', 'backup_fail', 'system_restore_completed')
+        quiet_details = any(row[1] in ('backup_complete', 'backup_fail', 'system_restore_completed',
+                                      'guest_snapshot_old')
                             for row in rows)
         summary_body = self._compose_digest_body(rows, use_icons=use_icons, quiet_release=quiet_details)
 
@@ -2382,7 +2485,7 @@ class NotificationManager:
         return token
 
     def _finish_delivery_claim(self, fingerprint: str, token: str,
-                               *, delivered: bool) -> None:
+                               *, delivered: bool, snapshot_keys=()) -> None:
         """Commit a delivered cooldown or release an unsuccessful claim."""
         now = time.time()
         conn = None
@@ -2399,6 +2502,13 @@ class NotificationManager:
                         (SELECT count + 1 FROM notification_last_sent WHERE fingerprint = ?), 1
                     ))
                 ''', (fingerprint, int(now), fingerprint))
+                if snapshot_keys:
+                    # Persist the per-snapshot receipts with the batch claim.
+                    # Throttled or failed batches stay eligible on the next poll.
+                    conn.executemany('''
+                        INSERT OR REPLACE INTO notification_last_sent
+                            (fingerprint, last_sent_ts, count) VALUES (?, ?, 1)
+                    ''', [(f'health_{key}', int(now)) for key in snapshot_keys])
             conn.execute('''
                 DELETE FROM notification_delivery_claims
                 WHERE fingerprint = ? AND claim_token = ?
@@ -2568,13 +2678,24 @@ class NotificationManager:
             pass  # Non-critical, in-memory cooldown still works
     
     def _cleanup_old_cooldowns(self):
-        """Remove cooldown entries older than 48h from both memory and DB."""
+        """Expire 48h cooldowns, but keep the markers for active snapshot alerts."""
         cutoff = time.time() - 172800  # 48h
         self._cooldowns = {k: v for k, v in self._cooldowns.items() if v > cutoff}
         try:
             conn = sqlite3.connect(str(DB_PATH), timeout=10)
             conn.execute('PRAGMA journal_mode=WAL')
-            conn.execute('DELETE FROM notification_last_sent WHERE last_sent_ts < ?', (int(cutoff),))
+            # PollingCollector shares this table. Dropping an active snapshot's
+            # marker would send the same warning after the Monitor restarts.
+            sql = 'DELETE FROM notification_last_sent WHERE last_sent_ts < ?'
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='errors'").fetchone():
+                sql += """
+                    AND fingerprint NOT IN (
+                        SELECT 'health_' || error_key FROM errors
+                        WHERE error_key GLOB 'guest_snapshot_*'
+                          AND resolved_at IS NULL AND acknowledged = 0
+                    )
+                """
+            conn.execute(sql, (int(cutoff),))
             conn.commit()
             conn.close()
         except Exception:
@@ -3169,6 +3290,8 @@ class NotificationManager:
                 raw = self._config.get(full_key, '')
                 if full_key in SENSITIVE_KEYS:
                     ch_cfg[config_key] = _mask_if_set(raw)
+                elif full_key == 'telegram.silent_noncritical':
+                    ch_cfg[config_key] = str(raw).lower() == 'true'
                 else:
                     ch_cfg[config_key] = raw
             channels[ch_type] = ch_cfg
@@ -3280,6 +3403,7 @@ class NotificationManager:
             'notification_language': self._notification_language(),
             'ai_language': self._config.get('ai_language', 'en'),
             'ai_ollama_url': self._config.get('ai_ollama_url', 'http://localhost:11434'),
+            'ai_ollama_thinking_mode': self._config.get('ai_ollama_thinking_mode', 'auto'),
             'ai_openai_base_url': self._config.get('ai_openai_base_url', ''),
             'ai_prompt_mode': self._config.get('ai_prompt_mode', 'default'),
             'ai_custom_prompt': self._config.get('ai_custom_prompt', ''),
@@ -3303,6 +3427,18 @@ class NotificationManager:
         previous_config = dict(self._config)
         conn = None
         try:
+            # A saved AI key goes only to the address it was saved with: a new
+            # address needs the key written again, or the masked key would
+            # take the saved one to a server of the caller's choosing.
+            short = {(key[len(SETTINGS_PREFIX):] if key.startswith(SETTINGS_PREFIX) else key): value
+                     for key, value in settings.items()}
+            for address, default, key_name in AI_KEY_ADDRESSES:
+                if address not in short or not self._config.get(key_name):
+                    continue
+                before = str(self._config.get(address) or default).strip().rstrip('/')
+                after = str(short[address] or default).strip().rstrip('/')
+                if before != after and str(short.get(key_name, SENSITIVE_PLACEHOLDER)) == SENSITIVE_PLACEHOLDER:
+                    raise KeyAddressChanged('Enter the API key again to use it with the new address')
             conn = sqlite3.connect(str(DB_PATH), timeout=10)
             conn.execute('PRAGMA journal_mode=WAL')
             conn.execute('PRAGMA busy_timeout=5000')
@@ -3331,6 +3467,9 @@ class NotificationManager:
                     ok, err = validate_external_url(str(value), allow_loopback=True)
                     if not ok:
                         raise ValueError(f"Invalid ai_ollama_url: {err}")
+                if short_key == 'ai_ollama_thinking_mode':
+                    from ai_providers.ollama_provider import validate_thinking_mode
+                    validate_thinking_mode(value)
                 if short_key == 'ai_openai_base_url' and str(value):
                     # Custom OpenAI-compatible servers can run on the LAN or
                     # localhost, just like Ollama. Match test-ai/provider-models;
@@ -3488,7 +3627,10 @@ class NotificationManager:
                     conn.close()
                 except Exception:
                     pass
-            return {'success': False, 'error': str(e)}
+            result = {'success': False, 'error': str(e)}
+            if isinstance(e, KeyAddressChanged):
+                result['key_address_changed'] = True
+            return result
 
 
     def verify_and_update_ai_model(self) -> Dict[str, Any]:

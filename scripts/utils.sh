@@ -235,6 +235,15 @@ load_language() {
     fi
 }
 
+# Language of the ProxMenux documentation links: the menu language when the
+# website has it (web/i18n/routing.ts), English otherwise.
+docs_locale() {
+    case "$LANGUAGE" in
+        en|es|de|fr|it|pt|sk|sv|ru) echo "$LANGUAGE" ;;
+        *) echo "en" ;;
+    esac
+}
+
 
 
 ########################################################
@@ -607,6 +616,69 @@ hybrid_whiptail_msgbox() {
     else
         whiptail --title "$title" --msgbox "$text" "$height" "$width"
     fi
+}
+
+# The number of columns a text takes on screen.
+function _cell_width() {
+  python3 - "$1" 2>/dev/null <<'PY' || printf '%s' "${#1}"
+import sys
+import unicodedata
+sys.stdout.write(str(sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in sys.argv[1])))
+PY
+}
+
+# A text padded to a number of columns on screen. printf pads by bytes when the
+# terminal does not use a UTF-8 locale, which leaves accented headings short.
+function _pad_cell() {
+  python3 - "$1" "$2" 2>/dev/null <<'PY' || printf '%-*s' "$2" "$1"
+import sys
+import unicodedata
+text, width = sys.argv[1], int(sys.argv[2])
+used = sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in ("F", "W") else 1 for c in text)
+sys.stdout.write(text + " " * max(0, width - used))
+PY
+}
+
+# A change that only takes effect at the next boot. The marker is the one
+# Debian uses, in /run, so the boot itself clears it; until then the Monitor
+# shows the reboot as pending and names what asked for it.
+pmx_mark_reboot_required() {
+    local what="ProxMenux: $1" run="${PMX_RUN_DIR:-/run}"
+    touch "$run/reboot-required" 2>/dev/null || return 0
+    grep -qxF "$what" "$run/reboot-required.pkgs" 2>/dev/null \
+        || printf '%s\n' "$what" >> "$run/reboot-required.pkgs" 2>/dev/null
+    return 0
+}
+
+# Records the pending reboot and asks whether to restart now.
+pmx_offer_reboot() {
+    pmx_mark_reboot_required "$1"
+    if hybrid_whiptail_yesno "$(translate "Reboot Required")" \
+        "$(translate "Some changes require a reboot to take effect. Do you want to restart now?")" 10 60; then
+        msg_warn "$(translate "Rebooting the system...")"
+        reboot
+    else
+        msg_info2 "$(translate "You can reboot later manually.")"
+    fi
+}
+
+# What the menus leave out on this host, as the menu search does: the English
+# titles of their options, "menu:<name>" for a menu none of whose options
+# runs here, and "cs:<slug>" for each Community Scripts script named that does
+# not. Nothing on an amd64 host.
+pmx_unsupported() {
+    [[ "$(uname -m)" == "aarch64" ]] || return 0
+    python3 "$LOCAL_SCRIPTS/menus/search_menu.py" --unsupported "$@" 2>/dev/null
+}
+
+# Whether an option, by its English title, runs on this host. The menu reads
+# the list once into PMX_UNSUPPORTED (mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)).
+pmx_option_supported() {
+    local title
+    for title in "${PMX_UNSUPPORTED[@]}"; do
+        [[ "$title" == "$1" ]] && return 1
+    done
+    return 0
 }
 
 # An item of the Monitor's Catalog tab ends where its own flow does: a menu

@@ -413,6 +413,12 @@ for subdir in firewall sdn mapping virtual-guest priv ha; do
         if [[ -d "$f" ]]; then
             mkdir -p "$dst" 2>/dev/null || true
         elif [[ -f "$f" ]]; then
+            # The copy of an OCI app record on this host describes its
+            # container as it is now; only a missing one is brought back.
+            if [[ "$subdir/$rel" == priv/proxmenux/oci/* && -e "$dst" ]]; then
+                echo "  · $subdir/$rel already exists on this host — kept"
+                continue
+            fi
             mkdir -p "$(dirname "$dst")" 2>/dev/null || true
             cp -f "$f" "$dst" 2>/dev/null && ((copied_subdirs++))
         fi
@@ -809,9 +815,12 @@ if command -v curl >/dev/null 2>&1; then
     NOTIFY_SCHEME="http"
     grep -Eq '"enabled"[[:space:]]*:[[:space:]]*true' /etc/proxmenux/ssl_config.json 2>/dev/null && \
         NOTIFY_SCHEME="https"
+    # The Monitor accepts internal events only with the token it gave root.
+    NOTIFY_TOKEN=$(cat /run/proxmenux/monitor-internal.token 2>/dev/null)
     NOTIFY_HTTP=$(curl -sk -o /dev/null -w '%{http_code}' \
         -X POST "${NOTIFY_SCHEME}://127.0.0.1:8008/api/internal/restore-event" \
         -H "Content-Type: application/json" \
+        -H "X-ProxMenux-Internal-Token: ${NOTIFY_TOKEN}" \
         -d "$PAYLOAD" \
         --max-time 5 2>/dev/null || echo "000")
     if [[ "$NOTIFY_HTTP" == "200" ]]; then

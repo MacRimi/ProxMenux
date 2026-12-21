@@ -31,12 +31,12 @@ export async function generateMetadata({
       "proxmenux ai assistant",
       "proxmox ai prompt",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/monitor/ai-assistant" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/monitor/ai-assistant` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/monitor/ai-assistant",
+      url: `https://proxmenux.com/${locale}/docs/monitor/ai-assistant`,
     },
     twitter: {
       card: "summary_large_image",
@@ -289,7 +289,7 @@ export default async function AIAssistantPage({
       </figure>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/settings/ai-enhancement-panel.png" alt={t("enabling.panelAlt")} />
+        <Screenshot src="/monitor/settings/ai-enhancement-panel.png" alt={t("enabling.panelShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("enabling.panelCaption")}</figcaption>
       </figure>
 

@@ -58,6 +58,11 @@
                 "Ta bort: ta bort programmet och dess containrar",
                 "LXC, eller varje medlem i en stack, och deras kontrakt raderas",
                 "Värdkataloger, med deras innehåll"
+              ],
+              [
+                "Blockera uppdateringar av avbildningen",
+                "Blockerar manuella, gemensamma och schemalagda uppdateringar av avbildningarna för alla containrar i programmet.",
+                "Uppdateringskontroller, aviseringar och schemat. Ta bort blockeringen för att återuppta uppdateringarna."
               ]
             ]
           }
@@ -353,6 +358,9 @@
           "p": "Före bekräftelsen skapas en sammanfattning utifrån den faktiska konfigurationen: containrarna som tas bort, data som raderas med dem, det privata nätverket som frigörs och värdkatalogerna som bevaras. Bekräftelsen är förvald till <strong>Nej</strong>, eftersom data på raderade diskar inte kan återställas efteråt."
         },
         {
+          "p": "Om installationen avbryts innan stacken registreras granskar du och tar bort varje container för sig under <strong>Hantera</strong>. Kontrollera dess diskar innan du bekräftar. Katalogerna på värden finns kvar. När stacken har registrerats tas hela applikationen bort."
+        },
+        {
           "table": {
             "headers": [
               "Resurs",
@@ -464,6 +472,10 @@
               [
                 "Containerdiskar",
                 "Proxmox flyttar dem med containern. HA behöver ha deras data tillgängliga på målnoden via delad lagring eller en replikering som stöds."
+              ],
+              [
+                "Lagringsreplikering",
+                "En uppdatering bygger om behållaren på nya diskar. ProxMenux tar bort replikeringsjobbet, med dess kopior på målnoden, innan behållaren byggs om och skapar det igen med samma inställningar när uppdateringen eller dess återställning är klar; den första synkroniseringen kopierar hela behållaren. Om målnoden är offline stoppas uppdateringen innan något ändras."
               ],
               [
                 "Värdkataloger och enheter",

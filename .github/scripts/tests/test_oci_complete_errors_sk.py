@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 import urllib.error
@@ -128,9 +129,21 @@ class TechnicalMessages(unittest.TestCase):
         answer = self.patch(__import__('builtins'), 'input', return_value='n')
         output = io.StringIO()
         with redirect_stdout(output): self.assertEqual(cli.main(['install', 'jellyfin']), 0)
-        self.assertIn('Nainštalovať? [y/N]:', answer.call_args.args[0])
+        self.assertIn('Nainštalovať? [Y/n]:', answer.call_args.args[0])
         self.assertEqual(output.getvalue().count('Inštalácia bola zrušená.'), 1)
         self.assertEqual(template, saved)
+
+    def test_install_cli_enter_installs(self):
+        template = self.catalog.compose('jellyfin')
+        self.patch(cli.Catalog, 'compose', return_value=template)
+        self.patch(cli, 'build_deployment', return_value={'fiction': True})
+        self.patch(cli, '_deployment_summary_text', return_value='Fiktívny plán')
+        self.patch(__import__('builtins'), 'input', return_value='')
+        dispatch = self.patch(cli, 'run_remote_install', return_value=None)
+        output = io.StringIO()
+        with redirect_stdout(output): self.assertEqual(cli.main(['install', 'jellyfin']), 0)
+        dispatch.assert_called_once()
+        self.assertNotIn('Inštalácia bola zrušená.', output.getvalue())
 
     def test_blocked_install_remains_error_one_and_never_asks_to_install(self):
         template = self.catalog.compose('jellyfin')
@@ -151,8 +164,8 @@ class TechnicalMessages(unittest.TestCase):
         self.patch(oci_watchdog, 'same_installation', return_value=True)
         self.patch(oci_watchdog, 'is_running', return_value=False)
         self.patch(oci_watchdog, 'is_busy', return_value=False)
-        self.patch(oci_watchdog, 'read_tasks', return_value=[('vzshutdown', '777', 75)])
-        start = self.patch(oci_watchdog, 'start', side_effect=AssertionError('manual stop was undone'))
+        self.patch(oci_watchdog, 'read_tasks', return_value=[('vzshutdown', '777', 75, '')])
+        start = self.patch(oci_watchdog, 'launch', side_effect=AssertionError('manual stop was undone'))
         notice = self.patch(oci_watchdog.oci_operation_notice, 'notify')
         state = oci_watchdog.new_state(identity); state['seen'] = 50
         output = io.StringIO()
@@ -169,7 +182,8 @@ class TechnicalMessages(unittest.TestCase):
         self.patch(oci_watchdog, 'is_running', return_value=False)
         self.patch(oci_watchdog, 'is_busy', return_value=False)
         self.patch(oci_watchdog, 'read_tasks', return_value=[])
-        start = self.patch(oci_watchdog, 'start', return_value=True)
+        start = self.patch(oci_watchdog, 'launch', return_value=SimpleNamespace(pid=4242))
+        self.patch(oci_watchdog.instances, 'mark_start')
         notice = self.patch(oci_watchdog.oci_operation_notice, 'notify')
         outcomes = []
         for locale in ('en', 'sk'):

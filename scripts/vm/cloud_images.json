@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "images": [
+    {
+      "id": "debian-13",
+      "name": "Debian 13 (Trixie)",
+      "user": "debian",
+      "packages": "apt",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/debian.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2",
+          "sums": "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS",
+          "algo": "sha512"
+        },
+        "arm64": {
+          "url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-arm64.qcow2",
+          "sums": "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS",
+          "algo": "sha512"
+        }
+      }
+    },
+    {
+      "id": "debian-12",
+      "name": "Debian 12 (Bookworm)",
+      "user": "debian",
+      "packages": "apt",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/debian.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2",
+          "sums": "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS",
+          "algo": "sha512"
+        },
+        "arm64": {
+          "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-arm64.qcow2",
+          "sums": "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS",
+          "algo": "sha512"
+        }
+      }
+    },
+    {
+      "id": "ubuntu-26.04",
+      "name": "Ubuntu 26.04 LTS",
+      "user": "ubuntu",
+      "packages": "apt",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/ubuntu.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img",
+          "sums": "https://cloud-images.ubuntu.com/releases/26.04/release/SHA256SUMS",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-arm64.img",
+          "sums": "https://cloud-images.ubuntu.com/releases/26.04/release/SHA256SUMS",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "ubuntu-24.04",
+      "name": "Ubuntu 24.04 LTS",
+      "user": "ubuntu",
+      "packages": "apt",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/ubuntu.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img",
+          "sums": "https://cloud-images.ubuntu.com/releases/24.04/release/SHA256SUMS",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img",
+          "sums": "https://cloud-images.ubuntu.com/releases/24.04/release/SHA256SUMS",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "ubuntu-22.04",
+      "name": "Ubuntu 22.04 LTS",
+      "user": "ubuntu",
+      "packages": "apt",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/ubuntu.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-amd64.img",
+          "sums": "https://cloud-images.ubuntu.com/releases/22.04/release/SHA256SUMS",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-arm64.img",
+          "sums": "https://cloud-images.ubuntu.com/releases/22.04/release/SHA256SUMS",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "fedora-45",
+      "name": "Fedora 45",
+      "user": "fedora",
+      "packages": "dnf",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/fedora.webp",
+      "arch": {
+        "amd64": {
+          "index": "https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/",
+          "pattern": "Fedora-Cloud-Base-Generic-45-[0-9.]+\\.x86_64\\.qcow2",
+          "sums_pattern": "Fedora-Cloud-45-[0-9.]+-x86_64-CHECKSUM",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "index": "https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/aarch64/images/",
+          "pattern": "Fedora-Cloud-Base-Generic-45-[0-9.]+\\.aarch64\\.qcow2",
+          "sums_pattern": "Fedora-Cloud-45-[0-9.]+-aarch64-CHECKSUM",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "rocky-10",
+      "name": "Rocky Linux 10",
+      "cpu": "x86-64-v3",
+      "user": "rocky",
+      "packages": "dnf",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/rocky-linux.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://download.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2",
+          "sums_suffix": ".CHECKSUM",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://download.rockylinux.org/pub/rocky/10/images/aarch64/Rocky-10-GenericCloud-Base.latest.aarch64.qcow2",
+          "sums_suffix": ".CHECKSUM",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "rocky-9",
+      "name": "Rocky Linux 9",
+      "user": "rocky",
+      "packages": "dnf",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/rocky-linux.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://download.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-Base.latest.x86_64.qcow2",
+          "sums_suffix": ".CHECKSUM",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://download.rockylinux.org/pub/rocky/9/images/aarch64/Rocky-9-GenericCloud-Base.latest.aarch64.qcow2",
+          "sums_suffix": ".CHECKSUM",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "almalinux-10",
+      "name": "AlmaLinux 10",
+      "cpu": "x86-64-v3",
+      "user": "almalinux",
+      "packages": "dnf",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/almalinux.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2",
+          "sums": "https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/CHECKSUM",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://repo.almalinux.org/almalinux/10/cloud/aarch64/images/AlmaLinux-10-GenericCloud-latest.aarch64.qcow2",
+          "sums": "https://repo.almalinux.org/almalinux/10/cloud/aarch64/images/CHECKSUM",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "almalinux-9",
+      "name": "AlmaLinux 9",
+      "user": "almalinux",
+      "packages": "dnf",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/almalinux.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-latest.x86_64.qcow2",
+          "sums": "https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/CHECKSUM",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://repo.almalinux.org/almalinux/9/cloud/aarch64/images/AlmaLinux-9-GenericCloud-latest.aarch64.qcow2",
+          "sums": "https://repo.almalinux.org/almalinux/9/cloud/aarch64/images/CHECKSUM",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "opensuse-leap-16.0",
+      "name": "openSUSE Leap 16.0",
+      "user": "opensuse",
+      "packages": "zypper",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/opensuse.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://download.opensuse.org/distribution/leap/16.0/appliances/Leap-16.0-Minimal-VM.x86_64-Cloud.qcow2",
+          "sums_suffix": ".sha256",
+          "algo": "sha256"
+        },
+        "arm64": {
+          "url": "https://download.opensuse.org/distribution/leap/16.0/appliances/Leap-16.0-Minimal-VM.aarch64-Cloud.qcow2",
+          "sums_suffix": ".sha256",
+          "algo": "sha256"
+        }
+      }
+    },
+    {
+      "id": "alpine-3.23",
+      "name": "Alpine Linux 3.23",
+      "user": "alpine",
+      "packages": "apk",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/alpine-linux.webp",
+      "arch": {
+        "amd64": {
+          "index": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/cloud/",
+          "pattern": "generic_alpine-3\\.23\\.[0-9]+-x86_64-bios-cloudinit-r[0-9]+\\.qcow2",
+          "sums_suffix": ".sha512",
+          "algo": "sha512"
+        },
+        "arm64": {
+          "index": "https://dl-cdn.alpinelinux.org/alpine/v3.23/releases/cloud/",
+          "pattern": "generic_alpine-3\\.23\\.[0-9]+-aarch64-uefi-cloudinit-r[0-9]+\\.qcow2",
+          "sums_suffix": ".sha512",
+          "algo": "sha512"
+        }
+      }
+    },
+    {
+      "id": "arch",
+      "name": "Arch Linux",
+      "user": "arch",
+      "packages": "pacman",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/arch-linux.webp",
+      "arch": {
+        "amd64": {
+          "url": "https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2",
+          "sums_suffix": ".SHA256",
+          "algo": "sha256"
+        }
+      }
+    }
+  ]
+}

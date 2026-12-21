@@ -118,6 +118,7 @@ class WizardTests(unittest.TestCase):
         self.assertNotIn('service_vmids', plan)
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 @patch('proxmenux_oci.host.gpus', return_value={'intel': [], 'amd': [], 'nvidia': False})
 @patch('proxmenux_oci.i18n.language', return_value='en')
 @patch('proxmenux_oci.host.storages', side_effect=storages)

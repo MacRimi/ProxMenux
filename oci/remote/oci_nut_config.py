@@ -120,9 +120,11 @@ def render(deployment):
     }
 
 
-def write(rootfs, deployment, uid, gid):
+def write(rootfs, deployment, uid):
     """Write the files into the root filesystem of a stopped container, owned
-    by its root and readable by no one else."""
+    by its root and in the group of their folder, as the image's own files
+    are: the image gives that folder the group of the user its server runs
+    as. Readable by no one else."""
     files = render(deployment)
     rootfs = Path(rootfs)
     for path, content in files.items():
@@ -132,7 +134,7 @@ def write(rootfs, deployment, uid, gid):
             raise ValueError(f"{translate('The NUT configuration cannot be written in the container')}: {path}")
         temporary = parent / f'.{destination.name}.proxmenux'
         temporary.write_text(content)
-        os.chown(temporary, uid, gid)
+        os.chown(temporary, uid, os.lstat(parent).st_gid)
         os.chmod(temporary, 0o644 if path.endswith('.setup') else 0o640)
         os.replace(temporary, destination)
     return sorted(files)
@@ -144,9 +146,8 @@ def main(argv=None):
     parser.add_argument('rootfs')
     parser.add_argument('deployment')
     parser.add_argument('uid', type=int)
-    parser.add_argument('gid', type=int)
     args = parser.parse_args(argv)
-    written = write(args.rootfs, json.loads(Path(args.deployment).read_text()), args.uid, args.gid)
+    written = write(args.rootfs, json.loads(Path(args.deployment).read_text()), args.uid)
     print(' '.join(written))
     return 0
 

@@ -19,7 +19,8 @@ from collections import defaultdict
 import re
 
 from health_persistence import health_persistence, disk_base_name
-from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis, oom_evidence
+import disk_identity
+from proxmox_known_errors import analyze_oom_event, find_matching_error, format_oom_diagnosis, oom_evidence
 
 from smartctl_resolver import (
     is_usb_disk as resolver_is_usb_disk,
@@ -53,6 +54,8 @@ DEBUG_PERF = False
 # Import centralized startup grace management for consistent behavior
 import startup_grace
 import vital_signs
+import net_if_status
+import hardware_monitor
 from pbs_manager import get_platform, PBS_SERVICES
 
 def _is_startup_health_grace() -> bool:
@@ -205,6 +208,8 @@ class HealthMonitor:
     MEMORY_WARNING = 85
     MEMORY_CRITICAL = 95
     MEMORY_DURATION = 300  # 5 minutes sustained (aligned with CPU)
+    # A storage whose status the node cannot confirm is reported after this long.
+    STORAGE_UNCONFIRMED_GRACE = 900
     SWAP_WARNING_DURATION = 300
     # Swap CRITICAL now requires BOTH: swap file nearly full AND RAM
     # genuinely tight. Alerting on just one of them fired constantly on
@@ -384,6 +389,12 @@ class HealthMonitor:
         'connection lost', 'totem.*failed',
         'entered disabled state', 'entered blocking state',
     ]
+
+    # A kernel without the legacy netfilter modules only stops the
+    # iptables-legacy users; any other missing module keeps the FATAL rule.
+    _MISSING_NETFILTER_MODULE_RE = re.compile(
+        r'modprobe: fatal: module (ip6?_tables|arp_tables|ebtables|x_tables'
+        r'|ip6?table_\w+|arptable_\w+|ebtable_\w+) not found')
     
     # PVE Critical Services
     PVE_SERVICES = ['pveproxy', 'pvedaemon', 'pvestatd', 'pve-cluster']
@@ -634,10 +645,12 @@ class HealthMonitor:
             pass  # Sampling must never crash the thread
 
     def _sample_cpu_temperature(self):
-        """Temperature sample: the highest sensor reading, shared through vital_signs."""
+        """Temperature sample: the CPU sensor the temperature widget and its
+        history show, so a warning speaks of the temperature on screen. Disks
+        and NVMe drives have checks of their own, with their own limits."""
         try:
-            max_temp = vital_signs.highest_temperature(vital_signs.temperatures(max_age=0))
-            if max_temp is None:
+            max_temp = vital_signs.cpu_temperature(vital_signs.temperatures(max_age=0))
+            if not max_temp:
                 return
             current_time = time.time()
             state_key = 'cpu_temp_history'
@@ -1218,6 +1231,12 @@ class HealthMonitor:
             if not isinstance(block, dict):
                 continue
             self._apply_dismiss_aware_status(block)
+            if cat_key == 'storage':
+                snapshots = self._check_guest_snapshots(active_errors)
+                if snapshots:
+                    import guest_snapshots
+                    self._apply_dismiss_aware_status(snapshots)
+                    block = details[cat_key] = guest_snapshots.with_warnings(block, snapshots)
             status = block.get('status', 'OK')
             reason = (block.get('reason') or '').strip()
             label = cat_key.replace('_', ' ').capitalize()
@@ -1436,6 +1455,13 @@ class HealthMonitor:
                     'status': 'INFO',
                     'detail': 'No temperature sensor detected - install lm-sensors if hardware supports it',
                 }
+
+            supply_check = self._check_supply_voltage()
+            if supply_check:
+                checks['power_supply'] = supply_check
+                if supply_check['status'] == 'WARNING' and result['status'] == 'OK':
+                    result['status'] = 'WARNING'
+                    result['reason'] = supply_check['detail']
             
             result['checks'] = checks
             return result
@@ -1443,9 +1469,65 @@ class HealthMonitor:
         except Exception as e:
             return {'status': 'UNKNOWN', 'reason': f'CPU check failed: {str(e)}', 'dismissable': True}
     
+    SUPPLY_VOLTAGE_ERROR_KEY = hardware_monitor.SUPPLY_VOLTAGE_ERROR_KEY
+    # A supply alarm stays reported this long after its last sighting, so a
+    # brown-out under load is not cleared by the next quiet sample.
+    SUPPLY_VOLTAGE_HOLD_SECONDS = 15 * 60
+    _SYSLOG_STAMP_RE = re.compile(r'^([A-Z][a-z]{2} +\d+ \d\d:\d\d:\d\d)')
+
+    def _record_supply_voltage(self, reason: str, state: str, sources: str = '') -> None:
+        details = {'dismissable': True, 'state': state}
+        if sources:
+            details['sources'] = sources
+        # Hardware sensor alarm: same category, block and suppression as temperature.
+        health_persistence.record_error(
+            error_key=self.SUPPLY_VOLTAGE_ERROR_KEY,
+            category='temperature',
+            severity='WARNING',
+            reason=reason,
+            details=details,
+        )
+
+    def _record_supply_log_event(self, line: str) -> None:
+        """A kernel undervoltage line: the alarm itself may be clear again."""
+        match = self._SYSLOG_STAMP_RE.match(line.strip())
+        stamp = match.group(1) if match else datetime.now().strftime('%b %d %H:%M:%S')
+        self._record_supply_voltage(f'Undervoltage detected in the kernel log ({stamp})', 'undervoltage')
+
+    def _check_supply_voltage(self) -> Optional[Dict[str, Any]]:
+        """Supply voltage alarm, only on hardware that reports one.
+
+        The alarm reflects the current state and the kernel log the drops
+        between two checks; either keeps the warning for the hold time.
+        """
+        try:
+            supply = hardware_monitor.get_supply_voltage_status()
+        except Exception:
+            supply = None
+        error_key = self.SUPPLY_VOLTAGE_ERROR_KEY
+        if supply and supply['state'] != 'ok':
+            sources = ', '.join(dict.fromkeys(
+                f"{s['chip']} {s['label'] or s['channel']}" for s in supply['sources'] if s['active']))
+            reason = f"Power supply {supply['state']} detected ({sources})"
+            self._record_supply_voltage(reason, supply['state'], sources)
+            return {'status': 'WARNING', 'detail': reason, 'error_key': error_key, 'dismissable': True}
+        active = health_persistence.get_error_by_key(error_key)
+        if active:
+            try:
+                quiet = (datetime.now() - datetime.fromisoformat(active['last_seen'])).total_seconds()
+            except (KeyError, TypeError, ValueError):
+                quiet = self.SUPPLY_VOLTAGE_HOLD_SECONDS
+            if quiet < self.SUPPLY_VOLTAGE_HOLD_SECONDS:
+                return {'status': 'WARNING', 'detail': active.get('reason') or 'Power supply alarm',
+                        'error_key': error_key, 'dismissable': True}
+            health_persistence.resolve_error(error_key, 'Supply voltage back to normal')
+        if not supply:
+            return None
+        return {'status': 'OK', 'detail': 'Supply voltage normal'}
+
     def _check_cpu_temperature(self) -> Optional[Dict[str, Any]]:
         """
-        Check the maximum reported sensor temperature with temporal logic:
+        Check the CPU sensor temperature with temporal logic:
         - WARNING if temp >80°C sustained for >3 minutes
         - Auto-clears if temp ≤80°C for 30 seconds
         - Recorded errors retain their current dismissable flag
@@ -1459,7 +1541,7 @@ class HealthMonitor:
                 return self.cached_results.get(cache_key)
         
         try:
-            # The readings of the vital-signs sampler, the highest sensor each time.
+            # The readings of the vital-signs sampler, the CPU sensor each time.
             temp_snapshot = list(self.state_history['cpu_temp_history'])
             recent = [entry for entry in temp_snapshot if current_time - entry['time'] <= 180]
             
@@ -1476,9 +1558,12 @@ class HealthMonitor:
                 ]
                 
                 # The readings above 80°C must cover the 3 minutes, give or take
-                # the reading on its edge.
+                # the reading on its edge, with none below it in between: a
+                # few hot readings now and then are not a sustained high
+                # temperature.
                 interval = vital_signs.TEMPERATURE_INTERVAL
-                if len(high_temp_samples) >= vital_signs.samples_for(180 - interval, interval):
+                sustained = len(high_temp_samples) == len(recent)
+                if sustained and len(high_temp_samples) >= vital_signs.samples_for(180 - interval, interval):
                     # Temperature has been >80°C for >3 minutes - calculate actual duration
                     oldest = min(s['time'] for s in high_temp_samples)
                     actual_duration = int(current_time - oldest)
@@ -1516,7 +1601,7 @@ class HealthMonitor:
                     if health_persistence.is_error_active('cpu_temperature', category='temperature'):
                         # Keep the warning active
                         status = 'WARNING'
-                        reason = f'Sensor temperature {max_temp}°C still elevated'
+                        reason = f'Sensor temperature {round(max(e["value"] for e in recent), 1)}°C still elevated'
                     else:
                         # No active warning yet
                         status = 'OK'
@@ -1687,7 +1772,7 @@ class HealthMonitor:
                 )
                 
                 if result.returncode != 0:
-                    issues.append(f'{mount_point}: Not mounted')
+                    issues.append(f'{self._filesystem_name(mount_point)}: Not mounted')
                     storage_details[mount_point] = {
                         'status': 'CRITICAL',
                         'reason': 'Not mounted'
@@ -1701,7 +1786,7 @@ class HealthMonitor:
                         if len(parts) >= 4 and parts[1] == mount_point:
                             options = parts[3].split(',')
                             if 'ro' in options:
-                                issues.append(f'{mount_point}: Mounted read-only')
+                                issues.append(f'{self._filesystem_name(mount_point)}: Mounted read-only')
                                 storage_details[mount_point] = {
                                     'status': 'CRITICAL',
                                     'reason': 'Mounted read-only'
@@ -1713,7 +1798,13 @@ class HealthMonitor:
                     fs_status = self._check_filesystem(mount_point)
                     error_key = f'disk_space_{mount_point}'
                     if fs_status['status'] != 'OK':
-                        issues.append(f"{mount_point}: {fs_status['reason']}")
+                        usage = psutil.disk_usage(mount_point)
+                        avail_gb = usage.free / (1024**3)
+                        if avail_gb >= 1:
+                            avail_str = f"{avail_gb:.1f} GiB"
+                        else:
+                            avail_str = f"{usage.free / (1024**2):.0f} MiB"
+                        issues.append(f"{self._filesystem_name(mount_point)}: {fs_status['reason']}, {avail_str} free")
                         # Carry error_key + dismissable into the check
                         # dict — the frontend gates the Dismiss dropdown
                         # on `dismissable === true` strictly, and the
@@ -1727,17 +1818,11 @@ class HealthMonitor:
                         fs_status['dismissable'] = True
                         storage_details[mount_point] = fs_status
                         # Record persistent error for notifications
-                        usage = psutil.disk_usage(mount_point)
-                        avail_gb = usage.free / (1024**3)
-                        if avail_gb >= 1:
-                            avail_str = f"{avail_gb:.1f} GiB"
-                        else:
-                            avail_str = f"{usage.free / (1024**2):.0f} MiB"
                         health_persistence.record_error(
                             error_key=error_key,
                             category='disk',
                             severity=fs_status['status'],
-                            reason=f'{mount_point}: {fs_status["reason"]}',
+                            reason=f'{self._filesystem_name(mount_point)}: {fs_status["reason"]}, {avail_str} free',
                             details={
                                 'mount': mount_point,
                                 'used': str(round(usage.percent, 1)),
@@ -1987,8 +2072,8 @@ class HealthMonitor:
                     parts = line.split()
                     if len(parts) >= 3 and parts[2] == 'disk':
                         disk_name = parts[0]
-                        # Skip virtual devices
-                        if disk_name.startswith(('zd', 'zram', 'loop', 'ram', 'dm-')):
+                        size = int(parts[1]) if parts[1].isdigit() else None
+                        if not disk_identity.is_physical_disk(disk_name, size):
                             continue
                         tran = parts[3].upper() if len(parts) > 3 else ''
                         is_usb = tran == 'USB'
@@ -2162,6 +2247,23 @@ class HealthMonitor:
             'checks': checks
         }
     
+    @staticmethod
+    def _filesystem_name(mount_point: str) -> str:
+        """A mount point as the reader knows it: the root of the host, or a
+        file system with the device or dataset it is mounted from."""
+        source = ''
+        try:
+            with open('/proc/mounts') as mounts:
+                for line in mounts:
+                    parts = line.split()
+                    if len(parts) > 1 and parts[1] == mount_point:
+                        source = parts[0]
+        except OSError:
+            pass
+        name = 'Host root filesystem (/)' if mount_point == '/' else f'Filesystem {mount_point}'
+        # A device or a dataset (/dev/mapper/pve-root, rpool/ROOT/pve-1), not tmpfs.
+        return f'{name} on {source}' if '/' in source else name
+
     def _check_filesystem(self, mount_point: str) -> Dict[str, Any]:
         """Check individual filesystem for space and mount status"""
         try:
@@ -2586,7 +2688,8 @@ class HealthMonitor:
             disks = []
             for line in result.stdout.strip().split('\n'):
                 parts = line.split()
-                if len(parts) >= 2 and parts[1] == 'disk':
+                if (len(parts) >= 2 and parts[1] == 'disk'
+                        and disk_identity.is_physical_disk(os.path.basename(parts[0]))):
                     disks.append(parts[0])  # e.g. /dev/sda
             
             if not disks:
@@ -3080,7 +3183,7 @@ class HealthMonitor:
             issues = []
             interface_details = {}
             
-            net_if_stats = psutil.net_if_stats()
+            net_if_stats = net_if_status.net_if_stats()
             
             try:
                 net_io_per_nic = psutil.net_io_counters(pernic=True)
@@ -4086,6 +4189,17 @@ class HealthMonitor:
         clean = re.sub(r'\[\d+\]:\s*', '', clean)
         return clean[:150]
     
+    @staticmethod
+    def _known_log_error(line: str) -> Optional[Dict[str, Any]]:
+        """The known-errors entry that explains this log line, if any."""
+        return find_matching_error(line, category='logs')
+
+    @staticmethod
+    def _describe_known_log_error(line: str, known: Dict[str, Any]) -> str:
+        clean = re.sub(r'^\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\S+\s+', '', line.strip())
+        clean = re.sub(r'\[\d+\]:\s*', ' ', clean)
+        return f"{known['cause']}. {known['solution']}.\nLog: {clean[:150]}"
+
     def _classify_log_severity(self, line: str) -> Optional[str]:
         """
         Classify log line severity intelligently.
@@ -4118,6 +4232,9 @@ class HealthMonitor:
                             return 'CRITICAL'
                 return 'WARNING'
         
+        if self._MISSING_NETFILTER_MODULE_RE.search(line_lower):
+            return 'WARNING'
+
         # Generic classification -- very conservative to avoid false positives.
         # Only escalate if the line explicitly uses severity-level keywords
         # from the kernel or systemd (not just any line containing "error").
@@ -4188,17 +4305,28 @@ class HealthMonitor:
                 # Patterns present in this check; each counts one check once.
                 seen_this_check = set()
                 critical_errors_found = {} # To store unique critical error lines for persistence
+                known_errors_found = {}  # pattern -> (line, known error, severity)
                 
+                supply_log_line = None
                 for line in recent_lines:
                     if not line.strip():
+                        continue
+
+                    if hardware_monitor.SUPPLY_UNDERVOLTAGE_LOG_RE.search(line):
+                        supply_log_line = line
                         continue
                     
                     # Skip benign errors
                     if self._is_benign_error(line):
                         continue
                     
-                    # Classify severity
-                    severity = self._classify_log_severity(line)
+                    # A known error is reported on its own, with its severity
+                    # and its fix; otherwise classify the line.
+                    known = self._known_log_error(line)
+                    if known:
+                        severity = 'CRITICAL' if known.get('severity') == 'critical' else 'WARNING'
+                    else:
+                        severity = self._classify_log_severity(line)
                     
                     if severity is None: # Skip informational or classified benign lines
                         continue
@@ -4221,7 +4349,9 @@ class HealthMonitor:
                     else:
                         pattern = self._normalize_log_pattern(line)
                     
-                    if severity == 'CRITICAL':
+                    if known:
+                        known_errors_found.setdefault(pattern, (line, known, severity))
+                    elif severity == 'CRITICAL':
                         pattern_hash = hashlib.md5(pattern.encode()).hexdigest()[:8]
                         error_key = f'log_critical_{pattern_hash}'
                         
@@ -4366,6 +4496,12 @@ class HealthMonitor:
                         seen_this_check.add(pattern)
                         self.persistent_log_patterns[pattern]['checks'] = \
                             self.persistent_log_patterns[pattern].get('checks', 0) + 1
+
+                if supply_log_line:
+                    try:
+                        self._record_supply_log_event(supply_log_line)
+                    except Exception:
+                        pass
                 
                 for line in previous_lines:
                     if not line.strip():
@@ -4385,13 +4521,20 @@ class HealthMonitor:
                     pattern = self._normalize_log_pattern(line)
                     previous_patterns[pattern] += 1
                 
+                # A pattern already reported as a critical or known error keeps
+                # that single alert; the repetition detectors skip it.
+                reported_patterns = set(critical_errors_found) | set(known_errors_found)
+
                 cascading_errors = {
                     pattern: count for pattern, count in recent_patterns.items()
-                    if count >= 15 and self._classify_log_severity(pattern) in ['WARNING', 'CRITICAL']
+                    if count >= 15 and pattern not in reported_patterns
+                    and self._classify_log_severity(pattern) in ['WARNING', 'CRITICAL']
                 }
                 
                 spike_errors = {}
                 for pattern, recent_count in recent_patterns.items():
+                    if pattern in reported_patterns:
+                        continue
                     prev_count = previous_patterns.get(pattern, 0)
                     if recent_count >= 5 and recent_count >= prev_count * 4:
                         spike_errors[pattern] = recent_count
@@ -4423,7 +4566,8 @@ class HealthMonitor:
                 persistent_errors = {}
                 for pattern, data in self.persistent_log_patterns.items():
                     span = data['last_seen'] - data['first_seen']
-                    if (pattern in seen_this_check and data.get('checks', 1) >= 3
+                    if (pattern in seen_this_check and pattern not in reported_patterns
+                            and data.get('checks', 1) >= 3
                             and data['count'] >= 3 and span >= 900):
                         persistent_errors[pattern] = data['count']
                         
@@ -4475,6 +4619,17 @@ class HealthMonitor:
                 cascade_count = len(cascading_errors)
                 spike_count = len(spike_errors)
                 persistent_count = len(persistent_errors)
+                known_count = len(known_errors_found)
+                known_severity = 'CRITICAL' if any(
+                    found[2] == 'CRITICAL' for found in known_errors_found.values()) else 'WARNING'
+                known_texts = [self._describe_known_log_error(line, known)
+                               for line, known, _ in known_errors_found.values()]
+                if known_count == 1:
+                    known_reason = known_texts[0]
+                elif known_count:
+                    known_reason = f'{known_count} known errors:\n' + '\n'.join(known_texts)
+                else:
+                    known_reason = ''
                 
                 if unique_critical_count > 0:
                     status = 'CRITICAL'
@@ -4521,6 +4676,8 @@ class HealthMonitor:
                             else f'{unique_critical_count} critical errors:\n' + self._enrich_critical_log_reason(next(iter(critical_errors_found.values())))
                         ) if unique_critical_count > 0 else '',
                         'dismissable': True},
+                    'log_known_errors': {'active': known_count > 0, 'severity': known_severity,
+                        'reason': known_reason},
                 }
                 
                 # Track which sub-checks were dismissed
@@ -4594,6 +4751,14 @@ class HealthMonitor:
                         'error_key': 'log_critical_errors'
                     }
                 }
+                if known_count:
+                    log_checks['log_known_errors'] = {
+                        'status': _log_check_status('log_known_errors', True, known_severity),
+                        'detail': known_reason,
+                        'dismissable': True,
+                        'dismissed': 'log_known_errors' in dismissed_keys,
+                        'error_key': 'log_known_errors'
+                    }
                 
                 # Recalculate overall status considering dismissed items
                 active_issues = {k: v for k, v in log_checks.items() if v['status'] in ('WARNING', 'CRITICAL')}
@@ -4749,11 +4914,10 @@ class HealthMonitor:
             # — without dist-upgrade these updates never appeared in the
             # `Inst` list at all, so the Kernel/PVE sub-check stayed
             # green even when the running kernel had a patch waiting.
+            # The same plan the overview counts: one source for both.
             try:
-                result = subprocess.run(
-                    ['apt-get', 'dist-upgrade', '--dry-run'],
-                    capture_output=True, text=True, timeout=30
-                )
+                import apt_plan
+                result = apt_plan.dry_run()
             except subprocess.TimeoutExpired:
                 print("[HealthMonitor] apt-get upgrade --dry-run timed out")
                 return with_reboot_status({
@@ -5789,7 +5953,18 @@ class HealthMonitor:
             # Separate excluded storages from real issues
             excluded_unavailable = [s for s in unavailable_storages if s.get('name', '') in excluded_names]
             real_unavailable = [s for s in unavailable_storages if s.get('name', '') not in excluded_names]
-            
+
+            # A storage whose status the node could not confirm (its services
+            # restarting, a slow answer) is only reported once that lasts.
+            now = time.time()
+            since = getattr(self, '_storage_unconfirmed_since', {})
+            unconfirmed = {s['name'] for s in real_unavailable if s.get('status_detail') == 'unconfirmed'}
+            self._storage_unconfirmed_since = since = {name: since.get(name, now) for name in unconfirmed}
+            pending = [s for s in real_unavailable
+                       if s['name'] in unconfirmed and now - since[s['name']] < self.STORAGE_UNCONFIRMED_GRACE]
+            real_unavailable = [s for s in real_unavailable if s not in pending]
+            pending_names = {s['name'] for s in pending}
+
             if not real_unavailable:
                 # All non-excluded storages are available. Clear any previously recorded storage errors.
                 active_errors = health_persistence.get_active_errors()
@@ -5797,7 +5972,8 @@ class HealthMonitor:
                     if error.get('category') == 'storage' and error.get('error_key', '').startswith('storage_unavailable_'):
                         # Only clear if not an excluded storage
                         storage_name = error.get('error_key', '').replace('storage_unavailable_', '')
-                        if storage_name not in excluded_names:
+                        # Still unconfirmed is not recovered: its alert stays as it was.
+                        if storage_name not in excluded_names and storage_name not in pending_names:
                             health_persistence.clear_error(error['error_key'])
                 
                 # Build checks from all configured storages for descriptive display
@@ -5830,6 +6006,12 @@ class HealthMonitor:
                         'excluded': True
                     }
                 
+                for st in pending:
+                    checks[st['name']] = {
+                        'status': 'INFO',
+                        'detail': f"Storage '{st['name']}' status not confirmed yet (checking...)",
+                    }
+
                 if not checks:
                     checks['proxmox_storages'] = {'status': 'OK', 'detail': 'All storages available'}
                 return {'status': 'OK', 'checks': checks}
@@ -5846,6 +6028,9 @@ class HealthMonitor:
                     reason = f"Storage '{storage_name}' is configured but not found on the server."
                 elif status_detail == 'unavailable':
                     reason = f"Storage '{storage_name}' is not available (connection error or backend issue)."
+                elif status_detail == 'unconfirmed':
+                    minutes = self.STORAGE_UNCONFIRMED_GRACE // 60
+                    reason = f"Storage '{storage_name}' has not answered its status check for {minutes} minutes."
                 else:
                     reason = f"Storage '{storage_name}' has status: {status_detail}."
                 
@@ -5904,6 +6089,12 @@ class HealthMonitor:
                     'excluded': True
                 }
             
+            for st in pending:
+                checks[st['name']] = {
+                    'status': 'INFO',
+                    'detail': f"Storage '{st['name']}' status not confirmed yet (checking...)",
+                }
+
             # Also add available storages
             available_list = storage_status.get('available', [])
             unavail_names = {s['name'] for s in unavailable_storages}
@@ -6336,6 +6527,27 @@ class HealthMonitor:
             'reason': f'{len(checks)} running CT(s) within safe rootfs usage',
             'checks': checks,
         }
+
+    def _check_guest_snapshots(self, active_errors):
+        """Check local snapshot ages every 15 minutes or after a threshold edit."""
+        if getattr(self, "platform_type", "pve") == "pbs":
+            return None
+        import guest_snapshots
+        key = 'guest_snapshots'
+        days = guest_snapshots.age_limit()
+        now = time.time()
+        if (self.cached_results.get('snapshot_days') == days
+                and 0 <= now - self.last_check_times.get(key, 0) < 900):
+            result = self.cached_results.get(key)
+        else:
+            result = guest_snapshots.check_age(days, now, active_errors, health_persistence)
+            self.cached_results[key] = result
+            self.cached_results['snapshot_days'] = days
+            self.last_check_times[key] = now
+        # The aggregation step annotates dismissed checks in-place.
+        if result:
+            return dict(result, checks={name: row.copy() for name, row in result['checks'].items()})
+        return None
 
     def _check_vm_disk_usage(self) -> Optional[Dict[str, Any]]:
         """QEMU VM filesystem usage via the guest agent.

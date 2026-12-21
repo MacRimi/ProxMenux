@@ -33,6 +33,7 @@ import {
   RefreshCw,
   Shield,
   ArrowUpCircle,
+  PackageOpen,
   X,
   Clock,
   BellOff,
@@ -41,6 +42,7 @@ import {
   HelpCircle,
 } from "lucide-react"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { AvailableUpdatesModal } from "./available-updates-modal"
 import { HostUpdateJobs, type HostUpdateJob } from "./host-update-jobs"
 import { HostUpdateResult } from "./host-update-result"
 import { RestartAfterUpdate, ProxMenuxVersionCard } from "./host-update-status"
@@ -135,6 +137,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
   const [dismissingKey, setDismissingKey] = useState<string | null>(null)
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set())
   const [showUpdateTerminal, setShowUpdateTerminal] = useState(false)
+  const [showUpdatesList, setShowUpdatesList] = useState(false)
   const [hostJob, setHostJob] = useState<{ runId: string; resume: boolean; kind: "host" } | null>(null)
   const [hostJobs, setHostJobs] = useState<HostUpdateJob[]>([])
   const [resultJobId, setResultJobId] = useState<string | null>(null)
@@ -354,6 +357,18 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
 
   const translateHealthText = (value?: string): string => {
     if (!value) return ""
+    const snapshot = value.match(/^((?:VM|CT) \d+ \/ [A-Za-z][A-Za-z0-9_-]*: )?Snapshot created (\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC) \(limit: (\d+) d\)$/)
+    if (snapshot) return (snapshot[1] || "") + t("healthStatus.details.guestSnapshotAge", {
+      created: snapshot[2], days: snapshot[3],
+    })
+    if (value.includes("Snapshots older than ")) {
+      // The header can contain several categories, while the Storage row
+      // contains only the snapshot summary.
+      const localized = value.replace(/(^|; )(Storage: )?Snapshots older than (\d+) days: (\d+)(?=; |$)/g,
+        (_, separator, category, days, count) => separator + (category ? t("healthStatus.categories.storage") + ": " : "")
+          + t("runtime.notifications.guestSnapshotSummary", { days, count }))
+      if (localized !== value) return localized
+    }
     // Health summaries include the category before the same detail text.
     if (value.startsWith("Updates: ")) {
       return `${t("healthStatus.categories.updates")}: ${translateHealthText(value.slice(9))}`
@@ -362,6 +377,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
       "No temperature sensor detected - install lm-sensors if hardware supports it": t("healthStatus.details.noTemperatureSensor"),
       "Sustained high CPU usage": t("healthStatus.details.cpuHighSustained"),
       "Temperature elevated": t("healthStatus.details.temperatureElevated"),
+      "Supply voltage normal": t("healthStatus.details.supplyVoltageNormal"),
       "No swap configured": t("healthStatus.details.noSwapConfigured"),
       "High RAM usage sustained": t("healthStatus.details.ramHighSustained"),
       "Swap nearly full with RAM tight": t("healthStatus.details.swapRamPressure"),
@@ -405,6 +421,8 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     let match = value.match(/^Latency ([\d.]+)ms to gateway$/)
     const reboot = value.match(/^Reboot required: running (.+); installed (.+)$/)
     if (reboot) return t("healthStatus.hostUpdate.rebootKernel", { running: reboot[1], installed: reboot[2] })
+    const changes = value.match(/^Reboot required by ProxMenux changes: (.+)$/)
+    if (changes) return t("healthStatus.hostUpdate.rebootProxmenux", { changes: changes[1] })
     if (match) return t("healthStatus.details.gatewayLatency", { latency: match[1] })
     match = value.match(/^(\d+) failed login attempts in 24h$/)
     if (match) return t("healthStatus.details.failedLogins", { count: match[1] })
@@ -428,6 +446,10 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     if (match) return t("healthStatus.details.startupStorageUnavailable", { storage: match[1] })
     match = value.match(/^\[Startup\] Storage '(.+)' has status: (.+)\. \(checking\.\.\.\)$/)
     if (match) return t("healthStatus.details.startupStorageStatus", { storage: match[1], status: match[2] })
+    match = value.match(/^Storage '(.+)' status not confirmed yet \(checking\.\.\.\)$/)
+    if (match) return t("healthStatus.details.storageUnconfirmed", { storage: match[1] })
+    match = value.match(/^Storage '(.+)' has not answered its status check for (\d+) minutes\.$/)
+    if (match) return t("healthStatus.details.storageUnconfirmedLasting", { storage: match[1], minutes: match[2] })
     match = value.match(/^([\d.]+)% used$/)
     if (match) return t("healthStatus.details.storageUsage", { percent: match[1] })
     match = value.match(/^(.+) storage available$/)
@@ -452,6 +474,10 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     if (match) return t("healthStatus.details.cpuCheckFailed", { error: match[1] })
     match = value.match(/^Sensor temperature (\d+(?:\.\d+)?)°C >80°C; high samples span ((?:\d+m )?\d+s)$/)
     if (match) return t("healthStatus.details.sensorHighSamplesSpan", { temperature: match[1], duration: match[2] })
+    match = value.match(/^Power supply (undervoltage|overvoltage) detected \((.+)\)$/)
+    if (match) return t(match[1] === "undervoltage" ? "healthStatus.details.supplyUndervoltage" : "healthStatus.details.supplyOvervoltage", { sources: match[2] })
+    match = value.match(/^Undervoltage detected in the kernel log \((.+)\)$/)
+    if (match) return t("healthStatus.details.supplyUndervoltageLog", { time: match[1] })
     match = value.match(/^RAM >(\d+(?:\.\d+)?)% sustained for (\d+)s$/)
     if (match) return t("healthStatus.details.ramSustained", { threshold: match[1], seconds: match[2] })
     match = value.match(/^Memory pressure: swap (\d+)% used and only (\d+)% RAM available$/)
@@ -687,10 +713,10 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
 
   const formatCheckLabel = (key: string): string => {
     const knownKeys = new Set([
-      "cpu_usage", "cpu_temperature", "ram_usage", "swap_usage", "root_filesystem",
+      "cpu_usage", "cpu_temperature", "power_supply", "ram_usage", "swap_usage", "root_filesystem",
       "smart_health", "io_errors", "zfs_pools", "lvm_volumes", "lvm_check", "connectivity",
       "qmp_communication", "container_startup", "vm_startup", "oom_killer", "cluster_mode",
-      "log_error_cascade", "log_error_spike", "log_persistent_errors", "log_critical_errors",
+      "log_error_cascade", "log_error_spike", "log_persistent_errors", "log_critical_errors", "log_known_errors",
       "pve_version", "security_updates", "system_age", "pending_updates", "kernel_pve", "uptime", "reboot_required",
       "certificates", "login_attempts", "fail2ban", "proxmox_storages",
     ])
@@ -740,7 +766,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
             >
               <div className="flex items-start gap-1.5 sm:gap-2 min-w-0 flex-1">
                 <span className="mt-0.5 shrink-0">{getStatusIcon(checkData.dismissed ? "INFO" : checkData.status, "sm")}</span>
-                <span className="font-medium shrink-0">{formatCheckLabel(checkKey)}</span>
+                <span className="font-medium shrink-0">{checkData.error_key?.startsWith("guest_snapshot_") ? checkKey : formatCheckLabel(checkKey)}</span>
                 <span className="text-muted-foreground break-words whitespace-pre-wrap min-w-0">{translateHealthText(checkData.detail)}</span>
                 {checkData.dismissed && (
                   checkData.permanent ? (
@@ -946,12 +972,18 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                             terminal that would only report "System is
                             already up to date". */}
                         {key === "updates" && Number(categoryData?.count ?? 0) > 0 && (
-                          <p className="px-2 sm:px-3 mt-2 text-[10px] sm:text-xs text-muted-foreground">
-                            {t("healthStatus.packagePlanNote")}
-                          </p>
-                        )}
-                        {key === "updates" && Number(categoryData?.count ?? 0) > 0 && capabilities.update && (
-                          <div className="flex justify-end px-2 sm:px-3 pt-3 pb-1">
+                          <div className="flex flex-wrap justify-end gap-2 px-2 sm:px-3 pt-3 pb-1">
+                            {/* The packages of the plan, the same list the overview opens. */}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setShowUpdatesList(true)}
+                              className="h-10 sm:h-[34px]"
+                            >
+                              <PackageOpen className="h-4 w-4 mr-1.5" />
+                              {t("overview.updates.viewList")}
+                            </Button>
+                            {capabilities.update && (
                             <Button
                               size="sm"
                               disabled={hostJobs.some(job => job.state !== "complete")}
@@ -966,6 +998,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                               <ArrowUpCircle className="h-4 w-4 mr-1.5" />
                               {t("healthStatus.updateSystem")}
                             </Button>
+                            )}
                           </div>
                         )}
                         {key === "updates" && <ProxMenuxVersionCard getApiUrl={getApiUrl} />}
@@ -1080,6 +1113,8 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
         )}
       </DialogContent>
       <HostUpdateResult jobId={resultJobId} getApiUrl={getApiUrl} onClose={() => setResultJobId(null)} />
+      <AvailableUpdatesModal open={showUpdatesList} onOpenChange={setShowUpdatesList} />
+
       <ScriptTerminalModal
         key={hostJob?.runId || "host-update"}
         open={showUpdateTerminal}

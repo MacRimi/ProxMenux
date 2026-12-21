@@ -58,6 +58,11 @@
                 "Remover: eliminar a aplicação e seus contêineres",
                 "O LXC, ou cada membro de uma pilha, e seus contratos são excluídos",
                 "Diretórios da máquina, com seu conteúdo"
+              ],
+              [
+                "Bloquear atualizações da imagem",
+                "Bloqueia as atualizações manuais, em lote e agendadas das imagens de todos os contentores da aplicação.",
+                "As verificações, as notificações e o agendamento. Desbloqueie a aplicação para retomar as atualizações."
               ]
             ]
           }
@@ -353,6 +358,9 @@
           "p": "Antes da confirmação é criado um resumo da configuração real: os contêineres removidos, os dados eliminados com eles, a rede privada libertada e os diretórios do host mantidos. A confirmação tem <strong>Não</strong> como resposta padrão, pois os dados dos discos eliminados não podem ser recuperados depois."
         },
         {
+          "p": "Se a instalação for interrompida antes do registro da pilha, verifique e remova cada contêiner separadamente em <strong>Gerenciar</strong>. Confira os discos antes de confirmar. Os diretórios do host serão mantidos. Após o registro da pilha, a remoção abrange todo o aplicativo."
+        },
+        {
           "table": {
             "headers": [
               "Recurso",
@@ -464,6 +472,10 @@
               [
                 "Discos de contêineres",
                 "O Proxmox move-os com o contêiner. O HA precisa dos dados disponíveis no nó de destino, através de armazenamento compartilhado ou de uma configuração de replicação suportada."
+              ],
+              [
+                "Replicação do armazenamento",
+                "Uma atualização reconstrói o container em discos novos. O ProxMenux remove o job de replicação, com as suas cópias no nó de destino, antes de reconstruir o container, e volta a criá-lo com as mesmas definições quando a atualização ou a sua recuperação termina; a primeira sincronização copia o container inteiro. Se o nó de destino estiver offline, a atualização para antes de alterar qualquer coisa."
               ],
               [
                 "Diretórios e dispositivos da máquina",

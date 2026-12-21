@@ -4,7 +4,8 @@ import os
 from collections import deque
 from pathlib import Path
 
-from zram_metrics import read_zram_metrics
+import cpu_sensors
+from zram_metrics import compression_ratio, read_zram_metrics
 
 
 def _read_text(path):
@@ -85,10 +86,13 @@ def _memory(root):
 
 
 def _temperature(root):
+    """The CPU's temperature; a sensor of another device is never used."""
     sensors = []
     for hwmon in _children(root / "sys/class/hwmon"):
         name = _read_text(hwmon / "name").strip()
-        priority = {"k10temp": 0, "coretemp": 1}.get(name, 2)
+        priority = cpu_sensors.rank(name)
+        if priority is None:
+            continue
         for input_path in hwmon.glob("temp*_input"):
             try:
                 temp = int(_read_text(input_path).strip()) / 1000
@@ -101,16 +105,20 @@ def _temperature(root):
             sensors.append((priority, label_priority, hwmon.name, input_path.name, temp))
     if sensors:
         return min(sensors)[-1]
+    zones = []
     for zone in _children(root / "sys/class/thermal"):
         if not zone.name.startswith("thermal_zone"):
+            continue
+        priority = cpu_sensors.rank(_read_text(zone / "type"))
+        if priority is None:
             continue
         try:
             temp = int(_read_text(zone / "temp").strip()) / 1000
         except ValueError:
             continue
         if -40 <= temp <= 150:
-            return temp
-    return None
+            zones.append((priority, zone.name, temp))
+    return min(zones)[-1] if zones else None
 
 
 def _network(root):
@@ -189,7 +197,7 @@ def _zram(root):
         "devices": devices,
         "capacity_bytes": sum(device["capacity_bytes"] for device in devices),
         "swap_used_bytes": sum(device["swap_used_bytes"] for device in devices),
-        "compression_ratio": original / compressed if compressed else None,
+        "compression_ratio": compression_ratio(original, compressed),
     }
 
 

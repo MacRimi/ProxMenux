@@ -79,7 +79,7 @@
               ],
               [
                 "Strumenti di ProxMenux",
-                "Un riquadro per ogni sezione del menu della console. <strong>Plugin di ProxMenux</strong> è mostrato come <strong>Prossimamente</strong>."
+                "Un riquadro per ogni sezione del menu della console, più il riquadro <strong>Plugin di ProxMenux</strong>, visibile solo a chi ha il profilo <strong>Amministratore</strong>."
               ],
               [
                 "Strumenti di Community Scripts",
@@ -87,13 +87,13 @@
               ],
               [
                 "Categorie di app",
-                "<strong>Tutte le app</strong> e un riquadro per categoria, a partire da quella con più applicazioni."
+                "<strong>Nuove negli ultimi 30 giorni</strong>, <strong>Tutte le app</strong> e un riquadro per categoria, a partire da quella con più applicazioni."
               ]
             ]
           }
         },
         {
-          "p": "Un riquadro apre la sua sezione o categoria: un elenco di card con un pulsante <strong>Catalogo</strong> per tornare indietro e il numero di elementi. Una sezione del menu mantiene l’ordine del menu ed elenca a parte, sotto <strong>Script esterni</strong>, gli script di altri progetti che il menu esegue. Una categoria è ordinata per nome."
+          "p": "Seleziona un riquadro per aprire la sezione o la categoria corrispondente. Sopra l’elenco delle schede trovi il pulsante <strong>Catalogo</strong> per tornare indietro e il numero di elementi. Le sezioni seguono l’ordine del menu e raggruppano sotto <strong>Script esterni</strong> gli script di altri progetti eseguiti dal menu. Nelle categorie le applicazioni sono in ordine alfabetico. <strong>Nuove negli ultimi 30 giorni</strong> mostra le applicazioni OCI nuove per questo host, dalla più recente. Ogni applicazione rimane nell’elenco per 30 giorni dalla data di inserimento nel catalogo o, se successiva, dalla data in cui l’host l’ha ricevuta."
         },
         {
           "figure": {
@@ -208,7 +208,7 @@
             "rows": [
               [
                 "Applicazione OCI",
-                "L’installazione di OCI manager Apps, in modalità predefinita o avanzata. Richiede Proxmox VE 9.1 o successivo; su una versione precedente l’installazione si ferma nel terminale con quel messaggio. L’applicazione installata si gestisce poi come descritto in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>."
+                "L’installazione di OCI manager Apps, in modalità predefinita o avanzata. Richiede Proxmox VE 9.1 o successivo; su una versione precedente l’installazione si ferma nel terminale con quel messaggio. L’applicazione installata si gestisce poi come descritto in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>. Se hai il permesso di installare applicazioni, puoi vedere quali ricette OCI sono già installate su questo nodo. Per queste ricette entrambi i pulsanti restano disattivati anche se il container è fermo. Un’applicazione con più container viene conteggiata una sola volta. Per installare un’altra copia, apri OCI manager Apps dal menu della console."
               ],
               [
                 "Strumento di ProxMenux o VM",
@@ -303,6 +303,11 @@
                 "href": "/docs/monitor/dashboard/settings#navigation-order",
                 "label": "Scheda Impostazioni",
                 "tail": "l’ordine delle schede nella barra superiore."
+              },
+              {
+                "href": "/docs/monitor/plugins",
+                "label": "Plugin",
+                "tail": "le applicazioni di altri progetti installate tramite i plugin di ProxMenux."
               }
             ]
           }

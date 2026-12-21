@@ -22,7 +22,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/utils/upgrade-pve8-pve9",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/utils/upgrade-pve8-pve9`,
     },
   }
 }

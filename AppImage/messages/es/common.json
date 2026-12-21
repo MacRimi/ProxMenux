@@ -10,6 +10,9 @@
     "featuredOpen": "Ver detalles",
     "categories": "Categorías de apps",
     "allApps": "Todas las apps",
+    "newApps": "Nuevas en los últimos {days} días",
+    "noNewApps": "Ninguna por ahora",
+    "noNewAppsDetail": "No se ha añadido ninguna aplicación en los últimos {days} días.",
     "toolsPmx": "Herramientas de ProxMenux",
     "thirdParty": "Terceros",
     "publisherOfficial": "Oficial",
@@ -19,7 +22,6 @@
     "addonInGuest": "En un LXC o VM existente",
     "addonOnHost": "En el host de Proxmox",
     "plugins": "Plugins de ProxMenux",
-    "pluginsSoon": "Próximamente",
     "groups": {
       "apps": "Apps",
       "tools": "Herramientas"
@@ -86,6 +88,10 @@
       "documentation": "Documentación",
       "repository": "Código fuente",
       "install": "Instalar",
+      "installed": "Instalada",
+      "alreadyInstalled": "Esta aplicación ya está instalada en el nodo. Para añadir otra instancia, usa OCI manager Apps en el menú de ProxMenux.",
+      "checkingInstalled": "Comprobando las aplicaciones instaladas…",
+      "checkInstalledError": "No se pudo comprobar qué aplicaciones están instaladas en este nodo.",
       "installAdvanced": "Instalación avanzada",
       "runScript": "Ejecutar script",
       "createVm": "Crear VM",
@@ -357,12 +363,6 @@
     "loadAxis": "Carga",
     "memory": "Memoria",
     "memoryUsage": "Uso de la memoria",
-    "zram": "ZRAM",
-    "zramCapacity": "Capacidad",
-    "zramSwapUsed": "Swap usado",
-    "zramAlgorithm": "Algoritmo",
-    "zramCompressionRatio": "Relación de compresión",
-    "zramPhysicalMemory": "Memoria física usada",
     "user": "Usuario",
     "system": "Sistema",
     "cores": "Núcleos",
@@ -409,6 +409,20 @@
     "kernel": "Núcleo:",
     "availableUpdates": "Actualizaciones disponibles:",
     "packages": "paquetes",
+    "updates": {
+      "title": "Actualizaciones disponibles",
+      "description": "Lista de paquetes pendientes de actualizar.",
+      "filterPlaceholder": "Filtrar paquetes",
+      "package": "Paquete",
+      "installed": "Instalada",
+      "available": "Disponible",
+      "security": "Seguridad",
+      "none": "No hay actualizaciones de paquetes pendientes.",
+      "noMatches": "Ningún paquete coincide con el filtro.",
+      "loadFailed": "No se pudieron leer las actualizaciones disponibles.",
+      "new": "Nuevo",
+      "viewList": "Ver paquetes"
+    },
     "systemOverview": "Sistema",
     "loadAverage1m": "Carga Promedio (1m):",
     "cpuThreads": "Hilos de CPU:",
@@ -431,7 +445,84 @@
     },
     "runningCountOne": "{count} en ejecución",
     "runningCountFew": "{count} en ejecución",
-    "runningCountMany": "{count} en ejecución"
+    "runningCountMany": "{count} en ejecución",
+    "temperatureSensor": "Sensor: {sensor}",
+    "loadCpuSensorModule": "Sin sensor de CPU: carga el módulo {module} (modprobe {module})",
+    "notTheCpuSensor": "De {sensor}, no del sensor de la CPU: carga el módulo {module}"
+  },
+  "storageAnalysis": {
+    "open": "Analizar espacio",
+    "title": "Uso del almacenamiento",
+    "host": "Nodo",
+    "scope": "El análisis es de solo lectura y excluye otros puntos de montaje.",
+    "guest": "Totales del agente QEMU. No se ejecutan comandos dentro de la máquina virtual.",
+    "vmScan": "Analizar la VM Linux",
+    "vmHint": "Ejecuta comprobaciones de solo lectura dentro de esta VM Linux mediante el agente de QEMU. Se excluyen otros puntos de montaje.",
+    "vmUnavailable": "No se pudo analizar la VM. Comprueba el agente de QEMU y las herramientas disponibles en Linux.",
+    "loading": "Calculando el uso del disco…",
+    "largest": "Directorios más grandes de /",
+    "used": "En uso",
+    "detail": "Incluido en los directorios anteriores",
+    "estimate": "Espacio recuperable según Docker",
+    "images": "Imágenes",
+    "build": "Caché de compilación",
+    "split": "Docker usa otro punto de montaje. El directorio de containerd sigue ocupando espacio en el sistema de archivos raíz.",
+    "partial": "No se pudieron calcular los tamaños de los directorios dentro de los límites del análisis.",
+    "busy": "Ya hay un análisis en curso. Inténtalo de nuevo en unos instantes.",
+    "stopped": "La máquina está parada.",
+    "agent": "El agente QEMU no tiene datos recientes del disco.",
+    "target": "La máquina seleccionada no está en este nodo.",
+    "unavailable": "No se pudo consultar el uso del disco.",
+    "system": "Sistema (/)",
+    "contentsLoading": "Consultando el contenido del almacenamiento…",
+    "contentsScope": "Solo lectura. Proxmox lista lo que contiene el almacenamiento; no se cambia ni se elimina nada.",
+    "byGuest": "Por VM y LXC",
+    "guestColumn": "VM / LXC",
+    "disks": "Discos",
+    "snapshots": "Snapshots",
+    "backups": "Backups",
+    "otherContent": "Otro contenido",
+    "content": {
+      "backup": "Backups de VM y LXC eliminados",
+      "iso": "Imágenes ISO",
+      "vztmpl": "Plantillas de contenedor",
+      "import": "Ficheros de importación",
+      "snippets": "Snippets",
+      "other": "Otros"
+    },
+    "empty": "Este almacenamiento todavía no contiene nada.",
+    "thinNote": "Los discos muestran lo que ocupan de verdad frente a lo que tienen asignado; un thin pool se llena según crece lo ocupado. Proxmox no da esa lectura para los discos de las VM y los LXC parados, que muestran lo asignado.",
+    "pbsNote": "El tamaño de los backups es antes de deduplicar: en el servidor de backups ocupan menos.",
+    "allocated": "asignado",
+    "cleanup": {
+      "title": "Liberar espacio",
+      "apt": "Caché de paquetes de APT",
+      "journal": "Registros archivados cuya primera entrada es de hace más de 30 días",
+      "images": "Imágenes de Docker sin etiqueta que ningún contenedor utiliza",
+      "builder": "Caché de compilación de Docker sin referencias",
+      "preview": "Revisar la limpieza",
+      "cancel": "Cancelar",
+      "confirm": "Eliminar definitivamente los elementos seleccionados",
+      "warning": "Solo se limpiarán las categorías disponibles. Esta acción es irreversible. Se conservan las imágenes con etiqueta, los volúmenes y los datos de las aplicaciones.",
+      "estimates": "Las estimaciones pueden contar el mismo espacio más de una vez. El ahorro real puede variar.",
+      "free": "Espacio libre en /",
+      "delta": "Variación del espacio libre en /",
+      "note": "El cambio en el sistema de archivos puede diferir del espacio físico liberado en el host.",
+      "ok": "Completado",
+      "skipped": "Omitido",
+      "failed": "Error",
+      "unknown": "Se desconoce el resultado. Repite el análisis antes de volver a intentarlo.",
+      "changed": "La vista previa ha caducado o ha cambiado el destino. Repite el análisis.",
+      "unsupported": "Faltan herramientas o no son compatibles.",
+      "rescan": "Repetir análisis",
+      "working": "Liberando espacio…",
+      "journalWarning": "Se eliminan archivos completos, incluidas las entradas recientes que contengan.",
+      "edit": "Cambiar selección",
+      "locked": "El equipo está bloqueado. Vuelve a intentarlo más tarde.",
+      "previous": "Un paso anterior no se completó.",
+      "unavailable": "No disponible en este equipo.",
+      "shared": "Ruta compartida o externa."
+    }
   },
   "storage": {
     "loadingTitle": "Cargando datos de almacenamiento...",
@@ -490,6 +581,12 @@
     "powerCycles": "Ciclos de energía",
     "powerOn": "Encendido",
     "crcErrors": "Errores de CRC",
+    "emmcReserve": "Bloques de reserva",
+    "emmcReserveStates": {
+      "normal": "Normal",
+      "warning": "Aviso",
+      "urgent": "Urgente"
+    },
     "reallocatedShort": "Reasignar. Sectores",
     "serialShort": "S/N:",
     "viewDetails": "Ver detalles",
@@ -1142,12 +1239,91 @@
       "writeShort": "W",
       "checksumShort": "CK",
       "slowIos": "E/S lentas",
-      "via": "a través de {name}"
+      "via": "a través de {name}",
+      "onlineCount": "{online}/{total} en línea"
+    },
+    "zfsBoot": {
+      "title": "Discos de arranque",
+      "description": "Cada disco del pool raíz ZFS del host lleva su propia partición de arranque, así que el host arranca desde cualquiera de ellos.",
+      "legacyBios": "BIOS heredada (GRUB)",
+      "boots": "Arranca · {mode}",
+      "notBootable": "Sin partición de arranque",
+      "missingDisk": "Disco ausente",
+      "resilvering": "Resilver en curso.",
+      "canGrow": "Los discos son más grandes que el pool: puede crecer {size}.",
+      "growsBy": "El pool crece {size}.",
+      "replaces": "Sustituye a",
+      "newDisk": "Disco nuevo",
+      "copiedFrom": "Particiones copiadas de",
+      "stepsTitle": "Pasos",
+      "chooseDisk": "Selecciona el disco nuevo. Todo su contenido se sustituye:",
+      "noCandidates": "No hay ningún disco vacío que usar. Se ofrece un disco cuando no tiene particiones, ni sistema de ficheros, ni uso en Proxmox.",
+      "confirm": "Introduce el número de serie del disco nuevo para confirmar:",
+      "review": "Revisar",
+      "back": "Atrás",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "keepsRunning": "La operación se ejecuta en el host: cerrar esta ventana no la detiene.",
+      "done": "Hecho: cualquier disco del pool puede arrancar el host.",
+      "leftAsIs": "El pool y sus discos se quedan como están ahora; revísalos antes de volver a intentarlo.",
+      "titles": {
+        "replace": "Reemplazar un disco del pool",
+        "attach": "Añadir un disco espejo",
+        "grow": "Ampliar el pool al tamaño de sus discos"
+      },
+      "actions": {
+        "replace": "Reemplazar",
+        "attach": "Añadir espejo",
+        "grow": "Ampliar el pool"
+      },
+      "steps": {
+        "partition": "Copiar la tabla de particiones",
+        "stretch": "y ampliar la partición ZFS hasta el final del disco",
+        "replace": "Reemplazar el disco en el pool (zpool replace)",
+        "attach": "Añadir el disco al pool como espejo (zpool attach)",
+        "boot": "Preparar su partición de arranque (proxmox-boot-tool)",
+        "resilver": "Copiar el pool al disco nuevo (resilver)",
+        "clean": "Eliminar las entradas de arranque de los discos que ya no están en el pool",
+        "grow": "Ampliar el pool al tamaño de sus discos"
+      },
+      "phases": {
+        "partition": "Copiando la tabla de particiones...",
+        "replace": "Reemplazando el disco en el pool...",
+        "attach": "Añadiendo el disco como espejo...",
+        "boot": "Preparando la partición de arranque...",
+        "resilver": "Copiando el pool al disco nuevo (resilver)...",
+        "clean": "Limpiando las entradas de arranque...",
+        "grow": "Ampliando el pool..."
+      },
+      "warnings": {
+        "content_replaced": "Todo el contenido del disco nuevo se sustituye.",
+        "old_disk_stays_readable": "El disco sustituido conserva sus datos hasta que se borre.",
+        "sector_size_slow": "El disco nuevo tiene sectores físicos más grandes de los que usa el pool: funciona, con menor rendimiento de escritura."
+      },
+      "errors": {
+        "boot_mode_unknown": "Las particiones de arranque del pool no están configuradas todas igual.",
+        "confirmation_required": "El número de serie introducido no coincide con el del disco nuevo.",
+        "disk_too_small": "El disco nuevo es más pequeño que el disco del que copia sus particiones.",
+        "disk_unavailable": "Ese disco ya no está libre.",
+        "no_healthy_disk": "Ningún disco sano del pool puede prestar sus particiones.",
+        "operation_running": "Hay otra operación de discos de arranque en curso.",
+        "operation_unavailable": "Esa operación no está disponible ahora para este pool.",
+        "plan_changed": "El pool ha cambiado desde la revisión. Compruébalo de nuevo.",
+        "pool_busy": "El pool está haciendo un resilver. Espera a que termine.",
+        "sector_size_unsupported": "Los sectores del disco nuevo son más grandes de lo que admite el pool (ashift).",
+        "runner_stopped": "La operación se detuvo en el host antes de terminar.",
+        "generic": "No se pudo completar la operación ({code})."
+      }
     },
     "storageController": "Controlador de almacenamiento",
     "noController": "No se detectó ningún controlador",
     "diskCountOne": "disco {count}",
-    "diskCountMany": "discos {count}"
+    "diskCountMany": "discos {count}",
+    "observationVia": "a través de {bridge}",
+    "observationPreviousConnection": "Registrada a través de otra conexión, como una caja USB anterior: no cuenta para este disco.",
+    "activeCount": "{active}/{total} activos",
+    "totalCapacity": "capacidad total",
+    "mountsAccessibleCount": "{ok}/{total} accesibles"
   },
   "details": {
     "temperature": {
@@ -1247,6 +1423,11 @@
     }
   },
   "vmLxc": {
+    "snapshots": {
+      "title": "Snapshots",
+      "unknown": "Fecha de creación desconocida",
+      "future": "Fecha futura"
+    },
     "loadingTitle": "Cargando máquinas virtuales y LXC...",
     "loadingDescription": "Obteniendo el estado del contenedor VM y LXC",
     "loadingError": "Error al cargar máquinas virtuales: {error}",
@@ -1416,10 +1597,10 @@
     "confirm": {
       "forceStopTitle": "Forzar parada",
       "rebootTitle": "Reiniciar",
-      "forceStopDescription": "Esto omite la secuencia de apagado del sistema operativo invitado y puede dañar las bases de datos o sistemas de archivos en ejecución. El huésped muere inmediatamente.",
-      "rebootDescription": "Esto fuerza un reinicio sin esperar a que el sistema operativo invitado borre las escrituras pendientes. Utiliza un Apagado elegante cuando sea posible.",
+      "forceStopDescription": "Esto omite la secuencia de apagado del sistema operativo de la VM o el LXC y puede dañar bases de datos o sistemas de archivos en uso. La VM o el LXC se detiene de inmediato.",
+      "rebootDescription": "Esto fuerza un reinicio sin esperar a que el sistema operativo de la VM o el LXC escriba en disco los datos pendientes. Cuando sea posible, usa «Apagar».",
       "typeToConfirm": "Escribe {vmid} para confirmar:",
-      "guest": "Invitado:"
+      "guest": "VM/LXC:"
     },
     "guestTypes": {
       "container": "contenedor",
@@ -1470,6 +1651,7 @@
       "backupStartFailed": "No se pudo iniciar el backup: {message}",
       "controlFailed": "Error en {action} VM {vmid}: {message}",
       "saveNotesFailed": "Error al guardar notas. Por favor, inténtalo de nuevo.",
+      "restoreMarkFailed": "No se pudo restaurar la marca: el contenedor ya no se confirma como su aplicación OCI o hay otra operación OCI en curso.",
       "appNotFound": "Esta aplicación ya no está disponible. Actualiza la página y vuelve a intentarlo.",
       "saveCustomCommandFailed": "No se pudo guardar el comando de actualización personalizado: {message}",
       "removeCustomCommandConfirm": "¿Eliminar el comando de actualización personalizado para \"{name}\"?",
@@ -1518,7 +1700,230 @@
       "disabledHint": "Actívalo en la interfaz de usuario de Proxmox en {type} -> Firewall -> Opciones y añade al menos una regla con registro: información o superior para que los paquetes comiencen a registrarse. Las nuevas entradas aparecerán aquí automáticamente en la próxima actualización.",
       "readFailed": "No se pudo leer el registro del cortafuegos",
       "empty": "Aún no se han registrado eventos del cortafuegos.",
-      "emptyHint": "Las reglas con log: info o superior completarán esta vista a medida que lleguen los paquetes."
+      "emptyHint": "Las reglas con log: info o superior completarán esta vista a medida que lleguen los paquetes.",
+      "section": {
+        "status": "Descripción general",
+        "rules": "Reglas",
+        "log": "Registros"
+      },
+      "objects": {
+        "editor": {
+          "create": {
+            "alias": "Agregar alias",
+            "ipset": "Agregar conjunto de IP",
+            "entry": "Agregar entrada"
+          },
+          "update": {
+            "alias": "Editar alias",
+            "ipset": "Editar conjunto de IP",
+            "entry": "Editar entrada"
+          },
+          "delete": {
+            "alias": "Eliminar alias",
+            "ipset": "Eliminar conjunto de IP",
+            "entry": "Eliminar entrada"
+          }
+        },
+        "title": "Alias y conjuntos de IP",
+        "description": "Gestiona los alias y conjuntos de IP de la VM o el LXC {id}.",
+        "aliases": "Alias",
+        "ipsets": "Conjuntos de IP",
+        "entries": "Entradas en {name}",
+        "noAliases": "Esta VM o este LXC no tiene alias.",
+        "noSets": "Esta VM o este LXC no tiene conjuntos de IP.",
+        "noEntries": "Este conjunto de IP no tiene entradas.",
+        "name": "Nombre",
+        "address": "Dirección IP o CIDR",
+        "entryAddress": "Dirección IP, CIDR o alias",
+        "comment": "Comentario (opcional)",
+        "nomatch": "Excluir de la coincidencia",
+        "remove": "Eliminar",
+        "confirmRemove": "¿Quitar {name}?",
+        "saved": "Se actualizaron los objetos del firewall.",
+        "readError": "No se pudieron leer los alias ni los conjuntos de IP de la VM o el LXC.",
+        "denied": "No tienes permiso para esta operación.",
+        "guestChanged": "La VM o el LXC de destino ha cambiado. Vuelve a abrir su firewall.",
+        "changed": "Los objetos del firewall cambiaron. Revise la lista actualizada y vuelva a intentarlo.",
+        "invalid": "Verifique el nombre, la dirección u otras configuraciones.",
+        "exists": "Ya existe un objeto o entrada con este nombre o dirección.",
+        "missingAlias": "Este alias ya no está disponible.",
+        "inUse": "Una regla de firewall o una entrada de conjunto de IP hacen referencia a este objeto. Elimine la referencia antes de eliminar o cambiar el nombre del objeto.",
+        "notEmpty": "Elimine las entradas antes de eliminar este conjunto de IP.",
+        "uncertain": "No se pudo verificar el cambio. Revise la lista actualizada antes de volver a intentarlo."
+      },
+      "addressReferenceType": {
+        "alias": "Alias",
+        "ipset": "Conjunto de IP"
+      },
+      "addressReferenceScope": {
+        "guest": "VM/LXC actual",
+        "dc": "Centro de datos",
+        "sdn": "SDN"
+      },
+      "setting": {
+        "policy_in": "Política de entrada predeterminada",
+        "policy_out": "Política de salida predeterminada",
+        "log_level_in": "Registro entrante",
+        "log_level_out": "Registro saliente",
+        "dhcp": "DHCP",
+        "ndp": "Descubrimiento de vecinos IPv6 (NDP)",
+        "radv": "Enviar anuncios de enrutadores IPv6",
+        "macfilter": "Filtro de dirección MAC",
+        "ipfilter": "Filtros de dirección IP predeterminados"
+      },
+      "coverage": {
+        "configured": "Firewall configurado",
+        "disabled": "Cortafuegos desactivado",
+        "partial": "Firewall en algunas interfaces",
+        "noInterfaces": "Esta VM o este LXC no tiene ninguna interfaz de red activa",
+        "unknown": "Cobertura no verificada",
+        "absent": "Aún no activo"
+      },
+      "flag": {
+        "on": "Encendido",
+        "off": "Desactivado",
+        "unknown": "No verificado"
+      },
+      "service": {
+        "running": "Corriendo",
+        "stopped": "Detenido",
+        "unavailable": "No disponible",
+        "unknown": "No verificado"
+      },
+      "pending": {
+        "add": "Adición pendiente · firewall {state}",
+        "change": "Cambio pendiente · firewall {state}",
+        "remove": "Eliminación pendiente"
+      },
+      "direction": {
+        "in": "Entrante",
+        "out": "Saliente",
+        "group": "Grupo"
+      },
+      "action": {
+        "ACCEPT": "Permitir",
+        "DROP": "Soltar",
+        "REJECT": "Rechazar"
+      },
+      "field": {
+        "iface": "Interfaz",
+        "macro": "Macro",
+        "proto": "Protocolo",
+        "source": "Fuente",
+        "sport": "Puerto de origen",
+        "dest": "Destino",
+        "dport": "Puerto de destino",
+        "icmp-type": "Tipo ICMP",
+        "ipversion": "Versión IP",
+        "log": "Registro"
+      },
+      "reading": "Leyendo datos del firewall…",
+      "guestChanged": "Esta VM o este LXC se ha movido o ha cambiado. Cierra los detalles y vuelve a abrirlos desde la lista.",
+      "denied": "No tienes permiso para leer estos datos del firewall.",
+      "readError": "No se pudieron leer los datos del firewall de Proxmox.",
+      "stale": "Muestra la última lectura exitosa.",
+      "configurationHint": "La cobertura refleja la configuración de Proxmox y el servicio del nodo. Una prueba de red verifica el filtrado de paquetes.",
+      "cluster": "Firewall en el clúster",
+      "guest": "Firewall en esta VM o este LXC",
+      "guestDisabled": "El firewall está desactivado en esta VM o este LXC",
+      "nodeService": "Servicio de firewall en el nodo",
+      "interfaces": "Interfaces de red",
+      "interfacesUnknown": "No se pudieron verificar las interfaces de red.",
+      "interfacesEmpty": "No hay interfaces de red configuradas.",
+      "interfaceFlag": "Firewall en la interfaz · {state}",
+      "rulesEmpty": "Esta VM o este LXC no tiene reglas de firewall propias.",
+      "activeRuleHelp": "Proxmox añade una regla habilitada al principio de la lista de esta VM o este LXC. Si el firewall está activo, la regla puede afectar al tráfico de inmediato.",
+      "addGroupRule": "Agregar regla de grupo",
+      "groupRuleTitle": "Regla del grupo de seguridad",
+      "securityGroup": "Grupo de seguridad",
+      "selectSecurityGroup": "Seleccione un grupo de seguridad",
+      "groupsEmpty": "No hay grupos de seguridad definidos en el centro de datos.",
+      "groupsUnavailable": "No se pudieron cargar los grupos de seguridad del centro de datos.",
+      "groupMissing": "El grupo {name} ya no está disponible. Seleccione otro grupo.",
+      "groupChanged": "El grupo de seguridad seleccionado ya no está disponible. La lista se está actualizando.",
+      "enableGroupRule": "Habilitar regla",
+      "disabledGroupRuleHelp": "Proxmox agrega la regla al principio de la lista. De forma predeterminada, la regla está deshabilitada.",
+      "disabledGroupRuleSaved": "Se agregó una regla de grupo deshabilitada.",
+      "activeEditHelp": "La regla permanece habilitada. Si el firewall está activo, los cambios pueden afectar el tráfico de inmediato.",
+      "inactiveEditHelp": "La regla permanece deshabilitada después de guardarla.",
+      "activeRuleSaved": "La regla fue agregada y habilitada.",
+      "ruleUpdated": "Se guardaron los cambios de reglas.",
+      "ruleNotEditable": "Esta regla ya no se puede editar aquí. Revise la lista actualizada.",
+      "ruleState": "Estado de la regla",
+      "ruleOn": "Habilitado",
+      "clusterDisabled": "El firewall del clúster está deshabilitado",
+      "serviceStopped": "El servicio de firewall en este nodo está detenido",
+      "noProtectedInterfaces": "El firewall está deshabilitado en todas las interfaces de red",
+      "openClusterFirewall": "Abrir Seguridad → Cortafuegos",
+      "rulesInactive": "Las reglas no filtran el tráfico. {reason}.",
+      "configure": "Configurar el firewall",
+      "settingsDescription": "Configuración del firewall de {guest} en {node}.",
+      "protocolsAndFilters": "Protocolos y filtros de direcciones",
+      "overrideDefault": "Predeterminado",
+      "overrideOn": "Activado",
+      "overrideOff": "Desactivado",
+      "overrideHelp": "Elija Predeterminado para permitir que Proxmox decida cómo se aplica esta opción.",
+      "ipFilterHelp": "La opción de filtro IP se aplica a todas las interfaces. Los conjuntos ipfilter-netX existentes se aplican por separado.",
+      "settingsSaved": "Configuración del firewall guardada.",
+      "settingsPending": "Guardado en Proxmox. Los cambios en {interfaces} están pendientes.",
+      "settingsNicPending": "Cambio pendiente",
+      "settingsChanged": "La configuración cambió mientras este formulario estaba abierto. Vuelva a cargarlo antes de guardar.",
+      "settingsUncertain": "No se pudo verificar el guardado. Vuelva a cargar la configuración y verifíquela antes de volver a intentarlo.",
+      "settingsPartial": "Proxmox aceptó parte de los cambios. Vuelva a cargar la configuración y verifique lo que se guardó antes de volver a intentarlo.",
+      "settingsInvalid": "Verifique los valores de red y firewall. Proxmox puede rechazar valores que entren en conflicto con la configuración existente.",
+      "settingsImpact": "Los cambios en el firewall pueden afectar al acceso a la VM o el LXC de inmediato.",
+      "enableImpact": "Primero consulte las reglas. Si ninguna regla coincide, se aplica la política predeterminada.",
+      "settingsPrerequisite": "El filtrado requiere el firewall del clúster y un servicio de firewall en ejecución.",
+      "noLog": "Desactivado",
+      "ruleLogLevel": "Nivel de registro de reglas",
+      "ruleMacro": "Macro Proxmox",
+      "noMacro": "Sin macro",
+      "anyProtocol": "Cualquier protocolo",
+      "sourcePort": "Puerto de origen",
+      "destinationAddress": "Dirección de destino",
+      "destinationAddressPlaceholder": "p. ej. 192.0.2.0/24 o 2001:db8::/64",
+      "destinationAddressHint": "Déjelo en blanco para que coincida con cualquier destino.",
+      "chooseAddressReference": "Elija un alias o conjunto de IP",
+      "addressReferencesFor": "Elija un alias o conjunto de IP para {field}",
+      "addressReferencesEmpty": "Esta VM o este LXC no tiene alias ni conjuntos de IP disponibles.",
+      "addressReferencesUnavailable": "No se pudieron cargar los alias ni los conjuntos de IP. Aun así, puedes escribir una dirección manualmente.",
+      "addressReferenceChanged": "El alias o conjunto de IP seleccionado ya no está disponible. Elige otro o escribe una dirección manualmente.",
+      "icmpType": "Tipo ICMP",
+      "icmpv6Type": "Tipo ICMPv6",
+      "anyIcmpType": "Cualquier tipo",
+      "ruleAllTraffic": "Esta regla coincide con todo el tráfico en la dirección seleccionada y en la interfaz seleccionada.",
+      "logLevelFilter": "Filtrar por nivel de registro",
+      "allLogLevels": "Todos los niveles",
+      "noMatchingLogLevels": "Ningún registro coincide con los niveles seleccionados.",
+      "ruleOff": "Deshabilitado",
+      "enableRule": "Habilitar",
+      "disableRule": "Desactivar",
+      "deleteRule": "Eliminar",
+      "dragRule": "Arrastra la regla {position} o abre las acciones para moverla",
+      "moveRule": "Mover regla",
+      "moveMenu": "Mover",
+      "moveRuleFirst": "Mover al principio",
+      "moveRuleUp": "Subir",
+      "moveRuleDown": "Mover hacia abajo",
+      "moveRuleLast": "Mover al final",
+      "confirmMoveRule": "¿Mover la regla del firewall?",
+      "confirmMovePosition": "Pasar de la posición {from} a {to}.",
+      "movingRule": "Moviendo regla…",
+      "ruleMoved": "Se movió la regla del firewall.",
+      "confirmEnableRule": "¿Habilitar regla de firewall?",
+      "confirmDisableRule": "¿Desactivar la regla de firewall?",
+      "confirmDeleteRule": "¿Eliminar regla de firewall?",
+      "confirmRuleTarget": "Regla {position} en {guest} ({rule}).",
+      "ruleTrafficImpact": "Si el firewall está activo, el cambio puede afectar el tráfico de inmediato.",
+      "ruleEnabled": "La regla estaba habilitada.",
+      "ruleDisabled": "La regla fue deshabilitada.",
+      "ruleDeleted": "La regla fue eliminada.",
+      "ruleInvalid": "Verifique la macro, el protocolo, los puertos, las direcciones y la interfaz de la regla. Los puertos requieren un protocolo que los admita.",
+      "rulesChanged": "Las reglas cambiaron mientras el formulario estaba abierto. Revise la lista actualizada antes de guardarla nuevamente.",
+      "ruleSaveUncertain": "No se pudo verificar el guardado. Consulte la lista actualizada antes de volver a intentarlo.",
+      "loggingDisabled": "El firewall está desactivado, por lo que no se registran nuevos eventos.",
+      "policyLoggingDisabled": "Las políticas predeterminadas no se registran. Las reglas individuales aún pueden registrar eventos.",
+      "logIdentityHint": "Proxmox asocia las entradas del log a cada VM o LXC por su VMID. Si el ID se ha reutilizado, las entradas más antiguas pueden ser de una VM o un LXC anterior."
     },
     "consoleLog": {
       "title": "Salida de consola",
@@ -1542,6 +1947,11 @@
       "notAvailableHint": "El log de consola se configura cuando ProxMenux instala el contenedor desde su imagen OCI."
     },
     "ociUpdates": {
+      "blockUpdates": "Bloquear actualizaciones",
+      "updatesBlocked": "Actualizaciones bloqueadas",
+      "protectionHelp": "Bloquea las actualizaciones manuales y programadas de toda la aplicación. Se conservan los horarios y sigues recibiendo avisos.",
+      "protectionChanged": "La instalación o sus ajustes de actualización han cambiado. Vuelve a abrir el contenedor para ver el estado actual.",
+      "protectionFailed": "No se pudo confirmar el cambio. Vuelve a abrir el contenedor y comprueba el estado antes de reintentar.",
       "notTracked": "Al registrar la aplicación en la pestaña App, aquí se sigue su imagen.",
       "installedImage": "Imagen instalada",
       "newImage": "Nueva imagen {image} disponible",
@@ -1549,20 +1959,30 @@
       "memberNote": "Este contenedor forma parte de una aplicación multicontenedor cuyo contenedor principal es {primary}, y no se actualiza de forma individual. La actualización se hace desde el contenedor principal, que actualiza a la vez los {count} contenedores.",
       "openPrimary": "Abrir el contenedor principal",
       "pendingNote": "Una operación sobre este contenedor quedó interrumpida; Recuperar abre su recuperación.",
+      "unmanagedNetworkNote": "El segundo dispositivo de red (net1) de esta aplicación no es host-managed, así que Proxmox no le asigna su dirección y queda inactivo. Modificar ofrece corregirlo.",
+      "busyNote": "Una operación OCI está trabajando en este contenedor o espera su recuperación.",
       "update": "Actualizar",
       "modify": "Modificar",
       "recover": "Recuperar",
       "registerRestored": "Registrar de nuevo",
+      "restoreMark": "Restaurar la marca",
       "terminalTitleUpdate": "Actualizar aplicación OCI",
       "terminalTitleRecoverPrevious": "Recuperar la instalación OCI anterior",
       "terminalTitleModify": "Modificar aplicación OCI",
+      "terminalTitleRemove": "Eliminar aplicación OCI",
       "terminalTitleRecover": "Recuperar aplicación OCI restaurada",
       "terminalDescription": "Se ejecuta el mismo proceso que en el menú de ProxMenux: OCI manager Apps → Gestionar aplicaciones OCI instaladas.",
       "keepBackup": "Conservar el backup realizado antes de actualizar",
       "noKeepBackup": "No se conserva el backup realizado antes de actualizar",
       "keepBackupHelp": "Cada actualización hace un backup del contenedor antes de sustituir su imagen, para restaurarlo si la actualización falla. Con esta opción ese backup se conserva en el almacenamiento elegido; en Proxmox Backup Server se escribe un backup antes de actualizar.",
       "scheduleHelp": "Solo se actualiza la imagen, y solo cuando su registro publica una nueva.",
-      "releaseDelayHelp": "Una imagen nueva solo se instala cuando tiene al menos esta antigüedad."
+      "releaseDelayHelp": "Una imagen nueva solo se instala cuando ha pasado al menos este tiempo desde que ProxMenux la detectó por primera vez.",
+      "snapshotsNote": "Snapshots de este contenedor en Proxmox: {names}. Actualizar y Modificar reemplazan el contenedor: muestran estos snapshots y solo los eliminan cuando lo aceptas, después del backup de la operación. Las actualizaciones programadas omiten esta aplicación.",
+      "incompleteNote": "La instalación de esta aplicación no se completó; su contenedor se ha conservado. Se puede eliminar.",
+      "incompleteCheckNote": "La instalación se detuvo porque la aplicación no respondió a tiempo; su contenedor se ha conservado. Comprobar de nuevo termina la instalación en cuanto la aplicación responde.",
+      "checkAgain": "Comprobar de nuevo",
+      "remove": "Eliminar",
+      "terminalTitleCheck": "Comprobar de nuevo la instalación OCI"
     },
     "options": {
       "title": "Opciones",
@@ -1644,7 +2064,9 @@
       ],
       "runSkippedStatus": "ejecución omitida",
       "reasonStoppedContainer": "El contenedor está detenido; se ha omitido la actualización programada.",
-      "reasonStoppedContainerHistorical": "El contenedor estaba detenido a la hora de la actualización programada."
+      "reasonStoppedContainerHistorical": "El contenedor estaba detenido a la hora de la actualización programada.",
+      "reasonOciUpdatesBlocked": "Se omitió la actualización programada porque las actualizaciones de esta aplicación estaban bloqueadas.",
+      "reasonOciSnapshots": "Omitida: el contenedor tiene snapshots en Proxmox. Actualízalo desde el menú o el Monitor, que preguntan antes de eliminarlos."
     },
     "cronChip": {
       "detected": "cron del host detectado",
@@ -1773,6 +2195,15 @@
       "ociBody": "Este contenedor se creó desde una imagen OCI fuera de OCI manager Apps. Se actualiza sustituyendo su imagen, algo que ProxMenux no gestiona en este caso.",
       "ociRestoredTitle": "Aplicación OCI restaurada",
       "ociRestoredBody": "Este contenedor se restauró desde un backup y este host no tiene el registro de su aplicación, así que todavía no se puede actualizar desde aquí. Recuperar lo registra de nuevo en este host, igual que OCI manager Apps → Gestionar aplicaciones OCI instaladas.",
+      "ociRestoredRefusedTitle": "Aplicación OCI restaurada sin registrar",
+      "ociRestoredRefusedBody": "Este contenedor lleva la marca de una aplicación OCI, pero ProxMenux no lo ha registrado en este host:",
+      "ociMarkMissingTitle": "Aplicación OCI sin su marca",
+      "ociMarkMissingConfirmedBody": "Las notas de este contenedor ya no llevan la marca de ProxMenux de su aplicación OCI. Sus discos, puntos de montaje, red e imagen siguen siendo los de la aplicación: Restaurar la marca la vuelve a añadir al final de las notas y conserva su texto.",
+      "ociMarkMissingBody": "Las notas de este contenedor ya no llevan la marca de ProxMenux de su aplicación OCI, y su configuración no permite confirmarlo como la aplicación. OCI manager Apps → Gestionar aplicaciones OCI instaladas muestra la marca para volver a añadirla a sus notas si sigue siendo la aplicación y, si no lo es, olvida su registro OCI sin tocar el contenedor.",
+      "ociMarkOtherTitle": "Contenedor que sustituyó a una aplicación OCI",
+      "ociMarkOtherBody": "Este contenedor no lleva la marca de ProxMenux, y sus discos, puntos de montaje, red o imagen difieren de los de la aplicación OCI que tenía este VMID, así que no se toma por esa aplicación. El registro OCI guardado de esa aplicación se puede olvidar en OCI manager Apps → Gestionar aplicaciones OCI instaladas; este contenedor no se toca.",
+      "ociCopyTitle": "Copia de una aplicación OCI",
+      "ociCopyBody": "Este contenedor lleva la marca de la aplicación OCI del CT {vmid}: es un clon suyo o un backup restaurado junto a él. OCI manager Apps solo gestiona el CT {vmid} y no actualiza, recupera ni elimina esta copia.",
       "dockerImagesTitle": "Imágenes Docker",
       "dockerAppTitle": "Docker",
       "dockerImagesSubheading": "Imágenes",
@@ -1954,6 +2385,11 @@
       "upstreamErrorNetwork": "Error de red: {detail}",
       "upstreamErrorGithubRateLimit": "Se ha alcanzado el límite de solicitudes de GitHub. Configura un token opcional en Ajustes → API de GitHub o vuelve a intentarlo más tarde.",
       "upstreamErrorRegistry": "No se ha podido consultar el registro de la imagen. Se vuelve a comprobar en unos minutos.",
+      "upstreamErrorPostgresMajor": "La nueva imagen pasa a otra versión principal de PostgreSQL. Hay que migrar los datos antes de actualizar.",
+      "upstreamErrorRegistryRefused": "El registro de la imagen ha denegado el acceso. Una imagen privada necesita una cuenta para su registro.",
+      "upstreamErrorImageNotFound": "El registro ya no publica esta imagen o su etiqueta.",
+      "upstreamErrorPlatform": "La imagen no se publica para la arquitectura de este nodo.",
+      "upstreamErrorMember": "{member}: {reason}",
       "upstreamErrorGeneric": "Fallo al comprobar el origen: {detail}",
       "updateAvailableBadge": "Actualización disponible",
       "portDescriptionPlaceholder": "Descripción (por ejemplo, interfaz de usuario web, go2rtc, administrador)",
@@ -2088,6 +2524,8 @@
       "ociImage": "Imagen",
       "ociNewImage": "Nueva imagen",
       "ociImageCurrent": "Versión",
+      "ociMembersUpdated": "Nueva imagen para: {members}",
+      "ociCatalogImage": "El catálogo instala ahora esta aplicación desde {reference}. Las actualizaciones mantienen la imagen con la que se hizo esta instalación.",
       "refreshData": "Actualizar datos",
       "refreshingData": "Actualizando…",
       "confirmRemove": "¿Eliminar el registro de esta aplicación de la pestaña App? Esto no desinstala la aplicación.",
@@ -2210,7 +2648,12 @@
         "noApps": "no hay aplicaciones registradas para este vmid",
         "appMissing": "no se encontró app_id '{appId}'",
         "appNotFound": "aplicación no encontrada"
-      }
+      },
+      "detectorRegistryUnreachable": "No se pudo acceder al registro de imágenes. Vuelve a intentarlo más tarde.",
+      "detectorMissingRecord": "No se encontró ningún registro de instalación OCI coincidente para este contenedor.",
+      "detectorEngineUnavailable": "El motor OCI no está disponible.",
+      "detectorStackMember": "Este contenedor pertenece a una aplicación de múltiples contenedores. Sus actualizaciones se verifican desde el contenedor principal.",
+      "detectorMissingDigest": "El registro no devolvió un resumen de la imagen."
     },
     "statusFilter": {
       "ariaLabel": "Filtrar máquinas virtuales y contenedores",
@@ -2290,6 +2733,7 @@
         "bound_directory": "El contenedor tiene configurado un directorio del host o un hook.",
         "custom_lxc_configuration": "El contenedor tiene configuración LXC personalizada.",
         "oci_managed": "El contenedor lo gestiona OCI. Elimínalo desde la gestión de aplicaciones OCI.",
+        "oci_copy": "El contenedor es una copia de una aplicación OCI instalada en otro contenedor. Elimínalo desde Proxmox.",
         "rootfs_ambiguous": "El disco raíz no es un volumen LXC local inequívoco.",
         "ha_managed": "El contenedor lo gestiona Proxmox HA.",
         "replication_configured": "El contenedor tiene replicación de Proxmox configurada.",
@@ -2326,6 +2770,8 @@
       "target": "¿Eliminar {name} (LXC {vmid})?",
       "checking": "Comprobando el estado actual del LXC...",
       "blocked": "No se puede eliminar:",
+      "ociManaged": "Este contenedor es una aplicación de OCI manager Apps. Se elimina con OCI manager Apps, junto con todo lo que creó para ella: sus volúmenes y, en una aplicación de varios contenedores, los demás. Antes de eliminar nada muestra lo que se va a borrar y pide confirmación.",
+      "removeWithOci": "Eliminar con OCI manager Apps",
       "reviewProtection": "Desactivar la protección…",
       "disableProtection": "Desactivar la protección",
       "disableProtectionHint": "¿Desactivar la protección contra eliminación de {name} (LXC {vmid})? Seguirá desactivada aunque cierres este diálogo.",
@@ -2602,8 +3048,8 @@
         "burst_system": "Múltiples problemas del sistema",
         "burst_generic": "Múltiples eventos relacionados",
         "split_brain": "Eventos del clúster",
-        "node_disconnect": "Nodo del clúster desconectado",
-        "node_reconnect": "Nodo del clúster reconectado",
+        "node_disconnect": "Contacto con nodo del clúster perdido",
+        "node_reconnect": "Contacto con nodo del clúster restablecido",
         "system_startup": "Informe de inicio del sistema",
         "system_shutdown": "Sistema apagándose",
         "system_reboot": "Reinicio del sistema",
@@ -2639,6 +3085,7 @@
         "mount_stale": "El montaje remoto está obsoleto",
         "mount_readonly": "El montaje remoto es de solo lectura",
         "lxc_disk_low": "Rootfs de LXC casi llenos",
+        "guest_snapshot_old": "Snapshot demasiado antiguo",
         "vm_disk_low": "Sistemas de archivos de VM casi llenos",
         "lxc_mount_low": "Soporte LXC casi lleno",
         "pve_storage_full": "Almacenamiento PVE casi lleno",
@@ -2726,6 +3173,8 @@
         "appriseServiceFinish": "Activa Apprise, introduce tu URL, elige las categorías de notificación o los eventos individuales, guarda y utiliza Enviar prueba. Estos ejemplos no cambian tu URL guardada. Este canal de Apprise tiene un único destino; utiliza la API de Apprise para varios servicios a la vez.",
         "botTokenPlaceholder": "7595377878:AAGE6Fb2cy...",
         "botTokenHelp": "El token puede incluir el prefijo 'bot' o introducirse sin él.",
+        "telegramSilent": "Notificaciones silenciosas",
+        "telegramSilentHint": "Los avisos informativos, las advertencias y los avisos de recuperación llegan sin sonido. Las alertas críticas conservan la configuración de sonido habitual.",
         "richCards": "Tarjetas enriquecidas (Telegram)",
         "richCardsDescription": "Muestra las alertas como tarjetas nativas con tablas, etiquetas y secciones desplegables"
       },
@@ -2752,6 +3201,11 @@
         "testConnection": "Conexión de prueba",
         "ollamaUrl": "URL de Ollama",
         "ollamaApiKeyHint": "Déjala vacía para un servidor Ollama estándar. Si tu proxy o pasarela requiere una clave, se envía como Authorization: Bearer. Este campo no activa la autenticación en el servidor.",
+        "ollamaThinkingMode": "Modo de razonamiento",
+        "ollamaThinkingAuto": "Automático (predeterminado del modelo)",
+        "ollamaThinkingDisabled": "Desactivado (recomendado)",
+        "ollamaThinkingEnabled": "Activado",
+        "ollamaThinkingHint": "Desactivar el razonamiento puede reducir la latencia y dejar más tokens para la notificación. Los modelos que requieren razonamiento pueden seguir utilizándolo. La prueba de conexión usa el modo de razonamiento mínimo disponible. Los modelos que no admiten el razonamiento ignoran este ajuste.",
         "getKey": "Obtener clave",
         "loadModelsPlaceholder": "Haz clic en Cargar para buscar modelos",
         "selectModel": "Seleccionar modelo",
@@ -2933,7 +3387,7 @@
         "zfsSnapshots": "Instala zfs-auto-snapshot con programaciones cron para snapshots horarios/diarios/semanales/mensuales.",
         "rpc": "Desactiva el servicio/socket rpcbind conservando su estado previo exacto de systemd para poder revertirlo.",
         "pigz": "Sustituye gzip por pigz (implementación paralela) para comprimir más rápido los backups de vzdump.",
-        "guestAgent": "Detecta QEMU/KVM, VMware o VirtualBox e instala el agente invitado correspondiente; omite los demás entornos.",
+        "guestAgent": "Detecta QEMU/KVM, VMware o VirtualBox e instala el agente de VM correspondiente; omite los demás entornos.",
         "vfio": "Activa IOMMU y carga los módulos VFIO para permitir el passthrough de GPU/PCI a las VM.",
         "motd": "Añade el banner MOTD de ProxMenux conservando el contenido original del archivo, o su ausencia, para poder revertirlo.",
         "subscriptionCustom": "Parchea la interfaz web de Proxmox para suprimir el diálogo \"no valid subscription\" (compatible con las variantes de PVE 8 y 9).",
@@ -3017,13 +3471,18 @@
           "title": "Espacio en disco - rootfs LXC",
           "description": "Disco raíz por contenedor, evaluado con respecto al tamaño de rootfs de PVE."
         },
+        "guest_snapshots": {
+          "title": "Snapshots de VM y LXC",
+          "description": "Recibe un único aviso cuando un snapshot supere este límite. Pon 0 para desactivar los avisos.",
+          "days": "Antigüedad máxima en días"
+        },
         "vm_disk": {
           "title": "Espacio en disco - VMs",
-          "description": "Sistemas de archivos de las VM en marcha según los informa el agente invitado de QEMU, incluidos los discos en passthrough. Las VM sin agente invitado no se evalúan."
+          "description": "Sistemas de archivos de las VM en marcha, tal como los informa el agente de QEMU, incluidos los discos en passthrough. Las VM sin el agente no se evalúan."
         },
         "lxc_mount": {
           "title": "Puntos de montaje LXC",
-          "description": "Capacidad de puntos de montaje dentro de CT en ejecución (mp0, mp1, NFS, montajes vinculados). Excluye los rootfs; que se trata arriba."
+          "description": "Capacidad de los puntos de montaje dentro de los LXC en marcha (mp0, mp1, NFS, bind mounts). No incluye el rootfs, que se evalúa arriba."
         },
         "pve_storage": {
           "title": "Capacidad de almacenamiento PVE",
@@ -3083,6 +3542,7 @@
     "invalidTotp": "Código 2FA incorrecto",
     "tooManyAttempts": "Demasiados intentos de inicio de sesión. Espera un momento e inténtalo de nuevo.",
     "loginFailed": "error de inicio de sesion",
+    "authFileUnreadable": "ProxMenux Monitor no puede leer su archivo de autenticación. Restablécelo desde el menú de ProxMenux con «Restablecer la contraseña de ProxMenux Monitor».",
     "signingIn": "Iniciando sesión...",
     "signIn": "Iniciar sesión",
     "twoFactorTitle": "Autenticación de dos factores",
@@ -3529,6 +3989,9 @@
       "hostTitle": "Cortafuegos del host",
       "hostActive": "El cortafuegos del host está activo para este nodo.",
       "clusterRequiredHint": "Activa primero el cortafuegos del clúster y después el del host.",
+      "backendUnusableTitle": "El cortafuegos no puede aplicar reglas con este kernel",
+      "backendUnusableDescription": "El cortafuegos aplica sus reglas con la variante legacy de {tools}, que el kernel en uso no admite. Las reglas se guardan, pero no se aplican. Instala proxmox-firewall y activa nftables en las opciones del cortafuegos del host, o cambia las alternativas de iptables, ip6tables y ebtables a sus variantes -nft.",
+      "enabledNotApplied": "Activado, pero con este kernel no se aplica ninguna regla.",
       "quickAccessRules": "Reglas de acceso rápido",
       "port8008": "Puerto 8008 del Monitor",
       "port8006AlwaysAllowed": "El puerto 8006 de Proxmox siempre está permitido.",
@@ -3904,7 +4367,19 @@
         "updateAuthKeyFailed": "No se ha podido actualizar la clave de autenticación",
         "couldNotLoadSetupData": "No se han podido cargar los datos de configuración.",
         "packageInstallFailed": "No se ha podido instalar Tailscale en el contenedor de la puerta de enlace: {detail}. El contenedor se ha eliminado. Suele deberse a que no recibe dirección o salida a Internet en su puente; compruébalo y vuelve a intentarlo.",
-        "packageInstallFailedKept": "No se ha podido instalar Tailscale en el contenedor de la puerta de enlace: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo. Suele deberse a que no recibe dirección o salida a Internet en su puente."
+        "packageInstallFailedKept": "No se ha podido instalar Tailscale en el contenedor de la puerta de enlace: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo. Suele deberse a que no recibe dirección o salida a Internet en su puente.",
+        "tailscaleLoginFailed": "Tailscale no ha podido iniciar sesión: {detail}. El contenedor se ha eliminado; comprueba la clave de autenticación y vuelve a desplegarlo.",
+        "tailscaleLoginFailedKept": "Tailscale no ha podido iniciar sesión: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo.",
+        "tailscaleNotConnected": "La clave de autenticación se ha aceptado y la máquina se ha registrado en la tailnet, pero la puerta de enlace no se ha conectado al servidor de control de Tailscale. El contenedor se ha eliminado. Si la clave es de un solo uso, ya está gastada. Elimina la máquina desconectada de la lista Machines de la consola de administración de Tailscale antes de volver a desplegarla.",
+        "tailscaleNotConnectedKept": "La clave de autenticación se ha aceptado y la máquina se ha registrado en la tailnet, pero la puerta de enlace no se ha conectado al servidor de control de Tailscale. Elimina el contenedor {vmid} antes de volver a intentarlo. Si la clave es de un solo uso, ya está gastada. Elimina la máquina desconectada de la lista Machines de la consola de administración de Tailscale antes de volver a desplegarla.",
+        "startFailed": "El contenedor de la puerta de enlace no ha podido arrancar: {detail}. El contenedor se ha eliminado.",
+        "startFailedKept": "El contenedor de la puerta de enlace no ha podido arrancar: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo.",
+        "lxcConfigFailed": "No se han podido escribir los ajustes del contenedor de la puerta de enlace: {detail}. El contenedor se ha eliminado.",
+        "lxcConfigFailedKept": "No se han podido escribir los ajustes del contenedor de la puerta de enlace: {detail}. Elimina el contenedor {vmid} antes de volver a intentarlo.",
+        "identityGone": "El contenedor {vmid} de Secure Gateway ya no existe. Elimina Secure Gateway para borrar su entrada.",
+        "identityOther": "El ID {vmid} pertenece ahora a otra VM u otro LXC; no se le ha hecho nada. Elimina Secure Gateway para borrar su entrada; esa VM o ese LXC no se toca.",
+        "identityUnverified": "No se ha podido verificar que el contenedor {vmid} sea el de Secure Gateway; no se le ha hecho nada. Confirma que es la puerta de enlace para volver a gestionarlo.",
+        "actionFailed": "No se ha podido completar la acción."
       },
       "messages": {
         "updateApplied": "Actualización aplicada.",
@@ -3987,7 +4462,8 @@
       },
       "installed": {
         "description": "Secure Gateway está desplegado y lo gestiona el Monitor.",
-        "uptime": "Tiempo en marcha"
+        "uptime": "Tiempo en marcha",
+        "unverifiedNotice": "El contenedor {vmid} ({hostname}) solo coincide en parte con el que desplegó Secure Gateway: se cambió su nombre de host o sus ajustes. No se le hace nada hasta que confirmes que es la puerta de enlace."
       },
       "actions": {
         "start": "Iniciar",
@@ -3998,7 +4474,8 @@
         "back": "Atrás",
         "continue": "Continuar",
         "deploying": "Desplegando…",
-        "deployGateway": "Desplegar la puerta de enlace"
+        "deployGateway": "Desplegar la puerta de enlace",
+        "adopt": "Confirmar que es la puerta de enlace"
       },
       "updates": {
         "lastChecked": "Última comprobación",
@@ -4014,14 +4491,17 @@
         "newKey": "Nueva clave de autenticación",
         "generateAt": "Genérala en",
         "adminKeys": "Tailscale Admin → Claves",
-        "updateKey": "Actualizar la clave"
+        "updateKey": "Actualizar la clave",
+        "needsApproval": "Clave de autenticación actualizada. Aprueba la máquina en la lista Machines de la consola de administración de Tailscale para que pueda conectarse."
       },
       "tailscale": {
         "openAdmin": "Abrir Tailscale Admin"
       },
       "remove": {
         "title": "¿Eliminar Secure Gateway?",
-        "description": "Se detiene y se elimina el contenedor de la puerta de enlace. El estado de Tailscale puede quedarse en los datos guardados si el backend los conserva."
+        "description": "Se detiene y se elimina el contenedor de la puerta de enlace. El estado de Tailscale puede quedarse en los datos guardados si el backend los conserva.",
+        "staleDescription": "El contenedor {vmid} ya no es el de la puerta de enlace. Solo se elimina la entrada de Secure Gateway; no se toca ningún contenedor.",
+        "unverifiedDescription": "No se ha podido verificar que el contenedor {vmid} sea la puerta de enlace, así que no se toca y solo se elimina la entrada de Secure Gateway. Para eliminar también el contenedor, confirma antes que es la puerta de enlace."
       },
       "postDeploy": {
         "title": "Finalizar la configuración en Tailscale Admin",
@@ -4044,7 +4524,8 @@
         "accessAfterApproval": "Después de aprobarlo, puedes abrir",
         "or": "o",
         "fromAnyDevice": "desde cualquier dispositivo de tu tailnet.",
-        "doLater": "Lo haré más tarde"
+        "doLater": "Lo haré más tarde",
+        "deviceApproval": "Esta tailnet pide a su administrador que apruebe los dispositivos nuevos. Aprueba la máquina en la lista Machines de la consola de administración de Tailscale para que pueda conectarse."
       },
       "notInstalled": {
         "subtitle": "La puerta de enlace de Tailscale aún no está desplegada.",
@@ -4178,7 +4659,10 @@
       "byService": "Filtrar por servicio",
       "allServices": "Todos los servicios",
       "dateRange": "Rango de fechas",
-      "daysAgo": "Últimos {count} días"
+      "daysAgo": "Últimos {count} días",
+      "excludePlaceholder": "Ocultar entradas que contengan…",
+      "excludeRemove": "Volver a mostrar las entradas con {text}",
+      "hiddenTexts": "Entradas ocultas que contienen"
     },
     "levels": {
       "error": "Error",
@@ -4244,7 +4728,10 @@
       "backupTitle": "Detalles del backup",
       "backupDescription": "Información completa sobre este backup",
       "notificationTitle": "Detalles de notificación",
-      "notificationDescription": "Información completa sobre esta notificación"
+      "notificationDescription": "Información completa sobre esta notificación",
+      "hideTitle": "Ocultar las entradas que contengan este texto",
+      "hideButton": "Ocultar",
+      "hideHint": "Deja solo la parte que se repite, como el error. La lista y los contadores dejan fuera estas entradas en este navegador; el journal no cambia."
     },
     "download": {
       "taskLog": "Registro de tareas de Proxmox",
@@ -4307,7 +4794,7 @@
       "dockerUpdates": "La pestaña Updates ahora cubre Docker de principio a fin: Docker Engine y el seguimiento de actualizaciones por imagen siguen el mismo ciclo de 24 horas que los paquetes del SO, con una acción 'Check now' para comparar digests bajo demanda — sin esperar al collector diario.",
       "appCatalog": "Nuevo catálogo de detección de aplicaciones con más de 380 workloads, generado en vivo desde community-scripts con siete métodos de detección (archivo, binario, dpkg, apk, Python, Docker exec, Docker label). Detectores principales y de reserva cubren tanto los nuevos como los históricos layouts de LXC.",
       "pushover": "Pushover se une a Telegram, Gotify, Discord, Email y Apprise como canal de notificación nativo — clave user/API, selectores de dispositivo y sonido, prioridad 0 para mensajes normales, prioridad 1 opcional para eventos CRITICAL. Sugerido por @benginx (#308).",
-      "appsDashboard": "Nueva pestaña Apps de nivel superior — un lanzador único para cada enlace web del nodo. Las aplicaciones registradas en LXC y los enlaces web personalizados comparten la misma cuadrícula con etiquetas de categoría, búsqueda y acceso directo al modal del invitado.",
+      "appsDashboard": "Nueva página Apps — un lanzador único para todos los enlaces web del nodo. Las aplicaciones registradas en los LXC y los enlaces web personalizados comparten la misma cuadrícula, con etiquetas de categoría, búsqueda y acceso en un clic a los detalles de su VM o LXC.",
       "lxcAppsUpdates": "La pestaña App dentro del modal de cada LXC registra las aplicaciones instaladas, captura sus enlaces web y realiza seguimiento de versiones. La pestaña Updates rediseñada aplica actualizaciones de paquetes del sistema y de aplicaciones desde un solo botón; Docker Engine y cada imagen siguen el mismo ciclo de 24 horas, con acción 'Comprobar ahora' bajo demanda.",
       "multilingual": "El Monitor ahora habla 8 idiomas: inglés, español, alemán, francés, italiano, portugués, sueco y eslovaco. Un enorme agradecimiento a @vaso73 por construir la base de i18n que lo hizo posible.",
       "nvidiaMultiGpu": "El ciclo de vida del driver NVIDIA pasa a propiedad por BDF exacto, de modo que un host multi-GPU puede pasar una tarjeta a una VM y mantener la otra operativa en el host o en LXCs, junto con un selector de versión sensible al kernel, la rama y la GPU (#298).",
@@ -4316,15 +4803,15 @@
       "atomicNotifications": "Los eventos de notificación reservan su huella de deduplicación de forma atómica antes del procesado por IA y del envío por canal, así que colectores concurrentes, callbacks de finalización o procesos Monitor paralelos no pueden enviar el mismo evento dos veces. La reserva se libera cuando ningún canal tiene éxito, preservando los reintentos.",
       "borgSshPort": "Destino remoto Borg — el diálogo Añadir destino Borg y el TUI del shell aceptan un puerto SSH personalizado. BORG_RSH, el flujo de instalación automática de clave y la sonda de capacidad lo respetan. Totalmente retrocompatible con las entradas existentes creadas sin un puerto explícito (sugerido por @songochain en la discusión #236).",
       "githubToken": "Settings → GitHub API acepta un token de acceso personal opcional para las comprobaciones de releases y tags cuando se agota la cuota anónima. El token se guarda cifrado y nunca se devuelve al navegador; el error de rate limit está traducido en todos los idiomas del Monitor (sugerido por @SystemIdleProcess en la discusión #306).",
-      "replicationContext": "Las notificaciones nativas de fallo de replicación de Proxmox ahora resuelven el ID del trabajo de replicación, el ID de la VM/LXC afectada y el nombre del guest; el bloque de error exacto de Proxmox se conserva como motivo, y cada trabajo de replicación deduplica de forma independiente (reportado por Ale R.).",
-      "auditAssessment": "Auditoría e Informes — una nueva página que documenta y evalúa el nodo. La evaluación ejecuta un catálogo de comprobaciones de seguridad, backups, capacidad, almacenamiento, red, hardware, invitados y sistema, clasificando cada hallazgo como crítico, aviso, observación o conforme, y diciendo qué leyó en lugar de juzgarlo.",
+      "replicationContext": "Las notificaciones nativas de fallo de replicación de Proxmox incluyen el ID del trabajo de replicación y el ID y el nombre de la VM o el LXC afectado; el bloque de error exacto de Proxmox se conserva como motivo, y cada trabajo de replicación se deduplica por separado (reportado por Ale R.).",
+      "auditAssessment": "Auditoría e Informes — una nueva página que documenta y evalúa el nodo. La evaluación ejecuta un catálogo de comprobaciones de seguridad, backups, capacidad, almacenamiento, red, hardware, VM y LXC, y sistema; clasifica cada hallazgo como crítico, aviso, observación o conforme e indica lo que ha leído en lugar de juzgarlo.",
       "changeJournal": "Diario de cambios — la vista Cambios muestra exactamente lo que ProxMenux modificó en el host: cada fichero de configuración, paquete y servicio que tocó, con el estado anterior de cada uno, deduplicado a una vista de estado actual que refleja el host tal como está ahora, no un registro de cada ejecución.",
       "auditReports": "Informes — una auditoría completa más informes enfocados de Revisión de seguridad, Garantía de backups y Capacidad y desgaste, cada uno con su propia cabecera de postura, y un Inventario imprimible; todos se exportan a PDF. La evaluación de seguridad pregunta antes de ejecutar Lynis para que sea rápida.",
       "auditPolicyBaseline": "Política y referencia — declara qué se espera del host (backups requeridos, firewall, acceso SSH de root) para que los hallazgos se evalúen contra ello, marca una ejecución como referencia y ve qué cambió desde entonces, con los hallazgos nuevos, resueltos y aceptados por separado.",
       "groupedAppUpdates": "Notificaciones de actualización de aplicaciones agrupadas — un mensaje completo por escaneo en lugar de uno por aplicación, agrupado por LXC con las versiones instalada y disponible.",
       "adminTokenScope": "Ámbito administrativo — abrir un terminal del Monitor y desactivar la autenticación ahora requieren un token de administrador completo, así que un token de API de solo lectura se mantiene de solo lectura (reportado por @f3rs3n).",
       "ociAppTab": "Contenedores OCI en la pestaña App — un contenedor instalado por OCI manager Apps se reconoce desde su registro de instalación: la aplicación y su imagen, una imagen nueva detectada por digest y el enlace al repositorio de la imagen.",
-      "ociUpdatesTab": "Actualizaciones de contenedores OCI — Actualizar y Modificar abren el mismo recorrido que el menú OCI, el backup realizado antes de actualizar puede conservarse en un almacenamiento de backups y la imagen puede actualizarse de forma programada.",
+      "ociUpdatesTab": "Actualizaciones de contenedores OCI — Actualizar y Modificar abren el mismo recorrido que el menú OCI, el backup realizado antes de actualizar puede conservarse en un almacenamiento de backups y la imagen puede actualizarse de forma programada. Puedes bloquear las actualizaciones desde el contenedor principal y seguir recibiendo avisos.",
       "ociLogsTab": "Pestaña Logs para contenedores OCI — la salida de consola de la aplicación, guardada en el host y seguida en directo, con filtro y descarga. La consola de Proxmox de estos contenedores abre un shell.",
       "appsUpdateShortcut": "El icono de actualización de la página Apps abre el contenedor directamente en su pestaña Actualizaciones.",
       "webhookHttps": "Las notificaciones de Proxmox llegan al Monitor con HTTPS activado — se entregan en una dirección solo local y ya no fallan por un error de certificado.",
@@ -4356,7 +4843,20 @@
       "arm64": "ARM64 — ProxMenux Monitor funciona de forma nativa en hosts ARM64 (aportado por @domotick y @jcastro), y a un host ARM solo se le ofrece lo que funciona en ARM.",
       "ociEngine": "OCI manager Apps — Actualizar y Modificar funcionan en Proxmox VE 9.2.33 y posteriores, las actualizaciones son más rápidas, una actualización fallida restaura sola la instalación anterior y llegan muchas aplicaciones nuevas al catálogo.",
       "notifications": "Notificaciones — tarjetas enriquecidas de Telegram y un tema para cada categoría en un supergrupo (aportado por @devil1210 y @ilopmar), y Mensajes ricos para Apprise.",
-      "russian": "Ruso — el Monitor, sus notificaciones, los menús de la consola y la documentación están disponibles en ruso (sugerido por @Umnov91)."
+      "russian": "Ruso — el Monitor, sus notificaciones, los menús de la consola y la documentación están disponibles en ruso (sugerido por @Umnov91).",
+      "pluginsCatalog": "Plugins de ProxMenux — Catálogo → Plugins de ProxMenux instala EasyZFS, ProxDnx y AOOSTAR LCD cards desde su ficha, con las versiones nuevas avisadas en el mismo sitio, y un plugin puede añadir sus propios bloques a una página del Monitor.",
+      "cloudImageVms": "Máquinas virtuales desde imágenes cloud y plantillas — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine o Arch desde su imagen cloud oficial, o un clon de una plantilla con cloud-init o, en Windows, Cloudbase-Init, listas en el primer arranque sin instalador.",
+      "guestSnapshots": "Snapshots de VM y LXC — los detalles de cada VM o LXC muestran sus snapshots con su fecha de creación, y un límite de antigüedad opcional avisa de cada snapshot que lo supera (aportado por @jcastro).",
+      "storageTools": "Almacenamiento — un análisis de solo lectura del espacio usado en el host, un LXC o una VM, las pruebas SMART de los discos SAS con su progreso (aportado por @jcastro), y los discos de arranque ZFS de Proxmox reemplazados o en espejo desde Disk Manager.",
+      "pendingHostUpdates": "Actualizaciones pendientes del host — la lista de lo que instalaría una actualización del host, cada paquete con su versión instalada y la nueva, y las actualizaciones de seguridad marcadas.",
+      "ociUpdateSafety": "OCI manager Apps — las actualizaciones conservan lo que cambias en Proxmox y listan los snapshots de Proxmox que eliminarían antes de preguntar, Modificar añade una red privada, y llegan al catálogo aplicaciones nuevas como Unsloth, Penpot y Documenso.",
+      "notificationDetails": "Notificaciones — las alertas de CPU alta nombran los procesos que más consumen y Telegram puede entregar los avisos sin sonido (aportado por @jcastro), y un servicio que falla llega como un solo mensaje que dice por qué.",
+      "hiddenLogEntries": "Registros del sistema y GPU — las entradas se pueden ocultar por un texto que contienen (sugerido por @V4ler1an), y los detalles de la GPU muestran la memoria que comparte con el sistema.",
+      "securityHardening": "Seguridad — una clave de IA guardada solo se envía a la dirección con la que se guardó (avisado por Nguyễn Hưng), y las cuentas de solo lectura ven los nombres de las variables sin sus valores.",
+      "guestFirewall": "Cortafuegos de cada VM y LXC — sus reglas, alias, conjuntos de IP y opciones de filtrado se editan desde sus detalles en el Monitor (aportado por @Vaso73).",
+      "storageBootDisks": "Almacenamiento — Disk Manager sustituye y pone en espejo los discos de arranque ZFS de Proxmox, y el Monitor muestra qué ocupa espacio en el host, un LXC o una VM y lo libera tras una vista previa (aportado por @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — las actualizaciones de imagen de una aplicación se pueden bloquear sin dejar de recibir los avisos (aportado por @jcastro), las actualizaciones conservan lo que cambias en Proxmox y llegan 27 aplicaciones al catálogo.",
+      "hardwareMemoryCpu": "Página Hardware — un mapa de las ranuras de memoria con cada módulo y lo que admite la placa, y la temperatura de cada procesador en los servidores que tienen varios."
     }
   },
   "network": {
@@ -4611,12 +5111,49 @@
     }
   },
   "hardware": {
+    "supplyVoltage": {
+      "title": "Alimentación",
+      "ok": "Correcta",
+      "undervoltage": "Subtensión detectada",
+      "overvoltage": "Sobretensión detectada",
+      "description": "El hardware avisa cuando la tensión de alimentación sale de su rango seguro."
+    },
+    "power": {
+      "noWholeMachine": "Ningún sensor mide este equipo completo. Cada valor indica qué cubre.",
+      "scopes": {
+        "system": {
+          "title": "Equipo completo",
+          "covers": "Todo el consumo de este equipo."
+        },
+        "ups": {
+          "title": "Salida del SAI",
+          "covers": "Todo lo conectado a este SAI, que puede incluir otros dispositivos."
+        },
+        "cpu": {
+          "title": "CPU",
+          "covers": "Solo el procesador. No incluye la RAM, los discos, las tarjetas ni la fuente de alimentación."
+        },
+        "soc": {
+          "title": "SoC",
+          "covers": "CPU, RAM y líneas internas de la placa. No incluye los discos, las tarjetas PCIe, los dispositivos USB ni la fuente de alimentación."
+        },
+        "gpu": {
+          "title": "GPU",
+          "covers": "Solo esta GPU."
+        },
+        "sensor": {
+          "title": "Sensor de consumo",
+          "covers": "Solo el circuito al que está conectado este sensor."
+        }
+      }
+    },
     "loading": {
       "title": "Cargando datos de hardware...",
       "description": "Detección de dispositivos CPU, GPU, almacenamiento y PCI",
       "realtimeData": "Cargando datos en tiempo real..."
     },
     "sections": {
+      "memory": "Memoria",
       "systemInformation": "Información del sistema",
       "motherboard": "Placa base",
       "memoryModules": "Módulos de memoria",
@@ -4639,7 +5176,48 @@
       "interfaceInformation": "Información de la interfaz",
       "usbDevices": "Dispositivos USB"
     },
+    "memory": {
+      "eccNone": "Sin ECC",
+      "eccMultiBit": "ECC multibit",
+      "eccSingleBit": "ECC de un bit",
+      "singleChannel": "Un solo canal",
+      "dualChannel": "Doble canal",
+      "channels": "{count} canales",
+      "processors": "{count} procesadores",
+      "processor": "Procesador {number}",
+      "channel": "Canal {name}",
+      "slotMap": "Mapa de ranuras",
+      "slotsBadge": "{used} de {total} ranuras ocupadas",
+      "groupSlots": "{used} de {total} ranuras",
+      "empty": "vacía",
+      "rankOne": "{count} rango",
+      "ranks": "{count} rangos",
+      "balanced": "La memoria está repartida por igual entre los procesadores.",
+      "unbalanced": "La memoria no está repartida por igual entre los procesadores: {detail}.",
+      "mode": "Modo",
+      "errorCorrection": "Corrección de errores",
+      "maxCapacity": "Máximo de la placa",
+      "ratedSpeed": "(nominal {value})",
+      "ofMax": "de {max}",
+      "freeSlots": "{count} ranuras libres para ampliar.",
+      "freeSlotOne": "1 ranura libre para ampliar.",
+      "allSlotsFull": "Todas las ranuras ocupadas: se amplía con módulos de más capacidad.",
+      "boardFull": "La placa está al máximo.",
+      "zram": {
+        "title": "ZRAM",
+        "capacity": "Capacidad",
+        "swapUsed": "Swap usado",
+        "algorithm": "Algoritmo",
+        "compressionRatio": "Relación de compresión",
+        "physicalMemory": "Memoria física usada",
+        "stored": "Datos almacenados",
+        "notSwap": "No se usa como swap",
+        "writeback": "Escritura diferida",
+        "written": "{size} escritos"
+      }
+    },
     "systemInfo": {
+      "memoryOnboard": "Memoria {size}",
       "socket": "{count} socket",
       "sockets": "{count} sockets",
       "socketsLabel": "Sockets",
@@ -4652,7 +5230,13 @@
       "biosVendor": "Fabricante de la BIOS",
       "noBoardData": "Sin datos del fabricante",
       "memoryModules": "{count} módulos de memoria",
-      "schematic": "Esquema de la placa base"
+      "schematic": "Esquema de la placa base",
+      "soc": "SoC"
+    },
+    "sensors": {
+      "motherboardChipset": "Placa base/Chipset",
+      "chipset": "Chipset",
+      "pciDevice": "Dispositivo PCI"
     },
     "counts": {
       "installed": "{count} instalados",
@@ -4693,6 +5277,11 @@
       "currentDriver": "Controlador actual",
       "consumer": "Consumidor",
       "graphicsClock": "Frecuencia GPU",
+      "gpuUtilization": "Uso de la GPU",
+      "encoder": "Codificador",
+      "decoder": "Decodificador",
+      "maxGraphicsClock": "Frecuencia GPU máxima",
+      "socTemperature": "Temperatura del SoC",
       "memoryClock": "Frecuencia de memoria",
       "powerDraw": "Consumo de energía",
       "temperature": "Temperatura",
@@ -4710,6 +5299,8 @@
       "runtimeState": "Estado de ejecución",
       "edgeTpuRuntime": "Tiempo de ejecución de Edge TPU",
       "thresholds": "Umbrales",
+      "sensorHigh": "máx. {value} °C",
+      "sensorCritical": "crít. {value} °C",
       "hardwareWarnings": "Advertencias de hardware",
       "currentDraw": "Consumo actual",
       "currentOutput": "Salida actual",
@@ -4749,7 +5340,9 @@
       "classCode": "Código de clase",
       "serial": "De serie",
       "storageController": "Controlador de almacenamiento",
-      "attachedDisks": "Discos adjuntos"
+      "attachedDisks": "Discos adjuntos",
+      "sharedMemory": "Memoria compartida",
+      "voltage": "Voltaje"
     },
     "values": {
       "cores": "{count} núcleos",
@@ -4800,7 +5393,8 @@
       "vendorSpecific": "Específico del proveedor",
       "communications": "Comunicaciones",
       "integrated": "Integrado",
-      "discrete": "Discreto"
+      "discrete": "Discreto",
+      "systemController": "Controlador del sistema"
     },
     "gpu": {
       "monitoringTitle": "Monitorización en tiempo real de GPU",
@@ -4819,7 +5413,10 @@
       "virtualFunctions": "Funciones virtuales",
       "switchModeVmTitle": "GPU en modo de conmutación VM",
       "switchModeVmDescription": "Esta GPU se asigna a una máquina virtual mediante transferencia VFIO. La supervisión en tiempo real no está disponible desde el host porque la GPU está controlada por la VM.",
-      "extendedMonitoringUnavailable": "Monitorización extendida no disponible"
+      "extendedMonitoringUnavailable": "Monitorización extendida no disponible",
+      "sharedMemoryGtt": "GTT: memoria del sistema que la GPU puede usar además de la suya. En una Radeon integrada, la mayor parte de lo que usa la GPU está aquí.",
+      "sharedMemorySoc": "Esta GPU no tiene memoria propia y usa la memoria del sistema. Esto es lo que usa ahora.",
+      "platformNoLiveData": "El controlador de esta GPU no informa de su uso ni de su frecuencia."
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5003,7 +5600,7 @@
     },
     "deleteJob": {
       "attachedToStorage": "Adjunto al almacenamiento PVE",
-      "attachedWarning": "Esta tarea se ejecuta cuando termina la tarea de backup de Proxmox de su almacenamiento. Al eliminarla deja de hacerse este backup del host; la tarea de Proxmox sigue haciendo el backup de sus invitados.",
+      "attachedWarning": "Esta tarea se ejecuta al terminar la tarea de backup de Proxmox de su almacenamiento. Si la eliminas, deja de hacerse este backup del host; la tarea de Proxmox sigue haciendo el backup de sus VM y LXC.",
       "description": "Se eliminarán los metadatos del temporizador y del monitor para esta tarea.",
       "timerWarning": "Se eliminará el temporizador de systemd. Los backups ya creados permanecen en su destino.",
       "title": "Eliminar trabajo de backup"
@@ -5047,6 +5644,7 @@
       "manuallyAdded": "Añadido manualmente",
       "nameCredentialsLocked": "El nombre y las credenciales están bloqueados mientras haya tareas que usen este destino.",
       "namePassphraseLocked": "El nombre del repositorio y la frase de contraseña están bloqueados mientras haya tareas que usen este destino.",
+      "namespaceHelp": "Déjalo vacío para usar la raíz del almacén de datos. Separa los namespaces anidados con /, por ejemplo hosts/pve1.",
       "noBorgInDialog": "La edición de destinos de Borg está disponible desde el flujo de configuración de Borg.",
       "noBorgInWizard": "Borg no está disponible para las tareas vinculadas a PVE.",
       "noPbsInDialog": "La edición de destino de PBS está disponible desde el flujo de configuración de PBS.",
@@ -5186,6 +5784,7 @@
       "mode": "Modo",
       "name": "Nombre",
       "nameLabel": "Nombre",
+      "namespaceOptional": "Namespace (opcional)",
       "newRecoveryPassphrase": "Nueva contraseña de recuperación",
       "nextRun": "Próxima ejecución",
       "normalizedLabel": "Normalizado",
@@ -5287,7 +5886,19 @@
       "starting": "Iniciando...",
       "stepOf": "Paso {step} de {total}",
       "summary": "Resumen",
-      "waitingForRunner": "Esperando a que se inicie el ejecutor..."
+      "waitingForRunner": "Esperando a que se inicie el ejecutor...",
+      "activeCount": "{active}/{total} activas",
+      "runningNow": "En curso",
+      "stateActive": "Activa",
+      "stateDisabled": "Desactivada",
+      "columns": {
+        "job": "Tarea",
+        "schedule": "Programación",
+        "retention": "Retención",
+        "nextRun": "Próxima ejecución",
+        "lastRun": "Última ejecución",
+        "state": "Estado"
+      }
     },
     "keyfileActions": {
       "deleteDialogDescription": "Los backups cifrados de PBS necesitarán el mismo archivo de claves para poder restaurarse.",
@@ -5679,7 +6290,11 @@
         "sunday02": "Cada domingo a las 02:00",
         "every6h": "Cada 6 horas",
         "hourly": "Cada hora"
-      }
+      },
+      "columnJob": "Trabajo",
+      "activeCount": "{active}/{total} activos",
+      "stateActive": "Activo",
+      "stateDisabled": "Desactivado"
     },
     "weekdays": {
       "friday": "Viernes",
@@ -5811,6 +6426,8 @@
       "start": "no se pudo iniciar: {value}",
       "borgTargetsUpdate": "no se pudo actualizar borg-targets.txt: {value}",
       "pbsTargetsUpdate": "no se pudo actualizar pbs-manual-configs.txt: {value}",
+      "pbsNamespaceDestination": "namespace no válido para este destino PBS",
+      "pbsNamespaceFormat": "namespace no válido: hasta 7 niveles separados por /, cada uno con letras, dígitos, _, - o .",
       "unitsUpdate": "no se pudieron actualizar las unidades de systemd: {value}",
       "borgTargetsWrite": "no se pudo escribir borg-targets.txt: {value}",
       "jobWrite": "no se pudieron escribir los archivos de la tarea: {value}",
@@ -5870,6 +6487,7 @@
     "checks": {
       "cpu_usage": "Uso de CPU",
       "cpu_temperature": "Temperatura",
+      "power_supply": "Alimentación",
       "ram_usage": "Uso de RAM",
       "swap_usage": "Uso de swap",
       "root_filesystem": "Sistema de archivos raíz",
@@ -5888,6 +6506,7 @@
       "log_error_spike": "Pico de errores",
       "log_persistent_errors": "Errores persistentes",
       "log_critical_errors": "Errores críticos",
+      "log_known_errors": "Errores conocidos",
       "pve_version": "Versión Proxmox VE",
       "security_updates": "Actualizaciones de seguridad",
       "system_age": "Edad del sistema",
@@ -5928,6 +6547,7 @@
       "uptimeDays": "Uptime: {count} días",
       "pendingPackages": "{count} paquetes pendientes",
       "updatedDaysAgo": "Última actualización hace {count} días",
+      "guestSnapshotAge": "Creado el {created} · Límite de {days} d",
       "storageAvailable": "Almacenamiento {type} disponible",
       "storageUsage": "{percent} % en uso",
       "mountReachable": "Montaje {type} accesible",
@@ -5942,9 +6562,15 @@
       "startupStorageNotFound": "Comprobando el almacenamiento Proxmox después del inicio: {storage} aún no está visible en el servidor",
       "startupStorageUnavailable": "Comprobando el almacenamiento Proxmox después del inicio: {storage} aún no está listo",
       "startupStorageStatus": "Comprobando el almacenamiento Proxmox después del inicio: {storage} (estado actual: {status})",
+      "storageUnconfirmed": "Comprobando el almacenamiento Proxmox {storage}: su estado aún no está confirmado",
+      "storageUnconfirmedLasting": "El almacenamiento Proxmox {storage} lleva {minutes} minutos sin responder a la comprobación de estado",
       "noTemperatureSensor": "No se detectó ningún sensor de temperatura: instala lm-sensors si el hardware lo admite",
       "cpuHighSustained": "Uso elevado y sostenido de CPU",
       "temperatureElevated": "Temperatura elevada",
+      "supplyVoltageNormal": "Tensión de alimentación normal",
+      "supplyUndervoltage": "Subtensión detectada en la alimentación ({sources})",
+      "supplyOvervoltage": "Sobretensión detectada en la alimentación ({sources})",
+      "supplyUndervoltageLog": "Subtensión detectada en el registro del kernel ({time})",
       "cpuSustained": "CPU >{threshold}% sostenida durante {seconds} s",
       "cpuCheckFailed": "Error en la comprobación de CPU: {error}",
       "sensorHighSamplesSpan": "Temperatura del sensor {temperature}°C >80°C; las muestras altas abarcan {duration}",
@@ -6058,10 +6684,10 @@
       "noReboot": "No es necesario reiniciar",
       "rebootMarker": "El sistema operativo requiere un reinicio.",
       "rebootUnknown": "No se pudo determinar si es necesario reiniciar.",
-      "rebootKernel": "Es necesario reiniciar para activar {installed}.Actualmente en ejecución: {running}."
+      "rebootKernel": "Es necesario reiniciar para activar {installed}. Actualmente en ejecución: {running}.",
+      "rebootProxmenux": "Los cambios de ProxMenux se aplican tras el próximo reinicio: {changes}."
     },
     "updateSystem": "Actualizar el sistema",
-    "packagePlanNote": "El plan también incluye paquetes nuevos, como un kernel nuevo. El resumen solo cuenta las actualizaciones de los paquetes ya instalados.",
     "snapshotUnavailable": "Los nuevos resultados de salud aún no están disponibles.",
     "lastKnownResults": "muestra los últimos resultados disponibles con su hora de verificación original."
   },
@@ -6270,7 +6896,7 @@
       "dismiss": "Descartar"
     },
     "summary": {
-      "guests": "Huéspedes",
+      "guests": "VM y LXC",
       "bindMountStubs": "Marcadores de montajes bind",
       "staleNodesCleaned": "Nodos obsoletos limpiados",
       "components": "Componentes"
@@ -6376,7 +7002,7 @@
     ]
   },
   "scriptTerminal": {
-    "processing": "Tratamiento...",
+    "processing": "Procesando...",
     "controlSequences": "Secuencias de control",
     "cancelInterrupt": "Cancelar/Interrumpir",
     "endOfInput": "Fin de la entrada",
@@ -6384,7 +7010,7 @@
     "searchHistory": "Historial de búsqueda",
     "clipboard": "Portapapeles",
     "copySelection": "Copiar selección",
-    "paste": "Pasta",
+    "paste": "Pegar",
     "connected": "Conectado",
     "connecting": "Conectando",
     "disconnected": "Desconectado",
@@ -6393,12 +7019,12 @@
     "offline": "Desconectado",
     "websocketError": "Ocurrió un error en WebSocket",
     "connectionClosed": "Conexión cerrada",
-    "completedSuccessfully": "Guión completado con éxito",
+    "completedSuccessfully": "Script completado correctamente",
     "cancelled": "Operación cancelada.",
     "completedWithError": "Script terminado con el código de error {code}",
     "yes": "Sí",
     "yourInput": "Tu entrada:",
-    "submit": "Entregar",
+    "submit": "Enviar",
     "ok": "OK"
   },
   "apps": {
@@ -6491,8 +7117,8 @@
       "verificationScope": "Comprobaciones aplicables verificadas. La cobertura no expresa la salud ni la seguridad del servidor.",
       "noApplicable": "No hay comprobaciones aplicables en esta ejecución.",
       "noJob": "Sin trabajo programado",
-      "guest": "Invitado",
-      "guests": "invitados",
+      "guest": "VM/LXC",
+      "guests": "VM/LXC",
       "host": "Host",
       "resource": "Recurso",
       "data": "Datos",
@@ -6500,7 +7126,7 @@
       "result": "Resultado",
       "fact": "Dato observado",
       "records": "registros",
-      "unscheduled": "invitados sin trabajo programado",
+      "unscheduled": "VM/LXC sin trabajo programado",
       "excludedDisks": "discos excluidos",
       "disks": "Discos",
       "destination": "Destino",
@@ -6536,7 +7162,7 @@
       "used": "Ocupado",
       "free": "Libre",
       "reasons": {
-        "agentNotDeclared": "Sin agente invitado declarado en la configuración",
+        "agentNotDeclared": "Sin agente de QEMU declarado en la configuración",
         "arcConflictingSettings": "Los ajustes persistentes no coinciden entre sí",
         "arcMinAboveMax": "El límite inferior del ARC está por encima del superior",
         "arcPendingReboot": "El ajuste persistente difiere del parámetro cargado",
@@ -6556,7 +7182,7 @@
         "clusterInquorate": "Sin quórum: se rechazan los cambios en el clúster",
         "clusterMemberAbsent": "Nodo configurado que el clúster no ve",
         "clusterSingleLink": "Un solo enlace de corosync declarado",
-        "dataExcludedFromBackup": "Datos excluidos del backup del invitado",
+        "dataExcludedFromBackup": "Datos excluidos del backup de la VM o el LXC",
         "deliveryFailing": "Las entregas recientes no salieron",
         "destinationUnavailable": "Destino configurado no disponible",
         "diskErrorsActive": "Error registrado dentro del periodo revisado",
@@ -6617,7 +7243,7 @@
         "thinDataPressure": "Datos escritos cerca de la capacidad del pool",
         "thinMetadataPressure": "Metadatos casi llenos, lo que deja el pool en solo lectura",
         "unitFailed": "systemd dejó de reintentarla",
-        "verificationFailedOnly": "La verificación leyó la copia más reciente y no resultó íntegra; ninguna otra copia de este invitado se ha verificado",
+        "verificationFailedOnly": "La verificación leyó el backup más reciente y no estaba íntegro; ningún otro backup de esta VM o este LXC ha superado la verificación",
         "verificationFailedWithFallback": "La verificación leyó la copia más reciente y no resultó íntegra; una copia anterior sí se verificó",
         "verificationNotRun": "Ningún trabajo de verificación ha leído esta copia"
       },
@@ -6657,7 +7283,7 @@
       "network": "Red",
       "security": "Seguridad",
       "backup": "Backups",
-      "guests": "Invitados",
+      "guests": "VM y LXC",
       "hardware": "Hardware"
     },
     "detail": {
@@ -6676,37 +7302,37 @@
       "backup": {
         "guest_coverage": {
           "title": "Cobertura de backups",
-          "explanation": "Un backup solo protege lo que un trabajo selecciona de verdad. Esta comprobación cruza los invitados de este nodo con los trabajos que se ejecutan aquí, de modo que un invitado al que nadie respalda aparece como tal en lugar de darse por cubierto por algo.",
+          "explanation": "Un backup solo protege lo que un trabajo selecciona de verdad. Esta comprobación cruza las VM y los LXC de este nodo con los trabajos que se ejecutan aquí, de modo que una VM o un LXC del que nadie hace backup aparece como tal en lugar de darse por cubierto por otra cosa.",
           "nextStep": {
-            "noJobs": "Crea un trabajo de backup en este nodo y selecciona los invitados que guarden datos que no querrías rehacer a mano. Un trabajo que existe pero está deshabilitado no selecciona nada.",
-            "uncovered": "Decide, para cada uno de estos invitados, si guarda algo que merezca conservarse. Añade a un trabajo los que sí; para los que no, decláralo en la política y dejarán de contarse aquí.",
+            "noJobs": "Crea un trabajo de backup en este nodo y selecciona las VM y los LXC con datos que no querrías rehacer a mano. Un trabajo que existe pero está deshabilitado no selecciona nada.",
+            "uncovered": "Decide, para cada VM y LXC de la lista, si guarda algo que merezca conservarse. Añade a un trabajo los que sí; para los demás, decláralo en la política y dejarán de contarse aquí.",
             "excludedData": "Abre la lista de exclusiones de cada trabajo y confirma que lo que deja fuera son datos que puedes permitirte perder. Una exclusión añadida para acelerar un trabajo no protege nada de lo que omite.",
-            "uncoveredExpected": "La política declara que estos invitados requieren backup y ningún trabajo activo los selecciona. Añádelos a un trabajo o cambia lo que declara la política, para que ambas cosas coincidan."
+            "uncoveredExpected": "La política declara que las VM y los LXC de la lista requieren backup, y ningún trabajo activo los selecciona. Añádelos a un trabajo o cambia lo que declara la política, para que ambas cosas coincidan."
           },
-          "rationale": "Trabajos de backup habilitados en este nodo, los invitados que selecciona cada uno y los datos del invitado excluidos de ellos. La cobertura configurada no demuestra que exista un backup utilizable. Si un invitado no seleccionado debía protegerse lo indica la política declarada.",
+          "rationale": "Trabajos de backup habilitados en este nodo, las VM y los LXC que selecciona cada uno y los datos de esas VM y LXC que los trabajos dejan fuera. La cobertura configurada no demuestra que exista un backup utilizable. La política declarada indica si una VM o un LXC sin seleccionar debía protegerse.",
           "summary": {
-            "noJobs": "No hay ningún trabajo de backup definido en este nodo para los {total} invitados que alberga",
-            "covered": "Los {total} invitados están seleccionados por un trabajo de backup activo",
-            "uncovered": "{count} de {total} invitados no están seleccionados por ningún trabajo de backup activo",
+            "noJobs": "No hay ningún trabajo de backup definido en este nodo para sus {total} VM y LXC",
+            "covered": "Las {total} VM y LXC están en algún trabajo de backup activo",
+            "uncovered": "{count} de {total} VM y LXC no están en ningún trabajo de backup activo",
             "excludedData": "Hay {count} exclusiones de discos o montajes que revisar",
-            "uncoveredExpected": "{required} invitados con backup obligatorio no están seleccionados por ningún trabajo activo",
+            "uncoveredExpected": "{required} VM y LXC que según la política requieren backup no están en ningún trabajo activo",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
         "last_backup_age": {
           "title": "Antigüedad de las copias almacenadas",
-          "explanation": "Que exista un trabajo no es lo mismo que exista una copia. Esta comprobación lee la copia más reciente de cada invitado y cuánto hace que se escribió, que es hasta dónde tendrías que retroceder si hoy hubiera que restaurar.",
+          "explanation": "Que exista un trabajo no es lo mismo que exista un backup. Esta comprobación lee el backup almacenado más reciente de cada VM y LXC y cuánto hace que se escribió, que es hasta dónde tendrías que retroceder si hoy tuvieras que restaurar.",
           "nextStep": {
-            "stale": "Averigua por qué el trabajo dejó de producir backups de estos invitados: puede estar deshabilitado, su programación puede no dispararse nunca, o sus ejecuciones pueden estar fallando. La comprobación de resultados indica cómo terminó cada trabajo.",
-            "noBackups": "Ninguna copia almacenada corresponde a un invitado de este nodo. Si los trabajos escriben en un destino que este nodo no puede leer, es lo esperable; si no, no están produciendo nada.",
-            "attention": "Revisa los invitados de la lista. Cada uno no tiene copia reciente o la que tiene supera la antigüedad en uso."
+            "stale": "Averigua por qué el trabajo dejó de producir backups de las VM y los LXC de la lista: puede que esté deshabilitado, que su programación no llegue a dispararse o que sus ejecuciones estén fallando. La comprobación de resultados de las ejecuciones indica cómo terminó por última vez cada trabajo.",
+            "noBackups": "Ningún backup almacenado corresponde a una VM o un LXC de este nodo. Si los trabajos escriben en un destino que este nodo no puede leer, es lo esperable; si no, no están produciendo nada.",
+            "attention": "Revisa las VM y los LXC de la lista: en cada caso falta un backup reciente o el que hay supera el límite de antigüedad utilizado."
           },
           "rationale": "Antigüedad: tiempo transcurrido desde la última copia almacenada. Límite utilizado: antigüedad de referencia con la que se compara esa copia.",
           "summary": {
-            "recent": "Las {total} comprobaciones de máquina/destino cumplen el criterio de antigüedad indicado",
-            "stale": "{count} de {total} invitados no tienen ninguna copia de los últimos 30 días",
-            "noBackups": "Ninguna copia almacenada corresponde a un invitado de este nodo",
-            "attention": "{count} de {total} comprobaciones de máquina/destino requieren revisión",
+            "recent": "Las {total} comprobaciones de VM/LXC y destino cumplen el criterio de antigüedad indicado",
+            "stale": "{count} de {total} VM y LXC no tienen ningún backup de los últimos 30 días",
+            "noBackups": "Ningún backup almacenado corresponde a una VM o un LXC de este nodo",
+            "attention": "{count} de {total} comprobaciones de VM/LXC y destino requieren revisión",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -6731,12 +7357,12 @@
           "title": "Verificación de las copias",
           "explanation": "La verificación vuelve a leer una copia almacenada y confirma que está íntegra. Es la diferencia entre una copia que existe y una copia que se puede leer, una distinción que solo importa el día que la necesitas.",
           "nextStep": {
-            "failed": "No se puede confiar en una copia que no supera la verificación. Comprueba si una copia anterior del mismo invitado sí la superó, y revisa el almacenamiento donde residen las que han fallado.",
+            "failed": "No se puede confiar en un backup que no supera la verificación. Comprueba si un backup anterior de la misma VM o del mismo LXC sí la superó y revisa el almacenamiento donde están los que han fallado.",
             "notVerified": "Nada ha confirmado que estas copias se puedan volver a leer. Un servidor de backup puede verificarlas con una programación propia, independiente del trabajo que las escribió."
           },
-          "rationale": "El resultado de verificación que Proxmox Backup Server registra para la copia más reciente de cada invitado, y si una copia anterior del mismo invitado se verificó. La verificación lee una copia almacenada; no es una restauración.",
+          "rationale": "El resultado de verificación que Proxmox Backup Server registra para el backup más reciente de cada VM y LXC, y si se verificó un backup anterior de la misma VM o del mismo LXC. La verificación vuelve a leer un backup almacenado; no es una restauración.",
           "summary": {
-            "allVerified": "La copia más reciente de los {total} invitados se ha verificado íntegra",
+            "allVerified": "El backup más reciente de las {total} VM y LXC se ha verificado íntegro",
             "failed": "{failed} copias recientes no superan la verificación, de {total} examinadas",
             "notVerified": "{pending} de {total} copias recientes no se han verificado",
             "evaluationFailed": "No se ha podido leer el estado de verificación"
@@ -6746,20 +7372,20 @@
           "title": "Resultado de las ejecuciones de backup",
           "explanation": "Cómo terminó la última ejecución de cada trabajo, según lo registró este nodo. Un trabajo puede estar perfectamente configurado y aun así fallar todas las noches, y es aquí donde eso se ve.",
           "nextStep": {
-            "recovered": "Estos invitados fallaron en una ejecución anterior y desde entonces han terminado bien. El error anterior merece leerse igualmente: un fallo que se arregló solo suele volver.",
-            "someFailed": "Lee el error en el registro de tareas de estas ejecuciones. Da por fallida cualquier ejecución que termine con error, y confirma que hay una copia disponible de los invitados que cubre antes de contar con ella."
+            "recovered": "Las VM y los LXC de la lista fallaron en una ejecución anterior y desde entonces han terminado bien. Aun así, merece la pena leer el error anterior: un fallo que se resolvió solo suele volver.",
+            "someFailed": "Lee el error en el registro de tareas de estas ejecuciones. Da por fallida cualquier ejecución que termine con error y, antes de contar con un backup de las VM y los LXC que cubre, confirma que está disponible."
           },
-          "rationale": "Cómo terminó la ejecución más reciente de cada invitado, según el registro de tareas del nodo. Solo se gradúa la última. El registro se conserva un tiempo limitado.",
+          "rationale": "Cómo terminó la última ejecución registrada de cada VM y LXC, según el registro de tareas del nodo. Solo se evalúa la última. El registro se conserva durante un tiempo limitado.",
           "summary": {
             "allSucceeded": "Las {total} ejecuciones de backup registradas terminaron sin error",
             "someFailed": "{count} de {total} ejecuciones de backup registradas terminaron con error",
             "evaluationFailed": "No se ha podido leer el registro de tareas",
-            "recovered": "{count} de {total} invitados fallaron en una ejecución anterior y han terminado bien desde entonces"
+            "recovered": "{count} de {total} VM y LXC fallaron en una ejecución anterior y han terminado bien desde entonces"
           }
         },
         "host_recovery": {
           "title": "Recuperación del host",
-          "explanation": "Hacer backup de los invitados no restaura el nodo. Esta comprobación mira si la configuración del propio nodo —sus definiciones de almacenamiento, su red, sus usuarios— está guardada en algún sitio, que es de lo que depende poder reconstruir el host.",
+          "explanation": "Hacer backup de las VM y los LXC no restaura el nodo. Esta comprobación mira si la configuración del propio nodo —sus definiciones de almacenamiento, su red, sus usuarios— está guardada en algún sitio, que es de lo que depende poder reconstruir el host.",
           "nextStep": {
             "attention": "Revisa los registros de configuración del host de la lista. Cada uno tiene algo que mirar: una ejecución que falló, un destino que ya no está, o una copia más antigua que el límite en uso.",
             "scheduledOnly": "Un temporizador producirá backups de la configuración del host, pero todavía no hay ninguno guardado. Hasta que se ejecute el primero, la configuración del nodo no está protegida.",
@@ -6796,10 +7422,10 @@
         },
         "memory_overcommit": {
           "title": "Asignación de memoria",
-          "rationale": "El techo de `memory` de cada configuración de invitado frente a MemTotal, contando aparte los invitados en ejecución. Los contenedores consumen hasta ese límite; las máquinas virtuales sin ballooning lo reservan.",
+          "rationale": "El límite de `memory` de cada configuración de VM y LXC frente a MemTotal, contando aparte las VM y los LXC en ejecución. Los contenedores consumen hasta ese límite; las VM sin ballooning lo reservan.",
           "summary": {
-            "withinRatio": "Los invitados tienen asignado el {percent}% de la memoria del host",
-            "aboveRatio": "Los invitados tienen asignado el {percent}% de la memoria del host",
+            "withinRatio": "Las VM y los LXC tienen asignado el {percent}% de la memoria del host",
+            "aboveRatio": "Las VM y los LXC tienen asignado el {percent}% de la memoria del host",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -6932,20 +7558,20 @@
           }
         },
         "qemu_without_agent": {
-          "title": "Agente invitado en máquinas virtuales",
+          "title": "Agente de QEMU en las VM",
           "rationale": "El ajuste `agent` en la configuración de cada máquina virtual. El ajuste indica que el agente está declarado, no que responda.",
           "summary": {
-            "allHaveAgent": "Las {total} máquinas virtuales declaran el agente invitado",
-            "missingAgent": "{count} de {total} máquinas virtuales no declaran el agente invitado",
+            "allHaveAgent": "Las {total} VM declaran el agente de QEMU",
+            "missingAgent": "{count} de {total} VM no declaran el agente de QEMU",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
         "autostart": {
           "title": "Arranque automático",
-          "rationale": "El ajuste `onboot` de cada invitado, excluidas las plantillas y los invitados gestionados por HA. Si se espera que un invitado vuelva por sí solo lo indica la política declarada.",
+          "rationale": "El ajuste `onboot` de cada VM y LXC, excluidas las plantillas y las VM y los LXC gestionados por HA. La política declarada indica si se espera que una VM o un LXC vuelva a arrancar por sí solo.",
           "summary": {
-            "allAutostart": "Los {total} invitados arrancan con el host",
-            "notAutostart": "{count} de {total} invitados no arrancan con el host",
+            "allAutostart": "Las {total} VM y LXC arrancan con el host",
+            "notAutostart": "{count} de {total} VM y LXC no arrancan con el host",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -6953,7 +7579,7 @@
           "title": "Estado de los snapshots",
           "rationale": "Estado y antigüedad de los snapshots y tareas activas. Una operación reciente o sin fecha verificable no se considera interrumpida.",
           "summary": {
-            "noSnapshots": "Ningún invitado tiene snapshots",
+            "noSnapshots": "No hay snapshots en ninguna VM ni en ningún LXC",
             "allComplete": "Los {total} snapshot(s) están completos",
             "stuck": "{count} de {total} snapshot(s) quedaron a medias",
             "evaluationFailed": "No se pudo evaluar la comprobación"
@@ -6961,7 +7587,7 @@
         },
         "cpu_host_type": {
           "title": "Modelo de CPU virtual",
-          "rationale": "El valor `cpu` de cada máquina virtual. `host` expone el conjunto de instrucciones del procesador físico, lo que limita los nodos a los que el invitado puede migrar. La incompatibilidad con un destino concreto no se determina aquí.",
+          "rationale": "El valor `cpu` de cada máquina virtual. `host` expone el conjunto de instrucciones del procesador físico, lo que limita los nodos a los que la VM puede migrar. Aquí no se determina la incompatibilidad con un destino concreto.",
           "summary": {
             "none": "Ninguna de las {total} máquinas virtuales está fijada al procesador del host",
             "pinned": "{count} de {total} máquinas virtuales están fijadas al procesador del host",
@@ -6985,6 +7611,7 @@
           "rationale": "La opción `enable` en el firewall del centro de datos y en el del propio nodo, y cuántas reglas hay escritas. Proxmox aplica las reglas del nodo solo mientras el interruptor del centro de datos está activado. Estas opciones no indican qué filtra cada regla.",
           "summary": {
             "bothEnabled": "La activación del firewall está configurada en el centro de datos y en el nodo",
+            "backendCannotApply": "La activación del firewall está configurada, pero el kernel en uso no tiene los módulos que necesitan sus herramientas legacy, así que no se aplica ninguna regla",
             "datacenterOff": "El firewall está deshabilitado en el centro de datos, así que las reglas del nodo no se aplican",
             "nodeOff": "El firewall está habilitado en el centro de datos pero no en este nodo",
             "evaluationFailed": "No se pudo evaluar la comprobación"
@@ -7026,7 +7653,7 @@
       "storage": {
         "orphaned_volumes": {
           "title": "Asignación de volúmenes",
-          "rationale": "Volúmenes de invitado en el almacenamiento local frente a las referencias de las configuraciones actuales, pendientes y de snapshots. Los backups, ISOs y plantillas quedan fuera de la comparación. Un volumen sin referencia es un candidato a revisión.",
+          "rationale": "Volúmenes de VM y LXC en el almacenamiento local frente a las referencias de las configuraciones actuales, pendientes y de snapshots. Los backups, las ISO y las plantillas quedan fuera de la comparación. Un volumen sin referencia es candidato a revisión.",
           "summary": {
             "none": "No se han encontrado volúmenes huérfanos",
             "found": "Hay {count} volúmenes sin referencia en las configuraciones examinadas",
@@ -7215,7 +7842,7 @@
       "shared": "Compartido",
       "yes": "Sí",
       "no": "No",
-      "guests": "Invitados",
+      "guests": "VM y LXC",
       "ostype": "Sistema operativo",
       "onboot": "Arranca con el host",
       "tags": "Etiquetas",
@@ -7223,14 +7850,14 @@
       "privileged": "Privilegiado",
       "unprivileged": "Sin privilegios",
       "features": "Features",
-      "agent": "Agente invitado",
+      "agent": "Agente de QEMU",
       "cpuModel": "Modelo de CPU",
       "disks": "Discos",
       "interfaces": "Interfaces de red",
       "protection": "Backup",
       "passthrough": "Passthrough",
       "noBackup": "Sin backup",
-      "noBackupDetail": "Ningún trabajo de backup activo selecciona este invitado.",
+      "noBackupDetail": "Ningún trabajo de backup activo incluye esta VM o este LXC.",
       "applications": "Aplicaciones",
       "versionUnknown": "versión no detectada",
       "passthroughTitle": "Passthrough PCI",
@@ -7269,7 +7896,7 @@
       "area": "Área",
       "inventoryAnnex": "Anexo de inventario",
       "scopeTitle": "Alcance de este informe",
-      "scopeBody": "Este informe describe el nodo Proxmox VE indicado arriba, tal como se observa desde el propio nodo en la fecha señalada. No cubre el interior de los invitados más allá de lo que declaran, ni el equipamiento de red externo al host, ni la infraestructura física, ni ninguna dependencia no visible desde este nodo. Los hallazgos marcados como no determinados no se midieron y no constituyen prueba de ausencia.",
+      "scopeBody": "Este informe describe el nodo Proxmox VE indicado arriba, tal como se observa desde el propio nodo en el momento señalado. No cubre el interior de las VM y los LXC más allá de lo que declaran, ni el equipo de red externo al host, ni la infraestructura física, ni ninguna dependencia que no sea visible desde este nodo. Los hallazgos marcados como no determinados no se midieron y no constituyen prueba de ausencia.",
       "building": "Componiendo el informe…",
       "node": "Nodo",
       "profile": "Perfil",
@@ -7293,7 +7920,7 @@
       "nodeIdentity": "Identidad del nodo",
       "system": "Sistema",
       "cluster": "Clúster",
-      "standaloneNote": "Este nodo no forma parte de un clúster: mantiene su propia configuración y sus invitados no migran a otro nodo.",
+      "standaloneNote": "Este nodo no forma parte de un clúster: mantiene su propia configuración y sus VM y LXC no migran a otro nodo.",
       "clusterDiagramNote": "Nodos configurados y los enlaces corosync que los unen.",
       "thisNode": "este nodo",
       "unreachable": "no visto",
@@ -7359,7 +7986,7 @@
       "interface": "Interfaz",
       "driver": "Controlador",
       "state": "Estado",
-      "networkDiagramNote": "Camino desde el cable hasta cada invitado: adaptador físico, bond cuando los agrupa, bridge e invitados conectados.",
+      "networkDiagramNote": "Recorrido desde el cable hasta cada VM y LXC: adaptador físico, bond si agrupa varios adaptadores, bridge y las VM y los LXC conectados.",
       "storageAndProtection": "Almacenamiento y protección",
       "storage": "Almacenamiento",
       "content": "Contenido",
@@ -7367,10 +7994,10 @@
       "location": "Ubicación",
       "backupDestination": "Destino de backups",
       "unprotected": "sin backup",
-      "storageDiagramNote": "Dónde residen los discos de los invitados y qué destino les hace backup.",
-      "unprotectedGuests": "{count} invitados sin trabajo de backup",
-      "allProtected": "Todos los invitados están cubiertos por un trabajo de backup",
-      "allProtectedNote": "La cobertura indica que un trabajo selecciona al invitado; el resultado de los backups se evalúa aparte.",
+      "storageDiagramNote": "Dónde residen los discos de las VM y los LXC, y qué destino recibe su backup.",
+      "unprotectedGuests": "{count} VM/LXC sin trabajo de backup",
+      "allProtected": "Todas las VM y todos los LXC tienen un trabajo de backup",
+      "allProtectedNote": "La cobertura indica que un trabajo incluye la VM o el LXC; el resultado de los backups se evalúa aparte.",
       "vmid": "VMID",
       "name": "Nombre",
       "kind": "Tipo",
@@ -7385,7 +8012,7 @@
       "incomplete": "parcial",
       "scope": "Alcance de este informe",
       "scopeText": "Este documento informa del perfil {profile} sobre el nodo indicado en la cabecera, en el momento de la ejecución.",
-      "scopeLocal": "Cubre únicamente este nodo. Los invitados de otros nodos y su configuración quedan fuera.",
+      "scopeLocal": "Cubre únicamente este nodo. Las VM y los LXC de otros nodos, y su configuración, quedan fuera.",
       "scopeMoment": "Describe el estado en el momento de la ejecución, no un periodo de tiempo.",
       "notRead": "Fuentes que no se han podido leer:",
       "uplink": "Enlace ascendente",
@@ -7406,7 +8033,7 @@
         "google": "Google (8.8.8.8)"
       },
       "actionShort": "Informe",
-      "policyDeclared": "Se ha evaluado frente a una política declarada: {guests} invitados, {storages} almacenamientos y {thresholds} umbrales indicados.",
+      "policyDeclared": "Se ha evaluado frente a una política declarada: {guests} VM/LXC, {storages} almacenamientos y {thresholds} umbrales indicados.",
       "policyNone": "No hay política declarada, así que una ausencia que este informe no puede interpretar se indica como observación y nunca como advertencia.",
       "diagnosticTitle": "Diagnóstico rápido",
       "diagnosticSubtitle": "Resultados críticos y advertencias de {node}",
@@ -7419,7 +8046,7 @@
       "postureTitle": "Postura",
       "posture": {
         "security": "Exposición y acceso del host.",
-        "backup": "Protección de los invitados y su alcance real.",
+        "backup": "Protección de las VM y los LXC, y si es real.",
         "capacity": "Margen de crecimiento y desgaste de los discos."
       },
       "scopeReadOnly": "La evaluación inspecciona la configuración y el estado del host. Puede escribir informes y logs; las comprobaciones del estado de arranque pueden montar temporalmente las particiones de sistema EFI."
@@ -7446,14 +8073,14 @@
       "saved": "Guardado",
       "declaredCount": "{count} declaraciones",
       "guestsNote": "Por defecto aplica lo declarado para todo el sitio, y si no hay nada declarado informa como observación lo que falte; obligatorio lo informa como advertencia; no obligatorio lo deja fuera del cómputo.",
-      "storagesNote": "Un almacenamiento inaccesible es crítico si está marcado esencial o sirve a un invitado en marcha, advertencia si su papel está sin especificar, y observación si está marcado opcional.",
+      "storagesNote": "Un almacenamiento inaccesible es crítico si está declarado como esencial o lo usa una VM o un LXC en marcha; advertencia si su papel no está declarado, y observación si está declarado como opcional.",
       "thresholds": "Umbrales",
       "thresholdsNote": "Vacío significa el valor de fábrica, que se muestra como marcador.",
       "backup": "Backup",
       "autostart": "Arranque",
       "objective": "Objetivo de recuperación",
       "objectivePlaceholder": "horas",
-      "noGuests": "Este nodo no alberga invitados.",
+      "noGuests": "Este nodo no tiene VM ni LXC.",
       "expectation": {
         "required": "Obligatorio",
         "not_required": "No obligatorio",
@@ -7712,7 +8339,7 @@
         "topCpuShort": "TOP CPU",
         "topMemory": "TOP MEMORIA",
         "nodes": "NODOS",
-        "guests": "INVITADOS",
+        "guests": "VM Y LXC",
         "history": "HISTORIAL"
       },
       "labels": {
@@ -7741,7 +8368,7 @@
         "stopped": "detenido",
         "sort": "orden",
         "moreNodes": "+{count} nodos",
-        "moreGuests": "+{count} invitados",
+        "moreGuests": "+{count} VM/LXC",
         "hostOther": "resto host",
         "prev": "prev",
         "peak": "pico",
@@ -7760,7 +8387,7 @@
         "outsideTop": "fuera de las listas top",
         "footprint": "huella",
         "shareOfVcpu": "uso de vCPU",
-        "guests": "invitados",
+        "guests": "VM/LXC",
         "noCluster": "sin cluster (no hay corosync.conf)",
         "kernel": "kernel"
       },
@@ -7782,7 +8409,7 @@
         "cpu": "CPU",
         "mem": "MEM",
         "root": "RAIZ",
-        "guests": "INVITADOS",
+        "guests": "VM/LXC",
         "up": "UP",
         "cores": "NUCLEOS",
         "uptime": "UPTIME",
@@ -7794,7 +8421,7 @@
         "hostCores": "HOST",
         "memUsed": "MEM USADA",
         "load": "LOAD",
-        "guest": "INVITADO",
+        "guest": "VM/LXC",
         "usedTotal": "USADO/TOTAL",
         "usedAssignedLong": "USADO/ASIGNADO"
       },
@@ -7812,9 +8439,12 @@
       }
     },
     "notifications": {
+      "guestSnapshotSummary": "Snapshots de más de {days} d ({count})",
       "cluster": {
-        "rejoinedBody": "El nodo {node_name} perdió el contacto con el clúster y volvió a unirse tras {seconds} s.",
-        "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s."
+        "rejoinedBody": "El nodo {node_name} estuvo fuera de la membresía del clúster que ve este nodo durante {seconds} s.",
+        "restartedBody": "Corosync, el servicio de comunicación del clúster, se detuvo en el nodo {node_name} y volvió a arrancar. El nodo volvió a unirse al clúster tras {seconds} s.",
+        "localQuorumLost": "Este nodo está fuera del quórum del clúster, así que la causa puede estar en este nodo o en su red.",
+        "localQuorumWasLost": "Este nodo estuvo fuera del quórum del clúster durante ese tiempo, así que la causa puede estar en este nodo o en su red."
       },
       "templates": {
         "state_change": {
@@ -8133,14 +8763,14 @@
           "label": "Evento del clúster"
         },
         "node_disconnect": {
-          "title": "{hostname}: Nodo {node_name} desconectado",
-          "body": "El nodo {node_name} se ha desconectado del clúster.",
-          "label": "Nodo desconectado"
+          "title": "{hostname}: Se perdió el contacto con el nodo {node_name}",
+          "body": "El nodo {node_name} lleva más de un minuto fuera de la membresía del clúster que ve este nodo.",
+          "label": "Contacto con nodo perdido"
         },
         "node_reconnect": {
-          "title": "{hostname}: Nodo {node_name} reconectado",
-          "body": "El nodo {node_name} se ha reincorporado al clúster correctamente.",
-          "label": "Nodo reconectado"
+          "title": "{hostname}: Contacto con el nodo {node_name} restablecido",
+          "body": "El nodo {node_name} vuelve a estar en la membresía del clúster que ve este nodo.",
+          "label": "Contacto con nodo restablecido"
         },
         "system_startup": {
           "title": "{hostname}: {reason}",
@@ -8272,6 +8902,11 @@
           "body": "El rootfs del CT {vmid} ({name}) está al {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nUn rootfs LXC lleno impide que el contenedor arranque correctamente. Amplíe el rootfs (pct resize {vmid} rootfs +1G) o libere espacio dentro del contenedor.",
           "label": "Rootfs de LXC casi lleno"
         },
+        "guest_snapshot_old": {
+          "title": "{hostname}: snapshot antiguo en {guest}",
+          "body": "El snapshot {snapshot} de {guest} se creó el {created}. Ha superado el límite de {days} d.",
+          "label": "Snapshot demasiado antiguo"
+        },
         "vm_disk_low": {
           "title": "{hostname}: sistemas de archivos de la VM {vmid} al {usage_percent}%",
           "body": "Los sistemas de archivos del guest de la VM {vmid} ({name}) están al {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nDato informado por el guest agent de QEMU. Incluye todos los sistemas de archivos persistentes que el guest monta sobre un dispositivo de bloques, tanto discos virtuales como unidades en passthrough PCI. Libere espacio dentro del guest o amplíe el almacenamiento afectado antes de que las escrituras empiecen a fallar.",
@@ -8334,7 +8969,7 @@
         },
         "burst_service_fail": {
           "title": "{hostname}: +{count} servicios más han fallado en {window}",
-          "body": "+{count} fallos de servicio adicionales detectados en {window} ({total_count} en total).\nNormalmente, esto indica un reinicio del nodo o de un servicio de PVE.\n\nFallos adicionales:\n{details}",
+          "body": "+{count} fallos de servicio adicionales detectados en {window} ({total_count} en total).\n\nFallos adicionales:\n{details}",
           "label": "Ráfaga de fallos de servicio"
         },
         "burst_system": {
@@ -8824,6 +9459,293 @@
       "preparation_not_submitted": "El contenedor se ha creado, pero su preparación no llegó a enviarse a Proxmox.",
       "download_failed": "Proxmox no ha podido descargar la plantilla.",
       "template_checksum_mismatch": "La plantilla descargada no coincide con su suma de comprobación oficial."
+    }
+  },
+  "cloudVm": {
+    "create": "Crear VM desde imagen cloud",
+    "description": "Una máquina virtual, o una plantilla para clonarlas, lista en un minuto: la imagen cloud oficial de una distribución Linux, comprobada con la suma que publica y configurada por cloud-init en su primer arranque.",
+    "steps": "Pasos",
+    "system": "Sistema",
+    "access": "Acceso",
+    "resources": "Recursos",
+    "network": "Red",
+    "review": "Revisión",
+    "node": "Nodo",
+    "vmid": "ID de VM",
+    "image": "Imagen cloud",
+    "selectImage": "Selecciona un sistema",
+    "imageHelp": "Se descarga de su distribución al crear la máquina; Proxmox la comprueba con la suma publicada.",
+    "mode": "Crear",
+    "mode_vm": "Una máquina virtual",
+    "mode_template": "Una plantilla para clonar máquinas virtuales",
+    "templateHelp": "Una plantilla no se arranca: clónala en Proxmox para crear máquinas virtuales en segundos.",
+    "template": "Plantilla",
+    "name": "Nombre",
+    "start": "Arrancar al crearla",
+    "onboot": "Arrancar con el host",
+    "agent": "Instalar el agente QEMU en el primer arranque",
+    "snippetsAdded": "Ningún almacenamiento guarda snippets: se añadirán al almacenamiento local para el fichero de cloud-init que lo instala.",
+    "snippetsUnavailable": "Ningún almacenamiento guarda snippets ni puede guardarlos: la máquina se crea sin el agente.",
+    "user": "Usuario",
+    "access_ssh_key": "Clave SSH",
+    "access_password": "Contraseña",
+    "access_both": "Clave SSH y contraseña",
+    "password": "Contraseña",
+    "confirmPassword": "Confirmar contraseña",
+    "publicKeys": "Claves SSH públicas, una por línea",
+    "keyFile": "Cargar un fichero .pub",
+    "keys": "claves",
+    "storage": "Almacenamiento",
+    "selectStorage": "Selecciona un almacenamiento",
+    "disk": "Disco (GiB)",
+    "cores": "Núcleos",
+    "ram": "RAM (MiB)",
+    "cpu": "Modelo de CPU",
+    "cpu_x86-64-v2-AES": "x86-64-v2-AES · funciona en todos los nodos de un clúster",
+    "cpu_x86-64-v3": "x86-64-v3 · Haswell y posteriores",
+    "cpu_host": "host · todas las funciones de la CPU de este host",
+    "bridge": "Puente",
+    "vlan": "Etiqueta VLAN",
+    "staticIp": "Dirección fija",
+    "cidr": "Dirección/prefijo",
+    "gateway": "Puerta de enlace",
+    "dns": "Servidores DNS",
+    "hostDns": "Los del host",
+    "agentInstalled": "se instala en el primer arranque",
+    "agentNotInstalled": "no se instala",
+    "contentAdded_import": "El almacenamiento local guardará también discos importados, donde Proxmox descarga la imagen.",
+    "contentAdded_snippets": "El almacenamiento local guardará también snippets, para el fichero de cloud-init que instala el agente.",
+    "checksumNote": "Proxmox descarga la imagen y la comprueba con la suma que publica su distribución antes de crear la máquina; después la imagen se elimina.",
+    "yes": "sí",
+    "no": "no",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "edit": "Editar",
+    "retry": "Reintentar",
+    "check": "Comprobar",
+    "checking": "Comprobando…",
+    "confirmCreate": "Crear la máquina virtual",
+    "confirmTemplate": "Crear la plantilla",
+    "newDraft": "Crear otra",
+    "loading": "Cargando…",
+    "closeHint": "Proxmox sigue trabajando aunque cierres esta ventana; al volver a abrirla aquí verás su progreso.",
+    "partialHelp": "La máquina existe en Proxmox: revísala allí, y el registro del paso que no terminó.",
+    "showLog": "Ver el registro",
+    "hideLog": "Ocultar el registro",
+    "logUnavailable": "Aún no hay registro.",
+    "phase": {
+      "submit": "Enviar la petición a Proxmox",
+      "download": "Descargar y comprobar la imagen",
+      "create": "Crear la máquina virtual",
+      "createTemplate": "Crear la máquina de la plantilla",
+      "template": "Convertirla en plantilla",
+      "start": "Arrancar la máquina virtual",
+      "clone": "Clonar la plantilla",
+      "configure": "Aplicar los ajustes",
+      "resize": "Ampliar el disco"
+    },
+    "status": {
+      "awaiting": "Enviando la petición a Proxmox…",
+      "running": "Creando…",
+      "unknown": "Aún no se conoce el resultado. Comprobando la tarea en Proxmox…",
+      "succeeded": "Hecho.",
+      "failed": "No se ha podido crear.",
+      "partial": "La máquina se ha creado, pero no han terminado todos los pasos.",
+      "not_submitted": "La petición no ha llegado a Proxmox."
+    },
+    "reason": {
+      "download_failed": "No se ha podido descargar la imagen o no coincide con su suma.",
+      "create_failed": "Proxmox no ha podido crear la máquina virtual.",
+      "template_failed": "La máquina se ha creado, pero no se ha podido convertir en plantilla.",
+      "start_failed": "La máquina se ha creado, pero no ha arrancado.",
+      "other": "La operación se ha detenido antes de terminar. Revisa el registro de la tarea en Proxmox.",
+      "clone_failed": "No se pudo clonar la plantilla.",
+      "configure_failed": "El clon se creó, pero no se pudieron aplicar sus ajustes."
+    },
+    "warning": {
+      "agent_not_installed": "No se instalará el agente QEMU: ningún almacenamiento guarda snippets.",
+      "ssh_password_off": "El acceso por SSH con contraseña seguirá desactivado: ningún almacenamiento guarda snippets. La contraseña sirve en la consola de la máquina.",
+      "storage_space_low": "El almacenamiento tiene menos espacio libre que el disco de la máquina.",
+      "password_kept_in_config": "Proxmox guarda la contraseña de un clon de Windows tal cual en la configuración de la VM: Cloudbase-Init la necesita así."
+    },
+    "error": {
+      "unavailable": "La operación no está disponible ahora. Inténtalo de nuevo.",
+      "password_mismatch": "Las contraseñas no coinciden.",
+      "invalid_field": "Revisa los valores de este paso.",
+      "invalid_ssh_key": "Pega una clave SSH pública (un fichero .pub), nunca una privada.",
+      "plan_changed": "Algo ha cambiado desde la revisión: compruébala de nuevo.",
+      "warnings_unaccepted": "Revisa de nuevo los avisos.",
+      "confirmation_required": "Confirma la creación.",
+      "bridge_unavailable": "El puente no está disponible.",
+      "cpu_too_old_for_image": "Este sistema necesita el modelo de CPU x86-64-v3 o host.",
+      "image_unavailable": "No se ha podido leer la imagen o su suma desde su distribución.",
+      "import_storage_unavailable": "Ningún almacenamiento puede guardar la imagen descargada.",
+      "node_not_local": "La máquina se crea en el nodo donde funciona este Monitor.",
+      "request_conflict": "Esta petición ya se envió con otros valores.",
+      "storage_unavailable": "El almacenamiento no admite discos de máquinas virtuales.",
+      "target_operation_pending": "Otra operación está creando este ID de VM.",
+      "vlan_unsupported": "Este puente no admite VLAN.",
+      "vmid_in_use": "Este ID de VM ya está en uso.",
+      "receipt_invalid": "Esta operación ya no se puede seguir aquí.",
+      "storage_unavailable_browser": "El navegador no guarda el progreso de esta operación; permite el almacenamiento del sitio.",
+      "template_unavailable": "Esa plantilla ya no está disponible.",
+      "disk_too_small": "El disco no puede ser más pequeño que el de la plantilla.",
+      "password_too_weak": "Windows pide al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos.",
+      "vm_running": "La VM sigue encendida: deja que Sysprep la apague primero.",
+      "vm_not_prepared": "La VM no es una VM Windows preparada como plantilla."
+    },
+    "createVm": "Crear VM desde imagen cloud o plantilla",
+    "sourceLabel": "Crear desde",
+    "sourceImage": "Imagen cloud (Linux)",
+    "sourceTemplate": "Plantilla (Linux o Windows)",
+    "createFromTemplate": "Crear VM desde plantilla",
+    "templateDescription": "Un clon completo de una plantilla con unidad Cloud-Init, Linux o Windows, que arranca con su propio nombre, usuario, contraseña o claves SSH y red.",
+    "templateSource": "Plantilla",
+    "selectTemplate": "Selecciona una plantilla",
+    "templateSourceHelp": "Plantillas de este nodo con unidad Cloud-Init. El clon es una copia completa en el almacenamiento que elijas.",
+    "noTemplates": "Este nodo aún no tiene ninguna plantilla con unidad Cloud-Init.",
+    "noTemplatesLinux": "Linux: créala desde una imagen cloud.",
+    "templateFromImage": "Crear una plantilla desde una imagen cloud",
+    "noTemplatesWindows": "Windows: en el menú de ProxMenux, Crear VM > Windows > Preparar VM como plantilla instala Windows con el disco de ProxMenux. Cuando su script ha terminado dentro de Windows, la VM aparece aquí para convertirla.",
+    "preparedTitle": "VMs Windows preparadas como plantilla",
+    "preparedHelp": "Cuando el script de ProxMenux ha pasado Sysprep dentro de Windows, la VM se apaga y puede convertirse en plantilla.",
+    "preparedRunning": "En marcha: ejecuta ProxMenux-Template.cmd dentro de Windows; se apaga al terminar.",
+    "convert": "Convertir en plantilla",
+    "confirmConvert": "Confirmar: convertir",
+    "convertDetail": "Se quitan los discos de instalación, VirtIO y ProxMenux · se añade la unidad Cloud-Init",
+    "windowsUserHelp": "Se fijó al preparar la plantilla: Cloudbase-Init le pone a este usuario la contraseña de abajo.",
+    "windowsPasswordHelp": "Windows pide al menos 8 caracteres con tres de estos tipos: minúsculas, mayúsculas, números y símbolos.",
+    "cloneNote": "El clon es una copia completa de la plantilla; Cloud-Init aplica su nombre, usuario, contraseña, claves y red en el primer arranque."
+  },
+  "plugins": {
+    "back": "Volver",
+    "openWindow": "Abrir en una ventana nueva",
+    "status": {
+      "installing": "Instalando",
+      "updating": "Actualizando",
+      "install_failed": "Instalación fallida",
+      "update_failed": "Actualización fallida",
+      "installingNote": "El instalador no terminó. Ejecútalo otra vez para completar la instalación.",
+      "updatingNote": "La actualización no terminó. Ejecútala otra vez para completarla.",
+      "install_failedNote": "El instalador falló. Revisa su salida y ejecútalo otra vez.",
+      "update_failedNote": "La actualización falló. Revisa su salida y ejecútala otra vez.",
+      "uninstalling": "Desinstalando",
+      "uninstall_failed": "Desinstalación incompleta",
+      "uninstallingNote": "El desinstalador no terminó. Ejecútalo otra vez para completar la desinstalación.",
+      "uninstall_failedNote": "El desinstalador falló y la desinstalación quedó incompleta. Revisa su salida y ejecútalo otra vez."
+    },
+    "permissions": {
+      "root": "Ejecuta su servicio o su recolector como root (el recolector, aun así, en un sistema de solo lectura)",
+      "hostService": "Instala un servicio en el host",
+      "lxcApp": "Crea un contenedor LXC para su app",
+      "networkAny": "Se conecta a cualquier dirección de red",
+      "monitorApi": "Lee la API del Monitor con un token propio de solo lectura, que se revoca al desinstalarlo"
+    },
+    "unsupported": {
+      "product": "Este plugin no es para este producto de Proxmox.",
+      "architecture": "Este plugin no es para la arquitectura de este servidor.",
+      "monitor": "Este plugin necesita una versión más reciente de ProxMenux Monitor.",
+      "hardware": "Este plugin es solo para {hardware}."
+    },
+    "catalog": {
+      "thirdParty": "Repositorio de terceros",
+      "updateAvailable": "Actualización disponible",
+      "installed": "Instalado",
+      "loadFailed": "No se pudo cargar la lista de plugins.",
+      "empty": "No hay plugins disponibles para este servidor.",
+      "terminalInstall": "Instalar {name}",
+      "terminalUpdate": "Actualizar {name}",
+      "terminalDescription": "El instalador del plugin, ejecutado desde su carpeta.",
+      "actionFailed": "La acción falló.",
+      "version": "Versión",
+      "page": "Página",
+      "size": "Tamaño",
+      "author": "Autor",
+      "license": "Licencia",
+      "port": "Puerto",
+      "repository": "Repositorio",
+      "asks": "Qué pide",
+      "runsOnHost": "Ejecuta su app en este servidor, en el puerto {port}",
+      "keepsData": "Guarda sus datos en",
+      "homepage": "Web",
+      "thirdPartyNote": "ProxMenux no revisa el repositorio {name}. Instalar desde él es responsabilidad tuya.",
+      "otherSource": "Ya hay instalado un plugin con este identificador de otro origen.",
+      "standalone": "Independiente",
+      "standaloneHint": "Conserva su propia dirección ({address}) y su propio inicio de sesión, sin pestaña en el Monitor.",
+      "updateNote": "Hay una versión nueva del plugin: {from} → {to}.",
+      "confirmInstall": "Este plugin pide acceso total al host. Escribe {id} para confirmar.",
+      "confirmUpdate": "La versión nueva pide permisos o paquetes nuevos, o mueve su app a otro puerto. Escribe {id} para confirmar.",
+      "install": "Instalar",
+      "update": "Actualizar el plugin a {version}",
+      "retry": "Ejecutar otra vez",
+      "enabled": "Activado",
+      "disabled": "Desactivado",
+      "orphan": "Sin origen",
+      "orphanNote": "Su repositorio se eliminó o se copió a mano: sigue funcionando, sin actualizaciones.",
+      "invalidNote": "Su manifiesto no es válido: {problems}",
+      "filterAll": "Todos",
+      "pluginVersion": "Versión del plugin",
+      "address": "Dirección:",
+      "uninstall": "Desinstalar",
+      "uninstallTitle": "¿Desinstalar {name}?",
+      "uninstallRemoves": "Elimina el plugin y su pestaña de este servidor.",
+      "uninstallRuns": "Ejecuta el desinstalador de su app en el terminal.",
+      "uninstallKeeps": "Conserva los datos de la app en",
+      "terminalUninstall": "Desinstalar {name}",
+      "installsPackages": "Instala los paquetes",
+      "hardware": "Hardware",
+      "service": "Servicio",
+      "serviceHint": "Funciona como un servicio en este servidor, sin interfaz web propia.",
+      "program": "Programa en este servidor",
+      "programHint": "Su instalador añade a este servidor el programa del que sus bloques leen los datos.",
+      "forceRemove": "Eliminar sin el desinstalador",
+      "forceRemoveTitle": "¿Eliminar {name} sin su desinstalador?",
+      "forceRemoveNote": "Elimina el plugin y su pestaña del Monitor sin volver a ejecutar el desinstalador. Lo que su app instaló en el servidor se queda allí.",
+      "integrated": "Dentro del Monitor (recomendado)",
+      "integratedHint": "Se abre en una pestaña de la página {page} con tu sesión del Monitor, sin inicio de sesión propio, y solo se accede a ella a través del Monitor.",
+      "integratedInstalled": "Se abre en una pestaña de la página {page} del Monitor."
+    },
+    "repositories": {
+      "title": "Repositorios de plugins",
+      "description": "De dónde vienen los plugins del Catálogo: los oficiales, que llegan con ProxMenux, y los repositorios git que añadas.",
+      "refresh": "Buscar actualizaciones",
+      "empty": "No hay repositorios añadidos.",
+      "official": "Oficial",
+      "unreviewed": "Sin revisar",
+      "count": "Plugins: {count}",
+      "officialNote": "Llegan con cada actualización de ProxMenux",
+      "checked": "comprobado {date}",
+      "invalid": "{id} no se muestra",
+      "remove": "Eliminar",
+      "removeNote": "Sus plugins instalados siguen funcionando, sin actualizaciones.",
+      "warning": "ProxMenux no revisa los repositorios que añades. Instalar plugins desde ellos es responsabilidad tuya.",
+      "address": "Dirección del repositorio",
+      "add": "Añadir",
+      "loadFailed": "No se pudo cargar la lista de repositorios.",
+      "failed": "La acción falló.",
+      "summary": "{count} añadidos",
+      "onlyOfficial": "Solo los plugins oficiales",
+      "manage": "Gestionar"
+    },
+    "blocks": {
+      "yes": "Sí",
+      "no": "No",
+      "from": "Del plugin {name}",
+      "waiting": "Esperando su primera lectura…",
+      "updated": "Actualizado {date}",
+      "status": {
+        "ok": "Correcto",
+        "warning": "Aviso",
+        "critical": "Crítico",
+        "error": "Error",
+        "off": "Apagado"
+      }
+    },
+    "tab": {
+      "failed": "No se ha podido abrir {name}.",
+      "retry": "Reintentar"
     }
   }
 }

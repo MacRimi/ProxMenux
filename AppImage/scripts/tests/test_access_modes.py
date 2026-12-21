@@ -9,9 +9,11 @@ import importlib.util
 import json
 import logging
 import logging.handlers
+import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -68,8 +70,11 @@ class AccessModes(unittest.TestCase):
 
         app = Flask(__name__)
         app.register_blueprint(self.routes.auth_bp)
-        gate = functions(SCRIPTS / "flask_server.py", "_UNDECIDED_ROUTES", "require_access_decision",
-                         request=request, jsonify=jsonify)
+        gate = functions(SCRIPTS / "flask_server.py", "_UNDECIDED_ROUTES", "_PROXY_HEADERS", "_INTERNAL_TOKEN_HEADER",
+                         "_INTERNAL_TOKEN_LOCK", "_internal_token", "_internal_request_allowed",
+                         "require_access_decision", request=request, jsonify=jsonify, os=os, threading=threading,
+                         _INTERNAL_TOKEN_FILE=str(self.root / "monitor-internal.token"))
+        self.internal_token = gate["_internal_token"]()
         app.before_request(gate["require_access_decision"])
 
         @app.route("/api/read")
@@ -112,9 +117,10 @@ class AccessModes(unittest.TestCase):
                 self.client.get("/api/admin", headers=headers).status_code)
 
     def ws_check(self, ticket_ok=False):
-        terminal = functions(SCRIPTS / "flask_terminal_routes.py", "_ws_auth_check",
+        terminal = functions(SCRIPTS / "flask_terminal_routes.py", "_ws_auth_check", "_ws_granted",
                              request=types.SimpleNamespace(args={"ticket": "t"}),
-                             _consume_terminal_ticket=lambda ticket, need: ticket_ok)
+                             permissions=auth_manager.permissions,
+                             _take_terminal_ticket=lambda ticket: frozenset({"terminal"}) if ticket_ok else None)
         return terminal["_ws_auth_check"]("terminal")
 
     # ── the mode a configuration describes ───────────────────────────
@@ -147,7 +153,8 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.client.get("/api/read").json["error"], "setup_required")
         self.assertEqual(self.client.get("/api/auth/status").status_code, 200)
         self.assertEqual(self.client.get("/_next/static/app.js").status_code, 200)
-        self.assertEqual(self.client.post("/api/internal/event").status_code, 200)
+        self.assertEqual(self.client.post("/api/internal/event",
+                                          headers={"X-ProxMenux-Internal-Token": self.internal_token}).status_code, 200)
         self.assertFalse(self.ws_check(ticket_ok=True))
 
     def test_a_new_installation_asks_for_its_setup_code(self):
@@ -223,6 +230,25 @@ class AccessModes(unittest.TestCase):
         self.assertTrue(self.ws_check(ticket_ok=True))
         self.assertFalse(self.ws_check(ticket_ok=False))
 
+    def test_a_plugin_token_reads_while_the_plugin_is_installed(self):
+        import jwt
+        import plugin_access
+        self.account()
+        with mock.patch.object(plugin_access, "monitor_url", lambda: "http://127.0.0.1:8008"):
+            access = plugin_access.grant("proxdnx", "oidc:someone")
+        token = access["monitor_token"]
+        self.assertEqual(self.statuses(token), (200, 403, 403))
+        [listed] = auth_manager.list_api_tokens()
+        self.assertEqual((listed["plugin"], listed["owner"], listed["expires_at"]), ("proxdnx", None, None))
+        self.assertNotIn("exp", jwt.decode(token, options={"verify_signature": False}))
+        # One signed like it but never listed is refused.
+        forged = jwt.encode({"plugin": "other", "iss": auth_manager.JWT_ISSUER, "aud": auth_manager.JWT_AUDIENCE,
+                             "scope": "full_admin"}, auth_manager._get_jwt_secret(), algorithm="HS256")
+        self.assertEqual(self.statuses(forged), (401, 401, 401))
+        plugin_access.revoke(access["monitor_token_id"])
+        auth_manager._invalidate_revoked_cache()
+        self.assertEqual(self.statuses(token), (401, 401, 401))
+
     def test_status_names_the_account_only_to_its_session(self):
         token = self.account()
         anonymous = self.client.get("/api/auth/status").json
@@ -239,6 +265,22 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/mode", json={"mode": "open"}).status_code, 401)
         self.assertEqual(self.client.post("/api/auth/enable").status_code, 401)
         self.assertEqual(auth_manager.access_mode(), "password")
+
+    def test_an_unreadable_configuration_keeps_the_monitor_closed(self):
+        # A damaged file is not a new installation: nobody may choose open
+        # access or claim the account, and nothing overwrites it.
+        token = self.account()
+        damaged = '{"enabled": true, "users": ['
+        (self.root / "auth.json").write_text(damaged)
+        status = self.client.get("/api/auth/status").json
+        self.assertEqual((status["access_mode"], status["auth_config_unreadable"]), ("password", True))
+        self.assertEqual(self.statuses(token), (401, 401, 401))
+        self.assertEqual(self.client.post("/api/auth/mode", json={"mode": "open"}).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/setup",
+                                          json={"username": "x", "password": PASSWORD}).status_code, 400)
+        login = self.client.post("/api/auth/login", json={"username": "admin", "password": PASSWORD})
+        self.assertEqual((login.status_code, login.json["error"]), (503, "auth_config_unreadable"))
+        self.assertEqual((self.root / "auth.json").read_text(), damaged)
 
     def test_removing_the_password_leaves_read_only_or_open_never_undecided(self):
         token = self.account()

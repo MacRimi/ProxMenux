@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/external-repositories",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/external-repositories`,
     },
   }
 }

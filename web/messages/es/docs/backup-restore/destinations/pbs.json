@@ -37,7 +37,9 @@
       }
     ],
     "menuTitle": "Menú de selección",
-    "menuBody": "Ambas fuentes se muestran en un único menú, cada fila etiquetada con su origen (<code>[proxmox]</code> o <code>[manual]</code>). Las entradas cuya contraseña no se pudo resolver se marcan con un aviso <code>⚠ no password</code> — seleccionarlas dispara una re-introducción de contraseña antes de iniciar el backup. El fingerprint se pasa a <code>proxmox-backup-client</code> vía la variable de entorno <code>PBS_FINGERPRINT</code>; cuando no está presente, el cliente pide al usuario aceptar el certificado del servidor de forma interactiva en el primer backup."
+    "menuBody": "Ambas fuentes se muestran en un único menú, cada fila etiquetada con su origen (<code>[proxmox]</code> o <code>[manual]</code>). Las entradas cuya contraseña no se pudo resolver se marcan con un aviso <code>⚠ no password</code> — seleccionarlas dispara una re-introducción de contraseña antes de iniciar el backup. El fingerprint se pasa a <code>proxmox-backup-client</code> vía la variable de entorno <code>PBS_FINGERPRINT</code>; cuando no está presente, el cliente pide al usuario aceptar el certificado del servidor de forma interactiva en el primer backup.",
+    "namespaceTitle": "Namespace",
+    "namespaceBody": "Los backups del host van al namespace del destino: la opción <code>namespace</code> de un almacenamiento PBS en <code>storage.cfg</code>, o el campo <em>Namespace (optional)</em> de un destino añadido en ProxMenux, guardado en <code>pbs-namespace-NAME.txt</code>. Vacío significa la raíz del almacén de datos; los namespaces anidados se separan con <code>/</code>, hasta 7 niveles. Los trabajos programados leen el namespace de su destino en cada ejecución, así que cambiarlo en Proxmox se aplica a la siguiente. La retención, los listados, las restauraciones y la recuperación del keyfile usan el mismo namespace y miran también en la raíz del almacén de datos, donde los backups hechos antes de usar el namespace siguen listados y se pueden restaurar."
   },
   "backupCommand": {
     "heading": "El comando de backup",

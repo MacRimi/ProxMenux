@@ -18,7 +18,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/settings/proxmenux-monitor",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/settings/proxmenux-monitor`,
     },
   }
 }
@@ -137,6 +137,10 @@ export default async function ProxmenuxMonitorPage({
 
       <Callout variant="info" title={t("reset.preservedTitle")}>
         {t.rich("reset.preservedBody", { code, strong })}
+      </Callout>
+
+      <Callout variant="info" title={t("reset.unreadableTitle")}>
+        {t.rich("reset.unreadableBody", { code, strong })}
       </Callout>
 
       <Callout variant="warning" title={t("reset.trustTitle")}>

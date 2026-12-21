@@ -74,7 +74,7 @@
         "port": 9119,
         "path": "/",
         "verify_tls": true,
-        "timeout_seconds": 180,
+        "timeout_seconds": 600,
         "request_timeout_seconds": 5,
         "stability_seconds": 4
       },

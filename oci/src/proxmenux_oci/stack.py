@@ -206,6 +206,11 @@ def service_template(parent, service, main=False):
     if image.get('digest') or ':' in service['image'].split('@', 1)[0].rsplit('/', 1)[-1]:
         image['pull_policy'] = 'resolve-written-reference-to-architecture-digest-at-install'
     single['container_contract']['image'] = image
+    # The service keeps the version tracking its stack declares for its image.
+    tracking = [copy.deepcopy(entry) for entry in (parent.get('lifecycle') or {}).get('version_tracking') or []
+                if isinstance(entry, dict) and entry.get('repository') == image['repository']]
+    if tracking:
+        single.setdefault('lifecycle', {})['version_tracking'] = tracking
     single['container_contract']['environment'] = [
         {'name': k, 'example': v, 'required': True, 'sensitive': True, 'prompt_user': False}
         for k, v in c['environment'].items()
@@ -266,6 +271,17 @@ def service_endpoint(service, include_expose=False):
         if protocol == 'tcp' and str(target).isdigit() and 0 < int(target) < 65536:
             return {'scheme': 'http', 'port': int(target), 'path': '/'}
     return None
+
+
+def main_endpoint(template, service):
+    """The address of the main service: its published port, at the path the
+    recipe declares for that port, such as an interface served at /admin/."""
+    endpoint = service_endpoint(service)
+    declared = (template.get('first_run', {}).get('endpoints') or [None])[0]
+    if endpoint and isinstance(declared, dict) and declared.get('port') == endpoint['port']:
+        return {**endpoint, 'scheme': declared.get('scheme') or endpoint['scheme'],
+                'path': declared.get('path') or endpoint['path']}
+    return endpoint
 
 
 def public_environment_bindings(services, main_name, environments=None, *, static_frontends=None):
@@ -586,15 +602,22 @@ def stack_lxc_hostname(stack_name, service_name, main=False):
     return _hostname_default(f'{stack}-{suffix}')
 
 
-def _service_plan(template, service):
-    """The single-container template and plan of one stack member."""
-    from .installer import build_deployment, DEFAULT_MODE
+def member_template(template, service):
+    """The single-container template of one stack member, with the volume
+    paths its installation uses."""
     single = service_template(template, service, service['name'] == template['compose_stack']['main_service'])
     if kind(service['image']) == 'postgres':
         # Official PostgreSQL 18+ stores versioned PGDATA under this parent.
         for m in single['container_contract']['volumes']:
             if m['container_path'] == '/var/lib/postgresql/data' and service['image'].endswith(':latest'):
                 m['container_path'] = normalized_dependency_mount_path(m['container_path'], service['image'])
+    return single
+
+
+def _service_plan(template, service):
+    """The single-container template and plan of one stack member."""
+    from .installer import build_deployment, DEFAULT_MODE
+    single = member_template(template, service)
     for e in single['container_contract']['environment']:
         e['required'] = bool(e['example'])
         e['example'] = 'stack-resolved-value' if e['example'] else ''
@@ -621,6 +644,7 @@ def build_stack(template, ui, mode='advanced'):
     from . import host
     from . import network as access
     from .installer import _ask_size, ask_bridge, ask_storage
+    from .host_paths import ask_host_path
     if mode == DEFAULT_MODE:
         root = ask_storage(ui, translate('Storage for the containers and their data'), 'rootdir',
                            defaults['rootfs_storage'])
@@ -659,7 +683,7 @@ def build_stack(template, ui, mode='advanced'):
                     slug = re.sub(r'[^A-Za-z0-9_.-]+', '-', source).strip('.-') or 'data'
                     identity = hashlib.sha256(source.encode()).hexdigest()[:8]
                     default_path = source if source.startswith('/') else '/mnt/oci-shared/'+name+'/shared/'+slug+'-'+identity
-                    shared_paths[source] = ui.ask(f"{translate('Host path for')} {source}", default_path)
+                    shared_paths[source] = ask_host_path(ui, f"{translate('Host path for')} {source}", default_path)
                     chosen = shared_paths[source]
                     if not chosen.startswith('/') or any(c in chosen for c in ',\n\r') or '..' in chosen.split('/'):
                         raise StackError(translate('Invalid volume target'))
@@ -672,9 +696,16 @@ def build_stack(template, ui, mode='advanced'):
                 # when creating the directory, just like private volumes.
                 if 'PUID' in env or 'PGID' in env:
                     uid, gid = env.get('PUID', '1000'), env.get('PGID', '1000')
-                    if not str(uid).isdigit() or not str(gid).isdigit() or int(uid) > 65535 or int(gid) > 65535:
-                        raise StackError(translate('Invalid resources'))
-                    offset = 100000 if plan.get('security', {}).get('unprivileged', True) else 0
+                    unprivileged = plan.get('security', {}).get('unprivileged', True)
+                    # The user map of an unprivileged container covers IDs
+                    # 0-65535 only; a privileged one runs with the host's IDs.
+                    upper = 65535 if unprivileged else 4294967294
+                    for key, value in (('PUID', uid), ('PGID', gid)):
+                        if not re.fullmatch(r'[0-9]{1,10}', str(value)):
+                            raise StackError(f"{translate('The application user or group is not numeric')}: {key}={value}")
+                        if int(value) > upper:
+                            raise StackError(f"{translate('The application user or group is outside the supported range')}: {key}={value}")
+                    offset = 100000 if unprivileged else 0
                     m['host_owner'] = [int(uid)+offset, int(gid)+offset]
                 continue
             mount_mode = (ui.choose(f"{translate('Where to store')} {label}",
@@ -685,8 +716,8 @@ def build_stack(template, ui, mode='advanced'):
                 raise StackError(translate('Storage selection cancelled'))
             m.update(type=mount_mode, source=volumes, backup=mount_mode=='managed-volume')
             if mount_mode == 'host-bind':
-                m['source'] = ui.ask(f"{translate('Host path for')} {label}",
-                                     '/mnt/oci-shared/'+name+'/'+s['name']+'/'+m['container_path'].strip('/').replace('/','-'))
+                m['source'] = ask_host_path(ui, f"{translate('Host path for')} {label}",
+                                            '/mnt/oci-shared/'+name+'/'+s['name']+'/'+m['container_path'].strip('/').replace('/','-'))
                 m['size_gb'] = None
             elif asked:
                 if mode != DEFAULT_MODE:
@@ -710,14 +741,24 @@ def build_stack(template, ui, mode='advanced'):
     ]
     labelled_frontends = custom or len(frontend_names) > 1
     address_labels = frontend_names if labelled_frontends else ['']
-    addresses, gateway = access.ask_addresses(ui, bridge, address_labels)
+    # A public URL Compose sets to localhost is written with the frontend
+    # address at installation, which DHCP cannot promise.
+    fixed = {binding['target_service'] for bindings in public_environment_bindings(
+        services, template['compose_stack']['main_service'], static_frontends=set()).values()
+        for binding in bindings.values()} if custom else set()
+    if fixed & set(address_labels):
+        addresses, gateway = access.ask_addresses(ui, bridge, address_labels, static_only=True)
+    else:
+        addresses, gateway = access.ask_addresses(ui, bridge, address_labels)
     timezone = quiet.ask(translate('Timezone'), host.timezone())
     envs = resolve_environments(services, timezone, generators, literal=literal)
     for group in template.get('proxmox', {}).get('stack_optional_environment', []):
         service_name = group['service']
         if service_name not in envs:
             raise StackError(f"{translate('Unknown credential service:')} {service_name}")
-        if not quiet.confirm(f"{translate('Configure')} {translate(group['label'])} ({translate('optional')})", False):
+        group_ui = ui if group.get('prompt_in_default') else quiet
+        if not group.get('required') and not group_ui.confirm(
+                f"{translate('Configure')} {translate(group['label'])} ({translate('optional')})", False):
             continue
         for field in group['fields']:
             if field['name'] not in envs[service_name] or envs[service_name][field['name']] != '':
@@ -768,7 +809,7 @@ def build_stack(template, ui, mode='advanced'):
         elif explicit_check:
             health = explicit_check
             if main:
-                endpoint = service_endpoint(s)
+                endpoint = main_endpoint(template, s)
                 if endpoint is None:
                     raise StackError(f"{s['name']}: {translate('Main endpoint not yet defined')}")
                 health['endpoint'] = endpoint
@@ -792,7 +833,8 @@ def build_stack(template, ui, mode='advanced'):
                 check = "REDISCLI_AUTH=${REDISCLI_AUTH:-$(tr '\\000' '\\n' < /proc/1/environ | sed -n 's/^REDISCLI_AUTH=//p')}; export REDISCLI_AUTH; " + check
             health = {'type':'exec','timeout_seconds':90,'argv':['sh','-c',check]}
         else:
-            endpoint = service_endpoint(s, include_expose=not main) if custom else template['first_run']['endpoints'][0]
+            endpoint = ((main_endpoint(template, s) if main else service_endpoint(s, include_expose=True))
+                        if custom else template['first_run']['endpoints'][0])
             if endpoint is None:
                 if main or not custom:
                     raise StackError(f"{s['name']}: {translate('Main endpoint not yet defined')}")

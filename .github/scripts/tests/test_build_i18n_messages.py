@@ -207,5 +207,26 @@ class I18nMessagesTests(unittest.TestCase):
         self.assertEqual(MODULE.unflatten(MODULE.flatten(catalog)), catalog)
 
 
+class PolishTests(unittest.TestCase):
+    """What the providers get wrong is fixed as in the terminal catalogue."""
+
+    def test_sentences_keep_their_blank_and_the_source_capital(self):
+        source = ("Leave only the part that repeats, such as the error. The list and the counters "
+                  "leave these entries out in this browser; the journal is not changed.")
+        self.assertEqual(
+            MODULE.polish_translation(source, "Belassen Sie nur den Teil, z. B. den Fehler.Die Liste lässt sie weg;"
+                                              "das Journal wird nicht geändert."),
+            "Belassen Sie nur den Teil, z. B. den Fehler. Die Liste lässt sie weg; das Journal wird nicht geändert.")
+        self.assertEqual(MODULE.polish_translation("Hide entries that contain…", "masquer les entrées qui contiennent…"),
+                         "Masquer les entrées qui contiennent…")
+
+    def test_a_final_period_the_source_has_not_is_dropped(self):
+        self.assertEqual(MODULE.polish_translation("Shared memory", "Общая память."), "Общая память")
+        self.assertEqual(MODULE.polish_translation("Show the entries with {text} again", "снова показать записи с {text}."),
+                         "Снова показать записи с {text}")
+        self.assertEqual(MODULE.polish_translation("Done.", "Hecho."), "Hecho.")
+        self.assertEqual(MODULE.polish_translation("Loading...", "Cargando..."), "Cargando...")
+
+
 if __name__ == "__main__":
     unittest.main()

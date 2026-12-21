@@ -1,4 +1,5 @@
 """Pasted Compose files enter the same checked stack flow as catalog recipes."""
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -131,6 +132,25 @@ class CustomComposeStacks(unittest.TestCase):
         self.assertIn('Variables (app):\n  ADMINER_DEFAULT_SERVER', summary)
         single = custom.template_from_compose('services: {app: {image: nginx:1.27, environment: {MODE: x}}}')
         self.assertIn('Variables the installation asks for', custom.describe(single))
+
+    @patch('proxmenux_oci.i18n.language', return_value='en')
+    def test_stack_summary_lists_the_volumes_of_every_container(self, _):
+        document = COMPOSE.replace("    ports:", "    volumes: [appdata:/srv/app]\n    ports:") + '  appdata:\n'
+        template = custom.template_from_compose(document)
+        for summary in (custom.describe(template),
+                        custom.describe(custom.template_from_oci_compose(json.dumps(template)))):
+            with self.subTest(summary=summary):
+                self.assertIn('Persistent data:\n  db: /var/lib/postgresql/data\n  app: /srv/app', summary)
+
+    @patch('proxmenux_oci.i18n.language', return_value='en')
+    def test_blocked_stack_summary_still_explains_why(self, _):
+        template = custom.template_from_compose(COMPOSE)
+        next(s for s in template['compose_stack']['services'] if s['name'] == 'db')['compose']['volumes'] = ['relative-path']
+        blocked = custom.template_from_oci_compose(json.dumps(template))
+        self.assertFalse(blocked['compatibility']['automatic_install_candidate'])
+        summary = custom.describe(blocked)
+        self.assertIn('Containers of the application:\n  db: postgres:16\n  app: adminer:4', summary)
+        self.assertIn('What cannot be translated:\n  Invalid volume target', summary)
 
     def test_the_name_given_names_the_stack(self):
         template = custom.template_from_compose('name: adminer-postgres\n' + COMPOSE)

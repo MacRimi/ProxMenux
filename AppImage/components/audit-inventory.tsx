@@ -362,7 +362,8 @@ export function AuditInventory({ profile = "full" }: { profile?: string }) {
           <Field label={t("audit.inventory.virtualisation")} value={hw.cpu?.virtualisation} />
           <Field label={t("audit.inventory.serial")} value={hw.system?.serial} />
           <Field label={t("audit.document.board")}
-                 value={[hw.board?.manufacturer, hw.board?.product].filter(Boolean).join(" ")} />
+                 value={[[hw.board?.manufacturer, hw.board?.product].filter(Boolean).join(" "), hw.board?.soc]
+                   .filter(Boolean).join(" · ")} />
           <Field label={t("audit.inventory.bios")}
                  value={[hw.bios?.vendor, hw.bios?.version, hw.bios?.date].filter(Boolean).join(" · ")} />
           <Field label={t("audit.inventory.iommuGroups")} value={hw.iommu_groups} />
@@ -482,7 +483,7 @@ export function AuditInventory({ profile = "full" }: { profile?: string }) {
                  title={t("audit.document.physicalAdapters")} />
             <DataTable
               columns={[t("audit.document.interface"), t("audit.document.state"),
-                        t("audit.document.speed"), "MAC", t("audit.document.driver"), "PCI"]}
+                        t("audit.document.speed"), "MAC", t("audit.document.driver"), t("audit.document.device")]}
               rows={(hw.adapters || []).map((a: any) => [
                 <span className="font-medium text-foreground">{a.name}</span>,
                 a.state === "up"

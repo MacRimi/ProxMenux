@@ -112,11 +112,22 @@ class StartCommandCheck(unittest.TestCase):
         self.assertIsNone(runtime.image_has_file(tree, "/a/x"))
 
     def test_the_update_refuses_before_stopping_and_says_how_to_fix_it(self):
+        record = {"template": {}, "observed": {"archive_path": str(self.archive)}}
         with self.assertRaises(ValueError) as refused:
-            transaction.refuse_missing_start_file(4021, self.archive, candidate(), SSHD)
+            transaction.refuse_missing_start_file(4021, self.archive, candidate(), SSHD, record)
         message = str(refused.exception)
         self.assertIn(SSHD, message)
-        self.assertIn('pct set 4021 --entrypoint "bash start.sh"', message)
+        # The image's own command, which the next operation recognises as
+        # following the image; without one the container would boot /sbin/init.
+        self.assertIn("pct set 4021 --entrypoint 'bash start.sh'", message)
+        self.assertNotIn('--delete entrypoint', message)
+        self.assertTrue(transaction.follows_image(record, "bash start.sh"))
+
+    def test_without_the_image_command_no_command_is_guessed(self):
+        with self.assertRaises(ValueError) as refused:
+            transaction.refuse_missing_start_file(4021, self.archive, candidate(), SSHD,
+                                                  {"template": {}, "observed": {"archive_path": None}})
+        self.assertNotIn('pct set', str(refused.exception))
 
     def test_a_file_in_a_kept_volume_or_no_custom_command_passes(self):
         transaction.refuse_missing_start_file(4021, self.archive, candidate(["/usr/local/bin"]), SSHD)

@@ -213,6 +213,12 @@
     "calibre-web-nextgen": [
       "/calibre-library",
       "/cwa-book-ingest"
+    ],
+    "unsloth": [
+      "/workspace"
+    ],
+    "strata": [
+      "/data"
     ]
   },
   "sizes": {
@@ -237,11 +243,57 @@
     "calibre-web-nextgen": {
       "/config": 4
     },
+    "cups": {
+      "/etc/cups": 1
+    },
+    "headscale": {
+      "/var/lib/headplane": 2,
+      "/var/lib/headscale": 4
+    },
     "opentodo": {
       "/data": 4
     },
     "nextdash": {
       "/app/data": 4
+    },
+    "wealthfolio": {
+      "/data": 4
+    },
+    "sitewatcher": {
+      "/data": 4
+    },
+    "homelable": {
+      "/app/data": 4
+    },
+    "privatebin": {
+      "/srv/data": 4
+    },
+    "opengym": {
+      "/data": 8
+    },
+    "unsloth": {
+      "/opt/unsloth-studio": 32
+    },
+    "wallabag": {
+      "/var/www/wallabag/data": 4
+    },
+    "firefly-iii": {
+      "/var/www/html/storage/upload": 8
+    },
+    "may": {
+      "/app/data": 8
+    },
+    "musicgrabber": {
+      "/data": 4
+    },
+    "opennutrition": {
+      "/data": 8
+    },
+    "subsyncarr": {
+      "/app/data": 2
+    },
+    "yamtrack": {
+      "/yamtrack/db": 8
     }
   }
 }

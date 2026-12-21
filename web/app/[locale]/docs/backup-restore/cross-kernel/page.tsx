@@ -23,12 +23,12 @@ export async function generateMetadata({
       "hb_unsafe_paths_cross_version",
       "HB_HYDRATION_APPLIED",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/cross-kernel" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/cross-kernel` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/cross-kernel",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/cross-kernel`,
     },
     twitter: {
       card: "summary_large_image",

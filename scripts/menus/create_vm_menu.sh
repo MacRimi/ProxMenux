@@ -89,6 +89,29 @@ function stop_vm_wizard_capture() {
   VM_WIZARD_CAPTURE_FILE=""
 }
 
+mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)
+
+# The English title of each system of the menu below, as the search names it.
+declare -A VM_SYSTEM_TITLES=(
+  [1]="Create VM System NAS"
+  [2]="Create VM System Windows"
+  [3]="Create VM System Linux"
+  [5]="Create VM System macOS (OSX-PROXMOX)"
+  [6]="Create VM System Others (based Linux)"
+)
+
+# Leaves out of an array of menu rows, tag and text, the systems that do not
+# run on this host.
+function vm_supported_rows() {
+  local -n vm_rows="$1"
+  local -a kept=()
+  local i
+  for ((i = 0; i < ${#vm_rows[@]}; i += 2)); do
+    pmx_option_supported "${VM_SYSTEM_TITLES[${vm_rows[i]}]:-}" && kept+=("${vm_rows[i]}" "${vm_rows[i+1]}")
+  done
+  vm_rows=("${kept[@]}")
+}
+
 function has_usable_gpu_for_vm_passthrough() {
   lspci -nn 2>/dev/null \
     | grep -iE "VGA compatible controller|3D controller|Display controller" \
@@ -153,19 +176,30 @@ while true; do
     PRESELECTED_OPTION=""
   else
     VM_PRESET=""
+    # Only the systems that run on this host are offered.
+    SYSTEM_OPTIONS=(
+      1 "$(translate "Create VM System NAS")"
+      2 "$(translate "Create VM System Windows")"
+      3 "$(translate "Create VM System Linux")"
+      4 "$(translate "Create LXC from template")"
+    )
+    EXTERNAL_HEADING=(
+      ""          ""
+      ""  "\Z4───────────────── $(translate "External Scripts") ─────────────────\Zn"
+      ""          ""
+    )
+    EXTERNAL_OPTIONS=(
+      5 "$(translate "Create VM System macOS (OSX-PROXMOX)")"
+      6 "$(translate "Create VM System Others (based Linux)")"
+    )
+    vm_supported_rows SYSTEM_OPTIONS
+    vm_supported_rows EXTERNAL_OPTIONS
+    [[ ${#EXTERNAL_OPTIONS[@]} -gt 0 ]] && SYSTEM_OPTIONS+=("${EXTERNAL_HEADING[@]}" "${EXTERNAL_OPTIONS[@]}")
     OS_TYPE=$(dialog --colors --backtitle "ProxMenux" \
       --ok-label "$(translate "OK")" --cancel-label "$(translate "Cancel")" \
       --title "$(translate "Select System Type")" \
       --menu "\n$(translate "Choose the type of virtual system to install:")" 20 70 10 \
-      1 "$(translate "Create VM System NAS")" \
-      2 "$(translate "Create VM System Windows")" \
-      3 "$(translate "Create VM System Linux")" \
-      4 "$(translate "Create LXC from template")" \
-      ""          "" \
-      ""  "\Z4───────────────── $(translate "External Scripts") ─────────────────\Zn" \
-      ""          "" \
-      5 "$(translate "Create VM System macOS (OSX-PROXMOX)")" \
-      6 "$(translate "Create VM System Others (based Linux)")" \
+      "${SYSTEM_OPTIONS[@]}" \
       ""          "" \
       7 "$(translate "Return to Main Menu")" \
       3>&1 1>&2 2>&3)

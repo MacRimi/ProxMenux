@@ -31,6 +31,7 @@ class CompleteUI(unittest.TestCase):
         self.patch(installer.host, 'bridges', return_value=[{'iface': 'vmbr0', 'cidr': '192.0.2.10/24'}])
         self.patch(installer.host, 'timezone', return_value='Europe/Bratislava')
         self.patch(installer.host, 'gpus', return_value={'intel': [], 'amd': [], 'nvidia': False})
+        self.patch(installer.host, 'unmounted_mountpoint', return_value=None)
         self.patch(installer.access, 'ask_addresses', side_effect=addresses)
         self.patch(installer.access, 'ask_ipv4', return_value=('dhcp', None))
         self.effects = []

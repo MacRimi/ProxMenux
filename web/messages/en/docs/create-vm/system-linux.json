@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "What this script does",
-    "body": "The Linux selector offers three options: an official ISO from the curated list (auto-downloaded), a local ISO you uploaded yourself, or a Cloud-Init script from the community Helper-Scripts (Arch, Debian, Ubuntu). For the first two, the rest of the flow is the shared wizard: CPU / RAM / BIOS → storage plan → optional GPU passthrough → VM creation."
+    "body": "The Linux selector offers four options: an official ISO from the curated list (auto-downloaded), a virtual machine or a template from the official cloud image of a distribution, described in <cloudLink>VM from cloud image</cloudLink>, a local ISO you uploaded yourself, or a Cloud-Init script from the community Helper-Scripts (Arch, Debian, Ubuntu). For the two ISO options, the rest of the flow is the shared wizard: CPU / RAM / BIOS → storage plan → optional GPU passthrough → VM creation."
   },
   "image": {
     "alt": "ProxMenux Linux installation options",

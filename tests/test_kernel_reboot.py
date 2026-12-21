@@ -2,6 +2,7 @@
 import ast
 import copy
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -72,13 +73,53 @@ class Reboot(unittest.TestCase):
                 self.assertEqual(kernel.reboot_status()['state'],'unknown')
                 packages.assert_not_called()
 
-    def test_supported_marker_never_requires_a_package_probe(self):
-        with patch.object(Path,'exists',return_value=True),patch.object(kernel.subprocess,'run') as packages:
+    def test_stale_kernel_marker_from_older_branch_is_current(self):
+        marker='proxmox-kernel-7.0.14-32-pve-signed\n'
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=marker):
+            result=self.check(listing('7.3.7-1-pve','7.0.14-32-pve'))
+        self.assertEqual(result['state'],'current')
+
+    def test_stale_kernel_marker_still_uses_newer_installed_kernel(self):
+        marker='proxmox-kernel-7.0.14-32-pve-signed\n'
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=marker):
+            result=self.check(listing('7.3.7-1-pve','7.3.8-1-pve'))
+        self.assertEqual(result['state'],'required')
+        self.assertEqual(result['installed_kernel'],'7.3.8-1-pve')
+
+    def test_stale_kernel_marker_keeps_the_reboot_while_a_kernel_is_half_installed(self):
+        marker='proxmox-kernel-7.0.14-32-pve-signed\n'
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=marker):
+            for output in ('unpacked\tproxmox-kernel-7.3.8-1-pve-signed\n','garbage\n'):
+                self.assertEqual(self.check(output)['state'],'required')
+
+    def test_marker_with_newer_kernel_requires_reboot_without_a_package_probe(self):
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='7.3.7-1-pve')),patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value='proxmox-kernel-7.3.8-1-pve-signed\n'),patch.object(kernel.subprocess,'run') as packages:
+            result=kernel.reboot_status()
+        self.assertEqual(result['state'],'required')
+        self.assertEqual(result['installed_kernel'],'7.3.8-1-pve')
+        packages.assert_not_called()
+
+    def test_non_kernel_marker_never_requires_a_package_probe(self):
+        with patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value='openssl\n'),patch.object(kernel.subprocess,'run') as packages:
+            self.assertEqual(kernel.reboot_status()['state'],'required')
+            packages.assert_not_called()
+
+    def test_proxmenux_change_marker_requires_reboot_without_a_package_probe(self):
+        with patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value='ProxMenux: log2ram\n'),patch.object(kernel.subprocess,'run') as packages:
+            result=kernel.reboot_status()
+        self.assertEqual(result['state'],'required')
+        self.assertEqual(result['changes'],['log2ram'])
+        packages.assert_not_called()
+
+    def test_marker_without_pkgs_requires_reboot_without_a_package_probe(self):
+        with patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',side_effect=OSError('missing')),patch.object(kernel.subprocess,'run') as packages:
             self.assertEqual(kernel.reboot_status()['state'],'required')
             packages.assert_not_called()
 
     def test_non_pve_kernel_is_not_a_failed_pve_read(self):
-        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='6.12.0-amd64')),patch.object(kernel.subprocess,'run') as packages:
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='6.12.0-amd64')),\
+                patch.object(kernel,'PROC_VERSION',SimpleNamespace(read_text=lambda:'Linux version 6.12.0-amd64 (gcc 14) #1 SMP PREEMPT_DYNAMIC')),\
+                patch.object(kernel.subprocess,'run') as packages:
             self.assertEqual(kernel.reboot_status()['state'],'not_applicable')
             packages.assert_not_called()
 
@@ -129,6 +170,81 @@ class Reboot(unittest.TestCase):
                 self.assertEqual(result['status'],'UNKNOWN')
                 self.assertTrue(result['reboot_required'])
                 self.assertEqual([call.args[0][0] for call in probe.call_args_list],['dpkg-query','apt-get'])
+
+
+RPI_VERSION=('Linux version 6.18.65+rpt-rpi-v8 (builder) (aarch64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0, '
+             'GNU ld (GNU Binutils for Debian) 2.44) #1 SMP PREEMPT Debian 1:6.18.65-1+rpt1 (2026-11-27)\n')
+
+
+def images(*rows):
+    return ''.join('%s\tlinux-image-%s\t%s\n' % row for row in rows)
+
+
+class DebianKernel(unittest.TestCase):
+    """Kernels packaged as linux-image-<release>, such as Raspberry Pi OS."""
+    def setUp(self):
+        for target in (patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='6.18.65+rpt-rpi-v8')),
+                       patch.object(Path,'exists',return_value=False),
+                       patch.object(kernel,'PROC_VERSION',SimpleNamespace(read_text=lambda:RPI_VERSION))):
+            target.start()
+            self.addCleanup(target.stop)
+
+    def check(self, listing):
+        def run(args, **kwargs):
+            if args[0]=='dpkg-query':
+                self.assertEqual(args[-1],'linux-image-*')
+                return subprocess.CompletedProcess(args,0,listing,'')
+            self.assertEqual(args[:2],['dpkg','--compare-versions'])
+            newer=tuple(map(int,re.findall(r'\d+',args[2])))>tuple(map(int,re.findall(r'\d+',args[4])))
+            return subprocess.CompletedProcess(args,0 if newer else 1,'','')
+        with patch.object(kernel.subprocess,'run',side_effect=run) as calls:
+            result=kernel.reboot_status()
+        self.assertTrue(all('apt' not in call.args[0][0] for call in calls.call_args_list))
+        return result
+
+    BASE=(('installed','6.18.65+rpt-rpi-v8','1:6.18.65-1+rpt1'),('installed','6.18.65+rpt-rpi-2712','1:6.18.65-1+rpt1'),
+          ('installed','rpi-v8','1:6.18.65-1+rpt1'))
+
+    def test_running_package_unchanged_is_current(self):
+        self.assertEqual(self.check(images(*self.BASE))['state'],'current')
+
+    def test_package_upgraded_in_place_requires_reboot(self):
+        rows=(('installed','6.18.65+rpt-rpi-v8','1:6.18.65-1+rpt2'),)+self.BASE[1:]
+        result=self.check(images(*rows))
+        self.assertEqual((result['state'],result['reason']),('required','kernel'))
+        self.assertIn('6.18.65-1+rpt2',result['installed_kernel'])
+        self.assertIn('6.18.65-1+rpt1',result['running_kernel'])
+
+    def test_newer_kernel_of_the_same_flavour_requires_reboot(self):
+        rows=self.BASE+(('installed','6.18.70+rpt-rpi-v8','1:6.18.70-1+rpt1'),)
+        result=self.check(images(*rows))
+        self.assertEqual((result['state'],result['installed_kernel']),('required','6.18.70+rpt-rpi-v8'))
+
+    def test_newer_kernel_of_another_flavour_or_removed_is_ignored(self):
+        rows=self.BASE+(('installed','6.18.80+rpt-rpi-2712','1:6.18.80-1+rpt1'),
+                        ('config-files','6.18.90+rpt-rpi-v8','1:6.18.90-1+rpt1'))
+        self.assertEqual(self.check(images(*rows))['state'],'current')
+
+    def test_package_in_transition_is_unknown(self):
+        rows=self.BASE+(('unpacked','6.18.70+rpt-rpi-v8','1:6.18.70-1+rpt1'),)
+        self.assertEqual(self.check(images(*rows))['state'],'unknown')
+
+    def test_kernel_without_its_package_is_not_applicable(self):
+        self.assertEqual(self.check(images(self.BASE[1]))['state'],'not_applicable')
+
+    def test_newer_kernel_after_the_running_package_was_removed_requires_reboot(self):
+        rows=(self.BASE[1],('installed','6.18.70+rpt-rpi-v8','1:6.18.70-1+rpt1'))
+        result=self.check(images(*rows))
+        self.assertEqual((result['state'],result['installed_kernel']),('required','6.18.70+rpt-rpi-v8'))
+        rows=(self.BASE[1],('installed','6.18.60+rpt-rpi-v8','1:6.18.60-1+rpt1'))
+        self.assertEqual(self.check(images(*rows))['state'],'current')
+
+    def test_debian_abi_number_is_not_part_of_the_flavour(self):
+        with patch.object(kernel.os,'uname',return_value=SimpleNamespace(release='6.1.0-25-amd64')),\
+                patch.object(kernel,'PROC_VERSION',SimpleNamespace(read_text=lambda:'Linux version 6.1.0-25-amd64 (gcc (Debian 12.2.0-14) 12.2.0) #1 SMP PREEMPT_DYNAMIC Debian 6.1.106-3 (2024-08-26)')):
+            rows=(('installed','6.1.0-25-amd64','6.1.106-3'),('installed','6.1.0-26-amd64','6.1.112-1'))
+            self.assertEqual(self.check(images(*rows))['installed_kernel'],'6.1.0-26-amd64')
+
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

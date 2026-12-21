@@ -49,6 +49,33 @@ def managed(config):
     return found
 
 
+# The interfaces that take their IPv4 address by DHCP in this start, written
+# by the start hook for the mount hook, which runs inside the container and
+# cannot read the configuration of Proxmox.
+BEFORE_START = 'proxmenux-dhcp4-before-start'
+
+
+def before_start(vmid):
+    """Note the DHCP interfaces of the configuration the container starts
+    with, so the application finds its address when it starts."""
+    folder = HOOKS / str(vmid) / 'hook'
+    note = folder / BEFORE_START
+    try:
+        config = (CONFIGS / f'{vmid}.conf').read_text(errors='replace')
+    except OSError:
+        config = ''
+    names = [name for name, version in managed(config) if version == 4]
+    if not names:
+        note.unlink(missing_ok=True)
+        return []
+    folder.mkdir(mode=0o755, parents=True, exist_ok=True)
+    temporary = folder / f'.{BEFORE_START}'
+    temporary.write_text(''.join(f'{name}\n' for name in names))
+    temporary.chmod(0o644)
+    temporary.replace(note)
+    return names
+
+
 def client_running(vmid, name, version):
     """Whether a DHCP client of the interface runs, with or without a lease yet."""
     mark = f'{HOOKS}/{vmid}/hook/dhclient{version}-{name}.pid'.encode()
@@ -127,8 +154,11 @@ def check(vmid, settle=0):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == '--before-start' and sys.argv[2].isdigit():
+        before_start(int(sys.argv[2]))
+        return 0
     if len(sys.argv) != 2 or not (sys.argv[1].isdigit() or sys.argv[1] == '--all'):
-        print(translate('Usage:') + ' oci_dhcp_lease.py <vmid> | --all', file=sys.stderr)
+        print(translate('Usage:') + ' oci_dhcp_lease.py <vmid> | --all | --before-start <vmid>', file=sys.stderr)
         return 2
     LOCKS.mkdir(parents=True, exist_ok=True)
     if sys.argv[1] == '--all':

@@ -4,16 +4,16 @@ An update or a recreation stops, backs up and starts its containers. The OCI
 engine marks them while it works and reports the result itself, so their
 stop, start and backup notices are part of the operation, not news.
 """
-import json
+import importlib.util
 import os
 import re
-import time
 
 MARKERS = '/run/proxmenux/oci-operations'
+INSTANCES = '/usr/local/share/proxmenux/oci/instances'
+# The engine that writes the marks is the one that reads them.
+ENGINE = '/usr/local/share/proxmenux/oci/engine/remote/oci_operation_notice.py'
 # The last start of an operation is noticed a little after it returned.
 GRACE_SECONDS = 180
-# A mark left behind by an operation that died is not trusted for ever.
-STALE_SECONDS = 6 * 3600
 QUIET_EVENTS = frozenset({
     'vm_start', 'vm_stop', 'vm_shutdown', 'vm_restart',
     'ct_start', 'ct_stop', 'ct_shutdown', 'ct_restart',
@@ -22,18 +22,29 @@ QUIET_EVENTS = frozenset({
 _OCI_BACKUP_PATH = '/proxmenux/oci/instances/'
 
 
-def active(vmid, now=None, root=MARKERS) -> bool:
+_engine_cache = {}
+
+
+def _engine():
+    stamp = os.stat(ENGINE).st_mtime_ns
+    cached = _engine_cache.get(ENGINE)
+    if cached is None or cached[0] != stamp:
+        spec = importlib.util.spec_from_file_location('proxmenux_oci_operation_notice', ENGINE)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        cached = _engine_cache[ENGINE] = (stamp, module)
+    return cached[1]
+
+
+def active(vmid, now=None, root=None, grace=GRACE_SECONDS) -> bool:
+    """Whether an OCI operation works on the container, waits for its
+    recovery, or ended less than `grace` seconds ago."""
     try:
-        with open(os.path.join(root, str(int(vmid))), encoding='utf-8') as handle:
-            mark = json.load(handle)
-        started = float(mark.get('started') or 0)
-        ended = mark.get('ended')
-    except (OSError, ValueError, TypeError):
+        reader = _engine().active
+    except Exception:
+        # Without the engine nothing writes marks.
         return False
-    now = time.time() if now is None else now
-    if ended is None:
-        return now - started < STALE_SECONDS
-    return now - float(ended) < GRACE_SECONDS
+    return bool(reader(vmid, grace, now, MARKERS if root is None else root, INSTANCES))
 
 
 def _vmids(event) -> set:
@@ -49,7 +60,7 @@ def _vmids(event) -> set:
     return found
 
 
-def quiet(event, root=MARKERS) -> bool:
+def quiet(event, root=None) -> bool:
     """Whether the event is a step of a running OCI operation."""
     if event.event_type not in QUIET_EVENTS or event.severity in ('CRITICAL', 'WARNING'):
         return False

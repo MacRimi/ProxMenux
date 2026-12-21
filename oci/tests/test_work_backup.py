@@ -41,6 +41,22 @@ class Location(unittest.TestCase):
             self.assertEqual(base, Path(folder) / "proxmenux-oci-work" / "104" / "abc")
             self.assertFalse((Path(folder) / "proxmenux-oci-work").exists())
 
+    def test_what_is_written_next_to_the_backup_is_counted(self):
+        with patch("oci_instance_transaction.backup_size", return_value=10 * GIB):
+            self.assertEqual(work.required([104]), 12 * GIB)
+            self.assertEqual(work.required([104], 3 * GIB), 15 * GIB)
+        with patch.object(work, "required", side_effect=lambda vmids, extra=0: 10 * GIB + extra), \
+                patch.object(work, "available", return_value=11 * GIB), self.assertRaises(ValueError) as failure:
+            work.locate(Path("/registry/104/transactions/abc"), [104], {}, 104, 2 * GIB)
+        self.assertIn("12.0 GB", str(failure.exception))
+
+    def test_sizes_below_one_gb_are_shown_in_mb(self):
+        self.assertEqual(work.gib(0), "0 MB")
+        self.assertEqual(work.gib(300 * 1024**2), "300 MB")
+        self.assertEqual(work.gib(1), "1 MB")
+        self.assertEqual(work.gib(GIB), "1.0 GB")
+        self.assertEqual(work.gib(5.5 * GIB), "5.5 GB")
+
     def test_a_chosen_storage_without_room_is_named(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(ValueError) as failure:
             self.locate(free=2 * GIB, record={"deployment": {"work_storage": "nas"}},
@@ -80,7 +96,8 @@ class Cleaning(unittest.TestCase):
             operation = Path(folder)
             (operation / "backup").mkdir()
             (operation / "backup-105").mkdir()
-            for name in ("backup/vzdump-lxc-104-x.tar.zst", "backup-105/vzdump-lxc-105-x.tar.zst", "transaction.json"):
+            for name in ("backup/vzdump-lxc-104-x.tar.zst", "backup-105/vzdump-lxc-105-x.tar.zst", "rootfs-carry.tar",
+                         "transaction.json"):
                 (operation / name).write_text("x")
             work.clear(operation)
             self.assertEqual(sorted(path.name for path in operation.rglob("*") if path.is_file()), ["transaction.json"])
@@ -93,6 +110,7 @@ class Cleaning(unittest.TestCase):
             base = storage / work.FOLDER / "104" / "abc"
             (base / "backup").mkdir(parents=True)
             (base / "backup" / "vzdump-lxc-104-x.tar.zst").write_text("x")
+            (base / "rootfs-carry.tar").write_text("x")
             (storage / "dump").mkdir()
             (storage / "dump" / "vzdump-lxc-104-kept.tar.zst").write_text("a backup of the user")
             other = storage / work.FOLDER / "200" / "zzz"
@@ -123,8 +141,9 @@ class Choice(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             ids = {104: "11111111-1111-4111-8111-111111111111", 105: "22222222-2222-4222-8222-222222222222"}
-            for vmid, extra in ((104, {"stack": {"members": [{"vmid": 104}, {"vmid": 105}]}, "stack_member": {"primary_vmid": 104}}),
-                                (105, {"stack_member": {"primary_vmid": 104}})):
+            member = {"primary_vmid": 104, "stack_id": ids[104]}
+            for vmid, extra in ((104, {"stack": {"members": [{"vmid": 104}, {"vmid": 105}]}, "stack_member": member}),
+                                (105, {"stack_member": member})):
                 (root / str(vmid)).mkdir()
                 (root / str(vmid) / "oci-compose.json").write_text(json.dumps({
                     "schema_version": 1, "vmid": vmid, "installation_id": ids[vmid], "status": "installed",

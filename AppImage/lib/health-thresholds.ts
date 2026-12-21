@@ -44,6 +44,19 @@ export const DEFAULT_DISK_TEMP: DiskTempMap = {
   SAS: { warn: 55, hot: 65 },
 }
 
+// The scale of the CPU temperature everywhere in the Monitor: the
+// Temperature card, its graph and detail, and the CPU block of the Hardware
+// page. A reading is warm from `warn` and hot from `hot`, whatever limits
+// the sensor itself declares.
+export const CPU_TEMP: DiskTempThreshold = { warn: 60, hot: 75 }
+
+export type TempLevel = "normal" | "warm" | "hot"
+
+export const cpuTempLevel = (temp: number): TempLevel =>
+  temp >= CPU_TEMP.hot ? "hot" : temp >= CPU_TEMP.warn ? "warm" : "normal"
+
+export const TEMP_LEVEL_HEX: Record<TempLevel, string> = { normal: "#22c55e", warm: "#f59e0b", hot: "#ef4444" }
+
 const CACHE_TTL_MS = 30_000
 
 // Module-level cache — shared by every component that imports this.

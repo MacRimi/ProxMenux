@@ -42,7 +42,7 @@
       },
       {
         "button": "No, continuar sin protección → Usar solo lectura",
-        "what": "Cualquiera que llegue al Monitor lo ve, pero no puede abrir terminales, ejecutar scripts ni cambiar nada. Las lecturas que contienen secretos, como la línea de comandos de los procesos o la contraseña cloud-init de un invitado, quedan ocultas.",
+        "what": "Cualquiera que llegue al Monitor lo ve, pero no puede abrir terminales, ejecutar scripts ni cambiar nada. Las lecturas que contienen secretos, como la línea de comandos de los procesos o la contraseña cloud-init de una VM, quedan ocultas.",
         "api": "POST /api/auth/mode"
       },
       {
@@ -104,7 +104,7 @@
         "notes": "PNG, JPEG, WebP o GIF de hasta 2 MB. Renderizado como un círculo en la cabecera y en la página de perfil. Cuando está vacío, la cabecera muestra la primera letra del nombre visible (o del username) sobre un círculo coloreado. Se puede subir, reemplazar o eliminar después desde la página de perfil."
       }
     ],
-    "createImageAlt": "Formulario de creación de usuario con campos obligatorios Username + Contraseña y la sección opcional Nombre visible + subida de Avatar",
+    "createShotAlt": "Formulario Setup Authentication: código de configuración, usuario, contraseña y confirmación, el nombre visible y el avatar opcionales, y la opción de usar en su lugar las cuentas de Proxmox VE",
     "createImageCaption": "Formulario inicial de creación de usuario. El nombre visible y el avatar son opcionales; si los dejas vacíos, la cuenta se crea y la cabecera muestra un círculo con una letra.",
     "saveCalloutTitle": "Un único guardado, tres llamadas a la API por dentro",
     "saveCalloutBody": "El formulario envía primero <code>POST /api/auth/setup</code> (username + contraseña). Si tiene éxito usa el JWT recién emitido para hacer a continuación <code>PUT /api/auth/profile</code> (nombre visible) y <code>POST /api/auth/profile/avatar</code> (bytes del avatar) si esos campos se rellenaron. Los fallos en las llamadas de perfil no son fatales — la cuenta ya está creada y puedes terminar el perfil después desde la página dedicada.",
@@ -147,7 +147,7 @@
       "<strong>Token de sesión (login):</strong> expiración de 24 horas. Emitido por <code>POST /api/auth/login</code>.",
       "<strong>API token (integraciones):</strong> expiración de 365 días. Emitido por <code>POST /api/auth/generate-api-token</code>. Documentado por separado en la siguiente sección."
     ],
-    "loginImageAlt": "Pantalla de login mostrada tras configurar la autenticación — campos de usuario y contraseña",
+    "loginShotAlt": "Pantalla de inicio de sesión con el logotipo de ProxMenux Monitor, las pestañas Local account y Proxmox VE, los campos de usuario y contraseña, Remember me y Sign In",
     "loginImageCaption": "Una vez configurada la autenticación, cada visita al panel empieza aquí. Con 2FA activado, la pantalla pide el código de 6 dígitos en un segundo paso tras aceptar la contraseña.",
     "loginFlowTitle": "Flujo de login",
     "twofaIntro": "Con 2FA activado, la misma llamada devuelve primero <code>requires_totp: true</code>. Reemite con el código de 6 dígitos:",
@@ -231,8 +231,8 @@
     "customIntro": "Un perfil personalizado combina al menos un área con cualquiera de las cinco acciones. Administrar no forma parte de un perfil personalizado.",
     "actionItems": [
       "<strong>Ejecutar scripts y herramientas</strong>: scripts de ProxMenux, Lynis, pruebas SMART, ejecuciones de la auditoría y despliegues de apps.",
-      "<strong>Controlar VMs y LXC</strong>: arrancar, detener y editar invitados y sus apps.",
-      "<strong>Gestionar backups</strong>: trabajos de backup del host y de los invitados, servidores PBS, restauraciones y descargas de archivos.",
+      "<strong>Controlar VMs y LXC</strong>: arrancarlos, detenerlos y editarlos, junto con sus apps.",
+      "<strong>Gestionar backups</strong>: trabajos de backup del host, de las VM y de los LXC, servidores PBS, restauraciones y descargas de archivos.",
       "<strong>Actualizar</strong>: actualizaciones del host, de ProxMenux, de los LXC y de las apps.",
       "<strong>Abrir terminales</strong>: terminales del host, de los LXC y de las VMs."
     ],
@@ -498,6 +498,8 @@
     "tokenOutro": "Los tokens caducados o revocados devuelven <code>'{'\"error\":\"Invalid or expired token\"'}'</code>.",
     "no2faTitle": "No puedo loguearme tras activar el 2FA, sin autenticador a mano",
     "no2faBodyUsers": "Usar un código de backup en el campo TOTP. Un administrador quita el 2FA de otro usuario en <strong>Seguridad</strong> → <strong>Usuarios</strong> → <strong>Editar</strong>. Para el administrador principal, editar <code>/root/.config/proxmenux-monitor/auth.json</code> desde una shell del host, poner <code>totp_enabled</code> a <code>false</code> y reiniciar el servicio.",
+    "unreadableTitle": "La página de inicio de sesión dice que el Monitor no puede leer su archivo de autenticación",
+    "unreadableBody": "<code>auth.json</code> está dañado o no se puede leer, así que el Monitor mantiene cerrado todo inicio de sesión en lugar de abrirse sin contraseña. Ejecuta <code>menu</code> → <strong>Settings</strong> → <strong>Reset ProxMenux Monitor Password</strong>: guarda una copia del archivo dañado como <code>auth.json.bak-&lt;UTC timestamp&gt;</code>, vuelve a iniciar el Monitor sin cuenta y muestra el asistente de configuración en la siguiente visita. Los tokens de API hay que crearlos de nuevo.",
     "forbiddenTitle": "Una acción responde HTTP 403",
     "forbiddenBody": "Al perfil de la cuenta le falta el permiso que indica el campo <code>permission</code> de la respuesta, y el rechazo aparece en la actividad de acceso. Un administrador cambia el perfil en <strong>Seguridad</strong> → <strong>Usuarios</strong>, en las reglas de las cuentas de Proxmox VE o en los sujetos permitidos de OpenID Connect.",
     "wsTitle": "El reverse proxy funciona pero la pestaña del terminal se desconecta cada minuto",

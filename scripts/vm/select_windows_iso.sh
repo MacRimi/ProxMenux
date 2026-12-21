@@ -37,59 +37,103 @@ load_language
 initialize_cache
 mkdir -p "$ISO_DIR"
 
+# The menu of Windows installations: where its heading starts, counted from the
+# text above it, and what the dialog adds around its rows.
+WINDOWS_MENU_INDENT=6
+WINDOWS_MENU_MARGIN=12
+
 function select_windows_iso() {
   local EXIT_FLAG="no"
-  local header
-  if [[ "$LANGUAGE" == "es" ]]; then
-    header=$(printf "%-41s│ %s" "      Descripción" "Fuente")
-  else
-    header=$(printf "%-43s│ %s" "        $(translate "Description")" "$(translate "Source")")
-  fi
 
   local preset=""
   case "${VM_PRESET:-}" in
     uupdump) preset="1" ;;
     iso) preset="2" ;;
+    prepare) preset="3" ;;
+    convert) preset="4" ;;
+    template) preset="5" ;;
   esac
   VM_PRESET=""
+  WINDOWS_TEMPLATE_REQUESTED="no"
 
+  # Both columns are as wide as their longest text in this language, so the
+  # heading lines up with the bar of each row, as in the Linux menu. The three
+  # template options follow the order they are used in.
+  local what=("$(translate "Install with ISO from UUP Dump")" "$(translate "Install with personal ISO")"
+              "$(translate "Prepare VM as template")" "$(translate "Convert prepared VM into template")"
+              "$(translate "Create VM from template")")
+  local from=("UUP Dump ISO creator" "$(translate "ISO Storage")" "ISO + Cloudbase-Init" "Sysprep"
+              "$(translate "Template (cloud-init)")")
+  local c1=0 c2=0 w i header rows=()
+  for i in 0 1 2 3 4; do
+    w=$(_cell_width "${what[$i]}"); (( w > c1 )) && c1=$w
+    w=$(_cell_width "${from[$i]}"); (( w > c2 )) && c2=$w
+  done
+  for i in 0 1 2 3 4; do
+    rows+=("$(_pad_cell "${what[$i]}" $((c1 + 1)))│ $(_pad_cell "${from[$i]}" "$c2")")
+  done
+  header="$(_pad_cell "$(printf '%*s' "$WINDOWS_MENU_INDENT" '')$(translate "Description")" $((WINDOWS_MENU_INDENT + c1)))│ $(translate "Source")"
+
+  local install rc
   while [[ "$EXIT_FLAG" != "yes" ]]; do
     if [[ -n "$preset" ]]; then
       CHOICE="$preset"
       preset=""
-    elif [[ "$LANGUAGE" == "es" ]]; then
-      CHOICE=$(dialog --clear \
-        --backtitle "ProxMenux" \
-        --title "Opciones de instalación de Windows" \
-        --menu "\nSeleccione el tipo de instalación de Windows:\n\n$header" \
-        20 70 10 \
-        1 "$(printf '%-34s│ %s' 'Instalar con ISO UUP Dump' 'UUP Dump ISO creator')" \
-        2 "$(printf '%-34s│ %s' 'Instalar con ISO personal' 'Almacenamiento ISO')" \
-        3 "Volver al menú principal" \
-        3>&1 1>&2 2>&3)
     else
-      local desc1 desc2 back
-      desc1="$(translate "Install with ISO from UUP Dump")"
-      desc2="$(translate "Install with personal ISO")"
-      back="$(translate "Return to main menu")"
-      CHOICE=$(dialog --clear \
+      CHOICE=$(dialog --clear --colors \
         --backtitle "ProxMenux" \
         --title "$(translate "Windows Installation Options")" \
         --menu "\n$(translate "Select the type of Windows installation:")\n\n$header" \
-        18 70 10 \
-        1 "$(printf '%-35s│ %s' "$desc1" "UUP Dump creator")" \
-        2 "$(printf '%-35s│ %s' "$desc2" "ISO Storage")" \
-        3 "$back" \
+        22 $((c1 + c2 + 3 + WINDOWS_MENU_MARGIN)) 11 \
+        1 "${rows[0]}" \
+        2 "${rows[1]}" \
+        "" "" \
+        "" "\Z4──────── $(translate "Windows templates with Cloudbase-Init") ────────\Zn" \
+        "" "" \
+        3 "${rows[2]}" \
+        4 "${rows[3]}" \
+        5 "${rows[4]}" \
+        "" "" \
+        6 "$(translate "Return to main menu")" \
         3>&1 1>&2 2>&3)
     fi
 
-    if [[ $? -ne 0 || "$CHOICE" == "3" ]]; then
+    if [[ $? -ne 0 || "$CHOICE" == "6" ]]; then
       unset ISO_NAME ISO_TYPE ISO_URL ISO_FILE ISO_PATH ISO_VOLID HN
       return 1
     fi
 
+    install=""
+    WINDOWS_TEMPLATE_REQUESTED="no"
     case "$CHOICE" in
-      1)
+      1) install="uupdump" ;;
+      2) install="iso" ;;
+      3)
+        install=$(dialog --backtitle "ProxMenux" --no-tags --title "$(translate "Prepare VM as template")" \
+          --menu "\n$(translate "Windows is installed as usual, with the ProxMenux disc attached. Once it is installed, run ProxMenux-Template.cmd from that disc: Windows shuts down ready to become a template.")\n\n$(translate "Where does the Windows ISO come from?")" \
+          16 78 2 \
+          "uupdump" "$(translate "Install with ISO from UUP Dump")" \
+          "iso" "$(translate "Install with personal ISO")" \
+          3>&1 1>&2 2>&3) || continue
+        WINDOWS_TEMPLATE_REQUESTED="yes"
+        ;;
+      4|5)
+        # Ends with 10 when there is nothing to convert or clone yet and the
+        # user asks to prepare a Windows VM.
+        if [[ "$CHOICE" == "4" ]]; then
+          bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --convert
+        else
+          bash "$LOCAL_SCRIPTS/vm/cloud_template_vm.sh" --os windows
+        fi
+        rc=$?
+        [[ $rc -eq 10 ]] && preset="3"
+        continue
+        ;;
+      *) continue ;;
+    esac
+
+    case "$install" in
+      uupdump)
         if source "$UUP_REPO/uupdump_creator.sh"; then
           run_uupdump_creator || return 1
           detect_latest_iso_created || return 1
@@ -99,7 +143,7 @@ function select_windows_iso() {
           return 1
         fi
         ;;
-      2)
+      iso)
         select_existing_iso || return 1
         EXIT_FLAG="yes"
         ;;

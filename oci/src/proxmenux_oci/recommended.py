@@ -7,11 +7,38 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 import re
+import sys
 from typing import Any
 
 from .i18n import translate
 from .installer import (cache_size_factor, context_budget, fit_memory_to_host, proportional_cores,
                         value_for_memory)
+
+
+def followed(previous: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a saved recipe as the engine reads it: an image that moved
+    to another repository names the new one."""
+    remote = str(Path(__file__).resolve().parents[2] / 'remote')
+    if remote not in sys.path:
+        sys.path.insert(0, remote)
+    from oci_installation_state import follow_moved_image
+    result = copy.deepcopy(previous)
+    follow_moved_image(result)
+    return result
+
+
+def keep_release(previous: dict[str, Any], template: dict[str, Any]) -> None:
+    """A newer recipe of an installation whose image follows its versions
+    keeps the release installed: its updates move it, not the recipe."""
+    remote = str(Path(__file__).resolve().parents[2] / 'remote')
+    if remote not in sys.path:
+        sys.path.insert(0, remote)
+    from oci_installation_state import image_repository, version_tracking, with_image_reference
+    reference = ((previous.get('container_contract') or {}).get('image') or {}).get('reference')
+    image = template['container_contract']['image']
+    if (isinstance(reference, str) and '@' not in reference and ':' in reference.rsplit('/', 1)[-1]
+            and image_repository(reference) == image_repository(image['reference']) and version_tracking(template)):
+        with_image_reference(template, reference)
 
 
 def latest_template(project: Path, record: dict[str, Any]) -> dict[str, Any] | None:
@@ -28,7 +55,7 @@ def latest_template(project: Path, record: dict[str, Any]) -> dict[str, Any] | N
         return None
     latest = catalog.compose(matching[0]['id'])
     if (latest.get('id') != template_id or latest['container_contract']['image'].get('repository')
-            != old['container_contract']['image'].get('repository')):
+            != followed(old)['container_contract']['image'].get('repository')):
         return None
     return latest
 

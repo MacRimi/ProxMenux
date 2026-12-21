@@ -17,12 +17,14 @@ import sys
 import time
 
 import oci_instances as instances
-from oci_installation_state import parse_config
+from oci_installation_state import TAG, moved_reference, parse_config
 from oci_ui import translate
 
 APPS = Path('/etc/proxmenux/apps')
 SOCKET = Path('/run/proxmenux-monitor/oci-check.sock')
-MAX_AGE = 24 * 60 * 60
+# The Monitor checks once a day; a result is kept a while longer, so the menu
+# does not show it as unknown just before the next check.
+MAX_AGE = 36 * 60 * 60
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 
 
@@ -52,14 +54,10 @@ def snapshot(root=instances.ROOT, configs=Path('/etc/pve/lxc')):
         try:
             record = instances.read(root, vmid)
             config = native.read_bytes()
-            # On disk, PVE stores the description in # comments, unlike
-            # `pct config`. Later [snapshot] and [PENDING] sections describe
-            # other configurations and must not supply this guest's identity.
             current = config.split(b'\n[', 1)[0]
-            description = '\n'.join(line[1:] for line in current.decode().splitlines() if line.startswith('#'))
-            identity = instances.identity(json.dumps({'description': description}).encode())
+            identity = instances.native_identity(current)
             architecture = parse_config(current).get('arch')
-            reference = record['template']['container_contract']['image']['reference']
+            reference = moved_reference(record['template']['container_contract']['image']['reference'])
             image = (record.get('observed') or {}).get('image') or {}
             ready = (record.get('status') == 'installed'
                      and not record.get('pending_transaction')
@@ -120,15 +118,23 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
             state = candidates[0]['state']
             stamp = datetime.datetime.strptime(state['checked_at'], '%Y-%m-%dT%H:%M:%SZ')
             age = instant - stamp.replace(tzinfo=datetime.timezone.utc).timestamp()
+            # The Monitor names the image as the record saved it, before or after it moved.
             if (not 0 <= age <= MAX_AGE or state.get('error')
                     or state.get('installed_digest') != main['image']['manifest_digest']
-                    or state.get('image_reference') != main['reference']
+                    or moved_reference(state.get('image_reference')) != main['reference']
                     or type(state.get('update_available')) is not bool
                     or not DIGEST.fullmatch(str(state.get('latest_digest', '')))):
                 raise ValueError('Unusable result')
             result['checked'] = True
             if state['update_available']:
-                result['available'].append({'vmid': app['vmid'], 'title': app['title']})
+                entry = {'vmid': app['vmid'], 'title': app['title']}
+                # Keep the notification. Only the choice to install changes.
+                if instances.updates_blocked(main['record']):
+                    entry['updates_blocked'] = True
+                # The release an image that follows its versions moves to.
+                if isinstance(state.get('latest_tag'), str) and TAG.fullmatch(state['latest_tag']):
+                    entry['version'] = state['latest_tag']
+                result['available'].append(entry)
             if state.get('registry_retry'):
                 result['unknown'] += 1  # Same retained result and retry as the Monitor.
         except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):

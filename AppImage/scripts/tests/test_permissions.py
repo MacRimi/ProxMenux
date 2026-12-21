@@ -5,14 +5,18 @@ The routes are read from the modules as written, so a new one that is not
 listed fails here; profiles are then applied through the real decorators and
 the single-use tickets of the WebSockets and downloads."""
 import ast
+import json
+import os
 from pathlib import Path
+import re
+import subprocess
 import sys
 import tempfile
 import types
 import unittest
 from unittest import mock
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -137,10 +141,11 @@ class RouteClassification(unittest.TestCase):
                 ("/api/vms/<int:vmid>/backup", "POST", "backup"),
                 ("/api/vms/<int:vmid>/backups/delete", "POST", "backup"),
                 ("/api/vms/<int:vmid>/bulk-update/plan", "POST", "update"),
+                ("/api/lxc/<int:vmid>/oci-update-protection", "PUT", "update"),
                 ("/api/oci/installed/<app_id>/update", "POST", "update"),
                 ("/api/oci/installed/<app_id>/update-auth-key", "POST", "guests"),
+                ("/api/oci/installed/<app_id>/adopt", "POST", "guests"),
                 ("/api/oci/deploy", "POST", "execute"),
-                ("/api/scripts/execute", "POST", "execute"),
                 ("/api/host-backups/pbs-encryption/download-keyfile", "GET", "backup"),
                 ("/api/notifications/settings", "GET", "admin"),
                 ("/api/system/power/reboot", "POST", "admin"),
@@ -200,7 +205,7 @@ class Enforcement(unittest.TestCase):
 
         tickets = functions(SCRIPTS / "flask_terminal_routes.py", "_TERMINAL_TICKETS", "_TICKETS_LOCK",
                             "_TICKET_TTL", "_TICKET_MAX_INFLIGHT", "_issue_terminal_ticket",
-                            "_consume_terminal_ticket", "_ws_auth_check",
+                            "_take_terminal_ticket", "_consume_terminal_ticket", "_ws_auth_check", "_ws_granted",
                             permissions=permissions, secrets=__import__("secrets"),
                             threading=__import__("threading"), time=__import__("time"))
         self.tickets = tickets
@@ -241,6 +246,89 @@ class Enforcement(unittest.TestCase):
     def call(self, method, path, **kwargs):
         headers = {"Authorization": f"Bearer {self.token}"}
         return self.client.open(path, method=method, headers=headers, **kwargs).status_code
+
+    def test_installed_recipes_need_both_menux_and_execute(self):
+        import catalog_tab
+
+        endpoint = "/api/catalog/installed-oci"
+        name = "api_catalog_installed_oci"
+        route = functions(SCRIPTS / "flask_server.py", name, jsonify=jsonify)[name]
+        self.client.application.add_url_rule(endpoint, name, require_auth(route), methods=["GET"])
+        headers = {"Authorization": f"Bearer {self.token}"}
+        with mock.patch.object(catalog_tab, "installed_oci", return_value={"installed": ["gotify"]}) as read:
+            self.assertEqual(self.client.get(endpoint).status_code, 401)
+            for profile in ("observer", permissions.custom_profile(["menux"], []),
+                            permissions.custom_profile(["general"], ["execute"])):
+                with self.as_profile(profile):
+                    self.assertEqual(self.call("GET", endpoint), 403)
+            read.assert_not_called()
+            with self.as_profile(permissions.custom_profile(["menux"], ["execute"])):
+                response = self.client.get(endpoint, headers=headers)
+                self.assertEqual(response.get_json(), {"installed": ["gotify"]})
+                self.assertTrue(response.cache_control.no_store)
+                read.side_effect = OSError("private path")
+                response = self.client.get(endpoint, headers=headers)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn(b"private path", response.data)
+
+    def test_only_update_permission_can_edit_the_current_oci_installation(self):
+        import oci_instance_info
+
+        root = auth_manager.CONFIG_DIR
+        installation = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        script = root / "oci_update_protection.py"
+        script.touch()
+        (root / "120.conf").write_text(f"# proxmenux-instance={installation}\n")
+        path = root / "120" / "oci-compose.json"
+        path.parent.mkdir()
+        record = {"schema_version": 1, "vmid": 120, "installation_id": installation,
+                  "status": "installed", "deployment": {}}
+        path.write_text(json.dumps(record))
+        self.enterContext(mock.patch.multiple(oci_instance_info, ROOT=str(root), ENGINE_REMOTE=str(root),
+                                              _conf_dir=lambda: root, _snapshots=lambda _: []))
+        runner = mock.Mock(TimeoutExpired=subprocess.TimeoutExpired)
+        routes = functions(SCRIPTS / "flask_server.py", "api_lxc_oci_instance", "api_lxc_oci_update_protection",
+                           request=request, jsonify=jsonify, sys=sys, os=os, re=re, subprocess=runner)
+        for suffix, name, method in (("oci-instance", "api_lxc_oci_instance", "GET"),
+                                     ("oci-update-protection", "api_lxc_oci_update_protection", "PUT")):
+            self.client.application.add_url_rule(f"/api/lxc/<int:vmid>/{suffix}", name,
+                                                 require_auth(routes[name]), methods=[method])
+        endpoint = "/api/lxc/120/oci-update-protection"
+        body = {"installation_id": installation, "blocked": True, "expected_blocked": False}
+        headers = {"Authorization": f"Bearer {self.token}"}
+        with self.as_profile("observer"):
+            info = self.client.get("/api/lxc/120/oci-instance", headers=headers).get_json()
+            self.assertEqual(info["installation_id"], installation)
+            self.assertIs(info["updates_blocked"], False)
+            self.assertEqual(self.call("PUT", endpoint, json=body), 403)
+        with self.as_profile(permissions.custom_profile(["guests"], ["guests"])):
+            self.assertEqual(self.call("PUT", endpoint, json=body), 403)
+        with self.as_profile(permissions.custom_profile(["guests"], ["update"])):
+            for invalid in ([], {}, dict(body, blocked=1), dict(body, expected_blocked="false")):
+                self.assertEqual(self.call("PUT", endpoint, json=invalid), 400)
+            for stale in (dict(body, installation_id="1" * 36), dict(body, expected_blocked=True)):
+                self.assertEqual(self.call("PUT", endpoint, json=stale), 409)
+            runner.run.assert_not_called()
+            for code, error in ((1, "changed"), (3, "busy"), (0, "changed")):
+                # Even exit 0 is not a success if the saved record disagrees.
+                runner.run.return_value = subprocess.CompletedProcess([], code, "", "private")
+                response = self.client.put(endpoint, json=body, headers=headers)
+                self.assertEqual((response.status_code, response.get_json()), (409, {"error": error}))
+
+            def save(command, **kwargs):
+                record["deployment"]["updates_blocked"] = True
+                path.write_text(json.dumps(record))
+                return subprocess.CompletedProcess(command, 0)
+
+            runner.run.side_effect = save
+            response = self.client.put(endpoint, json=body, headers=headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertIs(response.get_json()["updates_blocked"], True)
+            self.assertEqual(runner.run.call_args.args[0], [sys.executable, str(script), "set", "120", "on",
+                                                           "--installation-id", installation, "--expected", "off"])
+            self.assertEqual(self.call("PUT", endpoint, json=body), 409)
+            script.unlink()
+            self.assertEqual(self.call("PUT", endpoint, json=body), 503)
 
     def test_each_profile_reaches_what_it_may(self):
         expected = {

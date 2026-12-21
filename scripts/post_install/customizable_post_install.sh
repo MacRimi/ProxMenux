@@ -2915,12 +2915,24 @@ configure_fastfetch() {
     # hang the menu indefinitely. `FASTFETCH_PIN_TAG` env var lets the
     # caller pin to a known release if upstream introduces a breaking
     # change. Audit Tier 6 — recursos remotos sin pinning de versión.
+    # Upstream names its Debian packages after the machine: amd64, aarch64, armv7l.
+    local fastfetch_arch
+    case "$(dpkg --print-architecture 2>/dev/null || uname -m)" in
+        amd64|x86_64) fastfetch_arch="amd64" ;;
+        arm64|aarch64) fastfetch_arch="aarch64" ;;
+        armhf|armv7l) fastfetch_arch="armv7l" ;;
+        *)
+            msg_error "$(translate "Fastfetch has no package for this architecture.")"
+            return 1
+            ;;
+    esac
+    local fastfetch_deb="fastfetch-linux-${fastfetch_arch}.deb"
     local fastfetch_deb_url=""
     if [[ -n "${FASTFETCH_PIN_TAG:-}" ]]; then
-        fastfetch_deb_url="https://github.com/fastfetch-cli/fastfetch/releases/download/${FASTFETCH_PIN_TAG}/fastfetch-linux-amd64.deb"
+        fastfetch_deb_url="https://github.com/fastfetch-cli/fastfetch/releases/download/${FASTFETCH_PIN_TAG}/${fastfetch_deb}"
     else
         fastfetch_deb_url=$(curl -s --connect-timeout 5 --max-time 15 https://api.github.com/repos/fastfetch-cli/fastfetch/releases/latest |
-            jq -r '.assets[] | select(.name | test("fastfetch-linux-amd64.deb")) | .browser_download_url')
+            jq -r --arg name "$fastfetch_deb" '.assets[] | select(.name == $name) | .browser_download_url')
     fi
 
     if [[ -z "$fastfetch_deb_url" ]]; then
@@ -3308,7 +3320,7 @@ _update_existing_log2ram_custom() {
     msg_ok "$(translate "Log2RAM already registered — updating to latest configuration")"
     [[ -f /etc/cron.d/log2ram-auto-sync ]] && watch=true
     pmx_log2ram_setup "$(pmx_log2ram_current_size)" "$(pmx_log2ram_current_hours)" "$watch" || return 1
-    NECESSARY_REBOOT=1
+    pmx_log2ram_reboot_pending && NECESSARY_REBOOT=1
     register_tool "log2ram" true "$func_version"
     msg_success "$(translate "Log2RAM installation and configuration completed successfully.")"
 }
@@ -3394,7 +3406,7 @@ configure_log2ram() {
 
 
 setup_persistent_network() {
-    local FUNC_VERSION="1.2"
+    local FUNC_VERSION="1.3"
     # description: Pin NIC names to MAC addresses via systemd .link files so kernel updates don't shuffle interface names.
     local pve_version
     pve_version=$(pveversion 2>/dev/null | grep -oP 'pve-manager/\K[0-9]+' | head -1)
@@ -3761,6 +3773,17 @@ main_menu() {
     options=("${pbs_options[@]}")
   fi
 
+  # The AMD fixes and the IOMMU kernel parameters exist only for x86 CPUs.
+  if [[ "$(dpkg --print-architecture 2>/dev/null)" != "amd64" ]]; then
+    local -A x86_only=([AMDFIXES]=1 [VFIO_IOMMU]=1)
+    local arch_options=() arch_key
+    for option in "${options[@]}"; do
+      arch_key="${option##*|}"
+      [[ -n "${x86_only[$arch_key]:-}" ]] || arch_options+=("$option")
+    done
+    options=("${arch_options[@]}")
+  fi
+
   IFS=$'\n' sorted_options=($(for option in "${options[@]}"; do
     IFS='|' read -r category description function_name <<< "$option"
     printf "%d|%s|%s|%s\n" "${category_order[$category]:-999}" "$category" "$description" "$function_name"
@@ -3909,6 +3932,7 @@ done
   done
 
   if [[ "$NECESSARY_REBOOT" -eq 1 ]]; then
+    pmx_mark_reboot_required "post-install"
     whiptail --title "Reboot Required" \
            --yesno "$(translate "Some changes require a reboot to take effect. Do you want to restart now?")" 10 60
     if [[ $? -eq 0 ]]; then

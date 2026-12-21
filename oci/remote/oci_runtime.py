@@ -66,8 +66,9 @@ def image_entrypoint(archive_path: Path) -> list[str]:
     return entrypoint
 
 
-def _layer_entries(archive: tarfile.TarFile, descriptor: dict[str, Any]):
-    """Names in one image layer, decompressed as its media type says."""
+def _layer_entries(archive: tarfile.TarFile, descriptor: dict[str, Any], read=frozenset(), texts=None):
+    """Names in one image layer, decompressed as its media type says. The text
+    of a small regular file named in `read` goes into `texts`."""
     member = _member(archive, _blob_name(str(descriptor["digest"])))
     source = archive.extractfile(member)
     if source is None:
@@ -82,6 +83,7 @@ def _layer_entries(archive: tarfile.TarFile, descriptor: dict[str, Any]):
         try:
             with tarfile.open(fileobj=process.stdout, mode="r|") as layer:
                 for item in layer:
+                    _read_small(layer, item, read, texts)
                     yield item
         finally:
             process.stdout.close()
@@ -90,7 +92,15 @@ def _layer_entries(archive: tarfile.TarFile, descriptor: dict[str, Any]):
         return
     with tarfile.open(fileobj=source, mode="r|gz" if "gzip" in media else "r|") as layer:
         for item in layer:
+            _read_small(layer, item, read, texts)
             yield item
+
+
+def _read_small(layer: tarfile.TarFile, item: tarfile.TarInfo, read, texts) -> None:
+    name = "/".join(part for part in item.name.split("/") if part not in ("", "."))
+    if read and texts is not None and item.isfile() and item.size <= 65536 and name in read:
+        handle = layer.extractfile(item)
+        texts[name] = handle.read().decode("utf-8", "replace") if handle else ""
 
 
 def missing_user_databases(archive_path: Path) -> list[str]:
@@ -127,6 +137,65 @@ def missing_user_databases(archive_path: Path) -> list[str]:
 
 
 
+# The distributions Proxmox VE sets up, with the os-release IDs it maps to
+# them (PVE::LXC::Setup), and the files its fallback detection looks for.
+PVE_OSTYPES = {"alpine", "archlinux", "centos", "debian", "devuan", "fedora", "gentoo", "nixos",
+               "openeuler", "opensuse", "ubuntu", "opensuse-leap", "opensuse-tumbleweed",
+               "opensuse-slowroll", "openEuler", "arch", "sles", "rocky", "almalinux"}
+PVE_FALLBACK_FILES = ("etc/lsb-release", "etc/debian_version", "etc/devuan_version", "etc/SuSE-brand",
+                      "etc/SuSE-release", "etc/fedora-release", "etc/centos-release", "etc/redhat-release",
+                      "etc/arch-release", "etc/alpine-release", "etc/gentoo-release", "etc/openEuler-release",
+                      "nix/store")
+
+
+def os_release_fields(text: str) -> dict[str, str]:
+    fields = {}
+    for line in text.splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and key.isidentifier():
+            fields[key] = value.strip().strip('"').strip("'")
+    return fields
+
+
+def choose_pve_ostype(os_release: Optional[str], present: set[str]) -> str:
+    """"unmanaged" for an image Proxmox VE refuses to create: its os-release
+    names a distribution PVE does not set up, such as a Docker Hardened Image
+    (ID=dhi), and none of the files its fallback detection looks for is
+    there. PVE always detects the distribution itself and only skips that
+    for an unmanaged container. "" when its own detection works."""
+    if os_release is None:
+        return ""
+    image_id = os_release_fields(os_release).get("ID", "")
+    if not image_id or image_id in PVE_OSTYPES or present & set(PVE_FALLBACK_FILES):
+        return ""
+    return "unmanaged"
+
+
+def image_pve_ostype(archive_path: Path) -> str:
+    """choose_pve_ostype for an OCI archive: its os-release and the files that
+    tell its distribution, as the layers leave them."""
+    wanted = {"etc/os-release", "usr/lib/os-release", *PVE_FALLBACK_FILES}
+    with tarfile.open(archive_path, mode="r:*") as archive:
+        index = _json_member(archive, "index.json")
+        manifests = index.get("manifests") or []
+        if len(manifests) != 1:
+            raise RuntimeResolutionError(translate("The OCI archive does not contain exactly one manifest"))
+        manifest = _json_member(archive, _blob_name(str(manifests[0]["digest"])))
+        tree = _image_tree(archive, manifest, read={"etc/os-release", "usr/lib/os-release"})
+    present = {path for path in wanted if image_has_file({k: v[:2] for k, v in tree.items()}, "/" + path)}
+    text = None
+    for path in ("etc/os-release", "usr/lib/os-release"):
+        if image_has_file({k: v[:2] for k, v in tree.items()}, "/" + path):
+            entry = tree.get(path)
+            if entry and entry[0] == "file":
+                text = entry[2]
+            elif entry and entry[0] == "link":
+                target = tree.get("usr/lib/os-release")
+                text = target[2] if target and target[0] == "file" else None
+            break
+    return choose_pve_ostype(text, present)
+
+
 def image_start_command(archive_path: Path) -> list[str]:
     """What the image runs by default: its Entrypoint followed by its Cmd."""
     with tarfile.open(archive_path, mode="r:*") as archive:
@@ -145,15 +214,17 @@ def image_start_command(archive_path: Path) -> list[str]:
         words += value
     return words
 
-def _image_tree(archive: tarfile.TarFile, manifest: dict[str, Any]) -> dict[str, tuple[str, str]]:
+def _image_tree(archive: tarfile.TarFile, manifest: dict[str, Any], read=frozenset()) -> dict[str, tuple]:
     """Every path of the image rootfs as the layers leave it, with whiteouts
-    applied: name -> (kind, link target)."""
-    tree: dict[str, tuple[str, str]] = {}
+    applied: name -> (kind, link target), and the text of the files in
+    `read` as a third field."""
+    tree: dict[str, tuple] = {}
     for descriptor in manifest.get("layers") or []:
-        added: dict[str, tuple[str, str]] = {}
+        added: dict[str, tuple] = {}
         removed: list[str] = []
         opaque: list[str] = []
-        for item in _layer_entries(archive, descriptor):
+        texts: dict[str, str] = {}
+        for item in _layer_entries(archive, descriptor, read, texts):
             name = "/".join(part for part in item.name.split("/") if part not in ("", "."))
             folder, _, leaf = name.rpartition("/")
             if leaf == ".wh..wh..opq":
@@ -163,6 +234,8 @@ def _image_tree(archive: tarfile.TarFile, manifest: dict[str, Any]) -> dict[str,
             elif name:
                 kind = "link" if item.issym() else "dir" if item.isdir() else "file"
                 added[name] = (kind, item.linkname if item.issym() else "")
+                if name in read and kind == "file":
+                    added[name] += (texts.get(name, ""),)
         for folder in opaque:
             prefix = folder + "/" if folder else ""
             for key in [key for key in tree if key.startswith(prefix)]:
@@ -427,6 +500,13 @@ def main() -> int:
         if home is None:
             return 1
         print(home)
+        return 0
+    if len(sys.argv) == 3 and sys.argv[1] == "--pve-ostype":
+        try:
+            print(image_pve_ostype(Path(sys.argv[2])))
+        except (OSError, ValueError, tarfile.TarError, RuntimeResolutionError) as error:
+            print(error, file=sys.stderr)
+            return 1
         return 0
     if len(sys.argv) == 3 and sys.argv[1] == "--user-databases":
         try:

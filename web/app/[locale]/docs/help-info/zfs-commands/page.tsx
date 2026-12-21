@@ -26,12 +26,12 @@ export async function generateMetadata({
       "zpool status",
       "proxmox zfs cli",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/zfs-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/zfs-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/zfs-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/zfs-commands`,
     },
     twitter: {
       card: "summary",

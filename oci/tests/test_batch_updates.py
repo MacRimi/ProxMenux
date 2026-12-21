@@ -46,7 +46,7 @@ class BatchTests(unittest.TestCase):
             p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
         for name in ('show_logo','msg_title'):
             p=patch('proxmenux_oci.console.'+name);p.start();self.addCleanup(p.stop)
-        p=patch.object(management,'carry_records',return_value={});self.carry=p.start();self.addCleanup(p.stop)
+        p=patch.object(management,'carry_records',side_effect=lambda *_, vmids=None, **__: dict.fromkeys(vmids or (), 'current'));self.carry=p.start();self.addCleanup(p.stop)
         self.seed(2401);self.seed(2402)
         self.ui=UI();self.prepared=[];self.executed=[]
         self.rows=[{'vmid':v,'title':f'App {v}'}for v in (2401,2402)]
@@ -74,8 +74,8 @@ class BatchTests(unittest.TestCase):
         runner([sys.executable,'updater.py',str(v)],'Update OCI')
         return True
 
-    def execute(self,command):
-        self.ui.executing=True;v=int(command[2]);self.executed.append(v)
+    def execute(self,command,stops=None):
+        self.ui.executing=True;v=int(command[2]);self.executed.append(v);self.stops=stops
         if self.execute_hook:return self.execute_hook(v,command)
         r=instances.read(self.root,v);r['observed']['image']['manifest_digest']=NEW
         instances.write(instances.location(self.root,v),r);return 0
@@ -157,6 +157,16 @@ class BatchTests(unittest.TestCase):
         report=self.start();self.assertEqual(self.executed,[2401])
         self.assertEqual([r['status']for r in report['applications']],['recovery-required','skipped'])
 
+    def test_protection_enabled_before_execution_invalidates_the_prepared_batch(self):
+        def block():
+            record = instances.read(self.root, 2402)
+            record['deployment']['updates_blocked'] = True
+            instances.write(instances.location(self.root, 2402), record)
+        self.ui.before_start = block
+        report = self.start()
+        self.run.assert_not_called()
+        self.assertEqual([r['status'] for r in report['applications']], ['skipped', 'blocked'])
+
     def test_change_during_final_confirmation_blocks_the_entire_batch(self):
         self.ui.before_start=lambda:(self.configs/'2402.conf').write_text('replaced configuration')
         report=self.start();self.run.assert_not_called()
@@ -187,6 +197,25 @@ class BatchTests(unittest.TestCase):
     def test_a_signalled_child_stops_even_with_continue_enabled(self):
         self.ui.failure_policy=True;self.execute_hook=lambda v,c:-signal.SIGTERM
         report=self.start();self.assertEqual(self.executed,[2401])
+        self.assertEqual(report['status'],'interrupted')
+
+    def test_a_closed_terminal_lets_the_step_end_and_starts_nothing_more(self):
+        def hang_up(v,c):
+            self.stops.append(signal.SIGHUP)
+            r=instances.read(self.root,v);r['observed']['image']['manifest_digest']=NEW
+            instances.write(instances.location(self.root,v),r);return 0
+        self.ui.failure_policy=True;self.execute_hook=hang_up
+        report=self.start();self.assertEqual(self.executed,[2401])
+        self.assertEqual(report['status'],'interrupted')
+        self.assertEqual([r['status']for r in report['applications']],['updated','skipped'])
+        self.assertEqual(report['applications'][0]['steps'][0]['status'],'completed')
+
+    def test_ctrl_c_during_a_step_that_then_fails_stops_the_batch(self):
+        def cancelled(v,c):
+            self.stops.append(signal.SIGINT);return 130
+        self.ui.failure_policy=True;self.execute_hook=cancelled
+        report=self.start();self.assertEqual(self.executed,[2401])
+        self.assertEqual([r['status']for r in report['applications']],['interrupted','skipped'])
         self.assertEqual(report['status'],'interrupted')
 
     def test_interrupted_helper_with_pending_transaction_requires_recovery(self):
@@ -310,13 +339,13 @@ class ProcessTests(unittest.TestCase):
                  '\ntry: os.open("/dev/tty",os.O_RDONLY)\nexcept OSError: sys.exit(0)\nsys.exit(1)']
         self.assertEqual(batch._run_command(command),0)
 
-    def test_interrupt_terminates_only_the_owned_process_group(self):
-        process=Mock(pid=912345);process.wait.side_effect=[KeyboardInterrupt,None];process.poll.return_value=None
-        with patch.object(batch.subprocess,'Popen',return_value=process)as popen,patch.object(batch.os,'killpg')as kill:
-            with self.assertRaises(KeyboardInterrupt):batch._run_command(['helper'])
-        self.assertTrue(popen.call_args.kwargs['start_new_session'])
-        self.assertEqual(popen.call_args.kwargs['stdin'],subprocess.DEVNULL)
-        kill.assert_called_once_with(912345,signal.SIGTERM)
+    def test_each_step_runs_detached_and_reports_its_stops(self):
+        from proxmenux_oci import detached
+        stops=[]
+        with patch.object(detached,'run',return_value=0)as run:
+            self.assertEqual(batch._run_command(['helper'],stops),0)
+        self.assertEqual(run.call_args.args[0],['helper'])
+        self.assertIs(run.call_args.kwargs['interruptions'],stops)
 
     def test_termination_handler_is_restored(self):
         before=signal.getsignal(signal.SIGTERM)

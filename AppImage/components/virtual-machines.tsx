@@ -1,5 +1,6 @@
 "use client"
 
+import { StorageUsage } from "./storage-usage"
 import type React from "react"
 
 import { useState, useMemo, useEffect, useRef, useId } from "react"
@@ -25,6 +26,7 @@ import { LxcTerminalModal } from "./lxc-terminal-modal"
 import { LxcRemoveDialog } from "./lxc-remove-dialog"
 import lxcFooterStyles from "./lxc-footer.module.css"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
+import { CloudVmCreate } from "./cloud-vm-wizard"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { LxcUpdateJobs } from "./lxc-update-jobs"
 import { sortVmRows, useVmListLayout, VmCardTooltip, VmListActions, VmListColumnPicker, VmListGrid, VmListMetric, VmListRow, VmListToolbar, VmListTransfer } from "./vm-list-layout"
@@ -32,8 +34,11 @@ import { markUpdateJobViewed, type LxcUpdateJob } from "../lib/lxc-update-jobs"
 import { OCI_CANCELLED_EXIT_CODE, shouldRefreshOciAfterCompletion } from "@/lib/script-completion"
 import { LxcAppPanel, ThemeAwareLogo, ociImageLabel } from "./lxc-app-panel"
 import { GuestBackupList } from "./guest-backup-list"
+import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
+import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
+import { OciUpdateProtection } from "./oci-update-protection"
 import { AppUpdaterEditor, type AppUpdateMethod } from "./app-updater-editor"
 import { formatStorage } from "../lib/utils"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
@@ -77,6 +82,7 @@ interface LxcPackageUpdate {
 }
 // A container installed by OCI manager Apps, read from its record.
 interface OciInstanceInfo {
+  vmid: number
   oci_instance: boolean
   console_log: boolean
   stack: boolean
@@ -85,7 +91,31 @@ interface OciInstanceInfo {
   host_directories: boolean
   pending: boolean
   restored?: boolean
+  // Why the menu left a restored container unregistered: its data volumes
+  // are not in it.
+  restored_refused?: string
   watchdog?: boolean
+  // A clone, or a backup restored beside the original, of the application
+  // in that container.
+  copy_of?: number
+  // Its Notes lost the ProxMenux mark; confirmed when its configuration is
+  // still the one its record saw.
+  mark_missing?: boolean
+  mark_confirmed?: boolean
+  // Its disks, mount points, network or image differ from its record.
+  mark_other_guest?: boolean
+  installation_id?: string
+  // Absent or null on installations without update protection.
+  updates_blocked?: boolean | null
+  // Its second network device (net1) is not host-managed, so Proxmox does
+  // not give it its address.
+  unmanaged_network?: boolean
+  // Its installation did not complete and its container was kept; one kept
+  // when its start check ran out of time can be checked again.
+  incomplete?: boolean
+  check_again?: boolean
+  // Its snapshots in Proxmox, newest first: replacing it deletes them.
+  snapshots?: { name: string; time: number | null }[]
 }
 
 interface LxcUpdateCheck {
@@ -255,6 +285,7 @@ interface LxcDockerInventory {
 
 interface VMData {
   vmid: number
+  node?: string
   name: string
   // Compact PVE description included only for list search. The full notes
   // remain in the guest detail modal.
@@ -386,6 +417,7 @@ interface VMConfig {
 }
 
 interface VMDetails extends VMData {
+  snapshots?: GuestSnapshot[]
   config?: VMConfig
   node?: string
   vm_type?: string
@@ -857,7 +889,7 @@ function MountPointCard({ mp }: { mp: LxcMountPoint }) {
   )
 }
 
-export function VirtualMachines() {
+export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () => void } = {}) {
   // The profile of the session decides which actions are offered.
   const { capabilities } = useAccess()
   const isPbs = useIsPbs()
@@ -908,15 +940,6 @@ export function VirtualMachines() {
     // that lets us render the Mount Points tab header at open time
     // for CTs that only have NFS/CIFS mounted from inside.
     mountPoints: new Map<number, { mount_points: LxcMountPoint[]; ad_hoc_hint_count?: number }>(),
-    // Firewall log is on-demand ONLY — do NOT seed it from the bulk
-    // modal-cache endpoint or from any prewarmer. The log is a live
-    // stream (new entries flow with every packet the firewall drops)
-    // so cached data has no value beyond the current session; most
-    // users never open the Firewall tab, so pre-scanning would waste
-    // pvesh cycles for nothing. This Map fills only when
-    // `fetchFirewallLog` runs (tab click or Refresh button) and
-    // survives modal reopens within the same page load.
-    firewall: new Map<number, any>(),
   })
   const dockerInventoryRequestedRef = useRef(new Map<number, number>())
   const lifecycleCacheRevisionsRef = useRef(new Map<number, number>())
@@ -927,6 +950,18 @@ export function VirtualMachines() {
   const [controlWarning, setControlWarning] = useState<{ vmid: number; count: number } | null>(null)
   const removalHintId = useId()
   const [removeLxcOpen, setRemoveLxcOpen] = useState(false)
+  // A removed guest leaves the list and the caches of its modal, whichever
+  // way it was removed: the Remove LXC dialog or OCI manager Apps.
+  const forgetRemovedGuest = (vmid: number) => {
+    void revalidate("/api/apps/custom-links")
+    vmModalCacheRef.current.details.delete(vmid)
+    vmModalCacheRef.current.backups.delete(vmid)
+    vmModalCacheRef.current.schedule.delete(vmid)
+    vmModalCacheRef.current.mountPoints.delete(vmid)
+    void mutate(current => current?.filter(vm => vm.vmid !== vmid), { revalidate: true })
+    setSelectedVM(current => current?.vmid === vmid ? null : current)
+    setVMDetails(current => current?.vmid === vmid ? null : current)
+  }
   // Destructive control confirmation. `Force Stop` and `Reboot` skip the OS
   // shutdown sequence and can corrupt running guests; gate them behind a
   // typed-VMID match prompt to prevent misclicks. See audit Tier 2 #17.
@@ -1011,27 +1046,40 @@ export function VirtualMachines() {
   
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs">("status")
+  const closeGuestDetails = () => {
+    setSelectedVM(null)
+    setControlWarning(null)
+    setVMDetails(null)
+    setCurrentView("main")
+    setSelectedMetric(null)
+    setShowAdditionalInfo(false)
+    setShowNotes(false)
+    setIsEditingNotes(false)
+    setEditedNotes("")
+    setActiveModalTab("status")
+  }
   // OCI containers keep their console output on the host; the Logs tab is
   // offered only when the backend finds that log for the open container.
   const [consoleLogAvailable, setConsoleLogAvailable] = useState(false)
   // Set when the open container was installed by OCI manager Apps: its
   // Updates tab replaces the image instead of updating packages.
   const [ociInstance, setOciInstance] = useState<OciInstanceInfo | null>(null)
+  const [savingOciProtection, setSavingOciProtection] = useState(false)
   // A container restored from a backup carries the mark of its installation
   // and has no record on this host until it is recovered from the menu.
   const [ociRestored, setOciRestored] = useState(false)
-  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover"; recoverPrevious?: boolean } | null>(null)
+  const [ociRestoredRefused, setOciRestoredRefused] = useState<string | null>(null)
+  // A copy of another container's application, or one whose Notes lost
+  // the ProxMenux mark: neither is managed here as an OCI application.
+  const [ociUnmanaged, setOciUnmanaged] = useState<OciInstanceInfo | null>(null)
+  const [restoringMark, setRestoringMark] = useState(false)
+  // The container whose OCI state was asked last: an earlier answer for
+  // another one is dropped.
+  const ociRequestRef = useRef<number | null>(null)
+  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check"; recoverPrevious?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
 
-  // Firewall log state — fetched only when the operator opens that tab
-  // so a CT/VM without firewall use doesn't pay the pvesh cost on every
-  // modal open. Issue #14554 from the helper-scripts discussions.
-  interface FirewallLogEntry { n: number; t: string }
-  const [firewallLogs, setFirewallLogs] = useState<FirewallLogEntry[]>([])
-  const [loadingFirewallLog, setLoadingFirewallLog] = useState(false)
-  const [firewallEnabled, setFirewallEnabled] = useState<boolean>(true)
-  const [firewallLogError, setFirewallLogError] = useState<string | null>(null)
   // Sprint 13.29: per-LXC mount points lazy-loaded when the user opens
   // the LXC modal. We fetch alongside backups (one-shot) so switching
   // tabs is instantaneous; the cost is small (parses one config file
@@ -1203,7 +1251,7 @@ export function VirtualMachines() {
   // with the list — no source mismatch, no flicker.
   useEffect(() => {
     if (!selectedVM || !vmData) return
-    const updated = vmData.find((v) => v.vmid === selectedVM.vmid)
+    const updated = vmData.find((v) => v.vmid === selectedVM.vmid && v.node === selectedVM.node && v.type === selectedVM.type)
     if (!updated || updated === selectedVM) return
     setSelectedVM(updated)
   }, [vmData])
@@ -1234,7 +1282,6 @@ export function VirtualMachines() {
       cache.mountPoints.delete(vm.vmid)
       if (vm.type === "lxc") reseedMountPoints(vm.vmid)
       cache.schedule.delete(vm.vmid)
-      cache.firewall.delete(vm.vmid)
       dockerInventoryRequestedRef.current.delete(vm.vmid)
       invalidateLxcApps(vm.vmid)
       if (selectedVMRef.current?.vmid === vm.vmid) {
@@ -1360,14 +1407,12 @@ export function VirtualMachines() {
     setEditingTagDraft("")
     setSavedOnboot(false)
     setActiveModalTab("status")
-    // Reset firewall log state — fetched lazily when the user opens
-    // that tab, since most operators won't visit it on every modal open.
-    setFirewallLogs([])
-    setFirewallLogError(null)
-    setFirewallEnabled(true)
     setConsoleLogAvailable(false)
     setOciInstance(null)
     setOciRestored(false)
+    setOciRestoredRefused(null)
+    setOciUnmanaged(null)
+    ociRequestRef.current = null
 
     // Prime UI from last-known payloads so a reopened guest never
     // flashes "Loading…" — the backend and this cache both revalidate
@@ -1532,18 +1577,27 @@ export function VirtualMachines() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vmidsKey])
 
-  const fetchOciInstance = (vmid: number) =>
-    fetchApi<OciInstanceInfo>(`/api/lxc/${vmid}/oci-instance`)
+  const fetchOciInstance = (vmid: number) => {
+    ociRequestRef.current = vmid
+    return fetchApi<OciInstanceInfo>(`/api/lxc/${vmid}/oci-instance`)
       .then((r) => {
+        if (ociRequestRef.current !== vmid) return
         setConsoleLogAvailable(!!r?.console_log)
         setOciInstance(r?.oci_instance ? r : null)
         setOciRestored(!!r?.restored)
+        setOciRestoredRefused(r?.restored_refused || null)
+        setOciUnmanaged(r && !r.oci_instance && (r.copy_of || r.mark_missing) ? r : null)
       })
       .catch(() => {
+        if (ociRequestRef.current !== vmid) return
         setConsoleLogAvailable(false)
         setOciInstance(null)
         setOciRestored(false)
+        setOciRestoredRefused(null)
+    setOciRestoredRefused(null)
+        setOciUnmanaged(null)
       })
+  }
 
   // An operation that is still running when the modal opens clears on its
   // own: the record is read again until it is published.
@@ -1694,50 +1748,6 @@ export function VirtualMachines() {
     }
   }
 
-  // Firewall log fetcher — proxies the PVE per-VM/CT firewall log
-  // endpoint. The backend returns `firewall_enabled: false` when PVE
-  // says the firewall is OFF for that guest; in that case we render
-  // a callout instead of an empty viewer.
-  const fetchFirewallLog = async (vmid: number) => {
-    // Seed from ref cache so tab-switching to Firewall doesn't flash
-    // "Loading…" when the payload was already prefetched. Backend
-    // revalidates on top so a fresh log line lands on the next poll.
-    const seed = vmModalCacheRef.current.firewall.get(vmid)
-    if (seed) {
-      setFirewallEnabled(seed.firewall_enabled !== false)
-      setFirewallLogs(Array.isArray(seed.logs) ? seed.logs : [])
-      if (seed.error && seed.firewall_enabled !== false) {
-        setFirewallLogError(seed.error)
-      } else {
-        setFirewallLogError(null)
-      }
-    }
-    setLoadingFirewallLog(!seed)
-    if (!seed) setFirewallLogError(null)
-    try {
-      const response = await fetchApi<{
-        logs?: FirewallLogEntry[]
-        firewall_enabled?: boolean
-        error?: string
-      }>(`/api/vms/${vmid}/firewall/log?limit=500`)
-      vmModalCacheRef.current.firewall.set(vmid, response)
-      setFirewallEnabled(response.firewall_enabled !== false)
-      setFirewallLogs(Array.isArray(response.logs) ? response.logs : [])
-      if (response.error && response.firewall_enabled !== false) {
-        setFirewallLogError(response.error)
-      } else {
-        setFirewallLogError(null)
-      }
-    } catch (error) {
-      if (!seed) {
-        setFirewallEnabled(true)
-        setFirewallLogs([])
-        setFirewallLogError(error instanceof Error ? error.message : String(error))
-      }
-    } finally {
-      setLoadingFirewallLog(false)
-    }
-  }
 
   const openBackupModal = () => {
     // Reset modal to defaults
@@ -1878,7 +1888,6 @@ export function VirtualMachines() {
       cache.backups.delete(vmid)
       cache.mountPoints.delete(vmid)
       cache.schedule.delete(vmid)
-      cache.firewall.delete(vmid)
       invalidateLxcApps(vmid)
 
       // Publish the confirmed result as an SWR mutation before revalidating.
@@ -2511,7 +2520,11 @@ export function VirtualMachines() {
       ? selectedVM.status === "stopped"
         ? t("vmLxc.scheduled.reasonStoppedContainer")
         : t("vmLxc.scheduled.reasonStoppedContainerHistorical")
-      : scheduleLastRunReason
+      : scheduleLastRunReasonCode === "oci_snapshots"
+        ? t("vmLxc.scheduled.reasonOciSnapshots")
+        : scheduleLastRunReasonCode === "oci_updates_blocked"
+          ? t("vmLxc.scheduled.reasonOciUpdatesBlocked")
+          : scheduleLastRunReason
     return (
       <div className={`space-y-1.5 ${spacing}`}>
         <div className="text-xs text-muted-foreground">
@@ -3104,12 +3117,6 @@ export function VirtualMachines() {
     return t(`vmLxc.coreCount.${key}`, { count })
   }
 
-  const displayedFirewallLogs = useMemo(() => {
-    return firewallLogs.filter((entry) => {
-      const text = (entry.t || "").trim().toLowerCase()
-      return text.length > 0 && text !== "no content"
-    })
-  }, [firewallLogs])
 
   if (isLoading) {
     return (
@@ -3163,7 +3170,7 @@ export function VirtualMachines() {
 
     setSavingNotes(true)
     try {
-      await fetchApi(`/api/vms/${selectedVM.vmid}/description`, {
+      const saved = await fetchApi<{ description?: string }>(`/api/vms/${selectedVM.vmid}/description`, {
         method: "PUT",
         body: JSON.stringify({
           description: editedNotes, // Send as-is, pvesh will handle encoding
@@ -3174,7 +3181,8 @@ export function VirtualMachines() {
         ...vmDetails,
         config: {
           ...vmDetails.config,
-          description: editedNotes, // Store unencoded
+          // The backend keeps the mark of an OCI application in the Notes.
+          description: typeof saved?.description === "string" ? saved.description : editedNotes,
         },
       })
       setIsEditingNotes(false)
@@ -3183,6 +3191,31 @@ export function VirtualMachines() {
       alert(t("vmLxc.errors.saveNotesFailed"))
     } finally {
       setSavingNotes(false)
+    }
+  }
+
+  // Put the ProxMenux mark back at the end of the Notes, keeping the text.
+  // The backend reads the live Notes and confirms the container itself.
+  const handleRestoreMark = async () => {
+    if (!selectedVM || !ociUnmanaged?.mark_confirmed || ociUnmanaged.vmid !== selectedVM.vmid) return
+    const vmid = selectedVM.vmid
+    setRestoringMark(true)
+    try {
+      await fetchApi(`/api/lxc/${vmid}/oci-mark`, { method: "POST" })
+      vmModalCacheRef.current.details.delete(vmid)
+      try {
+        const details = await fetchApi<VMDetails>(`/api/vms/${vmid}`)
+        vmModalCacheRef.current.details.set(vmid, details)
+        if (selectedVMRef.current?.vmid === vmid) setVMDetails(details)
+      } catch {
+        // The mark is back; detail polling refreshes the Notes.
+      }
+      await fetchOciInstance(vmid)
+    } catch (error) {
+      console.error("Error restoring the mark:", error)
+      alert(t("vmLxc.errors.restoreMarkFailed"))
+    } finally {
+      setRestoringMark(false)
     }
   }
 
@@ -3492,8 +3525,11 @@ export function VirtualMachines() {
               <Server className="h-6 w-6" />
               {t("vmLxc.listTitle")}
             </CardTitle>
-            {capabilities.admin && !isPbs && <PlainLxcCreate onCreated={() => void mutate()}
-              onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />}
+            {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              <CloudVmCreate onCreated={() => void mutate()} />
+              <PlainLxcCreate onCreated={() => void mutate()}
+                onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />
+            </div>}
           </div>
           <VmListToolbar
             actions={
@@ -3961,16 +3997,7 @@ export function VirtualMachines() {
           // all the way back to the guest list.
           if (open) return
           if (applyOpen || terminalOpen || ociAction || removeLxcOpen) return
-          setSelectedVM(null)
-          setControlWarning(null)
-          setVMDetails(null)
-          setCurrentView("main")
-          setSelectedMetric(null)
-          setShowAdditionalInfo(false)
-          setShowNotes(false)
-          setIsEditingNotes(false)
-          setEditedNotes("")
-          setActiveModalTab("status")
+          closeGuestDetails()
         }}
       >
         <DialogContent
@@ -4195,7 +4222,7 @@ export function VirtualMachines() {
                 {/* Logs tab — native OCI containers only: the console
                     output of the image's main process, read live from
                     the host on every open. */}
-                {selectedVM?.type === "lxc" && (consoleLogAvailable || selectedVM?.update_check?.is_oci_lxc) && (
+                {selectedVM?.type === "lxc" && capabilities.guests && (consoleLogAvailable || selectedVM?.update_check?.is_oci_lxc) && (
                   <button
                     onClick={() => setActiveModalTab("logs")}
                     className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
@@ -4226,19 +4253,10 @@ export function VirtualMachines() {
                     <Badge variant="secondary" className="text-xs h-5 ml-0.5 sm:ml-1">{vmBackups.length}</Badge>
                   )}
                 </button>
-                {/* Firewall tab — issue #14554 from the helper-scripts
-                    discussions ("view individual VM/CT firewall logs").
-                    Always rendered for VMs and CTs; if the guest doesn't
-                    have firewall enabled in PVE, the panel shows a
-                    callout explaining how to turn it on. Log fetched
-                    lazily on first click to avoid hitting pvesh on
-                    every modal open. */}
                 {selectedVM && (
                   <button
-                    onClick={() => {
-                      setActiveModalTab("firewall")
-                      fetchFirewallLog(selectedVM.vmid)
-                    }}
+                    aria-label={t("vmLxc.tabs.firewall")}
+                    onClick={() => setActiveModalTab("firewall")}
                     className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
                       activeModalTab === "firewall"
                         ? "border-orange-500 text-orange-500"
@@ -4253,7 +4271,7 @@ export function VirtualMachines() {
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto px-6 py-4 min-h-0">
+              <div className={cn("min-h-0 flex-1 px-6 py-4", activeModalTab === "firewall" ? "flex flex-col overflow-hidden" : "overflow-y-auto")}>
                 {/* Status Tab */}
                 {activeModalTab === "status" && (
                 <div className="space-y-4">
@@ -4320,6 +4338,12 @@ export function VirtualMachines() {
                                   value={(selectedVM.disk / selectedVM.maxdisk) * 100}
                                   className={`h-2 max-sm:bg-background sm:group-hover:bg-background/50 transition-colors ${getModalProgressColor((selectedVM.disk / selectedVM.maxdisk) * 100)}`}
                                 />
+                                {capabilities.admin && !isPbs && selectedVM.status === "running" && (
+                                  <div className="mt-2" onClick={event => event.stopPropagation()}>
+                                    <StorageUsage key={selectedVM.vmid}
+                                      kind={selectedVM.type === "lxc" ? "lxc" : "qemu"} vmid={selectedVM.vmid} />
+                                  </div>
+                                )}
                               </div>
 
                               {/* Disk I/O — cumulative counters from Proxmox
@@ -4904,6 +4928,7 @@ export function VirtualMachines() {
                                   from the resources grid was dropped too;
                                   the plain `mt-6` gives enough visual air. */}
                               <div className="mt-6 space-y-6">
+                                  <GuestSnapshotList snapshots={vmDetails.snapshots ?? []} />
                                   {selectedVM?.type === "lxc" && vmDetails?.hardware_info && (
                                     <div>
                                       <h4 className="flex items-center gap-2 text-sm font-semibold text-foreground mb-3 uppercase tracking-wide">
@@ -5687,6 +5712,21 @@ export function VirtualMachines() {
                                   <span>{t("vmLxc.ociUpdates.installedImage")} <code className="text-foreground/80">{installedLabel || "—"}</code></span>
                                 </div>
                               )}
+                              {typeof ociInstance.updates_blocked === "boolean" && (
+                                <OciUpdateProtection
+                                  key={`${selectedVM.vmid}:${ociInstance.installation_id}:${ociInstance.updates_blocked}`}
+                                  vmid={selectedVM.vmid}
+                                  installationId={ociInstance.installation_id}
+                                  blocked={ociInstance.updates_blocked}
+                                  canEdit={capabilities.update && !stackMember && !ociInstance.pending && !ociInstance.incomplete}
+                                  saving={savingOciProtection}
+                                  onSavingChange={setSavingOciProtection}
+                                  onSaved={(blocked) => setOciInstance((current) =>
+                                    current?.vmid === selectedVM.vmid && current.installation_id === ociInstance.installation_id
+                                      ? { ...current, updates_blocked: blocked } : current
+                                  )}
+                                />
+                              )}
                               {stackMember ? (
                                 <div className="mt-4 pt-4 border-t border-border/50 space-y-3">
                                   <div className="text-sm text-muted-foreground flex items-start gap-2 leading-relaxed">
@@ -5728,6 +5768,46 @@ export function VirtualMachines() {
                               {ociInstance.pending && (
                                 <div className="text-xs text-amber-400 mt-3 leading-relaxed">{t("vmLxc.ociUpdates.pendingNote")}</div>
                               )}
+                              {ociInstance.unmanaged_network && !ociInstance.pending && !ociInstance.incomplete && (
+                                <div className="text-xs text-amber-400 mt-3 leading-relaxed">{t("vmLxc.ociUpdates.unmanagedNetworkNote")}</div>
+                              )}
+                              {!ociInstance.incomplete && !!ociInstance.snapshots?.length && (
+                                <div className="text-xs text-amber-400 mt-3 leading-relaxed">
+                                  {t("vmLxc.ociUpdates.snapshotsNote", {
+                                    count: ociInstance.snapshots.length,
+                                    names: ociInstance.snapshots.map((s) => s.name).join(", "),
+                                  })}
+                                </div>
+                              )}
+                              {ociInstance.incomplete ? (
+                              <>
+                                <div className="text-xs text-amber-400 mt-3 leading-relaxed">
+                                  {t(ociInstance.check_again ? "vmLxc.ociUpdates.incompleteCheckNote" : "vmLxc.ociUpdates.incompleteNote")}
+                                </div>
+                                <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
+                                  {capabilities.admin && (
+                                    <Button
+                                      size="sm"
+                                      className={neutralBtnCls}
+                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "remove" })}
+                                    >
+                                      <Trash2 className="h-4 w-4 mr-1.5" />
+                                      {t("vmLxc.ociUpdates.remove")}
+                                    </Button>
+                                  )}
+                                  {ociInstance.check_again && capabilities.execute && (
+                                    <Button
+                                      size="sm"
+                                      className={updateBtnCls}
+                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check" })}
+                                    >
+                                      <RefreshCw className="h-4 w-4 mr-1.5" />
+                                      {t("vmLxc.ociUpdates.checkAgain")}
+                                    </Button>
+                                  )}
+                                </div>
+                              </>
+                              ) : (
                               <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
                                 {!ociInstance.pending && capabilities.guests && (
                                   <Button
@@ -5745,6 +5825,7 @@ export function VirtualMachines() {
                                 {capabilities.update && (<Button
                                   size="sm"
                                   className={updateBtnCls}
+                                  disabled={!ociInstance.pending && (ociInstance.updates_blocked === true || savingOciProtection)}
                                   onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "update", recoverPrevious: !!ociInstance.pending })}
                                 >
                                   {hasUpdate
@@ -5753,6 +5834,7 @@ export function VirtualMachines() {
                                   {ociInstance.pending ? t("vmLxc.ociUpdates.recover") : t("vmLxc.ociUpdates.update")}
                                 </Button>)}
                               </div>
+                              )}
                               </>
                               )}
                             </CardContent>
@@ -5952,7 +6034,7 @@ export function VirtualMachines() {
                     {/* Branch 1 — OCI-image container not installed by
                         OCI manager Apps */}
                     {!selectedVM.update_check?.managed_oci_app && !ociInstance &&
-                      (ociRestored || selectedVM.update_check?.is_oci_lxc) && (
+                      (ociRestored || !!ociRestoredRefused || !!ociUnmanaged || selectedVM.update_check?.is_oci_lxc) && (
                       <Card className="border border-border bg-card/50">
                         <CardContent className="p-4 space-y-2">
                           <div className="flex items-center gap-2 mb-1">
@@ -5960,12 +6042,43 @@ export function VirtualMachines() {
                               <Container className="h-4 w-4 text-blue-400" />
                             </div>
                             <h3 className="text-sm font-semibold text-foreground">
-                              {t(ociRestored ? "vmLxc.updates.ociRestoredTitle" : "vmLxc.updates.ociTitle")}
+                              {t(ociUnmanaged?.mark_other_guest ? "vmLxc.updates.ociMarkOtherTitle"
+                                : ociUnmanaged?.mark_missing ? "vmLxc.updates.ociMarkMissingTitle"
+                                : ociUnmanaged?.copy_of ? "vmLxc.updates.ociCopyTitle"
+                                  : ociRestoredRefused ? "vmLxc.updates.ociRestoredRefusedTitle"
+                                  : ociRestored ? "vmLxc.updates.ociRestoredTitle" : "vmLxc.updates.ociTitle")}
                             </h3>
                           </div>
                           <p className="text-sm text-muted-foreground leading-relaxed">
-                            {t(ociRestored ? "vmLxc.updates.ociRestoredBody" : "vmLxc.updates.ociBody")}
+                            {ociUnmanaged?.mark_missing
+                              ? t(ociUnmanaged.mark_confirmed ? "vmLxc.updates.ociMarkMissingConfirmedBody"
+                                : ociUnmanaged.mark_other_guest ? "vmLxc.updates.ociMarkOtherBody" : "vmLxc.updates.ociMarkMissingBody")
+                              : ociUnmanaged?.copy_of
+                                ? t("vmLxc.updates.ociCopyBody", { vmid: ociUnmanaged.copy_of })
+                                : ociRestoredRefused
+                                  ? t("vmLxc.updates.ociRestoredRefusedBody")
+                                  : t(ociRestored ? "vmLxc.updates.ociRestoredBody" : "vmLxc.updates.ociBody")}
                           </p>
+                          {ociRestoredRefused && !ociUnmanaged && (
+                            <p className="text-sm text-foreground/90 leading-relaxed break-words">
+                              {ociRestoredRefused.charAt(0).toUpperCase() + ociRestoredRefused.slice(1)}
+                            </p>
+                          )}
+                          {ociUnmanaged?.mark_missing && ociUnmanaged.mark_confirmed && capabilities.guests && (
+                            <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
+                              <Button
+                                size="sm"
+                                disabled={restoringMark}
+                                className="border border-input bg-background text-foreground/80 hover:bg-accent hover:text-accent-foreground"
+                                onClick={handleRestoreMark}
+                              >
+                                {restoringMark
+                                  ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                                  : <RotateCcw className="h-4 w-4 mr-1.5" />}
+                                {t("vmLxc.ociUpdates.restoreMark")}
+                              </Button>
+                            </div>
+                          )}
                           {ociRestored && capabilities.update && (
                             <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
                               <Button
@@ -5996,7 +6109,10 @@ export function VirtualMachines() {
                         Individual actions stay with their section. The
                         optional reusable bulk action is configured in its
                         own card immediately before Options. */}
+                    {/* A guest without the mark that is not confirmed as the
+                        application keeps its OS updates. */}
                     {!selectedVM.update_check?.managed_oci_app && !ociInstance && !ociRestored &&
+                      !ociUnmanaged?.copy_of && !ociUnmanaged?.mark_confirmed &&
                       !selectedVM.update_check?.is_oci_lxc && (() => {
                         const uc = selectedVM.update_check
                         const osUpdateStale = isLxcUpdateStale(uc)
@@ -7706,116 +7822,22 @@ export function VirtualMachines() {
                   </div>
                 )}
 
-                {/* Firewall Logs Tab — issue #14554. Reads the per-VM/CT
-                    log filtered by PVE directly (no host-wide log
-                    grep). Loading is lazy and triggered by the tab
-                    button's onClick. */}
-                {activeModalTab === "firewall" && (
-                  /* Firewall tab: Card fills the whole tab body so
-                     the log pre-block can grow with the modal
-                     instead of being capped at 480 px. Header stays
-                     pinned, log block scrolls in the middle. */
-                  <div className="h-full flex flex-col min-h-0">
-                    <Card className="border border-border bg-card/50 flex flex-col flex-1 min-h-0">
-                      <CardContent className="p-4 flex flex-col flex-1 min-h-0">
-                        <div className="flex items-center justify-between mb-4 gap-2 flex-wrap shrink-0">
-                          <div className="flex items-center gap-2">
-                            <div className="p-1.5 rounded-md bg-orange-500/10">
-                              <Shield className="h-4 w-4 text-orange-500" />
-                            </div>
-                            <h3 className="text-sm font-semibold text-foreground">{t("vmLxc.firewall.title")}</h3>
-                            {firewallEnabled && displayedFirewallLogs.length > 0 && (
-                              <Badge variant="secondary" className="text-xs h-5 ml-1">
-                                {displayedFirewallLogs.length}
-                              </Badge>
-                            )}
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-xs gap-1"
-                            onClick={() => selectedVM && fetchFirewallLog(selectedVM.vmid)}
-                            disabled={loadingFirewallLog}
-                          >
-                            {loadingFirewallLog ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <RefreshCw className="h-3 w-3" />
-                            )}
-                            <span>{t("vmLxc.firewall.refresh")}</span>
-                          </Button>
-                        </div>
-
-                        <div className="border-t border-border/50 mb-4 shrink-0" />
-
-                        {loadingFirewallLog ? (
-                          <div className="flex-1 flex items-center justify-center text-muted-foreground min-h-0">
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                            <span className="text-sm">{t("vmLxc.firewall.loading")}</span>
-                          </div>
-                        ) : !firewallEnabled ? (
-                          <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-4 text-sm shrink-0">
-                            <div className="flex items-start gap-2">
-                              <Shield className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                              <div className="space-y-2">
-                                <p className="font-medium text-amber-500">
-                                  {t("vmLxc.firewall.disabledTitle", {
-                                    type: selectedVM?.type === "lxc" ? t("vmLxc.guestTypes.container") : t("vmLxc.guestTypes.vm"),
-                                  })}
-                                </p>
-                                <p className="text-xs text-muted-foreground leading-relaxed">
-                                  {t("vmLxc.firewall.disabledHint", {
-                                    type: selectedVM?.type === "lxc" ? t("vmLxc.guestTypes.containerUi") : t("vmLxc.guestTypes.vm"),
-                                  })}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        ) : firewallLogError ? (
-                          <div className="rounded-md border border-red-500/30 bg-red-500/5 p-4 text-sm shrink-0">
-                            <div className="flex items-start gap-2">
-                              <Shield className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
-                              <div>
-                                <p className="font-medium text-red-500 mb-1">{t("vmLxc.firewall.readFailed")}</p>
-                                <p className="text-xs text-muted-foreground break-all">{firewallLogError}</p>
-                              </div>
-                            </div>
-                          </div>
-                        ) : displayedFirewallLogs.length === 0 ? (
-                          <div className="flex-1 flex flex-col items-center justify-center text-sm text-muted-foreground min-h-0">
-                            {t("vmLxc.firewall.empty")}
-                            <div className="text-xs mt-1">
-                              {t("vmLxc.firewall.emptyHint")}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="rounded-md border border-border bg-background/50 flex-1 overflow-y-auto min-h-0">
-                            <pre className="text-[11px] font-mono leading-snug whitespace-pre-wrap break-all p-3">
-                              {displayedFirewallLogs.map((entry, idx) => {
-                                const text = entry.t || ""
-                                // Light colour-coding by the action keyword
-                                // PVE emits in the line itself — purely
-                                // visual, parsing stays line-by-line so
-                                // a malformed entry still renders fine.
-                                let actionClass = "text-foreground/90"
-                                if (/\bDROP\b/i.test(text)) actionClass = "text-red-400"
-                                else if (/\bREJECT\b/i.test(text)) actionClass = "text-orange-400"
-                                else if (/\bACCEPT\b/i.test(text)) actionClass = "text-green-400"
-                                return (
-                                  <div key={`${entry.n}-${idx}`} className={actionClass}>
-                                    {text}
-                                  </div>
-                                )
-                              })}
-                            </pre>
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </div>
+                {activeModalTab === "firewall" && selectedVM && (
+                  selectedVM.node && vmData?.some(vm =>
+                    vm.vmid === selectedVM.vmid && vm.node === selectedVM.node && vm.type === selectedVM.type
+                  ) ? (
+                    <GuestFirewallPanel
+                      key={`${selectedVM.node}:${selectedVM.type}:${selectedVM.vmid}`}
+                      guest={{ vmid: selectedVM.vmid, node: selectedVM.node, type: selectedVM.type }}
+                      onClusterFirewall={onClusterFirewall && (() => {
+                        closeGuestDetails()
+                        onClusterFirewall()
+                      })}
+                    />
+                  ) : <p className="text-sm text-muted-foreground">{t("vmLxc.firewall.guestChanged")}</p>
                 )}
 
-                {activeModalTab === "logs" && selectedVM?.type === "lxc" && (
+                {activeModalTab === "logs" && selectedVM?.type === "lxc" && capabilities.guests && (
                   <OciConsoleLogPanel
                     key={selectedVM.vmid}
                     vmid={selectedVM.vmid}
@@ -7835,10 +7857,18 @@ export function VirtualMachines() {
                   const hasTerminal = selectedVM?.type === "lxc" && selectedVM?.status === "running" && capabilities.terminal
                   const controls = capabilities.guests
                   const canRemove = capabilities.admin && selectedVM?.type === "lxc"
-                  const showRemovalHint = canRemove && selectedVM?.status === "running"
+                  // OCI manager Apps stops an application itself before removing it.
+                  const ociGuest = Boolean(selectedVM && isOciGuest(selectedVM))
+                  const showRemovalHint = canRemove && !ociGuest && selectedVM?.status === "running"
                   const pendingAction = controlAction?.vmid === selectedVM?.vmid ? controlAction?.action : null
                   const controlLabel = (action: string, key: string) => pendingAction === action
                     ? t(`vmLxc.actions.${action}Pending`) : t(key)
+                  // An OCI operation working on the container, or waiting for
+                  // its recovery, keeps the power controls to itself.
+                  const ociBusy = selectedVM?.type === "lxc" && !!ociInstance?.pending
+                  const controlTitle = (action: string, key: string) => ociBusy
+                    ? t("vmLxc.ociUpdates.busyNote") : controlLabel(action, key)
+                  const busyCls = "disabled:pointer-events-auto disabled:cursor-not-allowed"
                   return (
                     <>
                     <div aria-busy={controlLoading} className={selectedVM?.type === "lxc"
@@ -7855,45 +7885,45 @@ export function VirtualMachines() {
                       )}
                       {controls && (<>
                       <Button
-                        className="w-full bg-green-600/20 border border-green-600/50 text-green-400 hover:bg-green-600/30"
-                        disabled={selectedVM?.status === "running" || controlLoading}
+                        className={cn("w-full bg-green-600/20 border border-green-600/50 text-green-400 hover:bg-green-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status === "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && handleVMControl(selectedVM.vmid, "start")}
-                        title={controlLabel("start", "vmLxc.actions.start")}
+                        title={controlTitle("start", "vmLxc.actions.start")}
                       >
                         {pendingAction === "start" ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <Play className="h-4 w-4 sm:mr-2" />}
                         <span className="hidden sm:inline">{controlLabel("start", "vmLxc.actions.start")}</span>
                       </Button>
                       <Button
-                        className="w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30"
-                        disabled={selectedVM?.status !== "running" || controlLoading}
+                        className={cn("w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status !== "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && handleVMControl(selectedVM.vmid, "shutdown")}
-                        title={controlLabel("shutdown", "vmLxc.actions.shutdown")}
+                        title={controlTitle("shutdown", "vmLxc.actions.shutdown")}
                       >
                         {pendingAction === "shutdown" ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <Power className="h-4 w-4 sm:mr-2" />}
                         <span className="hidden sm:inline">{controlLabel("shutdown", "vmLxc.actions.shutdown")}</span>
                       </Button>
                       <Button
-                        className="w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30"
-                        disabled={selectedVM?.status !== "running" || controlLoading}
+                        className={cn("w-full bg-blue-600/20 border border-blue-600/50 text-blue-400 hover:bg-blue-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status !== "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && setConfirmDestructive({
                           action: "reboot",
                           vmid: selectedVM.vmid,
                           vmName: selectedVM.name,
                         })}
-                        title={controlLabel("reboot", "vmLxc.actions.reboot")}
+                        title={controlTitle("reboot", "vmLxc.actions.reboot")}
                       >
                         {pendingAction === "reboot" ? <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" /> : <RotateCcw className="h-4 w-4 sm:mr-2" />}
                         <span className="hidden sm:inline">{controlLabel("reboot", "vmLxc.actions.reboot")}</span>
                       </Button>
                       <Button
-                        className="w-full gap-1.5 px-2 whitespace-normal leading-tight bg-red-600/20 border border-red-600/50 text-red-400 hover:bg-red-600/30"
-                        disabled={selectedVM?.status !== "running" || controlLoading}
+                        className={cn("w-full gap-1.5 px-2 whitespace-normal leading-tight bg-red-600/20 border border-red-600/50 text-red-400 hover:bg-red-600/30", ociBusy && busyCls)}
+                        disabled={selectedVM?.status !== "running" || controlLoading || ociBusy}
                         onClick={() => selectedVM && setConfirmDestructive({
                           action: "stop",
                           vmid: selectedVM.vmid,
                           vmName: selectedVM.name,
                         })}
-                        title={controlLabel("stop", "vmLxc.actions.forceStop")}
+                        title={controlTitle("stop", "vmLxc.actions.forceStop")}
                       >
                         {pendingAction === "stop" ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <StopCircle className="size-4 shrink-0" />}
                         <span className="hidden sm:inline">{controlLabel("stop", "vmLxc.actions.forceStop")}</span>
@@ -7904,7 +7934,7 @@ export function VirtualMachines() {
                           type="button"
                           variant="outline"
                           className="w-full border-red-600/50 text-red-400 hover:text-red-300 disabled:pointer-events-auto disabled:cursor-not-allowed"
-                          disabled={selectedVM?.status !== "stopped" || controlLoading}
+                          disabled={(selectedVM?.status !== "stopped" && !ociGuest) || controlLoading}
                           aria-describedby={showRemovalHint ? removalHintId : undefined}
                           onClick={() => setRemoveLxcOpen(true)}
                           aria-label={t("actions.remove")}
@@ -7942,17 +7972,9 @@ export function VirtualMachines() {
         target={selectedVM?.type === "lxc" ? selectedVM : null}
         open={removeLxcOpen}
         onOpenChange={setRemoveLxcOpen}
-        onRemoved={(vmid) => {
-          void revalidate("/api/apps/custom-links")
-          vmModalCacheRef.current.details.delete(vmid)
-          vmModalCacheRef.current.backups.delete(vmid)
-          vmModalCacheRef.current.schedule.delete(vmid)
-          vmModalCacheRef.current.mountPoints.delete(vmid)
-          vmModalCacheRef.current.firewall.delete(vmid)
-          void mutate(current => current?.filter(vm => vm.vmid !== vmid), { revalidate: true })
-          setSelectedVM(current => current?.vmid === vmid ? null : current)
-          setVMDetails(current => current?.vmid === vmid ? null : current)
-        }}
+        onRemoved={forgetRemovedGuest}
+        // A container of OCI manager Apps is removed by it, with its volumes.
+        onRemoveOci={(vmid) => setOciAction({ vmid, action: "remove" })}
       />
 
       {/* Destructive control confirmation (Force Stop / Reboot) */}
@@ -8291,8 +8313,15 @@ export function VirtualMachines() {
           open={!!ociAction}
           onClose={() => {
             const vmid = ociAction.vmid
+            const removal = ociAction.action === "remove"
             setOciAction(null)
             if (!shouldRefreshOciAfterCompletion(ociCompletionCodeRef.current)) return
+            if (removal) {
+              // Removed: the container is gone. Otherwise it stays as it was.
+              if (ociCompletionCodeRef.current === 0) forgetRemovedGuest(vmid)
+              else void mutate()
+              return
+            }
             // The image, the digest and the record changed: read them again.
             fetchApi(`/api/vms/${vmid}/apps/check`, { method: "POST" })
               .catch(() => undefined)
@@ -8311,6 +8340,8 @@ export function VirtualMachines() {
           title={ociAction.action === "update" ? t(ociAction.recoverPrevious
             ? "vmLxc.ociUpdates.terminalTitleRecoverPrevious" : "vmLxc.ociUpdates.terminalTitleUpdate")
             : ociAction.action === "recover" ? t("vmLxc.ociUpdates.terminalTitleRecover")
+            : ociAction.action === "remove" ? t("vmLxc.ociUpdates.terminalTitleRemove")
+            : ociAction.action === "check" ? t("vmLxc.ociUpdates.terminalTitleCheck")
             : t("vmLxc.ociUpdates.terminalTitleModify")}
           description={t("vmLxc.ociUpdates.terminalDescription")}
           params={{

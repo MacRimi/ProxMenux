@@ -58,6 +58,11 @@
                 "Supprimer: supprimer l'application et ses conteneurs",
                 "Le LXC, ou chaque membre d'une pile, et leurs contrats sont supprimés",
                 "Répertoires hôtes, avec leur contenu"
+              ],
+              [
+                "Bloquer les mises à jour de l’image",
+                "Les mises à jour manuelles, groupées et planifiées des images sont bloquées pour tous les conteneurs de l’application.",
+                "La recherche de mises à jour, les notifications et la planification. Le déblocage permet de reprendre les mises à jour."
               ]
             ]
           }
@@ -353,6 +358,9 @@
           "p": "Avant la confirmation, un résumé est établi à partir de la configuration réelle : les conteneurs supprimés, les données supprimées avec eux, le réseau privé libéré et les répertoires de l’hôte conservés. La réponse par défaut est <strong>Non</strong>, car les données des disques supprimés ne pourront pas être récupérées ensuite."
         },
         {
+          "p": "Si l’installation s’interrompt avant l’enregistrement de la pile, vérifiez et supprimez chaque conteneur séparément dans <strong>Gérer</strong>. Vérifiez ses disques avant de confirmer. Les répertoires de l’hôte sont conservés. Une fois la pile enregistrée, la suppression porte sur toute l’application."
+        },
+        {
           "table": {
             "headers": [
               "Ressource",
@@ -464,6 +472,10 @@
               [
                 "Disques du conteneur",
                 "Proxmox les déplace avec le conteneur. HA nécessite que leurs données soient disponibles sur le nœud cible, via un stockage partagé ou une configuration de réplication prise en charge."
+              ],
+              [
+                "Réplication du stockage",
+                "Une mise à jour reconstruit le conteneur sur de nouveaux disques. ProxMenux supprime la tâche de réplication, avec ses copies sur le nœud cible, avant de reconstruire le conteneur, et la recrée avec les mêmes paramètres à la fin de la mise à jour ou de sa récupération ; sa première synchronisation copie tout le conteneur. Si le nœud cible est hors ligne, la mise à jour s'arrête avant toute modification."
               ],
               [
                 "Répertoires et périphériques de l'hôte",

@@ -12,13 +12,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from proxmenux_oci.catalog import Catalog
 from proxmenux_oci.cli import _deployment_summary_text
-from proxmenux_oci.installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment
+from proxmenux_oci.installer import ADVANCED_MODE, DEFAULT_MODE, build_deployment
+from proxmenux_oci.ui import AnswerError
 from test_advanced_flow_order import RecordingUI, addresses, storages
 
 SPECIAL = {"nextcloud-stack": (2, 2048), "paperless-ngx": (2, 2048), "tandoor": (2, 2048), "immich": (4, 4096)}
 REMOTE = {"nextcloud-stack": "nextcloud", "paperless-ngx": "paperless", "tandoor": "tandoor", "immich": "immich"}
 
 
+@patch("proxmenux_oci.host.unmounted_mountpoint", new=lambda *args, **kwargs: None)
 @patch("proxmenux_oci.i18n.language", return_value="en")
 @patch("proxmenux_oci.installer.host.storages", side_effect=storages)
 @patch("proxmenux_oci.installer.host.bridges", return_value=[{"iface": "vmbr0", "cidr": "192.0.2.10/24"}])
@@ -47,8 +49,9 @@ class StackResourceTests(unittest.TestCase):
             self.assertNotIn("CPU cores", ui.asked, app)
 
     def test_resources_that_cannot_run_the_application_are_refused(self, *_):
+        # Refused as soon as it is answered, so the wizard asks it again.
         ui = RecordingUI({"CPU cores": "0"})
-        with self.assertRaises(InstallError):
+        with self.assertRaises(AnswerError):
             build_deployment(self.catalog.compose("tandoor"), ui, ADVANCED_MODE)
 
     def test_the_installers_create_the_application_with_the_chosen_resources(self, *_):

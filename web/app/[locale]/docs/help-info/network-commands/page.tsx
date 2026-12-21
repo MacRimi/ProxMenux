@@ -26,12 +26,12 @@ export async function generateMetadata({
       "proxmox networking cli",
       "ethtool proxmox",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/network-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/network-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/network-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/network-commands`,
     },
     twitter: {
       card: "summary",

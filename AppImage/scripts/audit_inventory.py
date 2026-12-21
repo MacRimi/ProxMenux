@@ -22,12 +22,14 @@ whole inventory or presenting a gap as an empty result.
 from __future__ import annotations
 
 import copy
+import os
 import re
 import sys
 import time
 from typing import Any, Optional
 
 import disk_identity
+import memory_info
 
 SCHEMA_VERSION = 2
 
@@ -499,43 +501,31 @@ def _custom_links() -> list[dict[str, Any]]:
             for e in entries if isinstance(e, dict)]
 
 
-def _memory_modules(ctx) -> dict[str, Any]:
-    """Populated and empty slots, so remaining capacity is visible.
+def _memory_modules(ctx, root: str = "/") -> dict[str, Any]:
+    """Installed memory and its slots, so remaining capacity is visible.
 
-    dmidecode reports every slot the board has; a slot without a module
-    carries the literal "No Module Installed" as its size.
+    Read by the same reader as the Hardware page, so both report the same
+    modules and the same installed size.
     """
     rc, out = ctx.run(["dmidecode", "-t", "memory"], timeout=15)
-    devices: list[dict[str, str]] = []
-    current: Optional[dict[str, str]] = None
-    for line in (out or "").splitlines():
-        stripped = line.strip()
-        if stripped == "Memory Device":
-            current = {}
-            devices.append(current)
-            continue
-        if current is None or ":" not in stripped:
-            continue
-        key, value = stripped.split(":", 1)
-        current[key.strip()] = value.strip()
-
-    modules, empty = [], 0
-    for dev in devices:
-        size = dev.get("Size", "")
-        if not size or size.lower().startswith("no module"):
-            empty += 1
-            continue
-        modules.append({
-            "locator": dev.get("Locator", ""),
-            "size": size,
-            "type": dev.get("Type", ""),
-            "form_factor": dev.get("Form Factor", ""),
-            "speed": dev.get("Configured Memory Speed") or dev.get("Speed", ""),
-            "manufacturer": dev.get("Manufacturer", ""),
-            "part_number": dev.get("Part Number", ""),
-        })
-    return {"slots": len(devices) or None, "populated": len(modules),
-            "empty": empty, "modules": modules}
+    memory = memory_info.read_memory(out or "", root)
+    slots = memory_info.parse_dmidecode_memory(out or "")
+    modules = [{
+        "locator": module.get("slot", ""),
+        "size": module.get("size_text") or f"{int(module['size'] // 1024)} MB",
+        "type": module.get("type", ""),
+        "form_factor": module.get("form_factor", ""),
+        "speed": module.get("configured_speed") or module.get("max_speed", ""),
+        "manufacturer": module.get("manufacturer", ""),
+        "part_number": module.get("part_number", ""),
+    } for module in memory["modules"]]
+    # The SMBIOS slot count stands even when no slot reports a module.
+    return {"slots": memory["slots_total"] or slots["slots_total"], "populated": len(modules),
+            "empty": memory["slots_empty"] if memory["slots_total"] else slots["slots_empty"],
+            "modules": modules,
+            "installed_bytes": memory["installed_bytes"],
+            "usable_bytes": memory["usable_bytes"],
+            "source": memory["source"]}
 
 
 def _lsblk_pairs(ctx) -> list[dict[str, str]]:
@@ -546,9 +536,9 @@ def _lsblk_pairs(ctx) -> list[dict[str, str]]:
     rows = []
     for line in (out or "").splitlines():
         fields = dict(re.findall(r'(\w+)="([^"]*)"', line))
-        # zd* are ZFS volumes: guest disks the kernel exposes as block
-        # devices. They are not hardware and report no SMART.
-        if fields.get("TYPE") == "disk" and not fields.get("NAME", "").startswith("zd"):
+        size = fields.get("SIZE", "")
+        if fields.get("TYPE") == "disk" and disk_identity.is_physical_disk(
+                fields.get("NAME", ""), int(size) if size.isdigit() else None):
             rows.append(fields)
     return rows
 
@@ -636,62 +626,38 @@ def _physical_disks(ctx) -> list[dict[str, Any]]:
         rate = health.get("rotation_rate")
         if not isinstance(rate, int):
             rate = -1 if row.get("ROTA") == "1" else 0
-        disks.append({
+        # SD cards and eMMC have no SMART data: identity and wear come from
+        # the card, as on the Storage page.
+        media_kind = disk_identity.media_kind(name)
+        emmc = disk_identity.emmc_health(name) if media_kind else {}
+        status = health.get("smart_status")
+        if status in (None, "", "unknown") and emmc.get("health"):
+            status = emmc["health"]
+        disk = {
             "name": name,
-            "model": (row.get("MODEL") or "").strip(),
+            "model": (row.get("MODEL") or "").strip() or disk_identity.mmc_card(name).get("model", ""),
             "serial": (row.get("SERIAL") or "").strip(),
             "size_bytes": int(size) if size.isdigit() else None,
             "rotational": disk_identity.media_type(name, rate) == "HDD",
             "bus": (row.get("TRAN") or "").strip(),
-            "health": health.get("smart_status"),
+            "health": status,
             "temperature": health.get("temperature"),
             "power_on_hours": health.get("power_on_hours"),
             "observations": _observations_of(name, (row.get("SERIAL") or "").strip(), observations),
-        })
+        }
+        if media_kind:
+            disk["media_kind"] = media_kind
+        if emmc:
+            disk["emmc_health"] = emmc
+        disks.append(disk)
     return sorted(disks, key=lambda d: d["name"])
 
 
 def _network_adapters() -> list[dict[str, Any]]:
-    """Physical adapters only: an interface backed by a real device."""
-    from pathlib import Path as _Path
-
-    def read(path):
-        try:
-            return _Path(path).read_text(errors="replace").strip()
-        except OSError:
-            return ""
-
-    adapters = []
-    try:
-        entries = sorted(_Path("/sys/class/net").iterdir())
-    except OSError:
-        return adapters
-    for iface in entries:
-        device = iface / "device"
-        if not device.exists():
-            continue
-        speed = read(iface / "speed")
-        driver = ""
-        try:
-            driver = (device / "driver").resolve().name
-        except OSError:
-            pass
-        pci = ""
-        try:
-            pci = device.resolve().name
-        except OSError:
-            pass
-        adapters.append({
-            "name": iface.name,
-            "mac": read(iface / "address"),
-            "state": read(iface / "operstate"),
-            # An interface that is down reports -1, which is not a speed.
-            "speed_mbps": int(speed) if speed.lstrip("-").isdigit()
-                          and int(speed) > 0 else None,
-            "driver": driver,
-            "pci": pci,
-        })
-    return adapters
+    """Physical adapters only: an interface backed by a real device. The
+    Hardware page reads the same list."""
+    import hardware_sysfs
+    return hardware_sysfs.network_adapters()
 
 
 # Device classes worth naming in a report: what moves the storage and
@@ -706,8 +672,10 @@ _CONTROLLER_CLASSES = (
 
 
 def _controllers(ctx) -> list[dict[str, Any]]:
+    import hardware_sysfs
     rc, out = ctx.run(["lspci", "-D"], timeout=15)
     devices = []
+    adapters = None
     for line in (out or "").splitlines():
         if " " not in line:
             continue
@@ -716,8 +684,19 @@ def _controllers(ctx) -> list[dict[str, Any]]:
             continue
         klass, name = rest.split(":", 1)
         klass = klass.strip()
-        if klass in _CONTROLLER_CLASSES:
-            devices.append({"slot": slot, "class": klass, "name": name.strip()})
+        if klass not in _CONTROLLER_CLASSES:
+            continue
+        if klass in ("Ethernet controller", "Network controller"):
+            # Same rule as the Hardware page for SoC I/O controllers that
+            # report the network class.
+            if adapters is None:
+                adapters = hardware_sysfs.network_adapters()
+            pci_root = hardware_sysfs.PCI_ROOT
+            driver = os.path.join(pci_root, hardware_sysfs.full_pci_address(slot), "driver")
+            driver = os.path.basename(os.path.realpath(driver)) if os.path.exists(driver) else ""
+            if not hardware_sysfs.pci_function_is_nic(slot, driver, adapters, pci_root):
+                klass = "System controller"
+        devices.append({"slot": slot, "class": klass, "name": name.strip()})
     return devices
 
 
@@ -786,14 +765,15 @@ def _cluster(ctx) -> Optional[dict[str, Any]]:
 
 def _hardware(ctx) -> dict[str, Any]:
     """System identity and processor, from data the host already exposes."""
+    import system_board_info
+
     def dmi(field):
         rc, out = ctx.run(["dmidecode", "-s", field], timeout=10)
         value = (out or "").strip().splitlines()
         value = value[-1].strip() if value else ""
         # dmidecode returns these placeholders when a board ships without
         # the field populated; they are not identities.
-        return "" if value.lower() in ("default string", "to be filled by o.e.m.",
-                                       "not specified", "unknown") else value
+        return "" if value.lower() in system_board_info.DMI_PLACEHOLDERS else value
 
     cpu_model, sockets, cores, threads = "", 0, 0, 0
     physical: set[str] = set()
@@ -816,12 +796,36 @@ def _hardware(ctx) -> dict[str, Any]:
         elif " svm" in cpuinfo:
             virt = "svm"
 
+    # /proc/cpuinfo on ARM names no model and counts no cores; the Hardware
+    # page's reading (lscpu, the kernel topology, /dev/kvm) fills the gaps.
+    if not cpu_model or not cores or not virt:
+        rc, lscpu = ctx.run(["lscpu"], timeout=10)
+        cpu = system_board_info.read_cpu(lscpu or "")
+        cpu_model = cpu_model or cpu.get("model", "")
+        cores = cores or cpu.get("cores_per_socket", 0)
+        if not virt and cpu.get("virtualization") == "KVM":
+            virt = "kvm"
+
+    system = {"manufacturer": dmi("system-manufacturer"),
+              "product": dmi("system-product-name"),
+              "serial": dmi("system-serial-number")}
+    # The same board the Hardware page shows: DMI, or the device tree on
+    # boards without SMBIOS, which then names the system as well.
+    dmi_board = {"manufacturer": dmi("baseboard-manufacturer"),
+                 "model": dmi("baseboard-product-name")}
+    identity = system_board_info.board_identity(dmi_board)
+    board = {"manufacturer": identity.get("manufacturer", ""),
+             "product": identity.get("model", "")}
+    if identity.get("soc"):
+        board["soc"] = identity["soc"]
+    if identity is not dmi_board and not system_board_info.dmi_names_board(system):
+        system = {"manufacturer": identity.get("manufacturer", ""),
+                  "product": identity.get("model", ""),
+                  "serial": identity.get("serial", "")}
+
     return {
-        "system": {"manufacturer": dmi("system-manufacturer"),
-                   "product": dmi("system-product-name"),
-                   "serial": dmi("system-serial-number")},
-        "board": {"manufacturer": dmi("baseboard-manufacturer"),
-                  "product": dmi("baseboard-product-name")},
+        "system": system,
+        "board": board,
         "bios": {"vendor": dmi("bios-vendor"), "version": dmi("bios-version"),
                  "date": dmi("bios-release-date")},
         "cpu": {"model": cpu_model, "sockets": sockets,

@@ -22,6 +22,71 @@ STATE_DIR_EXCLUDES=(
     --exclude=/exports/
     --exclude=/helpers_cache.json
 )
+# Same as the hot apply in backup_host.sh: the installed code of
+# /usr/local/share/proxmenux stays, only the user's state is restored.
+INSTALL_DIR_EXCLUDES=(
+    --exclude=scripts/
+    --exclude=web/
+    --exclude=monitor-app/
+    '--exclude=monitor-app.*/'
+    --exclude=AppImage/
+    --exclude=images/
+    --exclude=json/
+    --exclude=utils.sh
+    --exclude=helpers_cache.json
+    '--exclude=ProxMenux-Monitor.AppImage*'
+    '--exclude=install_proxmenux*.sh'
+    --exclude=restore-pending/
+)
+# Same list as RS_OCI_KEPT_PATHS in backup_host.sh: the OCI app records of this
+# host and the OCI state that goes with them are never deleted nor replaced.
+OCI_RECORDS_REL="usr/local/share/proxmenux/oci/instances"
+OCI_KEPT_PATHS=(
+    "$OCI_RECORDS_REL/"
+    usr/local/share/proxmenux/oci/engine/
+    usr/local/share/proxmenux/oci/installed.json
+    usr/local/share/proxmenux/oci/.encryption_key
+    var/lib/proxmenux/oci/jobs/
+    var/lib/proxmenux/oci-installations/
+)
+
+# Brings back from a restore source the OCI state this host is missing, never
+# replacing what it has: each record, job or installation entry absent here,
+# and the Secure Gateway registry with its key when this host has no key. The
+# OCI engine is code and is never restored. $1 and $2 are the source and
+# destination of the restored path $3, relative to the root.
+oci_fill_missing() {
+    local src="${1%/}" dst="${2%/}" rel="${3%/}" kept k sub s d entry name
+    for kept in "${OCI_KEPT_PATHS[@]}"; do
+        k="${kept%/}"
+        if [[ "$k" == "$rel" ]]; then
+            sub=""
+        elif [[ "$k" == "$rel"/* ]]; then
+            sub="/${k#"$rel"/}"
+        else
+            continue
+        fi
+        s="$src$sub" d="$dst$sub"
+        case "$k" in
+            */oci/engine|*/oci/installed.json) continue ;;
+            */oci/.encryption_key)
+                if [[ -e "$s" && ! -e "$d" ]]; then
+                    mkdir -p "$(dirname "$d")" && cp -a "$s" "$d" || continue
+                    [[ -e "${s%/*}/installed.json" ]] && cp -a "${s%/*}/installed.json" "${d%/*}/installed.json"
+                fi
+                continue ;;
+        esac
+        [[ -d "$s" ]] || continue
+        mkdir -p "$d" || continue
+        for entry in "$s"/* "$s"/.[!.]*; do
+            [[ -e "$entry" || -L "$entry" ]] || continue
+            name="${entry##*/}"
+            [[ "$name" == .lock ]] && continue
+            [[ -e "$d/$name" || -L "$d/$name" ]] || cp -a "$entry" "$d/$name"
+        done
+    done
+    return 0
+}
 
 mkdir -p "$LOG_DIR" "$PENDING_BASE/completed" >/dev/null 2>&1 || true
 LOG_FILE="${LOG_DIR}/proxmenux-restore-onboot-$(date +%Y%m%d_%H%M%S).log"
@@ -169,13 +234,30 @@ while IFS= read -r rel; do
         fi
     fi
 
+    for kept in "${OCI_KEPT_PATHS[@]}"; do
+        if [[ "$rel" == "${kept%/}" || "$rel" == "${kept%/}"/* ]]; then
+            echo "  kept: /$rel (OCI state of this host; only what is missing is added)"
+            oci_fill_missing "$src" "$dst" "$rel"
+            ((skipped++))
+            continue 2
+        fi
+    done
+
     state_excludes=()
     [[ "$rel" == "var/lib/proxmenux" ]] && state_excludes=("${STATE_DIR_EXCLUDES[@]}")
+    [[ "$rel" == "usr/local/share/proxmenux" ]] && state_excludes=("${INSTALL_DIR_EXCLUDES[@]}")
+    for kept in "${OCI_KEPT_PATHS[@]}"; do
+        if [[ "$kept" == "$rel"/* ]]; then
+            state_excludes+=(--exclude="/${kept#"$rel"/}")
+            echo "  kept: /${kept%/} (OCI state of this host)"
+        fi
+    done
 
     if [[ -e "$dst" ]]; then
         mkdir -p "$backup_root/$(dirname "$rel")" >/dev/null 2>&1 || true
         if (( ${#state_excludes[@]} )); then
-            # backup_root lives inside /var/lib/proxmenux/pre-restore.
+            # Only what the restore may change: backup_root lives inside
+            # /var/lib/proxmenux/pre-restore, and the kept OCI state stays.
             mkdir -p "$backup_root/$rel" >/dev/null 2>&1 || true
             rsync -aAXH --filter='-x security.selinux' "${state_excludes[@]}" "$dst/" "$backup_root/$rel/" >/dev/null 2>&1 || true
         else
@@ -191,6 +273,7 @@ while IFS= read -r rel; do
         # skipped from the source side.
         if [[ ${#RSYNC_EXCLUDES[@]} -gt 0 ]]; then
             if rsync -aAXH --filter='-x security.selinux' "${RSYNC_EXCLUDES[@]}" "${state_excludes[@]}" "$src/" "$dst/" >/dev/null 2>&1; then
+                oci_fill_missing "$src" "$dst" "$rel"
                 ((applied++))
                 [[ "$rel" == "var/lib/proxmenux/backup-jobs" || "$rel" == "var/lib/proxmenux/backup-jobs/"* ]] && jobs_restored=1
                 (( state_jobs )) && jobs_restored=1
@@ -199,6 +282,7 @@ while IFS= read -r rel; do
             fi
         else
             if rsync -aAXH --filter='-x security.selinux' --delete "${state_excludes[@]}" "$src/" "$dst/" >/dev/null 2>&1; then
+                oci_fill_missing "$src" "$dst" "$rel"
                 ((applied++))
                 [[ "$rel" == "var/lib/proxmenux/backup-jobs" || "$rel" == "var/lib/proxmenux/backup-jobs/"* ]] && jobs_restored=1
                 (( state_jobs )) && jobs_restored=1

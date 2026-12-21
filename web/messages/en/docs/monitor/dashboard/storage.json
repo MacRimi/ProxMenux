@@ -23,8 +23,8 @@
   },
   "topRow": {
     "heading": "Top row: storage at-a-glance",
-    "intro": "Opening the Storage tab lands you on a four-card summary of the host's storage state — total capacity, what's used locally, what's used on remote storages, and the physical-disk inventory. Each card is a one-line answer to a common question; the cards below the row are where you drill into the detail.",
-    "imageAlt": "Storage tab — top row of four stat cards: Total Storage, Local Used, Remote Used, Physical Disks",
+    "intro": "Opening the Storage tab lands you on a four-card summary of the host's storage state — total capacity, what's used locally, what's used on remote storages, and the physical-disk inventory. Each card is a one-line answer to a common question; the cards below the row are where you drill into the detail. Administrators can select “Analyze space” above the cards to check the host. For a running LXC or VM, look under disk usage in the guest details.",
+    "cardsAlt": "Storage tab: four cards with the storage used split into local, remote and free, the local and remote usage with their percentage, and the physical disks with their total capacity, a temperature badge and the count by type",
     "imageCaption": "Top row of the Storage tab — total capacity and disk count, used bytes split into local vs remote storages, and a typed breakdown of physical disks with their health summary.",
     "headerCard": "Card",
     "headerWhat": "What it shows",
@@ -54,6 +54,34 @@
     "calloutTitle": "Excluding a noisy storage",
     "calloutBody": "From the storage row, the per-storage menu lets you mark it as <em>excluded from monitoring</em>. The flag is stored in the <code>excluded_storages</code> table and respected by both the dashboard view and the Health Monitor cycle — no notifications fire for excluded storages, and they don't bump the header pill."
   },
+  "analysis": {
+    "heading": "What takes up space",
+    "intro": "An administrator opens <strong>Storage usage</strong> by selecting a storage on the Proxmox Storage card, or with <strong>Analyze space</strong> in the Status tab of a VM or LXC. It has one tab per storage of the node, and every reading is read-only:",
+    "items": [
+      "<strong>The storage holding /</strong> — the largest directories of the root filesystem, measured without crossing into other mounts, with the APT package cache and the Docker images and build cache they include, and the <strong>Free up space</strong> button.",
+      "<strong>Any other storage</strong> — what Proxmox lists in it, grouped by VM and LXC: disks, snapshots and backups, then the other content (ISO images, container templates, import files, snippets and backups of removed guests). On a thin pool each disk shows the space it really takes up out of the space assigned to it; the disks of stopped guests show the space assigned. On Proxmox Backup Server the sizes are before deduplication.",
+      "<strong>A VM</strong> — the filesystem totals the QEMU guest agent reports. <strong>Inspect Linux VM</strong> runs the same read-only directory scan inside a Linux VM through the agent."
+    ],
+    "partial": "The directory scan has a time limit. On a large root filesystem the first scan can end before every size is collected and the list is marked as partial; a second scan reads the filesystem metadata from the cache and usually completes.",
+    "hostImageAlt": "Storage usage of the host on the local storage: 51 GB of 94 GB used, the largest directories on / with bars, the APT archive inside them, the Free up space button, the backups of two LXC and the ISO images, container templates and snippets",
+    "hostImageCaption": "The storage that holds /: its largest directories, what can be freed and the rest of its content.",
+    "thinImageAlt": "Storage usage of an LVM-thin storage: 90 GB of 338 GB used, a note about thin pools and the disks of each VM and LXC with the space taken up out of the space assigned",
+    "thinImageCaption": "A thin pool: each disk with the space it really takes up out of the space assigned to it.",
+    "cleanupImageAlt": "Free up space dialog of the host with four categories to select: APT package cache, archived journal files started more than 30 days ago, untagged Docker images and dangling Docker build cache, and the Preview cleanup button",
+    "cleanupImageCaption": "Choosing what to free up. The preview comes before anything is deleted."
+  },
+  "cleanup": {
+    "heading": "Free up space on one machine",
+    "steps": "As an administrator, open <strong>Analyze space</strong> for the host, a local LXC or a Linux VM, then select <strong>Free up space</strong>. Guests must be running and unlocked. For a VM, first run the scan through the QEMU guest agent. Choose categories and review the preview. Check the warning box and confirm within two minutes. Only available categories run.",
+    "apt": "<code>apt-get clean</code> clears downloaded package files.",
+    "images": "<code>docker image prune --force</code> removes untagged images that no container uses.",
+    "builder": "<code>docker builder prune --force</code> removes dangling build cache.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> removes archived journal files started more than 30 days ago.",
+    "journalTitle": "Recent entries can be lost",
+    "journalWarning": "The journal uses the start of the file or an earlier file timestamp. It deletes the entire archive, even if it contains entries from yesterday.",
+    "kept": "Cleanup preserves installed packages, containers, tagged images, images used by stopped containers, volumes and application data.",
+    "paths": "Shared paths are excluded. On a host with ProxMenux Log2RAM, the local link from <code>/var/log/journal</code> to <code>/var/hdd.journal</code> is supported. Alpine and systems with separate <code>/bin</code> and <code>/usr/bin</code> directories may allow analysis but lack the tools or paths required for cleanup."
+  },
   "zfs": {
     "heading": "ZFS Pools card",
     "intro": "Renders only when ZFS is installed and at least one pool exists. One row per pool with a health badge, size / allocated / free, and an icon mirroring the health state:",
@@ -62,7 +90,8 @@
       "<strong>DEGRADED</strong> — yellow. Pool is serving data but at least one device is unavailable; replacement window starts.",
       "<strong>FAULTED</strong> / <strong>UNAVAIL</strong> / <strong>SUSPENDED</strong> — red. Pool not serving data; immediate intervention required."
     ],
-    "outro": "Both ZFS state and the per-disk SMART status feed the <em>Disks & I/O</em> category of the <link>Health Monitor</link>."
+    "outro": "Both ZFS state and the per-disk SMART status feed the <em>Disks & I/O</em> category of the <link>Health Monitor</link>.",
+    "bootDisks": "In the details of the root pool of a host installed on ZFS, <strong>Boot disks</strong> lists every disk of the pool with its boot partition, and administrators can replace a disk, add a mirror or grow the pool from there, as described in <link>Proxmox boot disks (ZFS)</link>."
   },
   "physical": {
     "heading": "Physical Disks & SMART Status",
@@ -104,7 +133,7 @@
     "smartIntro": "Where the actions live. Three sections:",
     "smartItems": [
       "<strong>Run SMART Test</strong> — two buttons. <em>Short Test (~2 min)</em> runs synchronously and shows the result inline. <em>Extended Test (background)</em> can take hours on big drives, runs server-side and fires a notification when it completes.",
-      "<strong>Last Test</strong> — type, status badge (<em>passed</em> / <em>failed</em>) and timestamp of the most recent run.",
+      "<strong>Last Test</strong> shows the test type and result (<em>passed</em> or <em>failed</em>). For SAS disks, running and aborted tests leave the last result unchanged. Progress appears when the disk reports it.",
       "<strong>SMART Attributes</strong> — the full attribute table (ID / name / value / worst / status with OK / warning / critical icons). For SATA / SAS, the classical numbered list. For NVMe, the structured fields from <code>nvme smart-log</code> (temperature, available spare, percentage used, data units written / read, host reads / writes, controller busy time, power cycles, unsafe shutdowns, media errors, error-log entries, warning / critical composite temperature time)."
     ],
     "pdfTitle": "View Full SMART Report (PDF)",
@@ -224,6 +253,31 @@
         "section": "Permanent observations",
         "endpoint": "/api/storage/observations",
         "source": "SQLite table fed by the Health Monitor every cycle (kept across auto-resolve)."
+      },
+      {
+        "section": "Analyze space · host",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "A read-only scan lists up to eight of the largest directories directly under <code>/</code>. It skips other mounts. The 24-second deadline and output limits can leave results incomplete."
+      },
+      {
+        "section": "Analyze space · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "The same scan runs inside the container. If available, Docker also estimates reclaimable space in images and the build cache. Nothing is deleted."
+      },
+      {
+        "section": "Analyze space · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "By default, the report only reads cached totals from the QEMU guest agent. Opening it runs no commands inside the VM."
+      },
+      {
+        "section": "Inspect Linux VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "The read-only scan inside a Linux VM runs only when an administrator explicitly requests it. It requires the QEMU guest agent with <code>guest-exec</code> enabled and GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> and <code>du</code>) in <code>/usr/bin</code>."
+      },
+      {
+        "section": "Free up space",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "The preview is read-only. A dash means there is no reliable estimate. Docker’s estimate can include images that cleanup keeps. The change in free space on <code>/</code> can differ from the physical space recovered on the host."
       }
     ],
     "outro": "Verifying the collection chain on the host:",

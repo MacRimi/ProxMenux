@@ -31,6 +31,10 @@
       "hardware_acceleration": {
         "prompt": "Acceleration for Ollama",
         "default": "cpu",
+        "preselect_detected": [
+          "nvidia",
+          "vulkan"
+        ],
         "profiles": [
           {
             "id": "cpu",

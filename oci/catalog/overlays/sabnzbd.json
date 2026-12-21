@@ -34,10 +34,10 @@
       "en_US": "SABnzbd is an automated Usenet download manager designed to streamline handling NZB files. Once an NZB file is added, it automatically downloads, verifies, repairs, and extracts the files without requiring manual intervention. It organizes completed files into designated folders for easy access."
     },
     "screenshots": [
-      "https://sabnzbd.org/images/landing/screenshots/interface.png",
-      "https://sabnzbd.org/images/landing/screenshots/phone-interface.png",
-      "https://sabnzbd.org/images/landing/screenshots/history-details.png",
-      "https://sabnzbd.org/images/landing/screenshots/file-lists.png"
+      "https://sabnzbd.org/images/landing/screenshots/interface.webp",
+      "https://sabnzbd.org/images/landing/screenshots/phone-interface.webp",
+      "https://sabnzbd.org/images/landing/screenshots/history-details.webp",
+      "https://sabnzbd.org/images/landing/screenshots/file-lists.webp"
     ]
   }
 }

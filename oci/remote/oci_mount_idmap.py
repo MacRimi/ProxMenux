@@ -94,26 +94,47 @@ def mapped_host_ids(mount, uid, gid, unprivileged=True):
 
 
 def application_ids(deployment, template=None, config=None):
-    """The installer profile/environment overrides the effective init identity."""
+    """The identity the application writes with: the image user, then the
+    oci-compose user, the volume owner of the recipe, a user or group set in
+    Proxmox and PUID/PGID-style variables, each taking the place of the one
+    before. What the user set wins over what the recipe says."""
     import oci_runtime_settings as runtime
+    # The user map of an unprivileged container covers IDs 0-65535 only; a
+    # privileged one runs with the host's IDs.
+    privileged=deployment.get('security',{}).get('unprivileged',True) is False
+    upper=LIMIT if privileged else CONTAINER_IDS
     uid,gid=runtime._config_ids(config)
     runtime_user=str((template or {}).get('proxmox',{}).get('installer_profile',{}).get('runtime',{}).get('user') or '')
     if re.fullmatch(r'[0-9]+:[0-9]+', runtime_user):
         uid,gid=map(int,runtime_user.split(':'))
+    owner=(template or {}).get('proxmox',{}).get('installer_profile',{}).get('volume_owner',{})
+    if any(isinstance(v,bool) or not re.fullmatch(r'[0-9]{1,10}',str(v)) or not 0<=int(v)<CONTAINER_IDS
+           for v in (owner.get(key) for key in ('uid','gid') if key in owner)):
+        raise ValueError(translate('The application user or group is outside the supported range'))
+    uid,gid=int(owner.get('uid',uid)),int(owner.get('gid',gid))
+    for line in deployment.get('custom_lxc',[]):
+        key,_,value=line.partition(':')
+        value=value.strip()
+        if key.strip() in ('lxc.init.uid','lxc.init.gid') and re.fullmatch(r'[0-9]{1,10}',value):
+            if int(value)>=upper:
+                raise ValueError(f"{translate('The application user or group is outside the supported range')}: {key.strip()}: {value}")
+            if key.strip()=='lxc.init.uid': uid=int(value)
+            else: gid=int(value)
     env={v['name']:v.get('value') for v in deployment.get('environment',[])}
     for kind,names in (('u',('PUID','USER_ID','UID')),('g',('PGID','GROUP_ID','GID'))):
         selected=[env[n] for n in names if env.get(n) not in (None,'')]
         if selected:
+            name=[n for n in names if env.get(n) not in (None,'')][-1]
             text=str(selected[-1])
-            if not re.fullmatch(r'[0-9]{1,10}',text) or int(text)>=CONTAINER_IDS:
-                raise ValueError(translate('The application user or group is outside the supported range'))
+            if not re.fullmatch(r'[0-9]{1,10}',text):
+                raise ValueError(f"{translate('The application user or group is not numeric')}: {name}={text}")
+            if int(text)>=upper:
+                raise ValueError(f"{translate('The application user or group is outside the supported range')}: {name}={text}")
             if kind=='u': uid=int(text)
             else: gid=int(text)
-    owner=(template or {}).get('proxmox',{}).get('installer_profile',{}).get('volume_owner',{})
-    resolved=(owner.get('uid',uid),owner.get('gid',gid))
-    if any(isinstance(v,bool) or not re.fullmatch(r'[0-9]{1,10}',str(v)) or not 0<=int(v)<CONTAINER_IDS for v in resolved):
+    if not (0<=uid<upper and 0<=gid<upper):
         raise ValueError(translate('The application user or group is outside the supported range'))
-    return tuple(map(int,resolved))
+    return uid,gid
 
 
 def _filesystem(source):
@@ -163,8 +184,9 @@ def _archive_config(deployment,template,archive):
     gid=int(group) if group.isdigit() else 0
     env={v['name']:v.get('value') for v in deployment.get('environment',[])}
     owner=(template or {}).get('proxmox',{}).get('installer_profile',{}).get('volume_owner',{})
-    known_u=known_u or owner.get('uid') is not None or any(env.get(n) not in (None,'') for n in ('PUID','USER_ID','UID'))
-    known_g=known_g or owner.get('gid') is not None or any(env.get(n) not in (None,'') for n in ('PGID','GROUP_ID','GID'))
+    overrides={line.partition(':')[0].strip() for line in deployment.get('custom_lxc',[])}
+    known_u=known_u or owner.get('uid') is not None or 'lxc.init.uid' in overrides or any(env.get(n) not in (None,'') for n in ('PUID','USER_ID','UID'))
+    known_g=known_g or owner.get('gid') is not None or 'lxc.init.gid' in overrides or any(env.get(n) not in (None,'') for n in ('PGID','GROUP_ID','GID'))
     if not (known_u and known_g) and any(m.get('idmap') and m.get('create_if_missing') and not Path(m['source']).exists()
                                        for m in deployment.get('mounts',[])):
         raise ValueError(translate('The image application UID and GID must be known before creating an ID-mapped host directory'))
@@ -226,6 +248,8 @@ def create_host_directory(mount,deployment,template=None,config=None):
             raise ValueError(translate('The host directory does not exist'))
         return False
     owners=mapped_host_ids(mount,*application_ids(deployment,template,config)) if mount.get('idmap') else None
+    import oci_host_mounts as host_mounts
+    host_mounts.refuse_unmounted(str(path))
     try:
         path.mkdir(parents=True,exist_ok=False,mode=0o775)
     except FileExistsError:

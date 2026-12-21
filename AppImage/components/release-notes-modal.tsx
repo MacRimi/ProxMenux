@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
-import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search } from "lucide-react"
+import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History } from "lucide-react"
 import { Checkbox } from "./ui/checkbox"
 import { useT } from "../lib/i18n/provider"
 import { APP_VERSION } from "../lib/version"
@@ -19,6 +19,26 @@ interface ReleaseNote {
 }
 
 export const CHANGELOG: Record<string, ReleaseNote> = {
+  "1.3.0": {
+    date: "December 20, 2026",
+    changes: {
+      added: [
+        "Virtual machines from official cloud images and from templates with cloud-init or Cloudbase-Init, in the menu and the Monitor.",
+        "ProxMenux plugins in the Catalog: EasyZFS inside the Storage page, ProxDnx and AOOSTAR LCD cards, and blocks that plugins add to the Monitor pages.",
+        "Disk Manager replaces and mirrors the ZFS boot disks of Proxmox.",
+        "The firewall of each VM and LXC (contributed by @Vaso73), storage analysis and cleanup, and snapshots with an age warning (contributed by @jcastro).",
+        "The image updates of an OCI application can be blocked while it is still announced (contributed by @jcastro), and 27 applications join the catalog.",
+      ],
+      changed: [
+        "OCI manager Apps: updates keep what you change in Proxmox, list the Proxmox snapshots they would remove and ask first, and Modify adds a private network.",
+        "The Hardware page maps the memory slots and watches every processor; high CPU alerts name the busiest processes and Telegram can deliver notices without sound (contributed by @jcastro).",
+      ],
+      fixed: [
+        "Security hardening of ProxMenux Monitor: a saved AI key is only sent to the address it was saved with (reported by Nguyễn Hưng), read-only accounts see variable names without their values, and a damaged login file keeps the Monitor closed.",
+        "Interrupted OCI operations recover without losing data, also on containers created before Proxmox VE 9.3.",
+      ],
+    },
+  },
   "1.2.9": {
     date: "November 30, 2026",
     changes: {
@@ -384,44 +404,34 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
 // that haven't been curated by hand.
 const CURRENT_VERSION_FEATURES = [
   {
-    icon: <Shield className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.users",
-    text: "Several users, each with a profile — local users, Proxmox VE accounts and OpenID Connect sign-in, with fixed or custom profiles that choose what each one sees and does, and an access log of who did what.",
-  },
-  {
-    icon: <Package className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.menuxTab",
-    text: "Menux tab — everything ProxMenux can install or run in one place: OCI applications, virtual machines and Community Scripts, each with its own sheet and installed from the Monitor.",
-  },
-  {
     icon: <Server className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.lxcFromMonitor",
-    text: "Create and remove LXC from the Monitor — new containers from an official Proxmox template, OCI containers as their own type, and a compact list of VMs and LXC.",
+    key: "releaseNotes.currentFeatures.cloudImageVms",
+    text: "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
   },
   {
-    icon: <DatabaseBackup className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.pbsMonitor",
-    text: "Proxmox Backup Server — the Monitor runs on a PBS with its own accounts and profiles, and shows its network and hardware.",
+    icon: <Puzzle className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.pluginsCatalog",
+    text: "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
   },
   {
-    icon: <Cpu className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.arm64",
-    text: "ARM64 — ProxMenux Monitor runs natively on ARM64 hosts (contributed by @domotick and @jcastro), and an ARM host is offered only what runs on ARM.",
+    icon: <Shield className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.guestFirewall",
+    text: "Firewall of each VM and LXC — its rules, aliases, IP sets and filtering options are edited from its details in the Monitor (contributed by @Vaso73).",
+  },
+  {
+    icon: <HardDrive className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.storageBootDisks",
+    text: "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
   },
   {
     icon: <RefreshCw className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.ociEngine",
-    text: "OCI manager Apps — Update and Modify work on Proxmox VE 9.2.33 and later, updates are faster, a failed update restores the previous installation by itself, and many new applications join the catalog.",
+    key: "releaseNotes.currentFeatures.ociUpdateProtection",
+    text: "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
   },
   {
-    icon: <Bell className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.notifications",
-    text: "Notifications — Telegram rich cards and a topic for each category in a supergroup (contributed by @devil1210 and @ilopmar), and Rich messages for Apprise.",
-  },
-  {
-    icon: <Languages className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.russian",
-    text: "Russian — the Monitor, its notifications, the console menus and the documentation are available in Russian (suggested by @Umnov91).",
+    icon: <Cpu className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.hardwareMemoryCpu",
+    text: "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several.",
   },
 ]
 

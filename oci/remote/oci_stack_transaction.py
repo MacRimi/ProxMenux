@@ -76,6 +76,19 @@ def recover_state(path, state, adapter):
         raise ValueError(translate('The journal has an incomplete recovery state'))
     if state['replacement_intent'] and (not state['stop_intent'] or set(state.get('backups', {})) != ids):
         raise ValueError(translate('Stack backups are missing; a partial restore is not allowed'))
+    held = state.get('start_at_boot_held', [])
+    if not isinstance(held, list) or not {str(vmid) for vmid in held} <= ids:
+        raise ValueError(translate('The journal has an incomplete recovery state'))
+    if hasattr(adapter, 'release_stale_locks'):
+        adapter.release_stale_locks(state)
+    if not state['stop_intent'] and not state['replacement_intent']:
+        # No member was stopped: nothing is restored, and a change made in
+        # Proxmox meanwhile stays; the members are only identified.
+        getattr(adapter, 'check_untouched', adapter.validate)(state['plan'])
+        save(path, state, 'rolled-back')
+        if hasattr(adapter, 'finalize'):
+            adapter.finalize(state)
+        return state
     adapter.validate(state['plan'])
     if state['replacement_intent'] and hasattr(adapter, 'verify_backups'):
         msg_info(translate('Verifying the backups...'))
@@ -83,7 +96,9 @@ def recover_state(path, state, adapter):
         msg_ok(translate('Backups verified'))
     save(path, state, 'recovering')
     try:
-        if state['stop_intent']:
+        # Keeping the current state leaves running what was restored and
+        # started already; only what should run and does not is started.
+        if state['stop_intent'] and not getattr(adapter, 'keep_current', False):
             msg_info(translate('Stopping the stack...'))
             for vmid in state['plan']['stop_order']:
                 adapter.stop(vmid)
@@ -93,13 +108,18 @@ def recover_state(path, state, adapter):
                 backup = state['backups'].get(str(vmid))
                 if backup is None:
                     raise ValueError(translate('A stack backup is missing; a partial restore is not allowed'))
+            keep = getattr(adapter, 'keep_current', False)
             for vmid in state['plan']['start_order']:
-                msg_info(f"{translate('Restoring')} {member(adapter, vmid)}...")
+                msg_info(f"{translate('Checking') if keep else translate('Restoring')} {member(adapter, vmid)}...")
                 adapter.restore(vmid, state['backups'][str(vmid)], state['id'])
-                msg_ok(f"{translate('Restored:')} {member(adapter, vmid)}")
+                msg_ok(f"{translate('Current state kept:') if keep else translate('Restored:')} {member(adapter, vmid)}")
             msg_info(translate('Restoring the stack records...'))
             adapter.restore_contracts(state['plan'], state['id'])
             msg_ok(translate('Stack records restored'))
+        if held and not state['replacement_intent'] and hasattr(adapter, 'give_back_start_at_boot'):
+            # The backups carry the start at boot of each member; without a
+            # restore, the one the operation turned off is given back.
+            adapter.give_back_start_at_boot(held)
         if state['stop_intent']:
             msg_info(translate('Returning the containers to their previous state...'))
             adapter.restore_running_state(state['running'], state['plan']['start_order'])
@@ -144,6 +164,18 @@ def _apply(path, plan, adapter):
             adapter.prepare_changed_stack(state)
             save(path, state, 'preparing')
             adapter.validate(plan)
+        if hasattr(adapter, 'check_snapshots'):
+            # Once every member that is replaced is known.
+            adapter.check_snapshots(state)
+        if hasattr(adapter, 'learn_healthchecks'):
+            # Asked while the stack still runs: how each application answers
+            # now is how it is checked after the operation and after a rollback.
+            state['learned_checks'] = adapter.learn_healthchecks(state['running'])
+            save(path, state, 'preparing')
+        if hasattr(adapter, 'check_restore_room'):
+            # Room to restore every member should the operation fail, checked
+            # while nothing is stopped.
+            adapter.check_restore_room()
         state['stop_intent'] = True
         save(path, state, 'stopping')
         msg_info(translate('Stopping the stack...'))
@@ -161,6 +193,13 @@ def _apply(path, plan, adapter):
         adapter.verify_backups(state['backups'])
         adapter.validate(plan)
         msg_ok(translate('Backups verified'))
+        if hasattr(adapter, 'hold_start_at_boot'):
+            # A host that restarts while the members are replaced must not
+            # start any of them: the recovery restores them all from their
+            # backups, and what they wrote since would be lost.
+            state['start_at_boot_held'] = adapter.starts_at_boot()
+            save(path, state, 'backing-up')
+            adapter.hold_start_at_boot(state['start_at_boot_held'])
         state['replacement_intent'] = True
         save(path, state, 'replacing')
         for vmid in plan['start_order']:

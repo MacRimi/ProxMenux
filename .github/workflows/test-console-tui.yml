@@ -10,6 +10,11 @@ on:
       - '.github/workflows/test-console-tui.yml'
       - 'AppImage/scripts/console_*.py'
       - 'AppImage/scripts/flask_server.py'
+      - 'AppImage/scripts/zram_metrics.py'
+      - 'AppImage/scripts/memory_info.py'
+      - 'AppImage/scripts/audit_inventory.py'
+      - 'AppImage/scripts/tests/test_zram_metrics.py'
+      - 'AppImage/scripts/tests/test_memory_info.py'
       - 'AppImage/scripts/tests/test_console_metrics.py'
       - 'AppImage/scripts/tests/test_console_snapshot.py'
       - 'AppImage/scripts/tests/test_console_render.py'
@@ -31,6 +36,11 @@ on:
       - '.github/workflows/test-console-tui.yml'
       - 'AppImage/scripts/console_*.py'
       - 'AppImage/scripts/flask_server.py'
+      - 'AppImage/scripts/zram_metrics.py'
+      - 'AppImage/scripts/memory_info.py'
+      - 'AppImage/scripts/audit_inventory.py'
+      - 'AppImage/scripts/tests/test_zram_metrics.py'
+      - 'AppImage/scripts/tests/test_memory_info.py'
       - 'AppImage/scripts/tests/test_console_metrics.py'
       - 'AppImage/scripts/tests/test_console_snapshot.py'
       - 'AppImage/scripts/tests/test_console_render.py'
@@ -70,6 +80,10 @@ jobs:
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_console_metrics.py -v
       - name: Test console snapshot publisher
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_console_snapshot.py -v
+      - name: Test zram metrics reader
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_zram_metrics.py -v
+      - name: Test installed memory reader
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_memory_info.py -v
       - name: Test console renderer
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_console_render.py -v
       - name: Test console graphs

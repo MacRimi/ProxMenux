@@ -43,7 +43,7 @@
       "Registra un destino webhook de Proxmox en <code>/etc/pve/notifications.cfg</code>. Sin HTTPS usa <code>POST http://127.0.0.1:8008/api/notifications/webhook</code>; con HTTPS usa el receptor HTTP local del puerto 8009. Las notificaciones PVE entran en el proceso de envío del Monitor. Consulta <pvelink>Integración del webhook de PVE</pvelink>.",
       "Inicia el hilo de envío en segundo plano, que consulta la cola y procesa cada evento según el esquema anterior."
     ],
-    "activeAlt": "Tarjeta de notificaciones activada con pestañas de canales, nombre visible y opciones avanzadas de IA",
+    "activeShotAlt": "Tarjeta Notifications tras activarla: insignia Active, las seis pestañas de canales, Display name, Notification language, el interruptor AI enhancement y Notification history",
     "activeCaption": "Estado activo: pestañas de canales en la parte superior (Telegram / Gotify / Discord / correo electrónico / Pushover / Apprise), campo Nombre para mostrar, lista de categorías de cada canal y sección desplegable <em>Avanzado: mejora con IA</em>."
   },
   "sources": {
@@ -125,7 +125,7 @@
     "groupAlt": "Formulario de canal Telegram con Bot Token (enmascarado), Chat ID negativo prefijado con -100 indicando un supergrupo, e ID de tema predeterminado 3 como destino general",
     "groupCaption": "Supergrupo — el Chat ID empieza con <code>-100…</code>, el <em>ID de tema predeterminado</em> fija el hilo general y cada categoría puede usar su propio tema.",
     "step3Title": "3 · Guarda y prueba",
-    "step3Body": "Pega el token del bot y el ID del chat en Telegram, guarda y pulsa <em>Enviar prueba</em>. El mensaje debería llegar en un segundo; si no, el Historial muestra el motivo del fallo, como token inválido, bot fuera del grupo o bloqueo por el usuario."
+    "step3Body": "Pega el token del bot y el ID del chat en Telegram, guarda y pulsa <em>Enviar prueba</em>. El mensaje debería llegar en un segundo; si no, el Historial muestra el motivo del fallo, como token inválido, bot fuera del grupo o bloqueo por el usuario. La opción <em>Notificaciones silenciosas</em> está desactivada por defecto. Si la activas, los mensajes INFO y WARNING y los avisos de recuperación (OK) llegan sin sonido y las alertas CRITICAL mantienen el ajuste de sonido habitual."
   },
   "discord": {
     "heading": "Discord",
@@ -366,7 +366,7 @@
       },
       {
         "group": "Recursos",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Si hay datos, la alerta <code>cpu_high</code> del Monitor de salud indica qué procesos consumen más CPU (hasta 3). Muestra el nombre, el PID y el porcentaje de la CPU total del host que usa cada uno, sin incluir la línea de comandos."
       },
       {
         "group": "Almacenamiento",

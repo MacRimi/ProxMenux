@@ -85,6 +85,9 @@ _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Readings that carry secrets or another action's output.
 _READING = {
     "/api/auth/oidc/config": "admin",
+    "/api/plugins": "admin",
+    "/api/plugins/catalog": "admin",
+    "/api/plugins/repositories": "admin",
     "/api/audit/changes": "admin",
     "/api/audit/checks": "admin",
     "/api/audit/compare": "admin",
@@ -111,9 +114,17 @@ _READING = {
     "/api/plain-lxc/v1/context": "admin",
     "/api/plain-lxc/v1/status": "admin",
     "/api/plain-lxc/v1/log": "admin",
+    "/api/cloud-vm/v1/context": "admin",
+    "/api/cloud-vm/v1/status": "admin",
+    "/api/cloud-vm/v1/log": "admin",
+    "/api/zfs-boot/v1/context": "admin",
+    "/api/zfs-boot/v1/status": "admin",
     "/api/vms/<int:vmid>/remove-preview": "admin",
     "/api/vms/<int:vmid>/remove-operation": "admin",
     "/api/vms/<int:vmid>/backups/delete-status": "backup",
+    # What an application prints may include its passwords, or a login link.
+    "/api/lxc/<int:vmid>/console-log": "guests",
+    "/api/oci/installed/<app_id>/logs": "guests",
     "/api/host-backups/archives/<path:archive_id>/download": "backup",
     "/api/host-backups/pbs-encryption/download-keyfile": "backup",
     "/api/host-backups/remote-archives/export/<task_id>/download": "backup",
@@ -131,12 +142,14 @@ _AREA = {
     "/api/platform": BASE,
     "/api/system": BASE,
     "/api/monitor-links": BASE,
+    # Each plugin tab is filtered by the area of its plugin.
+    "/api/plugins/pages/": BASE,
+    "/api/plugins/blocks/": BASE,
     "/api/proxmenux/": BASE,
     "/api/updates/post-install": BASE,
     "/api/security/": BASE,
     "/api/ssl/": BASE,
     "/api/terminal/": BASE,
-    "/api/scripts/": BASE,
     "/api/lxc-updates/": BASE,
     "/api/apps/github-token": BASE,
     "/api/apps/categories": BASE,
@@ -195,6 +208,7 @@ _ACTION = {
     "/api/auth/profile": SELF,
     "/api/ssl/": "admin",
     "/api/monitor-links": "admin",
+    "/api/plugins": "admin",
     "/api/apps/custom-links": "admin",
     "/api/apps/github-token": "admin",
     "/api/notifications/": "admin",
@@ -207,17 +221,28 @@ _ACTION = {
     "/api/proxmenux/snippets-storage": "admin",
     "/api/system/power/": "admin",
     "/api/plain-lxc/v1/": "admin",
+    "/api/cloud-vm/v1/": "admin",
+    "/api/zfs-boot/v1/": "admin",
     # Scripts and tools.
-    "/api/scripts/": "execute",
+    "/api/storage/cleanup/": "admin",
+    "/api/storage/analysis/": "admin",
+    "/api/storage/contents/": "admin",
     "/api/storage/smart/": "execute",
     "/api/managed-installs/refresh": "execute",
     "/api/oci/deploy": "execute",
     # VMs, LXC and their apps.
     "/api/vms/<int:vmid>/remove": "admin",
     "/api/vms/<int:vmid>/disable-removal-protection": "admin",
+    "/api/vms/<int:vmid>/firewall/objects": "admin",
+    "/api/vms/<int:vmid>/firewall/rules": "admin",
+    "/api/vms/<int:vmid>/firewall/settings": "admin",
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
+    # Restoring the mark rewrites the Notes, as editing them does.
+    "/api/lxc/<int:vmid>/oci-mark": "guests",
     "/api/oci/installed/": "guests",
+    # Confirming that a container is the app's own lets it be managed as a guest.
+    "/api/oci/installed/<app_id>/adopt": "guests",
     # Backups.
     "/api/host-backups/": "backup",
     "/api/vm-backup-jobs": "backup",
@@ -229,12 +254,19 @@ _ACTION = {
     "/api/system/pve-update": "update",
     "/api/proxmenux/self-update/": "update",
     "/api/lxc-updates/": "update",
+    "/api/lxc/<int:vmid>/oci-update-protection": "update",
     "/api/lxc-apps/dockerhub-tag-preview": "update",
     "/api/vms/<int:vmid>/updates/": "update",
     "/api/vms/<int:vmid>/bulk-update": "update",
     "/api/oci/installed/<app_id>/update": "update",
     # Terminals, scripts and updates ask for a ticket first.
     "/api/terminal/ticket": TICKET,
+}
+
+# Actions whose need depends on the method of the exact rule.
+_METHOD_ACTION = {
+    # Removing an app destroys its container, as removing a guest does.
+    ("DELETE", "/api/oci/installed/<app_id>"): "admin",
 }
 
 
@@ -264,6 +296,8 @@ def classify(rule, method):
     method = (method or "GET").upper()
     if method in _READ_METHODS:
         return _READING.get(rule, "view")
+    if (method, rule) in _METHOD_ACTION:
+        return _METHOD_ACTION[(method, rule)]
     prefix = _longest(_ACTION, rule)
     return _ACTION[prefix] if prefix is not None else None
 
@@ -283,5 +317,5 @@ def allows(permissions, need, signed_in=False, areas=BASE):
     if need == SELF:
         return signed_in or "admin" in permissions
     if need == TICKET:
-        return bool(permissions & {"execute", "update", "terminal", "backup"})
+        return bool(permissions & {"execute", "guests", "update", "terminal", "backup"})
     return need in permissions

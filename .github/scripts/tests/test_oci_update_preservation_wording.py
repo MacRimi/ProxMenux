@@ -61,7 +61,8 @@ class RecreationWording(unittest.TestCase):
                              info=lambda message: events.append(('info', message)))
         scope = {'__package__': 'proxmenux_oci', '__file__': str(RECREATE), 'Path': Path, 're': re,
                  'translate': lambda text: text, 'copy': copy}
-        with patch.dict(sys.modules, {'proxmenux_oci.catalog': catalog_module}):
+        with patch.object(sys, 'path', [str(ROOT / 'oci/src'), *sys.path]), \
+                patch.dict(sys.modules, {'proxmenux_oci.catalog': catalog_module}):
             try:
                 extracted(RECREATE, 'refresh_template', scope)(candidate, ui)
             except ValueError as error:
@@ -129,6 +130,7 @@ class UpdateWording(unittest.TestCase):
         instances = ModuleType('oci_instances')
         instances.ROOT = Path('/inert')
         instances.read = lambda root, vmid: {'status': 'installed'}
+        instances.updates_blocked = lambda record: False
         instances.command = lambda *args: b'description: owned'
         reconcile = ModuleType('oci_instance_reconcile')
         reconcile.propose = lambda *args: None
@@ -137,9 +139,11 @@ class UpdateWording(unittest.TestCase):
                  'translate': lambda text: text, 'check_selected': lambda project, row: row,
                  '_selected_configuration': lambda vmid: instances.command('pct', 'config', str(vmid)),
                  'images': SimpleNamespace(offer_removal=lambda *args: None),
-                 'carry_records': lambda project, **options: {},
-                 '_work_backup_ready': lambda project, ui, vmid: True,
+                 'carry_records': lambda project, vmids=None, **options: dict.fromkeys(vmids or (), 'current'),
+                 '_work_backup_ready': lambda project, ui, vmid, update=False: True,
                  '_apply_recommended': lambda project, ui, vmid, record: True,
+                 '_replaces_container': lambda project, vmid, proposal=None, config=None: True,
+                 '_snapshots_consent': lambda project, ui, vmids, title, replaced=True: [],
                  '_run_lifecycle': lambda command, title: events.append(('run', command, title)) or True}
         row = {'vmid': 101, 'reason': 'matched', 'stack': False, 'pending': False, 'status': 'installed'}
         decision = False
@@ -147,7 +151,8 @@ class UpdateWording(unittest.TestCase):
             events.append(('review', message, title, kwargs))
             return decision
         ui = SimpleNamespace(review=review, unattended=True)
-        with patch.dict(sys.modules, {'oci_instances': instances, 'oci_instance_reconcile': reconcile}):
+        with patch.dict(sys.modules, {'oci_instances': instances, 'oci_instance_reconcile': reconcile,
+                                      'oci_work_backup': SimpleNamespace(unreleased=lambda *_: [])}):
             manage = extracted(MANAGE, 'manage_instance', scope)
             self.assertFalse(manage(ROOT / 'oci', ui, row, action='update'))
             self.assertEqual(events, [('review', PREVIEW, 'Update OCI', {'question': 'Update now?', 'default': True})])
@@ -160,16 +165,22 @@ class UpdateWording(unittest.TestCase):
     def test_noop_image_digest_returns_before_any_backup_or_apply(self):
         events = []
         record = {'status': 'installed', 'observed': {'image': {'manifest_digest': 'sha256:current'}}}
-        instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root: nullcontext(),
-                                    read=lambda root, vmid: record, command=lambda *args: b'arch: amd64')
+        instances = SimpleNamespace(ROOT=Path('/inert'), locked=lambda root, timeout=0: nullcontext(), OPERATION_WAIT=0,
+                                    require_updates_allowed=lambda root, record: None,
+                                    read=lambda root, vmid: record, command=lambda *args: b'arch: amd64',
+                                    await_watchdog_start=lambda vmids, timeout=None: None)
         transaction = SimpleNamespace(log=lambda text: None, candidate_contract=lambda *args: {'deployment': {}},
-                                      external_changes=lambda *args: {}, preflight=lambda *args: None,
+                                      external_changes=lambda *args: {}, preflight=lambda *args, **kwargs: None,
+                                      warn_nearly_full=lambda *args: [], report_result=events.append,
                                       require_backup_space=lambda *args: self.fail('backup space checked on no-op'),
                                       apply=lambda *args, **kwargs: self.fail('apply on no-op'))
         scope = {'instances': instances, 'transaction': transaction,
                  'native_reads': SimpleNamespace(session=lambda **kwargs: nullcontext()),
                  'translate': lambda text: text,
                  'msg_info': lambda text: events.append(text), 'msg_ok': lambda text: events.append(text),
+                 'adopt_proxmox_changes': lambda record, config, vmid: (record, config),
+                 'in_place_changes': lambda record, desired, config, operation: (None, None),
+                 'next_version': lambda desired, **kwargs: None,
                  'resolve_archive': lambda desired, config, current, check, **kwargs: (None, current),
                  'kept_settings': lambda *args: self.fail('kept settings on no-op')}
         for enabled in (False, True):
@@ -177,6 +188,7 @@ class UpdateWording(unittest.TestCase):
                 scope['layer_cache'] = SimpleNamespace(enabled=lambda: enabled)
                 extracted(UPDATE, 'update', scope)(101, keep_backup='not-a-real-storage')
         self.assertIn('The image is already up to date; nothing was changed.', events)
+        self.assertIn('up-to-date', events)
 
     def test_new_keys_extracted_and_shipped_and_missing_locale_fallback(self):
         generator = runpy.run_path(str(ROOT / '.github/scripts/build_translation_cache.py'))

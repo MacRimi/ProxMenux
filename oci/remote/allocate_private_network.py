@@ -98,6 +98,24 @@ def existing_networks() -> list[ipaddress.IPv4Network]:
     return networks
 
 
+def private_networks():
+    """Bridge and subnet pairs the stack installer can allocate."""
+    for index in range(178):
+        yield f"vmbr{10 + index}", ipaddress.ip_network(f"10.77.{index}.0/24")
+
+
+def free_network(
+    bridges: set[str],
+    occupied: list[ipaddress.IPv4Network],
+) -> tuple[str, ipaddress.IPv4Network] | None:
+    """The first ProxMenux private bridge and /24 that nothing uses yet."""
+    for bridge, candidate in private_networks():
+        if bridge in bridges or any(candidate.overlaps(item) for item in occupied):
+            continue
+        return bridge, candidate
+    return None
+
+
 def allocate_network(
     deployment: dict,
     bridges: set[str],
@@ -111,14 +129,7 @@ def allocate_network(
     if original.prefixlen != 24:
         raise ValueError(translate("Automatic private network allocation requires a /24 subnet"))
 
-    selected: tuple[str, ipaddress.IPv4Network] | None = None
-    for index in range(0, 178):
-        bridge = f"vmbr{10 + index}"
-        candidate = ipaddress.ip_network(f"10.77.{index}.0/24")
-        if bridge in bridges or any(candidate.overlaps(item) for item in occupied):
-            continue
-        selected = bridge, candidate
-        break
+    selected = free_network(bridges, occupied)
     if selected is None:
         raise SystemExit(translate("No free ProxMenux private /24 network is available"))
 

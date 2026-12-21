@@ -23,8 +23,7 @@
   },
   "topRow": {
     "heading": "Linha superior: resumo do armazenamento",
-    "intro": "Ao abrir, quatro cartões resumem capacidade total, utilização local, utilização remota e inventário de discos físicos. Dão respostas rápidas; os cartões abaixo contêm os detalhes.",
-    "imageAlt": "Aba Armazenamento com quatro cartões: capacidade total, utilização local, utilização remota e discos físicos",
+    "intro": "Ao abrir, quatro cartões resumem capacidade total, utilização local, utilização remota e inventário de discos físicos. Dão respostas rápidas; os cartões abaixo contêm os detalhes. Para verificar o host, os administradores podem selecionar “Analisar espaço” acima dos cartões. Para um contêiner LXC ou uma VM em execução, o mesmo botão aparece abaixo do indicador de uso do disco na tela de detalhes.",
     "imageCaption": "Linha superior: capacidade total e número de discos, bytes usados localmente e remotamente e discos físicos por tipo com resumo do estado.",
     "headerCard": "Cartão",
     "headerWhat": "O que mostra",
@@ -53,6 +52,18 @@
     ],
     "calloutTitle": "Excluir um armazenamento do monitoramento",
     "calloutBody": "O menu de cada armazenamento permite marcá-lo como <em>excluído do monitoramento</em>. A definição fica em <code>excluded_storages</code> e é aplicada pelo painel e Health Monitor: sem notificações nem efeito no estado geral."
+  },
+  "cleanup": {
+    "heading": "Liberar espaço em uma máquina",
+    "steps": "Como administrador, abra <strong>Analisar espaço</strong> no host, em um LXC local ou em uma VM Linux e escolha <strong>Liberar espaço</strong>. Os convidados precisam estar em execução e sem bloqueios. Para uma VM, faça primeiro a análise com o agente convidado do QEMU. Selecione as categorias e confira a prévia. Marque a caixa do aviso e confirme em até dois minutos. A limpeza inclui apenas as categorias disponíveis.",
+    "apt": "<code>apt-get clean</code> exclui os arquivos dos pacotes baixados.",
+    "images": "<code>docker image prune --force</code> exclui as imagens sem tag que nenhum contêiner usa.",
+    "builder": "<code>docker builder prune --force</code> exclui os itens sem referências do cache de compilação.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> exclui os logs arquivados cuja primeira entrada foi registrada há mais de 30 dias.",
+    "journalTitle": "Você pode perder entradas recentes",
+    "journalWarning": "O sistema usa a data de início do arquivo ou uma data anterior dos metadados do arquivo. O arquivo é excluído por inteiro, mesmo que contenha entradas de ontem.",
+    "kept": "A limpeza preserva os pacotes instalados, os contêineres, as imagens com tag, as imagens usadas por contêineres parados, os volumes e os dados dos aplicativos.",
+    "paths": "A limpeza ignora caminhos compartilhados. Em um host com o Log2RAM do ProxMenux, o link local de <code>/var/log/journal</code> para <code>/var/hdd.journal</code> é aceito. No Alpine e em sistemas com <code>/bin</code> e <code>/usr/bin</code> separados, a análise pode funcionar mesmo quando faltam ferramentas ou caminhos necessários à limpeza."
   },
   "zfs": {
     "heading": "Cartão ZFS Pools",
@@ -104,7 +115,7 @@
     "smartIntro": "Ações disponíveis em três seções:",
     "smartItems": [
       "<strong>Executar teste SMART</strong> — dois botões. <em>Teste curto (~2 min)</em> espera pelo resultado e mostra-o no diálogo. <em>Teste alargado (segundo plano)</em> pode demorar horas em discos grandes, continua no servidor e avisa ao terminar.",
-      "<strong>Último teste</strong> — tipo, estado (<em>aprovado</em> / <em>falhou</em>) e data e hora da última execução.",
+      "<strong>Último teste</strong> mostra o tipo de teste e o resultado (<em>aprovado</em> ou <em>falhou</em>). Nos discos SAS, os testes em curso ou interrompidos mantêm o último resultado. O progresso aparece quando o disco o indica.",
       "<strong>Atributos SMART</strong> — tabela completa com ID, nome, valor, pior valor e estado normal, aviso ou crítico. SATA/SAS mostra a lista numerada. NVMe usa <code>nvme smart-log</code>: temperatura, reserva disponível, porcentagem usada, unidades lidas/escritas, leituras/escritas do host, tempo de ocupação do controlador, ciclos de energia, encerramentos inseguros, erros do suporte, entradas do registro de erros e tempo de temperatura composta em aviso/crítico."
     ],
     "pdfTitle": "Ver relatório SMART completo (PDF)",
@@ -224,6 +235,31 @@
         "section": "Observações permanentes",
         "endpoint": "/api/storage/observations",
         "source": "Tabela SQLite atualizada pelo Health Monitor a cada ciclo e conservada após resolver os erros ativos."
+      },
+      {
+        "section": "Analisar espaço · host",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "A análise somente de leitura mostra até oito dos maiores diretórios diretamente abaixo de <code>/</code> e ignora os demais pontos de montagem. O limite de 24 segundos e o tamanho máximo da resposta podem resultar em um relatório parcial."
+      },
+      {
+        "section": "Analisar espaço · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "A mesma análise é executada dentro do contêiner. Se estiver disponível, o Docker também pode estimar quanto espaço seria possível recuperar das imagens e do cache de compilação. Nada é excluído."
+      },
+      {
+        "section": "Analisar espaço · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Por padrão, o relatório consulta apenas os totais do agente convidado do QEMU armazenados em cache. Abrir o relatório não executa comandos dentro da VM."
+      },
+      {
+        "section": "Analisar a VM Linux",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "A análise somente de leitura dentro da VM Linux só começa a pedido explícito de um administrador. Ela requer o agente convidado do QEMU com <code>guest-exec</code> habilitado e os utilitários GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> e <code>du</code>) em <code>/usr/bin</code>."
+      },
+      {
+        "section": "Liberar espaço",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "A prévia é somente leitura. Um traço indica que não há uma estimativa confiável. O Docker pode incluir na estimativa imagens que serão preservadas. A variação do espaço livre em <code>/</code> pode diferir do espaço físico recuperado no host."
       }
     ],
     "outro": "Verificando a cadeia de coleta na máquina:",

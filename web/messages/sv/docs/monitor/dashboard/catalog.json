@@ -87,13 +87,13 @@
               ],
               [
                 "Appkategorier",
-                "<strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
+                "<strong>Nya de senaste 30 dagarna</strong>, <strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
               ]
             ]
           }
         },
         {
-          "p": "En ruta öppnar sitt avsnitt eller sin kategori: en lista med kort, en knapp <strong>Katalog</strong> för att gå tillbaka och antalet objekt. Ett avsnitt i menyn behåller menyns ordning och listar separat, under <strong>Externa skript</strong>, de skript från andra projekt som menyn kör. En kategori sorteras efter namn."
+          "p": "En ruta öppnar sitt avsnitt eller sin kategori: en lista med kort, en knapp <strong>Katalog</strong> för att gå tillbaka och antalet objekt. Ett avsnitt i menyn behåller menyns ordning och listar separat, under <strong>Externa skript</strong>, de skript från andra projekt som menyn kör. En kategori sorteras efter namn. <strong>Nya de senaste 30 dagarna</strong> listar de OCI-appar som är nya på den här värden, de nyaste först. Var och en försvinner från listan 30 dagar efter att den blev ny: från dagen den lades till i katalogen eller, om den är senare, dagen den här värden fick den."
         },
         {
           "figure": {
@@ -208,7 +208,7 @@
             "rows": [
               [
                 "OCI-program",
-                "Installationen i OCI manager Apps, i standardläge eller avancerat läge. Den kräver Proxmox VE 9.1 eller senare; på en äldre version stoppar installationen i terminalen med det meddelandet. Det installerade programmet hanteras sedan enligt beskrivningen i <ociMonitorLink>OCI manager Apps i ProxMenux Monitor</ociMonitorLink>."
+                "Installationen i OCI manager Apps, i standardläge eller avancerat läge. Den kräver Proxmox VE 9.1 eller senare; på en äldre version stoppar installationen i terminalen med det meddelandet. Det installerade programmet hanteras sedan enligt beskrivningen i <ociMonitorLink>OCI manager Apps i ProxMenux Monitor</ociMonitorLink>. Om du har behörighet att installera ser du vilka OCI-recept som redan är installerade på den här noden. Båda knapparna är då inaktiverade även när containern är stoppad. Ett program med flera containrar räknas bara en gång. Öppna OCI manager Apps i konsolmenyn om du vill installera en kopia till."
               ],
               [
                 "ProxMenux-verktyg eller VM",

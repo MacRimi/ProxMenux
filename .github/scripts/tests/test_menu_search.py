@@ -27,7 +27,10 @@ def load():
     module.BASE, module.SCRIPTS = ROOT, SCRIPTS
     module.OCI_INDEX = ROOT / "oci/catalog/index.json"
     module.HELPERS_CACHE = ROOT / "json/helpers_cache.json"
+    module.MONITOR_SCRIPTS = ROOT / "missing-monitor-scripts.json"
     module._translations = {}
+    # Every host runs the tests as an amd64 one; a test chooses ARM itself.
+    module.ARM = False
     return module
 
 
@@ -307,6 +310,200 @@ class ArchitectureTests(unittest.TestCase):
         self.assertGreater(len(everything_cs), len(helpers))
 
 
+class ArmOptionsTests(unittest.TestCase):
+    """On an ARM host the menu's own options that cannot run there are left out
+    of the search, of the Catalog tab and of the VM menus. An option that
+    declares nothing stays on every host."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.index = json.loads((SCRIPTS / "menus/search_index.json").read_text(encoding="utf-8"))
+        cache = json.loads((ROOT / "json/helpers_cache.json").read_text(encoding="utf-8"))
+        cls.has_arm = {item["slug"]: bool(item.get("has_arm")) for item in cache}
+
+    def titles(self, arm, cache=None):
+        search = load()
+        search.ARM = arm
+        if cache is not None:
+            search.HELPERS_CACHE = cache
+        return {item["english"] for item in search.own_entries()}
+
+    def printed(self, arm, *arguments, search=None):
+        search = search or load()
+        search.ARM = arm
+        output = io.StringIO()
+        with unittest.mock.patch("sys.argv", ["search_menu.py", *arguments]), \
+                unittest.mock.patch("sys.stdout", output):
+            search.main()
+        return output.getvalue()
+
+    def test_every_declared_architecture_is_a_known_one(self):
+        for item in self.index:
+            if "architectures" in item:
+                with self.subTest(item["title"]):
+                    self.assertTrue(item["architectures"])
+                    self.assertLessEqual(set(item["architectures"]), {"amd64", "arm64"})
+
+    def test_an_arm_host_leaves_out_what_cannot_run_there(self):
+        hidden = self.titles(arm=False) - self.titles(arm=True)
+        # x86 installers and the ProxMenux VM wizard, which builds q35 machines.
+        for title in ("TrueNAS SCALE", "Windows (UUP Dump)", "Windows (ISO)", "Ubuntu", "Linux (ISO)",
+                      "Synology DSM", "ZimaOS", "Create VM System macOS (OSX-PROXMOX)", "Create VM System NAS",
+                      "Create VM System Windows", "Create VM System Others (based Linux)",
+                      "Install/Update NVIDIA Drivers (Host + LXC)", "Add GPU to VM    (Intel | AMD | NVIDIA)",
+                      "Add Controller or NVMe PCIe to VM"):
+            self.assertIn(title, hidden)
+        # Cloud images and templates follow the architecture of the host.
+        for title in ("Create VM System Linux", "Create VM from cloud image", "Create VM from template",
+                      "Create LXC from template", "Add GPU to LXC   (Intel | AMD | NVIDIA)"):
+            self.assertNotIn(title, hidden)
+
+    def test_an_option_that_declares_nothing_stays_on_every_host(self):
+        arm = self.titles(arm=True)
+        for item in self.index:
+            if "architectures" not in item and not item.get("cs") and (SCRIPTS / item["script"]).is_file():
+                self.assertIn(item["title"], arm)
+
+    def test_an_option_that_runs_a_community_script_follows_its_catalog(self):
+        arm = self.titles(arm=True)
+        for item in self.index:
+            if item.get("cs") and "architectures" not in item and item["cs"] in self.has_arm:
+                with self.subTest(item["title"]):
+                    self.assertEqual(item["title"] in arm, self.has_arm[item["cs"]])
+        self.assertIn("PVE Host Backup", arm)
+
+    def test_without_the_community_scripts_catalog_its_options_stay(self):
+        arm = self.titles(arm=True, cache=ROOT / "missing-helpers-cache.json")
+        self.assertTrue({"Umbrel OS", "Home Assistant OS"} <= arm)
+
+    def test_without_its_own_copy_the_menu_reads_the_monitors(self):
+        search = load()
+        with tempfile.TemporaryDirectory() as directory:
+            search.HELPERS_CACHE = Path(directory) / "helpers_cache.json"
+            search.MONITOR_SCRIPTS = Path(directory) / "catalog_scripts.json"
+            scripts = json.loads((ROOT / "json/helpers_cache.json").read_text(encoding="utf-8"))
+            search.MONITOR_SCRIPTS.write_text(json.dumps({"ts": 0, "scripts": scripts}), encoding="utf-8")
+            with unittest.mock.patch("urllib.request.urlopen") as download:
+                lines = self.printed(True, "--unsupported", "debian-vm", search=search).splitlines()
+                arm = {item["title"] for item in json.loads(self.printed(True, "--list", search=search))}
+            download.assert_not_called()
+        self.assertIn("cs:debian-vm", lines)
+        self.assertIn("Umbrel OS", lines)
+        self.assertNotIn("Umbrel OS", arm)
+
+    def test_a_host_with_no_copy_downloads_it_for_the_menus(self):
+        search = load()
+        data = (ROOT / "json/helpers_cache.json").read_bytes()
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.read.return_value = data
+        with tempfile.TemporaryDirectory() as directory:
+            search.HELPERS_CACHE = Path(directory) / "helpers_cache.json"
+            with unittest.mock.patch("urllib.request.urlopen", return_value=response):
+                lines = self.printed(True, "--unsupported", "debian-vm", search=search).splitlines()
+            self.assertTrue(search.HELPERS_CACHE.is_file())
+        self.assertIn("cs:debian-vm", lines)
+
+    def test_an_amd64_host_keeps_every_option(self):
+        everything = {item["title"] for item in self.index if (SCRIPTS / item["script"]).is_file()}
+        self.assertEqual(self.titles(arm=False), everything)
+        self.assertEqual(self.printed(False, "--unsupported", "debian-vm"), "")
+
+    def test_the_catalog_list_says_where_an_option_runs(self):
+        listed = {item["title"]: item for item in json.loads(self.printed(False, "--list"))}
+        self.assertEqual(listed["TrueNAS SCALE"]["architectures"], ["amd64"])
+        self.assertEqual(listed["Create VM from cloud image"]["architectures"], [])
+        arm = {item["title"] for item in json.loads(self.printed(True, "--list"))}
+        self.assertNotIn("TrueNAS SCALE", arm)
+        self.assertIn("Create VM from cloud image", arm)
+
+    def run_bash(self, script, unsupported):
+        with tempfile.TemporaryDirectory() as directory:
+            listed = Path(directory) / "unsupported"
+            listed.write_text(unsupported, encoding="utf-8")
+            prelude = (f"UNSUPPORTED={shlex.quote(str(listed))}\n"
+                       "translate() { printf '%s' \"$1\"; }\n"
+                       "pmx_unsupported() { cat \"$UNSUPPORTED\"; }\n"
+                       "mapfile -t PMX_UNSUPPORTED < \"$UNSUPPORTED\"\n"
+                       + self.utils_function("pmx_option_supported"))
+            result = subprocess.run(["bash", "--noprofile", "--norc", "-c", prelude + script],
+                                    capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    @staticmethod
+    def utils_function(name):
+        utils = (SCRIPTS / "utils.sh").read_text(encoding="utf-8")
+        return re.search(rf"(?ms)^{name}\(\) \{{.*?^\}}\n", utils).group()
+
+    def system_tags(self, unsupported):
+        menu = (SCRIPTS / "menus/create_vm_menu.sh").read_text(encoding="utf-8")
+        parts = [re.search(r"(?ms)^declare -A VM_SYSTEM_TITLES=\(.*?^\)\n", menu).group(),
+                 re.search(r"(?ms)^function vm_supported_rows\(\) \{.*?^\}\n", menu).group(),
+                 re.search(r"(?ms)^    SYSTEM_OPTIONS=\(.*?^    \[\[ \$\{#EXTERNAL_OPTIONS\[@\]\} -gt 0 \]\][^\n]*\n", menu).group()]
+        rows = self.run_bash("".join(parts) + 'printf "%s\\n" "${SYSTEM_OPTIONS[@]}"\n', unsupported).stdout.split("\n")
+        return [tag for tag in rows[0:-1:2] if tag]
+
+    def test_the_vm_menu_offers_only_the_systems_that_run_here(self):
+        self.assertEqual(self.system_tags(""), ["1", "2", "3", "4", "5", "6"])
+        self.assertEqual(self.system_tags(self.printed(True, "--unsupported")), ["3", "4"])
+
+    def test_every_system_of_the_vm_menu_is_named_as_the_search_names_it(self):
+        menu = (SCRIPTS / "menus/create_vm_menu.sh").read_text(encoding="utf-8")
+        titles = re.findall(r'^  \[([0-9])\]="([^"]+)"$', menu, re.M)
+        self.assertEqual(len(titles), 5)
+        indexed = {item["title"] for item in self.index}
+        for tag, title in titles:
+            self.assertIn(title, indexed)
+            self.assertRegex(menu, rf'(?m)^      {tag} "\$\(translate "{re.escape(title)}"\)"$')
+
+    def linux_tags(self, unsupported):
+        selector = (SCRIPTS / "vm/select_linux_iso.sh").read_text(encoding="utf-8")
+        function = re.search(r"(?ms)^function select_linux_iso\(\) \{.*?^\}\n", selector).group()
+        stubs = ("_cell_width() { printf '%s' \"${#1}\"; }\n"
+                 "_pad_cell() { printf '%-*s' \"$2\" \"$1\"; }\n"
+                 "dialog() { printf '%s\\n' \"$@\" >> \"$UNSUPPORTED.dialog\"; return 1; }\n")
+        script = stubs + function + 'select_linux_iso || true\ncat "$UNSUPPORTED.dialog"\n'
+        arguments = self.run_bash(script, unsupported).stdout.split("\n")
+        rows = arguments[arguments.index("10") + 1:-1]
+        return [tag for tag in rows[0::2] if tag]
+
+    def test_the_linux_menu_offers_only_what_runs_here(self):
+        self.assertEqual(self.linux_tags(""), ["1", "2", "3", "6", "4", "5"])
+        unsupported = self.printed(True, "--unsupported", "archlinux-vm", "debian-vm", "ubuntu-vm")
+        self.assertIn("menu:Create VM System Linux", unsupported.splitlines())
+        self.assertIn("cs:debian-vm", unsupported.splitlines())
+        self.assertEqual(self.linux_tags(unsupported), ["2", "6", "5"])
+
+    def test_every_option_a_menu_filters_is_named_as_the_search_names_it(self):
+        indexed = {item["title"] for item in self.index}
+        named = []
+        for script in ("hw_grafics_menu.sh", "storage_menu.sh"):
+            menu = (SCRIPTS / "menus" / script).read_text(encoding="utf-8")
+            named += re.findall(r'pmx_option_supported "([^"$]+)"', menu)
+        network = (SCRIPTS / "menus/network_menu.sh").read_text(encoding="utf-8")
+        community = re.search(r"(?ms)^declare -a COMMUNITY_SCRIPTS=\(.*?^\)", network).group()
+        named += re.findall(r'^    "([^|"]+)\|', community, re.M)
+        self.assertEqual(len(named), 4)
+        for title in named:
+            self.assertIn(title, indexed)
+
+    def menu_tags(self, script, unsupported):
+        menu = (SCRIPTS / "menus" / script).read_text(encoding="utf-8")
+        block = re.search(r"(?ms)^# Only the options that run on this host.*?^(?=\n|# =+)", menu).group()
+        block = block.replace("mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)\n", "")
+        names = "HOST_OPTIONS VM_OPTIONS" if "HOST_OPTIONS" in block else "VM_OPTIONS"
+        printed = "".join(f'printf "%s\\n" "${{{name}[@]}}"\n' for name in names.split())
+        rows = self.run_bash(block + printed, unsupported).stdout.split("\n")
+        return [tag for tag in rows[0:-1:2] if tag]
+
+    def test_the_hardware_and_disk_menus_offer_only_what_runs_here(self):
+        unsupported = self.printed(True, "--unsupported")
+        self.assertEqual(self.menu_tags("hw_grafics_menu.sh", ""), ["1", "2", "5"])
+        self.assertEqual(self.menu_tags("hw_grafics_menu.sh", unsupported), ["2"])
+        self.assertEqual(self.menu_tags("storage_menu.sh", ""), ["1", "2", "3"])
+        self.assertEqual(self.menu_tags("storage_menu.sh", unsupported), ["1", "2"])
+
+
 class OpenedInPlaceTests(unittest.TestCase):
     def test_an_option_of_the_post_install_comes_selected(self):
         script = (SCRIPTS / "post_install/customizable_post_install.sh").read_text()
@@ -370,8 +567,19 @@ class CatalogTabTests(unittest.TestCase):
             actual = snapshot(current)
             self.assertEqual(actual, expected)
             vm = [item for item in actual[1] if item["section"] == "Create VM and LXC from template or script" and item["browse"]]
-            self.assertEqual(len(vm), 6)
-            self.assertTrue(all(item["action"][1].endswith("/menus/create_vm_menu.sh") for item in vm))
+            listed = [item for item in vm if not item.get("catalog_after")]
+            self.assertEqual(len(listed), 6)
+            self.assertTrue(all(item["action"][1].endswith("/menus/create_vm_menu.sh") for item in listed))
+            # The cloud images live in the Linux sub-menu and follow its option,
+            # and the templates follow the cloud images.
+            ordered = sorted(vm, key=lambda item: item["order"])
+            cloud = [item for item in ordered if item.get("catalog_after")]
+            self.assertEqual([item["english"] for item in cloud], ["Create VM from cloud image", "Create VM from template"])
+            self.assertTrue(cloud[0]["action"][1].endswith("/vm/cloud_image_vm.sh"))
+            self.assertTrue(cloud[1]["action"][1].endswith("/vm/cloud_template_vm.sh"))
+            linux = next(item for item in vm if item["english"] == "Create VM System Linux")
+            self.assertEqual(ordered.index(cloud[0]), ordered.index(linux) + 1)
+            self.assertEqual(ordered.index(cloud[1]), ordered.index(linux) + 2)
             self.assertFalse(any("plain_lxc" in str(item["action"]) for item in actual[1]))
             for effect in (run, popen, execute, download):
                 effect.assert_not_called()

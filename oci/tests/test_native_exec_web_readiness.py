@@ -44,18 +44,25 @@ class NativeExecWebReadinessTests(unittest.TestCase):
             if result.returncode:
                 raise RuntimeError('HTTP endpoint is not ready')
             return result.stdout
+        real_probe = native.member_tx.probe_http
+        def probe(args):
+            probes.append(args[0])
+            return real_probe(args)
         try:
             with patch.object(adapter, 'is_running', return_value=True), \
                  patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
                  patch.object(native.member_tx, 'run', side_effect=execute), \
-                 patch.object(native.time, 'monotonic', side_effect=[0, 0, 2]), \
+                 patch.object(native.member_tx, 'probe_http', side_effect=probe), \
+                 patch.object(native.time, 'monotonic', side_effect=[0, 0, 0, 2]), \
                  patch.object(native.time, 'sleep'):
                 if status >= 400:
                     with self.assertRaisesRegex(ValueError, 'service check'):
                         adapter.healthcheck(4800)
                 else:
                     adapter.healthcheck(4800)
-            self.assertEqual(probes, ['pct', 'pct', 'curl'])
+            # A failed check asks LXC whether the member is stopping, then
+            # reads the disk usage of the stack to name a full volume.
+            self.assertEqual(probes, ['pct', 'pct', 'curl'] + (['lxc-info', 'pct'] if status >= 400 else []))
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2)
 

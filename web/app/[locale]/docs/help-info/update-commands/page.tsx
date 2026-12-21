@@ -25,12 +25,12 @@ export async function generateMetadata({
       "proxmox package commands",
       "apt pveversion",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/help-info/update-commands" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/help-info/update-commands` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/help-info/update-commands",
+      url: `https://proxmenux.com/${locale}/docs/help-info/update-commands`,
     },
     twitter: {
       card: "summary",

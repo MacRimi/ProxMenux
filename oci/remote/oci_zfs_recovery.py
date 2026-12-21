@@ -99,7 +99,8 @@ def plan(records):
                 if volume.startswith('/') and key != 'rootfs':
                     continue  # Same acknowledged external-data boundary as vzdump.
                 fields = dict(p.split('=', 1) for p in value.split(',')[1:] if '=' in p)
-                if fields.get('backup', '1') != '1' or fields.get('ro', '0') != '0':
+                # Proxmox leaves a mount point without the flag out of backups.
+                if fields.get('backup', '1' if key == 'rootfs' else '0') != '1' or fields.get('ro', '0') != '0':
                     return None
                 match = re.fullmatch(r'([A-Za-z0-9._-]+):(subvol-' + str(vmid) + r'-[A-Za-z0-9._-]+)', volume)
                 if not match:

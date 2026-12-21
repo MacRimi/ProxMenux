@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-99 applications of the OCI catalog have been tested for real: 64 in the ProxMenux lab and 36 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+119 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 52 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -24,36 +24,52 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 
 | Application | Tested by | Date | Image | Scenario | Report |
 |---|---|---|---|---|---|
+| AceStream HTTP Proxy | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `df18b2cd` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/martinbjeldbak/acestream-http-proxy:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/777) |
 | Apache Guacamole | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `50484043eadd` | PVE 9.2 amd64/ZFS; default/advanced; browser login and real SSH; private guacd/DB; restart/Modify; 1.6 refresh and controlled rollback; four-member backup/restore/Manage; Remove/PBS cleanup; official image mirror verified. | — |
 | Baserow | [@jcastro](https://github.com/jcastro) | 2026-11-08 | `d10301e2dc5e` | PVE 9.2 amd64/ZFS; default/advanced static IPv4; browser login/workspace; 256 MiB upload SHA, no OOM; 512 MiB /tmp; delayed restarts/Modify; managed 3-CT backup/restore/Manage; host data. Tested with #619/#620; other architectures/storage untested. | — |
+| changedetection.io | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `fac490f8` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · lscr.io/linuxserver/changedetection.io:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/774) |
 | Dispatcharr | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `3716ebb0aba1` | PVE 9.2.32 amd64/ZFS; default/advanced, Chrome login, channel group/reboot, in-place Modify, cold restore/Manage, same-digest no-op and 0.34.0 to 0.34.1 update preserved data, resources, MAC/IP and storage. PostgreSQL, Redis and Daphne remained on loopback. | — |
+| Documenso | [@jcastro](https://github.com/jcastro) | 2026-12-10 | `f9976d2142d3` | PVE 9.3.1 amd64/ZFS; default install with SMTP, account verification, login, PKCS#12 and signed PDF. Advanced, reboot, Modify, unchanged-image Update and two-CT backup/restore passed on the prior digest. ARM64 manifest only. | — |
 | Ente Photos | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `5224466c15f7` | PVE 9.2 amd64/ZFS; default/advanced; browser page, real OTP auth and Museum-configured S3; managed/host data; restart/Modify; cached refresh and automatic readiness rollback; five-CT backup/restore/Manage. S3 host data external; browser password/SRP and uploads not tested. | — |
 | GitLab CE | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `60fc37e470ac` | PVE 9.2 amd64/ZFS; default/advanced managed storage; browser/root login; restart; CPU/RAM/timezone Modify; cached recreation; native failed-candidate recovery; backup/restore/Manage; Remove/PBS audit. Host-bind not offered. CLI trigger and cross-release upgrades not E2E-tested. | — |
 | Glances | [@Vaso73](https://github.com/Vaso73) | 2026-09-27 | — | — | [Report](https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868) |
+| Halogen Flash Server | [@casa-72](https://github.com/casa-72) | 2026-12-14 | — | Tested by the requester on Proxmox VE 9 with an AMD Ryzen AI Max (Strix Halo, gfx1151) GPU. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20375607) |
 | HolyArrs | [@jcastro](https://github.com/jcastro) | 2026-11-11 | `112c3f03d8ce` | PVE 9.2 amd64/ZFS; default/advanced/PUID/PGID, managed/host media; owner login, Chrome setup/Explore/movie details and metadata; restart/Modify; 1.0.18 to 1.0.19/no-op; backup/restore/Manage and readiness rollback. Fresh install validates automatic DNS files. Downloads/playback/ARM not tested. | — |
+| Homarr | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `3ccdbdb8` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/homarr-labs/homarr:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/772) |
+| Internxt WebDAV | [@jcastro](https://github.com/jcastro) | 2026-12-11 | `b8fd9bdcdef3` | PVE 9.3.1 amd64/ZFS; real login and transfer, restart, Modify, update/rollback. With the upstream TLS helper and simulated login, the same certificate survived v1.6.12 to v1.6.13 and alternate-VMID backup/restore. ARM64 manifest only; live TOTP untested. | — |
 | Jellystat | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `e61c759ec706` | PVE 9.2.32 amd64/ZFS; default/advanced, private PostgreSQL, Chrome and login. Reboot, CPU/RAM Modify, host-bind app backup, native backup/restore of both CTs into OCI Manage and same-digest stack Update passed. Changed digest and rollback were not exercised. | — |
 | Joplin Server | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `e99c6fe49c78` | PVE 9.2.32 amd64/ZFS; default/advanced, Chrome admin login, API and profile edit, private PostgreSQL. Dependency-first restart and cold two-CT restore/Manage kept access and profile. CPU/RAM Modify and stock same-digest Update kept both native configs; Remove/PBS checked. | — |
+| KitchenOwl | [@jcastro](https://github.com/jcastro) | 2026-12-20 | `3176b208cb0f` | PVE 9.3.1 amd64, directory storage. KitchenOwl v0.9.1 on two unprivileged CTs. HTTP 8080, Chrome login and shopping list. Managed volume and advanced host path, restart, RAM edit, unchanged-image Update, Recreate, backup and restore to new IDs, removal. | — |
 | Kutt | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `0ddd5ee76e21` | PVE 9.2.32 amd64/ZFS. Default/advanced, SQLite and host CSS, Chrome login via HTTPS; direct HTTP rejects Secure cookie. Link redirect, restart, CPU/RAM Modify, cold restore in Manage and image update 3.2.5 to 3.2.6 preserved login and data. | — |
 | Lastboard | [@jcastro](https://github.com/jcastro) | 2026-11-06 | `33501ce2e281` | PVE 9.2/amd64/ZFS: default/advanced OCI-compose install; browser login; managed/host data, PUID/PGID, restart, Modify, 1.10.1 to 1.10.2 update, failed-health rollback, managed backup/restore to new VMID/Manage, removal. ARM64 manifest only; optional integrations untested. | — |
 | listmonk | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `7fb5a41120ab` | PVE 9.2 amd64/ZFS; default/advanced; generated login, lists/media; managed/host data; restart/Modify; 6.1 to 6.2 and controlled rollback using verified official cached images; full-group backup/restore/Manage; Remove/PBS cleanup. | — |
 | macOS | [@jcastro](https://github.com/jcastro) | 2026-11-08 | `08d1bcaac74a` | PVE 9.2 Intel amd64/ZFS; Sequoia Recovery, KVM/browser, guest HTTPS and APFS file; default/advanced, managed/host storage; restart/CPU-RAM Modify; 3.11 to 3.12, backup/restore/Manage and readiness rollback. Full desktop installation/login, AMD and GPU not tested. | — |
+| May | [@aly-06](https://github.com/aly-06) | 2026-12-15 | — | Checked by the requester on Proxmox VE 9. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429396) |
 | miniserve | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `70de52ea4754` | PVE 9.2/amd64/ZFS: default/advanced; browser and HTTP files; managed/host persistence, restart, Modify; 0.34.0 to 0.35.0 update/no-op/rollback; managed backup/restore to new VMID/Manage; Remove. ARM64 manifest only; optional authentication untested. | — |
+| MovieClaw | [@jcastro](https://github.com/jcastro) | 2026-12-09 | `c3e687352755` | PVE 9.3.1 amd64/ZFS: default and advanced installs; Chrome setup and admin login; managed data and three host binds; reboot and in-place CPU/RAM Modify; restore to another VMID in OCI Manage; 0.52.3 to 0.52.4 update, forced startup failure and automatic recovery. ARM64 manifest only; GPU untested. | — |
+| MusicGrabber | [@aly-06](https://github.com/aly-06) | 2026-12-15 | — | Checked by the requester on Proxmox VE 9. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429379) |
 | netboot.xyz | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `a3af92f8447d` | PVE 9.2.32 amd64/ZFS; clean DHCP install retried DNS and downloaded menus once. HTTP 200 and TFTP worked after reboot with identical files and timestamps. Prior isolated SeaBIOS PXE reached Debian 13 installer; host-bind, same-digest update and Remove passed. | — |
 | OmniTools | [@jcastro](https://github.com/jcastro) | 2026-11-22 | `60fc4617ab04` | PVE 9.2.32 amd64/ZFS/DHCP. Default and advanced installs, Chrome JPEG/PNG, PDF merge and trusted-origin video compression, in-place CPU/RAM changes, reboot, restore/Manage, 0.6.0 to latest and automatic rollback on failed startup health check. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-19816860) |
+| Open WebUI | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `1d4d7119` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/open-webui/open-webui:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/773) |
 | OpenCloud | [@jcastro](https://github.com/jcastro) | 2026-11-27 | `8474a6ece9e0` | PVE 9.3.1 amd64/ZFS. Chrome upload and read after reboot on managed storage and TrueNAS NFS 4.2/noac, with xattrs verified. Managed backup restored to another CT and opened the file. NAS file excluded from CT backup and kept on Remove. Prior validation also confirmed image updates. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-19902914) |
+| openNutrition | [@aly-06](https://github.com/aly-06) | 2026-12-15 | — | Checked by the requester on Proxmox VE 9. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429607) |
 | OpenProject | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `2d9a77fd8b77` | PVE 9.2.32 amd64/ZFS; default/advanced, admin reset, project/task and host-bind attachment, loopback-only internal ports. Restart, CPU/RAM Modify, stock same-digest Update and cold restore/Manage preserved project/attachment and restarted PostgreSQL with corrected permissions. | — |
+| Papyra | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `789b81f1` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · docker.io/lyfie/papyra:v1.2.0 | [Report](https://github.com/MacRimi/ProxMenux/issues/776) |
 | PeerTube | [@jcastro](https://github.com/jcastro) | 2026-11-20 | `8baefef245da` | PVE 9.2.32 amd64/ZFS; advanced install, 32 GiB data, Redis 8 auth and rejected invalid hostnames; HTTPS via Caddy with verified local CA and default proxy trust; admin login, private upload/HLS; cold backup and Manage restore to new IDs, same HTTPS origin, login, media and Redis auth. | — |
 | Plik | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `7b450ff320b3` | PVE amd64/ZFS; native install, Chrome, anonymous upload/download confirmed, managed and host volumes, restart, CPU/RAM Modify and same-image no-op. Verified-cache upgrade kept data and settings; cold restore adopted in OCI Manage and served the same upload. | — |
 | PocketBase | [@Vaso73](https://github.com/Vaso73) | 2026-09-27 | — | — | [Report](https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868) |
+| PrivateBin | [@jcastro](https://github.com/jcastro) | 2026-12-09 | `5f612ad8c4c1` | PVE 9.3.1 amd64/ZFS: default and advanced, Chrome decryption, managed/host-bind storage, reboot and CPU/RAM Modify, restore into another VMID in OCI Manage, 2.1.0 to 2.1.1 update and forced startup recovery. Removed test guests; host data survived Remove. ARM64 manifest only. | — |
 | Rallly | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `2c35b8ec567a` | PVE amd64/ZFS; private PostgreSQL 18, SMTP OTP in Chrome, allowlist rejected a nonmatching email, initial admin claimed the role, support email configured. Prior poll persisted through restart, in-place Modify, cold restore and same-image update. | — |
 | Recyclarr | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `1a8370c4e830` | PVE 9.2/amd64/ZFS: default/advanced OCI-compose; cron/CLI and sync to temporary Radarr; managed/host persistence, UID 1000, restart, Modify; 8.7.3 to 8.8.1 update/no-op/rollback; managed backup/restore to new VMID/Manage; Remove. Internet required. ARM64 manifest only. | — |
 | Restreamer | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `9bced1da8a42` | PVE 9.2/amd64/ZFS: default/advanced; browser/API login; config/media persistence, restart, Modify; 2.11.0 to 2.12.0 update (served JS changed), no-op/rollback; managed backup/restore to new VMID/Manage; Remove. ARM64 manifest only; GPU/publishing untested. | — |
 | Roundcube | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `47f63977a1a1` | PVE amd64/ZFS; default setup asked for IMAP/SMTP ports and applied SSL 993/465. Real 1.7.5 to 1.7.6 update retained the generated DES key and endpoints. Earlier browser mail login/read/send, SQLite and restore verified with the disposable mail fixture. | — |
 | Seafile CE | [@jcastro](https://github.com/jcastro) | 2026-11-20 | `fe1f111e93f8` | PVE 9.2 amd64/ZFS: default/advanced; active Go file server, browser/API and byte-exact transfers; managed/host storage, restart/Modify; 13.0.29 to 13.0.30 and no-op; backup/restore of all three CTs into Manage; cleanup and PBS check. Host bind stored separately. | — |
+| SearXNG | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `aec94a68` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · searxng/searxng:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/775) |
 | Semaphore UI | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `426816c986cc` | PVE 9.2 amd64/ZFS; default and advanced; managed/host persistence; browser login; restart/Modify; 2.19.16 to 2.19.17; rollback; backup/restore/Manage; removal and PBS cleanup. | — |
 | Shlink | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `248d38c8d7fd` | PVE 9.2.32 amd64/ZFS; default/advanced, private PostgreSQL 18, generated key and real link/redirect. Reboot, cold two-CT restore/Manage, writable restored DB, CPU/RAM Modify and stock same-digest Update passed. Remove/disks/PBS checked. | — |
 | Snipe-IT | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `2917d721b97e` | PVE 9.2 amd64/ZFS; default/advanced; browser login and inventory; managed/host uploads; restart/Modify; native 8.8.2 to 8.8.3; rollback; full-group backup/restore/Manage; removal/PBS cleanup. | — |
 | StopLiga | [@jcastro](https://github.com/jcastro) | 2026-11-08 | `9332aa8ad286` | PVE 9.2 amd64/ZFS; UniFi dry-run authentication/health; default/advanced, managed data, restart/Modify, 0.1.29 to 0.1.30, rollback, backup/restore/Manage and removal. No router writes or arm64 runtime test. | — |
+| Tailscale | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `91b7c58c` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · tailscale/tailscale:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/771) |
 | TeslaMate | [@jcastro](https://github.com/jcastro) | 2026-10-29 | `c85b3d447502` | MS03/amd64: default and advanced install, browser login, volumes/restart, Modify, 4.3 to 4.4 update, controlled rollback, native backup/restore to new VMIDs and removal. No vehicle tokens used. | — |
 | TP-Link Omada Controller | [@danibauti94](https://github.com/danibauti94) | 2026-11-23 | `9f0fb0da0106` | amd64/PVE: native OCI LXC built from an existing controller dataset; the HTTPS UI on 8043 and /api/info answered after a clean restart, and host networking kept the LAN discovery ports. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-19829190) |
 | Tunarr | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `50919e89db8c` | PVE 9.2.32 amd64/ZFS; default/advanced, Chrome and FFmpeg. The managed SQLite DB and a real channel survived reboot, CPU/RAM Modify, same-digest Update, a 2026.11.1→2026.11.2 image upgrade and cold backup/restore to another VMID in OCI Manage. | — |
@@ -83,6 +99,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Duplicati | Backup & Recovery |
 | Etherpad | Documents & Notes |
 | FileBrowser Quantum | Files & Sharing |
+| Firefly III | Finance & Budgeting |
 | FlareSolverr | *Arr Suite |
 | FlexGet | *Arr Suite |
 | Frigate | NVR & Cameras |
@@ -95,14 +112,17 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Karakeep | Documents & Notes |
 | Linkwarden | Documents & Notes |
 | MariaDB | Databases |
+| May | Finance & Budgeting |
 | Memos | Documents & Notes |
 | Mindwtr | Productivity & Workflows |
 | MineOS | Gaming & Leisure |
 | Motioneye | NVR & Cameras |
+| MusicGrabber | Downloads |
 | Navidrome | Media & Streaming |
 | Nextcloud | Productivity & Workflows |
 | Nextcloud + PostgreSQL | Productivity & Workflows |
 | OpenList | Files & Sharing |
+| openNutrition | Productivity & Workflows |
 | OpenSSH Server | Remote Access & VPN |
 | Paperless-ngx | Productivity & Workflows |
 | phpMyAdmin | Databases |
@@ -118,6 +138,8 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | ShareCoveX | Files & Sharing |
 | SnapOtter | Media & Streaming |
 | Sonarr | *Arr Suite |
+| Strata | AI / Coding & Dev-Tools |
+| Subsyncarr | *Arr Suite |
 | Sure | Finance & Budgeting |
 | Tandoor Recipes | Productivity & Workflows |
 | The Lounge | Communication & Community |
@@ -129,3 +151,4 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Windows | Browsers & Web Desktops |
 | WireGuard | Remote Access & VPN |
 | WireGuard Easy | Remote Access & VPN |
+| Yamtrack | Media & Streaming |

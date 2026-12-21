@@ -230,6 +230,12 @@ def _app_detail_text(catalog: Catalog, item: dict[str, Any], template: dict[str,
                 lines.append(translate("The installation asks which one to use for these paths."))
 
     hardware = profile.get("hardware_acceleration", {}).get("profiles", [])
+    soc_profile = lambda item: any(request.get("gpu_capability") for request in item.get("device_requests", []))
+    if any(soc_profile(item) for item in hardware):
+        # The options for the GPU of a SoC are listed on a host that has one.
+        from . import host
+        if not host.soc_gpus():
+            hardware = [item for item in hardware if not soc_profile(item)]
     if hardware:
         lines += ["", translate("Hardware acceleration options:")]
         lines += [f"  {' '.join(translate(p.get('label', p['id'])).split())}" for p in hardware]
@@ -481,7 +487,7 @@ def _install(catalog: Catalog, ui, item: dict[str, Any], mode: str) -> None:
     install_template(ui, catalog.compose(item["id"]), item["id"], mode)
 
 
-def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -> dict[str, Any] | None:
+def install_template(ui, template: dict[str, Any], identifier: str, mode: str, *, before_install=None) -> dict[str, Any] | None:
     """Configures and installs one template, from the catalog or written from a
     definition the user gave. Returns None only when the user does not approve
     the installation; a failed one returns an empty result."""
@@ -505,17 +511,32 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
             except (ValueError, InstallError) as error:
                 # A mistyped value asks that question again instead of
                 # sending the user back to the start of the wizard.
-                if not wizard.retry_last(error):
+                if wizard.retry_last(error):
+                    continue
+                if mode != DEFAULT_MODE:
                     raise
+                # What the default plan cannot do on this host may be chosen
+                # by hand in the advanced installation.
+                if not ui.confirm(f"{error}\n\n{translate('Continue with the advanced installation?')}", True):
+                    return None
+                mode = ADVANCED_MODE
+                wizard.answers.clear()
+                wizard.restart()
     finally:
         wizard.close()
     if not approved:
         return None
+    if before_install:
+        before_install()
     template = candidate
     # The engine installs the application; the watchdog is turned on once it is there.
     watchdog = bool(deployment.pop("watchdog", False))
     console.show_logo()
     console.msg_title(f"{source_text(template['catalog_ui']['title']) or identifier} · {APP_TITLE}")
+    # A container kept when its start check runs out of time remembers the
+    # watchdog asked for, for when it is checked again.
+    import os
+    os.environ["PROXMENUX_OCI_WATCHDOG_REQUESTED"] = "1" if watchdog else "0"
     try:
         result = run_remote_install(PROJECT_ROOT, template, deployment, "auto")
     except InstallError as exc:
@@ -594,21 +615,40 @@ def _app_list(catalog: Catalog, ui, applications: list[dict[str, Any]], title: s
 
 
 def _new_applications(catalog: Catalog, ui, applications: list[dict[str, Any]], catalog_refresh) -> bool:
-    """The applications added to the catalog since the user last opened this
-    list, ready to install. Returns whether a catalog refresh was asked for."""
-    options, index, header = _app_menu(applications)
-    options = [("refresh", translate("Refresh catalog")), ("", "")] + options
-    title = translate("New applications ({count})").format(count=len(applications))
-    # Opening the list makes them known: the entry stops counting them.
-    catalog_refresh.mark_seen()
+    """The applications added since the user last opened this list, the ones
+    new in the last days and the catalog refresh. Returns whether a catalog
+    refresh was asked for."""
+    from .catalog_news import WINDOW_DAYS, recent
+    unseen_ids = set(catalog_refresh.new_ids())
+    unseen = [item for item in applications if item["id"] in unseen_ids]
+    pairs = recent(catalog_refresh.root, applications)
+    recent_label = translate("Added in the last {days} days ({count})").format(days=WINDOW_DAYS, count=len(pairs))
+    # As wide as the rows of applications: dialog centers narrower lists.
+    options = [("refresh", f"{translate('Refresh catalog'):<{ROW_WIDTH}}"), ("recent", f"{recent_label:<{ROW_WIDTH}}")]
+    index: dict[str, dict[str, Any]] = {}
+    if unseen:
+        rows, index, text = _app_menu(unseen)
+        options += [("", "")] + rows
+        title = translate("New applications ({count})").format(count=len(unseen))
+        # Opening the list makes them known: the entry stops counting them.
+        catalog_refresh.mark_seen()
+    else:
+        text = translate("No applications were added since you last opened this list.")
+        title = translate("New applications")
     selection = None
     while True:
-        selection = ui.choose(header, options, selection, title=title, size=MENU_SIZE, colors=True)
+        selection = ui.choose(text, options, selection, title=title, size=MENU_SIZE, colors=True)
         if selection is None:
             return False
         if selection == "refresh":
             return True
-        if selection in index:
+        if selection == "recent":
+            if pairs:
+                # Newest first; each one leaves the list once its days are over.
+                _app_list(catalog, ui, [item for item, _ in pairs], recent_label, keep_order=True)
+            else:
+                ui.message(translate("No applications were added in the last {days} days.").format(days=WINDOW_DAYS))
+        elif selection in index:
             _app_detail(catalog, ui, index[selection])
 
 
@@ -656,7 +696,7 @@ def _installed_count() -> int | None:
     records. None while another operation holds the registry."""
     from .management import saved_inventory
     try:
-        return len(saved_inventory(PROJECT_ROOT))
+        return len(saved_inventory(PROJECT_ROOT, wait=False))
     except (BlockingIOError, OSError, ValueError):
         return None
 
@@ -746,8 +786,7 @@ def interactive(catalog: Catalog) -> int:
                     from .management import interactive_management
                     interactive_management(PROJECT_ROOT, ui)
                 elif selection == "refresh":
-                    new = [item for item in applications if item["id"] in set(catalog_refresh.new_ids())]
-                    if not new or _new_applications(catalog, ui, new, catalog_refresh):
+                    if _new_applications(catalog, ui, applications, catalog_refresh):
                         # Asked for: wait for it and say if it could not be done.
                         catalog_refresh.start(force=True)
                         ui.gauge(catalog_refresh.progress, translate("Refresh catalog"))
@@ -820,9 +859,10 @@ def build_parser() -> argparse.ArgumentParser:
     rclone_parser.add_argument("--host", default="auto")
     rclone_parser.add_argument("--dry-run", action="store_true")
     subparsers.add_parser("recover", help=translate("Register again the OCI applications restored from a backup"))
-    manage_parser = subparsers.add_parser("manage", help=translate("Update, modify or recreate one installed OCI instance"))
+    manage_parser = subparsers.add_parser("manage", help=translate("Update, modify, recreate or remove one installed OCI instance"))
     manage_parser.add_argument("vmid", type=int)
-    manage_parser.add_argument("--action", choices=("update", "modify", "recreate"), required=True)
+    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove", "check",
+                                                   "block-updates", "unblock-updates"), required=True)
     manage_parser.add_argument("--keep-backup", metavar="STORAGE",
                                help=translate("Keep the backup taken before the update in this Proxmox storage"))
     manage_parser.add_argument("--unattended", action="store_true",
@@ -901,13 +941,24 @@ def main(argv: list[str] | None = None) -> int:
                                              title=source_text(template["catalog_ui"]["title"]) or args.app):
                     return 130
                 mode = ADVANCED_MODE if args.advanced else DEFAULT_MODE
-                result = install_template(ui, template, args.app, mode)
+                if os.environ.get("PROXMENUX_CATALOG") == "1":
+                    sys.path.insert(0, str(PROJECT_ROOT / "remote"))
+                    from oci_catalog_installed import installing
+                    try:
+                        with installing(template["id"]) as check:
+                            result = install_template(ui, template, args.app, mode, before_install=check)
+                    except (OSError, ValueError) as error:
+                        ui.message(diagnostic(error))
+                        return 1
+                else:
+                    result = install_template(ui, template, args.app, mode)
                 return 130 if result is None else 0 if result else 1
             if notice:
                 print(notice + "\n")
             deployment = build_deployment(template, None, ADVANCED_MODE if args.advanced else DEFAULT_MODE)
             print(_deployment_summary_text(template, deployment))
-            if not args.dry_run and input('\n' + translate('Install? [y/N]:') + ' ').strip().casefold() not in {"y", "yes"}:
+            # Enter installs, as in the menu: the summary above is the review.
+            if not args.dry_run and input('\n' + translate('Install? [Y/n]:') + ' ').strip().casefold() not in {"", "y", "yes", "s", "si", "sí"}:
                 print(translate("Installation cancelled."))
                 return 0
             result = run_remote_install(PROJECT_ROOT, template, deployment, args.host, args.dry_run)

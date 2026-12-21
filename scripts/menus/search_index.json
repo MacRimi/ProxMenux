@@ -211,6 +211,9 @@
     "title": "Install/Update NVIDIA Drivers (Host + LXC)",
     "menu": "Hardware: GPUs and Coral-TPU",
     "script": "gpu_tpu/nvidia_installer.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "gpu nvidia driver",
     "docs": "hardware/nvidia-host",
     "uses": ["nvidia-patch"]
@@ -240,6 +243,9 @@
     "title": "Add GPU to VM    (Intel | AMD | NVIDIA)",
     "menu": "Hardware: GPUs and Coral-TPU",
     "script": "gpu_tpu/add_gpu_vm.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "gpu passthrough vm",
     "docs": "hardware/gpu-vm-passthrough"
   },
@@ -261,15 +267,22 @@
     "title": "Create VM System NAS",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual nas omv fygonas fnos",
     "argument": "1",
     "docs": "create-vm/system-nas/index",
-    "catalog_opens": "terminal"
+    "catalog_opens": "terminal",
+    "symbol": "hard-drives"
   },
   {
     "title": "TrueNAS SCALE",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "truenas-scale"
@@ -305,6 +318,9 @@
     ],
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "truenas-core"
@@ -340,6 +356,9 @@
     ],
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "openmediavault"
@@ -367,6 +386,9 @@
     "title": "XigmaNAS",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "xigmanas"
@@ -394,6 +416,9 @@
     "title": "Rockstor",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "rockstor"
@@ -421,6 +446,9 @@
     "title": "FygoOS",
     "menu": "Create VM System NAS",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "1",
       "fygoos"
@@ -464,15 +492,22 @@
     "title": "Create VM System Windows",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual windows windows win10 win11 10 11 server",
     "argument": "2",
     "docs": "create-vm/system-windows",
-    "catalog_opens": "terminal"
+    "catalog_opens": "terminal",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/microsoft-windows.webp"
   },
   {
     "title": "Windows (UUP Dump)",
     "menu": "Create VM System Windows",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "2",
       "uupdump"
@@ -504,6 +539,9 @@
     "title": "Windows (ISO)",
     "menu": "Create VM System Windows",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "2",
       "iso"
@@ -538,7 +576,30 @@
     "keywords": "vm virtual linux linux cloud-init iso popos",
     "argument": "3",
     "docs": "create-vm/system-linux",
-    "catalog_opens": "terminal"
+    "catalog_opens": "terminal",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/linux.webp"
+  },
+  {
+    "title": "Create VM from cloud image",
+    "menu": "Create VM and LXC from template or script",
+    "script": "vm/cloud_image_vm.sh",
+    "keywords": "vm cloud image imagen cloud-init template plantilla clone clonar debian ubuntu fedora rocky alma opensuse alpine arch qcow2",
+    "summary": "Creates a virtual machine, or a template to clone them from, out of the official cloud image of a Linux distribution: Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch. The image is checked against the checksum its distribution publishes, and cloud-init sets the user, the SSH key or password and the network at the first boot, along with the QEMU guest agent.",
+    "docs": "create-vm/cloud-image",
+    "catalog_opens": "cloud-vm",
+    "catalog_after": "Create VM System Linux",
+    "symbol": "cloud-arrow-down"
+  },
+  {
+    "title": "Create VM from template",
+    "menu": "Create VM and LXC from template or script",
+    "script": "vm/cloud_template_vm.sh",
+    "keywords": "vm template plantilla clone clonar cloud-init cloudbase-init windows linux sysprep",
+    "summary": "Creates a virtual machine as a full clone of a template with a Cloud-Init drive, Linux or Windows, and gives it its name, resources, user, password or SSH keys and network from Proxmox. Windows templates are prepared with Cloudbase-Init from the Windows VM wizard.",
+    "docs": "create-vm/vm-from-template",
+    "catalog_opens": "cloud-vm-template",
+    "catalog_after": "Create VM from cloud image",
+    "symbol": "copy"
   },
   {
     "title": "Create LXC from template",
@@ -547,6 +608,7 @@
     "keywords": "lxc ct container contenedor plantilla template debian ubuntu alpine",
     "argument": "plain-lxc",
     "catalog_opens": "plain-lxc",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/linux-containers-lxc-dark.webp",
     "summary": "Creates an LXC container in Proxmox VE from an official template: system, access, resources and network, with a review of the whole plan before it is created."
   },
   {
@@ -561,6 +623,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "ubuntu"
@@ -596,6 +661,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "debian"
@@ -631,6 +699,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "fedora"
@@ -672,6 +743,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "arch"
@@ -719,6 +793,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "rocky"
@@ -749,6 +826,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "mint"
@@ -796,6 +876,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "opensuse"
@@ -831,6 +914,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "alpine"
@@ -866,6 +952,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "kali"
@@ -913,6 +1002,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "manjaro"
@@ -940,6 +1032,9 @@
     "title": "AlmaLinux",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "alma"
@@ -970,6 +1065,9 @@
     "title": "CentOS Stream",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "centos"
@@ -1005,6 +1103,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "oracle"
@@ -1040,6 +1141,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "popos"
@@ -1087,6 +1191,9 @@
     ],
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "zorin"
@@ -1114,6 +1221,9 @@
     "title": "CachyOS",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "cachyos"
@@ -1141,6 +1251,9 @@
     "title": "NixOS",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "nixos"
@@ -1168,6 +1281,9 @@
     "title": "Linux (ISO)",
     "menu": "Create VM System Linux",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "argument": [
       "3",
       "iso"
@@ -1250,6 +1366,9 @@
     "title": "Create VM System macOS (OSX-PROXMOX)",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual macos osx",
     "argument": "4",
     "docs": "create-vm/index",
@@ -1274,6 +1393,9 @@
     "title": "Create VM System Others (based Linux)",
     "menu": "Create VM and LXC from template or script",
     "script": "menus/create_vm_menu.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "vm virtual",
     "argument": "5",
     "docs": "create-vm/index"
@@ -1285,6 +1407,9 @@
     ],
     "menu": "Create VM and LXC from template or script",
     "script": "vm/zimaos.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "zima nas vm",
     "docs": "create-vm/system-nas/system-nas-others",
     "group": "app",
@@ -1308,6 +1433,9 @@
     "title": "Synology DSM",
     "menu": "Create VM and LXC from template or script",
     "script": "vm/synology.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "synology dsm nas loader vm",
     "docs": "create-vm/system-nas/synology",
     "group": "app",
@@ -1348,6 +1476,9 @@
     "title": "Add Controller or NVMe PCIe to VM",
     "menu": "Disk Manager",
     "script": "storage/add_controller_nvme_vm.sh",
+    "architectures": [
+      "amd64"
+    ],
     "keywords": "nvme pcie controller passthrough",
     "docs": "disk-manager/add-controller-nvme-vm"
   },
@@ -1371,6 +1502,13 @@
     "script": "storage/smart-disk-test.sh",
     "keywords": "smart disk disco health salud",
     "docs": "disk-manager/smart-disk-test"
+  },
+  {
+    "title": "Proxmox boot disks (ZFS)",
+    "menu": "Disk Manager",
+    "script": "storage/zfs_boot_disk.sh",
+    "keywords": "zfs rpool boot disk mirror replace grow resilver proxmox-boot-tool arranque disco espejo reemplazar ampliar",
+    "summary": "Keeps the ZFS root pool of the host bootable from every disk: replaces a failed disk or a disk with a larger one, adds a mirror to a single-disk pool and grows the pool after larger disks, copying the partitions and the boot partition with proxmox-boot-tool as the Proxmox VE documentation describes."
   },
   {
     "title": "Manual CLI Guide (Disk and Storage Manager)",
@@ -1575,14 +1713,16 @@
     "menu": "Security",
     "script": "security/fail2ban_installer.sh",
     "keywords": "fail2ban security seguridad ssh",
-    "docs": "security/fail2ban"
+    "docs": "security/fail2ban",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/fail2ban.webp"
   },
   {
     "title": "Lynis - Security Audit",
     "menu": "Security",
     "script": "security/lynis_installer.sh",
     "keywords": "lynis audit auditoria security seguridad",
-    "docs": "security/lynis"
+    "docs": "security/lynis",
+    "symbol": "shield-check"
   },
   {
     "title": "UUp Dump ISO creator Custom",
@@ -1634,7 +1774,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "1",
-    "docs": "help-info/system-commands"
+    "docs": "help-info/system-commands",
+    "catalog_opens": "terminal",
+    "symbol": "terminal-window"
   },
   {
     "title": "VM and CT Management Commands",
@@ -1642,7 +1784,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "2",
-    "docs": "help-info/vm-ct-commands"
+    "docs": "help-info/vm-ct-commands",
+    "catalog_opens": "terminal",
+    "symbol": "cube"
   },
   {
     "title": "Storage and Disks Commands",
@@ -1650,7 +1794,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "3",
-    "docs": "help-info/storage-commands"
+    "docs": "help-info/storage-commands",
+    "catalog_opens": "terminal",
+    "symbol": "hard-drives"
   },
   {
     "title": "Network Commands",
@@ -1658,7 +1804,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "4",
-    "docs": "help-info/network-commands"
+    "docs": "help-info/network-commands",
+    "catalog_opens": "terminal",
+    "symbol": "network"
   },
   {
     "title": "Updates and Packages Commands",
@@ -1666,7 +1814,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "5",
-    "docs": "help-info/update-commands"
+    "docs": "help-info/update-commands",
+    "catalog_opens": "terminal",
+    "symbol": "package"
   },
   {
     "title": "GPU Passthrough Commands",
@@ -1674,7 +1824,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "6",
-    "docs": "help-info/gpu-commands"
+    "docs": "help-info/gpu-commands",
+    "catalog_opens": "terminal",
+    "symbol": "cpu"
   },
   {
     "title": "ZFS Management Commands",
@@ -1682,7 +1834,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "7",
-    "docs": "help-info/zfs-commands"
+    "docs": "help-info/zfs-commands",
+    "catalog_opens": "terminal",
+    "symbol": "database"
   },
   {
     "title": "Backup and Restore Commands",
@@ -1690,7 +1844,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "8",
-    "docs": "help-info/backup-commands"
+    "docs": "help-info/backup-commands",
+    "catalog_opens": "terminal",
+    "symbol": "archive"
   },
   {
     "title": "System CLI Tools",
@@ -1698,7 +1854,9 @@
     "script": "help_info_menu.sh",
     "keywords": "help ayuda commands comandos cli",
     "argument": "9",
-    "docs": "help-info/tools-commands"
+    "docs": "help-info/tools-commands",
+    "catalog_opens": "terminal",
+    "symbol": "wrench"
   },
   {
     "title": "Change Language",

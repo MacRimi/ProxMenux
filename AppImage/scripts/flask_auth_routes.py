@@ -481,6 +481,10 @@ def auth_login():
                 "retry_after": retry_after,
             }), 429
 
+        if auth_manager.auth_config_unreadable():
+            return jsonify({"success": False, "error": "auth_config_unreadable",
+                            "message": auth_manager.UNREADABLE_MESSAGE}), 503
+
         data = request.json
         username = data.get('username')
         password = data.get('password')

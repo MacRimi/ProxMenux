@@ -23,8 +23,8 @@
   },
   "topRow": {
     "heading": "Fila superior: resumen del almacenamiento",
-    "intro": "Al abrir Almacenamiento, cuatro tarjetas resumen capacidad total, uso local, uso remoto e inventario de discos físicos. Ofrecen respuestas rápidas; las tarjetas inferiores contienen los detalles.",
-    "imageAlt": "Pestaña Almacenamiento, con cuatro tarjetas: capacidad total, uso local, uso remoto y discos físicos",
+    "intro": "Al abrir Almacenamiento, cuatro tarjetas resumen capacidad total, uso local, uso remoto e inventario de discos físicos. Ofrecen respuestas rápidas; las tarjetas inferiores contienen los detalles. Si eres administrador, pulsa «Analizar espacio» encima de las tarjetas para revisar el host. Para un LXC o una VM en ejecución, busca el mismo botón bajo el indicador de uso del disco en la vista de detalles.",
+    "cardsAlt": "Pestaña Storage: cuatro tarjetas con el almacenamiento usado repartido en local, remoto y libre, el uso local y remoto con su porcentaje, y los discos físicos con su capacidad total, una insignia de temperatura y el recuento por tipo",
     "imageCaption": "Fila superior: capacidad total y número de discos, bytes usados localmente y en remoto y desglose de discos físicos por tipo con resumen de estado.",
     "headerCard": "Tarjeta",
     "headerWhat": "Qué muestra",
@@ -54,6 +54,34 @@
     "calloutTitle": "Excluir un almacenamiento de la supervisión",
     "calloutBody": "El menú de cada almacenamiento permite marcarlo como <em>excluido de la supervisión</em>. Se guarda en <code>excluded_storages</code> y lo respetan el panel y Health Monitor: no genera notificaciones ni afecta al indicador general."
   },
+  "analysis": {
+    "heading": "Qué ocupa el espacio",
+    "intro": "Un administrador abre <strong>Storage usage</strong> al seleccionar un almacenamiento en la tarjeta Proxmox Storage, o con <strong>Analyze space</strong> en la pestaña Status de una VM o un LXC. Tiene una pestaña por cada almacenamiento del nodo, y todas las lecturas son de solo lectura:",
+    "items": [
+      "<strong>El almacenamiento que contiene /</strong>: los directorios más grandes del sistema de archivos raíz, medidos sin entrar en otros montajes, con la caché de paquetes de APT y las imágenes y la caché de compilación de Docker que incluyen, y el botón <strong>Free up space</strong>.",
+      "<strong>Cualquier otro almacenamiento</strong>: lo que Proxmox lista en él, agrupado por VM y LXC (discos, instantáneas y backups) y después el resto del contenido (imágenes ISO, plantillas de contenedor, archivos de importación, snippets y backups de VM o LXC eliminados). En un thin pool cada disco muestra el espacio que ocupa realmente sobre el que tiene asignado; los discos de VM o LXC parados muestran el asignado. En Proxmox Backup Server los tamaños son anteriores a la deduplicación.",
+      "<strong>Una VM</strong>: los totales del sistema de archivos que informa el agente QEMU. <strong>Inspect Linux VM</strong> ejecuta el mismo análisis de directorios, de solo lectura, dentro de una VM Linux a través del agente."
+    ],
+    "partial": "El análisis de directorios tiene un límite de tiempo. En un sistema de archivos raíz grande, el primer análisis puede terminar antes de reunir todos los tamaños y la lista se marca como parcial; un segundo análisis lee los metadatos del sistema de archivos de la caché y normalmente se completa.",
+    "hostImageAlt": "Storage usage del host en el almacenamiento local: 51 GB usados de 94 GB, los directorios más grandes de / con sus barras, el archivo de APT que incluyen, el botón Free up space, los backups de dos LXC y las imágenes ISO, plantillas de contenedor y snippets",
+    "hostImageCaption": "El almacenamiento que contiene /: sus directorios más grandes, lo que se puede liberar y el resto de su contenido.",
+    "thinImageAlt": "Storage usage de un almacenamiento LVM-thin: 90 GB usados de 338 GB, una nota sobre los thin pools y los discos de cada VM y LXC con el espacio ocupado sobre el asignado",
+    "thinImageCaption": "Un thin pool: cada disco con el espacio que ocupa realmente sobre el que tiene asignado.",
+    "cleanupImageAlt": "Diálogo Free up space del host con cuatro categorías para seleccionar: caché de paquetes de APT, archivos del journal archivados que empezaron hace más de 30 días, imágenes de Docker sin etiqueta y caché de compilación de Docker huérfana, y el botón Preview cleanup",
+    "cleanupImageCaption": "Elegir qué liberar. La vista previa llega antes de eliminar nada."
+  },
+  "cleanup": {
+    "heading": "Liberar espacio en un equipo",
+    "steps": "Como administrador, abre <strong>Analizar espacio</strong> en el host, un LXC local o una VM Linux y elige <strong>Liberar espacio</strong>. La VM o el LXC debe estar en ejecución y sin bloqueos. En una VM, ejecuta primero el análisis con el agente de QEMU. Selecciona las categorías y revisa la vista previa. Marca la casilla de advertencia y confirma antes de que pasen dos minutos. Solo se limpiarán las categorías disponibles.",
+    "apt": "<code>apt-get clean</code> elimina los archivos de los paquetes descargados.",
+    "images": "<code>docker image prune --force</code> elimina las imágenes sin etiqueta que ningún contenedor utiliza.",
+    "builder": "<code>docker builder prune --force</code> elimina la caché de compilación sin referencias.",
+    "journal": "<code>journalctl --vacuum-time=30d</code> elimina los registros archivados que se iniciaron hace más de 30 días.",
+    "journalTitle": "Puedes perder entradas recientes",
+    "journalWarning": "El sistema usa la fecha de inicio del archivo o una marca de tiempo anterior del propio archivo. Lo elimina entero, aunque contenga entradas de ayer.",
+    "kept": "Se conservan los paquetes instalados, los contenedores, las imágenes con etiqueta, las que usan los contenedores parados, los volúmenes y los datos de las aplicaciones.",
+    "paths": "Se excluyen las rutas compartidas. En un host con Log2RAM de ProxMenux se admite el enlace local de <code>/var/log/journal</code> a <code>/var/hdd.journal</code>. En Alpine y en sistemas con <code>/bin</code> y <code>/usr/bin</code> separados, el análisis puede funcionar aunque falten herramientas o rutas necesarias para la limpieza."
+  },
   "zfs": {
     "heading": "Tarjeta ZFS Pools",
     "intro": "Solo aparece si ZFS está instalado y existe al menos un pool. Cada fila muestra un pool con estado, tamaño, espacio asignado y libre e icono de estado:",
@@ -62,7 +90,8 @@
       "<strong>DEGRADED</strong>: amarillo. El pool sirve datos, pero al menos un dispositivo no está disponible; hay que gestionar su sustitución.",
       "<strong>FAULTED</strong> / <strong>UNAVAIL</strong> / <strong>SUSPENDED</strong>: rojo. El pool no sirve datos y requiere intervención inmediata."
     ],
-    "outro": "El estado ZFS y SMART de cada disco contribuyen a la categoría <em>Discos y E/S</em> de <link>Health Monitor</link>."
+    "outro": "El estado ZFS y SMART de cada disco contribuyen a la categoría <em>Discos y E/S</em> de <link>Health Monitor</link>.",
+    "bootDisks": "En los detalles del pool raíz de un host instalado sobre ZFS, <strong>Boot disks</strong> lista cada disco del pool con su partición de arranque, y los administradores pueden reemplazar un disco, añadir un espejo o ampliar el pool desde ahí, como se describe en <link>Discos de arranque de Proxmox (ZFS)</link>."
   },
   "physical": {
     "heading": "Discos físicos y estado SMART",
@@ -104,7 +133,7 @@
     "smartIntro": "Acciones disponibles, en tres secciones:",
     "smartItems": [
       "<strong>Ejecutar prueba SMART</strong>: dos botones. <em>Prueba corta (~2 min)</em> espera al resultado y lo muestra en el diálogo. <em>Prueba extendida (segundo plano)</em> puede tardar horas en discos grandes, continúa en el servidor y avisa al terminar.",
-      "<strong>Última prueba</strong>: tipo, estado (<em>correcta</em> / <em>fallida</em>) y fecha y hora de la última ejecución.",
+      "<strong>Última prueba</strong> muestra el tipo de prueba y el resultado (<em>correcta</em> o <em>fallida</em>). En discos SAS, las pruebas en curso o canceladas conservan el último resultado. El progreso aparece cuando el disco lo indica.",
       "<strong>Atributos SMART</strong>: tabla completa con ID, nombre, valor, peor valor y estado correcto, aviso o crítico. SATA/SAS muestra la lista numerada. NVMe usa <code>nvme smart-log</code>: temperatura, reserva disponible, porcentaje usado, unidades leídas/escritas, lecturas/escrituras del host, tiempo ocupado del controlador, ciclos de encendido, apagados inseguros, errores del medio, entradas del registro de errores y tiempo con temperatura compuesta en aviso/crítico."
     ],
     "pdfTitle": "Ver informe SMART completo (PDF)",
@@ -224,6 +253,31 @@
         "section": "Observaciones permanentes",
         "endpoint": "/api/storage/observations",
         "source": "Tabla SQLite actualizada por Health Monitor en cada ciclo, conservada después de resolver errores activos."
+      },
+      {
+        "section": "Analizar espacio · host",
+        "endpoint": "/api/storage/analysis/host/0",
+        "source": "El análisis de solo lectura muestra hasta ocho de los directorios que más ocupan en el primer nivel de <code>/</code>. Excluye otros puntos de montaje. El informe puede quedar incompleto si se superan los 24 segundos o el tamaño máximo de la respuesta."
+      },
+      {
+        "section": "Analizar espacio · LXC",
+        "endpoint": "/api/storage/analysis/lxc/<vmid>",
+        "source": "Se realiza el mismo análisis dentro del contenedor. Si Docker está disponible, también puede estimar el espacio recuperable de las imágenes y la caché de compilación. No se elimina nada."
+      },
+      {
+        "section": "Analizar espacio · VM",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>",
+        "source": "Por defecto, el informe solo consulta los totales en caché del agente de QEMU. Abrirlo no ejecuta ningún comando dentro de la VM."
+      },
+      {
+        "section": "Analizar la VM Linux",
+        "endpoint": "/api/storage/analysis/qemu/<vmid>?scan=1",
+        "source": "Para analizar una VM Linux en modo de solo lectura, un administrador debe solicitarlo expresamente. La VM necesita el agente de QEMU con <code>guest-exec</code> habilitado y las utilidades GNU Coreutils (<code>timeout</code>, <code>df</code>, <code>cat</code> y <code>du</code>) en <code>/usr/bin</code>."
+      },
+      {
+        "section": "Liberar espacio",
+        "endpoint": "/api/storage/cleanup/<kind>/<vmid>",
+        "source": "La vista previa es de solo lectura. Un guion indica que no hay una estimación fiable. Docker puede incluir en su estimación imágenes que se conservarán. El cambio de espacio libre en <code>/</code> puede diferir del espacio físico recuperado en el host."
       }
     ],
     "outro": "Verificar la cadena de recolección en el host:",

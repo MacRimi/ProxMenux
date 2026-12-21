@@ -72,7 +72,7 @@
               ],
               [
                 "ProxMenux tools",
-                "One tile per section of the console menu. <strong>ProxMenux plugins</strong> is shown as <strong>Coming soon</strong>."
+                "One tile per section of the console menu, and <strong>ProxMenux plugins</strong>, shown only to the <strong>Administrator</strong> profile."
               ],
               [
                 "Community Scripts tools",
@@ -80,13 +80,13 @@
               ],
               [
                 "App categories",
-                "<strong>All apps</strong> and one tile per category, from the one with most applications."
+                "<strong>New in the last 30 days</strong>, <strong>All apps</strong> and one tile per category, from the one with most applications."
               ]
             ]
           }
         },
         {
-          "p": "A tile opens its section or category: a list of cards with a <strong>Catalog</strong> button to go back and the number of items. A section of the menu keeps the order of the menu, and lists apart, under <strong>External scripts</strong>, the scripts of other projects that the menu runs. A category is sorted by name."
+          "p": "A tile opens its section or category: a list of cards with a <strong>Catalog</strong> button to go back and the number of items. A section of the menu keeps the order of the menu, and lists apart, under <strong>External scripts</strong>, the scripts of other projects that the menu runs. A category is sorted by name. <strong>New in the last 30 days</strong> lists the OCI applications that are new on this host, newest first. Each one leaves the list 30 days after it became new: from the day it was added to the catalog or, if later, the day this host received it."
         },
         {
           "figure": {
@@ -194,7 +194,7 @@
             "rows": [
               [
                 "OCI application",
-                "The installation of OCI manager Apps, in its default or advanced mode. It needs Proxmox VE 9.1 or later; on an older version the installation stops in the terminal with that message. The installed application is then managed as described in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>."
+                "The installation of OCI manager Apps, in its default or advanced mode. It needs Proxmox VE 9.1 or later; on an older version the installation stops in the terminal with that message. The installed application is then managed as described in <ociMonitorLink>OCI manager Apps in ProxMenux Monitor</ociMonitorLink>. With permission to run installations, you can see which OCI recipes are already installed on this node. Both buttons are disabled for those recipes, even when the container is stopped. A stack counts as one application. To install another copy, use OCI manager Apps from the console menu."
               ],
               [
                 "ProxMenux tool or VM",
@@ -265,7 +265,8 @@
               { "href": "/docs/monitor/dashboard/apps", "label": "Apps tab", "tail": "the applications already installed, with their links and updates." },
               { "href": "/docs/create-vm/lxc", "label": "Create LXC from template", "tail": "the wizard opened from the Menux tab." },
               { "href": "/docs/external-repositories", "label": "External Repositories", "tail": "the third-party projects ProxMenux runs, Community Scripts among them, and where to report their problems." },
-              { "href": "/docs/monitor/dashboard/settings#navigation-order", "label": "Settings tab", "tail": "the order of the tabs in the top bar." }
+              { "href": "/docs/monitor/dashboard/settings#navigation-order", "label": "Settings tab", "tail": "the order of the tabs in the top bar." },
+              { "href": "/docs/monitor/plugins", "label": "Plugins", "tail": "the apps of other projects installed from ProxMenux plugins." }
             ]
           }
         }

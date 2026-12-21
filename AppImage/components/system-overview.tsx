@@ -13,30 +13,19 @@ import { NodeMetricsCharts } from "./node-metrics-charts"
 import { NetworkTrafficChart } from "./network-traffic-chart"
 import { TemperatureDetailModal } from "./temperature-detail-modal"
 import { ProcessDetailModal } from "./process-detail-modal"
+import { AvailableUpdatesModal } from "./available-updates-modal"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
-import { formatBytes as formatByteSize, formatStorage } from "../lib/utils"
+import { formatStorage } from "../lib/utils"
 import { getCountFormKey, useI18n, useT } from "../lib/i18n/provider"
 import { isOciGuest } from "../lib/guest-type"
+import { cpuTempLevel, TEMP_LEVEL_HEX } from "../lib/health-thresholds"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 
 interface TempDataPoint {
   timestamp: number
   value: number
-}
-
-interface ZramDevice {
-  name: string
-  active: boolean
-  capacity_bytes: number
-  swap_used_bytes: number
-  original_bytes: number
-  compressed_bytes: number
-  memory_used_bytes: number
-  algorithm: string | null
-  compression_ratio: number | null
-  saved_bytes: number
 }
 
 interface SystemData {
@@ -47,8 +36,12 @@ interface SystemData {
   memory_total: number
   memory_used: number
   memory_cached?: number  // preview restyle
-  zram?: { available: boolean; devices: ZramDevice[] }
   temperature: number
+  // The sensor the temperature comes from, and the module that would give
+  // the CPU's own sensor when it is not loaded (k10temp, coretemp).
+  temperature_sensor?: string | null
+  temperature_packages?: number[] // one per processor, when there are several
+  temperature_driver_hint?: string | null
   temperature_sparkline?: TempDataPoint[]
   uptime: string
   load_average: number[]
@@ -78,6 +71,7 @@ interface VMData {
 
 interface StorageData {
   total: number
+  total_bytes?: number
   used: number
   available: number
   disk_count: number
@@ -227,6 +221,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
   const [tempModalOpen, setTempModalOpen] = useState(false)
   const [cpuProcModalOpen, setCpuProcModalOpen] = useState(false)
   const [memProcModalOpen, setMemProcModalOpen] = useState(false)
+  const [updatesModalOpen, setUpdatesModalOpen] = useState(false)
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -356,8 +351,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
 
   const getTemperatureStatus = (temp: number) => {
     if (temp === 0) return { status: t("app.notAvailable"), color: "bg-gray-500/10 text-gray-500 border-gray-500/20" }
-    if (temp < 60) return { status: t("status.normal"), color: "bg-green-500/10 text-green-500 border-green-500/20" }
-    if (temp < 75) return { status: t("status.warm"), color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
+    if (cpuTempLevel(temp) === "normal") return { status: t("status.normal"), color: "bg-green-500/10 text-green-500 border-green-500/20" }
+    if (cpuTempLevel(temp) === "warm") return { status: t("status.warm"), color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
     return { status: t("status.hot"), color: "bg-red-500/10 text-red-500 border-red-500/20" }
   }
 
@@ -536,27 +531,6 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                 </div>
               </div>
             </div>
-            {systemData.zram?.available && systemData.zram.devices.length > 0 && (
-              <div className="mt-4 border-t border-border pt-3 space-y-3">
-                {systemData.zram.devices.map((device) => (
-                  <div key={device.name} className="text-xs">
-                    <div className="font-medium mb-2">{t("overview.zram")} <span className="font-mono text-muted-foreground">{device.name}</span></div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                      <span className="text-muted-foreground">{t("overview.zramCapacity")}</span>
-                      <span className="text-right font-mono">{formatByteSize(device.capacity_bytes)}</span>
-                      <span className="text-muted-foreground">{t("overview.zramSwapUsed")}</span>
-                      <span className="text-right font-mono">{formatByteSize(device.swap_used_bytes)}</span>
-                      <span className="text-muted-foreground">{t("overview.zramAlgorithm")}</span>
-                      <span className="text-right font-mono">{device.algorithm ?? "—"}</span>
-                      <span className="text-muted-foreground">{t("overview.zramCompressionRatio")}</span>
-                      <span className="text-right font-mono">{device.compression_ratio === null ? "—" : `${device.compression_ratio.toFixed(2)}:1`}</span>
-                      <span className="text-muted-foreground">{t("overview.zramPhysicalMemory")}</span>
-                      <span className="text-right font-mono">{formatByteSize(device.memory_used_bytes)}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -659,27 +633,36 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-              <span className="text-xl lg:text-2xl font-bold text-foreground">
+              <span
+                className="text-xl lg:text-2xl font-bold text-foreground"
+                title={systemData.temperature_sensor ? t("overview.temperatureSensor", { sensor: systemData.temperature_sensor }) : undefined}
+              >
                 {systemData.temperature === 0 ? t("app.notAvailable") : `${Math.round(systemData.temperature * 10) / 10}°C`}
               </span>
               <Badge variant="outline" className={`${tempStatus.color}`}>
                 {tempStatus.status}
               </Badge>
             </div>
+            {/* Several processors: the figure is the hottest one's; each one below. */}
+            {systemData.temperature > 0 && (systemData.temperature_packages?.length ?? 0) > 1 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {systemData.temperature_packages!.map((value, index) => `CPU ${index + 1} ${Math.round(value)}°C`).join(" · ")}
+              </p>
+            )}
             {systemData.temperature > 0 && systemData.temperature_sparkline && systemData.temperature_sparkline.length > 1 ? (
               <div className="mt-2 h-10">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={systemData.temperature_sparkline} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="tempSparkGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"} stopOpacity={0.3} />
-                        <stop offset="100%" stopColor={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"} stopOpacity={0} />
+                        <stop offset="0%" stopColor={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]} stopOpacity={0.3} />
+                        <stop offset="100%" stopColor={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]} stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <Area
                       type="monotone"
                       dataKey="value"
-                      stroke={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"}
+                      stroke={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]}
                       strokeWidth={1.5}
                       fill="url(#tempSparkGradient)"
                       dot={false}
@@ -690,7 +673,16 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
               </div>
             ) : (
               <p className="text-xs text-muted-foreground mt-2">
-                {systemData.temperature === 0 ? t("overview.noSensorAvailable") : t("overview.collectingData")}
+                {systemData.temperature === 0
+                  ? systemData.temperature_driver_hint
+                    ? t("overview.loadCpuSensorModule", { module: systemData.temperature_driver_hint })
+                    : t("overview.noSensorAvailable")
+                  : t("overview.collectingData")}
+              </p>
+            )}
+            {systemData.temperature > 0 && systemData.temperature_driver_hint && systemData.temperature_sensor && (
+              <p className="text-xs text-amber-400 mt-1">
+                {t("overview.notTheCpuSensor", { sensor: systemData.temperature_sensor, module: systemData.temperature_driver_hint })}
               </p>
             )}
           </CardContent>
@@ -714,6 +706,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
         onOpenChange={setMemProcModalOpen}
         sort="mem"
       />
+
+      <AvailableUpdatesModal open={updatesModalOpen} onOpenChange={setUpdatesModalOpen} />
 
       <NodeMetricsCharts />
 
@@ -776,7 +770,11 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                 <div className="space-y-2 pb-3 border-b border-border">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.totalCapacity")}</span>
-                    <span className="text-lg font-semibold text-foreground">{storageData.total} TB</span>
+                    <span className="text-lg font-semibold text-foreground">
+                      {storageData.total_bytes != null
+                        ? formatStorage(storageData.total_bytes / 1024 ** 3)
+                        : `${storageData.total} TB`}
+                    </span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.physicalDisks")}</span>
@@ -1000,9 +998,16 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
             {systemData.available_updates !== undefined && systemData.available_updates > 0 && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("overview.availableUpdates")}</span>
-                <Badge variant="outline" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">
-                  {systemData.available_updates} {t("overview.packages")}
-                </Badge>
+                <button
+                  type="button"
+                  onClick={() => setUpdatesModalOpen(true)}
+                  title={t("overview.updates.title")}
+                  className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
+                >
+                  <Badge variant="outline" className="cursor-pointer bg-yellow-500/10 text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/20">
+                    {systemData.available_updates} {t("overview.packages")}
+                  </Badge>
+                </button>
               </div>
             )}
           </CardContent>

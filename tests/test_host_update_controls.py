@@ -206,6 +206,11 @@ class RebootGuards(unittest.TestCase):
             self.probe.return_value={'state':state}
             self.assertFalse(controls.reboot_context()['allowed'])
 
+    def test_a_kernel_the_host_cannot_assess_is_not_reported_as_a_failed_check(self):
+        for state,reason in (('not_applicable','not_applicable'),('unknown','unknown'),('current','current')):
+            self.probe.return_value={'state':state}
+            self.assertEqual(controls.reboot_context()['reason'],reason)
+
     def test_direct_package_process_blocks_before_kernel_probe(self):
         path=self.root/'proc/123';path.mkdir();(path/'comm').write_text('apt-get\n')
         self.assertFalse(controls.reboot_context()['allowed'])

@@ -30,6 +30,8 @@ INDEX = Path(__file__).resolve().with_name('search_index.json')
 OCI_INDEX = BASE / 'oci/engine/catalog/index.json'
 HELPERS_URL = 'https://raw.githubusercontent.com/MacRimi/ProxMenux/refs/heads/main/json/helpers_cache.json'
 HELPERS_CACHE = BASE / 'helpers_cache.json'
+# The Monitor keeps its own copy of that catalog.
+MONITOR_SCRIPTS = Path('/var/lib/proxmenux/catalog_scripts.json')
 HELPERS_MAX_AGE = 24 * 3600
 # Results come in this order: the menu itself, then the two catalogs.
 SOURCES = ('ProxMenux', 'OCI Manager', 'Community Scripts')
@@ -116,9 +118,10 @@ def returns_to_a_menu(script):
 # What the Monitor's Catalog tab shows of an option: a VM it creates is an
 # application, with its logo and category.
 # What the Catalog tab opens for an option, when not its sheet: "terminal"
-# runs it at once, "plain-lxc" opens the Monitor's own LXC wizard.
+# runs it at once, "plain-lxc" opens the Monitor's own LXC wizard. A tool
+# can name a symbol of the Catalog that says what it is.
 CATALOG_FIELDS = ('name', 'group', 'type', 'icon', 'category', 'via', 'resources', 'links', 'screenshots',
-                  'catalog_opens')
+                  'catalog_opens', 'symbol')
 # Scripts that are not in the ProxMenux repository and that the menus run,
 # whole or in one of their steps: who maintains each and where its scripts
 # are downloaded from. An option of the index names the one it is
@@ -246,6 +249,13 @@ def catalog_placement(entries):
         heading = re.search(r'translate ["\']External Scripts["\']', text)
         item['apart'] = bool(heading) and position > heading.start()
         item['browse'] = position >= 0 and menu == section and english != section and item.get('via') != 'community-scripts'
+    # An option that lives in a sub-menu can still be listed in its section,
+    # right after the option of the section that opens that sub-menu.
+    for item in entries:
+        after = next((other for other in entries if item.get('catalog_after') and other.get('english') == item['catalog_after']
+                      and other['section'] == item['section'] and other['browse']), None)
+        if after:
+            item['browse'], item['order'], item['apart'] = True, after['order'] + 1, after['apart']
     # A section whose menu is a single script lists that script.
     for section in scripts:
         members = [item for item in entries if item['section'] == section]
@@ -265,15 +275,51 @@ def linux_releases(family):
             re.findall(r'^\s*"([^"|]+)\|([^"|]+)\|[^"|]*\|https://', text, re.M) if name.startswith(family)]
 
 
-def own_entries():
+def menu_index():
     try:
         index = json.loads(INDEX.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return []
+    return index if isinstance(index, list) else []
+
+
+def arm_scripts(download=False):
+    """Whether each Community Scripts script runs on ARM, by slug, as the
+    catalog kept on the host says: the menu's copy, else the Monitor's. With
+    `download`, a host that has neither downloads it. Empty otherwise."""
+    scripts = helpers_catalog(refresh=False)
+    if not scripts:
+        try:
+            kept = json.loads(MONITOR_SCRIPTS.read_text(encoding='utf-8')).get('scripts')
+        except (OSError, ValueError, AttributeError):
+            kept = None
+        scripts = kept if isinstance(kept, list) else []
+    if not scripts and download:
+        scripts = helpers_catalog(refresh=True)
+    return {item['slug']: bool(item.get('has_arm')) for item in scripts
+            if isinstance(item, dict) and isinstance(item.get('slug'), str)}
+
+
+def runs_here(item, scripts):
+    """Whether an option of the index runs on this host. On ARM an option
+    that declares its architectures needs arm64 among them, and one that runs
+    a Community Scripts script follows what that catalog says of it; an
+    option that declares nothing runs everywhere."""
+    if not ARM:
+        return True
+    declared = item.get('architectures')
+    if isinstance(declared, list) and declared:
+        return 'arm64' in declared
+    return scripts.get(item.get('cs'), True) if item.get('cs') else True
+
+
+def own_entries():
+    index = menu_index()
+    scripts = arm_scripts() if ARM else {}
     entries = []
     for item in index:
         script = SCRIPTS / item['script']
-        if not script.is_file():
+        if not script.is_file() or not runs_here(item, scripts):
             continue
         title = tidy(translate(item['title']))
         # An option that lives inside a menu is given to that menu, which
@@ -292,6 +338,8 @@ def own_entries():
                             includes=post_install_includes(item.get('docs', '')),
                             third_party=(third_party([item['third_party']]) or [None])[0] if item.get('third_party') else None,
                             uses=third_party(item.get('uses') or []), cs=item.get('cs', ''),
+                            catalog_after=item.get('catalog_after', ''),
+                            architectures=[a for a in item.get('architectures') or [] if a in ('amd64', 'arm64')],
                             **{key: item.get(key, '') for key in CATALOG_FIELDS}))
     return entries
 
@@ -441,7 +489,10 @@ def helper_entries(refresh=True):
 
 
 def catalog(refresh=True):
-    return own_entries() + utility_entries() + post_install_entries() + oci_entries() + helper_entries(refresh)
+    # The Community Scripts catalog is renewed first: the options of the menu
+    # that run one of its scripts follow what it says of them.
+    helpers = helper_entries(refresh)
+    return own_entries() + utility_entries() + post_install_entries() + oci_entries() + helpers
 
 
 def name_words(title):
@@ -547,10 +598,26 @@ def main():
     parser.add_argument('--run', metavar='ID', help='open one of the options --list prints')
     parser.add_argument('--language', help='language of the texts --list prints')
     parser.add_argument('--sections', action='store_true', help='print the sections of the main menu the Catalog tab shows')
+    parser.add_argument('--unsupported', nargs='*', metavar='SLUG',
+                        help="print what does not run on this host, one per line: the titles of the menu's options, "
+                             "'menu:' and the name of a menu none of whose options does, and 'cs:' and the slug "
+                             'of each Community Scripts script named that does not')
     args = parser.parse_args()
     global _language
     if args.language and re.fullmatch(r'[a-z]{2}', args.language):
         _language = args.language
+    if args.unsupported is not None:
+        # The menus leave these out, as the search does.
+        scripts = arm_scripts(download=True) if ARM else {}
+        index = menu_index()
+        lines = [item['title'] for item in index if not runs_here(item, scripts)]
+        menus = {item['menu'] for item in index if item['menu'] != item['title']}
+        lines += [f'menu:{menu}' for menu in sorted(menus)
+                  if all(item['title'] in lines for item in index if item['menu'] == menu and item['title'] != menu)]
+        lines += [f'cs:{slug}' for slug in args.unsupported if ARM and scripts.get(slug) is False]
+        if lines:
+            print('\n'.join(lines))
+        return
     if args.sections:
         placed = catalog_placement(own_entries() + utility_entries() + post_install_entries())
         print(json.dumps(catalog_sections(placed), ensure_ascii=False))
@@ -562,7 +629,7 @@ def main():
             print(json.dumps([{**{key: item[key] for key in ('id', 'title', 'kind', 'terms', 'description', 'docs', 'handoff',
                                                               'section', 'browse', 'order')},
                                'apart': item.get('apart', False), 'third_party': item.get('third_party'),
-                               'uses': item.get('uses') or [],
+                               'uses': item.get('uses') or [], 'architectures': item.get('architectures') or [],
                                **{key: item.get(key, '') for key in CATALOG_FIELDS},
                                **{key: item.get(key) or [] if key not in ('about', 'explains') else item.get(key, '')
                                   for key in ('about', 'notes', 'releases', 'includes', 'explains')},

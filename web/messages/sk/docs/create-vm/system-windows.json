@@ -230,6 +230,11 @@
     "heading": "Súvisiace",
     "items": [
       {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM zo šablóny",
+        "tail": " — príprava VM s Windows ako šablóny s Cloudbase-Init a vytváranie VM z nej s vlastným názvom, heslom a sieťou."
+      },
+      {
         "href": "/docs/utils/UUp-Dump-ISO-Creator",
         "label": "Tvorba ISO cez UUP Dump",
         "tail": " — vytváranie aktuálnych inštalačných obrazov ISO systému Windows na hostiteľovi Proxmox."

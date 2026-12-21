@@ -49,6 +49,10 @@ class SelectedConfigTests(unittest.TestCase):
         with patch.object(instances,'locked',return_value=contextlib.nullcontext()), \
                 patch.object(instances,'read',return_value=r), \
                 patch.object(menu,'_selected_configuration',return_value=b'description: another container\n'):
+            self.assertEqual(menu.check_selected(ROOT,{'vmid':115})['reason'],'unmarked')
+        with patch.object(instances,'locked',return_value=contextlib.nullcontext()), \
+                patch.object(instances,'read',return_value=r), \
+                patch.object(menu,'_selected_configuration',return_value=b'description: proxmenux-instance=22222222-2222-4222-8222-222222222222\n'):
             self.assertEqual(menu.check_selected(ROOT,{'vmid':115})['reason'],'identity-unconfirmed')
 
 
@@ -63,7 +67,7 @@ class EditorLatencyTests(unittest.TestCase):
             return proposal
         def backup(*a,**kw):events.append('backup');return backup_ready
         ui=Mock();ui.unattended=True;ui.review.return_value=approved
-        with patch.object(menu,'carry_records',return_value={115:'stale'} if stale else {}) as verify, \
+        with patch.object(menu,'carry_records',return_value={115:'stale' if stale else 'current'}) as verify, \
                 patch.object(menu,'check_selected',return_value=row), \
                 patch.object(menu,'_selected_configuration',return_value=b'current config'), \
                 patch.object(instances,'read',return_value=saved), \

@@ -21,7 +21,7 @@ export async function generateMetadata({
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://macrimi.github.io/ProxMenux/docs/storage-share/lxc-samba-server",
+      url: `https://macrimi.github.io/ProxMenux/${locale}/docs/storage-share/lxc-samba-server`,
     },
   }
 }

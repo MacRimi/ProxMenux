@@ -111,7 +111,7 @@ export default async function SecurityTabPage({
       <h3 className="text-xl font-semibold mt-8 mb-3 text-gray-900">{t("auth.heading")}</h3>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/auth-card.png" alt={t("auth.imageAlt")} />
+        <Screenshot src="/monitor/security/auth-card.png" alt={t("auth.cardAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("auth.imageCaption")}</figcaption>
       </figure>
 
@@ -141,7 +141,7 @@ export default async function SecurityTabPage({
       </ul>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/ssl-https-enabled.png" alt={t("ssl.enabledAlt")} />
+        <Screenshot src="/monitor/security/ssl-https-enabled.png" alt={t("ssl.enabledShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("ssl.enabledCaption", { em })}</figcaption>
       </figure>
 
@@ -217,7 +217,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-1-intro.png" alt={t("gateway.step1Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-1-intro.png" alt={t("gateway.step1Alt")} density={2.85} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step1Caption")}</figcaption>
       </figure>
 
@@ -227,7 +227,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-3-auth.png" alt={t("gateway.step2Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-3-auth.png" alt={t("gateway.step2Alt")} density={3.61} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step2Caption")}</figcaption>
       </figure>
 
@@ -240,7 +240,7 @@ export default async function SecurityTabPage({
       </ul>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-2-scope.png" alt={t("gateway.step3Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-2-scope.png" alt={t("gateway.step3Alt")} density={3.46} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("gateway.step3Caption", { em })}</figcaption>
       </figure>
 
@@ -255,7 +255,7 @@ export default async function SecurityTabPage({
       </ul>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-4-advanced.png" alt={t("gateway.step4Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-4-advanced.png" alt={t("gateway.step4Alt")} density={3.46} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step4Caption")}</figcaption>
       </figure>
 
@@ -265,7 +265,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/gateway-step-5-review.png" alt={t("gateway.step5Alt")} />
+        <Screenshot src="/monitor/security/gateway-step-5-review.png" alt={t("gateway.step5Alt")} density={3.3} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("gateway.step5Caption")}</figcaption>
       </figure>
 
@@ -305,7 +305,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-not-installed.png" alt={t("fail2ban.notInstalledAlt")} />
+        <Screenshot src="/monitor/security/fail2ban-not-installed.png" alt={t("fail2ban.notInstalledShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("fail2ban.notInstalledCaption")}</figcaption>
       </figure>
 
@@ -320,17 +320,12 @@ export default async function SecurityTabPage({
 
       <p className="mb-3 text-gray-800 leading-relaxed">{t("fail2ban.confirmIntro")}</p>
 
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-install-progress.png" alt={t("fail2ban.progressAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("fail2ban.progressCaption")}</figcaption>
-      </figure>
-
       <p className="mb-3 text-gray-800 leading-relaxed">
         {t.rich("fail2ban.afterInstall", { em })}
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-active.png" alt={t("fail2ban.activeAlt")} />
+        <Screenshot src="/monitor/security/fail2ban-active.png" alt={t("fail2ban.activeShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("fail2ban.activeCaption", { code })}</figcaption>
       </figure>
 
@@ -339,7 +334,7 @@ export default async function SecurityTabPage({
       </p>
 
       <figure className="my-4">
-        <Screenshot src="/monitor/security/fail2ban-sshd-config.png" alt={t("fail2ban.configAlt")} />
+        <Screenshot src="/monitor/security/fail2ban-sshd-config.png" alt={t("fail2ban.configShotAlt")} />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t.rich("fail2ban.configCaption", { em })}</figcaption>
       </figure>
 
@@ -372,29 +367,9 @@ export default async function SecurityTabPage({
         {t.rich("lynis.notBundled", { strong })}
       </p>
 
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-install-confirm.png" alt={t("lynis.confirmAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.confirmCaption")}</figcaption>
-      </figure>
-
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-install-progress.png" alt={t("lynis.progressAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.progressCaption")}</figcaption>
-      </figure>
-
       <p className="mb-3 text-gray-800 leading-relaxed">
         {t.rich("lynis.afterInstall", { em })}
       </p>
-
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-installed-empty.png" alt={t("lynis.installedAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.installedCaption")}</figcaption>
-      </figure>
-
-      <figure className="my-4">
-        <Screenshot src="/monitor/security/lynis-audit-running.png" alt={t("lynis.runningAlt")} />
-        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">{t("lynis.runningCaption")}</figcaption>
-      </figure>
 
       <p className="mb-3 text-gray-800 leading-relaxed">
         {t.rich("lynis.finishedBody", { em })}

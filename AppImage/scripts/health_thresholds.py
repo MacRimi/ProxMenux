@@ -97,6 +97,10 @@ DEFAULTS: dict[str, Any] = {
         "warning": {"value": 85, "unit": "%", "min": 1, "max": 100, "step": 1},
         "critical": {"value": 95, "unit": "%", "min": 1, "max": 100, "step": 1},
     },
+    "guest_snapshots": {
+        # Off until the operator chooses a maximum age in whole days.
+        "days": {"value": 0, "unit": "", "min": 0, "max": 3650, "step": 1},
+    },
     "vm_disk": {
         # Aggregate guest-filesystem usage for running QEMU VMs, read
         # from the guest agent (mirrors `lxc_rootfs` for VMs). Includes
@@ -334,6 +338,8 @@ def _validate(section: str, path: tuple[str, ...], value: Any) -> float:
     if v != v or v in (float("inf"), float("-inf")):
         raise ThresholdValidationError(f"{section}.{'.'.join(path)}: NaN/Inf not allowed")
 
+    if section == "guest_snapshots" and not v.is_integer():
+        raise ThresholdValidationError("Snapshot age must be a whole number of days")
     lo = meta.get("min")
     hi = meta.get("max")
     if lo is not None and v < lo:

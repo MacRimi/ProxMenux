@@ -19,6 +19,7 @@
       "<strong>Temperatura de CPU</strong>: advertencia 80 °C, crítico 90 °C.",
       "<strong>Temperatura de disco</strong>: HDD 60/65 °C · SSD 70/75 °C · NVMe 80/85 °C · SAS 55/65 °C (advertencia / crítico)."
     ],
+    "cpuScale": "El bloque CPU de Monitorización térmica, la tarjeta Temperatura del Resumen y su gráfica colorean la CPU con una escala fija: <amber/> desde 60 °C y <red/> desde 75 °C. El aviso de salud de la CPU usa los umbrales de abajo.",
     "outro": "Los valores se configuran por host; <link>Ajustes → Umbrales del monitor de salud</link> documenta y centraliza su ajuste."
   },
   "sections": {
@@ -30,8 +31,10 @@
       "<strong>CPU</strong>: modelo, microarquitectura, sockets, núcleos, hilos, frecuencias base y turbo, capacidades de virtualización (VT-x / AMD-V) y topología de caché.",
       "<strong>Placa base</strong>: fabricante, modelo, versión y fecha de BIOS y UUID SMBIOS. Sirve para localizar la página de descarga correcta del fabricante al buscar firmware."
     ],
-    "memoryTitle": "Módulos de memoria",
-    "memoryBody": "Una fila por slot ocupado según <code>dmidecode</code>: etiqueta, capacidad del módulo, tipo (DDR4 / DDR5 / variantes ECC), velocidad configurada y nominal, fabricante, referencia y número de serie. Los slots vacíos aparecen atenuados para mostrar el margen de ampliación.",
+    "memorySectionTitle": "Memoria",
+    "memoryBody": "La memoria instalada, tomada de la fuente más detallada que publica el host: los módulos SMBIOS de <code>dmidecode</code>, los controladores de memoria EDAC o, en placas sin SMBIOS, el device tree. El resumen dibuja un módulo con la capacidad instalada y cómo se compone (por ejemplo 2 × 32 GB), la corrección de errores y una barra con la memoria instalada frente al máximo que admite la placa, que indica si se amplía con ranuras libres o con módulos más grandes; tres recuadros dan el tipo, la velocidad y el modo de canal. El mapa de ranuras dibuja todas las ranuras, ocupadas o vacías, agrupadas por canal o por procesador, y en servidores con varios procesadores indica si la memoria está repartida por igual entre ellos. Debajo, una fila por módulo con su ubicación, tamaño, tipo, velocidad, voltaje, rango, fabricante y número de pieza. Cada dispositivo ZRAM tiene su propia tarjeta con la capacidad, el swap usado, el algoritmo, los datos almacenados, la relación de compresión y la memoria física que ocupa; cuando hay escritura diferida configurada, la tarjeta también indica el dispositivo de respaldo y los datos escritos en él. Un host que no publica sus módulos, como una Raspberry Pi, muestra solo la memoria instalada.",
+    "memoryImageAlt": "Sección Memoria: el dibujo de un módulo de 64 GB compuesto por 2 × 32 GB, sin ECC, la placa en su máximo de 64 GB, DDR5 SODIMM a 4800 MT/s en doble canal, un mapa con dos ranuras ocupadas y una fila por módulo",
+    "memoryImageCaption": "Una placa con las dos ranuras ocupadas: el resumen, el mapa de ranuras por canal y la fila de cada módulo.",
     "thermalTitle": "Monitorización térmica",
     "thermalIntro": "Siete bloques alimentados por <code>lm-sensors</code>, <code>sysfs</code> y lectores específicos de cada herramienta. Los sensores hwmon de almacenamiento se asocian al dispositivo de bloques físico, con su modelo y ruta <code>/dev/...</code>. Cada bloque se oculta si no hay sensores en su categoría.",
     "thermalItems": [
@@ -42,7 +45,10 @@
       "<strong>SSD</strong> — lecturas de <code>drivetemp</code> para dispositivos de bloques SATA/SAS no rotacionales.",
       "<strong>PCI</strong> — sensores que aparecen como dispositivos conectados a PCI (HBAs, tarjetas de red con sensores internos).",
       "<strong>OTHER</strong> — chipset, VRM, sensores ambiente que no encajan en otro sitio."
-    ]
+    ],
+    "thermalCpu": "El bloque CPU muestra un bloque por procesador, numerados CPU 1, CPU 2 en los servidores que tienen varios: la lectura del paquete con su barra y cada núcleo en filas compactas, con los límites alto y crítico que declara el sensor. La insignia cuenta los núcleos, y las barras y las cifras siguen la escala de la CPU descrita arriba.",
+    "thermalImageAlt": "Sección Monitorización térmica: un bloque CPU con el paquete a 53 °C y ocho núcleos en filas compactas, los límites del sensor (alto 100 °C y crítico 100 °C) y cinco unidades NVMe con sus temperaturas",
+    "thermalImageCaption": "Un procesador con su paquete y sus núcleos, seguido de las unidades NVMe, cada una con su ruta /dev."
   },
   "graphics": {
     "heading": "Tarjetas gráficas",
@@ -52,7 +58,7 @@
     "lxcImageAlt": "Tarjetas gráficas: iGPU Intel UHD Graphics con i915 y NVIDIA Quadro P1000 con nvidia, ambas listas para contenedores LXC",
     "lxcImageCaption": "Mismo nodo después de devolver la tarjeta NVIDIA al driver nativo — ambas GPUs ahora Ready for LXC containers.",
     "realtimeTitle": "Ventana de monitorización en tiempo real",
-    "realtimeBody": "Pulsa una GPU para abrir su monitorización por slot, que consulta la herramienta del fabricante cada tres segundos. Muestra fabricante, tipo, slot PCI, controlador, módulos del kernel, uso de motores (Render/3D, Video, Blitter, VideoEnhance), frecuencias de gráficos y memoria, temperatura, consumo si está disponible, VRAM y procesos activos con carga por proceso. Datos de <code>/api/gpu/&lt;slot&gt;/realtime</code>.",
+    "realtimeBody": "Pulsa una GPU para abrir su monitorización por slot, que consulta la herramienta del fabricante cada tres segundos. Muestra fabricante, tipo, slot PCI, controlador, módulos del kernel, uso de motores (Render/3D, Video, Blitter, VideoEnhance), frecuencias de gráficos y memoria, temperatura, consumo si está disponible, VRAM, memoria compartida (el GTT en AMD, con total, usada y libre; en una GPU integrada de Intel, la memoria del sistema que ocupan sus procesos) y procesos activos con carga por proceso. Datos de <code>/api/gpu/&lt;slot&gt;/realtime</code>.",
     "toolsIntro": "Herramienta del fabricante usada para cada GPU:",
     "headerVendor": "Proveedor",
     "headerTool": "Herramienta",
@@ -82,8 +88,8 @@
         "projectLabel": "Detectado y etiquetado como BMC; sin bloque realtime."
       }
     ],
-    "nvidiaImageAlt": "Monitorización de NVIDIA Quadro P1000: fabricante NVIDIA, controlador nvidia cargado, frecuencia gráfica 1.26 GHz, memoria 2.50 GHz, temperatura 50 °C, motores al 0 %, sin procesos activos y memoria total 4096 MiB",
-    "nvidiaImageCaption": "NVIDIA Quadro P1000 con controlador propietario: frecuencias, temperatura, barras de uso de motores y procesos activos.",
+    "nvidiaModalAlt": "Modal de monitorización de una GPU NVIDIA Quadro P1000 en reposo con el driver nvidia: frecuencias, temperatura, barras de uso de la GPU, codificador y decodificador, la lista de procesos y la memoria",
+    "nvidiaModalCaption": "NVIDIA Quadro P1000 con el driver propietario: la carga de la GPU, de su codificador y de su decodificador, tal como las informa nvidia-smi.",
     "intelImageAlt": "Monitorización de iGPU Intel UHD Graphics con controlador i915: consumo 11.31 W, carga de vídeo 1 % y proceso ffmpeg con 8 MB",
     "intelImageCaption": "iGPU Intel con <code>i915</code> activo. La tabla Active Processes recoge un job ffmpeg usando el motor de video.",
     "amdImageAlt": "Monitorización de GPU integrada AMD Lucienne con amdgpu: motores al 0 % y amdgpu_top como proceso activo",
@@ -145,15 +151,19 @@
   "power": {
     "heading": "Consumo de energía",
     "subHeading": "(condicional)",
-    "intro": "Aparece si el host ofrece telemetría de potencia. Muestra dos fuentes independientes cuando están disponibles:",
-    "items": [
-      "<strong>Consumo total ACPI / IPMI</strong>: potencia de todo el sistema desde un sensor de la placa o el BMC. Habitual en placas de servidor.",
-      "<strong>Consumo del encapsulado CPU</strong>: contadores Intel RAPL o equivalente AMD. Distingue el consumo de CPU del resto en placas de consumo sin sensor total."
+    "readingsIntro": "Solo aparece cuando el host expone lecturas de potencia. Cada lectura indica lo que cubre, una lectura de la máquina completa va primero y, cuando ningún sensor mide la máquina completa, la sección lo dice:",
+    "sources": [
+      "<strong>Máquina completa</strong>: el medidor de potencia del BMC mediante IPMI, o un medidor de potencia ACPI. Habitual en placas de servidor.",
+      "<strong>SAI</strong>: la carga que informa un SAI a través de NUT. Un SAI alimenta todo lo que tiene conectado, así que su lectura aparece en la lista pero nunca se toma como la de esta máquina.",
+      "<strong>CPU</strong>: los paquetes del procesador, de los contadores RAPL sumados en todos los sockets o de un sensor de potencia de la CPU. No incluye la RAM, los discos, las tarjetas ni la fuente de alimentación.",
+      "<strong>SoC</strong>: las líneas del PMIC de una Raspberry Pi, leídas con <code>vcgencmd</code>.",
+      "<strong>GPU</strong>: la potencia que informa una tarjeta gráfica a través de su driver, con el nombre de la tarjeta.",
+      "<strong>Otros sensores</strong>: lecturas de potencia de otros dispositivos, cada una con el nombre de su chip."
     ],
     "supplyImageAlt": "Consumo: 198 W totales por ACPI y dos fuentes de alimentación con estado OK y salida de 185 W y 5 W",
     "supplyImageCaption": "Placa de servidor con un único sensor de energía ACPI y PSUs duales reportadas a través de IPMI — la segunda PSU es la redundante, en idle a 5 W.",
-    "cpuImageAlt": "Consumo en una placa de uso doméstico: solo 8.7 W de CPU medidos por Intel RAPL",
-    "cpuImageCaption": "Placa de uso doméstico sin sensor de consumo total: se muestra solo CPU mediante RAPL."
+    "cpuReadingAlt": "Sección Consumo de energía en una placa de consumo: ningún sensor mide la máquina completa, y la única lectura es el paquete de la CPU por Intel RAPL, 15,4 W",
+    "cpuReadingCaption": "Una placa de consumo sin sensor de la máquina completa: el paquete de la CPU por RAPL, con lo que deja fuera."
   },
   "psu": {
     "heading": "Fuentes de alimentación",

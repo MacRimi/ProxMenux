@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Vad skriptet gör",
-    "body": "Linux-väljaren erbjuder tre alternativ: en officiell ISO från den utvalda listan (hämtas automatiskt), en lokal ISO som du själv har laddat upp, eller ett Cloud-Init-skript från gemenskapens Helper-Scripts (Arch, Debian, Ubuntu). För de två första är resten av flödet den gemensamma guiden: CPU / RAM / BIOS, lagringsplan, valfri GPU-passthrough och skapandet av VM:n."
+    "body": "Linux-väljaren erbjuder fyra alternativ: en officiell ISO från den utvalda listan (hämtas automatiskt), en virtuell maskin eller en mall från en distributions officiella molnavbildning, beskrivet i <cloudLink>VM från molnavbildning</cloudLink>, en lokal ISO som du själv har laddat upp, eller ett Cloud-Init-skript från gemenskapens Helper-Scripts (Arch, Debian, Ubuntu). För de två ISO-alternativen är resten av flödet den gemensamma guiden: CPU / RAM / BIOS, lagringsplan, valfri GPU-passthrough och skapandet av VM:n."
   },
   "image": {
     "alt": "ProxMenux Linux installationsalternativ",

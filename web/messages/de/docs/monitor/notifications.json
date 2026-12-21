@@ -43,7 +43,6 @@
       "Registriert ein Proxmox-Webhook-Ziel in <code>/etc/pve/notifications.cfg</code>. Ohne HTTPS verwendet es <code>POST http://127.0.0.1:8008/api/notifications/webhook</code>, mit HTTPS den lokalen HTTP-Empfänger auf Port 8009. PVE-Meldungen gelangen in den Versandprozess des Monitors. Siehe <pvelink>PVE-Webhook-Integration</pvelink>.",
       "Startet den Versandthread, der die Ereigniswarteschlange abfragt und jedes Ereignis verarbeitet."
     ],
-    "activeAlt": "Aktivierte Benachrichtigungskarte mit Kanälen, Anzeigename und aufklappbaren erweiterten KI-Einstellungen",
     "activeCaption": "Aktiv: Kanalregister oben (Telegram / Gotify / Discord / E-Mail / Pushover / Apprise), Anzeigename, Kanal-Kategorien und aufklappbarer Abschnitt <em>Erweitert: KI-Verbesserung</em>."
   },
   "sources": {
@@ -125,7 +124,7 @@
     "groupAlt": "Telegram-Formular mit maskiertem Bot-Token, negativer Supergruppen-ID beginnend mit -100 und Standard-Themen-ID 3 als allgemeines Ziel",
     "groupCaption": "Die Chat-ID beginnt mit <code>-100…</code>, die <em>Standard-Themen-ID</em> legt den allgemeinen Thread fest, und einzelne Kategorien können ein eigenes Thema verwenden.",
     "step3Title": "3 · Speichern und Testen",
-    "step3Body": "Bot-Token und Chat-ID eintragen, speichern und <em>Test senden</em> wählen. Die Nachricht sollte binnen einer Sekunde eintreffen. Bei Fehlern zeigt der Verlauf den Grund, etwa ungültiges Token, fehlende Gruppenmitgliedschaft oder Blockierung durch den Benutzer."
+    "step3Body": "Bot-Token und Chat-ID eintragen, speichern und <em>Test senden</em> wählen. Die Nachricht sollte binnen einer Sekunde eintreffen. Bei Fehlern zeigt der Verlauf den Grund, etwa ungültiges Token, fehlende Gruppenmitgliedschaft oder Blockierung durch den Benutzer. Die Option <em>Lautlose Benachrichtigungen</em> ist standardmäßig deaktiviert. Sie schaltet Hinweise (INFO), Warnungen (WARNING) und Entwarnungen (OK) stumm. Für CRITICAL-Meldungen gelten die üblichen Toneinstellungen."
   },
   "discord": {
     "heading": "Discord",
@@ -366,7 +365,7 @@
       },
       {
         "group": "Ressourcen",
-        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>."
+        "events": "<code>cpu_high</code>, <code>ram_high</code>, <code>temp_high</code>, <code>load_high</code>. Wenn Messdaten vorliegen, nennt die Meldung <code>cpu_high</code> des Gesundheitsmonitors bis zu 3 Prozesse mit der höchsten CPU-Auslastung. Sie zeigt jeweils den Namen, die PID und den prozentualen Anteil an der gesamten CPU-Kapazität des Hosts. Die Befehlszeilen bleiben ausgeblendet."
       },
       {
         "group": "Speicher",

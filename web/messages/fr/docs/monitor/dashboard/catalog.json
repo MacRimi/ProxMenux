@@ -87,13 +87,13 @@
               ],
               [
                 "Catégories d'apps",
-                "<strong>Toutes les apps</strong> et une vignette par catégorie, en commençant par celle qui compte le plus d’applications."
+                "<strong>Nouvelles des 30 derniers jours</strong>, <strong>Toutes les apps</strong> et une vignette par catégorie, en commençant par celle qui compte le plus d’applications."
               ]
             ]
           }
         },
         {
-          "p": "Une vignette ouvre sa section ou sa catégorie : une liste de cartes avec un bouton <strong>Catalogue</strong> pour revenir et le nombre d’éléments. Une section du menu garde l’ordre du menu et liste à part, sous <strong>Scripts externes</strong>, les scripts d’autres projets que le menu exécute. Une catégorie est triée par nom."
+          "p": "Une vignette ouvre sa section ou sa catégorie : une liste de cartes avec un bouton <strong>Catalogue</strong> pour revenir et le nombre d’éléments. Une section du menu garde l’ordre du menu et liste à part, sous <strong>Scripts externes</strong>, les scripts d’autres projets que le menu exécute. Une catégorie est triée par nom. <strong>Nouvelles des 30 derniers jours</strong> liste les applications OCI nouvelles sur cet hôte, des plus récentes aux plus anciennes. Chacune quitte la liste 30 jours après être devenue nouvelle : à partir du jour de son ajout au catalogue ou, s’il est postérieur, du jour où cet hôte l’a reçue."
         },
         {
           "figure": {
@@ -208,7 +208,7 @@
             "rows": [
               [
                 "Application OCI",
-                "L’installation d’OCI manager Apps, en mode par défaut ou avancé. Elle nécessite Proxmox VE 9.1 ou ultérieur ; sur une version plus ancienne, l’installation s’arrête dans le terminal avec ce message. L’application installée se gère ensuite comme décrit dans <ociMonitorLink>OCI manager Apps dans ProxMenux Monitor</ociMonitorLink>."
+                "L’installation d’OCI manager Apps, en mode par défaut ou avancé. Elle nécessite Proxmox VE 9.1 ou ultérieur ; sur une version plus ancienne, l’installation s’arrête dans le terminal avec ce message. L’application installée se gère ensuite comme décrit dans <ociMonitorLink>OCI manager Apps dans ProxMenux Monitor</ociMonitorLink>. Si vous avez le droit de lancer des installations, vous voyez quelles recettes OCI sont déjà installées sur ce nœud. Les deux boutons sont alors désactivés, même si le conteneur est arrêté. Une application à plusieurs conteneurs ne compte qu’une fois. Pour installer une autre copie, ouvrez OCI manager Apps dans le menu de la console."
               ],
               [
                 "Outil ProxMenux ou VM",

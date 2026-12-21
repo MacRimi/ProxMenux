@@ -1,14 +1,16 @@
 name: Label OCI validation pull requests
 
 # A pull request that changes verification.json gets the "oci-validation"
-# label, which adds it to the ProxMenux Roadmap. The pull request's code is
-# never checked out: only its list of changed files is read.
+# label, which adds it to the ProxMenux Roadmap. GitHub no longer starts
+# pull_request_target for pull requests from forks on public repositories, so
+# this runs once the OCI validation record of the pull request has finished.
+# The pull request's code is never checked out: only its list of changed files
+# is read.
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
-    paths:
-      - 'oci/catalog/verification.json'
+  workflow_run:
+    workflows: ["OCI validation record"]
+    types: [completed]
 
 permissions:
   issues: write
@@ -16,10 +18,25 @@ permissions:
 
 jobs:
   label:
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" -f "labels[]=oci-validation" --silent
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          # The open pull request whose head is the commit that was checked.
+          number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+            --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -n 1)
+          if [ -z "$number" ]; then
+            echo "No open pull request for $HEAD_SHA"
+            exit 0
+          fi
+          if gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$number/files" --jq '.[].filename' \
+              | grep -qx 'oci/catalog/verification.json'; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/labels" -f "labels[]=oci-validation" --silent
+            echo "Labelled pull request #$number"
+          fi

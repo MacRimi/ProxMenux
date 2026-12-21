@@ -89,6 +89,21 @@
           "backup": true,
           "default_size_gb": 8
         }
+      },
+      {
+        "id": "volume-1",
+        "container_path": "/var/www/wallabag/data",
+        "compose_source_example": null,
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 4
+        }
       }
     ],
     "ports": [
@@ -189,6 +204,17 @@
         "shared_with_other_lxc": false,
         "source_path": null,
         "source_path_prompt": null
+      },
+      {
+        "id": "wallabag-volume-1",
+        "service": "wallabag",
+        "container_path": "/var/www/wallabag/data",
+        "mode": "managed-volume",
+        "user_selectable": false,
+        "backup": true,
+        "shared_with_other_lxc": false,
+        "source_path": null,
+        "source_path_prompt": null
       }
     ],
     "orchestration": {
@@ -279,6 +305,11 @@
         "required": true,
         "source": "compose-healthcheck"
       },
+      "volumes_from_rootfs": [
+        {
+          "container_path": "/var/www/wallabag/data"
+        }
+      ],
       "volume_preparations": [
         {
           "container_path": "/var/www/wallabag/web/assets/images",

@@ -589,18 +589,34 @@ def clean_translation(value: str) -> str:
     return value.strip()
 
 
-# Lowercase-or-digit, then the mark, then an uppercase letter: that is a
-# sentence boundary and not `8.0`, `storage.cfg` or `proxmox.com/docs`.
-_SENTENCE_RUN = re.compile(
-    "(?<=[a-z0-9\u00e0-\u00ff\u0107\u010d\u011b\u013e\u0148\u0159\u0161\u0165\u016f\u017a\u017e])"
-    "([.?!])"
-    "(?=[A-Z\u00c0-\u00de\u0106\u010c\u011a\u013d\u0147\u0158\u0160\u0164\u016e\u0179\u017d])"
-)
+# A mark followed at once by a letter, in any script.
+_GLUED_MARK = re.compile(r"([.?!;])(?=[^\W\d_])")
 
 
-def restore_sentence_spacing(text: str) -> str:
-    """Every provider drops the blank between sentences it translated apart."""
-    return _SENTENCE_RUN.sub(r"\1 ", text)
+def restore_sentence_spacing(text: str, source: str = "") -> str:
+    """Every provider drops the blank between sentences it translated apart,
+    and after a semicolon. A sentence ends where a lowercase letter, a digit
+    or the end of a placeholder meets an uppercase letter, which is never
+    `8.0`, `storage.cfg` or `proxmox.com/docs`; a semicolon gets its blank
+    back when the source has one."""
+    def spaced(match: re.Match) -> str:
+        mark = match.group(1)
+        before, after = text[match.start() - 1:match.start()], text[match.end()]
+        if mark == ";":
+            return "; " if "; " in source else mark
+        # A name the source writes the same way, such as CodeProject.AI.
+        start = match.start()
+        while start and text[start - 1].isalnum():
+            start -= 1
+        end = match.end()
+        while end < len(text) and text[end].isalnum():
+            end += 1
+        if text[start:end] in source:
+            return mark
+        if after.isupper() and before and (before.islower() or before.isdigit() or before in "})"):
+            return mark + " "
+        return mark
+    return _GLUED_MARK.sub(spaced, text)
 
 
 def translate_text(
@@ -629,7 +645,7 @@ def translate_text(
     translated = restore_placeholders(translated, placeholders)
     assert_no_sentinel_residue(translated)
     translated = restore_leading_capital(text, translated)
-    return restore_sentence_spacing(translated) if translated else text
+    return restore_sentence_spacing(translated, text) if translated else text
 
 
 def restore_leading_capital(source: str, translated: str) -> str:

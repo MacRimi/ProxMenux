@@ -75,6 +75,12 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertFalse(state['checked']); self.assertEqual(state['unknown'], 1)
         self.assertFalse(state['available'])
 
+    def test_an_image_that_follows_its_versions_names_its_next_release(self):
+        self.record(); self.sidecar(latest_tag='2026.8.7')
+        self.assertEqual(self.status()['available'], [{'vmid': 110, 'title': 'app-110', 'version': '2026.8.7'}])
+        self.sidecar(latest_tag='not a tag')
+        self.assertEqual(self.status()['available'], [{'vmid': 110, 'title': 'app-110'}])
+
     def test_native_false_is_current_without_recomputing_digests(self):
         self.record(); self.sidecar(update_available=False)
         state = self.status()
@@ -137,6 +143,24 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertFalse(self.status()['available'])
         self.sidecar(110)
         self.assertEqual([r['vmid'] for r in self.status()['available']], [110])
+
+    def test_block_is_live_even_for_an_already_cached_stack_update(self):
+        stack = {'members': [{'vmid': 110}, {'vmid': 111}]}
+        self.record(110, stack=stack, deployment={'updates_blocked': True})
+        self.record(111, stack_member={'primary_vmid': 110})
+        self.sidecar(110, latest_tag='2.0')
+        before = (self.apps / '110.json').read_bytes()
+        status = self.status()
+        self.assertEqual((status['applications'], status['unknown']), (1, 0))
+        item, = status['available']
+        self.assertTrue(item['updates_blocked'])
+        self.assertEqual(item['version'], '2.0')
+        path = self.root / '110/oci-compose.json'
+        record = json.loads(path.read_text())
+        record['deployment']['updates_blocked'] = False
+        path.write_text(json.dumps(record))
+        self.assertNotIn('updates_blocked', self.status()['available'][0])
+        self.assertEqual(before, (self.apps / '110.json').read_bytes())
 
     def test_incomplete_stack_is_not_offered_for_update(self):
         self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]}); self.sidecar()

@@ -16,7 +16,9 @@ import re
 import subprocess
 import sys
 
+from oci_installation_state import disk_size_gb
 import oci_instances as instances
+import oci_instance_transaction as transaction
 import oci_stack_modify
 import oci_stack_native
 from oci_ui import msg_error, msg_info, msg_ok, msg_warn, translate
@@ -193,9 +195,10 @@ def declare(record, acceleration, gfx_override, ram=None):
         return
     plan['environment'] = declared(plan.get('environment', []), acceleration, gfx_override)
     plan['resources'] = resources(plan.get('resources') or {}, acceleration, ram)
-    size = re.search(r'size=([0-9]+)G', settings(record['vmid']).get('rootfs', ''))
+    fields = dict(part.split('=', 1) for part in settings(record['vmid']).get('rootfs', '').split(',')[1:] if '=' in part)
+    size = disk_size_gb(fields.get('size'))
     if size and isinstance(plan.get('rootfs'), dict):
-        plan['rootfs']['size_gb'] = int(size[1])
+        plan['rootfs']['size_gb'] = size
     profile = (record['template'].get('proxmox') or {}).get('installer_profile')
     if isinstance(profile, dict):
         profile.pop('cpu_allocation', None)
@@ -254,15 +257,22 @@ def change(root, primary_id, acceleration, render_device=None, gfx_override=None
     validate(acceleration, render_device, gfx_override)
     with instances.locked(root):
         primary, found = members(root, primary_id)
+        # Switching the recognition profile replaces its image via a stack update.
+        instances.require_updates_allowed(root, primary)
         learning = found['machine-learning']
         vmid = learning['vmid']
         if any(record.get('status') != 'installed' or record.get('pending_transaction')
                or record.get('pending_stack_transaction') for record in found.values()):
             raise ValueError(translate('The container has an operation pending; finish or recover it first'))
+        instances.await_watchdog_start([primary_id, *(record['vmid'] for record in found.values())])
         if current(learning) == acceleration:
             raise ValueError(translate('Recognition already runs on that choice'))
         images = primary['stack']['template']['proxmox']['application_options']['machine_learning']['profile_images']
         previous = chosen(learning)
+        # The update that follows refuses a stack that HA manages: refused
+        # before the container is stopped and changed.
+        for record in found.values():
+            transaction.refuse_high_availability(record['vmid'])
         was_running = oci_stack_modify.is_running(vmid)
         try:
             if was_running:
@@ -302,8 +312,9 @@ def main():
         parser.error(translate('Root privileges are required'))
     try:
         change(args.root, args.vmid, args.acceleration, args.render_device, args.gfx_override)
-    except BlockingIOError:
-        msg_error(translate('Another OCI operation is using the instance registry. Wait for it to finish.'))
+    except BlockingIOError as error:
+        msg_error(instances.busy_reason(
+            error, translate('Another OCI operation is using the instance registry. Wait for it to finish.')))
         return 1
     except (OSError, ValueError, KeyError, RuntimeError, StopIteration, subprocess.SubprocessError) as error:
         if not getattr(error, 'oci_reported', False):

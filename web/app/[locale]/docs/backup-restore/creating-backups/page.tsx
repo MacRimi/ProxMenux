@@ -22,12 +22,12 @@ export async function generateMetadata({
       "hb_prepare_staging",
       "proxmenux backup wizard",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/backup-restore/creating-backups" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/backup-restore/creating-backups` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/backup-restore/creating-backups",
+      url: `https://proxmenux.com/${locale}/docs/backup-restore/creating-backups`,
     },
     twitter: {
       card: "summary_large_image",

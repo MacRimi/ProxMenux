@@ -46,7 +46,7 @@
               ],
               [
                 "Modificar: editar recursos, red, rutas y GPU",
-                "El editor se abre con el contrato actual; el CT se reconstruye con los cambios",
+                "El editor se abre con el contrato actual; el CT se reconstruye con los cambios. Las variables se editan una a una o todas a la vez como texto NAME=value, donde se pueden pegar líneas",
                 "Los datos de los discos del contenedor y de los directorios del host"
               ],
               [
@@ -58,6 +58,11 @@
                 "Eliminar: la aplicación y sus contenedores",
                 "Se eliminan el LXC, o todos los miembros de una pila, y sus contratos",
                 "Los directorios del host, con su contenido"
+              ],
+              [
+                "Bloquear actualizaciones de la imagen",
+                "Se bloquean las actualizaciones de imagen manuales, por lotes y programadas de todos los contenedores de la aplicación.",
+                "Las comprobaciones, los avisos y la programación. Desbloquea la aplicación para reanudar las actualizaciones."
               ]
             ]
           }
@@ -353,6 +358,9 @@
           "p": "Antes de la confirmación se compone un resumen a partir de la configuración real: los contenedores que se eliminan, los datos que se eliminan con ellos, la red privada que se libera y los directorios del host que se conservan. La confirmación sale en <strong>No</strong> por defecto, porque los datos de los discos eliminados no pueden recuperarse después."
         },
         {
+          "p": "Si la instalación se interrumpe antes de registrar el conjunto, revisa y elimina cada contenedor por separado en <strong>Gestionar</strong>. Comprueba sus discos antes de confirmar. Se conservan los directorios del host. Una vez registrado el conjunto, la eliminación afecta a toda la aplicación."
+        },
+        {
           "table": {
             "headers": [
               "Recurso",
@@ -464,6 +472,10 @@
               [
                 "Discos del contenedor",
                 "Proxmox los mueve con el contenedor. HA necesita sus datos disponibles en el nodo de destino, mediante almacenamiento compartido o una configuración de replicación compatible."
+              ],
+              [
+                "Replicación del almacenamiento",
+                "Una actualización reconstruye el contenedor con discos nuevos. ProxMenux elimina el job de replicación, con sus copias en el nodo de destino, antes de reconstruir el contenedor, y lo vuelve a crear con la misma configuración al terminar la actualización o su recuperación; su primera sincronización copia el contenedor completo. Si el nodo de destino está apagado, la actualización se detiene antes de cambiar nada."
               ],
               [
                 "Directorios del host y dispositivos",

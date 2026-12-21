@@ -104,7 +104,7 @@
         "notes": "PNG, JPEG, WebP or GIF up to 2 MB. Rendered as a circle in the header and on the profile page. When empty, the header shows the first letter of the display name (or username) on a coloured circle. Can be uploaded, replaced or removed later from the profile page."
       }
     ],
-    "createImageAlt": "Create-user form with mandatory Username + Password fields and the optional Display name + Avatar upload section",
+    "createShotAlt": "Setup Authentication form: setup code, username, password and confirmation, the optional display name and avatar, and the option to use Proxmox VE accounts instead",
     "createImageCaption": "The first-launch create-user form. Display name and avatar are optional — leaving them empty creates the account and falls back to a single-letter circle in the header.",
     "saveCalloutTitle": "One save, three API calls under the hood",
     "saveCalloutBody": "The form submits <code>POST /api/auth/setup</code> first (username + password). On success it uses the freshly-issued JWT to follow up with <code>PUT /api/auth/profile</code> (display name) and <code>POST /api/auth/profile/avatar</code> (avatar bytes) if those fields were filled. Failures on the profile calls are non-fatal — the account is already created and you can finish the profile later from the dedicated page.",
@@ -147,7 +147,7 @@
       "<strong>Session token (login):</strong> 24-hour expiration. Issued by <code>POST /api/auth/login</code>.",
       "<strong>API token (integrations):</strong> 365-day expiration. Issued by <code>POST /api/auth/generate-api-token</code>. Documented separately in the next section."
     ],
-    "loginImageAlt": "Login screen shown after authentication is configured — username and password fields",
+    "loginShotAlt": "Sign-in screen with the ProxMenux Monitor wordmark, the Local account and Proxmox VE tabs, username and password fields, Remember me and Sign In",
     "loginImageCaption": "Once authentication is configured, every visit to the dashboard starts here. With 2FA enabled, the screen asks for the 6-digit code in a second step after the password is accepted.",
     "loginFlowTitle": "Login flow",
     "twofaIntro": "With 2FA enabled, the same call returns <code>requires_totp: true</code> first. Re-issue with the 6-digit code:",
@@ -498,6 +498,8 @@
     "tokenOutro": "Expired or revoked tokens return <code>'{'\"error\":\"Invalid or expired token\"'}'</code>.",
     "no2faTitle": "Can't log in after enabling 2FA, no authenticator at hand",
     "no2faBodyUsers": "Use a backup code in the TOTP field. An administrator removes the 2FA of another user in <strong>Security</strong> → <strong>Users</strong> → <strong>Edit</strong>. For the main administrator, edit <code>/root/.config/proxmenux-monitor/auth.json</code> from a host shell, set <code>totp_enabled</code> to <code>false</code> and restart the service.",
+    "unreadableTitle": "The login page says the Monitor cannot read its authentication file",
+    "unreadableBody": "<code>auth.json</code> is damaged or cannot be read, so the Monitor keeps every sign-in closed instead of opening without a password. Run <code>menu</code> → <strong>Settings</strong> → <strong>Reset ProxMenux Monitor Password</strong>: it keeps a copy of the damaged file as <code>auth.json.bak-&lt;UTC timestamp&gt;</code>, starts the Monitor again without an account and shows the setup wizard on the next visit. API tokens have to be created again.",
     "forbiddenTitle": "An action answers HTTP 403",
     "forbiddenBody": "The profile of the account lacks the permission named in the <code>permission</code> field of the answer, and the refusal appears in the access activity. An administrator changes the profile in <strong>Security</strong> → <strong>Users</strong>, in the rules of the Proxmox VE accounts or in the allowed subjects of OpenID Connect.",
     "wsTitle": "Reverse proxy works but the terminal tab disconnects every minute",

@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Cosa fa questo script",
-    "body": "Il selettore Linux offre tre opzioni: una ISO ufficiale dall’elenco curato (scaricata automaticamente), una ISO locale caricata da te oppure uno script Cloud-Init dagli Helper-Scripts della comunità (Arch, Debian, Ubuntu). Per le prime due, il resto del flusso è la procedura guidata comune: CPU, RAM e BIOS, piano di archiviazione, passthrough GPU facoltativo e creazione della VM."
+    "body": "Il selettore Linux offre quattro opzioni: una ISO ufficiale dall’elenco curato (scaricata automaticamente), una macchina virtuale o un modello dall’immagine cloud ufficiale di una distribuzione, descritta in <cloudLink>VM da immagine cloud</cloudLink>, una ISO locale caricata da te oppure uno script Cloud-Init dagli Helper-Scripts della comunità (Arch, Debian, Ubuntu). Per le due opzioni con ISO, il resto del flusso è la procedura guidata comune: CPU, RAM e BIOS, piano di archiviazione, passthrough GPU facoltativo e creazione della VM."
   },
   "image": {
     "alt": "Opzioni di installazione ProxMenux Linux",

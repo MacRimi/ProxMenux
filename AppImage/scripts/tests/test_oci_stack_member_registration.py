@@ -109,6 +109,13 @@ class StackLogoTests(StackMemberRegistrationTests):
         self.assertEqual(lxc_apps._oci_instance_meta(115)['logo'], self.ICON)
         self.assertEqual(lxc_apps._oci_instance_meta(116)['logo'], self.ICON)
 
+    def test_each_container_names_the_recipe_of_its_stack(self):
+        self.stack()
+        for vmid in (115, 116, 117):
+            self.assertEqual(lxc_apps._oci_instance_meta(vmid)['image_recipe']['id'], 'image-immich')
+            self.assertEqual(lxc_apps._oci_instance_meta(vmid)['image_template']['id'],
+                             json.loads((self.root / f'instances/{vmid}/oci-compose.json').read_text())['template']['id'])
+
     def test_the_database_and_the_cache_wear_their_own(self):
         self.stack()
         self.assertTrue(lxc_apps._oci_instance_meta(117)['logo'].endswith('/postgresql.webp'))

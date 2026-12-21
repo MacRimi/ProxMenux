@@ -17,6 +17,7 @@ interface DiskEntry {
   size_bytes: number
   transport: string
   rotational: boolean
+  media_kind?: string
   excluded: boolean
   excluded_at: string | null
   present: boolean
@@ -112,6 +113,7 @@ export function DiskExclusions() {
   }
 
   const transportLabel = (disk: DiskEntry) => {
+    if (disk.media_kind) return disk.media_kind
     const tr = disk.transport.toLowerCase()
     if (tr === "usb") return "USB"
     if (tr === "nvme") return "NVMe"

@@ -151,9 +151,19 @@
         "tail": " — crea un container LXC non privilegiato da un modello ufficiale di Proxmox."
       },
       {
+        "href": "/docs/create-vm/cloud-image",
+        "label": "VM da immagine cloud",
+        "tail": " — macchine virtuali e modelli dall’immagine cloud ufficiale di una distribuzione Linux, configurati da cloud-init."
+      },
+      {
+        "href": "/docs/create-vm/vm-from-template",
+        "label": "VM da modello",
+        "tail": " — macchine virtuali clonate da un modello Linux o Windows con unità Cloud-Init, e modelli Windows preparati con Cloudbase-Init."
+      },
+      {
         "href": "/docs/disk-manager",
         "label": "Gestione disco",
-        "tail": "— allegare dischi fisici esistenti o importare immagini disco nelle VM."
+        "tail": " — collegare dischi fisici esistenti o importare immagini disco nelle VM."
       },
       {
         "href": "/docs/utils/UUp-Dump-ISO-Creator",
@@ -163,17 +173,17 @@
       {
         "href": "/docs/utils/import-vm",
         "label": "Importa VM da OVA / OVF",
-        "tail": "— portare le VM pre-costruite dalle esportazioni VMware / VirtualBox / ProxMenux."
+        "tail": " — importa VM già pronte da esportazioni di VMware, VirtualBox o ProxMenux."
       },
       {
         "href": "/docs/hardware/gpu-vm-passthrough",
         "label": "Aggiungi GPU a VM (Passthrough)",
-        "tail": "— passare un GPU in un VM appena creato."
+        "tail": " — assegna una GPU a una VM appena creata."
       },
       {
         "href": "/docs/help-info/vm-ct-commands",
         "label": "Comandi di gestione VM e CT",
-        "tail": "— riferimento qm per il lato CLI."
+        "tail": " — riferimento per il comando qm."
       }
     ]
   }

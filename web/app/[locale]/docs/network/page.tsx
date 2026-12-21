@@ -38,12 +38,12 @@ export async function generateMetadata({
       "proxmox persistent interface names",
       "proxmox network backup",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/network" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/network` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/network",
+      url: `https://proxmenux.com/${locale}/docs/network`,
     },
     twitter: {
       card: "summary",

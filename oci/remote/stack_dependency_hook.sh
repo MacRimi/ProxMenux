@@ -6,6 +6,7 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 HOOK_NAME=proxmenux-stack-dependencies.sh
 LXC_CONFIGS=/etc/pve/lxc
 COMPOSE_JOB_HELPER=/var/lib/vz/snippets/proxmenux-compose-jobs.py
+INSTANCE_ROOT=${PROXMENUX_OCI_INSTANCE_ROOT:-/usr/local/share/proxmenux/oci/instances}
 # Longest wait for a dependency that is being backed up, and for any other lock.
 BACKUP_LOCK_WAIT=${PROXMENUX_STACK_BACKUP_LOCK_WAIT:-14400}
 OTHER_LOCK_WAIT=${PROXMENUX_STACK_OTHER_LOCK_WAIT:-300}
@@ -19,7 +20,16 @@ PREVIOUS_RELEASES=(
   c28b69acd7cc8e66d3aec3e8b2ec86bda0e4f91193ec78549f1965f2c859c0d1
   02c50ef17f2411ef22f4d382c51b34a7a0974a446d4a155ecb63fb1e805a7c59
   3a62c87eb23e820f2e85b04e7891c861d8695c4b476f9b49e7b37d09cbca4141
+  502e051bd1b2f1d0a503e422e6a862ea00aeef66fde68467894a82c6a3e76536
+  6f716096fd185affeb28f8e9502515a38456625602b606b863b6d40d36600f7c
+  4a2b53bdf1e06c5f807754223078d935c6d68d545a5fb2ec66c1f54a1545e4db
+  9305978dddce8726f1f119a29af208feadf6798a8e8cab74f887c30caa864d84
+  67e4eb4495bdf82eebc329759d329e7b3f1d5266a4d7e0ba845eba923a06b981
+  1821e4f07a3857d75aaa4019a2611ded907a08ada3912f64ace0e367f3e65d3a
+  5130e97709ea6f983f60e28b484a740a28b6a24ab159a84986b162f70e4f1c12
+  ab6e25a13de40cc96284547e7b996cb36cfb308eddd3b3bf583230efc107d6f9
 )
+INSTANCE_PATTERN='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
 die() {
   printf 'ERROR: %s\n' "$*" >&2
@@ -63,6 +73,9 @@ install_hook() {
     (all(.dependencies[];
       (.vmid | type == "number") and
       (.label | type == "string") and
+      ((has("installation_id") | not) or
+        ((.installation_id | type == "string") and
+         (.installation_id | test("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")))) and
       (.healthcheck.type | IN("exec", "http", "running", "tcp", "completed")) and
       (.healthcheck.timeout_seconds | type == "number") and
       (if .healthcheck.type == "tcp" then
@@ -161,8 +174,15 @@ wait_for_release() {
   done
 }
 
+# $3: the seconds the check has left, which no probe runs past.
 dependency_is_healthy() {
-  local id=$1 healthcheck=$2 type url
+  local id=$1 healthcheck=$2 left=${3:-} type url limit=3
+  local -a cap=()
+  if [[ -n $left ]]; then
+    (( left > 1 )) || left=1
+    (( left >= limit )) || limit=$left
+    cap=(timeout "$left")
+  fi
   type=$(jq -r '.type' <<<"$healthcheck")
   case "$type" in
     running)
@@ -172,23 +192,23 @@ dependency_is_healthy() {
       local -a command=()
       mapfile -t command < <(jq -r '.argv[]' <<<"$healthcheck")
       ((${#command[@]} > 0)) || return 1
-      pct exec "$id" -- "${command[@]}" >/dev/null 2>&1 9>&-
+      ${cap[@]+"${cap[@]}"} pct exec "$id" -- "${command[@]}" </dev/null >/dev/null 2>&1 9>&-
       ;;
     http)
       url=$(jq -r '.url' <<<"$healthcheck")
-      curl -fsS --max-time 3 "$url" >/dev/null 2>&1
+      in_member_network "$id" curl -fsS --max-time "$limit" "$url" >/dev/null 2>&1
       ;;
     tcp)
       local host port
       host=$(jq -r '.host' <<<"$healthcheck")
       port=$(jq -r '.port' <<<"$healthcheck")
-      python3 - "$host" "$port" <<'PYTCP' >/dev/null 2>&1
+      in_member_network "$id" python3 - "$host" "$port" "$limit" <<'PYTCP' >/dev/null 2>&1
 import ipaddress, socket, sys
 host = str(ipaddress.IPv4Address(sys.argv[1]))
 port = int(sys.argv[2])
 if not 0 < port < 65536:
     raise ValueError('Invalid TCP port')
-with socket.create_connection((host, port), timeout=3):
+with socket.create_connection((host, port), timeout=int(sys.argv[3])):
     pass
 PYTCP
       ;;
@@ -196,9 +216,93 @@ PYTCP
   esac
 }
 
+# The configuration of a container. Proxmox separates the environment of an
+# OCI container with NUL bytes, which a command substitution would warn about.
+container_config() {
+  pct config "$1" | tr '\0' ' '
+}
+
+# Runs a check from inside the network of the dependency when it can be
+# entered: its firewall filters what comes from the host, and the host may
+# have no route to its VLAN or zone. Otherwise from the host.
+in_member_network() {
+  local id=$1 config pid
+  shift
+  config=$(container_config "$id" 2>/dev/null || true)
+  if grep -q '^net[0-9][0-9]*:' <<<"$config"; then
+    pid=$(lxc-info -n "$id" -p -H 2>/dev/null || true)
+    if [[ $pid =~ ^[1-9][0-9]*$ ]]; then
+      nsenter "--net=/proc/$pid/ns/net" "$@"
+      return
+    fi
+  fi
+  "$@"
+}
+
+# What makes a container its installation's, whatever its Notes or hostname
+# say: its disks and mount points, its network devices and the image it runs.
+# As _identifying in oci_instances.py.
+identifying() {
+  awk 'function option(value, name,    count, items, i) {
+      count = split(value, items, ",")
+      for (i = 1; i <= count; i++) if (index(items[i], name "=") == 1) return substr(items[i], length(name) + 2)
+      return ""
+    }
+    /^\[/ {exit}
+    /^(arch|ostype|rootfs|mp[0-9]+|unused[0-9]+|net[0-9]+): / {
+      key = substr($1, 1, length($1) - 1)
+      value = substr($0, length($1) + 2)
+      sub(/[ \t\r]+$/, "", value)
+      if (key == "rootfs" || key ~ /^unused/) sub(/,.*/, "", value)
+      else if (key ~ /^mp/) { source = value; sub(/,.*/, "", source); value = source " mp=" option(value, "mp") }
+      else if (key ~ /^net/) value = option(value, "name") " " option(value, "bridge") " " tolower(option(value, "hwaddr"))
+      print key "=" value
+    }' | sort
+}
+
+# A dependency whose Notes lost its installation, as after they were edited,
+# is still its container when the registry records the installation at this
+# VMID and the container keeps the disks, mount points, network and image it saw.
+unmarked_dependency() {
+  local id=$1 installation=$2 live=$3 record="$INSTANCE_ROOT/$1/oci-compose.json" observed before
+  [[ -f $record && ! -L $record ]] || return 1
+  [[ $(jq -r --arg id "$id" 'if .vmid == ($id | tonumber) then .installation_id else empty end' "$record" 2>/dev/null) \
+     == "$installation" ]] || return 1
+  observed=$(jq -r '.observed.config // empty' "$record" 2>/dev/null | tr '\0' ' ') || return 1
+  grep -Eq "proxmenux-instance=${installation}([^0-9a-f-]|\$)" <<<"$observed" || return 1
+  before=$(identifying <<<"$observed")
+  [[ -n $before && $before == "$(identifying <<<"$live")" ]]
+}
+
+# The installation the registry records for a dependency of this main
+# container, for a contract written before dependencies named theirs.
+recorded_dependency() {
+  local id=$1 main_id=$2 record="$INSTANCE_ROOT/$1/oci-compose.json" installation
+  [[ -f $record && ! -L $record ]] || return 0
+  installation=$(jq -r --arg id "$id" --arg main "$main_id" \
+    'if .vmid == ($id | tonumber) and ((.stack_member.primary_vmid // "") | tostring) == $main
+     then .installation_id // empty else empty end' "$record" 2>/dev/null) || return 0
+  [[ $installation =~ $INSTANCE_PATTERN ]] && printf '%s' "$installation"
+  return 0
+}
+
+# Sets dependency_config. What pct writes is shown only when it fails.
+read_dependency() {
+  local id=$1 label=$2 errors reason
+  errors=$(mktemp)
+  if dependency_config=$(container_config "$id" 2>"$errors"); then
+    rm -f -- "$errors"
+    return 0
+  fi
+  reason=$(grep -v '^[[:space:]]*$' "$errors" | tail -n 1 || true)
+  rm -f -- "$errors"
+  [[ -z $reason || $reason == *"does not exist"* ]] && die "Dependency $label (CT $id) does not exist"
+  die "Dependency $label (CT $id) could not be read: $reason"
+}
+
 start_dependencies() {
   local main_id=$1 config="/etc/pve/priv/proxmenux-stack-${1}.json"
-  local encoded dependency id label healthcheck timeout elapsed
+  local encoded dependency id label healthcheck timeout elapsed started dependency_config installation
   [[ -r $config ]] || die "Missing dependency contract for main CT $main_id"
 
   exec 9>"/run/lock/proxmenux-stack-${main_id}.lock"
@@ -212,8 +316,20 @@ start_dependencies() {
     timeout=$(jq -r '.healthcheck.timeout_seconds' <<<"$dependency")
     [[ $id =~ ^[0-9]+$ && $timeout =~ ^[0-9]+$ && $timeout -gt 0 ]] \
       || die "Invalid dependency in $config"
-    pct config "$id" >/dev/null 2>&1 \
-      || die "Dependency $label (CT $id) does not exist"
+    read_dependency "$id" "$label"
+    # Another container may hold the VMID of a dependency that was removed:
+    # it is neither started nor checked.
+    installation=$(jq -r '.installation_id // empty' <<<"$dependency")
+    [[ -n $installation ]] || installation=$(recorded_dependency "$id" "$main_id")
+    if [[ -n $installation ]]; then
+      [[ $installation =~ $INSTANCE_PATTERN ]] || die "Invalid dependency in $config"
+      if ! grep -Eq "proxmenux-instance=${installation}([^0-9a-f-]|\$)" <<<"$dependency_config"; then
+        ! grep -Eq 'proxmenux-instance=[0-9a-f-]{36}' <<<"$dependency_config" \
+          || die "Dependency $label (CT $id) was replaced: CT $id carries another installation"
+        unmarked_dependency "$id" "$installation" "$dependency_config" \
+          || die "Dependency $label (CT $id) is not confirmed: its Notes lost the proxmenux-instance mark and its configuration differs from the recorded one"
+      fi
+    fi
 
     if [[ $(jq -r '.type' <<<"$healthcheck") == completed ]]; then
       [[ -f $COMPOSE_JOB_HELPER && ! -L $COMPOSE_JOB_HELPER ]] || die "Native OCI job helper is missing"
@@ -239,15 +355,16 @@ start_dependencies() {
     fi
 
     elapsed=0
+    started=$SECONDS
     while (( elapsed < timeout )); do
-      if dependency_is_healthy "$id" "$healthcheck"; then
+      if dependency_is_healthy "$id" "$healthcheck" "$((timeout - (SECONDS - started)))"; then
         printf 'Dependency %s (CT %s): ready.\n' "$label" "$id"
         break
       fi
       [[ $(pct status "$id" 2>/dev/null || true) == "status: running" ]] \
         || die "$label (CT $id) stopped while starting"
       sleep 2
-      elapsed=$((elapsed + 2))
+      elapsed=$((SECONDS - started))
     done
     (( elapsed < timeout )) \
       || die "$label (CT $id) did not pass its health check within ${timeout}s"

@@ -29,7 +29,7 @@ from jwt_middleware import require_admin_scope
 from pbs_manager import is_pbs_host
 import custom_links
 import lxc_removal_receipts as receipts
-from oci_instance_info import OciStateError, check_plain_lxc
+from oci_instance_info import OciStateError, check_plain_lxc, copy_of, installation_marker, valid_record
 
 
 lxc_removal_bp = Blueprint("lxc_removal", __name__)
@@ -151,15 +151,27 @@ def _rootfs(value: str):
     return {"storage": storage, "volume": volume, "size": parsed.get("size", "")}
 
 
-def _contains_oci(vmid: int, config_text: str) -> bool:
+def _oci_reason(vmid: int, config_text: str):
+    """Why OCI manager Apps, and not this removal, deals with the container."""
+    text = config_text.split("\n[", 1)[0]
     try:
-        check_plain_lxc(config_text.split("\n[", 1)[0], OCI_INSTANCE_ROOT / str(vmid),
-                        time.monotonic() + 3)
+        check_plain_lxc(text, OCI_INSTANCE_ROOT / str(vmid), time.monotonic() + 3)
     except OciStateError as error:
+        installation = installation_marker(text)
+        record = valid_record(vmid, OCI_INSTANCE_ROOT)
         if str(error) == "managed_oci":
-            return True
+            # A clone, or a backup restored beside the original, carries the
+            # original's mark; OCI manager Apps does not manage it.
+            if ((record is None or record.get("installation_id") != installation)
+                    and copy_of(vmid, installation, OCI_INSTANCE_ROOT, CONF_DIR) is not None):
+                return "oci_copy"
+            return "oci_managed"
+        if installation is None and record is not None:
+            # Its Notes lost the mark: OCI manager Apps confirms it by its
+            # configuration, or asks.
+            return "oci_managed"
         raise RemovalError("oci_identity_unavailable") from None
-    return False
+    return None
 
 
 def _root_volume_exists(node, vmid, volume):
@@ -203,8 +215,9 @@ def _preflight(vmid: int):
         reasons.append("bound_directory")
     if lxc_lines:
         reasons.append("custom_lxc_configuration")
-    if _contains_oci(vmid, raw.decode("utf-8", errors="replace")):
-        reasons.append("oci_managed")
+    oci_reason = _oci_reason(vmid, raw.decode("utf-8", errors="replace"))
+    if oci_reason:
+        reasons.append(oci_reason)
     try:
         disk = _rootfs(config.get("rootfs", ""))
     except RemovalError:

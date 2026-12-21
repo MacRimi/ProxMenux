@@ -44,11 +44,14 @@ class CatalogRefreshTests(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(data)
         self.revision = "a" * 40
+        self.lang_revision = None
         self.requests = []
         self.langs = {}
 
     def fetch(self, url, etag=None):
         self.requests.append((url, etag))
+        if "/commits?" in url and "path=lang&" in url:
+            return json.dumps([{"sha": self.lang_revision or self.revision}]).encode(), '"lang-etag"'
         if "/commits?" in url:
             return json.dumps([{"sha": self.revision}]).encode(), '"catalog-etag"'
         if "/git/trees/" in url:
@@ -293,7 +296,8 @@ class CatalogRefreshTests(unittest.TestCase):
                          {self.tagline(): "Frase traducida"})
         self.requests.clear()
         self.assertFalse(self.sync())
-        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(len(self.requests), 2)
+        self.assertTrue(all("/commits?" in url for url, _ in self.requests))
 
     def test_the_menu_translates_new_catalog_texts_from_the_snapshot(self):
         from proxmenux_oci import i18n
@@ -340,14 +344,13 @@ class CatalogRefreshTests(unittest.TestCase):
     def test_unchanged_revision_does_not_fetch_tree_or_recipes(self):
         self.sync(); self.requests.clear()
         self.assertFalse(self.sync())
-        self.assertEqual(len(self.requests), 1)
-        self.assertEqual(self.requests[0][1], '"catalog-etag"')
+        self.assertEqual([etag for _, etag in self.requests], ['"catalog-etag"', '"lang-etag"'])
 
     def test_not_modified_uses_cached_snapshot(self):
         self.sync()
         fetch = Mock(return_value=(None, '"catalog-etag"'))
         self.assertFalse(refresh.synchronize(self.root, "main", fetch))
-        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(fetch.call_count, 2)
 
     def test_formatting_and_unrelated_categories_do_not_count_as_recipe_updates(self):
         before = refresh.visible_recipes(Catalog(self.root))
@@ -417,7 +420,7 @@ class CatalogRefreshTests(unittest.TestCase):
 
     def test_first_visit_has_no_new_apps_and_opening_their_list_acknowledges_them(self):
         status = refresh.CatalogRefresh(self.root, Catalog(self.root))
-        self.assertEqual((status.new_ids(), status.label()), ([], "Refresh catalog"))
+        self.assertEqual((status.new_ids(), status.label()), ([], "New applications"))
         status.recipes["new-app"] = "new-recipe-hash"
         self.assertEqual((status.new_ids(), status.label()), (["new-app"], "New applications (1)"))
         # A new application stays new on later visits until its list is opened.
@@ -517,7 +520,7 @@ class CatalogRefreshTests(unittest.TestCase):
             self.assertEqual(cli.interactive(Catalog(self.root)), 0)
         # The header is one line; the catalog entry names the new application.
         self.assertEqual(screens[0][0], cli.translate('Select a category or search for applications:'))
-        self.assertEqual(screens[0][1]['refresh'], cli.translate('Refresh catalog'))
+        self.assertEqual(screens[0][1]['refresh'], cli.translate('New applications'))
         self.assertRegex(screens[1][1]['refresh'], r' {2,}\(  1\)$')
         self.assertIn('(  2)', screens[1][1]['all'])
         next_visit = original_class(self.root, Catalog(self.root))
@@ -659,7 +662,7 @@ class CatalogRefreshTests(unittest.TestCase):
                 with status:
                     self.assertTrue(status.active)
                     # The download is transparent: the open menu does not announce it.
-                    self.assertEqual(status.label(), "Refresh catalog")
+                    self.assertEqual(status.label(), "New applications")
                 thread.return_value.start.assert_called_once()
                 spawn.return_value.wait.assert_not_called()
 

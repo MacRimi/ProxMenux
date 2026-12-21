@@ -28,12 +28,12 @@ export async function generateMetadata({
       "proxmox dsm",
       "proxmenux create vm",
     ],
-    alternates: { canonical: "https://proxmenux.com/docs/create-vm" },
+    alternates: { canonical: `https://proxmenux.com/${locale}/docs/create-vm` },
     openGraph: {
       title: t("ogTitle"),
       description: t("ogDescription"),
       type: "article",
-      url: "https://proxmenux.com/docs/create-vm",
+      url: `https://proxmenux.com/${locale}/docs/create-vm`,
       images: [
         {
           url: "/vm/vm-creation-menu.png",

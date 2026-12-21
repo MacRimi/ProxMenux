@@ -32,6 +32,11 @@ on:
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
       - 'AppImage/scripts/flask_server.py'
+      - 'AppImage/scripts/storage_usage.py'
+      - 'AppImage/scripts/storage_cleanup.py'
+      - 'AppImage/scripts/guest_exec.py'
+      - 'AppImage/scripts/permissions.py'
+      - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
       - 'AppImage/scripts/ovs_topology.py'
       - 'AppImage/scripts/tests/test_ovs_topology.py'
@@ -55,6 +60,7 @@ on:
       - 'AppImage/scripts/tests/test_pve_notifications_cfg_writes.py'
       - 'tests/test_lvm_disk_read_policy.py'
       - 'tests/test_ata_ssd_endurance.py'
+      - 'tests/test_smart_status.py'
       - 'AppImage/scripts/smartctl_resolver.py'
       - 'AppImage/components/storage-overview.tsx'
       - 'oci/**'
@@ -102,6 +108,11 @@ on:
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
       - 'AppImage/scripts/flask_server.py'
+      - 'AppImage/scripts/storage_usage.py'
+      - 'AppImage/scripts/storage_cleanup.py'
+      - 'AppImage/scripts/guest_exec.py'
+      - 'AppImage/scripts/permissions.py'
+      - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
       - 'AppImage/scripts/ovs_topology.py'
       - 'AppImage/scripts/tests/test_ovs_topology.py'
@@ -124,6 +135,7 @@ on:
       - 'AppImage/scripts/tests/test_pve_notifications_cfg_writes.py'
       - 'tests/test_lvm_disk_read_policy.py'
       - 'tests/test_ata_ssd_endurance.py'
+      - 'tests/test_smart_status.py'
       - 'AppImage/scripts/smartctl_resolver.py'
       - 'AppImage/components/storage-overview.tsx'
       - 'scripts/gpu_tpu/nvidia_installer.sh'
@@ -334,8 +346,14 @@ jobs:
         run: |
           python -I -B -m unittest discover -s tests -p test_lvm_disk_read_policy.py -v
           python -I -B -m unittest discover -s tests -p test_ata_ssd_endurance.py -v
+      - name: Test Monitor SMART status with SCSI, ATA and NVMe reports
+        run: python -I -B -m unittest discover -s tests -p test_smart_status.py -v
       - name: Test backup node ownership and former jobs
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_host_backup_node.py -v
+      - name: Test on-demand storage analysis with synthetic mount tables
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_usage.py -v
+      - name: Test selective cleanup with synthetic filesystems and guests
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_cleanup.py -v
       - name: Test local node lookup without Proxmox API commands
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_proxmox_node_name.py -v
       - name: Test notification configuration writes against a cluster filesystem fixture
