@@ -167,7 +167,14 @@ hb_boot_config_files() {
 # Proxmox writes the files of /etc/pve to "<name>.tmp.<pid>" and renames
 # them: those files come and go while rsync runs and hold nothing to restore.
 hb_pmxcfs_excludes() {
-    printf '%s\n' '--exclude=*.tmp.[0-9]*'
+    # In rsync globs * also matches non-digits (e.g. nas.tmp.1.pw).
+    # Keep directories and match only numeric Linux PIDs (up to 7 digits).
+    local digits='' width
+    printf '%s\n' '--include=*/'
+    for width in {1..7}; do
+        digits+='[0-9]'
+        printf '%s\n' "--exclude=*.tmp.$digits"
+    done
 }
 
 # Copies a directory of the payload. A file deleted while rsync reads the
@@ -721,6 +728,9 @@ hb_prepare_staging() {
     : > "$missing_file"
     : > "$failed_file"
 
+    # Keep the snapshot outside rootfs until all directory copies finish:
+    # hb_copy_dir clears the destination on every attempt, including the first.
+    local snapshot_dir="$staging_root/pmxcfs" snapshot_name=''
     # pmxcfs (/etc/pve) is served from this SQLite DB with pve-cluster
     # running. A plain rsync of the raw file can catch it mid-WAL
     # checkpoint. sqlite3's `.backup` is the canonical way to grab a
@@ -728,28 +738,16 @@ hb_prepare_staging() {
     # documented advice. The raw file is also kept as `.raw-fallback`
     # for environments without sqlite3.
     if [[ -f /var/lib/pve-cluster/config.db ]]; then
-        mkdir -p "$staging_root/rootfs/var/lib/pve-cluster"
-        if command -v sqlite3 >/dev/null 2>&1; then
-            if sqlite3 /var/lib/pve-cluster/config.db \
-                ".backup '$staging_root/rootfs/var/lib/pve-cluster/config.db'" 2>/dev/null; then
-                echo "pmxcfs_config_db=sqlite_backup" >> "$staging_root/metadata/run_info.env.tmp"
-            else
-                if cp -a /var/lib/pve-cluster/config.db \
-                    "$staging_root/rootfs/var/lib/pve-cluster/config.db.raw-fallback"; then
-                    echo "pmxcfs_config_db=raw_fallback" >> "$staging_root/metadata/run_info.env.tmp"
-                else
-                    echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
-                    copy_failed=1
-                fi
-            fi
+        mkdir -p "$snapshot_dir" || return 1
+        if command -v sqlite3 >/dev/null 2>&1 &&
+            sqlite3 /var/lib/pve-cluster/config.db \
+                ".backup '$snapshot_dir/config.db'" 2>/dev/null; then
+            snapshot_name=config.db
+        elif cp -a /var/lib/pve-cluster/config.db "$snapshot_dir/config.db.raw-fallback"; then
+            snapshot_name=config.db.raw-fallback
         else
-            if cp -a /var/lib/pve-cluster/config.db \
-                "$staging_root/rootfs/var/lib/pve-cluster/config.db.raw-fallback"; then
-                echo "pmxcfs_config_db=raw_fallback" >> "$staging_root/metadata/run_info.env.tmp"
-            else
-                echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
-                copy_failed=1
-            fi
+            echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
+            copy_failed=1
         fi
     fi
 
@@ -790,7 +788,7 @@ hb_prepare_staging() {
             )
 
             # /var/lib/pve-cluster: skip the raw config.db and its WAL/SHM
-            # sidecars — they were already captured atomically above via
+            # sidecars — the snapshot is staged separately via
             # sqlite3 .backup (or as raw-fallback when sqlite3 isn't
             # available). Everything else in the directory (backup subdir,
             # auxiliary state) is safe to rsync live.
@@ -865,6 +863,19 @@ hb_prepare_staging() {
             fi
         fi
     done
+
+    if (( ! copy_failed )) && [[ -n "$snapshot_name" ]]; then
+        target="$staging_root/rootfs/var/lib/pve-cluster"
+        local snapshot_kind=sqlite_backup
+        [[ "$snapshot_name" == config.db ]] || snapshot_kind=raw_fallback
+        if mkdir -p "$target" && mv -fT "$snapshot_dir/$snapshot_name" "$target/$snapshot_name" &&
+            rm -rf "$snapshot_dir"; then
+            echo "pmxcfs_config_db=$snapshot_kind" >> "$staging_root/metadata/run_info.env.tmp"
+        else
+            echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
+            copy_failed=1
+        fi
+    fi
 
     if ! hb_snapshot_backup_job_states "$staging_root"; then
         echo "$HB_BACKUP_JOBS_DIR (timer state)" >> "$failed_file"
