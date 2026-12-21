@@ -1907,6 +1907,14 @@
     "docs": "settings/proxmenux-monitor"
   },
   {
+    "title": "Monitor Listen Address",
+    "menu": "Settings",
+    "script": "menus/config_menu.sh",
+    "keywords": "monitor listen address interface ip localhost reverse proxy escucha dirección interfaz",
+    "argument": "set_monitor_listen",
+    "docs": "settings/proxmenux-monitor"
+  },
+  {
     "title": "Show Monitor Service Status",
     "menu": "Settings",
     "script": "menus/config_menu.sh",

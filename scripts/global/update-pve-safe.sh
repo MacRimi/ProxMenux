@@ -8,18 +8,14 @@
 # ==========================================================
 # Description:
 # Update path intended for a Proxmox host ALREADY in
-# production. Unlike scripts/global/update-pve8.sh and
-# update-pve9_2.sh (invoked by post_install), this variant preserves
-# operator-maintained sources unless an unsubscribed host explicitly chooses
-# to switch. Otherwise, the operator's source configuration is preserved:
+# production. Both this variant and scripts/global/update-pve8.sh /
+# update-pve9_2.sh (invoked by post_install) leave the operator-maintained
+# sources alone unless an unsubscribed host explicitly chooses to switch.
+# Unlike the post_install ones, this variant also:
 #
-#   - Does NOT silently disable Enterprise / Ceph repositories
-#   - Does NOT delete or deduplicate existing repo files
-#   - Does NOT overwrite proxmox.sources / debian.sources
 #   - Does NOT purge alternative NTP services
 #   - Does NOT force-install zfsutils / chrony /
 #     proxmox-backup-restore-image
-#   - Does NOT write no-firmware-warnings.conf
 #
 # What it DOES:
 #   1. Sanity checks (disk space)

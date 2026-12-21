@@ -384,8 +384,8 @@ EOF
 
 
 configure_kernel_panic() {
-    local FUNC_VERSION="1.0"
-    # description: Auto-reboot on kernel panic / oops / hardlockup; write crash dumps to /var/crash.
+    local FUNC_VERSION="1.1"
+    # description: Auto-reboot on kernel panic, kernel oops and hardlockup.
     msg_info2 "$(translate "Configuring kernel panic behavior")"
     NECESSARY_REBOOT=1
 
@@ -398,7 +398,6 @@ configure_kernel_panic() {
     pmx_journal_context "configure_kernel_panic" "$FUNC_VERSION"
     pmx_write_file "$config_file" <<EOF
 # Enable restart on kernel panic, kernel oops and hardlockup
-kernel.core_pattern = /var/crash/core.%t.%p
 # Reboot on kernel panic after 10s
 kernel.panic = 10
 # Panic on kernel oops, kernel exploits generally create an oops
@@ -422,24 +421,16 @@ EOF
 
 
 increase_system_limits() {
-    local FUNC_VERSION="1.1"
+    local FUNC_VERSION="1.2"
     pmx_journal_context "increase_system_limits" "$FUNC_VERSION"
     # description: Raise inotify watches, file descriptors, process keys and PID limits to enterprise levels.
     msg_info2 "$(translate "Increasing various system limits...")"
     NECESSARY_REBOOT=1
     
-    # Function to safely append or replace configuration
+    # These files belong to ProxMenux: write them whole, so a rerun
+    # replaces the previous settings instead of piling them up.
     append_or_replace() {
-        local file="$1"
-        local content="$2"
-        local temp_file=$(mktemp)
-
-        if [ -f "$file" ]; then
-            grep -vF "# ProxMenux configuration" "$file" > "$temp_file"
-        fi
-        echo -e "# ProxMenux configuration\n$content" >> "$temp_file"
-        pmx_write_file "$file" < "$temp_file"
-        rm -f "$temp_file"
+        echo -e "# ProxMenux configuration\n$2" | pmx_write_file "$1"
     }
 
     # Increase max user watches
@@ -506,8 +497,6 @@ vm.vfs_cache_pressure = 100"
     # Increase Max FS open files
     msg_info "$(translate "Increasing maximum file system open files...")"
     append_or_replace "/etc/sysctl.d/99-fs.conf" "
-fs.nr_open = 2097152
-fs.file-max = 2097152
 fs.aio-max-nr = 1048576"
 
     msg_ok "$(translate "Max FS open files configuration created successfully")"
@@ -839,7 +828,7 @@ force_apt_ipv4() {
 
 
 apply_network_optimizations() {
-    local FUNC_VERSION="1.2"
+    local FUNC_VERSION="1.3"
     pmx_journal_context "apply_network_optimizations" "$FUNC_VERSION"
     # description: Tune TCP buffers, somaxconn, IPv4 hardening and disable rp_filter on fw bridges (PVE 9 compatible).
     msg_info "$(translate "Optimizing network settings...")"
@@ -882,12 +871,6 @@ net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.icmp_ignore_bogus_error_responses = 1
 
 # TCP/IP
-# Wider ephemeral port range than Debian's default 32768-60999 so
-# Proxmox hosts handing out NAT/forward ports for many VMs/CTs don't
-# run out under load. Privileged-port range (1-1023) is still protected
-# by capabilities — the kernel won't actually pick one for an
-# unprivileged ephemeral allocation.
-net.ipv4.ip_local_port_range = 1024 65535
 net.ipv4.tcp_mtu_probing = 1
 net.ipv4.tcp_rfc1337 = 1
 net.ipv4.tcp_sack = 1
@@ -1913,7 +1896,6 @@ enable_vfio_iommu() {
     local cpu_info=$(cat /proc/cpuinfo)
     local iommu_param=""
     local grub_file="/etc/default/grub"
-    local additional_params="pcie_acs_override=downstream,multifunction"
     
     if [[ "$cpu_info" == *"GenuineIntel"* ]]; then
         msg_info "$(translate "Detected Intel CPU")"
@@ -1931,7 +1913,6 @@ enable_vfio_iommu() {
         # SYSTEMD-BOOT - Verificación mejorada
         local needs_iommu_param=false
         local needs_iommu_pt=false
-        local needs_additional=false
         
         # Verificar qué parámetros faltan
         if ! grep -q "$iommu_param" "$cmdline_file"; then
@@ -1942,18 +1923,13 @@ enable_vfio_iommu() {
             needs_iommu_pt=true
         fi
         
-        if ! grep -q "pcie_acs_override=" "$cmdline_file"; then
-            needs_additional=true
-        fi
-        
         # Solo agregar lo que falta
-        if [[ "$needs_iommu_param" == true ]] || [[ "$needs_iommu_pt" == true ]] || [[ "$needs_additional" == true ]]; then
+        if [[ "$needs_iommu_param" == true ]] || [[ "$needs_iommu_pt" == true ]]; then
             cp "$cmdline_file" "${cmdline_file}.bak"
             
             local params_to_add=""
             [[ "$needs_iommu_param" == true ]] && params_to_add+=" $iommu_param"
             [[ "$needs_iommu_pt" == true ]] && params_to_add+=" iommu=pt"
-            [[ "$needs_additional" == true ]] && params_to_add+=" $additional_params"
             
             pmx_edit_file "$cmdline_file" "s|\s*$|$params_to_add|"
             msg_ok "$(translate "IOMMU parameters added to /etc/kernel/cmdline")"
@@ -1984,10 +1960,6 @@ enable_vfio_iommu() {
                 params_to_add+=" iommu=pt"
             fi
             
-            if ! echo "$current_line" | grep -q "pcie_acs_override="; then
-                params_to_add+=" $additional_params"
-            fi
-            
             pmx_edit_file "$grub_file" "/GRUB_CMDLINE_LINUX_DEFAULT=/ s|\"$|$params_to_add\"|"
             msg_ok "$(translate "IOMMU enabled in GRUB configuration")"
         else
@@ -2014,24 +1986,12 @@ enable_vfio_iommu() {
         fi
     done
     msg_ok "$(translate "VFIO modules configured.")"
-    
-    # Blacklist conflicting drivers (sin cambios)
-    local blacklist_file="/etc/modprobe.d/blacklist.conf"
-    msg_info "$(translate "Checking conflicting drivers blacklist...")"
-    [[ -f "$blacklist_file" ]] || pmx_write_file "$blacklist_file" < /dev/null
-    
-    local blacklist_drivers=("nouveau" "lbm-nouveau" "radeon" "nvidia" "nvidiafb")
-    for driver in "${blacklist_drivers[@]}"; do
-        if ! grep -q "^blacklist $driver" "$blacklist_file"; then
-            echo "blacklist $driver" | pmx_append_file "$blacklist_file"
-        fi
-    done
-    
-    if ! grep -q "options nouveau modeset=0" "$blacklist_file"; then
-        echo "options nouveau modeset=0" | pmx_append_file "$blacklist_file"
-    fi
-    msg_ok "$(translate "Conflicting drivers blacklisted successfully.")"
-    
+
+    # No ACS override and no host-wide GPU driver blacklist: the first lets a
+    # passed-through device reach its neighbours by DMA, the second takes the
+    # GPU away from the host and its containers. Assigning a GPU to a VM
+    # handles the drivers of that GPU only.
+
     # Update initramfs and bootloader
     msg_info "$(translate "Updating initramfs, GRUB, and EFI boot, patience...")"
     update-initramfs -u -k all > /dev/null 2>&1
@@ -2505,7 +2465,7 @@ remove_subscription_banner() {
 
 
 optimize_memory_settings() {
-    local FUNC_VERSION="1.2"
+    local FUNC_VERSION="1.3"
     # description: Tune swappiness, dirty page ratios and compaction proactiveness for VM hosts without overriding the kernel's memory-overcommit policy.
     msg_info2 "$(translate "Optimizing memory settings...")"
     NECESSARY_REBOOT=1
@@ -2532,9 +2492,6 @@ vm.swappiness = 10
 # Lower dirty memory thresholds to free memory faster
 vm.dirty_ratio = 15
 vm.dirty_background_ratio = 5
-
-# Avoid excessive virtual memory areas (safe for most applications)
-vm.max_map_count = 262144
 EOF
 )"
 

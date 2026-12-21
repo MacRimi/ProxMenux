@@ -49,7 +49,6 @@ update_pve8() {
         echo "Host:    $(hostname)"
         echo "Running: $(pveversion 2>/dev/null | head -1)"
     } > "$log_file"
-    local changes_made=false
     local OS_CODENAME="$(grep "VERSION_CODENAME=" /etc/os-release | cut -d"=" -f 2 | xargs)"
     
     if [ -z "$OS_CODENAME" ]; then
@@ -90,57 +89,15 @@ update_pve8() {
     fi
 
 
-    configure_upstream_repositories() {
-        if [ -f /etc/apt/sources.list.d/pve-enterprise.list ] && grep -q "^deb" /etc/apt/sources.list.d/pve-enterprise.list; then
-            pmx_edit_file /etc/apt/sources.list.d/pve-enterprise.list "s/^deb/#deb/g"
-            msg_ok "$(translate "Enterprise Proxmox repository disabled")"
-            changes_made=true
-        fi
-
-        if [ -f /etc/apt/sources.list.d/ceph.list ] && grep -q "^deb" /etc/apt/sources.list.d/ceph.list; then
-            pmx_edit_file /etc/apt/sources.list.d/ceph.list "s/^deb/#deb/g"
-            msg_ok "$(translate "Enterprise Proxmox Ceph repository disabled")"
-            changes_made=true
-        fi
-
-
-        if [ ! -f /etc/apt/sources.list.d/pve-public-repo.list ] || ! grep -q "pve-no-subscription" /etc/apt/sources.list.d/pve-public-repo.list; then
-            echo "deb http://download.proxmox.com/debian/pve $OS_CODENAME pve-no-subscription" | pmx_write_file /etc/apt/sources.list.d/pve-public-repo.list
-            msg_ok "$(translate "Free public Proxmox repository enabled")"
-            changes_made=true
-        fi
-
-
-        local sources_file="/etc/apt/sources.list"
-        cp "$sources_file" "${sources_file}.backup.$(date +%Y%m%d_%H%M%S)"
-
-        if grep -q -E "(debian-security -security|debian main$|debian -updates)" "$sources_file"; then
-            pmx_edit_file "$sources_file" \
-                -e '/^deb.*debian-security -security/d' \
-                -e '/^deb.*debian main$/d' \
-                -e '/^deb.*debian -updates/d'
-            changes_made=true
-            msg_ok "$(translate "Malformed repository entries cleaned")"
-        fi
-
-        pmx_write_file "$sources_file" << EOF
-# Debian $OS_CODENAME repositories
-deb http://deb.debian.org/debian $OS_CODENAME main contrib non-free non-free-firmware
-deb http://deb.debian.org/debian $OS_CODENAME-updates main contrib non-free non-free-firmware
-deb http://security.debian.org/debian-security $OS_CODENAME-security main contrib non-free non-free-firmware
-EOF
-
-        msg_ok "$(translate "Debian repositories configured for $OS_CODENAME")"
-
-        local firmware_conf="/etc/apt/apt.conf.d/no-firmware-warnings.conf"
-        if [ ! -f "$firmware_conf" ]; then
-            echo 'APT::Get::Update::SourceListWarnings::NonFreeFirmware "false";' | pmx_write_file "$firmware_conf"
-        fi
-
-    }
-
+    # Repositories go through the shared policy: an active subscription keeps its
+    # sources, and the no-subscription switch is made only with the user's consent.
+    # The Debian sources stay as the user has them.
     if [[ "$downstream_build" == false ]]; then
-        configure_upstream_repositories
+        if ! source "$LOCAL_SCRIPTS/global/utils-install-functions.sh" \
+            || ! declare -F ensure_repositories >/dev/null 2>&1 || ! ensure_repositories; then
+            msg_error "$(translate 'Repository check failed. Update stopped.')"
+            return 1
+        fi
     fi
 
     cleanup_duplicate_repos

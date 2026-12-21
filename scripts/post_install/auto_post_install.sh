@@ -425,7 +425,7 @@ EOF
 
 # ==========================================================
 increase_system_limits() {
-    local FUNC_VERSION="1.1"
+    local FUNC_VERSION="1.2"
     pmx_journal_context "increase_system_limits" "$FUNC_VERSION"
     # description: Raise inotify watches, file descriptors, process keys and PID limits to enterprise levels.
     msg_info "$(translate "Increasing various system limits...")"
@@ -489,8 +489,6 @@ EOF
  
     pmx_write_file /etc/sysctl.d/99-fs.conf << EOF
 # ProxMenux configuration
-fs.nr_open = 2097152
-fs.file-max = 2097152
 fs.aio-max-nr = 1048576
 EOF
     
@@ -500,7 +498,7 @@ EOF
 
 # ==========================================================
 optimize_memory_settings() {
-    local FUNC_VERSION="1.2"
+    local FUNC_VERSION="1.3"
     pmx_journal_context "optimize_memory_settings" "$FUNC_VERSION"
     # description: Tune swappiness, dirty page ratios and compaction proactiveness for VM hosts without overriding the kernel's memory-overcommit policy.
     msg_info "$(translate "Optimizing memory settings...")"
@@ -512,7 +510,6 @@ optimize_memory_settings() {
 vm.swappiness = 10
 vm.dirty_ratio = 15
 vm.dirty_background_ratio = 5
-vm.max_map_count = 262144
 EOF
 )"
 
@@ -527,18 +524,15 @@ EOF
 
 # ==========================================================
 configure_kernel_panic() {
-    local FUNC_VERSION="1.0"
+    local FUNC_VERSION="1.1"
     pmx_journal_context "configure_kernel_panic" "$FUNC_VERSION"
-    # description: Auto-reboot on kernel panic / oops / hardlockup; write crash dumps to /var/crash.
+    # description: Auto-reboot 10 seconds after a kernel panic.
     msg_info "$(translate "Configuring kernel panic behavior")"
     NECESSARY_REBOOT=1
     
     pmx_write_file /etc/sysctl.d/99-kernelpanic.conf <<EOF
-# Enable restart on kernel panic, kernel oops and hardlockup
-kernel.core_pattern = /var/crash/core.%t.%p
+# Reboot 10 seconds after a kernel panic
 kernel.panic = 10
-kernel.panic_on_oops = 1
-kernel.hardlockup_panic = 1
 EOF
     
     msg_ok "$(translate "Kernel panic behavior configuration completed")"
@@ -560,7 +554,7 @@ force_apt_ipv4() {
 # ==========================================================
 
 apply_network_optimizations() {
-  local FUNC_VERSION="1.2"
+  local FUNC_VERSION="1.3"
   pmx_journal_context "apply_network_optimizations" "$FUNC_VERSION"
   # description: Tune TCP buffers, somaxconn, IPv4 hardening and disable rp_filter on fw bridges (PVE 9 compatible).
   msg_info "$(translate "Optimizing network settings...")"
@@ -599,7 +593,6 @@ net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.icmp_ignore_bogus_error_responses = 1
 
 # TCP/IP
-net.ipv4.ip_local_port_range = 1024 65535
 net.ipv4.tcp_mtu_probing = 1
 net.ipv4.tcp_rfc1337 = 1
 net.ipv4.tcp_sack = 1
