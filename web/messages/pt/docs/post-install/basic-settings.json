@@ -16,6 +16,7 @@
     "headerVersion": "Versão PVE",
     "headerScript": "Script de seleção por versão",
     "headerCodename": "Nome de código Debian",
+    "intro": "Executa uma atualização completa do sistema. Num host sem assinatura, oferece primeiro a mudança para o repositório gratuito <em>pve-no-subscription</em>; uma assinatura ativa mantém os seus repositórios Enterprise. Os passos exatos dependem da versão principal do Proxmox VE: o ProxMenux deteta-a e executa o script adequado.",
     "rows": [
       {
         "version": "9.x",

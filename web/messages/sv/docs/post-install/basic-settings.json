@@ -16,6 +16,7 @@
     "headerVersion": "PVE-version",
     "headerScript": "Fördelningsskript",
     "headerCodename": "Debians kodnamn",
+    "intro": "Kör en fullständig systemuppgradering. På en värd utan prenumeration erbjuds först byte till det kostnadsfria förrådet <em>pve-no-subscription</em>; en aktiv prenumeration behåller sina Enterprise-förråd. De exakta stegen beror på huvudversionen av Proxmox VE: ProxMenux känner av den och startar rätt skript.",
     "rows": [
       {
         "version": "9.x",

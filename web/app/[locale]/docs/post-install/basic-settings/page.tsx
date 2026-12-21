@@ -75,7 +75,7 @@ export default async function PostInstallBasicSettingsPage({
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("upgrade.heading")}</h2>
 
       <p className="mb-4 text-gray-800 leading-relaxed">
-        {t.rich("upgrade.introRepos", { em })}
+        {t.rich("upgrade.intro", { em })}
       </p>
 
       <div className="my-4 overflow-x-auto">

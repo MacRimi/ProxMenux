@@ -16,6 +16,7 @@
     "headerVersion": "PVE verzia",
     "headerScript": "Skript výberu podľa verzie",
     "headerCodename": "Kódové meno Debianu",
+    "intro": "Vykoná úplnú aktualizáciu systému. Na hostiteľovi bez predplatného najprv ponúkne prechod na bezplatný repozitár <em>pve-no-subscription</em>; aktívne predplatné si ponechá podnikové repozitáre. Presné kroky závisia od hlavnej verzie Proxmox VE: ProxMenux ju zistí a spustí správny skript.",
     "rows": [
       {
         "version": "9.x",

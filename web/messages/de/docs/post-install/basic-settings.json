@@ -16,6 +16,7 @@
     "headerVersion": "PVE-Version",
     "headerScript": "Versionsabhängiges Startskript",
     "headerCodename": "Debian-Codename",
+    "intro": "Führt ein vollständiges System-Upgrade aus. Auf einem Host ohne Subscription bietet es zuerst den Wechsel zum kostenlosen Repository <em>pve-no-subscription</em> an; eine aktive Subscription behält ihre Enterprise-Repositories. Die genauen Schritte hängen von der Hauptversion von Proxmox VE ab: ProxMenux erkennt sie und startet das passende Skript.",
     "rows": [
       {
         "version": "9.x",
