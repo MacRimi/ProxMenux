@@ -25781,6 +25781,17 @@ if __name__ == '__main__':
     except Exception as e:
         print(f"[ProxMenux] Plugin collectors not started: {e}")
 
+    import monitor_listen
+    listen = monitor_listen.addresses()
+    print(f"[ProxMenux] Listening on {', '.join(listen)} port 8008", flush=True)
+
+    def _extra_listeners_werkzeug(ssl_context=None):
+        # The Flask fallback serves one address; the rest get their own thread.
+        from werkzeug.serving import make_server
+        for address in listen[1:]:
+            srv = make_server(address, 8008, app, threaded=True, ssl_context=ssl_context)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+
     try:
         if ssl_ctx and ssl_loaded:
             # Try gevent with SSL for proper WebSocket (WSS) support
@@ -25848,11 +25859,14 @@ if __name__ == '__main__':
                 # net.ipv6.bindv6only=0 (the default). Issue #192 — IPv4-only
                 # listening broke ProxMenux on dual-stack / v6-only hosts.
                 server = pywsgi.WSGIServer(
-                    ('::', 8008),
+                    (listen[0], 8008),
                     app,
                     handler_class=gevent_websocket_handler(),
                     ssl_context=ssl_context
                 )
+                for address in listen[1:]:
+                    pywsgi.WSGIServer((address, 8008), app, handler_class=gevent_websocket_handler(),
+                                      ssl_context=ssl_context).start()
                 gevent_available = True
                 try:
                     webhook_server = pywsgi.WSGIServer(
@@ -25875,7 +25889,8 @@ if __name__ == '__main__':
                 except Exception as _e:
                     print(f"[ProxMenux] WARN: PVE webhook listener could not start ({_e})", flush=True)
                 print("[ProxMenux] Starting Flask server with SSL (using flask-sock for WebSockets)...")
-                app.run(host='::', port=8008, debug=False, ssl_context=ssl_context, threaded=True)
+                _extra_listeners_werkzeug(ssl_context)
+                app.run(host=listen[0], port=8008, debug=False, ssl_context=ssl_context, threaded=True)
         else:
             # HTTP mode: gevent as well. Werkzeug's development server writes
             # an HTTP response onto the stream after a WebSocket closes, and
@@ -25886,17 +25901,22 @@ if __name__ == '__main__':
                 from gevent import pywsgi
                 print("[ProxMenux] Starting gevent server with HTTP...")
                 server = pywsgi.WSGIServer(
-                    ('::', 8008), app, handler_class=gevent_websocket_handler(), log=None
+                    (listen[0], 8008), app, handler_class=gevent_websocket_handler(), log=None
                 )
+                for address in listen[1:]:
+                    pywsgi.WSGIServer((address, 8008), app, handler_class=gevent_websocket_handler(),
+                                      log=None).start()
                 gevent_available = True
                 server.serve_forever()
             except ImportError as e:
                 print(f"[ProxMenux] gevent not available ({e})")
                 print("[ProxMenux] Starting Flask server with HTTP...")
-                app.run(host='::', port=8008, debug=False, threaded=True)
+                _extra_listeners_werkzeug()
+                app.run(host=listen[0], port=8008, debug=False, threaded=True)
     except Exception as e:
         if ssl_ctx and not gevent_available:
             print(f"[ProxMenux] SSL startup failed ({e}), falling back to HTTP")
-            app.run(host='::', port=8008, debug=False, threaded=True)
+            _extra_listeners_werkzeug()
+            app.run(host=listen[0], port=8008, debug=False, threaded=True)
         else:
             raise e

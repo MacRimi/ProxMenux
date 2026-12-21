@@ -142,10 +142,9 @@ include /etc/logrotate.d`}
 vm.swappiness = 10               # Avoid swapping unless truly necessary
 vm.dirty_ratio = 15              # Start writeback sooner (default 20)
 vm.dirty_background_ratio = 5    # Start async writeback earlier (default 10)
-vm.max_map_count = 262144        # Enough for modern apps (ES, Docker, some games)
 vm.compaction_proactiveness = 20 # Only on kernels that support it
-# Note: the kernel's memory-overcommit policy (vm.overcommit_memory) is
-# NOT modified — Proxmox's default is left in place.`}
+# Note: vm.max_map_count and the kernel's memory-overcommit policy
+# (vm.overcommit_memory) are NOT modified — the defaults stay in place.`}
         className="my-4"
       />
 
@@ -188,12 +187,15 @@ systemctl kexec`}
 
       <CopyableCode
         code={`# /etc/sysctl.d/99-kernelpanic.conf
-kernel.core_pattern = /var/crash/core.%t.%p   # where to drop core dumps
 kernel.panic = 10                             # reboot 10s after a panic
-kernel.panic_on_oops = 1                      # oops → treated as panic
-kernel.hardlockup_panic = 1                   # hard lockup → panic → reboot`}
+kernel.panic_on_oops = 1                      # oops → treated as panic (Customizable only)
+kernel.hardlockup_panic = 1                   # hard lockup → panic → reboot (Customizable only)`}
         className="my-4"
       />
+
+      <p className="mb-4 text-gray-800 leading-relaxed">
+        {t.rich("panic.scope", { code })}
+      </p>
 
       <Callout variant="tip" title={t("panic.tipTitle")}>
         {t.rich("panic.tipBody", { em, link: kexecLink })}
@@ -209,7 +211,7 @@ journalctl --disk-usage
 logrotate -d /etc/logrotate.conf 2>&1 | head -20
 
 # System limits: check a few effective values
-sysctl fs.inotify.max_user_watches fs.file-max vm.swappiness vm.dirty_ratio
+sysctl fs.inotify.max_user_watches fs.aio-max-nr vm.swappiness vm.dirty_ratio
 ulimit -n     # inside a new root shell
 
 # kexec: service enabled

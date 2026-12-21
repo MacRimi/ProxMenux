@@ -45,10 +45,6 @@
         "settings": "<code>tcp_mtu_probing=1</code>, <code>tcp_rfc1337=1</code>, <code>tcp_sack=1</code>, <code>tcp_rmem=8K/87K/16M</code>, <code>tcp_wmem=8K/64K/16M</code>"
       },
       {
-        "area": "Ports",
-        "settings": "<code>ip_local_port_range=1024 65535</code> (plage de ports éphémères)"
-      },
-      {
         "area": "Sockets Unix",
         "settings": "<code>net.unix.max_dgram_qlen=4096</code>"
       }

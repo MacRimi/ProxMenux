@@ -88,6 +88,14 @@
     "trustBody": "This reset path requires root shell on the host. Anyone who can run the <code>menu</code> command as root already controls the box, so giving them password recovery is not a privilege escalation — it's consistent with how every other admin tool on Proxmox works. The corollary: the Monitor login won't protect anything from someone you've already let into the Proxmox shell.",
     "seeAlso": "See also <link>Monitor → Access &amp; Auth → Recovering a lost password</link> for the same flow described from the dashboard side, plus the wider context on how passwords are hashed and how the JWT secret is generated."
   },
+  "listen": {
+    "heading": "Monitor Listen Address",
+    "intro": "By default the Monitor listens on every interface of the host. This entry restricts it; the choice is kept in <code>/usr/local/share/proxmenux/config.json</code> as <code>monitor_listen</code>.",
+    "optionAll": "<strong>All interfaces</strong> — the default.",
+    "optionAddress": "<strong>One address of this host</strong> — one of the host's IP addresses, for example the one on the management network.",
+    "optionLocal": "<strong>This host only</strong> — for a dashboard reached only through a reverse proxy on the same host.",
+    "outro": "The Monitor also keeps listening on <code>127.0.0.1</code>, where the ProxMenux scripts on the host reach it, and the service restarts to apply the change. If the chosen address leaves the host (a new DHCP lease, for example), the Monitor listens on <code>127.0.0.1</code> only and logs a warning until the address is changed here."
+  },
   "files": {
     "heading": "Files involved",
     "code": "/etc/systemd/system/proxmenux-monitor.service       # systemd unit\n/root/.config/proxmenux-monitor/                    # runtime config dir\n/var/log/proxmenux-auth.log                         # Flask app auth log\n                                                    # (read by Fail2Ban [proxmenux] jail)"

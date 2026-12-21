@@ -25,7 +25,7 @@
   "optimizations": [
     {
       "tool": "Dépôts APT + mise à jour complète",
-      "what": "Désactive les dépôts Enterprise (pve-enterprise.sources / ceph.sources sur PVE 9, les fichiers .list sur PVE 8), crée une source sans abonnement pour le nom de code Debian de l’hôte, puis lance apt update && apt full-upgrade -y (dist-upgrade sur PVE 8).",
+      "what": "Exécute apt update && apt full-upgrade -y (dist-upgrade sur PVE 8). Un hôte sans abonnement se voit d’abord proposer le passage au dépôt no-subscription ; un abonnement actif et les sources Debian restent inchangés.",
       "category": "Paramètres de base",
       "categorySlug": "basic-settings"
     },
@@ -49,25 +49,25 @@
     },
     {
       "tool": "Augmentation des limites du système",
-      "what": "Augmente le nombre de surveillances inotify, les limites nofile/nproc, celles du trousseau du noyau et fs.file-max via sysctl.d, limits.d, pam et systemd, pour les hôtes avec de nombreux conteneurs.",
+      "what": "Augmente le nombre de surveillances inotify, les limites nofile/nproc et celles du trousseau du noyau via sysctl.d, limits.d, pam et systemd, pour les hôtes avec de nombreux conteneurs.",
       "category": "Système",
       "categorySlug": "system"
     },
     {
       "tool": "Réglage de la mémoire",
-      "what": "Définit vm.swappiness=10, des ratios équilibrés de pages modifiées non écrites, vm.max_map_count=262144 et la proactivité du compactage si disponible. La politique de surallocation mémoire du noyau reste celle de Proxmox par défaut.",
+      "what": "Définit vm.swappiness=10, des ratios équilibrés de pages modifiées non écrites et la proactivité du compactage si disponible. La politique de surallocation mémoire du noyau reste celle de Proxmox par défaut.",
       "category": "Système",
       "categorySlug": "system"
     },
     {
       "tool": "Comportement en cas de panique du noyau",
-      "what": "Configure l’hôte pour redémarrer 10 secondes après un panic / oops / hardlockup au lieu de rester bloqué indéfiniment.",
+      "what": "Configure l’hôte pour redémarrer 10 secondes après un kernel panic au lieu de rester bloqué indéfiniment.",
       "category": "Système",
       "categorySlug": "system"
     },
     {
       "tool": "Réglage de la pile réseau",
-      "what": "Taille des tampons TCP, durcissement IPv4 (redirections désactivées, rp_filter=2, journalisation martian désactivée), ports locaux 1024-65535, détection MTU TCP, RFC 1337 et script /usr/local/sbin/proxmenux-fwbr-tune lié à une unité systemd à exécution unique et une règle udev. Ainsi, rp_filter=0 / log_martians=0 sont réappliqués aux interfaces fwbr*/fwln*/fwpr*/tap* à chaque recréation par Proxmox au démarrage/arrêt des VM, au redémarrage ou à la migration à chaud.",
+      "what": "Taille des tampons TCP, durcissement IPv4 (redirections désactivées, rp_filter=2, journalisation martian désactivée), détection MTU TCP, RFC 1337 et script /usr/local/sbin/proxmenux-fwbr-tune lié à une unité systemd à exécution unique et une règle udev. Ainsi, rp_filter=0 / log_martians=0 sont réappliqués aux interfaces fwbr*/fwln*/fwpr*/tap* à chaque recréation par Proxmox au démarrage/arrêt des VM, au redémarrage ou à la migration à chaud.",
       "category": "Réseau",
       "categorySlug": "network"
     },
@@ -115,13 +115,12 @@
     "intro": "La première étape du parcours automatisé est la mise à niveau Proxmox. Pour un hôte en fonctionnement au sein de la même version majeure, Proxmox recommande :",
     "after": "Cette ligne est la commande officielle des versions actuelles de Proxmox. Le script automatisé l’exécute <strong>exactement</strong> et ajoute le nettoyage des dépôts et les tâches après mise à niveau recommandés par le guide — comme l’utilitaire autonome <link>Mise à jour du système Proxmox</link> :",
     "items": [
-      "Désactive les dépôts Enterprise (<code>pve-enterprise.sources</code> / <code>ceph.sources</code> sur PVE 9, les fichiers <code>.list</code> sur PVE 8), supprime les anciens fichiers de dépôts et crée une source sans abonnement pour le nom de code de l’hôte.",
+      "Propose le passage au dépôt no-subscription quand l’hôte n’a pas d’abonnement, via l’API des dépôts de Proxmox et seulement si vous acceptez. Un abonnement actif conserve ses dépôts Enterprise, et les sources Debian restent inchangées.",
       "Exécute la mise à jour non interactive avec <code>DEBIAN_FRONTEND=noninteractive</code> et <code>--force-confdef --force-confold</code> — les fichiers de configuration que vous avez personnalisés restent les vôtres lorsque l'amont les a également modifiés.",
       "Installe les paquets Proxmox essentiels s’ils manquent (<code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>).",
       "Vérification de cohérence des métadonnées LVM, <code>apt-get autoremove -y</code> + <code>apt-get autoclean -y</code> et demande de redémarrage seulement si le noyau a changé."
     ],
-    "sameTitle": "Même mise à jour, deux points d'entrée",
-    "sameBody": "Le paquet automatisé et l'utilitaire autonome <link>Proxmox System Update</link> partagent les mêmes scripts sous-jacents (<code>update-pve8.sh</code> / <code>update-pve9_2.sh</code>). Utilisez l'utilitaire seul quand vous voulez seulement mettre à niveau l'hôte sans appliquer le reste des optimisations."
+    "sameTitle": "Même mise à jour, deux points d'entrée"
   },
   "endResult": {
     "heading": "Résultat final escompté",

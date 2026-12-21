@@ -25,7 +25,7 @@
   "optimizations": [
     {
       "tool": "Repositórios APT + atualização completa",
-      "what": "Desativa os repositórios Enterprise (pve-enterprise.sources / ceph.sources no PVE 9, os arquivos .list no PVE 8), cria uma fonte no-subscription para o nome de código Debian do host e executa apt update && apt full-upgrade -y (dist-upgrade no PVE 8).",
+      "what": "Executa apt update && apt full-upgrade -y (dist-upgrade no PVE 8). A um host sem assinatura é oferecida antes a mudança para o repositório no-subscription; uma assinatura ativa e as fontes do Debian ficam como estão.",
       "category": "Configurações básicas",
       "categorySlug": "basic-settings"
     },
@@ -49,25 +49,25 @@
     },
     {
       "tool": "Aumentar os limites do sistema",
-      "what": "Aumenta as monitoramentos inotify, os limites nofile/nproc, os limites do chaveiro do kernel e fs.file-max através de sysctl.d, limits.d, pam e systemd, para hosts com muitos contêineres.",
+      "what": "Aumenta as monitoramentos inotify, os limites nofile/nproc e os limites do chaveiro do kernel através de sysctl.d, limits.d, pam e systemd, para hosts com muitos contêineres.",
       "category": "Sistema",
       "categorySlug": "system"
     },
     {
       "tool": "Ajuste de memória",
-      "what": "Define vm.swappiness=10, proporções equilibradas de páginas modificadas ainda não gravadas, vm.max_map_count=262144 e compactação proativa quando suportada. A política de sobrealocação de memória do kernel mantém o padrão Proxmox.",
+      "what": "Define vm.swappiness=10, proporções equilibradas de páginas modificadas ainda não gravadas e compactação proativa quando suportada. A política de sobrealocação de memória do kernel mantém o padrão Proxmox.",
       "category": "Sistema",
       "categorySlug": "system"
     },
     {
       "tool": "Comportamento de pânico no Kernel",
-      "what": "Configura o host para reiniciar 10 segundos após um pânico / oops / hardlockup em vez de congelar indefinidamente.",
+      "what": "Configura o host para reiniciar 10 segundos após um kernel panic em vez de congelar indefinidamente.",
       "category": "Sistema",
       "categorySlug": "system"
     },
     {
       "tool": "Ajuste de pilha de rede",
-      "what": "Dimensionamento dos buffers TCP, reforço IPv4 (redirecionamentos desligados, rp_filter=2, registro martian desligado), portas locais 1024-65535, detecção MTU TCP, RFC 1337 e script /usr/local/sbin/proxmenux-fwbr-tune vinculado a uma unidade systemd de execução única e regra udev. Assim, rp_filter=0 / log_martians=0 são reaplicados às interfaces fwbr*/fwln*/fwpr*/tap* sempre que Proxmox as recria ao iniciar/parar VMs, reiniciar ou migrar em funcionamento.",
+      "what": "Dimensionamento dos buffers TCP, reforço IPv4 (redirecionamentos desligados, rp_filter=2, registro martian desligado), detecção MTU TCP, RFC 1337 e script /usr/local/sbin/proxmenux-fwbr-tune vinculado a uma unidade systemd de execução única e regra udev. Assim, rp_filter=0 / log_martians=0 são reaplicados às interfaces fwbr*/fwln*/fwpr*/tap* sempre que Proxmox as recria ao iniciar/parar VMs, reiniciar ou migrar em funcionamento.",
       "category": "Rede",
       "categorySlug": "network"
     },
@@ -115,13 +115,12 @@
     "intro": "O primeiro passo do percurso automatizado é atualizar o Proxmox. Para um host em funcionamento dentro da mesma versão principal, o Proxmox recomenda:",
     "after": "Esta linha é o comando oficial das versões atuais do Proxmox. O script automatizado executa <strong>exatamente</strong> isso e acrescenta a limpeza dos repositórios e as tarefas após atualização recomendadas pelo guia — como o utilitário independente <link>Atualização do sistema Proxmox</link>:",
     "items": [
-      "Desativa os repositórios Enterprise (<code>pve-enterprise.sources</code> / <code>ceph.sources</code> no PVE 9, os arquivos <code>.list</code> no PVE 8), remove arquivos antigos de repositórios e cria uma fonte no-subscription para o nome de código do host.",
+      "Oferece a mudança para o repositório no-subscription quando o host não tem assinatura, pela API de repositórios do Proxmox e só se você aceitar. Uma assinatura ativa mantém os seus repositórios Enterprise, e as fontes do Debian ficam como estão.",
       "Executa a atualização não-interativa com <code>DEBIAN_FRONTEND=noninteractive</code> e <code>--force-confdef --force-confold</code> — os arquivos de configuração que você personalizou permanecem seus quando o upstream também os alterou.",
       "Instala pacotes essenciais do Proxmox ausente (<code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>).",
       "Verificação de sanidade de metadados LVM, <code>apt-get autoremove -y</code> + <code>apt-get autoclean -y</code>, e um prompt de reinicialização apenas se o kernel realmente mudou."
     ],
-    "sameTitle": "Mesmo atualizador, dois pontos de entrada",
-    "sameBody": "O pacote automatizado e o utilitário independente <link>Proxmox System Update</link> compartilham os mesmos scripts subjacentes (<code>update-pve8.sh</code> / <code>update-pve9_2.sh</code>). Use o utilitário por conta própria quando você só quiser atualizar o host sem aplicar o resto das otimizações."
+    "sameTitle": "Mesmo atualizador, dois pontos de entrada"
   },
   "endResult": {
     "heading": "Resultado final esperado",

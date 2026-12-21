@@ -13,10 +13,10 @@
   },
   "upgrade": {
     "heading": "Mettre à jour les listes de paquets et le système",
-    "intro": "Reconfigure APT pour utiliser le dépôt gratuit <em>pve-no-subscription</em> (au lieu de la repo d'entreprise qui nécessite un abonnement) et exécute une mise à niveau complète du système. Les étapes exactes dépendent de la version majeure de Proxmox VE : ProxMenux la détecte et envoie vers le bon script.",
     "headerVersion": "Version PVE",
     "headerScript": "Script de sélection par version",
     "headerCodename": "Nom de code Debian",
+    "intro": "Exécute une mise à niveau complète du système. Sur un hôte sans abonnement, propose d’abord de passer au dépôt gratuit <em>pve-no-subscription</em> ; un abonnement actif conserve ses dépôts Enterprise. Les étapes exactes dépendent de la version majeure de Proxmox VE : ProxMenux la détecte et lance le script adapté.",
     "rows": [
       {
         "version": "9.x",
@@ -35,8 +35,7 @@
     "doesTitle": "Ce que fait l'option ProxMenux — vérifié par rapport au script",
     "doesIntro": "La mise à jour ProxMenux exécute les commandes apt ci-dessus et ajoute des étapes avant et après que vous devriez autrement gérer manuellement. Les éléments suivants correspondent au script de sélection ; voir <link>Mise à jour du système Proxmox</link> pour le détail complet.",
     "doesItems": [
-      "<strong>D’abord, nettoyer les dépôts.</strong> Sur PVE 9 : désactive les dépôts Enterprise <code>pve-enterprise.sources</code> / <code>ceph.sources</code>, supprime les anciens fichiers de dépôt laissés par les versions précédentes de PVE et écrit un fichier <code>proxmox.sources</code> propre pointant vers le canal gratuit <em>pve-no-subscription</em> pour trixie. Sur PVE 8 : commente <code>pve-enterprise.list</code> / <code>ceph.list</code> et écrit <code>pve-public-repo.list</code> avec <em>pve-no-subscription</em> pour bookworm.",
-      "<strong>Réécrit les dépôts Debian</strong> (sur PVE 8, <code>/etc/apt/sources.list</code> après une sauvegarde horodatée) avec main / updates / security et <code>non-free-firmware</code>, pour éliminer l’avertissement du firmware pendant la mise à niveau.",
+      "<strong>Dépôts via l’API de Proxmox.</strong> Avec un abonnement actif, rien ne change. Sans abonnement, l’option propose de passer au canal gratuit <em>pve-no-subscription</em> et, si vous acceptez, effectue le changement via l’API des dépôts de Proxmox, qui désactive aussi les sources Enterprise. Les sources Debian ne sont pas réécrites.",
       "<strong>Exécute la mise à niveau officielle.</strong> <code>apt-get update</code> suivi de <code>apt full-upgrade -y</code> (PVE 9) ou <code>apt dist-upgrade -y</code> (PVE 8), sans interaction avec <code>--force-confdef --force-confold</code> pour conserver vos fichiers de configuration personnalisés.",
       "<strong>Installe les paquets essentiels</strong> s'ils manquent: <code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>.",
       "<strong>Vérifie les métadonnées LVM.</strong> Recherche les VM avec accès direct aux disques qui ont pu laisser d’anciens en-têtes de volumes physiques sur les disques bruts. Signale les anomalies sans correction automatique.",
@@ -44,8 +43,6 @@
     ],
     "shortTitle": "Bref",
     "shortBody": "L’option exécute la commande de mise à niveau recommandée par Proxmox (<code>apt full-upgrade</code> sur PVE 9, <code>dist-upgrade</code> sur PVE 8), avec le nettoyage des dépôts et les étapes finales mentionnés dans le guide officiel, puis propose un redémarrage. Voir <link>Mise à jour du système Proxmox</link> pour le diagramme complet ; le même outil est disponible seul dans le menu principal.",
-    "subTitle": "Ne pas appliquer à un hôte avec abonnement",
-    "subBody": "Si vous avez un abonnement Proxmox et souhaitez garder les dépôts Enterprise, ignorez cette option. Elle désactive Enterprise et passe au canal communautaire. La mise à niveau des paquets et la réécriture des dépôts ne sont pas réversibles dans Désinstaller les optimisations ; reconfigurez explicitement les dépôts pour changer de canal plus tard.",
     "safetyTitle": "Contrôle de sécurité après mise à jour",
     "safetyBody": "Après la mise à niveau, le script cherche d’anciennes métadonnées de volume physique (PV) sur les disques. Cela peut arriver lorsqu’une VM avec accès direct écrit des en-têtes LVM sur un disque brut. Toute anomalie produit un avertissement suggérant <code>pvs</code> pour l’inspection. Aucune action automatique."
   },

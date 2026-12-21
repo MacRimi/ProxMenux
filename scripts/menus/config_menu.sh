@@ -494,6 +494,68 @@ toggle_monitor_service() {
     fi
 }
 
+# Where the Monitor accepts connections, kept in config.json as monitor_listen:
+# absent for every interface, "localhost", or one IP address of this host. The
+# Monitor keeps 127.0.0.1 too, which the ProxMenux scripts on the host call.
+set_monitor_listen() {
+    local current choice address label
+    current=$(jq -r '.monitor_listen // empty' "$CONFIG_FILE" 2>/dev/null)
+    case "$current" in
+        "") label="$(translate "All interfaces")" ;;
+        localhost) label="$(translate "This host only")" ;;
+        *) label="$current" ;;
+    esac
+    choice=$(dialog --clear --backtitle "$BACKTITLE" \
+                    --title "$(translate "Monitor Listen Address")" \
+                    --menu "\n$(translate "Where ProxMenux Monitor accepts connections.") $(translate "Current:") $label" 14 76 3 \
+                    "all" "$(translate "All interfaces (default)")" \
+                    "address" "$(translate "One address of this host")" \
+                    "localhost" "$(translate "This host only (behind a reverse proxy)")" \
+                    3>&1 1>&2 2>&3) || return
+    case "$choice" in
+        all) address="" ;;
+        localhost) address="localhost" ;;
+        address)
+            local options=() ip iface
+            while read -r ip iface; do
+                options+=("$ip" "$iface")
+            done < <(ip -o addr show scope global 2>/dev/null | awk '{split($4, a, "/"); print a[1], $2}' | sort -u)
+            if [[ ${#options[@]} -eq 0 ]]; then
+                dialog --clear --backtitle "$BACKTITLE" \
+                       --title "$(translate "Monitor Listen Address")" \
+                       --msgbox "\n\n$(translate "No network address found on this host.")" 10 60
+                return
+            fi
+            address=$(dialog --clear --backtitle "$BACKTITLE" \
+                             --title "$(translate "Monitor Listen Address")" \
+                             --menu "\n$(translate "Select the address:")" 18 70 8 \
+                             "${options[@]}" 3>&1 1>&2 2>&3) || return
+            ;;
+        *) return ;;
+    esac
+
+    local tmp
+    tmp=$(mktemp) || return
+    if [[ -f "$CONFIG_FILE" ]]; then
+        jq --arg value "$address" 'if $value == "" then del(.monitor_listen) else .monitor_listen = $value end' \
+            "$CONFIG_FILE" > "$tmp" && mv "$tmp" "$CONFIG_FILE"
+    else
+        jq -n --arg value "$address" 'if $value == "" then {} else {monitor_listen: $value} end' > "$tmp" \
+            && mv "$tmp" "$CONFIG_FILE"
+    fi
+    rm -f "$tmp"
+
+    systemctl is-active --quiet "$MONITOR_SERVICE" && systemctl restart "$MONITOR_SERVICE" 2>/dev/null
+    case "$address" in
+        "") label="$(translate "All interfaces")" ;;
+        localhost) label="$(translate "This host only")" ;;
+        *) label="$address" ;;
+    esac
+    dialog --clear --backtitle "$BACKTITLE" \
+           --title "$(translate "Monitor Listen Address")" \
+           --msgbox "\n$(translate "ProxMenux Monitor now listens on:") $label" 9 60
+}
+
 MONITOR_SETUP_CODE_FILE="$BASE_DIR/monitor-setup-code"
 
 # How the Monitor is reached, as the Monitor reads its auth.json: undecided,
@@ -777,6 +839,10 @@ show_config_menu() {
             menu_options+=("$option_num" "$(translate "Show Monitor Setup Code")")
             option_actions[$option_num]="show_monitor_setup_code"
             ((option_num++))
+
+            menu_options+=("$option_num" "$(translate "Monitor Listen Address")")
+            option_actions[$option_num]="set_monitor_listen"
+            ((option_num++))
         fi
 
         menu_options+=("$option_num" "$(translate "Change Release Channel")")
@@ -829,6 +895,9 @@ show_config_menu() {
                 ;;
             "show_monitor_setup_code")
                 show_monitor_setup_code
+                ;;
+            "set_monitor_listen")
+                set_monitor_listen
                 ;;
             "change_release_channel")
                 change_release_channel
@@ -1004,6 +1073,18 @@ print(", ".join(pending))
         dialog --msgbox "$(translate "An update or recovery of these OCI applications stopped halfway. Before uninstalling ProxMenux, open each one in the OCI management menu and recover it:")\n\n$oci_pending" 14 70
         return 1
     fi
+    # The optimizations stay after the uninstall, and so does nothing that reverts them.
+    local tools_json="$BASE_DIR/installed_tools.json" applied_tools=""
+    if [[ -f "$tools_json" ]] && command -v jq >/dev/null 2>&1; then
+        applied_tools=$(jq -r 'to_entries | map(select(.value==true or .value.installed?==true)) | .[].key' \
+            "$tools_json" 2>/dev/null | paste -sd, - | sed 's/,/, /g')
+    fi
+    if [[ -n "$applied_tools" ]] && ! dialog --clear --backtitle "$BACKTITLE" \
+                --title "Uninstall ProxMenux" \
+                --yesno "\n$(translate "These optimizations are still applied:")\n\n$applied_tools\n\n$(translate "Uninstalling ProxMenux leaves them in place, with no menu left to revert them. To revert them first, use Post-Install > Uninstall optimizations.")\n\n$(translate "Uninstall ProxMenux anyway?")" 18 76; then
+        return
+    fi
+
     pmx_journal_context "uninstall_proxmenu" "$FUNC_VERSION"
     if ! dialog --clear --backtitle "$BACKTITLE" \
                 --title "Uninstall ProxMenux" \
