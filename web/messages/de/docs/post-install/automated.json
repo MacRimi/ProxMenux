@@ -25,7 +25,7 @@
   "optimizations": [
     {
       "tool": "APT-Repositorys + vollständiges Upgrade",
-      "what": "Deaktiviert die Enterprise-Quellen (pve-enterprise.sources / ceph.sources auf PVE 9, die .list-Dateien auf PVE 8), erstellt eine passende No-Subscription-Quelle für den Debian-Codenamen des Hosts und führt apt update && apt full-upgrade -y aus (dist-upgrade auf PVE 8).",
+      "what": "Führt apt update && apt full-upgrade -y aus (dist-upgrade unter PVE 8). Einem Host ohne Subscription wird zuvor der Wechsel zum No-Subscription-Repository angeboten; eine aktive Subscription und die Debian-Quellen bleiben unverändert.",
       "category": "Grundeinstellungen",
       "categorySlug": "basic-settings"
     },
@@ -49,25 +49,25 @@
     },
     {
       "tool": "Erhöhung der Systemgrenzen",
-      "what": "Erhöht inotify-Überwachungen, nofile/nproc-Grenzen, Kernel-Schlüsselbundgrenzen und fs.file-max über sysctl.d, limits.d, pam und systemd — ausreichend für Hosts mit vielen Containern.",
+      "what": "Erhöht inotify-Überwachungen, nofile/nproc-Grenzen und Kernel-Schlüsselbundgrenzen über sysctl.d, limits.d, pam und systemd — ausreichend für Hosts mit vielen Containern.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Speicherabstimmung",
-      "what": "Setzt vm.swappiness=10, ausgewogene Anteile noch nicht geschriebener Speicherseiten, vm.max_map_count=262144 und bei Unterstützung proaktive Speicherkompaktierung. Die Overcommit-Richtlinie des Kernels bleibt auf dem Proxmox-Standard.",
+      "what": "Setzt vm.swappiness=10, ausgewogene Anteile noch nicht geschriebener Speicherseiten und bei Unterstützung proaktive Speicherkompaktierung. Die Overcommit-Richtlinie des Kernels bleibt auf dem Proxmox-Standard.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Verhalten bei Kernel-Panik",
-      "what": "Konfiguriert den Host so, dass er 10 Sekunden nach einer Panik / oops / Hardlockup neu startet, anstatt auf unbestimmte Zeit einzufrieren.",
+      "what": "Konfiguriert den Host so, dass er 10 Sekunden nach einer Kernel-Panik neu startet, anstatt auf unbestimmte Zeit einzufrieren.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Netzwerk-Stack abstimmen",
-      "what": "TCP Buffer Sizing, IPv4-Härtung (redirects off, rp_filter=2, martian log off), lokaler Portbereich 1024-65535, TCP MTU-Probing, RFC 1337, plus ein Helfer bei /usr/local/sbin/proxmenux-fwbr-tune, der mit einer oneshot systemd-Einheit und einer udev-Regel verdrahtet ist, so dass rp_filter=0 / log_martians=0 jedes Mal wieder auf fwbr*/fwln*/fwpr*/tap*-Schnittstellen angewendet werden, wenn Proxmox sie bei VM Start / Stop, Neustart oder Live-Migration neu erstellt.",
+      "what": "TCP Buffer Sizing, IPv4-Härtung (redirects off, rp_filter=2, martian log off), TCP MTU-Probing, RFC 1337, plus ein Helfer bei /usr/local/sbin/proxmenux-fwbr-tune, der mit einer oneshot systemd-Einheit und einer udev-Regel verdrahtet ist, so dass rp_filter=0 / log_martians=0 jedes Mal wieder auf fwbr*/fwln*/fwpr*/tap*-Schnittstellen angewendet werden, wenn Proxmox sie bei VM Start / Stop, Neustart oder Live-Migration neu erstellt.",
       "category": "Netzwerk",
       "categorySlug": "network"
     },
@@ -115,13 +115,12 @@
     "intro": "Der erste Schritt der automatisierten Nachinstallation ist das Proxmox-Upgrade. Für einen laufenden Host innerhalb derselben Hauptversion empfiehlt Proxmox selbst:",
     "after": "Diese Zeile ist der offizielle Befehl für aktuelle Proxmox-Versionen. Das automatisierte Skript führt <strong>genau</strong> das aus und ergänzt Repository-Bereinigung und Nacharbeiten gemäß Upgrade-Anleitung — dieselben Schritte wie das separate Werkzeug <link>Proxmox-Systemaktualisierung</link>:",
     "items": [
-      "Deaktiviert die Enterprise-Quellen (<code>pve-enterprise.sources</code> / <code>ceph.sources</code> auf PVE 9, die <code>.list</code>-Dateien auf PVE 8), entfernt alte Repository-Dateien und erstellt eine saubere No-Subscription-Quelle für den Codenamen des Hosts.",
+      "Bietet den Wechsel zum No-Subscription-Repository an, wenn der Host keine Subscription hat – über die Repository-API von Proxmox und nur mit Ihrer Zustimmung. Eine aktive Subscription behält ihre Enterprise-Repositories, und die Debian-Quellen bleiben unverändert.",
       "Führt das Upgrade nicht interaktiv mit <code>DEBIAN_FRONTEND=noninteractive</code> und <code>--force-confdef --force-confold</code> aus. Angepasste Konfigurationsdateien bleiben erhalten, auch wenn sie sich im Upstream geändert haben.",
       "Installiert wichtige Proxmox-Pakete, wenn sie fehlen (<code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>).",
       "LVM Metadaten-Sanitätsprüfung, <code>apt-get autoremove -y</code> + <code>apt-get autoclean -y</code> und eine Neustartaufforderung nur, wenn der Kernel tatsächlich geändert wurde."
     ],
-    "sameTitle": "Gleicher Updater, zwei Einstiegspunkte",
-    "sameBody": "Das automatisierte Paket und das eigenständige <link>Proxmox System Update</link>-Dienstprogramm teilen sich die gleichen zugrunde liegenden Skripte (<code>update-pve8.sh</code> / <code>update-pve9_2.sh</code>). Verwenden Sie das Dienstprogramm selbst, wenn Sie nur den Host aktualisieren möchten, ohne den Rest der Optimierungen anzuwenden."
+    "sameTitle": "Gleicher Updater, zwei Einstiegspunkte"
   },
   "endResult": {
     "heading": "Erwartetes Endergebnis",

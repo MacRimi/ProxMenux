@@ -52,7 +52,7 @@
       },
       {
         "file": "/etc/sysctl.d/99-fs.conf",
-        "sets": "<code>fs.nr_open / file-max = 2097152</code>, <code>fs.aio-max-nr = 1048576</code>"
+        "sets": "<code>fs.aio-max-nr = 1048576</code>"
       },
       {
         "file": "/etc/security/limits.d/99-limits.conf",
@@ -97,7 +97,8 @@
     "heading": "Activar reinicio en kernel panic",
     "intro": "Hace que el kernel <strong>se reinicie automáticamente</strong> en lugar de quedarse para siempre en una pantalla de panic. Crítico en hosts Proxmox headless/remotos donde un kernel colgado significa que todas tus VMs están caídas hasta que puedas hacer power-cycle a la caja.",
     "tipTitle": "Combínalo con acceso a consola remota",
-    "tipBody": "El auto-reinicio es un mecanismo de recuperación, no una herramienta de debug. Si quieres <em>investigar</em> un panic en lugar de simplemente volver, usa <link>la opción kexec</link> de arriba con el soporte kdump del kernel (no configurado por ProxMenux) o captura una consola serie a otro host antes de activar el auto-reinicio."
+    "tipBody": "El auto-reinicio es un mecanismo de recuperación, no una herramienta de debug. Si quieres <em>investigar</em> un panic en lugar de simplemente volver, usa <link>la opción kexec</link> de arriba con el soporte kdump del kernel (no configurado por ProxMenux) o captura una consola serie a otro host antes de activar el auto-reinicio.",
+    "scope": "La opción del script personalizable también reinicia ante un kernel oops y ante un bloqueo duro (hard lockup). El script automático solo escribe <code>kernel.panic = 10</code>, así que un oops en un driver secundario no reinicia el host ni todas sus VM."
   },
   "verify": {
     "heading": "Verificación",

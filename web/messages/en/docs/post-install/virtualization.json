@@ -67,21 +67,15 @@
     ],
     "kernelIntro": "Kernel parameters added:",
     "modulesIntro": "Kernel modules added to <code>/etc/modules</code>:",
-    "blacklistIntro": "Conflicting drivers blacklisted in <code>/etc/modprobe.d/blacklist.conf</code>:",
-    "blacklistTitle": "Blacklisting GPU drivers conflicts with host-side GPU usage",
-    "blacklistBody": "The blacklist ensures the host kernel never binds <em>any</em> GPU driver, so VFIO can claim the GPU cleanly. This is exactly what you want for passthrough to a VM — but it's the <strong>opposite</strong> of what you need to <link>install NVIDIA drivers on the host</link> (for LXC transcoding, for example). Pick one path per GPU:",
-    "pathItems": [
-      "<strong>GPU → VM:</strong> enable VFIO/IOMMU here, leave the GPU drivers blacklisted.",
-      "<strong>GPU → LXC (or host):</strong> skip this option, use the NVIDIA host install, do not blacklist nvidia/nouveau.",
-      "<strong>Two GPUs:</strong> one can go to a VM and the other to an LXC, but you'll need finer-grained configuration (bind only one card to <code>vfio-pci</code> by PCI ID). Default blacklist is too broad for this case — edit <code>blacklist.conf</code> afterwards."
-    ],
-    "acsTitle": "About pcie_acs_override — know what you're enabling",
-    "acsBody": "<code>pcie_acs_override=downstream,multifunction</code> relaxes the PCIe Access Control Services check. It lets the kernel split apart IOMMU groups that the firmware reports as monolithic, which is sometimes the only way to pass through one device of a group without dragging the rest. The trade-off is <strong>reduced isolation between devices</strong>: a malicious or compromised VM with passthrough has a larger attack surface via DMA. Fine for a home lab; think twice before enabling on a host that runs untrusted workloads. If you don't need it, remove that token from <code>/etc/kernel/cmdline</code> or <code>/etc/default/grub</code> after the script runs and re-run the boot-loader update step.",
     "rebootTitle": "Reboot required",
-    "rebootBody": "IOMMU, VFIO modules, and the blacklist only take effect after a reboot + initramfs regeneration. The script triggers <code>update-initramfs -u -k all</code> and the boot-loader refresh, and sets the \"reboot required\" flag so Customizable prompts you at the end.",
     "verifyTitle": "Verification after reboot",
     "revertTitle": "Reversible from the Uninstall menu",
-    "revertBody": "<link>Uninstall Optimizations</link> reverts all the changes: strips the IOMMU tokens from <code>/etc/kernel/cmdline</code> or GRUB, removes the VFIO modules from <code>/etc/modules</code>, removes the driver blacklist entries, and rebuilds initramfs. A reboot is required to actually apply the reversion."
+    "revertBody": "<link>Uninstall Optimizations</link> reverts all the changes: strips the IOMMU tokens from <code>/etc/kernel/cmdline</code> or GRUB, removes the VFIO modules from <code>/etc/modules</code>, removes the driver blacklist entries, and rebuilds initramfs. A reboot is required to actually apply the reversion.",
+    "acsNoteTitle": "No ACS override",
+    "acsNoteBody": "ProxMenux does not add <code>pcie_acs_override</code>. The override splits IOMMU groups that the firmware reports together, at the cost of letting a passed-through device reach its neighbours by DMA. Check the IOMMU groups first (see the verification below) and add it by hand only when a group forces it. Hosts where an earlier version added it keep it; Uninstall Optimizations removes it.",
+    "driversTitle": "GPU drivers stay available",
+    "driversBody": "This option blacklists no GPU driver, so a GPU used by the host or by LXC containers keeps working (see <link>NVIDIA drivers on the host</link>). Assigning a GPU to a VM from the GPU menu binds only that card to <code>vfio-pci</code>. Hosts where an earlier version blacklisted <code>nouveau</code>, <code>nvidia</code> and <code>radeon</code> keep those entries; Uninstall Optimizations removes them.",
+    "rebootBodyModules": "IOMMU and the VFIO modules only take effect after a reboot + initramfs regeneration. The script triggers <code>update-initramfs -u -k all</code> and the boot-loader refresh, and sets the \"reboot required\" flag so Customizable prompts you at the end."
   },
   "related": {
     "heading": "Related",

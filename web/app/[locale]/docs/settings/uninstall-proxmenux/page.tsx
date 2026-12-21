@@ -67,6 +67,10 @@ export default async function UninstallProxMenuxPage({
         {t.rich("scopeWarn.body", { strong })}
       </Callout>
 
+      <Callout variant="warning" title={t("optimizationsWarn.title")}>
+        {t.rich("optimizationsWarn.body", { strong })}
+      </Callout>
+
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("flow.heading")}</h2>
       <ol className="list-decimal pl-6 mb-6 text-gray-800 leading-relaxed space-y-2">
         {flowItems.map((_, idx) => (

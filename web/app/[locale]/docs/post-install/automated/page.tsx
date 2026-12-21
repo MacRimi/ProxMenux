@@ -154,7 +154,7 @@ export default async function AutomatedPage({
         ))}
       </ul>
       <Callout variant="info" title={t("upgrade.sameTitle")}>
-        {t.rich("upgrade.sameBody", { code, link: upgradeLink })}
+        {t.rich("upgrade.sameBodySafe", { code, link: upgradeLink })}
       </Callout>
 
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("endResult.heading")}</h2>

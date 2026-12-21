@@ -88,6 +88,14 @@
     "trustBody": "Esta ruta de reset requiere shell root en el host. Cualquiera que pueda ejecutar el comando <code>menu</code> como root ya controla la máquina, así que darle la recuperación de contraseña no es una escalada de privilegios — es coherente con cómo funciona cualquier otra herramienta de administración en Proxmox. El corolario: el login del Monitor no protegerá nada de alguien a quien ya hayas dejado entrar al shell de Proxmox.",
     "seeAlso": "Consulta también <link>Monitor → Acceso y autenticación → Recuperar una contraseña perdida</link> para ver este procedimiento desde el panel y conocer cómo se calculan los hashes de contraseñas y se genera el secreto JWT."
   },
+  "listen": {
+    "heading": "Dirección de escucha del Monitor",
+    "intro": "De forma predeterminada, el Monitor escucha en todas las interfaces del host. Esta opción lo restringe; la elección se guarda en <code>/usr/local/share/proxmenux/config.json</code> como <code>monitor_listen</code>.",
+    "optionAll": "<strong>Todas las interfaces</strong>: la opción predeterminada.",
+    "optionAddress": "<strong>Una dirección de este host</strong>: una de las IP del host, por ejemplo la de la red de administración.",
+    "optionLocal": "<strong>Solo este host</strong>: para un panel al que solo se llega a través de un proxy inverso en el mismo host.",
+    "outro": "El Monitor sigue escuchando también en <code>127.0.0.1</code>, donde lo llaman los scripts de ProxMenux del host, y el servicio se reinicia para aplicar el cambio. Si la dirección elegida deja de estar en el host (por una nueva concesión DHCP, por ejemplo), el Monitor escucha solo en <code>127.0.0.1</code> y deja un aviso en el registro hasta que se cambie aquí."
+  },
   "files": {
     "heading": "Archivos implicados",
     "code": "/etc/systemd/system/proxmenux-monitor.service       # systemd unit\n/root/.config/proxmenux-monitor/                    # runtime config dir\n/var/log/proxmenux-auth.log                         # Flask app auth log\n                                                    # (read by Fail2Ban [proxmenux] jail)"

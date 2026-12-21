@@ -13,7 +13,6 @@
   },
   "upgrade": {
     "heading": "Aggiorna gli elenchi dei pacchetti e il sistema",
-    "intro": "Riconfigura APT per utilizzare il repository gratuito <em>pve-no-subscription</em> (invece del repo aziendale che richiede un abbonamento) e gestisce un aggiornamento completo del sistema. I passaggi esatti dipendono dalla versione principale di Proxmox VE: ProxMenux lo rileva e invia allo script giusto.",
     "headerVersion": "Versione PVE",
     "headerScript": "Script di selezione per versione",
     "headerCodename": "Nome in codice Debian",
@@ -35,8 +34,7 @@
     "doesTitle": "Ciò che l'opzione ProxMenux fa — verificata contro lo script",
     "doesIntro": "L’aggiornamento ProxMenux esegue i comandi apt indicati e aggiunge passaggi preliminari e finali che altrimenti dovresti gestire manualmente. L’elenco seguente corrisponde allo script di selezione; vedi <link>Aggiornamento del sistema Proxmox</link> per tutti i dettagli.",
     "doesItems": [
-      "<strong>Prima di tutto, sistemare i repository.</strong> Su PVE 9: disabilita i repository enterprise <code>pve-enterprise.sources</code> / <code>ceph.sources</code>, elimina i vecchi file dei repository rimasti dalle precedenti versioni di PVE e scrive un file <code>proxmox.sources</code> pulito che punta al canale gratuito <em>pve-no-subscription</em> per trixie. Su PVE 8: commenta <code>pve-enterprise.list</code> / <code>ceph.list</code> e scrive <code>pve-public-repo.list</code> con <em>pve-no-subscription</em> per bookworm.",
-      "<strong>Riscrive i repository Debian</strong> (su PVE 8, <code>/etc/apt/sources.list</code> dopo un backup con timestamp) con main / updates / security e <code>non-free-firmware</code>, eliminando l’avviso del firmware durante l’aggiornamento.",
+      "<strong>Repository tramite l’API di Proxmox.</strong> Con un abbonamento attivo non cambia nulla. Senza, l’opzione propone di passare al canale gratuito <em>pve-no-subscription</em> e, se accetti, esegue il cambio tramite l’API dei repository di Proxmox, che disabilita anche le sorgenti Enterprise. Le sorgenti Debian non vengono riscritte.",
       "<strong>Esegue l’aggiornamento ufficiale.</strong> <code>apt-get update</code> seguito da <code>apt full-upgrade -y</code> (PVE 9) oppure <code>apt dist-upgrade -y</code> (PVE 8), senza interazione con <code>--force-confdef --force-confold</code> per mantenere i file di configurazione personalizzati.",
       "<strong>Installa i pacchetti essenziali</strong> se mancanti: <code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>.",
       "<strong>Controlla i metadati LVM.</strong> Cerca VM con passthrough dei dischi che potrebbero aver lasciato vecchie intestazioni di volumi fisici sui dischi grezzi. Segnala anomalie senza correzioni automatiche.",
@@ -44,8 +42,6 @@
     ],
     "shortTitle": "In breve",
     "shortBody": "L’opzione esegue il comando di aggiornamento consigliato da Proxmox (<code>apt full-upgrade</code> su PVE 9, <code>dist-upgrade</code> su PVE 8), aggiunge la sistemazione dei repository e la pulizia finale indicate nella guida ufficiale e chiede il riavvio al termine. Vedi <link>Aggiornamento del sistema Proxmox</link> per il diagramma completo: lo stesso strumento è disponibile separatamente nel menu principale.",
-    "subTitle": "Non applicare a un host con abbonamento",
-    "subBody": "Se hai un abbonamento Proxmox e vuoi mantenere i repository Enterprise, salta l’opzione. Disabilita Enterprise e passa al canale della community. L’aggiornamento dei pacchetti e la riscrittura dei repository non sono reversibili da Disinstalla ottimizzazioni; riconfigura esplicitamente i repository per cambiare canale in seguito.",
     "safetyTitle": "Controllo di sicurezza post-update",
     "safetyBody": "Dopo l’aggiornamento, lo script cerca vecchi metadati di volumi fisici (PV) sui dischi. Può accadere quando una VM con passthrough scrive intestazioni LVM su un disco grezzo. Se rileva qualcosa di sospetto, avvisa e suggerisce <code>pvs</code> per l’ispezione. Nessuna azione automatica."
   },
