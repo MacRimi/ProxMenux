@@ -167,7 +167,7 @@
       "<strong>Changes made outside ProxMenux</strong> are detected every 15 minutes. In each running LXC, ProxMenux checks whether the package database, or the file of an application registered with <strong>file + regex</strong> or <strong>Binary</strong>, changed after the last check. If so, it lists the pending packages again against the index the container already has, and reads the installed versions of those applications again. Applications registered as <strong>dpkg package</strong> or <strong>apk package</strong> follow the package database. An <code>apt upgrade</code> inside the container, or an update run by a script from the host, therefore clears its badges within 15 minutes. This step never runs <code>apt-get update</code>, queries an upstream or sends notifications.",
       "Applications registered with any other method, such as python distribution, docker, command, manual or OCI image, are not covered by that step. They keep their last result until the next automatic check or <strong>Check now</strong>.",
       "<strong>Check now</strong>, next to the list title, starts the automatic check within a minute and refreshes every package index whatever its age. It sends the same notifications as the automatic check, which does not repeat updates already reported. After a check, the button is available again 5 minutes later.",
-      "The line beside the button shows when the last check finished and when the next automatic check is due."
+      "Hovering over the button shows when the last check finished and when the next automatic check is due."
     ]
   },
   "troubleshooting": {
