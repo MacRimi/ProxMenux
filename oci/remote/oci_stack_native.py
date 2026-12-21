@@ -153,15 +153,10 @@ def mixed_adapter_plan(primary, records, inventory, operation):
     members with a new image: those are native now, and the others still keep
     the layout of the installer. The others are translated by the adapter and
     rebuilt with the next update; the native members are kept as they are."""
-    legacy = {vmid: record for vmid, record in records.items()
-              if record.get('deployment', {}).get('rootfs_adaptation_replay_required')}
-    scripts = {(record['deployment'].get('replay_profile') or {}).get('adapter') for record in legacy.values()}
-    if not legacy or len(legacy) == len(records) or len(scripts) != 1:
+    found = adapters.legacy_members(records)
+    if not found:
         return None
-    script = scripts.pop()
-    if script not in adapters.ADAPTERS:
-        return None
-    adapter = adapters.ADAPTERS[script]
+    adapter, legacy = found
     translated = dict(records)
     translated.update({vmid: adapter['record'](record) for vmid, record in legacy.items()})
     plan = oci_stack_plan.build(primary, translated, inventory, operation)
