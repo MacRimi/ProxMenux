@@ -259,7 +259,7 @@ export function LxcUpdateDetection() {
               <Select
                 value={String(pendingInterval)}
                 onValueChange={value => setPendingInterval(Number(value))}
-                disabled={!editMode || saving || !pending}
+                disabled={!editMode || saving}
               >
                 <SelectTrigger id="lxc-check-interval" className="h-9 w-44 text-sm">
                   <SelectValue />
@@ -285,7 +285,7 @@ export function LxcUpdateDetection() {
                 type="time"
                 value={pendingAnchor}
                 onChange={e => setPendingAnchor(e.target.value)}
-                disabled={!editMode || saving || !pending}
+                disabled={!editMode || saving}
                 className="h-9 w-28 text-sm font-mono"
               />
             </div>
