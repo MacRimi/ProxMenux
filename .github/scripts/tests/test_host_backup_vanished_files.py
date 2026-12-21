@@ -94,7 +94,8 @@ class PmxcfsExcludeTests(unittest.TestCase):
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
         source, target = root / 'pve', root / 'copy'
-        kept = ['ha/manager_status', 'user.cfg', 'nodes/pve/qemu-server/100.conf', 'notes.tmp.txt']
+        kept = ['ha/manager_status', 'user.cfg', 'nodes/pve/qemu-server/100.conf', 'notes.tmp.txt',
+                'priv/storage/nas.tmp.1.pw', 'nodes/host.tmp.1/qemu-server/101.conf']
         left_out = ['ha/manager_status.tmp.1876', 'nodes/pve/qemu-server/100.conf.tmp.4242']
         for name in kept + left_out:
             (source / name).parent.mkdir(parents=True, exist_ok=True)
@@ -112,6 +113,35 @@ class PmxcfsExcludeTests(unittest.TestCase):
 
 
 class StagingUsesThemTests(unittest.TestCase):
+    def test_cluster_snapshot_survives_directory_copy_and_retry(self):
+        # Model the entire cluster directory under the temporary root.
+        staging = function('hb_prepare_staging').replace('/etc/pve/', './pve/')
+        staging = staging.split('    # Metadata snapshot')[0] + '    return "$copy_failed"\n}\n'
+        script = function('hb_copy_dir') + staging + r'''
+HB_BACKUP_JOBS_DIR=absent
+hb_default_profile_paths() { echo "$PWD/cluster"; }
+hb_load_extra_paths() { :; }
+hb_snapshot_backup_job_states() { :; }
+sqlite3() { return 1; }
+hb_prepare_staging "$PWD/stage" "$PWD/cluster"
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            rel = (root / 'cluster').relative_to('/')
+            script = script.replace('var/lib/pve-cluster', str(rel))
+            (root / 'cluster').mkdir()
+            (root / 'cluster/config.db').write_bytes(b'cluster data')
+            (root / 'rsync').write_text(FAKE_RSYNC)
+            (root / 'rsync').chmod(0o755)
+            for codes in ('0', '24 0'):
+                with self.subTest(codes=codes):
+                    env = dict(os.environ, PATH=tmp + ':' + os.environ['PATH'], FAKE_CODES=codes,
+                               FAKE_STATE=str(root / ('state' + codes)), FAKE_LOG=str(root / 'log'))
+                    subprocess.run(['bash', '-c', script], cwd=tmp, env=env, check=True)
+                    db = root / 'stage/rootfs' / rel / 'config.db.raw-fallback'
+                    self.assertTrue(db.is_file())
+                    self.assertEqual(db.read_bytes(), b'cluster data')
+
     def test_the_staging_copies_directories_through_the_helpers(self):
         staging = function('hb_prepare_staging')
         self.assertIn('hb_copy_dir "$p" "$target" "${rsync_opts[@]}"', staging)
