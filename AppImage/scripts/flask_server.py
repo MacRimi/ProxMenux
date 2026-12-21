@@ -14885,6 +14885,118 @@ def api_catalog_item(kind, item_id):
         return jsonify({'error': str(e)}), 500
 
 
+def _catalog_collections_owner():
+    """Whose collections a request reads or writes: the stable server-derived
+    owner key of the signed-in account, or the one local owner of a Monitor
+    without accounts. The request never supplies an owner."""
+    import catalog_collections
+    identity = getattr(g, 'identity', None)
+    return catalog_collections.owner_for(identity)
+
+
+def _catalog_collections_error(error):
+    return jsonify({'error': error.code}), error.status
+
+
+def _catalog_collections_internal_error():
+    """Logs an unexpected failure of a collection route on the server and
+    answers with a stable generic error, without the exception message."""
+    logger.exception("Unexpected error in catalog collections request %s %s",
+                     request.method, request.path)
+    return jsonify({'error': 'internal_error'}), 500
+
+
+def _catalog_collections_payload():
+    """The JSON object sent with a collection request. A missing, malformed or
+    non-object body (an array, a scalar or null) is refused with the same
+    stable 400 instead of reaching the route handlers."""
+    import catalog_collections
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        raise catalog_collections.CollectionError('invalid_body')
+    return payload
+
+
+@app.route('/api/catalog/collections', methods=['GET'])
+@require_auth
+def api_catalog_collections():
+    """The collections of the session: Saved, then the user's own."""
+    import catalog_collections
+    try:
+        return jsonify({'collections': catalog_collections.list_collections(_catalog_collections_owner())})
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections', methods=['POST'])
+@require_auth
+def api_catalog_collections_create():
+    """A new collection of the session, empty or with one application of the
+    catalog created together in the same transaction."""
+    import catalog_collections
+    try:
+        payload = _catalog_collections_payload()
+        name = payload.get('name')
+        item_key = payload.get('item_key')
+        created = catalog_collections.create_collection(
+            _catalog_collections_owner(), name, item_key)
+        return jsonify({'collection': created}), 201
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections/<int:collection_id>', methods=['PATCH'])
+@require_auth
+def api_catalog_collections_rename(collection_id):
+    """A collection of the session under another name."""
+    import catalog_collections
+    try:
+        payload = _catalog_collections_payload()
+        name = payload.get('name')
+        renamed = catalog_collections.rename_collection(_catalog_collections_owner(), collection_id, name)
+        return jsonify({'collection': renamed})
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections/<int:collection_id>', methods=['DELETE'])
+@require_auth
+def api_catalog_collections_delete(collection_id):
+    """Removes a collection of the session and its entries; Saved stays."""
+    import catalog_collections
+    try:
+        removed = catalog_collections.delete_collection(_catalog_collections_owner(), collection_id)
+        return jsonify({'success': True, 'id': removed})
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections/<int:collection_id>/items', methods=['PUT'])
+@require_auth
+def api_catalog_collections_item(collection_id):
+    """Adds (present: true) or removes (present: false) an application of the
+    catalog in a collection of the session."""
+    import catalog_collections
+    try:
+        payload = _catalog_collections_payload()
+        present = payload.get('present', True)
+        updated = catalog_collections.set_item(
+            _catalog_collections_owner(), collection_id, payload.get('item_key'), present)
+        return jsonify({'collection': updated})
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
 @app.route('/api/apps/github-token', methods=['GET'])
 @require_auth
 def api_apps_github_token_status():
