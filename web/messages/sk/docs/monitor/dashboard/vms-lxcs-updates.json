@@ -167,7 +167,7 @@
       "<strong>Zmeny mimo ProxMenux</strong> sa zisťujú každých 15 minút. V každom bežiacom LXC ProxMenux skontroluje, či sa po poslednej kontrole zmenila databáza balíkov alebo súbor aplikácie registrovanej cez <strong>súbor + regex</strong> alebo <strong>Binárny súbor</strong>. Ak áno, znova vypíše čakajúce balíky voči indexu, ktorý kontajner už má, a znova načíta nainštalované verzie týchto aplikácií. Aplikácie registrované ako <strong>balík dpkg</strong> alebo <strong>balík apk</strong> sledujú databázu balíkov. <code>apt upgrade</code> v kontajneri alebo aktualizácia spustená skriptom z hostiteľa preto vymaže jeho označenia do 15 minút. Tento krok nikdy nespúšťa <code>apt-get update</code>, nedotazuje sa upstreamu ani neodosiela oznámenia.",
       "Aplikácie registrované inou metódou, napríklad Python distribúcia, docker, príkaz, ručne alebo OCI obraz, tento krok nepokrýva. Ponechajú si posledný výsledok do ďalšej automatickej kontroly alebo do <strong>Skontrolovať teraz</strong>.",
       "<strong>Skontrolovať teraz</strong>, vedľa názvu zoznamu, spustí automatickú kontrolu do minúty a obnoví každý index balíkov bez ohľadu na jeho vek. Odošle rovnaké oznámenia ako automatická kontrola, ktorá už nahlásené aktualizácie neopakuje. Po kontrole je tlačidlo opäť dostupné o 5 minút.",
-      "Riadok vedľa tlačidla zobrazuje, kedy skončila posledná kontrola a kedy sa očakáva ďalšia automatická kontrola."
+      "Keď podržíte kurzor nad tlačidlom, zobrazí sa, kedy skončila posledná kontrola a kedy sa očakáva ďalšia automatická kontrola."
     ]
   },
   "troubleshooting": {
