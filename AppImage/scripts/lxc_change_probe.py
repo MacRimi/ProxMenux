@@ -45,7 +45,9 @@ def watched(row, apps):
             path = app.get("binary_path")
         else:
             continue
-        observed = _observed_at((app.get("state") or {}).get("checked_at"))
+        state = app.get("state") or {}
+        observed = max(filter(None, (_observed_at(state.get(key)) for key in ("checked_at", "observed_at"))),
+                       default=None)
         if isinstance(path, str) and path.startswith("/") and observed:
             entries.append((path, observed, app.get("id")))
     return entries

@@ -68,13 +68,14 @@ class InstalledObservationTests(unittest.TestCase):
         self.assertTrue(state['error'])
 
     def test_config_edit_deletion_and_newer_check_cannot_be_overwritten(self):
-        for kind in ('config', 'deleted', 'newer'):
+        for kind in ('config', 'deleted', 'newer', 'observed'):
             with self.subTest(kind=kind):
                 observations = self.capture()
                 original = copy.deepcopy(self.data)
                 if kind == 'config': self.data['apps'][0]['binary_path'] = '/other/docker'
                 if kind == 'deleted': self.data['apps'] = []
                 if kind == 'newer': self.data['apps'][0]['state']['checked_at'] = '9999-01-01T00:00:00Z'
+                if kind == 'observed': self.data['apps'][0]['state']['observed_at'] = '9999-01-01T00:00:00Z'
                 result = apps.store_installed_observations(210, observations)
                 self.assertTrue(result['errors'])
                 self.write.assert_not_called()

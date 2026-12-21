@@ -54,6 +54,11 @@ class WatchedPathsTests(unittest.TestCase):
             ("/usr/local/bin/tool", OBSERVED_AT, "tool"),
         ])
 
+    def test_an_app_is_watched_from_the_later_of_its_upstream_check_and_local_observation(self):
+        later = {"id": "ddns", "installed_via": "file", "file_path": "/root/.cloudflare-ddns",
+                 "state": {"checked_at": OBSERVED, "observed_at": "2026-11-27T11:00:00Z"}}
+        self.assertEqual(probe.watched(None, [later]), [("/root/.cloudflare-ddns", OBSERVED_AT + 3600, "ddns")])
+
     def test_an_unsupported_or_never_checked_os_is_not_watched(self):
         self.assertEqual(probe.watched(os_row("arch"), []), [])
         self.assertEqual(probe.watched({"_os_family": "debian", "update_check": {}}, []), [])
@@ -177,13 +182,14 @@ class OutsideUpdateTests(unittest.TestCase):
     def setUp(self):
         checked_at = time.time() - 3600
         self.ctime = int(checked_at) + 600
+        self.checked_at = (datetime.datetime.fromtimestamp(checked_at, datetime.timezone.utc)
+                           .replace(microsecond=0).isoformat().replace("+00:00", "Z"))
         self.data = {"apps": [{
             "id": "ddns", "name": "cloudflare-ddns", "installed_via": "file",
             "file_path": "/root/.cloudflare-ddns", "file_regex": r"(\d+\.\d+\.\d+)", "repo": "favonia/cloudflare-ddns",
             "state": {"installed_version": "1.17.1", "latest_version": "1.18.0", "update_available": True,
                       "error": None, "latest_published_at": None,
-                      "checked_at": datetime.datetime.fromtimestamp(checked_at, datetime.timezone.utc)
-                      .replace(microsecond=0).isoformat().replace("+00:00", "Z")}}]}
+                      "checked_at": self.checked_at}}]}
         start(self, lxc_apps, "_read_sidecar", side_effect=lambda _vmid: copy.deepcopy(self.data))
         start(self, lxc_apps, "_write_sidecar", side_effect=self.write)
         start(self, lxc_apps, "detect_installed_version", return_value=("1.18.0", None))
@@ -204,7 +210,8 @@ class OutsideUpdateTests(unittest.TestCase):
         self.assertEqual(state["installed_version"], "1.18.0")
         self.assertFalse(state["update_available"])
         self.assertEqual(state["latest_version"], "1.18.0")
-        self.assertGreater(probe._observed_at(state["checked_at"]), self.ctime)
+        self.assertGreater(probe._observed_at(state["observed_at"]), self.ctime)
+        self.assertEqual(state["checked_at"], self.checked_at, "the upstream check keeps its date")
 
         probe.probe("101", None, lxc_apps.load_sidecar("101")["apps"])
         self.assertEqual(self.acquire.call_count, 1, "an observed change is read once")

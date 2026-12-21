@@ -4993,7 +4993,9 @@ def store_installed_observations(vmid, observations) -> dict:
                 continue
             state = dict(app.get('state') or {})
             try:
-                current = datetime.datetime.fromisoformat((state.get('checked_at') or '').replace('Z', '+00:00'))
+                # An upstream check reads the installed version too.
+                current = max(datetime.datetime.fromisoformat(state[key].replace('Z', '+00:00'))
+                              for key in ('checked_at', 'observed_at') if state.get(key))
                 if current >= checked:
                     errors.append('newer application observation preserved')
                     continue
@@ -5015,7 +5017,8 @@ def store_installed_observations(vmid, observations) -> dict:
                 state['update_available'] = None
                 state['error'] = 'post-update installed version could not be verified'
                 errors.append(state['error'])
-            state['checked_at'] = item['checked_at']
+            # Not checked_at: the scheduled sweep dates the upstream check by it.
+            state['observed_at'] = item['checked_at']
             app['state'] = state
             applied += 1
         if applied:
