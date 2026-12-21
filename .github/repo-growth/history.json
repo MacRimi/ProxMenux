@@ -1,11 +1,11 @@
 {
   "version": 1,
   "repository": "MacRimi/ProxMenux",
-  "updatedAt": "2026-10-26T04:36:49.492Z",
+  "updatedAt": "2026-12-21T04:25:03.087Z",
   "backfilledAt": "2026-07-22T18:09:20.834Z",
   "totals": {
     "downloads": 0,
-    "clones": 59792
+    "clones": 126431
   },
   "assets": {},
   "traffic": {
@@ -345,6 +345,230 @@
       "2026-10-24": {
         "count": 900,
         "uniques": 316
+      },
+      "2026-10-25": {
+        "count": 1562,
+        "uniques": 357
+      },
+      "2026-10-26": {
+        "count": 928,
+        "uniques": 397
+      },
+      "2026-10-27": {
+        "count": 1876,
+        "uniques": 1119
+      },
+      "2026-10-28": {
+        "count": 1304,
+        "uniques": 737
+      },
+      "2026-10-29": {
+        "count": 1349,
+        "uniques": 650
+      },
+      "2026-10-30": {
+        "count": 1084,
+        "uniques": 580
+      },
+      "2026-10-31": {
+        "count": 753,
+        "uniques": 475
+      },
+      "2026-11-01": {
+        "count": 827,
+        "uniques": 479
+      },
+      "2026-11-02": {
+        "count": 1619,
+        "uniques": 975
+      },
+      "2026-11-03": {
+        "count": 1824,
+        "uniques": 914
+      },
+      "2026-11-04": {
+        "count": 1489,
+        "uniques": 702
+      },
+      "2026-11-05": {
+        "count": 1707,
+        "uniques": 932
+      },
+      "2026-11-06": {
+        "count": 1064,
+        "uniques": 613
+      },
+      "2026-11-07": {
+        "count": 1070,
+        "uniques": 530
+      },
+      "2026-11-08": {
+        "count": 1598,
+        "uniques": 529
+      },
+      "2026-11-09": {
+        "count": 937,
+        "uniques": 515
+      },
+      "2026-11-10": {
+        "count": 1127,
+        "uniques": 493
+      },
+      "2026-11-11": {
+        "count": 826,
+        "uniques": 413
+      },
+      "2026-11-12": {
+        "count": 967,
+        "uniques": 431
+      },
+      "2026-11-13": {
+        "count": 1515,
+        "uniques": 431
+      },
+      "2026-11-14": {
+        "count": 777,
+        "uniques": 408
+      },
+      "2026-11-15": {
+        "count": 654,
+        "uniques": 371
+      },
+      "2026-11-16": {
+        "count": 739,
+        "uniques": 411
+      },
+      "2026-11-17": {
+        "count": 769,
+        "uniques": 409
+      },
+      "2026-11-18": {
+        "count": 716,
+        "uniques": 365
+      },
+      "2026-11-19": {
+        "count": 1966,
+        "uniques": 359
+      },
+      "2026-11-20": {
+        "count": 3053,
+        "uniques": 367
+      },
+      "2026-11-21": {
+        "count": 1684,
+        "uniques": 404
+      },
+      "2026-11-22": {
+        "count": 1353,
+        "uniques": 435
+      },
+      "2026-11-23": {
+        "count": 1236,
+        "uniques": 403
+      },
+      "2026-11-24": {
+        "count": 898,
+        "uniques": 406
+      },
+      "2026-11-25": {
+        "count": 669,
+        "uniques": 391
+      },
+      "2026-11-26": {
+        "count": 697,
+        "uniques": 384
+      },
+      "2026-11-27": {
+        "count": 842,
+        "uniques": 335
+      },
+      "2026-11-28": {
+        "count": 789,
+        "uniques": 347
+      },
+      "2026-11-29": {
+        "count": 575,
+        "uniques": 317
+      },
+      "2026-11-30": {
+        "count": 1312,
+        "uniques": 719
+      },
+      "2026-12-01": {
+        "count": 1746,
+        "uniques": 1078
+      },
+      "2026-12-02": {
+        "count": 1499,
+        "uniques": 809
+      },
+      "2026-12-03": {
+        "count": 1904,
+        "uniques": 672
+      },
+      "2026-12-04": {
+        "count": 1121,
+        "uniques": 605
+      },
+      "2026-12-05": {
+        "count": 984,
+        "uniques": 589
+      },
+      "2026-12-06": {
+        "count": 892,
+        "uniques": 493
+      },
+      "2026-12-07": {
+        "count": 963,
+        "uniques": 595
+      },
+      "2026-12-08": {
+        "count": 753,
+        "uniques": 454
+      },
+      "2026-12-09": {
+        "count": 2224,
+        "uniques": 413
+      },
+      "2026-12-10": {
+        "count": 1240,
+        "uniques": 456
+      },
+      "2026-12-11": {
+        "count": 1100,
+        "uniques": 463
+      },
+      "2026-12-12": {
+        "count": 1458,
+        "uniques": 439
+      },
+      "2026-12-13": {
+        "count": 1243,
+        "uniques": 407
+      },
+      "2026-12-14": {
+        "count": 1082,
+        "uniques": 489
+      },
+      "2026-12-15": {
+        "count": 973,
+        "uniques": 415
+      },
+      "2026-12-16": {
+        "count": 659,
+        "uniques": 400
+      },
+      "2026-12-17": {
+        "count": 1043,
+        "uniques": 411
+      },
+      "2026-12-18": {
+        "count": 1049,
+        "uniques": 368
+      },
+      "2026-12-19": {
+        "count": 551,
+        "uniques": 328
       }
     }
   },
@@ -3952,14 +4176,406 @@
       "stars": 3229,
       "forks": 175,
       "downloads": 0,
-      "clones": 59792
+      "clones": 61354
     },
     {
       "date": "2026-10-26",
       "stars": 3234,
       "forks": 175,
       "downloads": 0,
-      "clones": 59792
+      "clones": 62282
+    },
+    {
+      "date": "2026-10-27",
+      "stars": 3237,
+      "forks": 175,
+      "downloads": 0,
+      "clones": 64158
+    },
+    {
+      "date": "2026-10-28",
+      "stars": 3241,
+      "forks": 176,
+      "downloads": 0,
+      "clones": 65462
+    },
+    {
+      "date": "2026-10-29",
+      "stars": 3243,
+      "forks": 176,
+      "downloads": 0,
+      "clones": 66811
+    },
+    {
+      "date": "2026-10-30",
+      "stars": 3247,
+      "forks": 177,
+      "downloads": 0,
+      "clones": 67895
+    },
+    {
+      "date": "2026-10-31",
+      "stars": 3251,
+      "forks": 177,
+      "downloads": 0,
+      "clones": 68648
+    },
+    {
+      "date": "2026-11-01",
+      "stars": 3254,
+      "forks": 177,
+      "downloads": 0,
+      "clones": 69475
+    },
+    {
+      "date": "2026-11-02",
+      "stars": 3258,
+      "forks": 178,
+      "downloads": 0,
+      "clones": 71094
+    },
+    {
+      "date": "2026-11-03",
+      "stars": 3263,
+      "forks": 179,
+      "downloads": 0,
+      "clones": 72918
+    },
+    {
+      "date": "2026-11-04",
+      "stars": 3268,
+      "forks": 180,
+      "downloads": 0,
+      "clones": 74407
+    },
+    {
+      "date": "2026-11-05",
+      "stars": 3270,
+      "forks": 180,
+      "downloads": 0,
+      "clones": 76114
+    },
+    {
+      "date": "2026-11-06",
+      "stars": 3275,
+      "forks": 181,
+      "downloads": 0,
+      "clones": 77178
+    },
+    {
+      "date": "2026-11-07",
+      "stars": 3277,
+      "forks": 181,
+      "downloads": 0,
+      "clones": 78248
+    },
+    {
+      "date": "2026-11-08",
+      "stars": 3283,
+      "forks": 182,
+      "downloads": 0,
+      "clones": 79846
+    },
+    {
+      "date": "2026-11-09",
+      "stars": 3288,
+      "forks": 182,
+      "downloads": 0,
+      "clones": 80783
+    },
+    {
+      "date": "2026-11-10",
+      "stars": 3292,
+      "forks": 185,
+      "downloads": 0,
+      "clones": 81910
+    },
+    {
+      "date": "2026-11-11",
+      "stars": 3297,
+      "forks": 185,
+      "downloads": 0,
+      "clones": 82736
+    },
+    {
+      "date": "2026-11-12",
+      "stars": 3302,
+      "forks": 185,
+      "downloads": 0,
+      "clones": 83703
+    },
+    {
+      "date": "2026-11-13",
+      "stars": 3307,
+      "forks": 185,
+      "downloads": 0,
+      "clones": 85218
+    },
+    {
+      "date": "2026-11-14",
+      "stars": 3312,
+      "forks": 187,
+      "downloads": 0,
+      "clones": 85995
+    },
+    {
+      "date": "2026-11-15",
+      "stars": 3318,
+      "forks": 189,
+      "downloads": 0,
+      "clones": 86649
+    },
+    {
+      "date": "2026-11-16",
+      "stars": null,
+      "forks": null,
+      "downloads": null,
+      "clones": 87388
+    },
+    {
+      "date": "2026-11-17",
+      "stars": null,
+      "forks": null,
+      "downloads": null,
+      "clones": 88157
+    },
+    {
+      "date": "2026-11-18",
+      "stars": null,
+      "forks": null,
+      "downloads": null,
+      "clones": 88873
+    },
+    {
+      "date": "2026-11-19",
+      "stars": null,
+      "forks": null,
+      "downloads": null,
+      "clones": 90839
+    },
+    {
+      "date": "2026-11-20",
+      "stars": null,
+      "forks": null,
+      "downloads": null,
+      "clones": 93892
+    },
+    {
+      "date": "2026-11-21",
+      "stars": null,
+      "forks": null,
+      "downloads": null,
+      "clones": 95576
+    },
+    {
+      "date": "2026-11-22",
+      "stars": 3342,
+      "forks": 196,
+      "downloads": 0,
+      "clones": 96929
+    },
+    {
+      "date": "2026-11-23",
+      "stars": 3345,
+      "forks": 196,
+      "downloads": 0,
+      "clones": 98165
+    },
+    {
+      "date": "2026-11-24",
+      "stars": 3348,
+      "forks": 199,
+      "downloads": 0,
+      "clones": 99063
+    },
+    {
+      "date": "2026-11-25",
+      "stars": 3353,
+      "forks": 201,
+      "downloads": 0,
+      "clones": 99732
+    },
+    {
+      "date": "2026-11-26",
+      "stars": 3356,
+      "forks": 202,
+      "downloads": 0,
+      "clones": 100429
+    },
+    {
+      "date": "2026-11-27",
+      "stars": 3359,
+      "forks": 204,
+      "downloads": 0,
+      "clones": 101271
+    },
+    {
+      "date": "2026-11-28",
+      "stars": 3361,
+      "forks": 205,
+      "downloads": 0,
+      "clones": 102060
+    },
+    {
+      "date": "2026-11-29",
+      "stars": 3363,
+      "forks": 205,
+      "downloads": 0,
+      "clones": 102635
+    },
+    {
+      "date": "2026-11-30",
+      "stars": 3364,
+      "forks": 204,
+      "downloads": 0,
+      "clones": 103947
+    },
+    {
+      "date": "2026-12-01",
+      "stars": 3367,
+      "forks": 204,
+      "downloads": 0,
+      "clones": 105693
+    },
+    {
+      "date": "2026-12-02",
+      "stars": 3368,
+      "forks": 204,
+      "downloads": 0,
+      "clones": 107192
+    },
+    {
+      "date": "2026-12-03",
+      "stars": 3368,
+      "forks": 203,
+      "downloads": 0,
+      "clones": 109096
+    },
+    {
+      "date": "2026-12-04",
+      "stars": 3370,
+      "forks": 205,
+      "downloads": 0,
+      "clones": 110217
+    },
+    {
+      "date": "2026-12-05",
+      "stars": 3370,
+      "forks": 205,
+      "downloads": 0,
+      "clones": 111201
+    },
+    {
+      "date": "2026-12-06",
+      "stars": 3372,
+      "forks": 205,
+      "downloads": 0,
+      "clones": 112093
+    },
+    {
+      "date": "2026-12-07",
+      "stars": 3375,
+      "forks": 205,
+      "downloads": 0,
+      "clones": 113056
+    },
+    {
+      "date": "2026-12-08",
+      "stars": 3377,
+      "forks": 206,
+      "downloads": 0,
+      "clones": 113809
+    },
+    {
+      "date": "2026-12-09",
+      "stars": 3383,
+      "forks": 208,
+      "downloads": 0,
+      "clones": 116033
+    },
+    {
+      "date": "2026-12-10",
+      "stars": 3385,
+      "forks": 209,
+      "downloads": 0,
+      "clones": 117273
+    },
+    {
+      "date": "2026-12-11",
+      "stars": 3389,
+      "forks": 209,
+      "downloads": 0,
+      "clones": 118373
+    },
+    {
+      "date": "2026-12-12",
+      "stars": 3392,
+      "forks": 209,
+      "downloads": 0,
+      "clones": 119831
+    },
+    {
+      "date": "2026-12-13",
+      "stars": 3391,
+      "forks": 209,
+      "downloads": 0,
+      "clones": 121074
+    },
+    {
+      "date": "2026-12-14",
+      "stars": 3396,
+      "forks": 210,
+      "downloads": 0,
+      "clones": 122156
+    },
+    {
+      "date": "2026-12-15",
+      "stars": 3423,
+      "forks": 210,
+      "downloads": 0,
+      "clones": 123129
+    },
+    {
+      "date": "2026-12-16",
+      "stars": 3432,
+      "forks": 212,
+      "downloads": 0,
+      "clones": 123788
+    },
+    {
+      "date": "2026-12-17",
+      "stars": 3439,
+      "forks": 213,
+      "downloads": 0,
+      "clones": 124831
+    },
+    {
+      "date": "2026-12-18",
+      "stars": 3445,
+      "forks": 213,
+      "downloads": 0,
+      "clones": 125880
+    },
+    {
+      "date": "2026-12-19",
+      "stars": 3449,
+      "forks": 213,
+      "downloads": 0,
+      "clones": 126431
+    },
+    {
+      "date": "2026-12-20",
+      "stars": 3451,
+      "forks": 213,
+      "downloads": 0,
+      "clones": 126431
+    },
+    {
+      "date": "2026-12-21",
+      "stars": 3456,
+      "forks": 214,
+      "downloads": 0,
+      "clones": 126431
     }
   ]
 }
