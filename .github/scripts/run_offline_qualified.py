@@ -97,6 +97,7 @@ NODE_FILES = (
     "tests/test_health_text.cjs",
     "tests/test_guest_snapshots.cjs",
     "tests/test_overview_chart_axis_gutters.cjs",
+    "tests/test_lxc_check_times.cjs",
 )
 
 # unittest's CLI accepts a missing pattern as a successful zero-test run.

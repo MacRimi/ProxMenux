@@ -3516,16 +3516,18 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       <Card className="bg-card border-border">
         <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-xl lg:text-2xl font-bold text-foreground">
-              <Server className="h-6 w-6" />
-              {t("vmLxc.listTitle")}
-            </CardTitle>
+            <div className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-xl lg:text-2xl font-bold text-foreground">
+                <Server className="h-6 w-6" />
+                {t("vmLxc.listTitle")}
+              </CardTitle>
+              <LxcCheckNow onFinished={() => void mutate()} />
+            </div>
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}
                 onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />
             </div>}
-            <LxcCheckNow onFinished={() => void mutate()} />
           </div>
           <VmListToolbar
             actions={

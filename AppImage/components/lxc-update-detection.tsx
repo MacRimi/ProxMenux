@@ -8,7 +8,7 @@ import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
-import { useT } from "../lib/i18n/provider"
+import { useI18n } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
 import {
   describeLastCheck, describeNextCheck, LXC_CHECK_INTERVALS, type LxcUpdateSchedule,
@@ -23,7 +23,7 @@ interface DetectionResponse {
 
 export function LxcUpdateDetection() {
   const { capabilities } = useAccess()
-  const t = useT()
+  const { t, language } = useI18n()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [enabled, setEnabled] = useState<boolean>(true)
@@ -290,9 +290,9 @@ export function LxcUpdateDetection() {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              {t("settings.lxcUpdateDetection.lastCheck", { time: describeLastCheck(schedule.last_check_finished_at, t) })}
+              {t("settings.lxcUpdateDetection.lastCheck", { time: describeLastCheck(schedule.last_check_finished_at, t, language) })}
               {" · "}
-              {t("settings.lxcUpdateDetection.nextCheck", { time: describeNextCheck(schedule.next_check_at, t) })}
+              {t("settings.lxcUpdateDetection.nextCheck", { time: describeNextCheck(schedule.next_check_at, t, language) })}
             </p>
             <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50 border border-border">
               <Info className="h-3.5 w-3.5 text-blue-400 shrink-0 mt-0.5" />
