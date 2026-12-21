@@ -95,6 +95,7 @@ class RouteClassification(unittest.TestCase):
                             ("/api/storage/summary", {"general"}),
                             ("/api/storage/smart/<disk_name>", {"node", "datastores"}),
                             ("/api/node/metrics", {"general", "node"}),
+                            ("/api/catalog/collections", {"menux"}),
                             ("/api/health/details", set()),
                             ("/api/auth/profile", set())):
             with self.subTest(rule=rule):
@@ -150,6 +151,11 @@ class RouteClassification(unittest.TestCase):
                 ("/api/notifications/settings", "GET", "admin"),
                 ("/api/system/power/reboot", "POST", "admin"),
                 ("/api/auth/profile", "PUT", permissions.SELF),
+                ("/api/catalog/collections", "GET", "view"),
+                ("/api/catalog/collections", "POST", permissions.SELF),
+                ("/api/catalog/collections/<int:collection_id>", "PATCH", permissions.SELF),
+                ("/api/catalog/collections/<int:collection_id>", "DELETE", permissions.SELF),
+                ("/api/catalog/collections/<int:collection_id>/items", "PUT", permissions.SELF),
                 ("/api/terminal/ticket", "POST", permissions.TICKET),
                 ("/api/not-a-route", "POST", "admin")):
             with self.subTest(rule=rule, method=method):
@@ -185,7 +191,14 @@ class Profiles(unittest.TestCase):
         self.assertTrue(permissions.allows(operator, permissions.TICKET))
         self.assertFalse(permissions.allows(observer, permissions.TICKET))
         self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True))
+        self.assertTrue(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                           scope="full_admin"))
+        self.assertFalse(permissions.allows(observer, permissions.SELF, signed_in=True,
+                                            scope="read_only"))
         self.assertFalse(permissions.allows(observer, permissions.SELF))  # read-only mode: no account
+        admin = permissions.permissions_of("admin")
+        self.assertTrue(permissions.allows(admin, permissions.SELF))
+        self.assertFalse(permissions.allows(admin, permissions.SELF, scope="read_only"))
 
 
 class Enforcement(unittest.TestCase):
