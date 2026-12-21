@@ -21,6 +21,7 @@ _ANCHOR_KEY = "lxc_updates.check_anchor"
 _STARTED_KEY = "lxc_updates.last_check_started_at"
 _FINISHED_KEY = "lxc_updates.last_check_finished_at"
 _REQUESTED_KEY = "lxc_updates.check_requested_at"
+_SAVED_KEY = "lxc_updates.schedule_saved_at"
 
 # The collector and the Flask routes share this process.
 _running = False
@@ -69,7 +70,7 @@ def anchor() -> str:
     return value if _ANCHOR.fullmatch(value) else ""
 
 
-def next_check_at(last_start, hours, anchor_hhmm, now):
+def next_check_at(last_start, hours, anchor_hhmm, now, saved_at=None):
     """Epoch of the next automatic check.
 
     Anchored checks use the host's local time of each day (time.mktime), so
@@ -77,6 +78,7 @@ def next_check_at(last_start, hours, anchor_hhmm, now):
     once the clock passes it, and a repeated one runs once. A check that
     started less than CHECK_NOW_COOLDOWN_SEC before a slot counts for it, so
     "Check now" or a catch-up run never starts a second check minutes later.
+    A start time saved after a slot of the day does not make that slot due.
     """
     if last_start is None or last_start > now:
         return now
@@ -84,13 +86,16 @@ def next_check_at(last_start, hours, anchor_hhmm, now):
         return last_start + hours * 3600
     hour, minute = (int(part) for part in anchor_hhmm.split(":"))
     times = sorted({(hour * 60 + minute + k * hours * 60) % 1440 for k in range(24 // hours)})
-    day = datetime.date.fromtimestamp(last_start)
+    since = last_start + CHECK_NOW_COOLDOWN_SEC
+    if saved_at is not None and since < saved_at <= now:
+        since = saved_at
+    day = datetime.date.fromtimestamp(since)
     for offset in range(3):
         date = day + datetime.timedelta(days=offset)
         for minutes in times:
             slot = time.mktime((date.year, date.month, date.day,
                                 minutes // 60, minutes % 60, 0, 0, 0, -1))
-            if slot >= last_start + CHECK_NOW_COOLDOWN_SEC:
+            if slot >= since:
                 return slot
     return last_start + hours * 3600
 
@@ -101,7 +106,7 @@ def _state(fallback_start=None):
     if fallback_start and (started is None or fallback_start > started):
         started = fallback_start
     return {"started": started, "finished": _epoch(_FINISHED_KEY),
-            "requested": _epoch(_REQUESTED_KEY),
+            "requested": _epoch(_REQUESTED_KEY), "saved": _epoch(_SAVED_KEY),
             "interval": interval_hours(), "anchor": anchor()}
 
 
@@ -112,7 +117,8 @@ def _queued(state):
 
 def due(now, fallback_start=None) -> bool:
     state = _state(fallback_start)
-    return _queued(state) or next_check_at(state["started"], state["interval"], state["anchor"], now) <= now
+    return _queued(state) or next_check_at(state["started"], state["interval"], state["anchor"], now,
+                                           state["saved"]) <= now
 
 
 def requested(fallback_start=None) -> bool:
@@ -150,7 +156,8 @@ def status(now) -> dict:
         "anchor": state["anchor"],
         "last_check_started_at": _iso(state["started"]),
         "last_check_finished_at": _iso(state["finished"]),
-        "next_check_at": _iso(next_check_at(state["started"], state["interval"], state["anchor"], now)),
+        "next_check_at": _iso(next_check_at(state["started"], state["interval"], state["anchor"], now,
+                                            state["saved"])),
         "state": "running" if _running else "queued" if _queued(state) else "idle",
         "cooldown_seconds": _cooldown(state, now),
     }
@@ -180,7 +187,10 @@ def save(interval_value, anchor_value):
         anchor_value = ""
     if not isinstance(anchor_value, str) or (anchor_value and not _ANCHOR.fullmatch(anchor_value)):
         return "anchor must be empty or a time between 00:00 and 23:59 (HH:MM)"
+    changed = (str(interval_value), anchor_value) != (str(interval_hours()), anchor())
     store = _settings()
     store.set_setting(_INTERVAL_KEY, str(interval_value))
     store.set_setting(_ANCHOR_KEY, anchor_value)
+    if changed:
+        store.set_setting(_SAVED_KEY, str(time.time()))
     return None

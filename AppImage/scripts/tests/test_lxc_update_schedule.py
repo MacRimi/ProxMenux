@@ -101,6 +101,14 @@ class NextCheckTests(unittest.TestCase):
         earlier = local(2026, 11, 26, 14, 50)
         self.assertEqual(schedule.next_check_at(earlier, 6, "15:00", earlier), local(2026, 11, 26, 15, 0))
 
+    def test_a_start_time_saved_after_its_slot_waits_for_the_next_one(self):
+        last = local(2026, 11, 26, 9, 0)
+        saved = local(2026, 11, 26, 14, 0)
+        self.assertEqual(schedule.next_check_at(last, 24, "12:00", saved, saved), local(2026, 11, 27, 12, 0))
+        self.assertEqual(schedule.next_check_at(last, 24, "15:00", saved, saved), local(2026, 11, 26, 15, 0))
+        # A save dated ahead of the clock (the clock stepped back) is ignored.
+        self.assertEqual(schedule.next_check_at(last, 24, "12:00", saved, saved + 60), local(2026, 11, 26, 12, 0))
+
 
 class DaylightSavingTests(unittest.TestCase):
     def setUp(self):
@@ -131,11 +139,27 @@ class SettingsTests(unittest.TestCase):
         store = use_settings(self)
         for interval, anchor in (("6", ""), (12, "09:05"), ("24", None), (24, "23:59")):
             self.assertIsNone(schedule.save(interval, anchor), (interval, anchor))
-        self.assertEqual(store.values, {schedule._INTERVAL_KEY: "24", schedule._ANCHOR_KEY: "23:59"})
+        saved = dict(store.values)
+        self.assertIsNotNone(saved.pop(schedule._SAVED_KEY, None))
+        self.assertEqual(saved, {schedule._INTERVAL_KEY: "24", schedule._ANCHOR_KEY: "23:59"})
+        before = dict(store.values)
         for interval, anchor in (("7", ""), (True, ""), (None, ""), (24.0, ""),
                                  ("24", "24:00"), ("24", "9:00"), ("24", 900), ("24", "09:00 ")):
             self.assertIsNotNone(schedule.save(interval, anchor), (interval, anchor))
-        self.assertEqual(store.values, {schedule._INTERVAL_KEY: "24", schedule._ANCHOR_KEY: "23:59"})
+        self.assertEqual(store.values, before)
+
+    def test_saving_a_start_time_whose_slot_has_passed_runs_no_check(self):
+        use_timezone(self, "UTC")
+        now = local(2026, 11, 26, 14, 0)
+        store = use_settings(self, {schedule._STARTED_KEY: str(local(2026, 11, 26, 9, 0))})
+        with patch.object(schedule.time, "time", return_value=now):
+            self.assertIsNone(schedule.save(24, "12:00"))
+        self.assertFalse(schedule.due(now))
+        self.assertEqual(schedule.status(now)["next_check_at"], "2026-11-27T12:00:00Z")
+        saved = store.values[schedule._SAVED_KEY]
+        with patch.object(schedule.time, "time", return_value=now + 60):
+            self.assertIsNone(schedule.save("24", "12:00"))
+        self.assertEqual(store.values[schedule._SAVED_KEY], saved, "an unchanged schedule keeps its date")
 
     def test_a_restart_runs_the_check_only_when_one_is_due(self):
         now = 1_800_000_000.0
