@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "remote"))
 
 import oci_remove
 import oci_runtime_settings as runtime_settings
+import host_isolation
 
 HOOK = """#!/usr/bin/env bash
 inside=/data/mounts/drive
@@ -22,6 +23,7 @@ published_ro={shared}/ro/drive
 
 class RemovalCleanupTests(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)

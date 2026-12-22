@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "remote"))
 
 import oci_watchdog as watchdog
+import host_isolation
 
 ACTIVE = """UPID:amd:001C34BC:01A809CF:6AC55103:vzshutdown:109:root@pam: 1 6AC55105 OK
 UPID:amd:001C3370:01A80568:6AC550F8:vzstart:109:root@pam: 1 6AC550FA OK
@@ -533,6 +534,7 @@ class StartWithoutTheRegistry(InstallationIdentity):
 
 class StartLimit(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.contracts = Path(folder.name)
@@ -746,6 +748,7 @@ class OperationsWaitForAStart(unittest.TestCase):
     PID = 5151
 
     def setUp(self):
+        host_isolation.isolate(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name)

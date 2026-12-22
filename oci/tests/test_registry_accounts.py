@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "remote"))
 from proxmenux_oci import registry_accounts as accounts
+import host_isolation
 
 
 class Cancelled(RuntimeError):
@@ -49,6 +50,9 @@ class UI:
 
 
 class RegistryMenuTests(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def run_menu(self, ui, auth, extra_modules=None):
         modules = {'proxmenux_oci.ui': SimpleNamespace(UserCancelled=Cancelled),
                    'proxmenux_oci.host': SimpleNamespace(storages=lambda content: [{'storage': 'local', 'avail': 10**9}])}

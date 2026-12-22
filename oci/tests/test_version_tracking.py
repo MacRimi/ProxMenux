@@ -21,6 +21,7 @@ import oci_instance_transaction as transaction  # noqa: E402
 import oci_stack_native as native  # noqa: E402
 import oci_update_current as update  # noqa: E402
 from proxmenux_oci import recommended, updates  # noqa: E402
+import host_isolation  # noqa: E402
 
 REPOSITORY = "ghcr.io/goauthentik/server"
 TRACKING = {"repository": REPOSITORY, "pattern": r"^([0-9]+)\.([0-9]+)\.([0-9]+)$", "sequential": "branch"}
@@ -486,6 +487,9 @@ class StackUpdate(unittest.TestCase):
 class MinimumAge(unittest.TestCase):
     """The minimum age of scheduled updates is checked on the release the
     update installs."""
+
+    def setUp(self):
+        host_isolation.isolate(self)
 
     def test_a_release_that_serves_the_installed_image_is_passed_over(self):
         from proxmenux_oci import management

@@ -22,6 +22,7 @@ import oci_runtime_settings as runtime_settings  # noqa: E402
 import oci_stack_native as native  # noqa: E402
 import oci_watchdog  # noqa: E402
 from proxmenux_oci import management  # noqa: E402
+import host_isolation  # noqa: E402
 
 BUSY = 'Another OCI operation is using the instance registry. Wait for it to finish and open this menu again; no container is modified.'
 UNCHECKED = 'The container could not be checked against its record. Try again later; the container was not modified.'
@@ -32,6 +33,9 @@ APP = '83e373f2-5ccc-4548-9b89-22d0956d1c77'
 class RegistryWaitTests(unittest.TestCase):
     """The check before an operation waits for the registry, and says when it
     could not look."""
+
+    def setUp(self):
+        host_isolation.isolate(self)
 
     def sync(self, **options):
         waited = []
@@ -202,6 +206,7 @@ class SeccompProfileTests(unittest.TestCase):
     restored or renumbered container gets it back."""
 
     def setUp(self):
+        host_isolation.isolate(self)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name)

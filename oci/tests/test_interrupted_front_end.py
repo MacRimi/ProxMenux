@@ -97,7 +97,11 @@ class InstallerSignals(unittest.TestCase):
                 script.write_text("cleanup() { echo $? >" + f"{folder}/status" + "; }\n"
                                   "trap cleanup EXIT\n" + "\n".join(traps)
                                   + f"\ntouch {folder}/started\nfor i in $(seq 100); do sleep 0.1; done\n")
-                process = subprocess.Popen(["bash", str(script)], start_new_session=True)
+                # A signal ignored when bash starts cannot be trapped: under
+                # nohup SIGHUP arrives ignored, so give the script the defaults.
+                process = subprocess.Popen(["bash", str(script)], start_new_session=True,
+                                           preexec_fn=lambda: [signal.signal(s, signal.SIG_DFL)
+                                                               for s in (signal.SIGHUP, signal.SIGTERM)])
                 self.assertTrue(wait_for(Path(folder) / "started"))
                 os.killpg(process.pid, number)
                 process.wait(timeout=20)

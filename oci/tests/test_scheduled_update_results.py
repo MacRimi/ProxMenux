@@ -22,6 +22,7 @@ import oci_instance_transaction as transaction  # noqa: E402
 import oci_instances  # noqa: E402
 import oci_stack_native as stack_native  # noqa: E402
 import oci_update_current as update_current  # noqa: E402
+import host_isolation  # noqa: E402
 
 INSTALLED = {"manifest_digest": "sha256:" + "a" * 64, "layers": ["sha256:" + "1" * 64], "created": "2020-01-01T00:00:00Z"}
 
@@ -44,6 +45,7 @@ class UnattendedResults(unittest.TestCase):
     """The exit code of `manage --unattended` for each way the update ends."""
 
     def setUp(self):
+        host_isolation.isolate(self)
         self.row = {"vmid": 110, "reason": "matched", "stack": False, "pending": False, "stack_pending": False,
                     "status": "installed"}
         for target, name, value in [

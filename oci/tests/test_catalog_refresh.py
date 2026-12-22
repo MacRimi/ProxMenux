@@ -19,10 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from proxmenux_oci.catalog import Catalog
 from proxmenux_oci import catalog_refresh as refresh
+import host_isolation
 
 
 class CatalogRefreshTests(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "oci" / "engine"

@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "remote"))
 import oci_operation_notice as operation_notice  # noqa: E402
 import oci_remove  # noqa: E402
 import oci_runtime_settings as runtime_settings  # noqa: E402
+import host_isolation  # noqa: E402
 
 NODE = "pve1"
 WATCH = "0123456789abcdef0123456789abcdef"
@@ -26,6 +27,7 @@ OWN_APP = {"id": "b2", "name": "Manual", "installed_via": "manual", "update_meth
 
 class AppCopyTests(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name)

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'remote')]
 from proxmenux_oci import cli, management, updates
 from proxmenux_oci.ui import DialogUI, MenuRefresh, ReadableTags, UserCancelled
+import host_isolation
 
 AVAILABLE = [{'vmid': 110, 'title': 'First app'}, {'vmid': 111, 'title': 'Second app'}]
 
@@ -267,6 +268,9 @@ class DialogTests(unittest.TestCase):
 
 
 class MainMenuTests(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def test_status_changes_in_the_same_main_menu_entry(self):
         class Checker:
             running = False

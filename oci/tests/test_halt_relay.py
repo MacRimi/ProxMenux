@@ -3,6 +3,7 @@ behind a minimal init written in its `entrypoint:` line. The need is read from
 /proc, the line is the only record, and nothing that reads the start command
 takes the init for a command of the user."""
 
+import contextlib
 from contextlib import redirect_stdout
 import copy
 import hashlib
@@ -33,6 +34,23 @@ from test_start_command_check import BASE, SSHD, build, candidate  # noqa: E402
 INSTALLER = ROOT / "remote" / "install_oci.sh"
 ANYTHINGLLM = "/bin/bash /usr/local/bin/docker-entrypoint.sh"
 TRICKY = """/usr/bin/app 'it"s' "a b" $HOME;`id` * ''"""
+
+
+@contextlib.contextmanager
+def running_init(command):
+    """The init under test, with the signals it is sent at their default even
+    when the suite runs with them ignored, as under nohup; it and its child
+    never outlive the test."""
+    def defaults():
+        for number in (signal.SIGHUP, signal.SIGTERM, signal.SIGWINCH):
+            signal.signal(number, signal.SIG_DFL)
+    process = subprocess.Popen(command, preexec_fn=defaults, start_new_session=True)
+    try:
+        yield process
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
 
 
 def lxc_split(text):
@@ -102,7 +120,7 @@ class WrapperLine(unittest.TestCase):
             with self.subTest(shell=shell), tempfile.TemporaryDirectory() as folder:
                 ready = Path(folder, "ready")
                 child = f'trap "exit 3" TERM; : > {ready}; while :; do sleep 0.1; done'
-                with subprocess.Popen([shell, "-c", relay.SCRIPT, relay.NAME, "15", shell, "-c", child]) as init:
+                with running_init([shell, "-c", relay.SCRIPT, relay.NAME, "15", shell, "-c", child]) as init:
                     for _ in range(100):
                         if ready.exists():
                             break
@@ -123,8 +141,8 @@ class WrapperLine(unittest.TestCase):
                                         ("15", signal.SIGWINCH, 5), ("1", signal.SIGHUP, 4)):
                 with self.subTest(shell=shell, written=written, sent=sent), tempfile.TemporaryDirectory() as folder:
                     ready = Path(folder, "ready")
-                    with subprocess.Popen([shell, "-c", relay.SCRIPT, relay.NAME, written, shell, "-c",
-                                           child.format(ready=ready)]) as init:
+                    with running_init([shell, "-c", relay.SCRIPT, relay.NAME, written, shell, "-c",
+                                       child.format(ready=ready)]) as init:
                         for _ in range(100):
                             if ready.exists():
                                 break

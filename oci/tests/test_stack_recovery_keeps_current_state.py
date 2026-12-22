@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "remote"))
 
 import oci_instance_transaction as member_tx
 import oci_stack_transaction as transaction
+import host_isolation
 
 DF = b"""MP     Volume                    Size Used Avail Use% Path
 rootfs local-lvm:vm-311-disk-0   7.8G 2.1G  5.3G 27.1 /
@@ -158,6 +159,9 @@ class RestoredMember(unittest.TestCase):
 
 
 class InterruptedStackRecovery(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def test_immich_retry_keeps_the_running_database_after_a_volume_resize(self):
         self.retry_after_resize("recovery-failed")
 

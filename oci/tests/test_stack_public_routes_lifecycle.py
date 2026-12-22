@@ -15,6 +15,7 @@ import oci_restore_recovery as recovery
 import oci_stack_plan as plans
 import oci_stack_public_routes as routes
 import oci_remove as removal
+import host_isolation
 
 MAIN='11111111-1111-4111-8111-111111111111'
 WORKER='22222222-2222-4222-8222-222222222222'
@@ -32,6 +33,9 @@ def records():
         4901:{'vmid':4901,'installation_id':WORKER,'deployment':deployment()}}
 
 class ManagedRouteLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     @contextlib.contextmanager
     def assets(self,folder):
         with patch.multiple(routes,DIRECTORY=Path(folder)/'private',HELPER=Path(folder)/'canonical.py',ROOT_UID=os.geteuid()):
