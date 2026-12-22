@@ -5717,7 +5717,8 @@
       "savePassphraseNow": "Guardar frase de contraseña para ejecuciones programadas",
       "unrecoverable": "Sin la clave, los backups cifrados no se pueden restaurar.",
       "usesSharedKeyfileAt": "Utiliza un archivo de claves compartido en",
-      "pbsHelp": "Monitor usa {keyfile} con {option} para backups y restauraciones cifradas de PBS. El archivo de claves se almacena con el modo {mode}. Mantén una copia segura fuera de este host."
+      "pbsHelp": "Monitor usa {keyfile} con {option} para backups y restauraciones cifradas de PBS. El archivo de claves se almacena con el modo {mode}. Mantén una copia segura fuera de este host.",
+      "adminMustSetUpKey": "Un administrador debe configurar la clave de cifrado de PBS antes de poder cifrar los backups."
     },
     "errors": {
       "backendNoStagingPath": "El backend no devolvió una ruta de preparación.",

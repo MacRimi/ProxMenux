@@ -20185,9 +20185,6 @@ def api_pbs_encryption_import():
     reflect the new choice; downstream runs (both shell and runner)
     read it back.
     """
-    refused = _pbs_key_change_problem()
-    if refused:
-        return refused
     payload = request.get_json(silent=True) or {}
     source = (payload.get('source') or 'content').strip().lower()
     if source not in ('content', 'pve-storage', 'generate', 'path'):
@@ -20522,9 +20519,6 @@ def api_pbs_recovery_setup():
     encrypted backup (see _sb_run_pbs / hb_pbs_upload_recovery_blob),
     so the operator can rebuild the keyfile from any host with just
     the passphrase."""
-    refused = _pbs_key_change_problem()
-    if refused:
-        return refused
     payload = request.get_json(silent=True) or {}
     passphrase = payload.get('passphrase') or ''
     if not passphrase:
@@ -20660,9 +20654,6 @@ def api_pbs_recovery_restore():
     passphrase, write the resulting key to /usr/local/share/proxmenux/
     pbs-key.conf (chmod 0600). Body: {repo_name, snapshot, passphrase}.
     Symmetric with the shell's hb_pbs_try_keyfile_recovery."""
-    refused = _pbs_key_change_problem()
-    if refused:
-        return refused
     payload = request.get_json(silent=True) or {}
     repo_name = (payload.get('repo_name') or '').strip()
     snapshot = (payload.get('snapshot') or '').strip()
@@ -21069,11 +21060,11 @@ def _job_destination_problem(backend: str, where: str, kept: str = ''):
     return None if saved else 'only an administrator can use a destination that is not saved'
 
 
-def _pbs_key_change_problem():
-    """The response refusing to replace or re-protect the installed PBS
-    encryption key, or None. Every backup encrypted with it depends on it:
-    once it exists, only an administrator changes it."""
-    if not os.path.isfile(_PBS_KEYFILE_PATH):
+def _pbs_key_create_problem():
+    """The response refusing a backup that would create the PBS encryption
+    key, or None. Every encrypted backup depends on that key, so an
+    administrator sets it up; other profiles use the installed one."""
+    if has_full_access() or os.path.isfile(_PBS_KEYFILE_PATH):
         return None
     from jwt_middleware import permission_error
     return permission_error('admin')
@@ -21260,6 +21251,9 @@ def api_host_backups_job_create():
             lines.append(f'PBS_FINGERPRINT={pbs_fingerprint}')
 
         if pbs_encrypt_mode == 'new':
+            refused = _pbs_key_create_problem()
+            if refused:
+                return refused
             kf = _pbs_keyfile_get_or_create(True)
             if not kf:
                 return jsonify({'error': 'failed to create PBS encryption keyfile (is proxmox-backup-client installed?)'}), 500
@@ -21775,6 +21769,9 @@ def api_host_backups_job_update(job_id):
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_encrypt_mode == 'new':
+            refused = _pbs_key_create_problem()
+            if refused:
+                return refused
             kf = _pbs_keyfile_get_or_create(True)
             if not kf:
                 return jsonify({'error': 'failed to create PBS encryption keyfile'}), 500
@@ -22015,6 +22012,9 @@ def api_host_backups_manual_run():
         if pbs_fingerprint:
             lines.append(f'PBS_FINGERPRINT={pbs_fingerprint}')
         if pbs_encrypt_mode == 'new':
+            refused = _pbs_key_create_problem()
+            if refused:
+                return refused
             kf = _pbs_keyfile_get_or_create(True)
             if not kf:
                 return jsonify({'error': 'failed to create PBS encryption keyfile'}), 500

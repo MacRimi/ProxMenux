@@ -5564,7 +5564,8 @@
       "savePassphraseNow": "Salva la passphrase per le esecuzioni pianificate",
       "unrecoverable": "Senza la chiave, i backup crittografati non possono essere ripristinati.",
       "usesSharedKeyfileAt": "Usa il file di chiavi condiviso in",
-      "pbsHelp": "Il Monitor usa {keyfile} con {option} per backup e ripristini PBS crittografati. Il file di chiavi è salvato con permessi {mode}. Conserva una copia al sicuro fuori da questo host."
+      "pbsHelp": "Il Monitor usa {keyfile} con {option} per backup e ripristini PBS crittografati. Il file di chiavi è salvato con permessi {mode}. Conserva una copia al sicuro fuori da questo host.",
+      "adminMustSetUpKey": "Un amministratore deve configurare la chiave di crittografia PBS prima che i backup possano essere cifrati."
     },
     "errors": {
       "backendNoStagingPath": "Il backend non ha restituito un percorso di staging.",

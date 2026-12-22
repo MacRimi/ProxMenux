@@ -5715,7 +5715,8 @@
       "savePassphraseNow": "Uložiť heslo pre plánované zálohy",
       "unrecoverable": "Bez kľúča šifrované zálohy nepôjde obnoviť.",
       "usesSharedKeyfileAt": "Používa spoločný súbor s kľúčom v",
-      "pbsHelp": "Monitor používa {keyfile} s {option} na šifrované zálohy a obnovy PBS.Súbor kľúča je uložený v režime {mode}.Uschovajte si bezpečnú kópiu mimo tohto hostiteľa."
+      "pbsHelp": "Monitor používa {keyfile} s {option} na šifrované zálohy a obnovy PBS.Súbor kľúča je uložený v režime {mode}.Uschovajte si bezpečnú kópiu mimo tohto hostiteľa.",
+      "adminMustSetUpKey": "Administrátor musí najprv nastaviť šifrovací kľúč PBS, až potom je možné zálohy šifrovať."
     },
     "apiErrors": {
       "requestFailed": "Požiadavka zlyhala.",

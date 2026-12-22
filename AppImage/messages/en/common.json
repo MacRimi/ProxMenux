@@ -6044,7 +6044,8 @@
       "pveKeyWillBeCopied": "The PVE encryption key will be copied for Monitor restores.",
       "savePassphraseNow": "Save passphrase for scheduled runs",
       "unrecoverable": "Without the key, encrypted backups cannot be restored.",
-      "usesSharedKeyfileAt": "Uses shared keyfile at"
+      "usesSharedKeyfileAt": "Uses shared keyfile at",
+      "adminMustSetUpKey": "An administrator must set up the PBS encryption key before backups can be encrypted."
     },
     "apiErrors": {
       "requestFailed": "The request failed.",

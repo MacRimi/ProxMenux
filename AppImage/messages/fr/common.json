@@ -5564,7 +5564,8 @@
       "savePassphraseNow": "Enregistrer la phrase secrète pour les exécutions planifiées",
       "unrecoverable": "Sans la clé, les sauvegardes chiffrées ne peuvent pas être restaurées.",
       "usesSharedKeyfileAt": "Utilise le fichier de clé partagé dans",
-      "pbsHelp": "Monitor utilise {keyfile} avec {option} pour les sauvegardes et restaurations PBS chiffrées. Le fichier de clé est stocké avec le mode {mode}. Conservez une copie sûre en dehors de cet hôte."
+      "pbsHelp": "Monitor utilise {keyfile} avec {option} pour les sauvegardes et restaurations PBS chiffrées. Le fichier de clé est stocké avec le mode {mode}. Conservez une copie sûre en dehors de cet hôte.",
+      "adminMustSetUpKey": "Un administrateur doit configurer la clé de chiffrement PBS avant que les sauvegardes puissent être chiffrées."
     },
     "errors": {
       "backendNoStagingPath": "Le backend n'a pas renvoyé de chemin de préparation (staging).",

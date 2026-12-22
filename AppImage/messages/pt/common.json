@@ -5564,7 +5564,8 @@
       "savePassphraseNow": "Salvar senha para execuções agendadas",
       "unrecoverable": "Sem a chave, os backups criptografados não podem ser restaurados.",
       "usesSharedKeyfileAt": "Usa arquivo-chave compartilhado em",
-      "pbsHelp": "o monitor usa {keyfile} com {option} para backups e restaurações criptografadas de PBS. O arquivo-chave é armazenado com o modo {mode}.Mantenha uma cópia segura fora deste host."
+      "pbsHelp": "o monitor usa {keyfile} com {option} para backups e restaurações criptografadas de PBS. O arquivo-chave é armazenado com o modo {mode}.Mantenha uma cópia segura fora deste host.",
+      "adminMustSetUpKey": "Um administrador deve configurar a chave de encriptação do PBS antes de os backups poderem ser encriptados."
     },
     "errors": {
       "backendNoStagingPath": "O back-end não retornou um caminho de teste.",

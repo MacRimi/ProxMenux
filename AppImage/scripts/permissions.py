@@ -256,9 +256,12 @@ _ACTION = {
     "/api/host-backups/destinations/pbs": "admin",
     "/api/host-backups/ssh-keys/generate": "admin",
     "/api/host-backups/usb-drives/format": "admin",
+    "/api/host-backups/pbs-encryption/import": "admin",
     "/api/host-backups/pbs-encryption/remove": "admin",
     "/api/host-backups/pbs-encryption/set-escrow-mode": "admin",
     "/api/host-backups/pbs-encryption/passphrase": "admin",
+    "/api/host-backups/pbs-recovery/setup": "admin",
+    "/api/host-backups/pbs-recovery/restore": "admin",
     # Restoring a host backup rewrites the host as root, whatever it holds.
     "/api/host-backups/restore/prepare": "admin",
     "/api/host-backups/restore/cleanup": "admin",
@@ -287,8 +290,6 @@ _ACTION = {
 _METHOD_ACTION = {
     # Removing an app destroys its container, as removing a guest does.
     ("DELETE", "/api/oci/installed/<app_id>"): "admin",
-    # Dropping the recovery copy of the PBS key, as escrow "none" does.
-    ("DELETE", "/api/host-backups/pbs-recovery/setup"): "admin",
 }
 
 

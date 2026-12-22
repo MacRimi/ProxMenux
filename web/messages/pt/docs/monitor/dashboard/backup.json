@@ -51,7 +51,7 @@
         {
           "calloutInfo": {
             "title": "Quem vê a aba",
-            "body": "A aba aparece quando o perfil da conta inclui a área <strong>Backup</strong>. Criar, executar, editar, ver o conteúdo de um backup ou excluir exige a ação <strong>Gerenciar backups</strong>, assim como editar <strong>Retenção do armazenamento</strong>. Sem ela, as vistas são somente leitura e esses botões não aparecem. As tarefas e os backups manuais usam os destinos que um administrador salvou. Adicionar ou remover destinos, restaurar ou baixar um backup, alterar, remover ou baixar o arquivo-chave do PBS instalado e o plano de restauração na visualização do conteúdo são reservados aos administradores. Os perfis estão descritos em <accessLink>Usuários e perfis</accessLink>. O <pbsMonitorLink>Monitor de um host Proxmox Backup Server</pbsMonitorLink> tem suas próprias abas e não tem a aba Backup."
+            "body": "A aba aparece quando o perfil da conta inclui a área <strong>Backup</strong>. Criar, executar, editar, ver o conteúdo de um backup ou excluir exige a ação <strong>Gerenciar backups</strong>, assim como editar <strong>Retenção do armazenamento</strong>. Sem ela, as vistas são somente leitura e esses botões não aparecem. As tarefas e os backups manuais usam os destinos que um administrador salvou. Adicionar ou remover destinos, restaurar ou baixar um backup, configurar, alterar, remover ou baixar o arquivo-chave do PBS e o plano de restauração na visualização do conteúdo são reservados aos administradores. Os perfis estão descritos em <accessLink>Usuários e perfis</accessLink>. O <pbsMonitorLink>Monitor de um host Proxmox Backup Server</pbsMonitorLink> tem suas próprias abas e não tem a aba Backup."
           }
         }
       ]

@@ -578,7 +578,7 @@ function PbsKeyfileActions({ pbsRepository }: { pbsRepository?: string }) {
               </Button>)}
             </>
           )}
-          {!installed && (
+          {!installed && capabilities.admin && (
             <Button
               type="button"
               size="sm"
@@ -2122,7 +2122,7 @@ function InspectModal({
                     </div>
                   </div>
                 </div>
-                {capabilities.backup && (<>
+                {capabilities.admin && (<>
                 {pveMatchInspect && (
                   <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2.5 space-y-1.5 text-[11px]">
                     <div className="flex items-start gap-2">
@@ -3927,6 +3927,7 @@ function CreateJobDialog({
                     <label className="flex items-start gap-2 cursor-pointer">
                       <Checkbox
                         checked={pbsEncrypt}
+                        disabled={!pbsEncrypt && !capabilities.admin && !pbsRecoveryStatus?.has_keyfile}
                         onCheckedChange={(v) => {
                           const checked = !!v
                           if (!checked) {
@@ -3956,11 +3957,12 @@ function CreateJobDialog({
                             return literals[part] ? <code key={index} className="font-mono break-all">{literals[part]}</code> : part
                           })}
                         </p>
+                        {!capabilities.admin && !pbsRecoveryStatus?.has_keyfile && (<p className="text-[11px] text-amber-400 mt-1">{t("backup.encryption.adminMustSetUpKey")}</p>)}
                       </div>
                     </label>
 
 
-                    {pbsEncrypt && !pbsRecoveryStatus?.has_keyfile && (
+                    {pbsEncrypt && !pbsRecoveryStatus?.has_keyfile && capabilities.admin && (
                       <div className="space-y-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3">
                         <div className="text-[11px] font-medium">
                           {t("backup.encryption.noKeyStored")}
@@ -4945,6 +4947,7 @@ function ManualBackupDialog({
                     <label className="flex items-start gap-2 cursor-pointer">
                       <Checkbox
                         checked={pbsEncrypt}
+                        disabled={!pbsEncrypt && !capabilities.admin && !pbsRecoveryStatus?.has_keyfile}
                         onCheckedChange={(v) => {
                           const checked = !!v
                           if (!checked) {
@@ -4963,11 +4966,12 @@ function ManualBackupDialog({
                         <p className="text-[11px] text-muted-foreground mt-1">
                           {t("backup.encryption.usesSharedKeyfileAt")} <code className="font-mono">/usr/local/share/proxmenux/pbs-key.conf</code>.
                         </p>
+                        {!capabilities.admin && !pbsRecoveryStatus?.has_keyfile && (<p className="text-[11px] text-amber-400 mt-1">{t("backup.encryption.adminMustSetUpKey")}</p>)}
                       </div>
                     </label>
 
 
-                    {pbsEncrypt && !pbsRecoveryStatus?.has_keyfile && (
+                    {pbsEncrypt && !pbsRecoveryStatus?.has_keyfile && capabilities.admin && (
                       <div className="space-y-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3">
                         <div className="text-[11px] font-medium">
                           {t("backup.encryption.noKeyStored")}
@@ -5652,7 +5656,7 @@ function DestinationsSection({
           shell — what runs after a fresh PVE install when the
           operator points the new host at the same PBS. */}
       {hasPbs && pbsRecoveryStatus && !pbsRecoveryStatus.has_keyfile && (pbsRecoveryAvailable?.snapshots?.length ?? 0) > 0 && (
-        capabilities.backup && (<button
+        capabilities.admin && (<button
           type="button"
           onClick={() => setRecoveringKeyfile(true)}
           className="w-full flex items-start gap-2 px-3 py-2.5 rounded-md border border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10 transition-colors text-left"

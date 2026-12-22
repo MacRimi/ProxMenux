@@ -5564,7 +5564,8 @@
       "savePassphraseNow": "Speichern Sie die Passphrase für geplante Ausführungen",
       "unrecoverable": "Ohne den Schlüssel können verschlüsselte Backups nicht wiederhergestellt werden.",
       "usesSharedKeyfileAt": "Verwendet eine gemeinsame Schlüsseldatei unter",
-      "pbsHelp": "Monitor verwendet {keyfile} mit {option} für verschlüsselte PBS-Sicherungen und -Wiederherstellungen. Die Schlüsseldatei wird im Modus {mode} gespeichert. Bewahren Sie eine sichere Kopie außerhalb dieses Hosts auf."
+      "pbsHelp": "Monitor verwendet {keyfile} mit {option} für verschlüsselte PBS-Sicherungen und -Wiederherstellungen. Die Schlüsseldatei wird im Modus {mode} gespeichert. Bewahren Sie eine sichere Kopie außerhalb dieses Hosts auf.",
+      "adminMustSetUpKey": "Ein Administrator muss den PBS-Verschlüsselungsschlüssel einrichten, bevor Backups verschlüsselt werden können."
     },
     "errors": {
       "backendNoStagingPath": "Das Backend hat keinen Staging-Pfad zurückgegeben.",

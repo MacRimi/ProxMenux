@@ -5564,7 +5564,8 @@
       "savePassphraseNow": "Spara lösenordsfras för schemalagda körningar",
       "unrecoverable": "Utan nyckeln kan krypterade säkerhetskopior inte återställas.",
       "usesSharedKeyfileAt": "Använder delad nyckelfil på",
-      "pbsHelp": "Monitor använder {keyfile} med {option} för krypterade PBS-säkerhetskopior och -återställningar. Nyckelfilen lagras i läge {mode}.Förvara en säker kopia utanför denna värd."
+      "pbsHelp": "Monitor använder {keyfile} med {option} för krypterade PBS-säkerhetskopior och -återställningar. Nyckelfilen lagras i läge {mode}.Förvara en säker kopia utanför denna värd.",
+      "adminMustSetUpKey": "En administratör måste konfigurera PBS-krypteringsnyckeln innan säkerhetskopior kan krypteras."
     },
     "errors": {
       "backendNoStagingPath": "Backend returnerade inte en mellanstationsbana.",

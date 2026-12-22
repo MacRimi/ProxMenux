@@ -42,7 +42,10 @@ class Routes(unittest.TestCase):
                              ('/api/host-backups/pbs-encryption/remove', 'POST'),
                              ('/api/host-backups/pbs-encryption/set-escrow-mode', 'POST'),
                              ('/api/host-backups/pbs-encryption/passphrase', 'POST'),
+                             ('/api/host-backups/pbs-encryption/import', 'POST'),
+                             ('/api/host-backups/pbs-recovery/setup', 'POST'),
                              ('/api/host-backups/pbs-recovery/setup', 'DELETE'),
+                             ('/api/host-backups/pbs-recovery/restore', 'POST'),
                              ('/api/pbs/servers', 'POST'),
                              ('/api/pbs/servers/login', 'POST'),
                              ('/api/pbs/servers/<identifier>', 'DELETE')):
@@ -56,10 +59,7 @@ class Routes(unittest.TestCase):
                              ('/api/host-backups/manual-run', 'POST'),
                              ('/api/host-backups/destinations/capacity', 'POST'),
                              ('/api/host-backups/usb-drives/mount', 'POST'),
-                             ('/api/host-backups/usb-drives/unmount', 'POST'),
-                             ('/api/host-backups/pbs-recovery/setup', 'POST'),
-                             ('/api/host-backups/pbs-encryption/import', 'POST'),
-                             ('/api/host-backups/pbs-recovery/restore', 'POST')):
+                             ('/api/host-backups/usb-drives/unmount', 'POST')):
             with self.subTest(rule=rule, method=method):
                 self.assertEqual(permissions.required(rule, method), 'backup')
         self.assertEqual(permissions.required('/api/host-backups/destinations', 'GET'), 'view')
@@ -178,28 +178,39 @@ class PbsConnections(unittest.TestCase):
 
 
 class Key(unittest.TestCase):
-    def test_an_installed_key_is_changed_only_by_an_administrator(self):
+    def problem(self, admin, key):
+        import os
+        from unittest.mock import patch
         refused = object()
-        asked = []
         middleware = types.ModuleType('jwt_middleware')
-        middleware.permission_error = lambda need: asked.append(need) or refused
-        sys.modules['jwt_middleware'] = middleware
-        self.addCleanup(sys.modules.pop, 'jwt_middleware', None)
+        middleware.permission_error = lambda need: refused if need == 'admin' else None
+        with patch.dict(sys.modules, {'jwt_middleware': middleware}):
+            check = server_function('_pbs_key_create_problem', {
+                'os': os, 'has_full_access': lambda: admin, '_PBS_KEYFILE_PATH': str(key)})
+            return check(), refused
+
+    def test_only_an_administrator_creates_the_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             key = Path(tmp) / 'pbs-key.conf'
-            import os
-            problem = server_function('_pbs_key_change_problem', {'os': os, '_PBS_KEYFILE_PATH': str(key)})
-            self.assertIsNone(problem())
+            result, refused = self.problem(False, key)
+            self.assertIs(result, refused)
+            self.assertIsNone(self.problem(True, key)[0])
             key.write_text('{}')
-            self.assertIs(problem(), refused)
-            self.assertEqual(asked, ['admin'])
+            self.assertIsNone(self.problem(False, key)[0])
 
-    def test_every_route_that_writes_the_key_asks_first(self):
-        for function in ('api_pbs_encryption_import', 'api_pbs_recovery_setup', 'api_pbs_recovery_restore'):
-            body = FUNCTIONS[function].body
-            first = next(n for n in body if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)))
+    def test_jobs_and_manual_backups_ask_before_creating_the_key(self):
+        for function in ('api_host_backups_job_create', 'api_host_backups_job_update', 'api_host_backups_manual_run'):
+            branches = [n for n in ast.walk(FUNCTIONS[function]) if isinstance(n, ast.If)
+                        and ast.unparse(n.test) == "pbs_encrypt_mode == 'new'"]
             with self.subTest(function=function):
-                self.assertIn('_pbs_key_change_problem()', ast.unparse(first))
+                self.assertEqual(len(branches), 1)
+                self.assertIn('_pbs_key_create_problem()', ast.unparse(branches[0].body[0]))
+
+    def test_routes_that_install_or_protect_the_key_are_for_administrators(self):
+        for rule in ('/api/host-backups/pbs-encryption/import', '/api/host-backups/pbs-recovery/setup',
+                     '/api/host-backups/pbs-recovery/restore'):
+            with self.subTest(rule=rule):
+                self.assertEqual(permissions.required(rule, 'POST'), 'admin')
 
 
 if __name__ == '__main__':
