@@ -1192,8 +1192,12 @@ run_complete_optimization() {
     msg_title "$(translate "$SCRIPT_TITLE")"
     
     ensure_tools_json
-    
-    apt_upgrade
+
+    # The upgrade checks the repositories again and stops when they are not
+    # usable, so it only runs once they are.
+    if setup_proxmox_repositories; then
+        apt_upgrade
+    fi
     remove_subscription_banner
     force_apt_ipv4
     #configure_time_sync

@@ -86,6 +86,21 @@ lvm_repair_check() {
 
 
 
+# The identity of a one-line apt source: its type, URI and suite. Options in
+# brackets are skipped, so `deb [arch=amd64 signed-by=...] URI suite` is read
+# by its URI, and a deb-src line is never taken for a copy of its deb line.
+pmx_apt_line_key() {
+    local type rest url suite
+    read -r type rest <<< "$1"
+    if [[ "$rest" == \[* ]]; then
+        [[ "$rest" == *\]* ]] || return 1
+        rest="${rest#*]}"
+    fi
+    read -r url suite _ <<< "$rest"
+    [[ -n "$url" && -n "$suite" ]] || return 1
+    printf '%s %s %s\n' "$type" "$url" "$suite"
+}
+
 cleanup_duplicate_repos_pve9() {
     local FUNC_VERSION="1.0"
     pmx_journal_context "cleanup_duplicate_repos_pve9" "$FUNC_VERSION"
@@ -135,7 +150,7 @@ cleanup_duplicate_repos_pve9() {
         mv -f "$stray" "${backup_dir}/$(basename "${stray/.proxmenux-backup./.}")"
     done
 
-    # ── Phase 1 — comment intra-file duplicates in sources.list by URL+Suite ──
+    # ── Phase 1 — comment intra-file duplicates in sources.list by type+URL+Suite ──
     if [ -s "$sources_file" ]; then
         local temp_file
         temp_file=$(mktemp)
@@ -147,9 +162,12 @@ cleanup_duplicate_repos_pve9() {
                 echo "$line" >> "$temp_file"
                 continue
             fi
-            if [[ "$line" =~ ^deb ]]; then
-                read -r _ url dist components <<< "$line"
-                local key="${url}_${dist}"
+            local key=""
+            if [[ "$line" =~ ^deb(-src)?[[:space:]] ]]; then
+                key=$(pmx_apt_line_key "$line") || key=""
+            fi
+            if [[ -n "$key" ]]; then
+                read -r _ url dist <<< "$key"
                 # Portable "is this associative-array key set?" — `[[ -v arr[key] ]]`
                 # is only reliable in bash 4.4+; `${var+set}` works everywhere.
                 if [[ -n "${seen_repos[$key]+set}" ]]; then
@@ -159,7 +177,7 @@ cleanup_duplicate_repos_pve9() {
                     msg_info "$(translate "Commented duplicate: $url $dist")"
                 else
                     echo "$line" >> "$temp_file"
-                    seen_repos[$key]="$components"
+                    seen_repos[$key]=1
                 fi
             else
                 echo "$line" >> "$temp_file"
@@ -199,7 +217,7 @@ cleanup_duplicate_repos_pve9() {
             local matched=0
             while IFS= read -r ln; do
                 [[ "$ln" =~ ^[[:space:]]*# ]] && continue
-                [[ "$ln" =~ ^deb ]] || continue
+                [[ "$ln" =~ ^deb[[:space:]] ]] || continue
                 read -r _ line_url line_suite line_comps <<< "$ln"
                 local ln_base="${line_url#http://}"
                 ln_base="${ln_base#https://}"
@@ -373,15 +391,17 @@ cleanup_duplicate_repos_pve8() {
                 continue
             fi
 
-            if [[ "$line" =~ ^[[:space:]]*deb ]]; then
-                read -r _ url dist components <<< "$line"
-                local key="${url}_${dist}"
+            local key=""
+            if [[ "$line" =~ ^[[:space:]]*deb(-src)?[[:space:]] ]]; then
+                key=$(pmx_apt_line_key "$line") || key=""
+            fi
+            if [[ -n "$key" ]]; then
                 if [[ -n "${seen_repos[$key]+set}" ]]; then
                     echo "# $line" >> "$temp_file"
                     cleaned_count=$((cleaned_count + 1))
                 else
                     echo "$line" >> "$temp_file"
-                    seen_repos[$key]="$components"
+                    seen_repos[$key]=1
                 fi
             else
                 echo "$line" >> "$temp_file"
