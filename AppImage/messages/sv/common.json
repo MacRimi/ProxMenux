@@ -4704,7 +4704,8 @@
       "guestFirewall": "Brandväggen för varje VM och LXC — dess regler, alias, IP-uppsättningar och filtreringsalternativ redigeras från dess detaljer i Monitor (bidragsgiven av @Vaso73).",
       "storageBootDisks": "Lagring — Diskhanteraren ersätter och speglar ZFS-startskivorna i Proxmox, och monitorn visar vad som tar upp utrymme på värden, en LXC eller en VM och frigör den efter en förhandsvisning (bidraget av @jcastro).",
       "ociUpdateProtection": "OCI manager Apps — bilduppdateringarna för en applikation kan blockeras medan de fortfarande annonseras (bidraget av @jcastro), uppdateringar behåller det du ändrar i Proxmox och 27 applikationer går med i katalogen.",
-      "hardwareMemoryCpu": "Maskinvarusida — en karta över minnesplatserna med varje modul och vad kortet accepterar, och temperaturen för varje processor på servrar med flera."
+      "hardwareMemoryCpu": "Maskinvarusida — en karta över minnesplatserna med varje modul och vad kortet accepterar, och temperaturen för varje processor på servrar med flera.",
+      "monitorListenAddress": "Monitorns lyssningsadress — Monitor kan ta emot anslutningar på alla gränssnitt, på en adress på värden eller bara på själva värden, bakom en omvänd proxy. Den väljs under Inställningar → Monitorns lyssningsadress i ProxMenux-menyn."
     }
   },
   "network": {

@@ -5166,7 +5166,8 @@
       "guestFirewall": "Firewall of each VM and LXC — its rules, aliases, IP sets and filtering options are edited from its details in the Monitor (contributed by @Vaso73).",
       "storageBootDisks": "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
       "ociUpdateProtection": "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
-      "hardwareMemoryCpu": "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several."
+      "hardwareMemoryCpu": "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several.",
+      "monitorListenAddress": "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu."
     }
   },
   "network": {

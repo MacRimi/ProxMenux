@@ -19,6 +19,23 @@ interface ReleaseNote {
 }
 
 export const CHANGELOG: Record<string, ReleaseNote> = {
+  "1.3.1": {
+    date: "December 22, 2026",
+    changes: {
+      added: [
+        "ProxMenux Monitor listens on every interface, on one address of the host or only on the host behind a reverse proxy, set in Settings → Monitor Listen Address of the ProxMenux menu.",
+      ],
+      changed: [
+        "Post-install keeps the repositories of each host, with its subscription, mirrors, backports and deb-src lines, and leaves the kernel defaults of system limits, memory and the outgoing port range in place.",
+        "Kernel panic recovery only sets the reboot, and IOMMU/VFIO turns on passthrough without the ACS override or blacklisting GPU drivers for the whole host.",
+        "Optimizations written by ProxMenux 1.1.x are recognized, so the Monitor offers their updates (contributed by @f3rs3n).",
+      ],
+      fixed: [
+        "Security hardening of host backups in ProxMenux Monitor: destinations, jobs and SSH keys are checked before they are saved, and backup administration needs an administrator account (reported by Prerit Pathak and VulnCheck).",
+        "Nextcloud, Paperless, Tandoor and Immich stacks update as a whole from the menu, the Monitor and scheduled updates, and the update mark of a stack follows its members.",
+      ],
+    },
+  },
   "1.3.0": {
     date: "December 20, 2026",
     changes: {
@@ -404,34 +421,9 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
 // that haven't been curated by hand.
 const CURRENT_VERSION_FEATURES = [
   {
-    icon: <Server className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.cloudImageVms",
-    text: "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
-  },
-  {
-    icon: <Puzzle className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.pluginsCatalog",
-    text: "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
-  },
-  {
-    icon: <Shield className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.guestFirewall",
-    text: "Firewall of each VM and LXC — its rules, aliases, IP sets and filtering options are edited from its details in the Monitor (contributed by @Vaso73).",
-  },
-  {
-    icon: <HardDrive className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.storageBootDisks",
-    text: "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
-  },
-  {
-    icon: <RefreshCw className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.ociUpdateProtection",
-    text: "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
-  },
-  {
-    icon: <Cpu className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.hardwareMemoryCpu",
-    text: "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several.",
+    icon: <Globe className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.monitorListenAddress",
+    text: "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu.",
   },
 ]
 

@@ -4704,7 +4704,8 @@
       "guestFirewall": "Firewall jedes VM und LXC – seine Regeln, Aliase, IP-Sets und Filteroptionen werden anhand seiner Details im Monitor bearbeitet (beigetragen von @Vaso73).",
       "storageBootDisks": "Speicher – Disk Manager ersetzt und spiegelt die ZFS-Bootdisketten von Proxmox, und der Monitor zeigt an, was auf dem Host, einem LXC oder einem VM, Speicherplatz beansprucht, und gibt ihn nach einer Vorschau frei (beigetragen von @jcastro).",
       "ociUpdateProtection": "OCI manager Apps – die Image-Updates einer Anwendung können blockiert werden, solange sie noch angekündigt sind (beigetragen von @jcastro), Updates behalten, was Sie in Proxmox ändern, und 27 Anwendungen werden dem Katalog hinzugefügt.",
-      "hardwareMemoryCpu": "Hardware-Seite – eine Karte der Speichersteckplätze mit jedem Modul und was das Board akzeptiert, sowie die Temperatur jedes Prozessors auf Servern mit mehreren."
+      "hardwareMemoryCpu": "Hardware-Seite – eine Karte der Speichersteckplätze mit jedem Modul und was das Board akzeptiert, sowie die Temperatur jedes Prozessors auf Servern mit mehreren.",
+      "monitorListenAddress": "Monitor-Lauschadresse — der Monitor kann Verbindungen auf allen Schnittstellen, auf einer Adresse des Hosts oder nur auf dem Host selbst hinter einem Reverse-Proxy annehmen. Sie wird im ProxMenux-Menü unter Einstellungen → Monitor-Lauschadresse festgelegt."
     }
   },
   "network": {

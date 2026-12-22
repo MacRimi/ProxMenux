@@ -1,4 +1,40 @@
 
+## 2026-12-22
+
+### Nueva versión ProxMenux v1.3.1
+
+![ProxMenux 1.3.1](https://raw.githubusercontent.com/MacRimi/ProxMenux/main/images/ProxMenux_131.png)
+
+ProxMenux 1.3.1 actualiza completas las pilas de Nextcloud, Paperless, Tandoor e Immich de **OCI manager Apps** desde el menú, ProxMenux Monitor y las actualizaciones programadas. La post-instalación conserva los repositorios y los valores por defecto del kernel de cada host, y ProxMenux Monitor puede escuchar en una sola dirección o solo en el host, detrás de un proxy inverso. Esta versión también refuerza los backups del host en ProxMenux Monitor, por lo que se recomienda actualizar.
+
+Un agradecimiento especial a [@f3rs3n](https://github.com/f3rs3n) por su contribución, a Prerit Pathak y VulnCheck por reportar problemas de seguridad de forma responsable, y a todos los que han reportado un problema o probado los cambios.
+
+---
+
+## 📦 OCI manager Apps
+
+- **Las pilas de Nextcloud, Paperless, Tandoor e Immich se actualizan completas** (reportado en Telegram): una pila en la que una actualización anterior sustituyó solo algunos de sus contenedores se ofrece para actualizar en el menú, el Monitor y las actualizaciones programadas, y sus contenedores restantes se actualizan junto con el resto.
+- **La marca de actualización de una pila sigue a sus miembros** (reportado en Telegram): cuando se actualiza un miembro de una pila, como la base de datos de Overleaf, el menú y el Monitor vuelven a comprobar la aplicación, así que su marca de actualización coincide con lo instalado.
+
+## 🔒 Seguridad
+
+- **Los backups del host y las notificaciones se refuerzan** (reportado por Prerit Pathak y VulnCheck): los destinos de Borg y PBS, las tareas de backup y las claves SSH comprueban cada valor antes de guardarlo, cada contraseña o clave guardada se usa solo con el servidor y el certificado para los que se guardó, y las notificaciones leen el journal del sistema de una forma más segura.
+- **La administración de los backups del host requiere un administrador**: añadir o cambiar destinos de backup y servidores PBS, restaurar o descargar un backup del host, y configurar, cambiar o descargar la clave de cifrado de PBS requieren una cuenta de administrador. Los demás perfiles con permiso de backup hacen sus backups en los destinos que guardó un administrador.
+
+## 🖥️ ProxMenux Monitor
+
+- **Dirección de escucha** (nuevo): Ajustes → Dirección de escucha del Monitor, en el menú de ProxMenux, define dónde acepta conexiones el Monitor: en todas las interfaces (la opción por defecto), en una dirección del host o solo en el host, detrás de un proxy inverso. Los scripts de ProxMenux del host siguen llegando al Monitor en 127.0.0.1.
+
+## 🔧 Post-instalación
+
+- **Los repositorios se quedan como los tienes**: la actualización del sistema de los scripts automático y personalizable comprueba los repositorios de la misma forma que Actualización del sistema Proxmox. Un host con suscripción activa conserva sus repositorios enterprise, a un host sin suscripción se le pregunta antes de pasar a no-subscription, y las fuentes de Debian conservan sus mirrors, sus backports y sus líneas deb-src. Una línea deb-src, o una línea con opciones entre corchetes, nunca se toma por un duplicado de otra fuente.
+- **Se conservan los valores por defecto más altos del kernel**: los límites del sistema dejan `fs.file-max` y `fs.nr_open` en los valores del kernel, y los ajustes de memoria dejan `vm.max_map_count` en el valor de la distribución (1048576 en Proxmox VE 9). El Monitor ofrece la actualización de ambas optimizaciones.
+- **Las conexiones salientes conservan el rango de puertos por defecto**: las optimizaciones de red dejan `ip_local_port_range` en 32768-60999, así que las conexiones salientes no ocupan los puertos en los que escuchan las consolas VNC, SPICE y NUT.
+- **La recuperación tras un kernel panic solo configura el reinicio**: los volcados de memoria (core dumps) se quedan donde los pone el sistema. El script automático reinicia el host 10 segundos después de un kernel panic; la opción del script personalizable también lo reinicia ante un kernel oops o un bloqueo total (hard lockup).
+- **IOMMU/VFIO solo activa el passthrough**: la opción activa IOMMU y los módulos VFIO sin `pcie_acs_override` y sin bloquear los drivers de GPU en todo el host, así que una GPU que usan el host o los contenedores LXC sigue funcionando. Asignar una GPU a una VM gestiona solo los drivers de esa GPU.
+- **Se reconocen las optimizaciones de ProxMenux 1.1.x** ([PR #840](https://github.com/MacRimi/ProxMenux/pull/840), aportado por [@f3rs3n](https://github.com/f3rs3n)): los perfiles de límites del sistema y de logrotate que escribió el script personalizable de la 1.1.x se reconocen por su contenido exacto, así que el Monitor ofrece sus actualizaciones.
+- **El script automático dice lo que hace**: su confirmación enumera los pasos que se ejecutan e indica que los cambios de repositorios se conservan cuando se revierten las optimizaciones. El script registra su paso de repositorios, así que el Monitor muestra esa optimización como aplicada tras una ejecución. Desinstalar ProxMenux enumera las optimizaciones que siguen aplicadas, que se quedan en su sitio, antes de continuar.
+
 ## 2026-12-20
 
 ### Nueva versión ProxMenux v1.3.0
