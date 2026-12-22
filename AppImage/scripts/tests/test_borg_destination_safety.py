@@ -53,7 +53,7 @@ class Values(unittest.TestCase):
         for key in ('/root/.ssh/proxmenux_borg_ed25519', '/root/.ssh/clé_nas', '/root/.ssh/borg,old',
                     '/root/.ssh/key=nas'):
             self.assertIsNone(borg_safety.key_problem(key), key)
-        for key in ('id_ed25519', '/root/a|b', '/root/a\nb'):
+        for key in ('id_ed25519', '/root/a|b', '/root/a\nb', f'/root/x {PROXY}', '/root/my key', '/root/a\tb'):
             self.assertIsNotNone(borg_safety.key_problem(key), key)
 
     def test_new_keys_are_created_only_in_the_ssh_directory_of_root(self):
@@ -155,6 +155,29 @@ class Probe(unittest.TestCase):
         chmod.assert_not_called()
         makedirs.assert_not_called()
         run.assert_not_called()
+
+    def test_an_existing_path_answers_only_with_a_public_key(self):
+        namespace = {'jsonify': jsonify, 'request': request, 'os': os, 'subprocess': subprocess,
+                     'borg_safety': borg_safety, 're': re}
+        view = server_function('api_host_backups_ssh_key_generate', namespace)
+        app = Flask(__name__)
+        app.add_url_rule('/generate', 'generate', view, methods=['POST'])
+        client = app.test_client()
+        with tempfile.TemporaryDirectory() as tmp:
+            key = os.path.join(tmp, 'borg')
+            for name, public in (('borg', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE proxmenux@pve'),
+                                 ('plain', 'root:x:0:0:root:/root:/bin/bash'), ('alone', None)):
+                with open(os.path.join(tmp, name), 'w') as f:
+                    f.write('private')
+                if public is not None:
+                    with open(os.path.join(tmp, name + '.pub'), 'w') as f:
+                        f.write(public)
+            with patch.object(subprocess, 'run') as run:
+                self.assertEqual(client.post('/generate', json={'key_path': key}).status_code, 200)
+                for path in (os.path.join(tmp, 'plain'), os.path.join(tmp, 'alone'), tmp):
+                    response = client.post('/generate', json={'key_path': path})
+                    self.assertEqual((response.status_code, response.get_json()['error']), (400, 'not an SSH key'), path)
+            run.assert_not_called()
 
 
 class Jobs(unittest.TestCase):

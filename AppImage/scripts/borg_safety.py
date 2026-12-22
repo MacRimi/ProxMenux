@@ -10,10 +10,12 @@ import shlex
 
 # What would make a value an option (a leading dash) or break it apart
 # (blanks, control characters, the '|' of borg-targets.txt) is refused; the
-# rest is the user's: ssh_config aliases, IPv6, any characters in a key name.
+# rest is the user's: ssh_config aliases, IPv6, any other character in a key
+# name. A key path takes no blanks either: a runner of an earlier release
+# still splits it.
 _USER = re.compile(r'[^\s\x00-\x1f\x7f:/|\[\]-][^\s\x00-\x1f\x7f:/|\[\]]{0,254}')
 _HOST = re.compile(r'[^\s\x00-\x1f\x7f:/@|\[\]-][^\s\x00-\x1f\x7f:/@|\[\]]{0,252}|\[[0-9A-Fa-f:.]{2,45}\]')
-_KEY = re.compile(r'/[^\x00-\x1f\x7f|]{1,4095}')
+_KEY = re.compile(r'/[^\s\x00-\x1f\x7f|]{1,4095}')
 _UNSAFE = re.compile(r'[|\x00-\x1f\x7f]')
 # The user runs to the last '@' before the host, as ssh reads it.
 _SCP = re.compile(r'(?:([^:/\[\]]+)@)?(\[[^\]]*\]|[^:@\[\]]*):(.*)', re.S)

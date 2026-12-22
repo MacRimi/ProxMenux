@@ -22523,14 +22523,17 @@ def api_host_backups_ssh_key_generate():
     payload = request.get_json(silent=True) or {}
     key_path = (payload.get('key_path') or '/root/.ssh/proxmenux_borg').strip()
     remote_path = (payload.get('remote_path') or '').strip()
+    existing = os.path.exists(key_path)
     problem = borg_safety.key_problem(key_path) or (
-        None if os.path.exists(key_path) else borg_safety.new_key_problem(key_path))
+        None if existing else borg_safety.new_key_problem(key_path))
     if problem:
         return jsonify({'error': problem}), 400
+    if existing and not os.path.isfile(key_path):
+        return jsonify({'error': 'not an SSH key'}), 400
 
     pub_path = f'{key_path}.pub'
 
-    if not os.path.exists(key_path):
+    if not existing:
         try:
             # Only the directories created here are made private; one that
             # already exists keeps its permissions.
@@ -22550,13 +22553,18 @@ def api_host_backups_ssh_key_generate():
             return jsonify({'error': str(e)}), 500
 
     if not os.path.exists(pub_path):
+        if existing:
+            return jsonify({'error': 'not an SSH key'}), 400
         return jsonify({'error': f'public key not found after generation: {pub_path}'}), 500
 
     try:
         with open(pub_path) as f:
-            pub_text = f.read().strip()
+            pub_text = f.read(16384).strip()
     except OSError as e:
         return jsonify({'error': str(e)}), 500
+    # Only the public half of a key is handed back, never another file.
+    if not re.fullmatch(r'(?:ssh|ecdsa|sk)-[\w@.-]+ [A-Za-z0-9+/=]+(?: [^\n]*)?', pub_text):
+        return jsonify({'error': 'not an SSH key'}), 400
 
     # Build a restricted authorized_keys line if we know the remote path.
     # Mirrors the line `hb_borg_generate_and_install_key` emits in the shell.

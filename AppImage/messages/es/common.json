@@ -6473,7 +6473,8 @@
       "invalidCharacters": "caracteres no válidos en {value}",
       "pbsKeyfileFormat": "Este fichero no es una clave de cifrado de PBS.",
       "destinationNotSaved": "Solo un administrador puede enviar backups a un destino que no esté guardado.",
-      "notUsbDrive": "No es una unidad USB."
+      "notUsbDrive": "No es una unidad USB.",
+      "notSshKey": "El archivo de esa ruta no es una clave SSH."
     }
   },
   "healthStatus": {

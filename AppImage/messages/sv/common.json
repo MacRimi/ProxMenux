@@ -6320,7 +6320,8 @@
       "invalidCharacters": "ogiltiga tecken i {value}",
       "pbsKeyfileFormat": "Den här filen är inte en krypteringsnyckel för PBS.",
       "destinationNotSaved": "Endast en administratör kan skicka säkerhetskopior till ett mål som inte är sparat.",
-      "notUsbDrive": "Det här är inte en USB-enhet."
+      "notUsbDrive": "Det här är inte en USB-enhet.",
+      "notSshKey": "Filen på den sökvägen är inte en SSH-nyckel."
     }
   },
   "healthStatus": {

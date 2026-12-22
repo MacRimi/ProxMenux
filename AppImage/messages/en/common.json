@@ -6185,7 +6185,8 @@
       "invalidCharacters": "invalid characters in {value}",
       "pbsKeyfileFormat": "This file is not a PBS encryption key.",
       "destinationNotSaved": "Only an administrator can send backups to a destination that is not saved.",
-      "notUsbDrive": "This is not a USB drive."
+      "notUsbDrive": "This is not a USB drive.",
+      "notSshKey": "The file at that path is not an SSH key."
     },
     "errors": {
       "backendNoStagingPath": "Backend did not return a staging path.",

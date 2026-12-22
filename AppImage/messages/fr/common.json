@@ -6320,7 +6320,8 @@
       "invalidCharacters": "caractères non valides dans {value}",
       "pbsKeyfileFormat": "Ce fichier n'est pas une clé de chiffrement PBS.",
       "destinationNotSaved": "Seul un administrateur peut envoyer des sauvegardes vers une destination non enregistrée.",
-      "notUsbDrive": "Ce n'est pas un lecteur USB."
+      "notUsbDrive": "Ce n'est pas un lecteur USB.",
+      "notSshKey": "Le fichier à cet emplacement n'est pas une clé SSH."
     }
   },
   "healthStatus": {

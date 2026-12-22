@@ -5856,7 +5856,8 @@
       "invalidCharacters": "neplatné znaky v {value}",
       "pbsKeyfileFormat": "Tento súbor nie je šifrovací kľúč PBS.",
       "destinationNotSaved": "Zálohy do neuloženého cieľa môže posielať iba správca.",
-      "notUsbDrive": "Nie je to jednotka USB."
+      "notUsbDrive": "Nie je to jednotka USB.",
+      "notSshKey": "Súbor na tejto ceste nie je kľúč SSH."
     },
     "errors": {
       "backendNoStagingPath": "Cieľ nevrátil cestu k dočasným súborom.",

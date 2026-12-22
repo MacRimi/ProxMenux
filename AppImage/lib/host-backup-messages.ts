@@ -94,6 +94,7 @@ const fixed = new Map<string, string>([
   ["not a PBS encryption keyfile", "backup.apiErrors.pbsKeyfileFormat"],
   ["only an administrator can use a destination that is not saved", "backup.apiErrors.destinationNotSaved"],
   ["not a USB drive", "backup.apiErrors.notUsbDrive"],
+  ["not an SSH key", "backup.apiErrors.notSshKey"],
 ])
 
 const parameterized: ReadonlyArray<readonly [RegExp, string]> = [

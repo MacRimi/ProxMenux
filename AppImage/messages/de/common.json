@@ -6320,7 +6320,8 @@
       "invalidCharacters": "ungültige Zeichen in {value}",
       "pbsKeyfileFormat": "Diese Datei ist kein PBS-Verschlüsselungsschlüssel.",
       "destinationNotSaved": "Nur ein Administrator kann Backups an ein Ziel senden, das nicht gespeichert ist.",
-      "notUsbDrive": "Das ist kein USB-Laufwerk."
+      "notUsbDrive": "Das ist kein USB-Laufwerk.",
+      "notSshKey": "Die Datei unter diesem Pfad ist kein SSH-Schlüssel."
     }
   },
   "healthStatus": {
