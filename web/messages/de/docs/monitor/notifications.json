@@ -288,24 +288,24 @@
   },
   "dispatch": {
     "heading": "Versandablauf",
-    "intro": "Die Tabelle beschreibt drei Mechanismen. Tatsächlich folgen auf die Zusammenfassung von Ereignisspitzen Zustellreservierung, Wiederholungsprüfung und Gruppenlimit; danach Textaufbereitung und Kanalsteuerung:",
+    "intro": "Die Tabelle beschreibt drei Mechanismen. Tatsächlich folgen auf die Zusammenfassung von Ereignisspitzen Zustellreservierung, Wiederholungsprüfung und Gruppenlimit (fehlgeschlagene Anmeldungen, <code>auth_fail</code>, überspringen diese Schritte und das Sendelimit des Kanals: Jeder Versuch wird sofort als eigene Benachrichtigung gesendet); danach Textaufbereitung und Kanalsteuerung:",
     "headerStage": "Phase",
     "headerWhat": "Was es tut",
     "headerTunable": "Anpassbar?",
     "rows": [
       {
         "stage": "Deduplizierung per Fingerabdruck",
-        "what": "Jedes Ereignis wird in einen Fingerabdruck gehasht (<code>event_type + key fields from data</code>). Identische Fingerabdrücke innerhalb eines kurzen Fensters gelten als Duplikate des ersten.",
+        "what": "Jedes Ereignis wird in einen Fingerabdruck gehasht (<code>event_type + key fields from data</code>). Identische Fingerabdrücke innerhalb eines kurzen Fensters gelten als Duplikate des ersten. Fehlgeschlagene Anmeldungen (<code>auth_fail</code>) gelten nie als Duplikate: Jeder Versuch ist ein eigenes Ereignis.",
         "tunable": "Nein — interne Dispatcherlogik."
       },
       {
         "stage": "Wartezeit für Wiederholungen",
-        "what": "Nach erfolgreichem Versand werden Wiederholungen unterdrückt; der Zustand steht in <code>notification_last_sent</code>. Basiswerte für <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> und <code>updates</code>: 86400 s. Ausnahmen: 5 s für VM/CT-Aktionen und Host-Neustart/Abschaltung, 10 s für Sicherungs-/Replikationsergebnisse, 1800–3600 s für mehrere Gesundheitskategorien. Explizite Ereignis-/Gruppeneinstellungen haben Vorrang.",
+        "what": "Nach erfolgreichem Versand werden Wiederholungen unterdrückt; der Zustand steht in <code>notification_last_sent</code>. Basiswerte für <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> und <code>updates</code>: 86400 s. Ausnahmen: 5 s für VM/CT-Aktionen und Host-Neustart/Abschaltung, 10 s für Sicherungs-/Replikationsergebnisse, 1800–3600 s für mehrere Gesundheitskategorien. Explizite Ereignis-/Gruppeneinstellungen haben Vorrang. Fehlgeschlagene Anmeldungen (<code>auth_fail</code>) haben keine Wartezeit: Jeder Versuch wird sofort gesendet.",
         "tunable": "Nur über die Einstellungs-API — ein Schlüssel <code>cooldown.&lt;event_type&gt;</code> oder <code>cooldown.&lt;group&gt;</code> überschreibt die Vorgaben; in der Oberfläche gibt es dafür kein Steuerelement."
       },
       {
         "stage": "Zusammenfassung von Ereignisspitzen",
-        "what": "Wenn N-Ereignisse in einem kurzen Fenster ankommen (z. B. eine Brute-Force-Flut von SSH), werden sie zu einer einzigen <code>burst_*</code>-Nachricht mit einer Zählung und einer Stichprobe zusammengefasst.",
+        "what": "Wenn N-Ereignisse in einem kurzen Fenster ankommen (z. B. eine Welle von Fail2Ban-Sperren), werden sie zu einer einzigen <code>burst_*</code>-Nachricht mit einer Zählung und einer Stichprobe zusammengefasst. Fehlgeschlagene Anmeldungen werden nie zusammengefasst: Ein Brute-Force-Angriff auf SSH sendet eine Benachrichtigung pro Versuch.",
         "tunable": "Nein — Fenster und Schwellenwert sind pro Ereignistyp fest codiert."
       }
     ],
@@ -404,7 +404,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "Eine Handvoll <code>burst_*</code>-Aggregationstypen (<code>burst_auth_fail</code>, <code>burst_ip_block</code>, <code>burst_disk_io</code> usw.) gibt es nur im Dispatcher — sie ersetzen einzelne Ereignisse durch eine einzige Zusammenfassungsnachricht und werden nicht als Umschaltungen in der Benutzeroberfläche angezeigt. Sie erben den Ein/Aus-Zustand ihres übergeordneten Ereignistyps.",
+    "burstNote": "Eine Handvoll <code>burst_*</code>-Aggregationstypen (<code>burst_ip_block</code>, <code>burst_disk_io</code>, <code>burst_service_fail</code> usw.) gibt es nur im Dispatcher — sie ersetzen einzelne Ereignisse durch eine einzige Zusammenfassungsnachricht und werden nicht als Umschaltungen in der Benutzeroberfläche angezeigt. Sie erben den Ein/Aus-Zustand ihres übergeordneten Ereignistyps. Fehlgeschlagene Anmeldungen haben keinen Sammeltyp: Jede wird einzeln gemeldet.",
     "backupResults": {
       "heading": "Backup Ergebnisse",
       "intro": "Eine Benachrichtigung über einen Proxmox Backup-Job gibt an, wie der Job beendet wurde. Das Ergebnis wird aus dem Bericht gelesen, den Proxmox sendet, und setzt den Titel, das Symbol, das mit <em>Rich-Nachrichten</em> angezeigt wird, und die Statuszeile der E-Mail.",

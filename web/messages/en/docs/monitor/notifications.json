@@ -289,24 +289,24 @@
   },
   "dispatch": {
     "heading": "Dispatch pipeline",
-    "intro": "The table describes three related mechanisms. The actual flow begins with burst aggregation, then delivery-claim/cooldown checks and group rate limiting, followed by rendering and per-channel delivery controls:",
+    "intro": "The table describes three related mechanisms. The actual flow begins with burst aggregation, then delivery-claim/cooldown checks and group rate limiting (failed logins, <code>auth_fail</code>, skip these steps and the per-channel rate limit: each attempt is sent at once as its own notification), followed by rendering and per-channel delivery controls:",
     "headerStage": "Stage",
     "headerWhat": "What it does",
     "headerTunable": "Tunable?",
     "rows": [
       {
         "stage": "Fingerprint deduplication",
-        "what": "Each event is hashed into a fingerprint (<code>event_type + key fields from data</code>). Identical fingerprints inside a short window are considered duplicates of the first one.",
+        "what": "Each event is hashed into a fingerprint (<code>event_type + key fields from data</code>). Identical fingerprints inside a short window are considered duplicates of the first one. Failed logins (<code>auth_fail</code>) are never treated as duplicates: every attempt is its own event.",
         "tunable": "No — internal dispatcher logic."
       },
       {
         "stage": "Cooldown",
-        "what": "After successful delivery, repeated fingerprints are suppressed and the state is saved in <code>notification_last_sent</code>. Base defaults for <code>CRITICAL</code>, <code>WARNING</code> and <code>INFO</code> are 86 400 s, as are <code>resources</code> and <code>updates</code>. Exceptions include 5 s for VM/CT actions and host shutdown/reboot, 10 s for backup/replication results, and 1 800–3 600 s for several health-state categories. Explicit event/group settings can override these values.",
+        "what": "After successful delivery, repeated fingerprints are suppressed and the state is saved in <code>notification_last_sent</code>. Base defaults for <code>CRITICAL</code>, <code>WARNING</code> and <code>INFO</code> are 86 400 s, as are <code>resources</code> and <code>updates</code>. Exceptions include 5 s for VM/CT actions and host shutdown/reboot, 10 s for backup/replication results, and 1 800–3 600 s for several health-state categories. Explicit event/group settings can override these values. Failed logins (<code>auth_fail</code>) have no cooldown: every attempt is sent at once.",
         "tunable": "Only through the settings API — a <code>cooldown.&lt;event_type&gt;</code> or <code>cooldown.&lt;group&gt;</code> key overrides the defaults; there is no control in the UI."
       },
       {
         "stage": "Burst aggregation",
-        "what": "When N events of a kind arrive inside a short window (e.g. an SSH brute-force flood), they are merged into a single <code>burst_*</code> message with a count and a sample.",
+        "what": "When N events of a kind arrive inside a short window (e.g. a wave of Fail2Ban bans), they are merged into a single <code>burst_*</code> message with a count and a sample. Failed logins are never merged: an SSH brute-force attack sends one notification per attempt.",
         "tunable": "No — window and threshold are hard-coded per event type."
       }
     ],
@@ -405,7 +405,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "A handful of <code>burst_*</code> aggregation types (<code>burst_auth_fail</code>, <code>burst_ip_block</code>, <code>burst_disk_io</code>, etc.) exist only in the dispatcher — they replace bursts of individual events with a single summary message and are not exposed as toggles in the UI. They inherit the on/off state of their parent event type.",
+    "burstNote": "A handful of <code>burst_*</code> aggregation types (<code>burst_ip_block</code>, <code>burst_disk_io</code>, <code>burst_service_fail</code>, etc.) exist only in the dispatcher — they replace bursts of individual events with a single summary message and are not exposed as toggles in the UI. They inherit the on/off state of their parent event type. Failed logins have no summary type: each one is notified on its own.",
     "backupResults": {
       "heading": "Backup results",
       "intro": "A notification about a Proxmox backup job states how the job ended. The result is read from the report Proxmox sends, and it sets the title, the icon shown with <em>Rich messages</em> on, and the status row of the email.",

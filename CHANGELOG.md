@@ -24,6 +24,7 @@ A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contr
 ## 🖥️ ProxMenux Monitor
 
 - **Listen address** (new): Settings → Monitor Listen Address in the ProxMenux menu sets where the Monitor accepts connections: every interface (the default), one address of the host, or the host only, behind a reverse proxy. ProxMenux scripts on the host keep reaching the Monitor on 127.0.0.1.
+- **Every failed login is notified** (reported on Telegram): each failed login to SSH, the Proxmox VE web interface or API in any realm, ProxMenux Monitor, su, sudo or a local console is its own notification, sent at once with the user and where it came from.
 
 ## 🔧 Post-install
 

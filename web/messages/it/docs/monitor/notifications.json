@@ -288,24 +288,24 @@
   },
   "dispatch": {
     "heading": "Processo di invio",
-    "intro": "La tabella descrive tre meccanismi correlati. Il flusso reale inizia con l’aggregazione degli eventi ravvicinati, poi controlli di invio/intervallo, limiti per gruppo, formattazione e controlli per canale.",
+    "intro": "La tabella descrive tre meccanismi correlati. Il flusso reale inizia con l’aggregazione degli eventi ravvicinati, poi controlli di invio/intervallo, limiti per gruppo (gli accessi falliti, <code>auth_fail</code>, saltano questi passaggi e il limite di invio del canale: ogni tentativo parte subito come notifica a sé), formattazione e controlli per canale.",
     "headerStage": "Fase",
     "headerWhat": "Che cosa fa",
     "headerTunable": "Configurabile?",
     "rows": [
       {
         "stage": "Deduplicazione per impronta",
-        "what": "Calcola un’impronta dell’evento (<code>event_type + key fields from data</code>). Impronte identiche ravvicinate sono considerate duplicati.",
+        "what": "Calcola un’impronta dell’evento (<code>event_type + key fields from data</code>). Impronte identiche ravvicinate sono considerate duplicati. Gli accessi falliti (<code>auth_fail</code>) non sono mai duplicati: ogni tentativo è un evento a sé.",
         "tunable": "No — logica interna del dispacciatore."
       },
       {
         "stage": "Intervallo fra invii",
-        "what": "Dopo un invio riuscito, sopprime le ripetizioni e salva lo stato in <code>notification_last_sent</code>. Valori base: 86 400 s per <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> e <code>updates</code>. Eccezioni: 5 s per azioni VM/CT e spegnimento/riavvio host, 10 s per risultati backup/replica, 1 800–3 600 s per varie categorie di integrità. Impostazioni esplicite per evento/gruppo prevalgono.",
+        "what": "Dopo un invio riuscito, sopprime le ripetizioni e salva lo stato in <code>notification_last_sent</code>. Valori base: 86 400 s per <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> e <code>updates</code>. Eccezioni: 5 s per azioni VM/CT e spegnimento/riavvio host, 10 s per risultati backup/replica, 1 800–3 600 s per varie categorie di integrità. Impostazioni esplicite per evento/gruppo prevalgono. Gli accessi falliti (<code>auth_fail</code>) non hanno intervallo: ogni tentativo viene inviato subito.",
         "tunable": "Solo tramite l’API delle impostazioni: una chiave <code>cooldown.&lt;event_type&gt;</code> o <code>cooldown.&lt;group&gt;</code> sostituisce i valori predefiniti; nell’interfaccia non c’è alcun controllo."
       },
       {
         "stage": "Aggregazione eventi ravvicinati",
-        "what": "Più eventi dello stesso tipo in un intervallo breve, come tentativi SSH ripetuti, vengono uniti in un messaggio <code>burst_*</code> con conteggio ed esempio.",
+        "what": "Più eventi dello stesso tipo in un intervallo breve, come una serie di blocchi Fail2Ban, vengono uniti in un messaggio <code>burst_*</code> con conteggio ed esempio. Gli accessi falliti non vengono mai uniti: un attacco brute force su SSH invia una notifica per ogni tentativo.",
         "tunable": "No: finestra e soglia sono definite nel codice per tipo di evento."
       }
     ],
@@ -404,7 +404,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "Gli eventi aggregati <code>burst_*</code>, come <code>burst_auth_fail</code>, <code>burst_ip_block</code> e <code>burst_disk_io</code>, sostituiscono più eventi con un riepilogo. Non hanno interruttori propri: ereditano lo stato dell’evento di origine.",
+    "burstNote": "Gli eventi aggregati <code>burst_*</code>, come <code>burst_ip_block</code>, <code>burst_disk_io</code> e <code>burst_service_fail</code>, sostituiscono più eventi con un riepilogo. Non hanno interruttori propri: ereditano lo stato dell’evento di origine. Gli accessi falliti non hanno un tipo aggregato: ognuno viene notificato da solo.",
     "backupResults": {
       "heading": "Risultati di backup",
       "intro": "La notifica descrive il risultato del backup riportato da Proxmox. Il risultato determina titolo, icona dei <em>Messaggi formattati</em> e riga di stato nell’email.",

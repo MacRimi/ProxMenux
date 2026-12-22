@@ -24,6 +24,7 @@ Un agradecimiento especial a [@f3rs3n](https://github.com/f3rs3n) por su contrib
 ## 🖥️ ProxMenux Monitor
 
 - **Dirección de escucha** (nuevo): Ajustes → Dirección de escucha del Monitor, en el menú de ProxMenux, define dónde acepta conexiones el Monitor: en todas las interfaces (la opción por defecto), en una dirección del host o solo en el host, detrás de un proxy inverso. Los scripts de ProxMenux del host siguen llegando al Monitor en 127.0.0.1.
+- **Se notifica cada inicio de sesión fallido** (reportado en Telegram): cada inicio de sesión fallido por SSH, en la interfaz web o la API de Proxmox VE en cualquier realm, en ProxMenux Monitor, con su, con sudo o en una consola local es una notificación propia, que se envía al momento con el usuario y su origen.
 
 ## 🔧 Post-instalación
 
