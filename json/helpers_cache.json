@@ -11230,7 +11230,7 @@
     "config_path": "",
     "repository": "https://github.com/FalkorDB/FalkorDB",
     "version": "v6.4.0",
-    "last_update_commit": "1806b1a7c8a06e5b7fc338b359f97a70282e4d64",
+    "last_update_commit": "https://github.com/community-scripts/DevScripts/commit/c2297c314c0ddbb6254306706d0431c870a1a481",
     "script_updated": "2026-11-11 00:00:00.000Z",
     "os": "debian",
     "resources": {
@@ -12911,6 +12911,57 @@
     "logo_dark": ""
   },
   {
+    "name": "Frappe CRM",
+    "slug": "frappe-crm",
+    "desc": "Frappe CRM is an open source sales CRM built on the Frappe framework. It tracks leads, deals, contacts and organizations through a kanban pipeline, with email, call logs, notes, tasks and WhatsApp/Twilio integrations.",
+    "script": "ct/frappe-crm.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/frappe-crm.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/frappe-crm.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00025"
+    ],
+    "category_names": [
+      "Business & ERP"
+    ],
+    "notes": [
+      "The CRM is at http://<IP>/crm. Log in as Administrator with ADMIN_PASSWORD from /opt/frappe-bench/.env inside the container.",
+      "The site name defaults to site1.local; set var_crm_site (e.g. the public hostname) before running the script to change it. The site answers on any host, so the container IP works too."
+    ],
+    "warnings": [],
+    "port": 80,
+    "website": "https://frappe.io/crm",
+    "documentation": "https://docs.frappe.io/crm",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/frappe-crm.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/frappe/crm",
+    "version": "v15.1.3",
+    "last_update_commit": "fb8f2a66e54879abe18d879d42fcbb8aca90d3cf",
+    "script_updated": "2026-12-22 00:00:00.000Z",
+    "default_credentials": {
+      "username": "Administrator",
+      "password": ""
+    },
+    "os": "debian",
+    "resources": {
+      "cpu": 2,
+      "ram": 6144,
+      "hdd": 15,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/opt/frappe-bench/.env",
+    "logo_dark": ""
+  },
+  {
     "name": "Frappe HRMS",
     "slug": "frappe-hrms",
     "desc": "Frappe HRMS is an open source HR and payroll system built on the Frappe framework. It covers employee management, onboarding, leave, attendance, recruitment, payroll, taxation and expense claims, with a mobile app.",
@@ -13101,6 +13152,58 @@
       "version": "13"
     },
     "method_config_path": "/opt/freescout/.env",
+    "logo_dark": ""
+  },
+  {
+    "name": "Freqtrade",
+    "slug": "freqtrade",
+    "desc": "Freqtrade is a crypto trading bot written in Python that runs your own strategies against all major exchanges. It supports dry-run paper trading, backtesting, hyperparameter optimisation and machine-learning based strategies. FreqUI, its web interface, shows open trades, profit and charts and lets you control the bot.",
+    "script": "ct/freqtrade.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/freqtrade.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/freqtrade.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00023"
+    ],
+    "category_names": [
+      "Finance & Budgeting"
+    ],
+    "notes": [
+      "Log in to FreqUI with the api_server username and password from /opt/freqtrade_data/config.json."
+    ],
+    "warnings": [
+      "The bot starts in dry-run mode with SampleStrategy on Binance. Exchange API keys go into the exchange section of config.json; set dry_run to false only after testing your own strategy."
+    ],
+    "port": 8080,
+    "website": "https://www.freqtrade.io/",
+    "documentation": "https://www.freqtrade.io/en/stable/",
+    "logo": "https://cdn.jsdelivr.net/gh/freqtrade/freqtrade@develop/docs/images/logo.png",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/freqtrade/freqtrade",
+    "version": "2026.11",
+    "last_update_commit": "08411b5bcfe931915f293907e9aef19cde0f9b4b",
+    "script_updated": "2026-12-22 00:00:00.000Z",
+    "default_credentials": {
+      "username": "freqtrader",
+      "password": ""
+    },
+    "os": "debian",
+    "resources": {
+      "cpu": 2,
+      "ram": 2048,
+      "hdd": 4,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/opt/freqtrade_data/config.json",
     "logo_dark": ""
   },
   {
@@ -13834,7 +13937,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/RayLabsHQ/gitea-mirror",
-    "version": "v3.92.1",
+    "version": "v3.92.2",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -14542,7 +14645,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/yusing/godoxy",
-    "version": "v0.35.3",
+    "version": "v0.36.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "default_credentials": {
@@ -17735,7 +17838,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/ioBroker/ioBroker",
-    "version": "2026-12-06",
+    "version": "v7.2.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19542",
     "script_updated": "2026-12-21 00:00:00.000Z",
     "os": "debian",
@@ -18014,7 +18117,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/Jackett/Jackett",
-    "version": "v0.25.232",
+    "version": "v0.25.242",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19494",
     "script_updated": "2026-12-19 00:00:00.000Z",
     "os": "debian",
@@ -19401,7 +19504,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/kiwix/kiwix-tools",
-    "version": "3.8.2",
+    "version": "4.0.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "ubuntu",
@@ -21084,7 +21187,7 @@
   {
     "name": "llama.cpp",
     "slug": "llama-cpp",
-    "desc": "llama.cpp runs GGUF language models directly in C/C++ with no Python runtime. Its llama-server offers a built-in web chat and an OpenAI-compatible API, so it can back tools like AnythingLLM, Open WebUI or Claude Code.",
+    "desc": "llama.cpp runs large language models in GGUF format on CPUs and GPUs. Its llama-server offers an OpenAI- and Anthropic-compatible API and Llama Chat, a built-in web chat, and can download, load and unload several models on demand.",
     "script": "ct/llama-cpp.sh",
     "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/llama-cpp.sh",
     "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/llama-cpp.sh",
@@ -21097,15 +21200,15 @@
       "AI / Coding & Dev-Tools"
     ],
     "notes": [
-      "The first start downloads gemma-4-E2B-it Q4_0 (about 3.5 GB). Set LLAMA_ARG_HF_REPO to another GGUF repo, or LLAMA_ARG_MODEL to a local file, then run systemctl restart llama-cpp.",
-      "Pick the build with var_backend: Vulkan works on any GPU, or use CUDA, ROCm, SYCL or OpenVINO. NVIDIA on Vulkan needs the driver's Vulkan libraries in the container."
+      "The web chat and the API ask for the API key, LLAMA_API_KEY in /opt/llama-cpp_data/.env.",
+      "No model is installed: download one from the model picker in the web chat, or put GGUF files into /opt/llama-cpp_data/models and restart the llama-cpp service."
     ],
     "warnings": [
-      "The web UI and the API have no authentication unless you set an API key at install time or LLAMA_ARG_API_KEY in /opt/llama-cpp.env."
+      "Model size sets the RAM and disk needed: raise both before loading models larger than a few GB."
     ],
-    "port": 8080,
+    "port": 9931,
     "website": "https://github.com/ggml-org/llama.cpp",
-    "documentation": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+    "documentation": "https://github.com/ggml-org/llama.cpp/tree/master/tools/server",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/llama-cpp.webp",
     "updateable": true,
     "privileged": false,
@@ -21117,8 +21220,8 @@
     "config_path": "",
     "repository": "https://github.com/ggml-org/llama.cpp",
     "version": "v1.2.0",
-    "last_update_commit": "b9e7679647b4676abe0490a6f79dbd01a621de6e",
-    "script_updated": "2026-11-11 00:00:00.000Z",
+    "last_update_commit": "088077708859112a0ac9c9862b85d376285dbce4",
+    "script_updated": "2026-12-22 00:00:00.000Z",
     "os": "debian",
     "resources": {
       "cpu": 4,
@@ -21127,7 +21230,7 @@
       "os": "Debian",
       "version": "13"
     },
-    "method_config_path": "/opt/llama-cpp.env",
+    "method_config_path": "/opt/llama-cpp_data/.env",
     "logo_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/llama-cpp-light.webp"
   },
   {
@@ -23807,6 +23910,57 @@
     "logo_dark": ""
   },
   {
+    "name": "Multi-Scrobbler",
+    "slug": "multi-scrobbler",
+    "desc": "Multi-Scrobbler collects what you play on sources such as Plex, Jellyfin, Spotify, Subsonic or MPD and scrobbles it to one or more clients like Last.fm, ListenBrainz, Maloja or Koito. A web dashboard shows the status of every source and client, recent plays and failed scrobbles to retry.",
+    "script": "ct/multi-scrobbler.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/multi-scrobbler.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/multi-scrobbler.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00013"
+    ],
+    "category_names": [
+      "Media & Streaming"
+    ],
+    "notes": [
+      "Log in as admin with ADMIN_SETUP_PW from /opt/multi-scrobbler_data/.env, then change the password under Settings -> Account.",
+      "No sources or clients are set up yet: add them to /opt/multi-scrobbler_data/config.json (or as ENV in the .env next to it) and run systemctl restart multi-scrobbler."
+    ],
+    "warnings": [],
+    "port": 9078,
+    "website": "https://docs.multi-scrobbler.app",
+    "documentation": "https://docs.multi-scrobbler.app",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/multi-scrobbler.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/FoxxMD/multi-scrobbler",
+    "version": "0.21.7",
+    "last_update_commit": "https://github.com/community-scripts/DevScripts/commit/8d19a2fbbda859206a4058152dedc44fd9e4f17a",
+    "script_updated": "2026-12-22 00:00:00.000Z",
+    "default_credentials": {
+      "username": "admin",
+      "password": ""
+    },
+    "os": "debian",
+    "resources": {
+      "cpu": 2,
+      "ram": 3072,
+      "hdd": 6,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/opt/multi-scrobbler_data/config.json",
+    "logo_dark": ""
+  },
+  {
     "name": "Mumble",
     "slug": "mumble",
     "desc": "Mumble is an open-source, encrypted, low-latency voice chat server for communities, gaming, and teams.",
@@ -24071,7 +24225,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/n8n-io/n8n",
-    "version": "n8n@3.6.8",
+    "version": "n8n@3.7.4",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19494",
     "script_updated": "2026-12-19 00:00:00.000Z",
     "os": "debian",
@@ -26340,6 +26494,52 @@
     "logo_dark": ""
   },
   {
+    "name": "NZBHydra2",
+    "slug": "nzbhydra2",
+    "desc": "NZBHydra2 is a meta search for newznab indexers and torznab trackers. It queries all configured indexers at once, merges and deduplicates the results, and exposes a single newznab/torznab API for Sonarr, Radarr, Lidarr and other tools, with search history and indexer statistics.",
+    "script": "ct/nzbhydra2.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/nzbhydra2.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/nzbhydra2.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00014"
+    ],
+    "category_names": [
+      "*Arr Suite"
+    ],
+    "notes": [],
+    "warnings": [
+      "NZBHydra2 starts without authentication. Set up a user under Config > Authorization before exposing it."
+    ],
+    "port": 5076,
+    "website": "https://github.com/theotherp/nzbhydra2",
+    "documentation": "https://github.com/theotherp/nzbhydra2/wiki",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/nzbhydra.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/theotherp/nzbhydra2",
+    "version": "v9.6.0",
+    "last_update_commit": "979f2732ef67a49d1f5076831474c2872c12b571",
+    "script_updated": "2026-12-22 00:00:00.000Z",
+    "os": "debian",
+    "resources": {
+      "cpu": 1,
+      "ram": 1024,
+      "hdd": 4,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/opt/nzbhydra2_data/nzbhydra.yml",
+    "logo_dark": ""
+  },
+  {
     "name": "OAuth2-Proxy",
     "slug": "oauth2-proxy",
     "desc": "A reverse proxy that provides authentication with Google, Azure, OpenID Connect and many more identity providers.",
@@ -28447,6 +28647,57 @@
     "logo_dark": ""
   },
   {
+    "name": "osTicket",
+    "slug": "osticket",
+    "desc": "osTicket is an open source help desk ticketing system that turns support requests from email, web forms and the API into tickets. Agents work them in queues with departments, help topics, SLAs, canned responses and a knowledge base, while customers follow their requests through a client portal.",
+    "script": "ct/osticket.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/osticket.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/osticket.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00025"
+    ],
+    "category_names": [
+      "Business & ERP"
+    ],
+    "notes": [
+      "Agents and admins log in at http://<IP>/scp/ with the credentials from /opt/osticket_data/.env inside the container.",
+      "Set up the help desk email account under Admin Panel > Emails before tickets can be created or answered by email."
+    ],
+    "warnings": [],
+    "port": 80,
+    "website": "https://osticket.com/",
+    "documentation": "https://docs.osticket.com/",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/osticket.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/osTicket/osTicket",
+    "version": "v1.18.5",
+    "last_update_commit": "61662785c62711bb161c2804f656823cfb29701e",
+    "script_updated": "2026-12-22 00:00:00.000Z",
+    "default_credentials": {
+      "username": "ostadmin",
+      "password": ""
+    },
+    "os": "debian",
+    "resources": {
+      "cpu": 1,
+      "ram": 1024,
+      "hdd": 4,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/opt/osticket/upload/include/ost-config.php",
+    "logo_dark": ""
+  },
+  {
     "name": "OTS",
     "slug": "ots",
     "desc": "One-Time-Secret sharing platform with a symmetric 256bit AES encryption in the browser.",
@@ -28525,7 +28776,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/outline/outline",
-    "version": "v1.14.0",
+    "version": "v1.14.1",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -30285,7 +30536,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/TheBadFella/Pinchflat-NGX",
-    "version": "2026.12.0",
+    "version": "2026.12.1",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/18981",
     "script_updated": "2026-11-23 00:00:00.000Z",
     "os": "debian",
@@ -33071,7 +33322,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/Kozea/Radicale",
-    "version": "v3.9.3",
+    "version": "v3.9.4",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/17813",
     "script_updated": "2026-10-11 00:00:00.000Z",
     "os": "debian",
@@ -34408,6 +34659,57 @@
       "version": "3.24"
     },
     "method_config_path": "",
+    "logo_dark": ""
+  },
+  {
+    "name": "ruTorrent",
+    "slug": "rutorrent",
+    "desc": "ruTorrent is a web front-end for the rTorrent BitTorrent client. It adds, starts and manages torrents from the browser, with plugins for RSS feeds, scheduling, ratio rules, torrent creation and file details.",
+    "script": "ct/rutorrent.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/rutorrent.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/rutorrent.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00011"
+    ],
+    "category_names": [
+      "Files & Downloads"
+    ],
+    "notes": [
+      "The web UI is protected by HTTP basic auth; the login is in /opt/rutorrent_data/.env inside the container.",
+      "Downloads go to /opt/rutorrent_data/downloads. For incoming peer connections forward TCP port 50000 to the container."
+    ],
+    "warnings": [],
+    "port": 80,
+    "website": "https://github.com/Novik/ruTorrent",
+    "documentation": "https://github.com/Novik/ruTorrent/wiki",
+    "logo": "https://cdn.jsdelivr.net/gh/Novik/ruTorrent@master/images/logo.png",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/Novik/ruTorrent",
+    "version": "v5.3.29",
+    "last_update_commit": "c1f8ff51d232fad6c2f2136a7ab45c53864df740",
+    "script_updated": "2026-12-22 00:00:00.000Z",
+    "default_credentials": {
+      "username": "admin",
+      "password": ""
+    },
+    "os": "debian",
+    "resources": {
+      "cpu": 1,
+      "ram": 1024,
+      "hdd": 8,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/opt/rutorrent/conf/config.local.php",
     "logo_dark": ""
   },
   {
@@ -43116,6 +43418,55 @@
       "version": "13"
     },
     "method_config_path": "/opt/webtrees/data/config.ini.php",
+    "logo_dark": ""
+  },
+  {
+    "name": "WeeWX",
+    "slug": "weewx",
+    "desc": "WeeWX is weather station software that reads data from dozens of station types, stores it in a database and generates HTML reports with current conditions, statistics and graphs. It can also publish the data to services such as Weather Underground, PWSweather, CWOP and MQTT.",
+    "script": "ct/weewx.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/weewx.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/weewx.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00016"
+    ],
+    "category_names": [
+      "IoT & Smart Home"
+    ],
+    "notes": [
+      "WeeWX starts with the Simulator driver. Run `weectl station reconfigure` inside the container to select your station hardware, location and units, then `systemctl restart weewx`.",
+      "The report page is generated after the first archive interval (5 minutes) and shows 404 until then."
+    ],
+    "warnings": [
+      "USB or serial weather stations need the device passed through to the container."
+    ],
+    "port": 80,
+    "website": "https://weewx.com/",
+    "documentation": "https://weewx.com/docs/",
+    "logo": "https://cdn.jsdelivr.net/gh/weewx/weewx@master/docs_src/images/logo-weewx.png",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/weewx/weewx",
+    "version": "v5.6.0",
+    "last_update_commit": "372ae04de9d3ddad7c9ffaac850c148b131be279",
+    "script_updated": "2026-12-22 00:00:00.000Z",
+    "os": "debian",
+    "resources": {
+      "cpu": 1,
+      "ram": 512,
+      "hdd": 4,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/etc/weewx/weewx.conf",
     "logo_dark": ""
   },
   {
