@@ -50,6 +50,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_guest_snapshot_delivery.py",
     "tests/test_security_health_notifications.py",
     "AppImage/scripts/tests/test_apprise_rich_messages.py",
+    "AppImage/scripts/tests/test_auth_fail_every_attempt.py",
     "AppImage/scripts/tests/test_oom_diagnostics.py",
     "tests/test_email_digest_rows.py",
     "AppImage/scripts/tests/test_app_watch_copies.py",

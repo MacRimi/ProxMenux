@@ -71,8 +71,8 @@ auth_logger.addHandler(_auth_file_handler)
 # This sends to the systemd journal so notification_events.py can detect auth failures
 try:
     _auth_syslog_handler = logging.handlers.SysLogHandler(address='/dev/log', facility=logging.handlers.SysLogHandler.LOG_AUTH)
+    # The "proxmenux-auth: " tag is what the journal takes as the identifier.
     _auth_syslog_handler.setFormatter(logging.Formatter("proxmenux-auth: %(message)s"))
-    _auth_syslog_handler.ident = "proxmenux-auth"
     auth_logger.addHandler(_auth_syslog_handler)
 except Exception:
     pass  # Syslog may not be available in all environments
@@ -673,7 +673,8 @@ def pve_login():
             result = pve_auth.login(data.get("username"), data.get("password"), data.get("realm"))
     except pve_auth.PVEAuthError as exc:
         auth_logger.warning("authentication failure; rhost=%s user=%s", client_ip,
-                            str(data.get("username") or "unknown")[:80])
+                            pve_auth.userid(data.get("username"), data.get("realm"))
+                            or str(data.get("username") or "unknown")[:80])
         access_log.record("login", str(data.get("username") or "")[:80] or None,
                           detail={"method": "pve"}, ok=False)
         return jsonify({"success": False, "message": str(exc)}), 401

@@ -208,6 +208,53 @@ def realms():
             for r in data if isinstance(r, dict) and r.get("realm")]
 
 
+# A sign-in the Monitor asks Proxmox for is kept here for a minute with its
+# user: Proxmox logs a refused one again, from loopback, while the Monitor
+# reports it with the address of the browser.
+ATTEMPT_TTL = 60
+_attempts = []
+_attempts_lock = threading.Lock()
+
+
+def _sign_in(fields):
+    """POST /access/ticket for the sign-in of `fields["username"]`."""
+    now = time.monotonic()
+    attempt = (fields["username"], now + ATTEMPT_TTL)
+    with _attempts_lock:
+        _attempts[:] = [entry for entry in _attempts if entry[1] > now]
+        _attempts.append(attempt)
+    status, data = _request("POST", "/access/ticket", fields)
+    if status == 200:
+        with _attempts_lock:
+            if attempt in _attempts:
+                _attempts.remove(attempt)
+    return status, data
+
+
+def take_sign_in_attempt(userid):
+    """True, once per attempt, when the Monitor has just failed to sign in
+    `userid` through the local API."""
+    now = time.monotonic()
+    with _attempts_lock:
+        _attempts[:] = [attempt for attempt in _attempts if attempt[1] > now]
+        for attempt in _attempts:
+            if attempt[0].lower() == str(userid).lower():
+                _attempts.remove(attempt)
+                return True
+    return False
+
+
+def userid(username, realm=None):
+    """'user@realm' of a sign-in form, or None when it does not name one."""
+    if not isinstance(username, str):
+        return None
+    if "@" in username:
+        username, realm = username.rsplit("@", 1)
+    if not _USERNAME.match(username) or not isinstance(realm, str) or not _REALM.match(realm):
+        return None
+    return f"{username}@{realm}"
+
+
 def _granted(data):
     """The answer for a full ticket: refused when it gives no access."""
     ticket = data.get("ticket") if isinstance(data, dict) else None
@@ -221,12 +268,10 @@ def login(username, password, realm):
     """First step: a ticket, or the second factor Proxmox asks for."""
     if not isinstance(username, str) or not isinstance(password, str) or not password:
         raise PVEAuthError("Enter the user and password.")
-    if "@" in username:
-        username, realm = username.rsplit("@", 1)
-    if not _USERNAME.match(username or "") or not _REALM.match(realm or ""):
+    user = userid(username, realm)
+    if not user:
         raise PVEAuthError("Enter the user and realm.")
-    status, data = _request("POST", "/access/ticket",
-                            {"username": f"{username}@{realm}", "password": password})
+    status, data = _sign_in({"username": user, "password": password})
     if status != 200 or not isinstance(data, dict):
         raise PVEAuthError("Login failed.")
     if data.get("NeedTFA"):
@@ -237,7 +282,7 @@ def login(username, password, realm):
             methods = sorted(offered.keys())
         except (IndexError, ValueError, AttributeError):
             methods = []
-        return {"need_tfa": True, "challenge": challenge, "username": f"{username}@{realm}",
+        return {"need_tfa": True, "challenge": challenge, "username": user,
                 "methods": [m for m in methods if m in ("totp", "recovery", "webauthn", "yubico")]}
     return _granted(data)
 
@@ -251,8 +296,7 @@ def second_factor(username, challenge, code):
     if not code or len(code) > 64:
         raise PVEAuthError("Enter the code.")
     kind = "totp" if code.isdigit() and len(code) == 6 else "recovery"
-    status, data = _request("POST", "/access/ticket",
-                            {"username": username, "password": f"{kind}:{code}", "tfa-challenge": challenge})
+    status, data = _sign_in({"username": username, "password": f"{kind}:{code}", "tfa-challenge": challenge})
     if status != 200 or not isinstance(data, dict):
         raise PVEAuthError("Login failed.")
     return _granted(data)

@@ -100,7 +100,7 @@ class TestTelegramRichMessages(unittest.TestCase):
         self.assertFalse(ch.rich_format)
 
         sent_messages = []
-        ch._send_with_retry = lambda fn: sent_messages.append(fn()) or {'success': True, 'error': None}
+        ch._send_with_retry = lambda fn, data=None: sent_messages.append(fn()) or {'success': True, 'error': None}
         ch._post_message = lambda payload: payload
 
         ch.send("Test Title", "Test Message Body", "INFO")

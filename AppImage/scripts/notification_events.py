@@ -89,6 +89,11 @@ _shared_state = _SharedState()
 
 # ─── Event Object ─────────────────────────────────────────────────
 
+# Every occurrence of these event types is its own notification, sent at once:
+# no dedup window, cooldown, burst grouping or group rate limit holds it back.
+UNTHROTTLED_EVENTS = frozenset({'auth_fail'})
+
+
 class NotificationEvent:
     """Represents a detected event ready for notification dispatch.
     
@@ -834,32 +839,65 @@ class JournalWatcher:
     
     # ── Detection methods ──
     
+    # PAM services whose failed attempt the service logs again on its own line
+    # (pvedaemon / proxmox-backup with user@realm, sshd 'Failed password').
+    _PAM_SERVICES_REPORTED_ELSEWHERE = ('proxmox-ve-auth', 'proxmox-backup-auth', 'sshd')
+
     def _check_auth_failure(self, msg: str, syslog_id: str, entry: Dict):
-        """Detect authentication failures (SSH, PAM, PVE)."""
-        patterns = [
-            (r'Failed password for (?:invalid user )?(\S+) from (\S+)', 'ssh'),
-            (r'authentication failure.*rhost=(\S+).*user=(\S+)', 'pam'),
-            (r'pvedaemon\[.*authentication failure.*rhost=(\S+)', 'pve'),
-        ]
-        
-        for pattern, service in patterns:
-            match = re.search(pattern, msg, re.IGNORECASE)
-            if match:
-                groups = match.groups()
-                if service == 'ssh':
-                    username, source_ip = groups[0], groups[1]
-                elif service == 'pam':
-                    source_ip, username = groups[0], groups[1]
-                else:
-                    source_ip = groups[0]
-                    username = 'unknown'
-                self._emit('auth_fail', 'WARNING', {
-                    'source_ip': source_ip,
-                    'username': username,
-                    'service': service,
-                    'hostname': self._hostname,
-                }, entity='user', entity_id=source_ip)
+        """Detect failed logins (SSH, PVE/PBS realms, other PAM services).
+
+        One attempt is one event, also when it is logged on two lines.
+        """
+        match = re.search(r'Failed (?:password|keyboard-interactive/pam) for '
+                          r'(?:invalid user )?(\S+) from (\S+)', msg)
+        if match:
+            username, rhost, service = match.group(1), match.group(2), 'ssh'
+        else:
+            match = re.search(r'authentication failure.*?\brhost=(\S*)', msg, re.IGNORECASE)
+            # 'PAM N more authentication failures' sums up attempts already
+            # reported one by one; the Monitor's stderr log repeats the login
+            # failure it also sends to syslog. Only the text before the match
+            # is read: the user name after it is whatever the client typed.
+            prefix = msg[:match.start()] if match else ''
+            if (not match or re.search(r'PAM \d+ more $', prefix)
+                    or re.search(r'\[[A-Z]+\] proxmenux-auth: $', prefix)):
                 return
+            pam = re.search(r'pam_\w+\(([^:)]+):auth\)', prefix)
+            if pam and pam.group(1) in self._PAM_SERVICES_REPORTED_ELSEWHERE:
+                return
+            user = re.search(r'\buser=(\S+)', msg[match.end():])
+            if not user and not pam:
+                return
+            rhost, username = match.group(1), user.group(1) if user else 'unknown'
+            origin = f'{syslog_id} {prefix}'
+            if pam:
+                service = pam.group(1)
+            elif 'proxmenux-auth' in origin:
+                service = 'proxmenux'
+            elif 'proxmox-backup' in origin:
+                service = 'pbs'
+            else:
+                service = 'pve'
+        # '[::ffff:192.0.2.1]:8007' and '::ffff:192.0.2.1' are 192.0.2.1.
+        source_ip = rhost[1:].split(']', 1)[0] if rhost.startswith('[') else rhost
+        if source_ip.lower().startswith('::ffff:') and '.' in source_ip:
+            source_ip = source_ip[7:]
+        if not source_ip:
+            # su, sudo or a console login: the terminal it was typed on.
+            tty = re.search(r'\btty=(\S+)', msg)
+            source_ip = f'local ({tty.group(1)})' if tty else 'local'
+        elif service in ('pve', 'pbs') and source_ip in ('127.0.0.1', '::1'):
+            # A Proxmox sign-in on the Monitor goes through the local API;
+            # the Monitor's own line reports it with the browser's address.
+            import pve_auth
+            if pve_auth.take_sign_in_attempt(username):
+                return
+        self._emit('auth_fail', 'WARNING', {
+            'source_ip': source_ip,
+            'username': username,
+            'service': service,
+            'hostname': self._hostname,
+        }, entity='user', entity_id=source_ip)
     
     def _check_fail2ban(self, msg: str, syslog_id: str):
         """Detect Fail2Ban IP bans."""
@@ -2166,7 +2204,8 @@ class JournalWatcher:
     
     def _emit(self, event_type: str, severity: str, data: Dict,
               entity: str = 'node', entity_id: str = ''):
-        """Emit event to queue with short-term deduplication (30s window)."""
+        """Emit event to queue with short-term deduplication (30s window),
+        except for UNTHROTTLED_EVENTS."""
         # A held cluster event is emitted from its timer thread.
         with _JOURNAL_EMIT_LOCK:
             self._emit_unlocked(event_type, severity, data, entity, entity_id)
@@ -2178,6 +2217,10 @@ class JournalWatcher:
             entity=entity, entity_id=entity_id,
         )
         
+        if event_type in UNTHROTTLED_EVENTS:
+            self._queue.put(event)
+            return
+
         now = time.time()
         last = self._recent_events.get(event.fingerprint, 0)
         if now - last < self._dedup_window:
