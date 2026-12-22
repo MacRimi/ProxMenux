@@ -230,7 +230,7 @@
     "actionItems": [
       "<strong>Executar scripts e ferramentas</strong>: ProxMenux scripts, Lynis, testes SMART, execuções de auditoria e implantações de aplicativos.",
       "<strong>Controlar VMs e LXC</strong>: inicie, pare e edite convidados e seus aplicativos.",
-      "<strong>Gerenciar backups</strong>: tarefas de backup do host e dos convidados, servidores PBS, restaurações e downloads de arquivos.",
+      "<strong>Gerenciar backups</strong>: tarefas de backup do host e dos convidados, enviadas para os destinos que um administrador configurou. Adicionar ou remover destinos e conexões do PBS, restaurar ou baixar um backup do host, e alterar, remover ou baixar a chave de criptografia do PBS instalada é reservado aos administradores.",
       "<strong>Atualizar</strong>: atualizações do host, de ProxMenux, de LXC e de aplicativos.",
       "<strong>Abrir terminais</strong>: terminais do host, de LXC e de VMs."
     ],

@@ -10142,6 +10142,7 @@
   "This menu requires Proxmox Backup Server.": "Для работы этого меню требуется Proxmox Backup Server.",
   "This might indicate network connectivity issues.": "Это может указывать на проблемы с сетевым подключением.",
   "This monitor uses a privileged LXC, shares processes and network with Proxmox and disables AppArmor in the CT. It uses the IP address and firewall of the host. A compromised image could affect the host; do not expose its web UI to the Internet.": "Этот монитор использует привилегированный контейнер LXC, разделяет процессы и сеть с Proxmox и отключает AppArmor в контейнере CT. Он использует IP-адрес и межсетевой экран хоста. Скомпрометированный образ может повлиять на хост; не открывайте доступ к его веб-интерфейсу из Интернета.",
+  "This name is already in use. Choose another one.": "Это имя уже используется. Выберите другое.",
   "This node architecture is outside the supported scope.": "Архитектура этого узла не входит в число поддерживаемых.",
   "This node has {host} MB of RAM, so {fitted} MB are proposed instead of {wanted} MB.": "У этого узла {host} МБ ОЗУ, поэтому предлагается {fitted} МБ вместо {wanted} МБ.",
   "This only removes the schedule. Existing backup archives are NOT deleted.": "При этом удаляется только расписание. Существующие архивы резервных копий НЕ удаляются.",

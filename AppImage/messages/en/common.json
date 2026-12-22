@@ -5976,7 +5976,7 @@
       "namePassphraseLocked": "Repository name and passphrase are locked while jobs use this destination.",
       "namespaceHelp": "Leave empty to use the datastore root. Separate nested namespaces with /, for example hosts/pve1.",
       "noBorgInDialog": "Borg destination editing is available from the Borg setup flow.",
-      "noBorgInWizard": "Borg is not available for PVE-attached jobs.",
+      "noBorgInWizard": "No Borg repositories configured yet.",
       "noPbsInDialog": "PBS destination editing is available from the PBS setup flow.",
       "noPbsInWizard": "No PBS repositories configured yet.",
       "not": "not",
@@ -6006,7 +6006,8 @@
       "sshUserHelpMessage": "Remote account used to access the Borg repository, for example borg.",
       "title": "Destinations",
       "unmountTitle": "Unmount this destination",
-      "whereIsBorgRepo": "Where is the Borg repository?"
+      "whereIsBorgRepo": "Where is the Borg repository?",
+      "adminMustAddDestination": "No saved destination of this type. An administrator has to add one."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Detected from PVE storage",
@@ -6163,7 +6164,27 @@
       "defaultRemove": "{value} is the built-in default and cannot be removed",
       "defaultAdd": "{value} is the built-in default; no need to add it",
       "keyImport": "No PBS keyfile is installed at {value}. Import the keyfile first.",
-      "storageMismatch": "PVE job storage mismatch (job uses {value}, payload says {other})"
+      "storageMismatch": "PVE job storage mismatch (job uses {value}, payload says {other})",
+      "pbsDestinationFields": "invalid server, datastore, user or fingerprint",
+      "pbsStorageNameTaken": "a Proxmox PBS storage already uses this name",
+      "pbsPasswordChanged": "password is required when the server, datastore, user or fingerprint changes",
+      "pbsFingerprint": "invalid pbs_fingerprint",
+      "pbsUnknownDestination": "unknown PBS destination",
+      "sshUser": "invalid SSH user",
+      "sshHost": "invalid SSH host",
+      "sshKeyPath": "invalid SSH key path",
+      "sshPortInvalid": "invalid SSH port",
+      "repositoryInvalid": "invalid repository",
+      "repositoryPathInvalid": "invalid repository path",
+      "sshRepositoryPath": "an ssh:// repository needs a path",
+      "repositoryFormat": "the repository must be an absolute path or an ssh:// address",
+      "newKeyDirectory": "new SSH keys are created in /root/.ssh",
+      "sshReservedName": "this name is used by ssh for another file",
+      "calendarInvalid": "invalid OnCalendar expression",
+      "invalidCharacters": "invalid characters in {value}",
+      "pbsKeyfileFormat": "This file is not a PBS encryption key.",
+      "destinationNotSaved": "Only an administrator can send backups to a destination that is not saved.",
+      "notUsbDrive": "This is not a USB drive."
     },
     "errors": {
       "backendNoStagingPath": "Backend did not return a staging path.",

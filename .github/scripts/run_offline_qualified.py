@@ -63,6 +63,11 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_monitor_plain_lxc.py",
     "AppImage/scripts/tests/test_oci_update_protection.py",
     "AppImage/scripts/tests/test_lxc_remove.py",
+    "AppImage/scripts/tests/test_monitor_listen.py",
+    "AppImage/scripts/tests/test_journal_context_no_shell.py",
+    "AppImage/scripts/tests/test_borg_destination_safety.py",
+    "AppImage/scripts/tests/test_inspect_archive_safety.py",
+    "AppImage/scripts/tests/test_backup_destination_admin.py",
 )
 NODE_FILES = (
     "tests/test_host_update_ui.cjs",

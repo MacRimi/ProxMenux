@@ -10169,6 +10169,7 @@
   "This menu requires Proxmox Backup Server.": "Dieses Menü erfordert Proxmox Backup Server.",
   "This might indicate network connectivity issues.": "Dies könnte auf Probleme mit der Netzwerkverbindung hinweisen.",
   "This monitor uses a privileged LXC, shares processes and network with Proxmox and disables AppArmor in the CT. It uses the IP address and firewall of the host. A compromised image could affect the host; do not expose its web UI to the Internet.": "Dieser Monitor verwendet einen privilegierten LXC, teilt Prozesse und Netzwerke mit Proxmox und deaktiviert AppArmor im CT. Es verwendet die IP-Adresse und Firewall des Hosts. Ein kompromittiertes Bild könnte den Host beeinflussen; setzen Sie seine Web-Benutzeroberfläche nicht dem Internet aus.",
+  "This name is already in use. Choose another one.": "Dieser Name wird bereits verwendet. Wählen Sie einen anderen.",
   "This node architecture is outside the supported scope.": "Die Architektur dieses Knotens liegt außerhalb des unterstützten Bereichs.",
   "This node has {host} MB of RAM, so {fitted} MB are proposed instead of {wanted} MB.": "Dieser Knoten hat {host} MB RAM, daher werden {fitted} MB statt {wanted} MB vorgeschlagen.",
   "This only removes the schedule. Existing backup archives are NOT deleted.": "Dadurch wird nur der Zeitplan entfernt. Vorhandene Backup-Archive werden NICHT gelöscht.",

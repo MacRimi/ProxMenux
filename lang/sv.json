@@ -10169,6 +10169,7 @@
   "This menu requires Proxmox Backup Server.": "Denna meny kräver Proxmox Backup Server.",
   "This might indicate network connectivity issues.": "Detta kan tyda på problem med nätverksanslutning.",
   "This monitor uses a privileged LXC, shares processes and network with Proxmox and disables AppArmor in the CT. It uses the IP address and firewall of the host. A compromised image could affect the host; do not expose its web UI to the Internet.": "Denna bildskärm använder en privilegierad LXC, delar processer och nätverk med Proxmox och inaktiverar AppArmor i CT. Den använder IP-adressen och brandväggen i värden. En kompromissad bild kan påverka värden; exponera inte sitt webb-UI på Internet.",
+  "This name is already in use. Choose another one.": "Det här namnet används redan. Välj ett annat.",
   "This node architecture is outside the supported scope.": "Den här nodens arkitektur ligger utanför det som stöds.",
   "This node has {host} MB of RAM, so {fitted} MB are proposed instead of {wanted} MB.": "Den här noden har {host} MB RAM, så {fitted} MB föreslås i stället för {wanted} MB.",
   "This only removes the schedule. Existing backup archives are NOT deleted.": "Detta tar bara bort schemat. Befintliga säkerhetskopieringsarkiv raderas INTE.",

@@ -5645,7 +5645,7 @@
       "namePassphraseLocked": "Názov repozitára a heslo sú zamknuté, kým tento cieľ používajú úlohy.",
       "namespaceHelp": "Ak chcete použiť koreň datastore, nechajte prázdne. Vnorené menné priestory oddeľte znakom /, napríklad hosts/pve1.",
       "noBorgInDialog": "Úprava Borg cieľa je dostupná cez nastavenie Borg.",
-      "noBorgInWizard": "Borg nie je dostupný pre úlohy prepojené s PVE.",
+      "noBorgInWizard": "Zatiaľ nie je nastavený žiadny Borg repozitár.",
       "noPbsInDialog": "Úprava PBS cieľa je dostupná cez nastavenie PBS.",
       "noPbsInWizard": "Zatiaľ nie je nastavený žiadny PBS repozitár.",
       "not": "nie",
@@ -5677,7 +5677,8 @@
       "sshKeyHelpMessage": "Cesta súkromného kľúča na tomto hostiteľovi.Použite {action}, potom skontrolujte a pridajte zobrazený riadok verejného kľúča do ~/.ssh/authorized_keys vzdialeného používateľa.",
       "sshKeySetupHelp": "Vytvorí kľúč na zadanej lokálnej ceste, ak žiadny neexistuje;inak prečíta svoj verejný kľúč.Na vzdialenom hostiteľovi nie je nainštalovaný žiadny kľúč.",
       "sshKeySetupTitle": "Nastavenie kľúča SSH",
-      "sshUserHelpMessage": "Vzdialený účet používaný na prístup k úložisku Borg, napríklad Borg."
+      "sshUserHelpMessage": "Vzdialený účet používaný na prístup k úložisku Borg, napríklad Borg.",
+      "adminMustAddDestination": "Nie je uložený žiadny cieľ tohto typu. Musí ho pridať správca."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Zistené z PVE úložiska",
@@ -5834,7 +5835,27 @@
       "defaultRemove": "Cesta {value} je predvolená a nedá sa odstrániť.",
       "defaultAdd": "Cesta {value} je predvolená; nemusíte ju pridávať.",
       "keyImport": "V {value} nie je uložený súbor s kľúčom PBS. Najprv ho naimportujte.",
-      "storageMismatch": "Úložisko sa nezhoduje: úloha PVE používa {value}, požiadavka uvádza {other}."
+      "storageMismatch": "Úložisko sa nezhoduje: úloha PVE používa {value}, požiadavka uvádza {other}.",
+      "pbsDestinationFields": "neplatný server, datastore, používateľ alebo odtlačok",
+      "pbsStorageNameTaken": "tento názov už používa úložisko PBS v Proxmoxe",
+      "pbsPasswordChanged": "heslo je povinné, ak sa zmení server, datastore, používateľ alebo odtlačok",
+      "pbsFingerprint": "neplatný pbs_fingerprint",
+      "pbsUnknownDestination": "neznámy cieľ PBS",
+      "sshUser": "neplatný používateľ SSH",
+      "sshHost": "neplatný hostiteľ SSH",
+      "sshKeyPath": "neplatná cesta ku kľúču SSH",
+      "sshPortInvalid": "neplatný port SSH",
+      "repositoryInvalid": "neplatný repozitár",
+      "repositoryPathInvalid": "neplatná cesta k repozitáru",
+      "sshRepositoryPath": "repozitár ssh:// potrebuje cestu",
+      "repositoryFormat": "repozitár musí byť absolútna cesta alebo adresa ssh://",
+      "newKeyDirectory": "nové kľúče SSH sa vytvárajú v /root/.ssh",
+      "sshReservedName": "ssh používa tento názov pre iný súbor",
+      "calendarInvalid": "neplatný výraz OnCalendar",
+      "invalidCharacters": "neplatné znaky v {value}",
+      "pbsKeyfileFormat": "Tento súbor nie je šifrovací kľúč PBS.",
+      "destinationNotSaved": "Zálohy do neuloženého cieľa môže posielať iba správca.",
+      "notUsbDrive": "Nie je to jednotka USB."
     },
     "errors": {
       "backendNoStagingPath": "Cieľ nevrátil cestu k dočasným súborom.",

@@ -51,7 +51,7 @@
         {
           "calloutInfo": {
             "title": "Chi vede la scheda",
-            "body": "La scheda compare quando il profilo dell’account include l’area <strong>Backup</strong>. Creare, eseguire, modificare, ripristinare, scaricare, visualizzare il contenuto di un backup o eliminarlo richiede l’azione <strong>Gestire i backup</strong>, così come gestire le connessioni PBS e modificare <strong>Conservazione dei backup sullo storage</strong>. Senza di essa le viste sono in sola lettura e questi pulsanti non compaiono. I profili sono descritti in <accessLink>Utenti e profili</accessLink>. Il <pbsMonitorLink>Monitor di un host Proxmox Backup Server</pbsMonitorLink> ha le proprie schede e non ha la scheda Backup."
+            "body": "La scheda compare quando il profilo dell’account include l’area <strong>Backup</strong>. Creare, eseguire, modificare, visualizzare il contenuto di un backup o eliminarlo richiede l’azione <strong>Gestire i backup</strong>, così come modificare <strong>Conservazione dei backup sullo storage</strong>. Senza di essa le viste sono in sola lettura e questi pulsanti non compaiono. Le attività e i backup manuali usano le destinazioni salvate da un amministratore. L’aggiunta o la rimozione di destinazioni, il ripristino o il download di un backup, la modifica, la rimozione o il download del file di chiavi PBS installato e il piano di ripristino nella vista del contenuto sono riservati agli amministratori. I profili sono descritti in <accessLink>Utenti e profili</accessLink>. Il <pbsMonitorLink>Monitor di un host Proxmox Backup Server</pbsMonitorLink> ha le proprie schede e non ha la scheda Backup."
           }
         }
       ]

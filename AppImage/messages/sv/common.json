@@ -5494,7 +5494,7 @@
       "namePassphraseLocked": "Lagrets namn och lösenordsfras är låsta medan jobb använder denna destination.",
       "namespaceHelp": "Lämna tomt för att använda datastorets rot. Separera nästlade namnrymder med /, till exempel hosts/pve1.",
       "noBorgInDialog": "Borg-destinationsredigering är tillgänglig från Borg-inställningsflödet.",
-      "noBorgInWizard": "Borg är inte tillgänglig för PVE-anknutna jobb.",
+      "noBorgInWizard": "Inga Borg-förråd har konfigurerats ännu.",
       "noPbsInDialog": "PBS-destinationsredigering är tillgänglig från PBS-inställningsflödet.",
       "noPbsInWizard": "Inga PBS-förråd har konfigurerats ännu.",
       "not": "inte",
@@ -5526,7 +5526,8 @@
       "sshKeyHelpMessage": "Privat nyckelsökväg på denna värd. Använd {action}, granska och lägg sedan till den offentliga nyckelraden som visas till fjärranvändarens ~/.ssh/authorized_keys.",
       "sshKeySetupHelp": "Skapar en nyckel vid den angivna lokala sökvägen om ingen finns; annars läser dess publika nyckel. Ingen nyckel är installerad på fjärrvärden.",
       "sshKeySetupTitle": "SSH-nyckelinställning",
-      "sshUserHelpMessage": "Fjärrkonto som används för att komma åt Borg-förvaret, till exempel borg."
+      "sshUserHelpMessage": "Fjärrkonto som används för att komma åt Borg-förvaret, till exempel borg.",
+      "adminMustAddDestination": "Det finns inget sparat mål av den här typen. En administratör måste lägga till ett."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Upptäckt från PVE-lagring",
@@ -6298,7 +6299,27 @@
       "defaultRemove": "{value} är den inbyggda standarden och kan inte tas bort",
       "defaultAdd": "{value} är den inbyggda standarden; den behöver inte läggas till",
       "keyImport": "Ingen PBS-nyckelfil är installerad i {value}. Importera nyckelfilen först.",
-      "storageMismatch": "lagringen för PVE-jobbet stämmer inte (jobbet använder {value}, payload anger {other})"
+      "storageMismatch": "lagringen för PVE-jobbet stämmer inte (jobbet använder {value}, payload anger {other})",
+      "pbsDestinationFields": "ogiltig server, datastore, användare eller fingeravtryck",
+      "pbsStorageNameTaken": "en PBS-lagring i Proxmox använder redan det här namnet",
+      "pbsPasswordChanged": "lösenord krävs när server, datastore, användare eller fingeravtryck ändras",
+      "pbsFingerprint": "ogiltigt pbs_fingerprint",
+      "pbsUnknownDestination": "okänt PBS-mål",
+      "sshUser": "ogiltig SSH-användare",
+      "sshHost": "ogiltig SSH-värd",
+      "sshKeyPath": "ogiltig sökväg till SSH-nyckel",
+      "sshPortInvalid": "ogiltig SSH-port",
+      "repositoryInvalid": "ogiltigt arkiv",
+      "repositoryPathInvalid": "ogiltig arkivsökväg",
+      "sshRepositoryPath": "ett ssh://-arkiv behöver en sökväg",
+      "repositoryFormat": "arkivet måste vara en absolut sökväg eller en ssh://-adress",
+      "newKeyDirectory": "nya SSH-nycklar skapas i /root/.ssh",
+      "sshReservedName": "ssh använder det här namnet för en annan fil",
+      "calendarInvalid": "ogiltigt OnCalendar-uttryck",
+      "invalidCharacters": "ogiltiga tecken i {value}",
+      "pbsKeyfileFormat": "Den här filen är inte en krypteringsnyckel för PBS.",
+      "destinationNotSaved": "Endast en administratör kan skicka säkerhetskopior till ett mål som inte är sparat.",
+      "notUsbDrive": "Det här är inte en USB-enhet."
     }
   },
   "healthStatus": {

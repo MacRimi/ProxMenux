@@ -146,7 +146,19 @@ class RouteClassification(unittest.TestCase):
                 ("/api/oci/installed/<app_id>/update-auth-key", "POST", "guests"),
                 ("/api/oci/installed/<app_id>/adopt", "POST", "guests"),
                 ("/api/oci/deploy", "POST", "execute"),
-                ("/api/host-backups/pbs-encryption/download-keyfile", "GET", "backup"),
+                ("/api/host-backups/pbs-encryption/download-keyfile", "GET", "admin"),
+                ("/api/host-backups/archives/<path:archive_id>/download", "GET", "admin"),
+                ("/api/host-backups/remote-archives/export/<task_id>/download", "GET", "admin"),
+                ("/api/host-backups/remote-archives/export", "POST", "admin"),
+                ("/api/host-backups/remote-archives/export/<task_id>", "GET", "view"),
+                ("/api/host-backups/archives/<path:archive_id>", "DELETE", "backup"),
+                ("/api/host-backups/manual-run", "POST", "backup"),
+                ("/api/host-backups/restore/prepare", "POST", "admin"),
+                ("/api/host-backups/restore/cleanup", "POST", "admin"),
+                ("/api/host-backups/archives/<path:archive_id>/preflight", "POST", "admin"),
+                ("/api/host-backups/archives/<path:archive_id>/prepare-restore", "POST", "admin"),
+                ("/api/host-backups/restore/status", "GET", "view"),
+                ("/api/host-backups/restore/dismiss", "POST", "backup"),
                 ("/api/notifications/settings", "GET", "admin"),
                 ("/api/system/power/reboot", "POST", "admin"),
                 ("/api/auth/profile", "PUT", permissions.SELF),
@@ -367,12 +379,23 @@ class Enforcement(unittest.TestCase):
             self.assertFalse(consume(ticket(), "terminal"))
             self.assertTrue(consume(ticket(), "execute"))
             download = self.client.get(f"/api/host-backups/pbs-encryption/download-keyfile?ticket={ticket()}")
-            self.assertEqual(download.status_code, 200)
+            self.assertEqual(download.status_code, 401)
             once = ticket()
             self.assertTrue(consume(once, "update"))
             self.assertFalse(consume(once, "update"))  # single use
         with self.as_profile("observer"):
             self.assertEqual(self.call("POST", "/api/terminal/ticket"), 403)
+
+    def test_only_an_administrator_downloads_what_carries_the_secrets(self):
+        endpoint = "/api/host-backups/pbs-encryption/download-keyfile"
+        ticket = lambda: self.client.post("/api/terminal/ticket",
+                                          headers={"Authorization": f"Bearer {self.token}"}).json["ticket"]
+        for profile, statuses in (("admin", (200, 200)), ("operator", (403, 401)),
+                                  ("operator_no_terminal", (403, 401)),
+                                  (permissions.custom_profile(["backup"], ["backup"]), (403, 401))):
+            with self.subTest(profile=profile), self.as_profile(profile):
+                self.assertEqual((self.call("GET", endpoint),
+                                  self.client.get(f"{endpoint}?ticket={ticket()}").status_code), statuses)
 
 
 if __name__ == "__main__":

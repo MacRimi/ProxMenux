@@ -35,6 +35,7 @@ from hardware_monitor import SUPPLY_VOLTAGE_ERROR_KEY
 # Import centralized startup grace management
 # This provides a single source of truth for all grace period logic
 import startup_grace
+import journal_search
 
 # Serializes JournalWatcher emits: held cluster events fire from a timer.
 _JOURNAL_EMIT_LOCK = threading.RLock()
@@ -229,6 +230,10 @@ def _new_post_install_update_versions(
     return available
 
 
+_DEVICE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,63}')
+_SMART_ATTRIBUTE_CHANGE = re.compile(r'SMART (Usage|Prefailure) Attribute: .* changed from')
+
+
 def capture_journal_context(keywords: list, lines: int = 30,
                             since: str = "5 minutes ago") -> str:
     """Capture relevant journal lines for AI context enrichment.
@@ -250,42 +255,10 @@ def capture_journal_context(keywords: list, lines: int = 30,
             lines=30
         )
     """
-    if not keywords:
-        return ""
-    
-    try:
-        # Build grep pattern from keywords
-        pattern = "|".join(re.escape(k) for k in keywords if k)
-        if not pattern:
-            return ""
-        
-        # Use journalctl with grep to filter relevant lines
-        # Use -b 0 to only include logs from the current boot (not previous boots)
-        # smartd logs every change of a normalized attribute value ("SMART
-        # Usage Attribute: 194 Temperature_Celsius changed from 61 to 62"):
-        # routine readings, not evidence of a fault.
-        cmd = (
-            f"journalctl -b 0 --since='{since}' --no-pager -n 500 2>/dev/null | "
-            f"grep -vE 'SMART (Usage|Prefailure) Attribute: .* changed from' | "
-            f"grep -iE '{pattern}' | tail -n {lines}"
-        )
-        
-        result = subprocess.run(
-            cmd,
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-        
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip()
-        return ""
-    except subprocess.TimeoutExpired:
-        return ""
-    except Exception as e:
-        # Silently fail - journal context is optional
-        return ""
+    # smartd logs every change of a normalized attribute value ("SMART
+    # Usage Attribute: 194 Temperature_Celsius changed from 61 to 62"):
+    # routine readings, not evidence of a fault.
+    return journal_search.matching_lines(keywords, since, lines, exclude=_SMART_ATTRIBUTE_CHANGE)
 
 
 # Errors fstrim reports for a filesystem whose device cannot discard.
@@ -844,7 +817,7 @@ class JournalWatcher:
         self._check_kernel_critical(msg, syslog_id, priority, entry)
         # systemd names the unit its messages are about in UNIT.
         self._check_service_failure(msg, entry.get('UNIT') or unit, entry.get('INVOCATION_ID', ''))
-        self._check_disk_io(msg, syslog_id, priority)
+        self._check_disk_io(msg, syslog_id, priority, entry)
         self._check_cluster_events(msg, syslog_id)
         self._check_system_shutdown(msg, syslog_id)
         self._check_permission_change(msg, syslog_id)
@@ -1457,7 +1430,7 @@ class JournalWatcher:
                 continue
         return ''
     
-    def _check_disk_io(self, msg: str, syslog_id: str, priority: int):
+    def _check_disk_io(self, msg: str, syslog_id: str, priority: int, entry: Optional[Dict] = None):
         """
         Detect disk I/O errors from kernel messages.
         
@@ -1469,7 +1442,13 @@ class JournalWatcher:
         silently ignored -- transient ATA/SCSI bus noise is extremely
         common and does not indicate disk failure.
         """
-        if syslog_id != 'kernel' and priority > 3:
+        # Any user can write to the journal with any identifier and priority;
+        # only journald sets the transport. A journal entry must come from
+        # the kernel itself.
+        if entry is not None:
+            if str(entry.get('_TRANSPORT', '') or '') != 'kernel':
+                return
+        elif syslog_id != 'kernel' and priority > 3:
             return
         
         # The kernel writes "dev sdf1, logical block ...": the name stops
@@ -1493,6 +1472,9 @@ class JournalWatcher:
                 resolved = self._resolve_ata_to_disk(raw_device)
             else:
                 resolved = re.sub(r'\d+$', '', raw_device) if raw_device.startswith('sd') else raw_device
+            # A block device or ATA port name; anything else is not one.
+            if not (_DEVICE_NAME.fullmatch(raw_device) and _DEVICE_NAME.fullmatch(resolved or '')):
+                continue
             
             # ── ALWAYS persist the observation, regardless of severity ──
             # The disk_observation_contract is explicit (memory note

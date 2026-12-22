@@ -232,7 +232,7 @@
     "actionItems": [
       "<strong>Run scripts and tools</strong>: ProxMenux scripts, Lynis, SMART tests, audit runs and app deployments.",
       "<strong>Control VMs and LXC</strong>: start, stop and edit guests and their apps.",
-      "<strong>Manage backups</strong>: backup jobs of the host and the guests, PBS servers, restores and archive downloads.",
+      "<strong>Manage backups</strong>: backup jobs of the host and the guests, sent to the destinations an administrator set up. Adding or removing destinations and PBS connections, restoring or downloading a host backup, and changing, removing or downloading an installed PBS encryption key are reserved for administrators.",
       "<strong>Update</strong>: updates of the host, of ProxMenux, of LXC and of apps.",
       "<strong>Open terminals</strong>: terminals of the host, of LXC and of VMs."
     ],

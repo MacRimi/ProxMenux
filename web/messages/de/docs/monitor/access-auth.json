@@ -230,7 +230,7 @@
     "actionItems": [
       "<strong>Skripte und Werkzeuge ausführen</strong>: ProxMenux scripts, Lynis, SMART-Tests, Prüfläufe und App-Bereitstellungen.",
       "<strong>VMs und LXC steuern</strong>: Gäste und ihre Apps starten, stoppen und bearbeiten.",
-      "<strong>Backups verwalten</strong>: Backup-Jobs des Hosts und der Gäste, PBS-Server, Wiederherstellungen und Archiv-Downloads.",
+      "<strong>Backups verwalten</strong>: Backup-Jobs des Hosts und der Gäste, gesendet an die Ziele, die ein Administrator eingerichtet hat. Ziele und PBS-Verbindungen hinzufügen oder entfernen, ein Host-Backup wiederherstellen oder herunterladen sowie den installierten PBS-Verschlüsselungsschlüssel ändern, entfernen oder herunterladen ist Administratoren vorbehalten.",
       "<strong>Aktualisieren</strong>: Updates des Hosts, von ProxMenux, von LXC und von Apps.",
       "<strong>Terminals öffnen</strong>: Terminals des Hosts, von LXC und von VMs."
     ],

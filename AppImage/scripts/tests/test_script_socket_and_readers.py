@@ -126,7 +126,7 @@ class ScriptNeeds(unittest.TestCase):
 
     def test_each_script_needs_what_its_page_asks(self):
         for script, need in (("post_install/update_post_install_function.sh", "update"),
-                             ("backup_restore/restore/monitor_apply.sh", "backup"),
+                             ("backup_restore/restore/monitor_apply.sh", "admin"),
                              ("utilities/proxmox_update.sh", "update"),
                              ("security/lynis_installer.sh", "execute"),
                              ("gpu_tpu/switch_gpu_mode_direct.sh", "execute")):

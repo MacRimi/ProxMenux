@@ -232,7 +232,7 @@
     "actionItems": [
       "<strong>Ejecutar scripts y herramientas</strong>: scripts de ProxMenux, Lynis, pruebas SMART, ejecuciones de la auditoría y despliegues de apps.",
       "<strong>Controlar VMs y LXC</strong>: arrancarlos, detenerlos y editarlos, junto con sus apps.",
-      "<strong>Gestionar backups</strong>: trabajos de backup del host, de las VM y de los LXC, servidores PBS, restauraciones y descargas de archivos.",
+      "<strong>Gestionar backups</strong>: trabajos de backup del host, de las VM y de los LXC, enviados a los destinos que haya configurado un administrador. Añadir o eliminar destinos y conexiones de PBS, restaurar o descargar un backup del host, y cambiar, eliminar o descargar la clave de cifrado de PBS instalada queda reservado a los administradores.",
       "<strong>Actualizar</strong>: actualizaciones del host, de ProxMenux, de los LXC y de las apps.",
       "<strong>Abrir terminales</strong>: terminales del host, de los LXC y de las VMs."
     ],

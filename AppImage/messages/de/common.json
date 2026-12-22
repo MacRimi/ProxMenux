@@ -5494,7 +5494,7 @@
       "namePassphraseLocked": "Repository-Name und Passphrase sind gesperrt, während Jobs dieses Ziel verwenden.",
       "namespaceHelp": "Leer lassen, um das Stammverzeichnis des Datenspeichers zu verwenden. Verschachtelte Namespaces mit / trennen, zum Beispiel hosts/pve1.",
       "noBorgInDialog": "Die Bearbeitung von Borg-Zielen ist im Borg-Setup-Flow verfügbar.",
-      "noBorgInWizard": "Borg ist für PVE-bezogene Jobs nicht verfügbar.",
+      "noBorgInWizard": "Es sind noch keine Borg-Repositorys konfiguriert.",
       "noPbsInDialog": "Die Bearbeitung von PBS-Zielen ist im PBS-Setup-Ablauf verfügbar.",
       "noPbsInWizard": "Es sind noch keine PBS-Repositorys konfiguriert.",
       "not": "nicht",
@@ -5526,7 +5526,8 @@
       "sshKeyHelpMessage": "Pfad des privaten Schlüssels auf diesem Host. Verwenden Sie {action}, überprüfen Sie dann die angezeigte Public-Key-Zeile und fügen Sie sie zu ~/.ssh/authorized_keys des Remote-Benutzers hinzu.",
       "sshKeySetupHelp": "Erstellt einen Schlüssel im angegebenen lokalen Pfad, wenn keiner vorhanden ist. Andernfalls liest es seinen öffentlichen Schlüssel. Auf dem Remote-Host ist kein Schlüssel installiert.",
       "sshKeySetupTitle": "SSH-Schlüsseleinrichtung",
-      "sshUserHelpMessage": "Remote-Konto, das für den Zugriff auf das Borg-Repository verwendet wird, zum Beispiel borg."
+      "sshUserHelpMessage": "Remote-Konto, das für den Zugriff auf das Borg-Repository verwendet wird, zum Beispiel borg.",
+      "adminMustAddDestination": "Kein gespeichertes Ziel dieses Typs. Ein Administrator muss eines hinzufügen."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Aus PVE-Speicher erkannt",
@@ -6298,7 +6299,27 @@
       "defaultRemove": "{value} ist der integrierte Standard und kann nicht entfernt werden",
       "defaultAdd": "{value} ist der integrierte Standard; er muss nicht hinzugefügt werden",
       "keyImport": "Unter {value} ist keine PBS-Schlüsseldatei installiert. Importieren Sie zuerst die Schlüsseldatei.",
-      "storageMismatch": "Speicher des PVE-Auftrags stimmt nicht überein (Auftrag verwendet {value}, Nutzdaten geben {other} an)"
+      "storageMismatch": "Speicher des PVE-Auftrags stimmt nicht überein (Auftrag verwendet {value}, Nutzdaten geben {other} an)",
+      "pbsDestinationFields": "ungültiger Server, Datastore, Benutzer oder Fingerabdruck",
+      "pbsStorageNameTaken": "ein Proxmox-PBS-Speicher verwendet diesen Namen bereits",
+      "pbsPasswordChanged": "das Passwort ist erforderlich, wenn sich Server, Datastore, Benutzer oder Fingerabdruck ändern",
+      "pbsFingerprint": "ungültiger pbs_fingerprint",
+      "pbsUnknownDestination": "unbekanntes PBS-Ziel",
+      "sshUser": "ungültiger SSH-Benutzer",
+      "sshHost": "ungültiger SSH-Host",
+      "sshKeyPath": "ungültiger SSH-Schlüsselpfad",
+      "sshPortInvalid": "ungültiger SSH-Port",
+      "repositoryInvalid": "ungültiges Repository",
+      "repositoryPathInvalid": "ungültiger Repository-Pfad",
+      "sshRepositoryPath": "ein ssh://-Repository braucht einen Pfad",
+      "repositoryFormat": "das Repository muss ein absoluter Pfad oder eine ssh://-Adresse sein",
+      "newKeyDirectory": "neue SSH-Schlüssel werden in /root/.ssh erstellt",
+      "sshReservedName": "ssh verwendet diesen Namen für eine andere Datei",
+      "calendarInvalid": "ungültiger OnCalendar-Ausdruck",
+      "invalidCharacters": "ungültige Zeichen in {value}",
+      "pbsKeyfileFormat": "Diese Datei ist kein PBS-Verschlüsselungsschlüssel.",
+      "destinationNotSaved": "Nur ein Administrator kann Backups an ein Ziel senden, das nicht gespeichert ist.",
+      "notUsbDrive": "Das ist kein USB-Laufwerk."
     }
   },
   "healthStatus": {

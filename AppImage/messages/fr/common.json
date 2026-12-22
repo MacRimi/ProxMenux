@@ -5494,7 +5494,7 @@
       "namePassphraseLocked": "Le nom du dépôt et la phrase secrète sont verrouillés tant que des tâches utilisent cette destination.",
       "namespaceHelp": "Laissez vide pour utiliser la racine de la banque de données. Séparez les espaces de noms imbriqués par /, par exemple hosts/pve1.",
       "noBorgInDialog": "La modification d'une destination Borg se fait depuis l'assistant de configuration Borg.",
-      "noBorgInWizard": "Borg n'est pas disponible pour les tâches rattachées à PVE.",
+      "noBorgInWizard": "Aucun dépôt Borg configuré pour le moment.",
       "noPbsInDialog": "La modification d'une destination PBS se fait depuis l'assistant de configuration PBS.",
       "noPbsInWizard": "Aucun dépôt PBS configuré pour le moment.",
       "not": "pas",
@@ -5526,7 +5526,8 @@
       "sshKeyHelpMessage": "Chemin de la clé privée sur cet hôte. Utilisez {action}, puis vérifiez et ajoutez la ligne de clé publique affichée au ~/.ssh/authorized_keys de l'utilisateur distant.",
       "sshKeySetupHelp": "Crée une clé au chemin local indiqué s'il n'en existe pas ; sinon, lit sa clé publique. Aucune clé n'est installée sur l'hôte distant.",
       "sshKeySetupTitle": "Configuration de la clé SSH",
-      "sshUserHelpMessage": "Compte distant utilisé pour accéder au dépôt Borg, par exemple borg."
+      "sshUserHelpMessage": "Compte distant utilisé pour accéder au dépôt Borg, par exemple borg.",
+      "adminMustAddDestination": "Aucune destination de ce type n'est enregistrée. Un administrateur doit en ajouter une."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Détecté depuis le stockage PVE",
@@ -6298,7 +6299,27 @@
       "defaultRemove": "{value} est la valeur par défaut intégrée et ne peut pas être supprimée",
       "defaultAdd": "{value} est la valeur par défaut intégrée ; inutile de l'ajouter",
       "keyImport": "Aucun fichier de clé PBS n'est installé dans {value}. Importez d'abord le fichier de clé.",
-      "storageMismatch": "Incohérence du stockage de la tâche PVE (la tâche utilise {value}, la requête indique {other})"
+      "storageMismatch": "Incohérence du stockage de la tâche PVE (la tâche utilise {value}, la requête indique {other})",
+      "pbsDestinationFields": "serveur, datastore, utilisateur ou empreinte non valide",
+      "pbsStorageNameTaken": "un stockage PBS de Proxmox utilise déjà ce nom",
+      "pbsPasswordChanged": "le mot de passe est requis si le serveur, le datastore, l’utilisateur ou l’empreinte change",
+      "pbsFingerprint": "pbs_fingerprint non valide",
+      "pbsUnknownDestination": "destination PBS inconnue",
+      "sshUser": "utilisateur SSH non valide",
+      "sshHost": "hôte SSH non valide",
+      "sshKeyPath": "chemin de clé SSH non valide",
+      "sshPortInvalid": "port SSH non valide",
+      "repositoryInvalid": "dépôt non valide",
+      "repositoryPathInvalid": "chemin de dépôt non valide",
+      "sshRepositoryPath": "un dépôt ssh:// nécessite un chemin",
+      "repositoryFormat": "le dépôt doit être un chemin absolu ou une adresse ssh://",
+      "newKeyDirectory": "les nouvelles clés SSH sont créées dans /root/.ssh",
+      "sshReservedName": "ssh utilise ce nom pour un autre fichier",
+      "calendarInvalid": "expression OnCalendar non valide",
+      "invalidCharacters": "caractères non valides dans {value}",
+      "pbsKeyfileFormat": "Ce fichier n'est pas une clé de chiffrement PBS.",
+      "destinationNotSaved": "Seul un administrateur peut envoyer des sauvegardes vers une destination non enregistrée.",
+      "notUsbDrive": "Ce n'est pas un lecteur USB."
     }
   },
   "healthStatus": {

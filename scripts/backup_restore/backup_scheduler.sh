@@ -121,7 +121,7 @@ _job_env_get() {
   f=$(_job_file "$id")
   [[ -f "$f" ]] || return 1
   raw=$(grep -E "^${key}=" "$f" | head -1 | cut -d'=' -f2-)
-  eval "echo $raw" 2>/dev/null || echo "$raw"
+  hb_unquote_env_value "$raw"
 }
 
 _set_job_enabled() {

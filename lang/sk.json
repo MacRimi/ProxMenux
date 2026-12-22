@@ -10170,6 +10170,7 @@
   "This menu requires Proxmox Backup Server.": "Táto ponuka vyžaduje Proxmox Backup Server.",
   "This might indicate network connectivity issues.": "Môže to znamenať problém so sieťovým pripojením.",
   "This monitor uses a privileged LXC, shares processes and network with Proxmox and disables AppArmor in the CT. It uses the IP address and firewall of the host. A compromised image could affect the host; do not expose its web UI to the Internet.": "Tento monitor používa privilegovaný kontajner LXC, zdieľa procesy a sieť s Proxmoxom a vypína AppArmor v kontajneri. Používa IP adresu a firewall hostiteľa. Napadnutý obraz by mohol ohroziť hostiteľa. Jeho webové rozhranie nevystavujte na internet.",
+  "This name is already in use. Choose another one.": "Tento názov sa už používa. Vyberte iný.",
   "This node architecture is outside the supported scope.": "Architektúra tohto uzla nie je podporovaná.",
   "This node has {host} MB of RAM, so {fitted} MB are proposed instead of {wanted} MB.": "Tento uzol má {host} MB RAM, preto sa namiesto {wanted} MB navrhuje {fitted} MB.",
   "This only removes the schedule. Existing backup archives are NOT deleted.": "Týmto sa odstráni iba plán. Existujúce zálohy NEBUDÚ vymazané.",

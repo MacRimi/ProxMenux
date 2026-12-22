@@ -229,8 +229,8 @@
     "customIntro": "Un profil personnalisé combine au moins une zone avec l'une des cinq actions. L'administration ne fait pas partie d'un profil personnalisé.",
     "actionItems": [
       "<strong>Exécuter des scripts et des outils</strong> : ProxMenux scripts, Lynis, tests SMART, exécutions d'audit et déploiements d'applications.",
-      "documentation technique ProxMenux pour les utilisateurs de Proxmox VE.Conservez les noms de produits, les commandes, les chemins, les variables et les espaces réservés. Traduction : <strong>Contrôler les VM et les LXC</strong> : démarrez, arrêtez et modifiez les invités et leurs applications.",
-      "<strong>Gérer les sauvegardes</strong> : tâches de sauvegarde de l'hôte et des invités, serveurs PBS, restaurations et téléchargements d'archives.",
+      "<strong>Contrôler les VM et les LXC</strong> : démarrez, arrêtez et modifiez les invités et leurs applications.",
+      "<strong>Gérer les sauvegardes</strong> : tâches de sauvegarde de l'hôte et des invités, envoyées vers les destinations configurées par un administrateur. Ajouter ou supprimer des destinations et des connexions PBS, restaurer ou télécharger une sauvegarde de l'hôte, et modifier, supprimer ou télécharger la clé de chiffrement PBS installée sont réservés aux administrateurs.",
       "<strong>Mettre à jour</strong> : mises à jour de l'hôte, de ProxMenux, de LXC et des applications.",
       "<strong>Ouvrir des terminaux</strong> : terminaux de l'hôte, de LXC et des VM."
     ],

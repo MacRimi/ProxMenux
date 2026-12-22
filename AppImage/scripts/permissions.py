@@ -125,9 +125,11 @@ _READING = {
     # What an application prints may include its passwords, or a login link.
     "/api/lxc/<int:vmid>/console-log": "guests",
     "/api/oci/installed/<app_id>/logs": "guests",
-    "/api/host-backups/archives/<path:archive_id>/download": "backup",
-    "/api/host-backups/pbs-encryption/download-keyfile": "backup",
-    "/api/host-backups/remote-archives/export/<task_id>/download": "backup",
+    # A host backup holds the secrets of the host, as the encryption key
+    # of PBS does: taking one away administers the Monitor.
+    "/api/host-backups/archives/<path:archive_id>/download": "admin",
+    "/api/host-backups/pbs-encryption/download-keyfile": "admin",
+    "/api/host-backups/remote-archives/export/<task_id>/download": "admin",
 }
 
 # The areas whose pages read a route, by rule prefix: the longest one that
@@ -245,9 +247,27 @@ _ACTION = {
     "/api/oci/installed/<app_id>/adopt": "guests",
     # Backups.
     "/api/host-backups/": "backup",
+    # An export is only there to be downloaded.
+    "/api/host-backups/remote-archives/export": "admin",
+    # Where backups go and the PBS key they are encrypted with are chosen
+    # by an administrator: a backup holds the secrets of the host.
+    "/api/host-backups/destinations/local": "admin",
+    "/api/host-backups/destinations/borg": "admin",
+    "/api/host-backups/destinations/pbs": "admin",
+    "/api/host-backups/ssh-keys/generate": "admin",
+    "/api/host-backups/usb-drives/format": "admin",
+    "/api/host-backups/pbs-encryption/remove": "admin",
+    "/api/host-backups/pbs-encryption/set-escrow-mode": "admin",
+    "/api/host-backups/pbs-encryption/passphrase": "admin",
+    # Restoring a host backup rewrites the host as root, whatever it holds.
+    "/api/host-backups/restore/prepare": "admin",
+    "/api/host-backups/restore/cleanup": "admin",
+    "/api/host-backups/archives/<path:archive_id>/preflight": "admin",
+    "/api/host-backups/archives/<path:archive_id>/prepare-restore": "admin",
     "/api/vm-backup-jobs": "backup",
     "/api/vm-backup-storages/": "backup",
-    "/api/pbs/servers": "backup",
+    # A saved connection carries its API token.
+    "/api/pbs/servers": "admin",
     "/api/vms/<int:vmid>/backup": "backup",
     "/api/vms/<int:vmid>/backups/": "backup",
     # Updates.
@@ -267,6 +287,8 @@ _ACTION = {
 _METHOD_ACTION = {
     # Removing an app destroys its container, as removing a guest does.
     ("DELETE", "/api/oci/installed/<app_id>"): "admin",
+    # Dropping the recovery copy of the PBS key, as escrow "none" does.
+    ("DELETE", "/api/host-backups/pbs-recovery/setup"): "admin",
 }
 
 

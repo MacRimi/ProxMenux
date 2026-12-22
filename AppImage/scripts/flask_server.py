@@ -45,6 +45,7 @@ import shlex
 import shutil
 import socket
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,8 @@ import hardware_sysfs
 import soc_gpu_stats
 import cpu_sensors
 import net_if_status
+import journal_search
+import borg_safety
 from health_persistence import health_persistence
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -1446,6 +1449,11 @@ def get_current_latency(target='gateway'):
         return {'target': target, 'latency_avg': None, 'status': 'error'}
 
 
+_HEALTH_JOURNAL_NOISE = re.compile(
+    r'AppRun\[|proxmenux-auth|\[HealthPersistence\]|\[ProxMenux\]|\[NotificationManager\]|\[AIEnhancer\]'
+    r'|proxmenux-monitor\.service|SMART (Usage|Prefailure) Attribute: .* changed from')
+
+
 def _capture_health_journal_context(categories: list, reason: str = '') -> str:
     """Capture journal context relevant to health issues.
     
@@ -1506,45 +1514,12 @@ def _capture_health_journal_context(categories: list, reason: str = '') -> str:
     if not keywords:
         return ""
     
-    try:
-        # Build grep pattern
-        pattern = "|".join(re.escape(k) for k in keywords if k)
-        if not pattern:
-            return ""
-        
-        # Capture recent journal entries matching keywords.
-        # Use -b 0 to only include logs from the current boot.
-        # Filter out the Monitor's own stdout (AppRun, [HealthPersistence],
-        # proxmenux-auth, etc.) BEFORE keyword matching — otherwise a startup
-        # line like "[HealthPersistence] Database initialized with 13 tables"
-        # leaks into the AI context because grep -iE 'ata' matches the
-        # substring "ata" in "dATAbase". Self-logs are never system evidence.
-        #
-        # Also exclude systemd actions on the proxmenux-monitor unit itself
-        # (e.g. "proxmenux-monitor.service: Killed process 2010621 with
-        # signal SIGKILL"). When a kernel event fires within the same
-        # 10-min window as one of our own watchdog kills, the SIGKILL
-        # line would otherwise leak into the journal_context and the AI
-        # would paste it under the unrelated event as "📝 Log: …".
-        cmd = (
-            f"journalctl -b 0 --since='10 minutes ago' --no-pager -n 500 2>/dev/null | "
-            f"grep -vE 'AppRun\\[|proxmenux-auth|\\[HealthPersistence\\]|\\[ProxMenux\\]|\\[NotificationManager\\]|\\[AIEnhancer\\]|proxmenux-monitor\\.service|SMART (Usage|Prefailure) Attribute: .* changed from' | "
-            f"grep -iE '{pattern}' | tail -n 30"
-        )
-        
-        result = subprocess.run(
-            cmd,
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-        
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip()
-        return ""
-    except Exception:
-        return ""
+    # The Monitor's own output (AppRun, [HealthPersistence], proxmenux-auth...)
+    # is never system evidence: a line like "[HealthPersistence] Database
+    # initialized" would otherwise match "ata" in "dATAbase". Systemd actions
+    # on the Monitor's own unit, such as a watchdog SIGKILL, are left out too,
+    # or the AI would quote them under an unrelated event.
+    return journal_search.matching_lines(keywords, '10 minutes ago', 30, exclude=_HEALTH_JOURNAL_NOISE)
 
 
 def _health_collector_loop():
@@ -18181,6 +18156,9 @@ _BACKUP_DEFAULT_DUMP_DIRS = ('/var/lib/vz/dump',)
 _BACKUP_FILENAME_RE = re.compile(r'^([A-Za-z0-9._-]+)-(\d{8}_\d{6})\.tar(\.zst|\.gz)?$')
 
 
+_ENV_VALUE_UNSAFE = re.compile(r'[\n\r\x00]')
+
+
 def _shell_env_line(line: str) -> str:
     """Turn a raw ``KEY=value`` pair into a shell-safe assignment.
 
@@ -18193,7 +18171,19 @@ def _shell_env_line(line: str) -> str:
     if not line or line.startswith('#') or '=' not in line:
         return line
     key, val = line.split('=', 1)
+    if _ENV_VALUE_UNSAFE.search(val):
+        raise ValueError(f'invalid characters in {key}')
     return f'{key}={shlex.quote(val)}'
+
+
+def _job_env_problem(lines: list) -> str | None:
+    """Why a job .env cannot be written, or None. The runner reads it one
+    line at a time, so a value never spans lines."""
+    for line in lines:
+        key, equals, val = line.partition('=')
+        if equals and _ENV_VALUE_UNSAFE.search(val):
+            return f'invalid characters in {key}'
+    return None
 
 
 def _parse_job_env(file_path: str) -> dict:
@@ -19030,20 +19020,54 @@ def _pbs_destination_line(dest) -> list:
     return []
 
 
-def _pbs_destination_password(dest) -> str:
-    """Secret of the destination a job was pointed at. A storage reads
-    its own `.pw` first, so a manual destination with the same name never
-    supplies it."""
-    if dest.get('source') == 'proxmox':
-        try:
-            with open(f"/etc/pve/priv/storage/{dest['name']}.pw") as f:
-                pw = f.read().strip()
-            if pw:
-                return pw
-        except OSError:
-            pass
-    return _resolve_pbs_password(dest['name'])
+def _pbs_name_safe(name: str) -> bool:
+    """A destination name that can be part of a file name: any name the
+    menu or the Monitor saved, never a path."""
+    return bool(name) and name not in ('.', '..') and '/' not in name and not any(
+        ord(c) < 32 or ord(c) == 127 for c in name)
 
+
+def _read_secret_file(path: str) -> str:
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def _pbs_manual_names() -> set:
+    """Every name in pbs-manual-configs.txt, as written: also those the list
+    of destinations folds into a storage with the same repository."""
+    try:
+        with open(f'{_BACKUP_STATE_DIR}/pbs-manual-configs.txt') as f:
+            return {line.split('|', 1)[0].strip() for line in f if '|' in line}
+    except OSError:
+        return set()
+
+
+def _pbs_destination_secret(dest) -> tuple:
+    """(password, fingerprint) of a saved destination, by the rule the
+    scheduled runner follows, so a secret only ever goes to the server it
+    was saved for. A Proxmox storage uses its own `.pw` and the fingerprint
+    of storage.cfg; a password the menu saved for it in ProxMenux counts only
+    while no destination added in ProxMenux has the same name. A destination
+    added in ProxMenux uses its own files."""
+    name = (dest or {}).get('name') or ''
+    if not _pbs_name_safe(name):
+        return '', ''
+    sidecar_pw = f'{_BACKUP_STATE_DIR}/pbs-pass-{name}.txt'
+    sidecar_fp = f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{name}.txt'
+    if dest.get('source') == 'proxmox':
+        # Its fingerprint is the one of storage.cfg, which only root writes.
+        password = _read_secret_file(f'/etc/pve/priv/storage/{name}.pw')
+        if not password and name not in _pbs_manual_names():
+            password = _read_secret_file(sidecar_pw)
+        return password, dest.get('fingerprint') or ''
+    return _read_secret_file(sidecar_pw), dest.get('fingerprint') or _read_secret_file(sidecar_fp)
+
+
+def _pbs_destination_password(dest) -> str:
+    return _pbs_destination_secret(dest)[0]
 
 def _pbs_destinations_raw() -> list:
     """PBS repos available: from /etc/pve/storage.cfg + the proxmenux
@@ -19132,7 +19156,8 @@ def _pbs_destinations_raw() -> list:
                             # A manual destination never reaches
                             # storage.cfg, so the sidecar is the only
                             # place its fingerprint exists.
-                            'fingerprint': _resolve_pbs_fingerprint(name) or None,
+                            'fingerprint': (_read_secret_file(f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{name}.txt')
+                                            if _pbs_name_safe(name) else '') or None,
                             'source': 'manual',
                         })
                         seen.add((name, repo))
@@ -19482,6 +19507,10 @@ def _capacity_borg_ssh(host: str, user: str, remote_path: str, key_path: str = '
     NAS-style hosts that expose SSH on a custom port."""
     if not host or not user or not remote_path:
         return {'error': 'incomplete ssh target'}
+    problem = (borg_safety.user_problem(user) or borg_safety.host_problem(host)
+               or borg_safety.path_problem(remote_path) or borg_safety.key_problem(key_path))
+    if problem:
+        return {'error': problem}
     ssh_target = f'{user}@{host}'
     cmd = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
            '-o', 'StrictHostKeyChecking=accept-new']
@@ -19489,7 +19518,7 @@ def _capacity_borg_ssh(host: str, user: str, remote_path: str, key_path: str = '
         cmd += ['-p', str(int(port))]
     if key_path:
         cmd += ['-i', key_path]
-    cmd += [ssh_target, f'df -B1 --output=size,used,avail {shlex.quote(remote_path)}']
+    cmd += ['--', ssh_target, f'df -B1 --output=size,used,avail {shlex.quote(remote_path)}']
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
     except (subprocess.TimeoutExpired, OSError) as e:
@@ -20119,6 +20148,18 @@ def api_host_backups_restore_log():
     })
 
 
+def _pbs_keyfile_content_ok(content):
+    """Whether `content` is a keyfile of proxmox-backup-client: a JSON object
+    with its `kdf` and its `data`. Nothing else is installed as the key."""
+    try:
+        key = json.loads(content.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError):
+        return False
+    return (isinstance(key, dict) and 'kdf' in key
+            and (key['kdf'] is None or isinstance(key['kdf'], dict))
+            and isinstance(key.get('data'), str) and bool(key['data']))
+
+
 @app.route('/api/host-backups/pbs-encryption/import', methods=['POST'])
 @require_auth
 def api_pbs_encryption_import():
@@ -20144,6 +20185,9 @@ def api_pbs_encryption_import():
     reflect the new choice; downstream runs (both shell and runner)
     read it back.
     """
+    refused = _pbs_key_change_problem()
+    if refused:
+        return refused
     payload = request.get_json(silent=True) or {}
     source = (payload.get('source') or 'content').strip().lower()
     if source not in ('content', 'pve-storage', 'generate', 'path'):
@@ -20273,6 +20317,9 @@ def api_pbs_encryption_import():
             return jsonify({'error': 'PVE keyfile out of expected size range (1..8192 bytes)'}), 400
         # PVE-managed keyfiles are always --kdf none by construction.
         keyfile_pass = ''
+
+    if not _pbs_keyfile_content_ok(content):
+        return jsonify({'error': 'not a PBS encryption keyfile'}), 400
 
     # ── Atomic install to _PBS_KEYFILE_PATH ────────────────────────
     tmp_fd, tmp_path = tempfile.mkstemp(prefix='pbs-key.import.', dir=_BACKUP_STATE_DIR)
@@ -20475,6 +20522,9 @@ def api_pbs_recovery_setup():
     encrypted backup (see _sb_run_pbs / hb_pbs_upload_recovery_blob),
     so the operator can rebuild the keyfile from any host with just
     the passphrase."""
+    refused = _pbs_key_change_problem()
+    if refused:
+        return refused
     payload = request.get_json(silent=True) or {}
     passphrase = payload.get('passphrase') or ''
     if not passphrase:
@@ -20538,13 +20588,13 @@ def api_pbs_recovery_available():
     errors: list = []
     dests = _list_pbs_destinations()
     for repo in dests:
-        pwd = _resolve_pbs_password(repo['name'])
+        pwd = _pbs_destination_password(repo)
         if not pwd:
             errors.append({'repo_name': repo['name'], 'error': 'no password available'})
             continue
         env = dict(os.environ)
         env['PBS_PASSWORD'] = pwd
-        fp = _resolve_pbs_fingerprint(repo['name'])
+        fp = _pbs_destination_secret(repo)[1]
         if fp:
             env['PBS_FINGERPRINT'] = fp
         listed: list = []
@@ -20610,6 +20660,9 @@ def api_pbs_recovery_restore():
     passphrase, write the resulting key to /usr/local/share/proxmenux/
     pbs-key.conf (chmod 0600). Body: {repo_name, snapshot, passphrase}.
     Symmetric with the shell's hb_pbs_try_keyfile_recovery."""
+    refused = _pbs_key_change_problem()
+    if refused:
+        return refused
     payload = request.get_json(silent=True) or {}
     repo_name = (payload.get('repo_name') or '').strip()
     snapshot = (payload.get('snapshot') or '').strip()
@@ -20629,12 +20682,12 @@ def api_pbs_recovery_restore():
     repo = _pbs_dest_at(repo, payload)
     if not repo:
         return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
-    pwd = _resolve_pbs_password(repo_name)
+    pwd = _pbs_destination_password(repo)
     if not pwd:
         return jsonify({'error': f'no password available for PBS "{repo_name}"'}), 400
     env = dict(os.environ)
     env['PBS_PASSWORD'] = pwd
-    fp = _resolve_pbs_fingerprint(repo_name)
+    fp = _pbs_destination_secret(repo)[1]
     if fp:
         env['PBS_FINGERPRINT'] = fp
     # Download the blob to a temp file (NOT --keyfile; the blob is
@@ -20692,32 +20745,59 @@ def api_pbs_recovery_teardown():
     return jsonify({'status': 'ok'})
 
 
-def _resolve_pbs_password(repo_name: str) -> str:
-    """Return the PBS password for `repo_name`, looking in both the
-    proxmenux manual sidecar (`pbs-pass-<name>.txt`) and Proxmox's
-    own per-storage password file (`/etc/pve/priv/storage/<name>.pw`).
+def _pbs_job_secret(typed_pass: str, typed_fp: str, dest, repo: str, kept=None) -> tuple:
+    """(password, fingerprint, error) a PBS job sends to `repo`, always one
+    pair from one source, so a secret never meets a certificate pin chosen
+    for another server: what the request typed; else what the job already
+    sends (`kept`), with its own fingerprint, or the pair of its destination
+    while that one still holds the same secret; else the destination it
+    names; else the first destination with that repository that has a
+    secret."""
+    typed_fp = (typed_fp or '').strip()
+    if typed_fp and not _PBS_FINGERPRINT_RE.fullmatch(typed_fp):
+        return '', '', 'invalid pbs_fingerprint'
+    if typed_pass:
+        return typed_pass, typed_fp or (dest and _pbs_destination_secret(dest)[1]) or \
+            _fingerprint_for_repository(repo), None
+    if kept and kept[0]:
+        # The kept secret travels with the kept fingerprint. A destination
+        # replaces both only while it still holds that very secret.
+        if dest:
+            password, fingerprint = _pbs_destination_secret(dest)
+            if password == kept[0]:
+                return password, fingerprint, None
+        return kept[0], kept[1] or '', None
+    if dest:
+        password, fingerprint = _pbs_destination_secret(dest)
+        if password:
+            return password, fingerprint, None
+    for other in _list_pbs_destinations():
+        if other.get('repository') == repo:
+            password, fingerprint = _pbs_destination_secret(other)
+            if password:
+                return password, fingerprint, None
+    return '', '', None
 
-    Manual configs win because they're explicitly typed by the operator;
-    Proxmox-managed PBS storages fall back to the second location which
-    is where `pvesm` and `pbs-client` write the credential for an
-    auto-discovered repo. Returns "" if neither file exists."""
-    sidecar = f'{_BACKUP_STATE_DIR}/pbs-pass-{repo_name}.txt'
-    if os.path.isfile(sidecar):
-        try:
-            with open(sidecar) as f:
-                pw = f.read().strip()
-                if pw:
-                    return pw
-        except OSError:
-            pass
-    pve_pw = f'/etc/pve/priv/storage/{repo_name}.pw'
-    if os.path.isfile(pve_pw):
-        try:
-            with open(pve_pw) as f:
-                return f.read().strip()
-        except OSError:
-            pass
-    return ''
+
+def _pbs_update_source(existing: dict, dest, named: str, repo: str) -> tuple:
+    """(destination, kept pair) an edited PBS job takes its secret from.
+    The secret a job keeps belongs to the destination that still holds that
+    very secret; only that one may refresh the kept fingerprint. Another
+    destination the request names brings its own pair, the job's own
+    destination re-saved with another secret leaves the kept pair as it is,
+    and a new repository drops the kept one."""
+    old_dest = (existing.get('PBS_DESTINATION') or '').strip()
+    kept = (existing.get('PBS_PASSWORD', ''), existing.get('PBS_FINGERPRINT', ''))
+    if repo != (existing.get('PBS_REPOSITORY') or '').strip():
+        return dest, None
+    if not dest:
+        return None, kept
+    secret = _pbs_destination_secret(dest)[0]
+    if kept[0] and secret == kept[0]:
+        return dest, kept
+    if named and secret and dest.get('name') != old_dest:
+        return dest, None
+    return None, kept
 
 
 def _fingerprint_for_repository(repo: str) -> str:
@@ -20725,7 +20805,7 @@ def _fingerprint_for_repository(repo: str) -> str:
     repository string rather than a destination *name*.
 
     Job payloads carry the repository, so this maps it back to the
-    destination before delegating to `_resolve_pbs_fingerprint`. A job
+    destination and takes its own fingerprint. A job
     written without a `PBS_FINGERPRINT=` line fails on every run against
     a self-signed PBS — the client refuses the connection instead of
     trusting the certificate.
@@ -20735,7 +20815,7 @@ def _fingerprint_for_repository(repo: str) -> str:
     try:
         for dest in _list_pbs_destinations():
             if dest.get('repository') == repo:
-                fp = dest.get('fingerprint') or _resolve_pbs_fingerprint(dest.get('name') or '')
+                fp = _pbs_destination_secret(dest)[1]
                 if fp:
                     return fp
     except Exception:
@@ -20743,58 +20823,20 @@ def _fingerprint_for_repository(repo: str) -> str:
     return ''
 
 
-def _resolve_pbs_fingerprint(repo_name: str) -> str:
-    """Return the PBS fingerprint for `repo_name`. Symmetric to
-    _resolve_pbs_password: first the proxmenux manual sidecar
-    (`pbs-fingerprint-<name>.txt`), then the `fingerprint` line in
-    the matching `pbs:` block of /etc/pve/storage.cfg. Without this
-    fallback, `proxmox-backup-client` rejects the TLS handshake for
-    auto-discovered PBS storages with "Certificate fingerprint was
-    not confirmed."""
-    sidecar = f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{repo_name}.txt'
-    if os.path.isfile(sidecar):
-        try:
-            with open(sidecar) as f:
-                fp = f.read().strip()
-                if fp:
-                    return fp
-        except OSError:
-            pass
-    # Walk storage.cfg looking for a `pbs: <repo_name>` block.
-    cfg_path = '/etc/pve/storage.cfg'
-    if not os.path.isfile(cfg_path):
-        return ''
-    try:
-        with open(cfg_path) as f:
-            in_block = False
-            for raw in f:
-                line = raw.rstrip('\n')
-                m = re.match(r'^([a-z]+):\s+(\S+)', line)
-                if m:
-                    in_block = (m.group(1) == 'pbs' and m.group(2) == repo_name)
-                    continue
-                if not in_block:
-                    continue
-                fm = re.match(r'^\s+fingerprint\s+(\S+)', line)
-                if fm:
-                    return fm.group(1).strip()
-    except OSError:
-        pass
-    return ''
-
-
 def _capacity_pbs(repo_name: str, repository: str) -> dict:
     """`proxmox-backup-client status --output-format json` against the
-    datastore. Password resolution walks both the proxmenux sidecar
-    AND Proxmox's own `/etc/pve/priv/storage/<name>.pw` so PBS storages
-    auto-discovered from the Datacenter work out of the box."""
+    datastore of a saved destination: its secret only ever goes to its
+    own repository, whatever the request names."""
     if not repository:
         return {'error': 'no repository'}
+    dest = _pbs_destination_for(repo_name, repository) if repo_name else None
+    if not dest:
+        return {'error': 'unknown PBS destination'}
+    repository = dest['repository']
     env = dict(os.environ)
-    pw = _resolve_pbs_password(repo_name)
+    pw, fp = _pbs_destination_secret(dest)
     if pw:
         env['PBS_PASSWORD'] = pw
-    fp = _resolve_pbs_fingerprint(repo_name)
     if fp:
         env['PBS_FINGERPRINT'] = fp
     try:
@@ -20830,6 +20872,20 @@ def _capacity_pbs(repo_name: str, repository: str) -> dict:
     }
 
 
+def _borg_ssh_probe_saved(target: dict) -> bool:
+    """Whether a Borg-over-SSH capacity probe goes where an administrator
+    saved a destination: root connects there with its own identity."""
+    if has_full_access():
+        return True
+    wanted = ((target.get('user') or '').strip(), (target.get('host') or '').strip(),
+              (target.get('remote_path') or '').strip(), (target.get('key_path') or '').strip())
+    for dest in _list_borg_destinations():
+        m = re.match(r'^ssh://([^@]+)@([^/]+)/(.+)$', dest.get('repository') or '')
+        if m and (m.group(1), m.group(2), '/' + m.group(3), dest.get('ssh_key_path') or '') == wanted:
+            return True
+    return False
+
+
 @app.route('/api/host-backups/destinations/capacity', methods=['POST'])
 @require_auth
 def api_host_backups_dest_capacity():
@@ -20860,8 +20916,10 @@ def api_host_backups_dest_capacity():
         cap: dict
         if kind == 'local' or kind == 'borg-local':
             cap = _capacity_local((t.get('path') or '').strip())
+        elif kind == 'borg-ssh' and not _borg_ssh_probe_saved(t):
+            cap = {'error': 'only an administrator can use a destination that is not saved'}
         elif kind == 'borg-ssh':
-            port_raw = t.get('port')
+            port_raw = t.get('port') if has_full_access() else None
             try:
                 port = int(port_raw) if port_raw not in (None, '', 0, '0') else 22
             except (TypeError, ValueError):
@@ -20940,6 +20998,9 @@ def _validate_on_calendar(expr: str) -> str | None:
     or an error message describing why systemd rejected it."""
     if not expr:
         return 'on_calendar is required'
+    # The expression is written into the timer unit, one setting per line.
+    if re.search(r'[\x00-\x1f\x7f]', expr):
+        return 'invalid OnCalendar expression'
     try:
         r = subprocess.run(
             ['systemd-analyze', 'calendar', expr],
@@ -20990,6 +21051,32 @@ def _write_systemd_units(job_id: str, on_calendar: str) -> tuple[bool, str]:
         return True, ''
     except OSError as e:
         return False, str(e)
+
+
+def _job_destination_problem(backend: str, where: str, kept: str = ''):
+    """None when the caller may send backups `where`: an administrator
+    anywhere; anyone else only to a destination an administrator saved, or
+    where the job already writes. A backup holds the secrets of the host."""
+    if has_full_access() or (kept and where == kept):
+        return None
+    if backend == 'pbs':
+        saved = any(d.get('repository') == where for d in _pbs_destinations_raw())
+    elif backend == 'borg':
+        saved = _resolve_borg_destination_for_repo(where) is not None
+    else:
+        saved = (where.rstrip('/') or '/') in {
+            p.rstrip('/') or '/' for p in [_LOCAL_DEFAULT_PATH, *_read_local_target_paths()]}
+    return None if saved else 'only an administrator can use a destination that is not saved'
+
+
+def _pbs_key_change_problem():
+    """The response refusing to replace or re-protect the installed PBS
+    encryption key, or None. Every backup encrypted with it depends on it:
+    once it exists, only an administrator changes it."""
+    if not os.path.isfile(_PBS_KEYFILE_PATH):
+        return None
+    from jwt_middleware import permission_error
+    return permission_error('admin')
 
 
 @app.route('/api/host-backups/jobs', methods=['POST'])
@@ -21134,30 +21221,20 @@ def api_host_backups_job_create():
             pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
-        if not pbs_pass and pbs_dest:
-            pbs_pass = _pbs_destination_password(pbs_dest)
-        # When the operator picked an existing PBS destination from the
-        # dropdown the password isn't typed again — auto-resolve it from
-        # the saved configs (proxmenux manual sidecar OR /etc/pve/priv/
-        # storage/<name>.pw for PVE-managed PBS storages). Without this
-        # the runner ends up calling proxmox-backup-client with no
-        # PBS_PASSWORD and dies with "no password input mechanism".
-        if not pbs_pass:
-            for dest in _list_pbs_destinations():
-                if dest.get('repository') == pbs_repo:
-                    pbs_pass = _resolve_pbs_password(dest.get('name') or '')
-                    if pbs_pass:
-                        break
+        problem = _job_destination_problem('pbs', pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
+        # A destination picked from the list brings its own secret and
+        # fingerprint; without one the runner has no password to give.
+        pbs_pass, pbs_fingerprint, problem = _pbs_job_secret(
+            pbs_pass, payload.get('pbs_fingerprint') if pbs_pass and has_full_access() else '',
+            pbs_dest, pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 400
         pbs_backup_id = (payload.get('pbs_backup_id') or '').strip()
         if not pbs_backup_id:
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
-        if not pbs_fingerprint and pbs_dest:
-            pbs_fingerprint = (pbs_dest.get('fingerprint')
-                               or _resolve_pbs_fingerprint(pbs_dest['name']))
-        if not pbs_fingerprint:
-            pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Client-side encryption. Three modes:
         #   - "none"     — no --keyfile flag, plain backup
         #   - "new"      — generate a fresh per-host keyfile (default,
@@ -21205,6 +21282,9 @@ def api_host_backups_job_create():
         explicit = (payload.get('local_dest_dir') or '').strip()
         if explicit:
             dest_dir = explicit.rstrip('/')
+            problem = _job_destination_problem('local', dest_dir)
+            if problem:
+                return jsonify({'error': problem}), 403
         elif attached:
             # Derive from the parent PVE storage path
             dest_dir = None
@@ -21243,6 +21323,11 @@ def api_host_backups_job_create():
         borg_repo = (payload.get('borg_repo') or '').strip()
         if not borg_repo:
             return jsonify({'error': 'borg_repo is required'}), 400
+        if borg_safety.repo_problem(borg_repo):
+            return jsonify({'error': borg_safety.repo_problem(borg_repo)}), 400
+        problem = _job_destination_problem('borg', borg_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
         dest = _resolve_borg_destination_for_repo(borg_repo)
         borg_pass = payload.get('borg_passphrase') or ''
         if not borg_pass and dest:
@@ -21260,6 +21345,9 @@ def api_host_backups_job_create():
         lines.append(f'BORG_PASSPHRASE={borg_pass}')
         lines.append(f'BORG_ENCRYPT_MODE={borg_encrypt}')
 
+    problem = _job_env_problem(lines)
+    if problem:
+        return jsonify({'error': problem}), 400
     # Persist .env (rwx --- ---) and .paths
     try:
         os.makedirs(_BACKUP_JOBS_DIR, exist_ok=True)
@@ -21642,41 +21730,29 @@ def api_host_backups_job_update(job_id):
             pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
+        problem = _job_destination_problem(
+            'pbs', pbs_repo, existing.get('PBS_REPOSITORY', '') if existing_backend == 'pbs' else '')
+        if problem:
+            return jsonify({'error': problem}), 403
         # Empty-string password means "keep the existing one"; missing
         # password key also means keep. Replacement only happens when
         # the operator typed something new. If the stored password is
         # ALSO empty (e.g. job created against a PVE-managed PBS where
         # the password lives in /etc/pve/priv/storage/<name>.pw), fall
-        # through to _resolve_pbs_password so the runner doesn't choke.
+        # through to the secret of the destination so the runner does not choke.
         # A job moved to another repository never keeps the old secret
         # or fingerprint: they belong to the previous server.
-        moved = pbs_repo != (existing.get('PBS_REPOSITORY') or '').strip()
         new_pass = payload.get('pbs_password')
-        if new_pass:
-            pbs_pass = new_pass
-        elif moved:
-            pbs_pass = ''
-        else:
-            pbs_pass = existing.get('PBS_PASSWORD', '')
-        if not pbs_pass and pbs_dest:
-            pbs_pass = _pbs_destination_password(pbs_dest)
-        if not pbs_pass:
-            for dest in _list_pbs_destinations():
-                if dest.get('repository') == pbs_repo:
-                    pbs_pass = _resolve_pbs_password(dest.get('name') or '')
-                    if pbs_pass:
-                        break
+        source, kept = _pbs_update_source(existing, pbs_dest, pbs_dest_name, pbs_repo)
+        pbs_pass, pbs_fingerprint, problem = _pbs_job_secret(
+            new_pass or '', payload.get('pbs_fingerprint') if new_pass and has_full_access() else '',
+            source, pbs_repo, kept)
+        if problem:
+            return jsonify({'error': problem}), 400
         pbs_backup_id = (payload.get('pbs_backup_id') or existing.get('PBS_BACKUP_ID') or '').strip()
         if not pbs_backup_id:
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint')
-                           or ('' if moved else existing.get('PBS_FINGERPRINT')) or '').strip()
-        if not pbs_fingerprint and pbs_dest:
-            pbs_fingerprint = (pbs_dest.get('fingerprint')
-                               or _resolve_pbs_fingerprint(pbs_dest['name']))
-        if not pbs_fingerprint:
-            pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption: matches job-create + manual-run. The Web sends
         # `pbs_encrypt_mode` ("none" / "new" / "existing"); older
         # clients may still send the legacy `pbs_encrypt` bool.
@@ -21720,6 +21796,10 @@ def api_host_backups_job_update(job_id):
         explicit = (payload.get('local_dest_dir') or '').strip()
         if explicit:
             dest_dir = explicit.rstrip('/')
+            problem = _job_destination_problem(
+                'local', dest_dir, existing.get('LOCAL_DEST_DIR', '') if existing_backend == 'local' else '')
+            if problem:
+                return jsonify({'error': problem}), 403
         else:
             dest_dir = existing.get('LOCAL_DEST_DIR') or _get_local_target()['effective']
         archive_ext = (payload.get('local_archive_ext') or existing.get('LOCAL_ARCHIVE_EXT') or 'tar.zst').strip()
@@ -21729,6 +21809,14 @@ def api_host_backups_job_update(job_id):
         borg_repo = (payload.get('borg_repo') or existing.get('BORG_REPO') or '').strip()
         if not borg_repo:
             return jsonify({'error': 'borg_repo is required'}), 400
+        problem = (borg_safety.repo_problem(borg_repo) if payload.get('borg_repo')
+                   else None if borg_safety.usable_repo(borg_repo) else 'invalid repository')
+        if problem:
+            return jsonify({'error': problem}), 400
+        problem = _job_destination_problem(
+            'borg', borg_repo, existing.get('BORG_REPO', '') if existing_backend == 'borg' else '')
+        if problem:
+            return jsonify({'error': problem}), 403
         dest = _resolve_borg_destination_for_repo(borg_repo)
         # Encryption mode: payload > existing .env > destination > "none".
         borg_encrypt = (payload.get('borg_encrypt_mode')
@@ -21750,6 +21838,9 @@ def api_host_backups_job_update(job_id):
         lines.append(f'BORG_PASSPHRASE={borg_pass}')
         lines.append(f'BORG_ENCRYPT_MODE={borg_encrypt}')
 
+    problem = _job_env_problem(lines)
+    if problem:
+        return jsonify({'error': problem}), 400
     # Atomically rewrite .env (rwx --- ---) and .paths
     try:
         tmp_env = f'{env_file}.tmp.{os.getpid()}'
@@ -21884,9 +21975,15 @@ def api_host_backups_manual_run():
             pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
-        pbs_pass = payload.get('pbs_password') or ''
-        if not pbs_pass and pbs_dest:
-            pbs_pass = _pbs_destination_password(pbs_dest)
+        problem = _job_destination_problem('pbs', pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
+        pbs_pass, pbs_fingerprint, problem = _pbs_job_secret(
+            payload.get('pbs_password') or '',
+            payload.get('pbs_fingerprint') if payload.get('pbs_password') and has_full_access() else '',
+            pbs_dest, pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 400
         pbs_backup_id = (payload.get('pbs_backup_id') or '').strip()
         if not pbs_backup_id:
             import socket
@@ -21897,12 +21994,6 @@ def api_host_backups_manual_run():
             # check both groups. Operators can still override the id in the
             # form when they need a separate retention bucket.
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
-        if not pbs_fingerprint and pbs_dest:
-            pbs_fingerprint = (pbs_dest.get('fingerprint')
-                               or _resolve_pbs_fingerprint(pbs_dest['name']))
-        if not pbs_fingerprint:
-            pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption mode: matches the job-create endpoint exactly.
         # Reads the modern `pbs_encrypt_mode` string ("none"/"new"/
         # "existing") first, falls back to legacy `pbs_encrypt` bool
@@ -21941,6 +22032,9 @@ def api_host_backups_manual_run():
     elif backend == 'local':
         explicit = (payload.get('local_dest_dir') or '').strip()
         dest_dir = explicit.rstrip('/') if explicit else _get_local_target()['effective']
+        problem = _job_destination_problem('local', dest_dir) if explicit else None
+        if problem:
+            return jsonify({'error': problem}), 403
         archive_ext = (payload.get('local_archive_ext') or 'tar.zst').strip()
         lines.append(f'LOCAL_DEST_DIR={dest_dir}')
         lines.append(f'LOCAL_ARCHIVE_EXT={archive_ext}')
@@ -21948,6 +22042,11 @@ def api_host_backups_manual_run():
         borg_repo = (payload.get('borg_repo') or '').strip()
         if not borg_repo:
             return jsonify({'error': 'borg_repo is required'}), 400
+        if borg_safety.repo_problem(borg_repo):
+            return jsonify({'error': borg_safety.repo_problem(borg_repo)}), 400
+        problem = _job_destination_problem('borg', borg_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
         dest = _resolve_borg_destination_for_repo(borg_repo)
         borg_encrypt_raw = payload.get('borg_encrypt_mode')
         if borg_encrypt_raw is None or borg_encrypt_raw == '':
@@ -21965,6 +22064,9 @@ def api_host_backups_manual_run():
         lines.append(f'BORG_PASSPHRASE={borg_pass}')
         lines.append(f'BORG_ENCRYPT_MODE={borg_encrypt}')
 
+    problem = _job_env_problem(lines)
+    if problem:
+        return jsonify({'error': problem}), 400
     env_file = f'{_BACKUP_JOBS_DIR}/{job_id}.env'
     paths_file = f'{_BACKUP_JOBS_DIR}/{job_id}.paths'
     try:
@@ -22121,6 +22223,10 @@ def api_host_backups_dest_borg_add():
         rpath = (payload.get('ssh_remote_path') or '').strip().lstrip('/')
         if not user or not host or not rpath:
             return jsonify({'error': 'ssh_user, ssh_host and ssh_remote_path are required for ssh mode'}), 400
+        problem = (borg_safety.user_problem(user) or borg_safety.host_problem(host)
+                   or borg_safety.path_problem(rpath))
+        if problem:
+            return jsonify({'error': problem}), 400
         # Optional custom SSH port — NAS-style hosts often expose SSH on
         # a non-standard port to reduce noise from bots. Empty / missing
         # means default 22, which we leave out of the URL so existing
@@ -22146,6 +22252,9 @@ def api_host_backups_dest_borg_add():
         ssh_key = (payload.get('ssh_key') or '').strip()
     else:
         return jsonify({'error': 'mode must be "local" or "ssh"'}), 400
+    problem = borg_safety.repo_problem(repo) or borg_safety.key_problem(ssh_key)
+    if problem:
+        return jsonify({'error': problem}), 400
 
     # Encryption + passphrase live on the DESTINATION, not on each job.
     # `encrypt_mode` is one of: none, repokey, keyfile, authenticated
@@ -22244,6 +22353,13 @@ def api_host_backups_dest_borg_remove(name):
     return jsonify({'status': 'ok', 'name': safe, 'jobs_removed': cascaded})
 
 
+_PBS_SERVER_RE = re.compile(r'(?:[A-Za-z0-9][A-Za-z0-9._-]*|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?')
+_PBS_DATASTORE_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*')
+_PBS_USER_RE = re.compile(r'[^\s\x00-\x1f\x7f|:!/-][^\s\x00-\x1f\x7f|:!/]*@[A-Za-z0-9_][A-Za-z0-9._-]*'
+                          r'(?:![A-Za-z0-9_][A-Za-z0-9._-]*)?')
+_PBS_FINGERPRINT_RE = re.compile(r'[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}|[0-9A-Fa-f]{64}')
+
+
 @app.route('/api/host-backups/destinations/pbs', methods=['POST'])
 @require_auth
 def api_host_backups_dest_pbs_add():
@@ -22264,27 +22380,36 @@ def api_host_backups_dest_pbs_add():
     namespace = (payload.get('namespace') or '').strip()
     if not server or not datastore:
         return jsonify({'error': 'server and datastore are required'}), 400
+    # Each value goes into one line of pbs-manual-configs.txt and into the
+    # repository the client is given: no blanks, control characters or '|'.
+    if (not _PBS_SERVER_RE.fullmatch(server) or not _PBS_DATASTORE_RE.fullmatch(datastore)
+            or not _PBS_USER_RE.fullmatch(username)
+            or (fingerprint and not _PBS_FINGERPRINT_RE.fullmatch(fingerprint))):
+        return jsonify({'error': 'invalid server, datastore, user or fingerprint'}), 400
     if not _valid_pbs_namespace(namespace):
         return jsonify({'error': 'invalid namespace: up to 7 levels separated by /, '
                                  'each made of letters, digits, _, - or .'}), 400
-    # POST is upsert-by-name: if `name` already exists and password
-    # is omitted, keep the saved one (the edit-destination flow uses
-    # this to update server/datastore/fingerprint without forcing
-    # the operator to re-type the password).
+    repo = f'{username}@{server}:{datastore}'
+    if not password.strip():
+        password = ''
+    saved = [d for d in _pbs_destinations_raw() if d.get('name') == name]
+    manual = next((d for d in saved if d.get('source') != 'proxmox'), None)
+    # The files of a destination are named after it: one added or saved here
+    # never has the name of a Proxmox storage, whose secret ProxMenux may keep.
+    if any(d.get('source') == 'proxmox' for d in saved):
+        return jsonify({'error': 'a Proxmox PBS storage already uses this name'}), 400
+    # POST is upsert-by-name: the edit flow may leave the password empty to
+    # keep the saved one, but only while it still goes to the same server.
     existing_pw = ''
     pass_file = f'{_BACKUP_STATE_DIR}/pbs-pass-{name}.txt'
-    if os.path.isfile(pass_file):
-        try:
-            with open(pass_file) as f:
-                existing_pw = f.read()
-        except OSError:
-            pass
+    if manual and manual.get('repository') == repo and fingerprint == (manual.get('fingerprint') or ''):
+        existing_pw = _read_secret_file(pass_file)
     if not password and not existing_pw:
-        return jsonify({'error': 'password is required'}), 400
+        return jsonify({'error': 'password is required' if not manual else
+                        'password is required when the server, datastore, user or fingerprint changes'}), 400
     if not password:
         password = existing_pw
 
-    repo = f'{username}@{server}:{datastore}'
     cfg_line = f'{name}|{repo}'
     cfg = f'{_BACKUP_STATE_DIR}/pbs-manual-configs.txt'
     try:
@@ -22398,16 +22523,18 @@ def api_host_backups_ssh_key_generate():
     payload = request.get_json(silent=True) or {}
     key_path = (payload.get('key_path') or '/root/.ssh/proxmenux_borg').strip()
     remote_path = (payload.get('remote_path') or '').strip()
-    if not key_path.startswith('/'):
-        return jsonify({'error': 'key_path must be absolute'}), 400
+    problem = borg_safety.key_problem(key_path) or (
+        None if os.path.exists(key_path) else borg_safety.new_key_problem(key_path))
+    if problem:
+        return jsonify({'error': problem}), 400
 
     pub_path = f'{key_path}.pub'
 
     if not os.path.exists(key_path):
         try:
-            ssh_dir = os.path.dirname(key_path) or '/'
-            os.makedirs(ssh_dir, exist_ok=True)
-            os.chmod(ssh_dir, 0o700)
+            # Only the directories created here are made private; one that
+            # already exists keeps its permissions.
+            os.makedirs(os.path.dirname(key_path), mode=0o700, exist_ok=True)
         except OSError as e:
             return jsonify({'error': f'cannot prepare ssh dir: {e}'}), 500
         try:
@@ -22457,21 +22584,15 @@ def api_host_backups_ssh_key_generate():
 _USB_DEVICE_RE = re.compile(r'^/dev/[a-zA-Z0-9]+$')
 
 
-@app.route('/api/host-backups/usb-drives', methods=['GET'])
-@require_auth
-def api_host_backups_usb_drives():
-    """List USB partitions (mounted + unmounted with a filesystem) and
-    raw USB disks with no partition table. Each entry has a `state` of
-    "mounted", "unmounted" or "empty"."""
+def _usb_drive_rows() -> list:
+    """The USB partitions and disks hb_list_usb_partitions sees. Raises
+    subprocess.TimeoutExpired or OSError when it cannot run."""
     if not os.path.exists(_BACKUP_LIB_SH):
-        return jsonify({'drives': []})
-    try:
-        r = subprocess.run(
-            ['bash', '-c', f'source {_BACKUP_LIB_SH}; hb_list_usb_partitions'],
-            capture_output=True, text=True, timeout=10
-        )
-    except (subprocess.TimeoutExpired, OSError) as e:
-        return jsonify({'error': str(e)}), 500
+        return []
+    r = subprocess.run(
+        ['bash', '-c', f'source {_BACKUP_LIB_SH}; hb_list_usb_partitions'],
+        capture_output=True, text=True, timeout=10
+    )
     drives: list = []
     for line in r.stdout.splitlines():
         parts = line.split('\t')
@@ -22492,6 +22613,32 @@ def api_host_backups_usb_drives():
             'fstype': fstype,
             'uuid': uuid,
         })
+    return drives
+
+
+def _usb_drive_row(state: str, path_or_device: str):
+    """The USB row in `state` for a device or mountpoint, or None: only a
+    USB drive is mounted or unmounted here, never a disk of the host or of
+    a guest."""
+    try:
+        rows = _usb_drive_rows()
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    wanted = os.path.realpath(path_or_device)
+    return next((row for row in rows if row['state'] == state
+                 and os.path.realpath(row['path_or_device']) == wanted), None)
+
+
+@app.route('/api/host-backups/usb-drives', methods=['GET'])
+@require_auth
+def api_host_backups_usb_drives():
+    """List USB partitions (mounted + unmounted with a filesystem) and
+    raw USB disks with no partition table. Each entry has a `state` of
+    "mounted", "unmounted" or "empty"."""
+    try:
+        drives = _usb_drive_rows()
+    except (subprocess.TimeoutExpired, OSError) as e:
+        return jsonify({'error': str(e)}), 500
     return jsonify({'drives': drives})
 
 
@@ -22506,8 +22653,12 @@ def api_host_backups_usb_mount():
         return jsonify({'error': 'invalid device path'}), 400
     if not os.path.exists(device):
         return jsonify({'error': f'device does not exist: {device}'}), 404
-    label = (payload.get('label') or '').strip()
-    uuid = (payload.get('uuid') or '').strip()
+    row = _usb_drive_row('unmounted', device)
+    if not row:
+        return jsonify({'error': 'not a USB drive'}), 400
+    # The mountpoint follows the drive itself, never a name of the request.
+    label = row['label']
+    uuid = row['uuid']
     try:
         r = subprocess.run(
             ['bash', '-c',
@@ -22541,7 +22692,9 @@ def api_host_backups_usb_unmount():
         return jsonify({'error': 'absolute mountpoint required'}), 400
     if not os.path.ismount(mountpoint):
         return jsonify({'error': f'not a mountpoint: {mountpoint}'}), 400
-    r = subprocess.run(['umount', mountpoint], capture_output=True, text=True, timeout=15)
+    if not _usb_drive_row('mounted', mountpoint):
+        return jsonify({'error': 'not a USB drive'}), 400
+    r = subprocess.run(['umount', '--', mountpoint], capture_output=True, text=True, timeout=15)
     if r.returncode != 0:
         return jsonify({'error': f'umount failed: {r.stderr.strip()}'}), 500
     try:
@@ -22700,51 +22853,11 @@ _remote_export_tasks: dict = {}
 _remote_export_lock = threading.Lock()
 
 
-def _pbs_secret_for(repo_name: str) -> tuple[str, str]:
-    """Return (password, fingerprint) for the named PBS repo, looking
-    first in the manual sidecars and falling back to /etc/pve/storage.cfg."""
-    pass_text = ''
-    fp_text = ''
-    pass_file = f'{_BACKUP_STATE_DIR}/pbs-pass-{repo_name}.txt'
-    if os.path.exists(pass_file):
-        try:
-            with open(pass_file) as f:
-                pass_text = f.read().strip()
-        except OSError:
-            pass
-    fp_file = f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{repo_name}.txt'
-    if os.path.exists(fp_file):
-        try:
-            with open(fp_file) as f:
-                fp_text = f.read().strip()
-        except OSError:
-            pass
-    # If we don't have a sidecar, the manual config screen could have
-    # left only the storage.cfg entry — pull whatever PVE has.
-    if not pass_text or not fp_text:
-        for r in _list_pbs_destinations():
-            if r.get('name') == repo_name:
-                if not fp_text:
-                    fp_text = r.get('fingerprint') or ''
-                # PVE storage.cfg keeps the password in a separate file
-                # under /etc/pve/priv/storage/<name>.pw — read it if we
-                # have permission.
-                pw_path = f'/etc/pve/priv/storage/{repo_name}.pw'
-                if not pass_text and os.path.exists(pw_path):
-                    try:
-                        with open(pw_path) as f:
-                            pass_text = f.read().strip()
-                    except OSError:
-                        pass
-                break
-    return pass_text, fp_text
-
-
 def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15, dests=None) -> tuple[list, str | None]:
     """Run proxmox-backup-client snapshot list for one PBS config and
     return (snapshots, error). Snapshots come back as the raw JSON the
     client emits, with the source repo name attached for the UI."""
-    pwd, fp = _pbs_secret_for(repo['name'])
+    pwd, fp = _pbs_destination_secret(repo)
     if not pwd:
         return [], f"no password available for PBS repo \"{repo['name']}\""
     env = {**os.environ, 'PBS_PASSWORD': pwd}
@@ -22900,7 +23013,7 @@ def api_host_backups_remote_archive_delete():
         repo = _pbs_dest_at(repo, payload)
         if not repo:
             return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
-        pwd, fp = _pbs_secret_for(repo_nm)
+        pwd, fp = _pbs_destination_secret(repo)
         if not pwd:
             return jsonify({'error': f"no password available for PBS repo '{repo_nm}'"}), 400
         env = {**os.environ, 'PBS_PASSWORD': pwd}
@@ -22933,7 +23046,7 @@ def api_host_backups_remote_archive_delete():
     env = _borg_env_for(target)
     try:
         r = subprocess.run(
-            ['borg', 'delete', f'{repo}::{snapshot}'],
+            ['borg', 'delete', '--', f'{repo}::{snapshot}'],
             capture_output=True, text=True, timeout=120, env=env,
         )
     except (subprocess.TimeoutExpired, OSError) as e:
@@ -22974,8 +23087,7 @@ def _borg_env_for(target: dict, extra: dict | None = None) -> dict:
         # IdentitiesOnly keeps ssh from offering root's default keys first:
         # a server that only accepts the ProxMenux key can hit MaxAuthTries
         # before it is ever tried. borg adds `-p <port>` from the ssh:// URL.
-        env['BORG_RSH'] = (f'ssh -i {ssh_key} -o IdentitiesOnly=yes '
-                           '-o StrictHostKeyChecking=accept-new')
+        env['BORG_RSH'] = borg_safety.rsh(ssh_key)
     # Non-interactive: if borg would prompt about a relocated repo, take
     # the safe answer instead of hanging the request.
     env['BORG_RELOCATED_REPO_ACCESS_IS_OK'] = 'yes'
@@ -22995,7 +23107,7 @@ def _list_borg_archives_for_target(target: dict, timeout: int = 30) -> tuple[lis
     env = _borg_env_for(target)
     try:
         r = subprocess.run(
-            ['borg', 'list', '--json', repo],
+            ['borg', 'list', '--json', '--', repo],
             capture_output=True, text=True, timeout=timeout, env=env,
         )
     except (subprocess.TimeoutExpired, OSError) as e:
@@ -23023,7 +23135,7 @@ def _list_borg_archives_for_target(target: dict, timeout: int = 30) -> tuple[lis
             return 0
         try:
             ri = subprocess.run(
-                ['borg', 'info', '--json', f'{repo}::{name}'],
+                ['borg', 'info', '--json', '--', f'{repo}::{name}'],
                 capture_output=True, text=True, timeout=15, env=env,
             )
         except (subprocess.TimeoutExpired, OSError):
@@ -23110,7 +23222,7 @@ def _run_borg_export(task_id: str, target: dict, archive_name: str, output_path:
         os.makedirs(target_tree, exist_ok=True)
         _update(state='restoring', message='Extracting from Borg repo')
         r = subprocess.run(
-            ['borg', 'extract', f'{target["repository"]}::{archive_name}'],
+            ['borg', 'extract', '--', f'{target["repository"]}::{archive_name}'],
             capture_output=True, text=True, timeout=3600, env=env,
             cwd=target_tree,
         )
@@ -23207,7 +23319,7 @@ def _run_pbs_export(task_id: str, repo: dict, snapshot: str, output_path: str):
         os.makedirs(staging, exist_ok=True)
         os.chmod(staging, 0o700)
 
-        pwd, fp = _pbs_secret_for(repo['name'])
+        pwd, fp = _pbs_destination_secret(repo)
         if not pwd:
             _update(state='failed', error=f"no password for PBS repo \"{repo['name']}\"")
             return
@@ -23494,11 +23606,11 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
     paths, the wrapped tree is normalized by _inspect_normalize_layout.
     Local: tar/zst/gz extract into staging."""
     if source == 'pbs':
-        pwd = _resolve_pbs_password(repo_dict['name'])
+        pwd = _pbs_destination_password(repo_dict)
         if not pwd:
             return False, f"no password for PBS repo \"{repo_dict['name']}\""
         env = {**os.environ, 'PBS_PASSWORD': pwd}
-        fp = _resolve_pbs_fingerprint(repo_dict['name'])
+        fp = _pbs_destination_secret(repo_dict)[1]
         if fp:
             env['PBS_FINGERPRINT'] = fp
         cmd = ['proxmox-backup-client', 'restore',
@@ -23517,7 +23629,7 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
 
     if source == 'borg':
         env = _borg_env_for(repo_dict)
-        cmd = ['borg', 'extract', f"{repo_dict['repository']}::{snapshot}"]
+        cmd = ['borg', 'extract', '--', f"{repo_dict['repository']}::{snapshot}"]
         try:
             r = subprocess.run(cmd, cwd=staging, capture_output=True, text=True, timeout=900, env=env)
         except (subprocess.TimeoutExpired, OSError) as e:
@@ -23552,48 +23664,65 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
 def _inspect_normalize_layout(staging: str) -> bool:
     """Coerce arbitrary backup layouts into the canonical
     rootfs/+metadata/ structure that parse_manifest.sh / run_restore.sh
-    expect. Mirrors backup_host.sh::_rs_check_layout without the dialogs."""
-    if os.path.isdir(os.path.join(staging, 'rootfs')):
+    expect. Mirrors backup_host.sh::_rs_check_layout without the dialogs.
+    The layout is made of real directories only: an archive may hold links
+    to anywhere on the host, and following one would move, read or delete
+    host files."""
+    def real_dir(path):
+        return os.path.isdir(path) and not os.path.islink(path)
+
+    def drop_metadata_link():
+        metadata = os.path.join(staging, 'metadata')
+        if os.path.islink(metadata):
+            os.unlink(metadata)
+
+    rootfs = os.path.join(staging, 'rootfs')
+    if os.path.islink(rootfs):
+        return False
+    if os.path.isdir(rootfs):
+        drop_metadata_link()
         return True
     # Case 2: rootfs/ nested one level deep (Borg with absolute paths).
     try:
         for entry in os.listdir(staging):
             sub = os.path.join(staging, entry)
-            if not os.path.isdir(sub):
-                continue
             inner_rootfs = os.path.join(sub, 'rootfs')
-            if os.path.isdir(inner_rootfs):
-                shutil.move(inner_rootfs, os.path.join(staging, 'rootfs'))
-                inner_meta = os.path.join(sub, 'metadata')
-                if os.path.isdir(inner_meta):
-                    shutil.move(inner_meta, os.path.join(staging, 'metadata'))
-                return True
+            if not real_dir(sub) or not real_dir(inner_rootfs):
+                continue
+            os.rename(inner_rootfs, rootfs)
+            inner_meta = os.path.join(sub, 'metadata')
+            drop_metadata_link()
+            if real_dir(inner_meta) and not os.path.lexists(os.path.join(staging, 'metadata')):
+                os.rename(inner_meta, os.path.join(staging, 'metadata'))
+            return True
     except OSError:
         return False
     # Case 3: flat layout — etc/, var/, root/, usr/ extracted at top.
     flat_indicators = ('etc', 'var', 'root', 'usr')
-    if any(os.path.isdir(os.path.join(staging, x)) for x in flat_indicators):
+    if any(real_dir(os.path.join(staging, x)) for x in flat_indicators):
         import tempfile
         tmp = tempfile.mkdtemp(prefix='.rootfs_wrap.', dir=staging)
         for entry in os.listdir(staging):
             src = os.path.join(staging, entry)
-            if src == tmp:
+            if src == tmp or os.path.islink(src):
                 continue
             try:
-                shutil.move(src, os.path.join(tmp, entry))
+                os.rename(src, os.path.join(tmp, entry))
             except OSError:
                 pass
-        shutil.move(tmp, os.path.join(staging, 'rootfs'))
+        os.rename(tmp, rootfs)
         os.makedirs(os.path.join(staging, 'metadata'), exist_ok=True)
         return True
     return False
 
 
-def _inspect_compose_json(staging: str) -> dict:
+def _inspect_compose_json(staging: str, restore_plan: bool = True) -> dict:
     """Run the restore-aware scripts against the normalized staging and
     merge their JSON outputs into one dict the UI can render. Best-
     effort: a failure in one section reports an error in that section
-    only, the rest of the report still comes back."""
+    only, the rest of the report still comes back. The restore plan and
+    the rollback plan read the archive as a restore would, so they are
+    left out for whoever may not restore."""
     scripts_dir = f'{_PROXMENUX_SCRIPTS_DIR}/backup_restore/restore'
     out: dict = {}
 
@@ -23626,7 +23755,7 @@ def _inspect_compose_json(staging: str) -> dict:
     # Only run when a manifest is actually present — run_restore.sh
     # uses it as input, and without one the report is just a repeat
     # of the parse_manifest failure (already surfaced above).
-    if out.get('manifest'):
+    if out.get('manifest') and restore_plan:
         run_script = f'{scripts_dir}/run_restore.sh'
         try:
             r = subprocess.run(['bash', run_script, staging, '--mode', 'full', '--json'],
@@ -23660,7 +23789,7 @@ def _inspect_compose_json(staging: str) -> dict:
             for fn in fnames:
                 full = os.path.join(root, fn)
                 try:
-                    sz = os.path.getsize(full)
+                    sz = os.lstat(full).st_size
                 except OSError:
                     sz = 0
                 files.append({
@@ -23683,7 +23812,7 @@ def _inspect_compose_json(staging: str) -> dict:
     # actual rollback is executed by apply_cluster_postboot.sh after
     # the operator confirms in the Restore flow.
     rollback_script = f'{scripts_dir}/compute_rollback_plan.sh'
-    if os.path.isfile(rollback_script):
+    if restore_plan and os.path.isfile(rollback_script):
         try:
             r = subprocess.run(['bash', rollback_script, staging],
                                capture_output=True, text=True, timeout=20)
@@ -23693,17 +23822,25 @@ def _inspect_compose_json(staging: str) -> dict:
             pass
 
     # ── Bundle the loose metadata sidecars for quick reference ──
-    if os.path.isdir(metadata):
+    if os.path.isdir(metadata) and not os.path.islink(metadata):
         meta_view: dict = {}
         for fname in ('run_info.env', 'pveversion.txt', 'selected_paths.txt',
                       'missing_paths.txt', 'sha256sums.txt'):
             fp = os.path.join(metadata, fname)
-            if os.path.isfile(fp):
-                try:
-                    with open(fp, encoding='utf-8', errors='replace') as f:
-                        meta_view[fname] = f.read()
-                except OSError:
-                    pass
+            try:
+                fd = os.open(fp, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except OSError:
+                continue
+            try:
+                if stat.S_ISREG(os.fstat(fd).st_mode):
+                    with os.fdopen(fd, encoding='utf-8', errors='replace') as f:
+                        fd = None
+                        meta_view[fname] = f.read(1024 * 1024)
+            except OSError:
+                pass
+            finally:
+                if fd is not None:
+                    os.close(fd)
         out['metadata_files'] = meta_view
 
     return out
@@ -23751,9 +23888,10 @@ def api_host_backups_inspect_archive():
             return jsonify({'error': f'Borg repo "{repo_name}" not configured'}), 404
     else:  # local
         path = (payload.get('path') or '').strip()
-        if not path or not os.path.isfile(path):
+        known = _find_backup_archive_path(os.path.basename(path)) if path else None
+        if not known or os.path.realpath(known) != os.path.realpath(path):
             return jsonify({'error': f'local archive not found: {path}'}), 404
-        repo_dict = {'path': path}
+        repo_dict = {'path': known}
 
     import tempfile
     staging = tempfile.mkdtemp(prefix='pmnx-inspect-')
@@ -23763,7 +23901,7 @@ def api_host_backups_inspect_archive():
             return jsonify({'error': err}), 500
         if not _inspect_normalize_layout(staging):
             return jsonify({'error': 'archive layout not recognized — no rootfs/ found'}), 500
-        return jsonify(_inspect_compose_json(staging))
+        return jsonify(_inspect_compose_json(staging, restore_plan=has_full_access()))
     finally:
         try:
             shutil.rmtree(staging, ignore_errors=True)

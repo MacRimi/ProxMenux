@@ -230,7 +230,7 @@
     "actionItems": [
       "<strong>Spúšťať skripty a nástroje</strong>: ProxMenux scripts, Lynis, SMART testy, audity a nasadenia aplikácií.",
       "<strong>Ovládať VM a LXC</strong>: spúšťajte, zastavujte a upravujte hostí a ich aplikácie.",
-      "<strong>Spravovať zálohy</strong>: úlohy zálohovania hostiteľa a hostí, servery PBS, obnovy a sťahovanie archívov.",
+      "<strong>Spravovať zálohy</strong>: úlohy zálohovania hostiteľa a hostí do cieľov, ktoré nastavil správca. Pridávanie a odstraňovanie cieľov a pripojení PBS, obnovenie alebo stiahnutie zálohy hostiteľa a zmena, odstránenie alebo stiahnutie nainštalovaného šifrovacieho kľúča PBS sú vyhradené správcom.",
       "<strong>Aktualizovať</strong>: aktualizácie hostiteľa, ProxMenux, LXC a aplikácií.",
       "<strong>Otvárať terminály</strong>: terminály hostiteľa, LXC a VM."
     ],

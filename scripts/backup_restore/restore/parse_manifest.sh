@@ -59,13 +59,14 @@ case "$SOURCE" in
       manifest_json="$(cat "$SOURCE")"
     elif [[ -d "$SOURCE" ]]; then
       # Pre-extracted directory — try common paths first, then a search.
+      # Links are not followed: the directory comes from an archive.
       for candidate in "$SOURCE/manifest.json" "$SOURCE/meta/manifest.json"; do
-        if [[ -f "$candidate" ]]; then
+        if [[ -f "$candidate" && ! -L "$candidate" ]]; then
           manifest_json="$(cat "$candidate")"; break
         fi
       done
       if [[ -z "$manifest_json" ]]; then
-        found="$(find "$SOURCE" -maxdepth 3 -name 'manifest.json' -print -quit 2>/dev/null || true)"
+        found="$(find "$SOURCE" -maxdepth 3 -type f -name 'manifest.json' -print -quit 2>/dev/null || true)"
         [[ -n "$found" ]] && manifest_json="$(cat "$found")"
       fi
       if [[ -z "$manifest_json" ]]; then

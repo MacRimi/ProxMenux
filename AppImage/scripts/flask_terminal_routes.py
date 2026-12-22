@@ -147,7 +147,8 @@ _SCRIPT_PARAMS = {
 # `execute`.
 _SCRIPT_NEEDS = {
     'post_install/update_post_install_function.sh': 'update',
-    'backup_restore/restore/monitor_apply.sh': 'backup',
+    # Restoring a host backup rewrites the host as root.
+    'backup_restore/restore/monitor_apply.sh': 'admin',
     'utilities/proxmox_update.sh': 'update',
 }
 _SCRIPT_COMMON_PARAMS = frozenset({'EXECUTION_MODE'})

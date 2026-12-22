@@ -5494,7 +5494,7 @@
       "namePassphraseLocked": "Nome repository e passphrase non sono modificabili finché le attività usano questa destinazione.",
       "namespaceHelp": "Lascia vuoto per usare la radice del datastore. Separa i namespace annidati con /, ad esempio hosts/pve1.",
       "noBorgInDialog": "Puoi modificare la destinazione Borg dalla configurazione Borg.",
-      "noBorgInWizard": "Borg non è disponibile per le attività collegate a PVE.",
+      "noBorgInWizard": "Nessun repository Borg ancora configurato.",
       "noPbsInDialog": "Puoi modificare la destinazione PBS dalla configurazione PBS.",
       "noPbsInWizard": "Nessun repository PBS ancora configurato.",
       "not": "non",
@@ -5526,7 +5526,8 @@
       "sshKeyHelpMessage": "Percorso chiave privata su questo host. Usa {action}, poi controlla e aggiungi la riga della chiave pubblica mostrata a ~/.ssh/authorized_keys dell’utente remoto.",
       "sshKeySetupHelp": "Crea una chiave nel percorso locale specificato se non ne esiste già una; altrimenti ne legge la chiave pubblica. Non installa alcuna chiave sull'host remoto.",
       "sshKeySetupTitle": "Configurazione chiave SSH",
-      "sshUserHelpMessage": "Account remoto per accedere al repository Borg, ad esempio borg."
+      "sshUserHelpMessage": "Account remoto per accedere al repository Borg, ad esempio borg.",
+      "adminMustAddDestination": "Nessuna destinazione salvata di questo tipo. Deve aggiungerne una un amministratore."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Rilevata dallo storage PVE",
@@ -6298,7 +6299,27 @@
       "defaultRemove": "{value} è il valore predefinito integrato e non può essere rimosso",
       "defaultAdd": "{value} è il valore predefinito integrato; non è necessario aggiungerlo",
       "keyImport": "Nessun file di chiavi PBS è installato in {value}. Importa prima il file di chiavi.",
-      "storageMismatch": "Lo storage del job PVE non corrisponde (il job usa {value}, il payload indica {other})"
+      "storageMismatch": "Lo storage del job PVE non corrisponde (il job usa {value}, il payload indica {other})",
+      "pbsDestinationFields": "server, datastore, utente o impronta non validi",
+      "pbsStorageNameTaken": "uno storage PBS di Proxmox usa già questo nome",
+      "pbsPasswordChanged": "la password è obbligatoria se cambiano server, datastore, utente o impronta",
+      "pbsFingerprint": "pbs_fingerprint non valido",
+      "pbsUnknownDestination": "destinazione PBS sconosciuta",
+      "sshUser": "utente SSH non valido",
+      "sshHost": "host SSH non valido",
+      "sshKeyPath": "percorso della chiave SSH non valido",
+      "sshPortInvalid": "porta SSH non valida",
+      "repositoryInvalid": "repository non valido",
+      "repositoryPathInvalid": "percorso del repository non valido",
+      "sshRepositoryPath": "un repository ssh:// richiede un percorso",
+      "repositoryFormat": "il repository deve essere un percorso assoluto o un indirizzo ssh://",
+      "newKeyDirectory": "le nuove chiavi SSH vengono create in /root/.ssh",
+      "sshReservedName": "ssh usa questo nome per un altro file",
+      "calendarInvalid": "espressione OnCalendar non valida",
+      "invalidCharacters": "caratteri non validi in {value}",
+      "pbsKeyfileFormat": "Questo file non è una chiave di cifratura PBS.",
+      "destinationNotSaved": "Solo un amministratore può inviare backup a una destinazione non salvata.",
+      "notUsbDrive": "Non è un'unità USB."
     }
   },
   "healthStatus": {

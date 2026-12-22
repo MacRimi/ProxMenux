@@ -220,6 +220,11 @@ const parseKeyfileError = (raw: string): KeyfileError | null => {
 
 const KeyfileErrorBlock: React.FC<{ err: KeyfileError; className?: string }> = ({ err, className }) => {
   const t = useT()
+  const { capabilities } = useAccess()
+  const { data: keyfileInfo } = useSWR<{ installed: boolean }>(
+    capabilities.admin ? null : "/api/host-backups/pbs-encryption/keyfile-info",
+    fetcher,
+  )
 
   return (
     <div className={`text-xs rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-100 px-3 py-3 space-y-2 ${className ?? ""}`}>
@@ -240,11 +245,11 @@ const KeyfileErrorBlock: React.FC<{ err: KeyfileError; className?: string }> = (
               <div className="font-mono text-[11px] break-all">{err.providedFp}</div>
             </div>
           )}
-          <div className="pt-1 text-amber-100/90">
+          {(capabilities.admin || !(keyfileInfo?.installed ?? !!err.providedFp)) && (<div className="pt-1 text-amber-100/90">
             {t("backup.keyfileError.importFrom")}{" "}
             <span className="font-medium">{t("backup.keyfileError.importPath")}</span>
             {" "}{t("backup.keyfileError.retryHint")}
-          </div>
+          </div>)}
         </div>
       </div>
     </div>
@@ -432,6 +437,7 @@ async function downloadPbsKeyfile() {
 
 function PbsKeyfileActions({ pbsRepository }: { pbsRepository?: string }) {
   const t = useT()
+  const { capabilities } = useAccess()
   const { data: info, mutate: mutateInfo } = useSWR<{
     installed: boolean
     fingerprint?: string
@@ -548,7 +554,7 @@ function PbsKeyfileActions({ pbsRepository }: { pbsRepository?: string }) {
         <div className="flex items-center gap-1.5 shrink-0">
           {installed && (
             <>
-              <Button
+              {capabilities.admin && (<Button
                 type="button"
                 size="sm"
                 variant="outline"
@@ -558,8 +564,8 @@ function PbsKeyfileActions({ pbsRepository }: { pbsRepository?: string }) {
               >
                 <Download className="h-3.5 w-3.5 mr-1" />
                 {t("backup.actions.download")}
-              </Button>
-              <Button
+              </Button>)}
+              {capabilities.admin && (<Button
                 type="button"
                 size="sm"
                 variant="outline"
@@ -569,7 +575,7 @@ function PbsKeyfileActions({ pbsRepository }: { pbsRepository?: string }) {
               >
                 <Trash2 className="h-3.5 w-3.5 mr-1" />
                 {t("backup.actions.delete")}
-              </Button>
+              </Button>)}
             </>
           )}
           {!installed && (
@@ -708,6 +714,7 @@ function KeyfileActionsBar({
   escrowMode?: "none" | "local" | "full"
 }) {
   const t = useT()
+  const { capabilities } = useAccess()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [pass1, setPass1] = useState("")
@@ -796,7 +803,7 @@ function KeyfileActionsBar({
           Radio picks the intent; the passphrase pair unfolds when the
           intent is Yes (both for a first-time upload and for a
           passphrase rotation while already in Yes). */}
-      <div className="space-y-2 rounded-md border border-blue-500/30 bg-blue-500/5 p-3">
+      {capabilities.admin && (<div className="space-y-2 rounded-md border border-blue-500/30 bg-blue-500/5 p-3">
         <div className="text-[11px] font-medium text-foreground">{t("backup.keyfileManagement.uploadQuestion")}</div>
         <div className="grid gap-1.5">
           <label className="flex items-start gap-2 cursor-pointer text-[11px]">
@@ -809,7 +816,7 @@ function KeyfileActionsBar({
             />
             <div className="flex-1">
               <div className="font-medium">{t("backup.keyfileManagement.keepLocalOnly")}</div>
-              <div className="text-muted-foreground">{t("backup.keyfileManagement.keepLocalDescriptionBefore")} <code className="font-mono text-[10.5px]">/usr/local/share/proxmenux/pbs-key.conf</code>. {t("backup.keyfileManagement.keepLocalDescriptionAfter")} <em>{t("backup.keyfileManagement.downloadKeyfile")}</em> {t("backup.keyfileManagement.below")}.</div>
+              <div className="text-muted-foreground">{t("backup.keyfileManagement.keepLocalDescriptionBefore")} <code className="font-mono text-[10.5px]">/usr/local/share/proxmenux/pbs-key.conf</code>. {t("backup.keyfileManagement.keepLocalDescriptionAfter")}{capabilities.admin && (<> <em>{t("backup.keyfileManagement.downloadKeyfile")}</em> {t("backup.keyfileManagement.below")}.</>)}</div>
             </div>
           </label>
           <label className="flex items-start gap-2 cursor-pointer text-[11px]">
@@ -871,9 +878,9 @@ function KeyfileActionsBar({
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : applyLabel}
           </Button>
         </div>
-      </div>
+      </div>)}
 
-      <div className="flex flex-wrap gap-1.5">
+      {capabilities.admin && (<div className="flex flex-wrap gap-1.5">
         <Button
           type="button"
           size="sm"
@@ -884,7 +891,7 @@ function KeyfileActionsBar({
           <Download className="h-3.5 w-3.5 mr-1" />
           {t("backup.keyfileManagement.downloadKeyfile")}
         </Button>
-      </div>
+      </div>)}
 
       {/* Deletion lives inside the PBS destination row (PbsKeyfileActions);
           setup menus of Create Job / Manual Backup never surface it. */}
@@ -2115,6 +2122,7 @@ function InspectModal({
                     </div>
                   </div>
                 </div>
+                {capabilities.backup && (<>
                 {pveMatchInspect && (
                   <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2.5 space-y-1.5 text-[11px]">
                     <div className="flex items-start gap-2">
@@ -2192,6 +2200,7 @@ function InspectModal({
                     {t("backup.actions.importKeyfile")}
                   </Button>
                 </div>
+                </>)}
               </section>
             )}
           </div>
@@ -2204,7 +2213,7 @@ function InspectModal({
             the narrower viewport without wrapping. */}
         <div className="px-4 sm:px-6 py-3 border-t border-border shrink-0 flex items-center justify-between gap-2">
           {capabilities.backup && (<div className="flex items-center gap-2 flex-wrap">
-            <Button
+            {capabilities.admin && (<Button
               onClick={beginRestore}
               disabled={restorePreparing || needsKeyfile}
               className="bg-green-600 hover:bg-green-700 text-white disabled:opacity-50"
@@ -2216,8 +2225,8 @@ function InspectModal({
                 <DatabaseBackup className="h-4 w-4 sm:mr-2" />
               )}
               <span>{t("backup.actions.restore")}</span>
-            </Button>
-            <Button
+            </Button>)}
+            {capabilities.admin && (<Button
               onClick={downloadArchive}
               disabled={downloading || needsKeyfile}
               className="bg-blue-500/10 border border-blue-500/40 text-blue-400 hover:bg-blue-500/20 hover:text-blue-300 disabled:opacity-50"
@@ -2230,7 +2239,7 @@ function InspectModal({
                 <Download className="h-4 w-4 sm:mr-2" />
               )}
               <span className="hidden sm:inline">{t("backup.actions.download")}</span>
-            </Button>
+            </Button>)}
             <Button
               onClick={() => setViewingContents(true)}
               disabled={needsKeyfile}
@@ -2824,6 +2833,7 @@ function CreateJobDialog({
   editingJobId?: string | null
 }) {
   const { t, language } = useI18n()
+  const { capabilities } = useAccess()
   const isEdit = !!editingJobId
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [jobId, setJobId] = useState("")
@@ -3159,6 +3169,11 @@ function CreateJobDialog({
 
   const selectedPveJob: PveVzdumpJob | undefined = pveJobsResp?.jobs?.find((j) => j.id === pveJobId)
   const selectedBorgRepo: BorgRepo | undefined = destResp?.borg?.find((r) => r.repository === borgRepoSelected)
+  // Where the job being edited already writes: it can be kept even when
+  // it is not a saved destination.
+  const keptLocalDir = isEdit && jobDetail?.method === "local" ? jobDetail.local_dest_dir || "" : ""
+  const keptBorgRepo = isEdit && jobDetail?.method === "borg" ? jobDetail.borg_repo || "" : ""
+  const keptPbsRepo = isEdit && jobDetail?.method === "pbs" ? jobDetail.pbs_repository || "" : ""
 
   // ── Step validation gates ──
   const idValid = /^[a-zA-Z0-9_-]+$/.test(jobId) && jobId.length > 0
@@ -3811,12 +3826,17 @@ function CreateJobDialog({
                 <>
                   <div>
                     <Label>{t("backup.fields.pbsRepository")}</Label>
-                    {destResp?.pbs?.length ? (
+                    {destResp?.pbs?.length || (!capabilities.admin && keptPbsRepo) ? (
                       <div className="mt-1 flex items-center gap-2">
                         <Select
-                          value={pickedPbs ? pbsDestKey(pickedPbs) : ""}
+                          value={pickedPbs ? pbsDestKey(pickedPbs) : !capabilities.admin && keptPbsRepo && pbsRepository === keptPbsRepo ? "__kept__" : ""}
                           onValueChange={(key) => {
-                            const hit = destResp.pbs.find((r) => pbsDestKey(r) === key)
+                            if (key === "__kept__") {
+                              setPbsRepository(keptPbsRepo)
+                              setPbsDestName(jobDetail?.pbs_destination ?? "")
+                              return
+                            }
+                            const hit = (destResp?.pbs ?? []).find((r) => pbsDestKey(r) === key)
                             if (!hit) return
                             setPbsDestName(hit.name)
                             setPbsRepository(hit.repository)
@@ -3830,6 +3850,9 @@ function CreateJobDialog({
                                 proper trailing ellipsis. */}
                             {(() => {
                               const sel = pickedPbs
+                              if (!sel && !capabilities.admin && pbsRepository && !(destResp?.pbs ?? []).some((r) => r.repository === pbsRepository)) {
+                                return <span className="truncate font-mono text-left">{pbsRepository}</span>
+                              }
                               if (!sel) {
                                 return <span className="truncate text-muted-foreground">{t("backup.placeholders.pickPbsRepository")}</span>
                               }
@@ -3842,15 +3865,20 @@ function CreateJobDialog({
                             })()}
                           </SelectTrigger>
                           <SelectContent>
-                            {destResp.pbs.map((r) => (
+                            {(destResp?.pbs ?? []).map((r) => (
                               <SelectItem key={pbsDestKey(r)} value={pbsDestKey(r)}>
                                 <span className="font-mono">{r.name}</span>
                                 <span className="text-muted-foreground ml-2">— {pbsRepositoryLabel(r.repository, r.namespace)}</span>
                               </SelectItem>
                             ))}
+                            {!capabilities.admin && keptPbsRepo && !(destResp?.pbs ?? []).some((r) => r.repository === keptPbsRepo) && (
+                              <SelectItem value="__kept__">
+                                <span className="font-mono">{keptPbsRepo}</span>
+                              </SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
-                        <Button
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -3860,12 +3888,12 @@ function CreateJobDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.actions.addAnother")}
-                        </Button>
+                        </Button>)}
                       </div>
                     ) : (
                       <div className="mt-1 p-3 rounded-md border border-amber-500/40 bg-amber-500/5 text-xs space-y-2">
-                        <div>{t("backup.destinations.noPbsInWizard")}</div>
-                        <Button
+                        <div>{capabilities.admin ? t("backup.destinations.noPbsInWizard") : t("backup.destinations.adminMustAddDestination")}</div>
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -3874,7 +3902,7 @@ function CreateJobDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.destinations.addPbsRepository")}
-                        </Button>
+                        </Button>)}
                       </div>
                     )}
                   </div>
@@ -4024,13 +4052,13 @@ function CreateJobDialog({
                               <div className="text-foreground">{t("backup.keyfileManagement.keyfileInstalled")}</div>
                               <div className="text-muted-foreground mt-0.5">{t("backup.keyfileManagement.currentPbsUploadStays")}</div>
                             </div>
-                            <button
+                            {capabilities.admin && (<button
                               type="button"
                               onClick={() => setPbsRecoveryChange(true)}
                               className="text-blue-400 hover:text-blue-300 underline underline-offset-2 shrink-0"
                             >
                               {t("backup.actions.change")}
-                            </button>
+                            </button>)}
                           </div>
                         )}
                         {pbsRecoveryStatus?.has_keyfile && pbsRecoveryChange && (
@@ -4112,7 +4140,7 @@ function CreateJobDialog({
                             ) : (
                               <div className="pt-1 border-t border-blue-500/20 text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2 leading-relaxed space-y-1">
                                 <div className="font-semibold">{t("backup.keyfileManagement.keepOffsiteCopy")}</div>
-                                <div>{t("backup.keyfileManagement.copyAfterCreateBefore")} <code className="font-mono text-[10.5px] bg-amber-500/20 rounded px-1">/usr/local/share/proxmenux/pbs-key.conf</code> {t("backup.keyfileManagement.copyAfterCreateAfter")}</div>
+                                {capabilities.admin && (<div>{t("backup.keyfileManagement.copyAfterCreateBefore")} <code className="font-mono text-[10.5px] bg-amber-500/20 rounded px-1">/usr/local/share/proxmenux/pbs-key.conf</code> {t("backup.keyfileManagement.copyAfterCreateAfter")}</div>)}
                                 <div>{t("backup.keyfileManagement.withoutCopyWarning")}</div>
                               </div>
                             )}
@@ -4132,12 +4160,13 @@ function CreateJobDialog({
                         id="localDest"
                         value={localDestDir}
                         onChange={(e) => setLocalDestDir(e.target.value)}
+                        disabled={!capabilities.admin}
                         placeholder={t("backup.placeholders.autoFromPveStorage")}
                         className="font-mono"
                       />
-                      <p className="text-xs text-muted-foreground">
+                      {capabilities.admin && (<p className="text-xs text-muted-foreground">
                         {t("backup.destinations.localAttachHelpMessage")}
-                      </p>
+                      </p>)}
                     </>
                   ) : (
                     <>
@@ -4159,9 +4188,14 @@ function CreateJobDialog({
                                   )}
                                 </SelectItem>
                               ))}
+                              {!capabilities.admin && keptLocalDir && !destResp?.local?.entries?.some((e) => e.path === keptLocalDir) && (
+                                <SelectItem value={keptLocalDir}>
+                                  <span className="font-mono">{keptLocalDir}</span>
+                                </SelectItem>
+                              )}
                             </SelectContent>
                           </Select>
-                          <Button
+                          {capabilities.admin && (<Button
                             type="button"
                             size="sm"
                             variant="outline"
@@ -4171,16 +4205,16 @@ function CreateJobDialog({
                           >
                             <Plus className="h-3.5 w-3.5 mr-1" />
                             {t("backup.actions.addAnother")}
-                          </Button>
+                          </Button>)}
                         </div>
                       )}
-                      <Input
+                      {capabilities.admin && (<Input
                         id="localDest"
                         value={localDestDir}
                         onChange={(e) => setLocalDestDir(e.target.value)}
                         placeholder={destResp?.local?.effective || "/var/lib/vz/dump"}
                         className="font-mono"
-                      />
+                      />)}
                       <p className="text-xs text-muted-foreground">
                         {t("backup.destinations.localPickHelpBefore")} <span className="font-mono">{destResp?.local?.effective || "/var/lib/vz/dump"}</span>.
                       </p>
@@ -4192,12 +4226,15 @@ function CreateJobDialog({
                 <>
                   <div>
                     <Label>{t("backup.fields.borgRepository")}</Label>
-                    {destResp?.borg?.length ? (
+                    {destResp?.borg?.length || (!capabilities.admin && keptBorgRepo) ? (
                       <div className="mt-1 flex items-center gap-2">
                         <Select value={borgRepoSelected} onValueChange={setBorgRepoSelected}>
                           <SelectTrigger className="flex-1 min-w-0">
                             {(() => {
-                              const sel = destResp.borg.find((r) => r.repository === borgRepoSelected)
+                              const sel = (destResp?.borg ?? []).find((r) => r.repository === borgRepoSelected)
+                              if (!sel && !capabilities.admin && borgRepoSelected) {
+                                return <span className="truncate font-mono text-left">{borgRepoSelected}</span>
+                              }
                               if (!sel) {
                                 return <span className="truncate text-muted-foreground">{t("backup.placeholders.pickBorgRepository")}</span>
                               }
@@ -4210,15 +4247,20 @@ function CreateJobDialog({
                             })()}
                           </SelectTrigger>
                           <SelectContent>
-                            {destResp.borg.map((r) => (
+                            {(destResp?.borg ?? []).map((r) => (
                               <SelectItem key={`${r.name}-${r.repository}`} value={r.repository}>
                                 <span className="font-mono">{r.name}</span>
                                 <span className="text-muted-foreground ml-2">— {r.repository}</span>
                               </SelectItem>
                             ))}
+                            {!capabilities.admin && keptBorgRepo && !(destResp?.borg ?? []).some((r) => r.repository === keptBorgRepo) && (
+                              <SelectItem value={keptBorgRepo}>
+                                <span className="font-mono">{keptBorgRepo}</span>
+                              </SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
-                        <Button
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -4228,12 +4270,12 @@ function CreateJobDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.actions.addAnother")}
-                        </Button>
+                        </Button>)}
                       </div>
                     ) : (
                       <div className="mt-1 p-3 rounded-md border border-amber-500/40 bg-amber-500/5 text-xs space-y-2">
-                        <div>{t("backup.destinations.noBorgInWizard")}</div>
-                        <Button
+                        <div>{capabilities.admin ? t("backup.destinations.noBorgInWizard") : t("backup.destinations.adminMustAddDestination")}</div>
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -4242,7 +4284,7 @@ function CreateJobDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.destinations.addBorgRepository")}
-                        </Button>
+                        </Button>)}
                       </div>
                     )}
                   </div>
@@ -4443,6 +4485,7 @@ function ManualBackupDialog({
   onLaunched: (jobId: string) => void
 }) {
   const t = useT()
+  const { capabilities } = useAccess()
   const [step, setStep] = useState<1 | 2>(1)
   const [backend, setBackend] = useState<"pbs" | "local" | "borg">("local")
   const [profileMode, setProfileMode] = useState<"default" | "custom">("default")
@@ -4860,7 +4903,7 @@ function ManualBackupDialog({
                             ))}
                           </SelectContent>
                         </Select>
-                        <Button
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -4870,12 +4913,12 @@ function ManualBackupDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.actions.addAnother")}
-                        </Button>
+                        </Button>)}
                       </div>
                     ) : (
                       <div className="mt-1 p-3 rounded-md border border-amber-500/40 bg-amber-500/5 text-xs space-y-2">
-                        <div>{t("backup.destinations.noPbsInDialog")}</div>
-                        <Button
+                        <div>{capabilities.admin ? t("backup.destinations.noPbsInDialog") : t("backup.destinations.adminMustAddDestination")}</div>
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -4884,7 +4927,7 @@ function ManualBackupDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.destinations.addPbsRepository")}
-                        </Button>
+                        </Button>)}
                       </div>
                     )}
                   </div>
@@ -5016,13 +5059,13 @@ function ManualBackupDialog({
                               <div className="text-foreground">{t("backup.keyfileManagement.thisBackupReusesKeyfile")}</div>
                               <div className="text-muted-foreground mt-0.5">{t("backup.keyfileManagement.currentPbsUploadStays")}</div>
                             </div>
-                            <button
+                            {capabilities.admin && (<button
                               type="button"
                               onClick={() => setPbsRecoveryChange(true)}
                               className="text-blue-400 hover:text-blue-300 underline underline-offset-2 shrink-0"
                             >
                               {t("backup.actions.change")}
-                            </button>
+                            </button>)}
                           </div>
                         )}
                         {pbsRecoveryStatus?.has_keyfile && pbsRecoveryChange && (
@@ -5104,7 +5147,7 @@ function ManualBackupDialog({
                             ) : (
                               <div className="pt-1 border-t border-blue-500/20 text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2 leading-relaxed space-y-1">
                                 <div className="font-semibold">{t("backup.keyfileManagement.keepOffsiteCopy")}</div>
-                                <div>{t("backup.keyfileManagement.copyAfterManualBefore")} <code className="font-mono text-[10.5px] bg-amber-500/20 rounded px-1">/usr/local/share/proxmenux/pbs-key.conf</code> {t("backup.keyfileManagement.copyAfterCreateAfter")}</div>
+                                {capabilities.admin && (<div>{t("backup.keyfileManagement.copyAfterManualBefore")} <code className="font-mono text-[10.5px] bg-amber-500/20 rounded px-1">/usr/local/share/proxmenux/pbs-key.conf</code> {t("backup.keyfileManagement.copyAfterCreateAfter")}</div>)}
                                 <div>{t("backup.keyfileManagement.withoutCopyWarning")}</div>
                               </div>
                             )}
@@ -5138,7 +5181,7 @@ function ManualBackupDialog({
                           ))}
                         </SelectContent>
                       </Select>
-                      <Button
+                      {capabilities.admin && (<Button
                         type="button"
                         size="sm"
                         variant="outline"
@@ -5148,19 +5191,19 @@ function ManualBackupDialog({
                       >
                         <Plus className="h-3.5 w-3.5 mr-1" />
                         {t("backup.actions.addAnother")}
-                      </Button>
+                      </Button>)}
                     </div>
                   )}
                   <p className="text-xs text-muted-foreground">
                     {t("backup.destinations.localManualPickHelp")}
                   </p>
-                  <Input
+                  {capabilities.admin && (<Input
                     id="manualLocalDest"
                     value={localDestDir}
                     onChange={(e) => setLocalDestDir(e.target.value)}
                     placeholder={destResp?.local?.effective || "/var/lib/vz/dump"}
                     className="font-mono"
-                  />
+                  />)}
                 </div>
               )}
               {backend === "borg" && (
@@ -5193,7 +5236,7 @@ function ManualBackupDialog({
                             ))}
                           </SelectContent>
                         </Select>
-                        <Button
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -5203,12 +5246,12 @@ function ManualBackupDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.actions.addAnother")}
-                        </Button>
+                        </Button>)}
                       </div>
                     ) : (
                       <div className="mt-1 p-3 rounded-md border border-amber-500/40 bg-amber-500/5 text-xs space-y-2">
-                        <div>{t("backup.destinations.noBorgInDialog")}</div>
-                        <Button
+                        <div>{capabilities.admin ? t("backup.destinations.noBorgInDialog") : t("backup.destinations.adminMustAddDestination")}</div>
+                        {capabilities.admin && (<Button
                           type="button"
                           size="sm"
                           variant="outline"
@@ -5217,7 +5260,7 @@ function ManualBackupDialog({
                         >
                           <Plus className="h-3.5 w-3.5 mr-1" />
                           {t("backup.destinations.addBorgRepository")}
-                        </Button>
+                        </Button>)}
                       </div>
                     )}
                   </div>
@@ -5588,7 +5631,7 @@ function DestinationsSection({
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        {capabilities.backup && (<Button
+        {capabilities.admin && (<Button
           size="sm"
           className="h-8 px-3 bg-blue-500 hover:bg-blue-600 text-white"
           onClick={() => setConfiguring(true)}
@@ -5868,7 +5911,7 @@ function DestinationRow({
         <div className="flex justify-end md:order-last">
           {capabilities.backup && (
             <div className="flex shrink-0 items-center gap-1.5">
-              {onEdit && (
+              {onEdit && capabilities.admin && (
                 <button
                   type="button"
                   disabled={busy || unmountBusy}
@@ -5891,7 +5934,7 @@ function DestinationRow({
                 </button>
               )}
               {item.removable ? (
-                <button
+                capabilities.admin && (<button
                   type="button"
                   disabled={busy || unmountBusy}
                   onClick={onDelete}
@@ -5899,7 +5942,7 @@ function DestinationRow({
                   className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                </button>
+                </button>)
               ) : (
                 <span className="whitespace-nowrap text-xs italic text-muted-foreground">
                   {item.kind === "local" ? t("backup.destinations.builtIn") : t("backup.destinations.managedByPve")}
@@ -7284,7 +7327,7 @@ function UsbDrivesSection() {
                     </Button>)
                   )}
                   {d.state === "empty" && (
-                    capabilities.backup && (<Button
+                    capabilities.admin && (<Button
                       size="sm"
                       variant="ghost"
                       className="h-8 px-2 text-red-500 hover:text-red-400 hover:bg-red-500/10"

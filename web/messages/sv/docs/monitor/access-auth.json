@@ -230,7 +230,7 @@
     "actionItems": [
       "<strong>Köra skript och verktyg</strong>: ProxMenux scripts, Lynis, SMART-tester, revisionskörningar och app-distributioner.",
       "<strong>Styra VM och LXC</strong>: starta, stoppa och redigera gäster och deras appar.",
-      "<strong>Hantera säkerhetskopior</strong>: säkerhetskopieringsjobb för värden och gästerna, PBS-servrar, återställningar och arkivnedladdningar.",
+      "<strong>Hantera säkerhetskopior</strong>: säkerhetskopieringsjobb för värden och gästerna, till de mål som en administratör har konfigurerat. Att lägga till eller ta bort mål och PBS-anslutningar, att återställa eller ladda ned en säkerhetskopia av värden och att ändra, ta bort eller ladda ned den installerade krypteringsnyckeln för PBS är förbehållet administratörer.",
       "<strong>Uppdatera</strong>: uppdateringar av värden, av ProxMenux, av LXC och av appar.",
       "<strong>Öppna terminaler</strong>: terminaler för värden, för LXC och virtuella datorer."
     ],
