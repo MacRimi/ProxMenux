@@ -71,6 +71,10 @@ def deliver(event_type, data, severity='INFO', language='en', manual=False, quie
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id in ('_AI_BYPASS_EVENTS', '_AI_NO_SUGGESTION_EVENTS'):
                     ns[target.id] = frozenset(ast.literal_eval(node.value.args[0]))
+    for node in ast.parse((SCRIPTS/'notification_events.py').read_text()).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'UNTHROTTLED_EVENTS'
+                                                for t in node.targets):
+            ns['UNTHROTTLED_EVENTS'] = frozenset(ast.literal_eval(node.value.args[0]))
     for name in ('_should_bypass_ai', '_format_backup_with_ai_bounded'):
         extract(manager_path, name, None, ns)
     for name in ('_filter_event', '_channel_allows', '_health_degraded_for_channel',
