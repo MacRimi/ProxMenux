@@ -206,6 +206,15 @@
     "jdownloader": {
       "status": "laboratory-validated"
     },
+    "jellyfin-official": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/850",
+        "digest": "3d818f19fe1156fb778f5b880b9b0af860cbedef0b85337ece7e825395f301f8",
+        "scenario": "Advanced configuration · Both · Static address · Intel · Proxmox VE 9.3.1 · image jellyfin/jellyfin:latest (12.4.0)"
+      }
+    },
     "jellystat": {
       "community_tested": {
         "by": "jcastro",

@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-123 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 56 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+124 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 57 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -39,6 +39,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | HolyArrs | [@jcastro](https://github.com/jcastro) | 2026-11-11 | `112c3f03d8ce` | PVE 9.2 amd64/ZFS; default/advanced/PUID/PGID, managed/host media; owner login, Chrome setup/Explore/movie details and metadata; restart/Modify; 1.0.18 to 1.0.19/no-op; backup/restore/Manage and readiness rollback. Fresh install validates automatic DNS files. Downloads/playback/ARM not tested. | — |
 | Homarr | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `3ccdbdb8` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/homarr-labs/homarr:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/772) |
 | Internxt WebDAV | [@jcastro](https://github.com/jcastro) | 2026-12-11 | `b8fd9bdcdef3` | PVE 9.3.1 amd64/ZFS; real login and transfer, restart, Modify, update/rollback. With the upstream TLS helper and simulated login, the same certificate survived v1.6.12 to v1.6.13 and alternate-VMID backup/restore. ARM64 manifest only; live TOTP untested. | — |
+| Jellyfin | [@WRCAs](https://github.com/WRCAs) | 2026-12-23 | `3d818f19fe11` | Advanced configuration · Both · Static address · Intel · Proxmox VE 9.3.1 · image jellyfin/jellyfin:latest (12.4.0) | [Report](https://github.com/MacRimi/ProxMenux/issues/850) |
 | Jellystat | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `e61c759ec706` | PVE 9.2.32 amd64/ZFS; default/advanced, private PostgreSQL, Chrome and login. Reboot, CPU/RAM Modify, host-bind app backup, native backup/restore of both CTs into OCI Manage and same-digest stack Update passed. Changed digest and rollback were not exercised. | — |
 | Joplin Server | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `e99c6fe49c78` | PVE 9.2.32 amd64/ZFS; default/advanced, Chrome admin login, API and profile edit, private PostgreSQL. Dependency-first restart and cold two-CT restore/Manage kept access and profile. CPU/RAM Modify and stock same-digest Update kept both native configs; Remove/PBS checked. | — |
 | KitchenOwl | [@jcastro](https://github.com/jcastro) | 2026-12-20 | `3176b208cb0f` | PVE 9.3.1 amd64, directory storage. KitchenOwl v0.9.1 on two unprivileged CTs. HTTP 8080, Chrome login and shopping list. Managed volume and advanced host path, restart, RAM edit, unchanged-image Update, Recreate, backup and restore to new IDs, removal. | — |
