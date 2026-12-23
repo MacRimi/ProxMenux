@@ -166,6 +166,15 @@
     "hedgedoc-official": {
       "status": "laboratory-validated"
     },
+    "hermes": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/849",
+        "digest": "fd346b664ce077cc69e570571663e3ecf9608cc0427d9da5f3714cd62602ecb5",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image nousresearch/hermes-agent:latest"
+      }
+    },
     "holyarrs": {
       "community_tested": {
         "by": "jcastro",

@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-122 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 55 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+123 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 56 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -35,6 +35,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | GitLab CE | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `60fc37e470ac` | PVE 9.2 amd64/ZFS; default/advanced managed storage; browser/root login; restart; CPU/RAM/timezone Modify; cached recreation; native failed-candidate recovery; backup/restore/Manage; Remove/PBS audit. Host-bind not offered. CLI trigger and cross-release upgrades not E2E-tested. | — |
 | Glances | [@Vaso73](https://github.com/Vaso73) | 2026-09-27 | — | — | [Report](https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868) |
 | Halogen Flash Server | [@casa-72](https://github.com/casa-72) | 2026-12-14 | — | Tested by the requester on Proxmox VE 9 with an AMD Ryzen AI Max (Strix Halo, gfx1151) GPU. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20375607) |
+| Hermes | [@WRCAs](https://github.com/WRCAs) | 2026-12-23 | `fd346b664ce0` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image nousresearch/hermes-agent:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/849) |
 | HolyArrs | [@jcastro](https://github.com/jcastro) | 2026-11-11 | `112c3f03d8ce` | PVE 9.2 amd64/ZFS; default/advanced/PUID/PGID, managed/host media; owner login, Chrome setup/Explore/movie details and metadata; restart/Modify; 1.0.18 to 1.0.19/no-op; backup/restore/Manage and readiness rollback. Fresh install validates automatic DNS files. Downloads/playback/ARM not tested. | — |
 | Homarr | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `3ccdbdb8` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/homarr-labs/homarr:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/772) |
 | Internxt WebDAV | [@jcastro](https://github.com/jcastro) | 2026-12-11 | `b8fd9bdcdef3` | PVE 9.3.1 amd64/ZFS; real login and transfer, restart, Modify, update/rollback. With the upstream TLS helper and simulated login, the same certificate survived v1.6.12 to v1.6.13 and alternate-VMID backup/restore. ARM64 manifest only; live TOTP untested. | — |
