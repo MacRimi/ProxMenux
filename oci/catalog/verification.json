@@ -305,6 +305,15 @@
     "navidrome": {
       "status": "laboratory-validated"
     },
+    "netalertx": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/846",
+        "digest": "484e54dbbcbceafd4ba391f0bae851bf8ec0d1e1cf9129abdbfa706e423a6eb2",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image ghcr.io/netalertx/netalertx:latest"
+      }
+    },
     "netbootxyz": {
       "community_tested": {
         "by": "jcastro",
