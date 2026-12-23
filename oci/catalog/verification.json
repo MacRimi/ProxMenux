@@ -42,6 +42,15 @@
         "scenario": "PVE 9.2 amd64/ZFS; default/advanced static IPv4; browser login/workspace; 256 MiB upload SHA, no OOM; 512 MiB /tmp; delayed restarts/Modify; managed 3-CT backup/restore/Manage; host data. Tested with #619/#620; other architectures/storage untested."
       }
     },
+    "beszel": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/847",
+        "digest": "d436e1a3fd53cb781df5e06aed6647242ce3fb57b95665cd1ee6923ca45c58a2",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image henrygd/beszel:latest (v0.21.2)"
+      }
+    },
     "bookorbit": {
       "status": "laboratory-validated"
     },
