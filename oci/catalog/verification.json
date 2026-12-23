@@ -620,6 +620,15 @@
     "vikunja": {
       "status": "laboratory-validated"
     },
+    "wealthfolio": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/848",
+        "digest": "631a1fec9ce37fa5a16d0368fcc91f076389d852b57faf4d4eed2d550f989e39",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image docker.io/wealthfolio/wealthfolio:latest"
+      }
+    },
     "wg-easy": {
       "status": "laboratory-validated"
     },

@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-121 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 54 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+122 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 55 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -76,6 +76,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | TP-Link Omada Controller | [@danibauti94](https://github.com/danibauti94) | 2026-11-23 | `9f0fb0da0106` | amd64/PVE: native OCI LXC built from an existing controller dataset; the HTTPS UI on 8043 and /api/info answered after a clean restart, and host networking kept the LAN discovery ports. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-19829190) |
 | Tunarr | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `50919e89db8c` | PVE 9.2.32 amd64/ZFS; default/advanced, Chrome and FFmpeg. The managed SQLite DB and a real channel survived reboot, CPU/RAM Modify, same-digest Update, a 2026.11.1→2026.11.2 image upgrade and cold backup/restore to another VMID in OCI Manage. | — |
 | Unmanic | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `b249cba0d773` | PVE 9.2/amd64/ZFS: default/advanced; browser/API; managed/host library, UID/GID 1000/1001, restart, FFmpeg CPU encode, Modify; 0.4.0 to 0.4.1 update/no-op/rollback; managed backup/restore to new VMID/Manage; Remove. ARM64 manifest only; GPU/full plugin flows untested. | — |
+| Wealthfolio | [@WRCAs](https://github.com/WRCAs) | 2026-12-23 | `631a1fec9ce3` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image docker.io/wealthfolio/wealthfolio:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/848) |
 | Wizarr | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `5e1b78572088` | PVE 9.2/amd64/ZFS: default and advanced OCI-compose; browser admin login; managed/host data, UID/GID, restart, Modify; 2026.10.0 to 2026.10.1 update/no-op/rollback; managed backup/restore to new VMID/Manage; Remove. ARM64 manifest only; media integrations untested. | — |
 | YOURLS | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `774dc1d1f421` | PVE 9.2 amd64/ZFS; default/advanced; browser login and redirect; managed/host data; restart/Modify; live coordinated update; controlled rollback with verified cached images; whole-group backup/restore/Manage; Remove/PBS cleanup. | — |
 
