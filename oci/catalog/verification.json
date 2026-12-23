@@ -441,6 +441,15 @@
     "planka-official": {
       "status": "laboratory-validated"
     },
+    "plex-official": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/851",
+        "digest": "e7066a01f80f57c78e13271c2419504fbff18c0dad140fbf1e11e7100402c829",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · AMD · Proxmox VE 9.3.1 · image plexinc/pms-docker:latest (1.43.6.11212-fa660d0cd)"
+      }
+    },
     "plik": {
       "community_tested": {
         "by": "jcastro",
