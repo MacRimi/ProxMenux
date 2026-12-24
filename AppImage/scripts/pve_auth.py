@@ -122,7 +122,19 @@ def scope_of(privileges):
     return None
 
 
-def validate(ticket):
+class RenewalUnavailable(Exception):
+    """The API did not give a definitive answer about the session."""
+
+
+def _renewal_reply(status, data):
+    if status in (401, 403):
+        raise PVEAuthError("Login failed.")
+    if status != 200 or not isinstance(data, dict):
+        raise RenewalUnavailable()
+    return data
+
+
+def validate(ticket, *, renewing=False):
     """(username, scope) of a valid ticket with access to the Monitor, else
     (None, None)."""
     if not is_ticket(ticket):
@@ -131,9 +143,13 @@ def validate(ticket):
     now = time.monotonic()
     with _cache_lock:
         cached = _cache.get(key)
-        if cached and cached[0] > now:
+        if cached and cached[0] > now and (not renewing or cached[1][0]):
             return cached[1]
     status, data = _request("GET", "/access/permissions?path=%2F", ticket=ticket)
+    if renewing:
+        data = _renewal_reply(status, data)
+        if not isinstance(data.get("/", {}), dict):
+            raise RenewalUnavailable()
     result = (None, None)
     if status == 200 and isinstance(data, dict):
         scope = scope_of(data.get("/") or {})
@@ -255,10 +271,10 @@ def userid(username, realm=None):
     return f"{username}@{realm}"
 
 
-def _granted(data):
+def _granted(data, *, renewing=False):
     """The answer for a full ticket: refused when it gives no access."""
     ticket = data.get("ticket") if isinstance(data, dict) else None
-    username, scope = validate(ticket)
+    username, scope = validate(ticket, renewing=renewing)
     if not username:
         raise PVEAuthError("This Proxmox account has no access to the Monitor.")
     return {"ticket": ticket, "username": username, "scope": scope}
@@ -308,6 +324,7 @@ def renew(ticket):
         raise PVEAuthError("Login failed.")
     status, data = _request("POST", "/access/ticket",
                             {"username": ticket.split(":")[1], "password": ticket})
-    if status != 200 or not isinstance(data, dict):
-        raise PVEAuthError("Login failed.")
-    return _granted(data)
+    data = _renewal_reply(status, data)
+    if not is_ticket(data.get("ticket")):
+        raise RenewalUnavailable()
+    return _granted(data, renewing=True)

@@ -160,6 +160,21 @@ class PVEAccounts(unittest.TestCase):
                                                                "challenge": first["challenge"], "code": "000000"})
         self.assertEqual(wrong.status_code, 401)
 
+    def test_renewal_distinguishes_refusal_from_an_unavailable_api(self):
+        self.proxmox_mode()
+        for replies, expected in [([(401, None)], 401), ([(403, None)], 401),
+                                  ([(0, None)], 503), ([(502, None)], 503), ([(200, {})], 503),
+                                  ([(200, {"ticket": ADMIN}), (503, None)], 503),
+                                  ([(200, {"ticket": ADMIN}), (200, {"/": None})], 503),
+                                  ([(200, {"ticket": ADMIN}), (200, {"/": "invalid"})], 503),
+                                  ([(200, {"ticket": ADMIN}), (200, {"/": ["Sys.Audit"]})], 503),
+                                  ([(200, {"ticket": ADMIN}), (200, {"/": {}})], 401)]:
+            with self.subTest(replies=replies), mock.patch.object(pve_auth, "_request", side_effect=replies):
+                pve_auth._cache.clear()
+                response = self.client.post("/api/auth/pve/renew", headers=self.as_ticket(ADMIN))
+                self.assertEqual(response.status_code, expected)
+                self.assertNotIn("ticket", response.json)
+
     def test_the_web_interface_session_is_shared_and_renewed(self):
         self.proxmox_mode()
         self.client.set_cookie("PVEAuthCookie", AUDITOR)

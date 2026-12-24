@@ -43,6 +43,8 @@ export default function Home() {
   // A Proxmox VE ticket lasts two hours: renew it as the Proxmox VE web
   // interface does, well before it expires.
   useEffect(() => {
+    if (!authStatus.authEnabled || !authStatus.authenticated || !authStatus.pveAuth) return
+    let cancelled = false
     const renew = async () => {
       const token = localStorage.getItem("proxmenux-auth-token") || ""
       if (!token.startsWith("PVE:")) return
@@ -51,14 +53,24 @@ export default function Home() {
           method: "POST", headers: { Authorization: `Bearer ${token}` },
         })
         const data = await response.json().catch(() => ({}))
-        if (response.ok && typeof data.ticket === "string") localStorage.setItem("proxmenux-auth-token", data.ticket)
+        // A logout or another tab may have replaced this session during the request.
+        if (cancelled || localStorage.getItem("proxmenux-auth-token") !== token) return
+        if (response.status === 401) {
+          localStorage.removeItem("proxmenux-auth-token")
+          setAuthStatus(current => ({ ...current, authenticated: false }))
+        } else if (response.ok && typeof data.ticket === "string" && data.ticket.startsWith("PVE:")) {
+          localStorage.setItem("proxmenux-auth-token", data.ticket)
+        }
       } catch {
         // The next attempt, or the next check of the session, decides.
       }
     }
     const timer = setInterval(renew, 10 * 60 * 1000)
-    return () => clearInterval(timer)
-  }, [])
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [authStatus.authEnabled, authStatus.authenticated, authStatus.pveAuth])
 
   const checkAuthStatus = async (retried = false): Promise<void> => {
     try {

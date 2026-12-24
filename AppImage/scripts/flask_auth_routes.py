@@ -707,6 +707,8 @@ def pve_renew():
         return jsonify({"success": False}), 401
     try:
         return _pve_answer(pve_auth.renew(token))
+    except pve_auth.RenewalUnavailable:
+        return jsonify({"success": False}), 503
     except pve_auth.PVEAuthError:
         return jsonify({"success": False}), 401
 
