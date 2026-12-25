@@ -124,6 +124,16 @@ class ScriptNeeds(unittest.TestCase):
         self.assertNotIn(self.need("catalog/run_item.sh", {"KIND": "pmx", "ITEM": "x"}), operator)
         self.assertIn(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": "x"}), operator)
 
+    def test_installing_the_secure_gateway_needs_administering(self):
+        # It joins the host's network to a tailnet; other OCI apps keep `execute`.
+        for item in ("tailscale-gateway", "Tailscale-Gateway"):
+            with self.subTest(item=item):
+                self.assertEqual(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": item}), "admin")
+        self.assertEqual(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": "tailscale"}), "execute")
+        self.assertEqual(self.need("catalog/run_item.sh", {"KIND": "cs", "ITEM": "tailscale-gateway"}), "execute")
+        operator = permissions.permissions_of("operator")
+        self.assertNotIn(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": "tailscale-gateway"}), operator)
+
     def test_each_script_needs_what_its_page_asks(self):
         for script, need in (("post_install/update_post_install_function.sh", "update"),
                              ("backup_restore/restore/monitor_apply.sh", "admin"),

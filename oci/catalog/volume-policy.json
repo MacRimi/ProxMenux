@@ -294,6 +294,12 @@
     },
     "yamtrack": {
       "/yamtrack/db": 8
+    },
+    "tailscale": {
+      "/var/lib/tailscale": 1
+    },
+    "tailscale-gateway": {
+      "/var/lib/tailscale": 1
     }
   }
 }

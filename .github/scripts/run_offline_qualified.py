@@ -69,6 +69,10 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_borg_destination_safety.py",
     "AppImage/scripts/tests/test_inspect_archive_safety.py",
     "AppImage/scripts/tests/test_backup_destination_admin.py",
+    "AppImage/scripts/tests/test_host_updates_check.py",
+    "AppImage/scripts/tests/test_secure_gateway_oci.py",
+    "AppImage/scripts/tests/test_host_backup_log_paths.py",
+    "tests/lxc_updates/test_docker_repo_digests.py",
 )
 NODE_FILES = (
     "tests/test_host_update_ui.cjs",
@@ -107,6 +111,8 @@ NODE_FILES = (
     "tests/test_health_text.cjs",
     "tests/test_guest_snapshots.cjs",
     "tests/test_overview_chart_axis_gutters.cjs",
+    "tests/test_lxc_terminal_prompt.cjs",
+    "tests/test_secure_gateway_setup_ui.cjs",
 )
 
 # unittest's CLI accepts a missing pattern as a successful zero-test run.

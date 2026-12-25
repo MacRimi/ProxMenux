@@ -91,6 +91,7 @@ class RouteClassification(unittest.TestCase):
     def test_some_readings_and_their_areas(self):
         for rule, areas in (("/api/vms", {"general", "guests", "apps"}),
                             ("/api/vms/<int:vmid>/backups", {"guests"}),
+                            ("/api/oci/oci-gateway", {"apps", "menux"}),
                             ("/api/host-backups/jobs", {"backup"}),
                             ("/api/storage/summary", {"general"}),
                             ("/api/storage/smart/<disk_name>", {"node", "datastores"}),
@@ -143,9 +144,13 @@ class RouteClassification(unittest.TestCase):
                 ("/api/vms/<int:vmid>/bulk-update/plan", "POST", "update"),
                 ("/api/lxc/<int:vmid>/oci-update-protection", "PUT", "update"),
                 ("/api/oci/installed/<app_id>/update", "POST", "update"),
-                ("/api/oci/installed/<app_id>/update-auth-key", "POST", "guests"),
+                ("/api/oci/installed/<app_id>/update-auth-key", "POST", "admin"),
                 ("/api/oci/installed/<app_id>/adopt", "POST", "guests"),
                 ("/api/oci/deploy", "POST", "execute"),
+                ("/api/oci/oci-gateway", "GET", "view"),
+                ("/api/oci/oci-gateway/<int:vmid>/connect", "POST", "admin"),
+                ("/api/oci/oci-gateway/<int:vmid>/update-auth-key", "POST", "admin"),
+                ("/api/oci/oci-gateway/<int:vmid>/apply-settings", "POST", "admin"),
                 ("/api/host-backups/pbs-encryption/download-keyfile", "GET", "admin"),
                 ("/api/host-backups/archives/<path:archive_id>/download", "GET", "admin"),
                 ("/api/host-backups/remote-archives/export/<task_id>/download", "GET", "admin"),
@@ -341,6 +346,42 @@ class Enforcement(unittest.TestCase):
             self.assertEqual(self.call("PUT", endpoint, json=body), 409)
             script.unlink()
             self.assertEqual(self.call("PUT", endpoint, json=body), 503)
+
+    def test_only_an_administrator_sets_up_a_secure_gateway(self):
+        # Deploying, logging in, changing the auth key and applying the
+        # settings of a gateway join the host's network to a tailnet; other
+        # apps keep their own need.
+        import flask_oci_routes
+        import oci_manager
+        import secure_gateway_oci
+
+        self.client.application.register_blueprint(flask_oci_routes.oci_bp)
+        key = "tskey-" + "auth-" + "test-placeholder"
+        gateway = (("/api/oci/deploy", {"app_id": "secure-gateway", "config": {}}),
+                   ("/api/oci/installed/secure-gateway/update-auth-key", {"auth_key": key}),
+                   ("/api/oci/oci-gateway/120/connect", {"auth_key": key}),
+                   ("/api/oci/oci-gateway/120/update-auth-key", {"auth_key": key}),
+                   ("/api/oci/oci-gateway/120/apply-settings", {}))
+        done = {"success": True}
+        with mock.patch.object(oci_manager, "deploy_app", return_value=done) as deploy, \
+                mock.patch.object(oci_manager, "update_auth_key", return_value=done) as update, \
+                mock.patch.object(secure_gateway_oci, "connect", return_value=done) as connect, \
+                mock.patch.object(secure_gateway_oci, "update_auth_key", return_value=done) as oci_update, \
+                mock.patch.object(secure_gateway_oci, "apply_settings", return_value=done) as apply_settings:
+            for profile in ("operator", permissions.custom_profile(["apps", "menux"], list(permissions.CUSTOM_ACTIONS))):
+                with self.subTest(profile=profile), self.as_profile(profile):
+                    for path, body in gateway:
+                        self.assertEqual(self.call("POST", path, json=body), 403, path)
+                    self.assertEqual(self.call("POST", "/api/oci/deploy", json={"app_id": "other", "config": {}}), 200)
+            for called in (update, connect, oci_update, apply_settings):
+                called.assert_not_called()
+            self.assertEqual([c.args[0] for c in deploy.call_args_list], ["other", "other"])
+            with self.as_profile("admin"):
+                for path, body in gateway:
+                    self.assertEqual(self.call("POST", path, json=body), 200, path)
+            for called in (update, connect, oci_update, apply_settings):
+                called.assert_called_once()
+            self.assertEqual(deploy.call_args.args[0], "secure-gateway")
 
     def test_each_profile_reaches_what_it_may(self):
         expected = {

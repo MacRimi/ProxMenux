@@ -200,6 +200,9 @@ def _script_need(relative, params):
         # is running a tool. A ProxMenux option opens its menu, which reaches
         # every option, removing guests and resetting the Monitor's password
         # among them; a plugin's app is administered as every plugin route is.
+        # The Secure Gateway joins the host's network to a tailnet.
+        if params.get('KIND') == 'oci' and params.get('ITEM', '').casefold() == 'tailscale-gateway':
+            return 'admin'
         return 'execute' if params.get('KIND') in ('oci', 'cs') else 'admin'
     return _SCRIPT_NEEDS.get(relative, 'execute')
 

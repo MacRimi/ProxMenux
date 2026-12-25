@@ -108,6 +108,7 @@ _READING = {
     "/api/terminal/search-command": "terminal",
     "/api/host-update-jobs": "update",
     "/api/host-update-jobs/<run_id>/result": "update",
+    "/api/system/updates/refresh-check/<job_id>": "update",
     "/api/lxc-update-jobs": "update",
     "/api/health/reboot-after-update/status": "update",
     "/api/health/reboot-context": "update",
@@ -232,6 +233,12 @@ _ACTION = {
     "/api/storage/smart/": "execute",
     "/api/managed-installs/refresh": "execute",
     "/api/oci/deploy": "execute",
+    # Logging a Secure Gateway in joins the host's network to a tailnet, as
+    # deploying the LXC one does (admin, enforced in /api/oci/deploy).
+    "/api/oci/oci-gateway/<int:vmid>/connect": "admin",
+    "/api/oci/oci-gateway/<int:vmid>/update-auth-key": "admin",
+    "/api/oci/oci-gateway/<int:vmid>/apply-settings": "admin",
+    "/api/oci/installed/<app_id>/update-auth-key": "admin",
     # VMs, LXC and their apps.
     "/api/vms/<int:vmid>/remove": "admin",
     "/api/vms/<int:vmid>/disable-removal-protection": "admin",
@@ -275,6 +282,7 @@ _ACTION = {
     "/api/vms/<int:vmid>/backups/": "backup",
     # Updates.
     "/api/system/pve-update": "update",
+    "/api/system/updates/refresh-check": "update",
     "/api/proxmenux/self-update/": "update",
     "/api/lxc-updates/": "update",
     "/api/lxc/<int:vmid>/oci-update-protection": "update",

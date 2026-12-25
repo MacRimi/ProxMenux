@@ -370,6 +370,7 @@
     "syncthing": "sharing",
     "syslog-ng": "monitoring",
     "tailscale": "remote",
+    "tailscale-gateway": "remote",
     "tandoor": "productivity",
     "tasks-md": "productivity",
     "tasmoadmin": "smarthome",

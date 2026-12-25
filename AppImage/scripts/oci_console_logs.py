@@ -26,6 +26,31 @@ MAX_LINES = 2000
 # to the page as text.
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# A Tailscale login link: whoever opens it joins the node to their tailnet.
+_TAILSCALE_LOGIN_RE = re.compile(r"https?://login\.tailscale\.com/a/\S*", re.IGNORECASE)
+TAILSCALE_LOGIN_HIDDEN = "[login link hidden]"
+# The tailnet account tailscaled prints: "active login: <name>" (or the %q form
+# with "(changed from ...)"), the quoted name in "staying on / switching to
+# profile" lines, and `u="<name>"` inside the Persist{...} of a prefs dump.
+_GO_QUOTED = r'"(?:[^"\\]|\\.)*"'
+_TAILSCALE_ACTIVE_LOGIN_RE = re.compile(
+    r"(\bactive login: )(?:" + _GO_QUOTED + r"( \(changed from )" + _GO_QUOTED + r"\)|.+)")
+_TAILSCALE_PROFILE_RE = re.compile(r"(\b(?:on|to)(?: background)? profile )" + _GO_QUOTED)
+_TAILSCALE_PERSIST_USER_RE = re.compile(r"(\bPersist\{[^}]*?\bu=)" + _GO_QUOTED)
+TAILSCALE_ACCOUNT_HIDDEN = "[account hidden]"
+
+
+def _hide_tailscale_secrets(line: str) -> str:
+    line = _TAILSCALE_LOGIN_RE.sub(TAILSCALE_LOGIN_HIDDEN, line)
+    if "login: " in line:
+        line = _TAILSCALE_ACTIVE_LOGIN_RE.sub(
+            lambda m: m.group(1) + TAILSCALE_ACCOUNT_HIDDEN
+            + (m.group(2) + TAILSCALE_ACCOUNT_HIDDEN + ")" if m.group(2) else ""), line)
+    if " profile \"" in line:
+        line = _TAILSCALE_PROFILE_RE.sub(r"\1" + TAILSCALE_ACCOUNT_HIDDEN, line)
+    if "Persist{" in line:
+        line = _TAILSCALE_PERSIST_USER_RE.sub(r"\1" + TAILSCALE_ACCOUNT_HIDDEN, line)
+    return line
 
 
 def log_path(vmid: int) -> str:
@@ -67,14 +92,15 @@ def clean(text: str) -> list[str]:
 
     CRLF becomes a line end. A lone carriage return is how a progress bar
     redraws itself in place, so only what was written after the last one on a
-    line is kept — the state the terminal would have shown.
+    line is kept — the state the terminal would have shown. Tailscale login
+    links and the tailnet account name are hidden.
     """
     text = _ANSI_RE.sub("", text).replace("\r\n", "\n")
     lines = []
     for raw in text.split("\n"):
         if "\r" in raw:
             raw = raw.rsplit("\r", 1)[-1]
-        lines.append(_CONTROL_RE.sub("", raw))
+        lines.append(_hide_tailscale_secrets(_CONTROL_RE.sub("", raw)))
     return lines
 
 

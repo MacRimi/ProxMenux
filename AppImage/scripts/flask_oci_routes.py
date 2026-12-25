@@ -10,13 +10,17 @@ import logging
 from flask import Blueprint, jsonify, request
 
 import oci_manager
-from jwt_middleware import require_auth
+from jwt_middleware import permission_error, require_auth
 
 # Logging
 logger = logging.getLogger("proxmenux.oci.routes")
 
 # Blueprint
 oci_bp = Blueprint("oci", __name__, url_prefix="/api/oci")
+
+# The Secure Gateway joins the host's network to a tailnet: deploying it is
+# administering, whatever the shared route needs for other apps.
+GATEWAY_APP_ID = "secure-gateway"
 
 
 # =================================================================
@@ -270,7 +274,15 @@ def deploy_app():
                 "message": "app_id is required"
             }), 400
         
+        if app_id == GATEWAY_APP_ID:
+            refusal = permission_error("admin")
+            if refusal:
+                return refusal
+
         logger.info(f"Deploy request: app_id={app_id}, config_keys={list(config.keys())}")
+
+        if isinstance(config, dict) and oci_manager.is_tailscale_api_token(config.get("auth_key")):
+            return jsonify({"success": False, "message": oci_manager.TAILSCALE_API_TOKEN_REFUSAL}), 400
         
         result = oci_manager.deploy_app(app_id, config, installed_by="web")
         
@@ -548,6 +560,8 @@ def update_auth_key(app_id: str):
                 "success": False,
                 "message": "Invalid auth key format. Should start with 'tskey-'"
             }), 400
+        if oci_manager.is_tailscale_api_token(auth_key):
+            return jsonify({"success": False, "message": oci_manager.TAILSCALE_API_TOKEN_REFUSAL}), 400
         
         result = oci_manager.update_auth_key(app_id, auth_key)
         status_code = 200 if result.get("success") else 400
@@ -610,3 +624,92 @@ def installed_update_apply(app_id: str):
             "message": str(e),
             "app_id": app_id,
         }), 500
+
+
+# =================================================================
+# Secure Gateway on the Tailscale OCI app
+# =================================================================
+
+def _gateway_refusal(error):
+    status_code = 409 if error.code in ("already_logged_in", "not_logged_in", "login_once", "busy") else 400
+    return jsonify({"success": False, "code": error.code, "message": str(error)}), status_code
+
+
+@oci_bp.route("/oci-gateway", methods=["GET"])
+@require_auth
+def oci_gateway():
+    """The Tailscale OCI gateways of this node: ``gateways`` lists every
+    one, the preferred first, and ``gateway`` is that first one, or null.
+    ``?force=1`` checks their images against the registry again."""
+    try:
+        import secure_gateway_oci
+        force = request.args.get("force", "").lower() in ("1", "true", "yes")
+        gateways = secure_gateway_oci.gateways(force=force)
+        return jsonify({
+            "success": True,
+            "available": bool(oci_manager.detect_runtime().get("available")),
+            "gateway": gateways[0] if gateways else None,
+            "gateways": gateways,
+        })
+    except Exception as e:
+        logger.error(f"Failed to read the OCI gateway: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@oci_bp.route("/oci-gateway/<int:vmid>/connect", methods=["POST"])
+@require_auth
+def oci_gateway_connect(vmid: int):
+    """Log a Tailscale OCI gateway in with the Secure Gateway settings.
+
+    Body: {auth_key, hostname, advertise_routes, exit_node, accept_routes}
+    """
+    try:
+        import secure_gateway_oci
+        try:
+            result = secure_gateway_oci.connect(vmid, request.get_json(silent=True))
+        except secure_gateway_oci.GatewayError as error:
+            return _gateway_refusal(error)
+        return jsonify(result), 200 if result.get("success") else 400
+    except Exception as e:
+        logger.error(f"Failed to connect the OCI gateway {vmid}: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@oci_bp.route("/oci-gateway/<int:vmid>/update-auth-key", methods=["POST"])
+@require_auth
+def oci_gateway_update_auth_key(vmid: int):
+    """Log a catalog Tailscale OCI gateway in again with a new auth key.
+
+    Body: {auth_key}
+    """
+    try:
+        import secure_gateway_oci
+        data = request.get_json(silent=True)
+        try:
+            result = secure_gateway_oci.update_auth_key(vmid, (data or {}).get("auth_key")
+                                                        if isinstance(data, dict) else None)
+        except secure_gateway_oci.GatewayError as error:
+            return _gateway_refusal(error)
+        return jsonify(result), 200 if result.get("success") else 400
+    except Exception as e:
+        logger.error(f"Failed to update the auth key of the OCI gateway {vmid}: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@oci_bp.route("/oci-gateway/<int:vmid>/apply-settings", methods=["POST"])
+@require_auth
+def oci_gateway_apply_settings(vmid: int):
+    """Bring a stopped Tailscale OCI gateway up, or give a running one its
+    stored settings again. No body."""
+    try:
+        import secure_gateway_oci
+        try:
+            result = secure_gateway_oci.apply_settings(vmid)
+        except secure_gateway_oci.GatewayError as error:
+            return _gateway_refusal(error)
+        if result.get("success"):
+            return jsonify(result), 200
+        return jsonify(result), 409 if result.get("code") == "not_logged_in" else 400
+    except Exception as e:
+        logger.error(f"Failed to apply the settings of the OCI gateway {vmid}: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500

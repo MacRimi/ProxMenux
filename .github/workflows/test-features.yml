@@ -388,6 +388,13 @@ jobs:
           python3 -m unittest discover -s oci/tests -p test_modify_review.py -v
           python3 -m unittest discover -s oci/tests -p test_modify_review_transaction.py -v
           python3 -m unittest discover -s oci/tests -p test_stage_release.py -v
+      - name: Run Tailscale recipe regressions
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 -m unittest discover -s oci/tests -p test_tailscale_resources.py -v
+          python3 -m unittest discover -s oci/tests -p test_tailscale_entrypoint.py -v
+          python3 -m unittest discover -s oci/tests -p test_tailscale_gateway_recipe.py -v
       - name: Run carried record, recovery and configuration cache regressions
         env:
           PYTHONDONTWRITEBYTECODE: '1'

@@ -1,0 +1,11 @@
+{
+  "catalog_ui": {
+    "hidden": true,
+    "tagline": {
+      "en_US": "Remote access to the LAN and the Proxmox host through Tailscale, managed from the Security page of the Monitor."
+    },
+    "description": {
+      "en_US": "The official Tailscale image running as the ProxMenux Secure Gateway: a subnet router and optional exit node that gives the devices of a tailnet access to the LAN and the Proxmox host. The Security page of the Monitor installs it, logs it in and manages its routes."
+    }
+  }
+}
