@@ -14680,6 +14680,27 @@ def api_catalog_installed_oci():
         return jsonify({'error': 'OCI inventory unavailable'}), 503
 
 
+@app.route('/api/catalog/oci-install-plan', methods=['GET'])
+@require_auth
+def api_catalog_oci_install_plan():
+    """Preview the selected OCI keys without saving answers or starting a job."""
+    from jwt_middleware import permission_error
+    error = permission_error('execute')
+    if error is not None:
+        return error
+    try:
+        import catalog_tab
+        keys = request.args.getlist('item')
+        if set(request.args) != {'item'} or not catalog_tab.valid_oci_selection(keys):
+            return jsonify({'error': 'Expected 1 to 50 OCI catalog keys'}), 400
+        response = jsonify(catalog_tab.oci_install_plan(keys))
+    except Exception:
+        response = jsonify({'error': 'OCI inventory unavailable'})
+        response.status_code = 503
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/catalog/items/<kind>/<item_id>', methods=['GET'])
 @require_auth
 def api_catalog_item(kind, item_id):

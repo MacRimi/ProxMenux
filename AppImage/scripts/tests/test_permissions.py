@@ -288,6 +288,39 @@ class Enforcement(unittest.TestCase):
                 self.assertEqual(response.status_code, 503)
                 self.assertNotIn(b"private path", response.data)
 
+    def test_oci_install_plan_is_read_only_and_needs_both_menux_and_execute(self):
+        import catalog_tab
+
+        endpoint = "/api/catalog/oci-install-plan"
+        name = "api_catalog_oci_install_plan"
+        route = functions(SCRIPTS / "flask_server.py", name, request=request, jsonify=jsonify)[name]
+        self.client.application.add_url_rule(endpoint, name, require_auth(route), methods=["GET"])
+        keys = ["oci:gotify", "oci:immich"]
+        headers = {"Authorization": f"Bearer {self.token}"}
+        with mock.patch.object(catalog_tab, "oci_install_plan", return_value={"interactive": keys}) as read:
+            self.assertEqual(self.client.get(endpoint).status_code, 401)
+            for profile in ("observer", permissions.custom_profile(["menux"], []),
+                            permissions.custom_profile(["general"], ["execute"])):
+                with self.as_profile(profile):
+                    self.assertEqual(self.call("GET", endpoint, query_string={"item": keys}), 403)
+            with self.as_profile(permissions.custom_profile(["menux"], ["execute"])):
+                self.assertEqual(self.call("POST", endpoint), 405)
+                for params in ({}, {"item": ["oci:gotify"] * 51}, {"item": ["oci:gotify", "cs:gotify"]},
+                               {"item": "oci:../path"}, {"item": "oci:a\n"}, {"item": "oci:"},
+                               {"item": "oci:gotify", "execute": "1"}):
+                    self.assertEqual(self.call("GET", endpoint, query_string=params), 400)
+                read.assert_not_called()
+                response = self.client.get(endpoint, query_string={"item": keys}, headers=headers)
+                self.assertEqual(response.get_json(), {"interactive": keys})
+                read.assert_called_once_with(keys)
+                self.assertTrue(response.cache_control.no_store)
+                self.assertEqual(self.call("GET", endpoint, query_string={"item": keys * 25}), 200)
+                read.side_effect = ValueError("private inventory data")
+                response = self.client.get(endpoint, query_string={"item": keys}, headers=headers)
+                self.assertEqual(response.status_code, 503)
+                self.assertTrue(response.cache_control.no_store)
+                self.assertNotIn(b"private", response.data)
+
     def test_only_update_permission_can_edit_the_current_oci_installation(self):
         import oci_instance_info
 

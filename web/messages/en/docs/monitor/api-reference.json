@@ -570,6 +570,11 @@
     "heading": "ProxMenux integration",
     "rows": [
       {
+        "endpoint": "/api/catalog/oci-install-plan",
+        "method": "GET",
+        "use": "Preview up to 50 OCI apps on this node without saving or starting an installation. Requires Menux access and the <code>execute</code> permission. Repeat <code>item</code> for each catalog key, e.g. <code>?item=oci:gotify&item=oci:immich</code>. Each entry in <code>items</code> returns the original <code>key</code> and a <code>status</code> of <code>installed</code>, <code>duplicate</code>, <code>unavailable</code> or <code>needs_input</code>. Only the last group appears in <code>interactive</code>, in selection order. Even the default wizard asks questions. HTTP 400 means an invalid selection and 503 means the inventory or catalog could not be checked."
+      },
+      {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
         "use": "Whether ProxMenux Monitor has an update available, current and latest version."

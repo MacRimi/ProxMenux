@@ -570,6 +570,11 @@
     "heading": "Integração ProxMenux",
     "rows": [
       {
+        "endpoint": "/api/catalog/oci-install-plan",
+        "method": "GET",
+        "use": "Verifica até 50 aplicações OCI neste nó sem guardar a seleção nem iniciar instalações. Requer acesso ao Menux e a permissão <code>execute</code>. Repita <code>item</code> para cada chave do catálogo, por exemplo <code>?item=oci:gotify&item=oci:immich</code>. Cada entrada de <code>items</code> devolve a chave original <code>key</code> e o estado <code>status</code> (<code>installed</code>, <code>duplicate</code>, <code>unavailable</code> ou <code>needs_input</code>). Apenas o último grupo aparece em <code>interactive</code>, pela ordem de seleção. Mesmo com as predefinições, o assistente pede alguns dados. HTTP 400 indica uma seleção inválida e 503 que não foi possível verificar o inventário ou o catálogo."
+      },
+      {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
         "use": "Disponibilidade de atualização do ProxMenux Monitor, versão instalada e mais recente."

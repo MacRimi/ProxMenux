@@ -570,6 +570,11 @@
     "heading": "Integrácia ProxMenux",
     "rows": [
       {
+        "endpoint": "/api/catalog/oci-install-plan",
+        "method": "GET",
+        "use": "Skontroluje až 50 aplikácií OCI na tomto uzle bez uloženia výberu alebo spustenia inštalácie. Vyžaduje prístup do Menux a oprávnenie <code>execute</code>. Pre každý kľúč katalógu zopakujte parameter <code>item</code>, napríklad <code>?item=oci:gotify&item=oci:immich</code>. Každá položka v <code>items</code> obsahuje pôvodný kľúč <code>key</code> a stav <code>status</code> (<code>installed</code>, <code>duplicate</code>, <code>unavailable</code> alebo <code>needs_input</code>). V zozname <code>interactive</code> je iba posledná skupina v poradí výberu. Aj pri predvolených nastaveniach sprievodca žiada údaje. HTTP 400 označuje neplatný výber a 503 znamená, že sa nepodarilo overiť zoznam nainštalovaných aplikácií alebo katalóg."
+      },
+      {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
         "use": "Dostupnosť aktualizácie ProxMenux Monitor, nainštalovaná a najnovšia verzia."
