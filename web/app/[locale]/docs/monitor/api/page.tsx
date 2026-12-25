@@ -97,6 +97,7 @@ export default async function MonitorApiPage({
   const whereNextItems = api.whereNext.items
 
   const code = (chunks: React.ReactNode) => <code>{chunks}</code>
+  const em = (chunks: React.ReactNode) => <em>{chunks}</em>
   const strong = (chunks: React.ReactNode) => <strong>{chunks}</strong>
   const accessLink = (chunks: React.ReactNode) => (
     <Link href="/docs/monitor/access-auth" className="text-blue-600 hover:underline">{chunks}</Link>
@@ -129,7 +130,7 @@ export default async function MonitorApiPage({
             <tr key={`${row.endpoint}-${row.method}-${idx}`} className={idx < rows.length - 1 ? "border-b border-gray-100" : ""}>
               <td className="px-3 py-2 align-top font-mono text-xs">{row.endpoint}</td>
               <td className="px-3 py-2 align-top">{row.method}</td>
-              <td className="px-3 py-2 align-top">{t.rich(`${pathPrefix}.${idx}.use`, { code })}</td>
+              <td className="px-3 py-2 align-top">{t.rich(`${pathPrefix}.${idx}.use`, { code, em })}</td>
             </tr>
           ))}
         </tbody>
