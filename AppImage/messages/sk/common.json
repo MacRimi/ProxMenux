@@ -1641,6 +1641,17 @@
       "tagsPlaceholder": "Pridať značku…",
       "tagsNone": "Žiadne značky"
     },
+    "files": {
+      "title": "Súbory",
+      "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
+      "select": "Vyberte súbor.",
+      "empty": "Nenašli sa žiadne podporované súbory.",
+      "error": "Náhľad nie je dostupný. Obnovte zoznam a skúste to znova.",
+      "filter": "Filtrovať riadky",
+      "noLines": "Žiadne riadky na zobrazenie.",
+      "first": "Najviac prvých 200 riadkov",
+      "last": "Najviac posledných 200 riadkov"
+    },
     "logs": {
       "header": "Logy pre {name} (VMID: {vmid})",
       "node": "Uzol",

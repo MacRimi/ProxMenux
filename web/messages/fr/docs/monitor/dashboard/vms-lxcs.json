@@ -167,6 +167,11 @@
         "source": "Les données PVE RRD (<code>pvesh get /nodes/&lt;node&gt;/qemu/&lt;id&gt;/rrddata</code>) sont condensées à une forme facile à tracer."
       },
       {
+        "section": "Fichiers",
+        "endpoint": "/api/lxc/<vmid>/files",
+        "source": "Les administrateurs connectés peuvent consulter certains fichiers et journaux système des conteneurs locaux en cours d’exécution. Le conteneur doit disposer d’un interpréteur de commandes et de head ou tail. Seuls les fichiers ordinaires sont listés. L’aperçu affiche jusqu’à 200 lignes et refuse les réponses de plus de 64 Kio. Aucune modification n’est possible."
+      },
+      {
         "section": "Journal de console OCI (onglet Logs)",
         "endpoint": "/api/lxc/<vmid>/console-log",
         "source": "Sortie console du processus principal de l’image, lue depuis <code>/var/log/proxmenux/oci/&lt;vmid&gt;.console.log</code> sur l’hôte. Affiché uniquement pour les conteneurs OCI."

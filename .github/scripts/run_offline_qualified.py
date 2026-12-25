@@ -63,6 +63,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_health_persistence_recurrence.py",
     "AppImage/scripts/tests/test_monitor_plain_lxc.py",
     "AppImage/scripts/tests/test_oci_update_protection.py",
+    "AppImage/scripts/tests/test_lxc_files.py",
     "AppImage/scripts/tests/test_lxc_remove.py",
     "AppImage/scripts/tests/test_monitor_listen.py",
     "AppImage/scripts/tests/test_journal_context_no_shell.py",

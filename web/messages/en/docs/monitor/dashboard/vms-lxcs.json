@@ -190,6 +190,11 @@
         "source": "PVE RRD data (<code>pvesh get /nodes/&lt;node&gt;/qemu/&lt;id&gt;/rrddata</code>) condensed to a chart-friendly shape."
       },
       {
+        "section": "Files",
+        "endpoint": "/api/lxc/<vmid>/files",
+        "source": "Signed-in administrators can preview selected system files and logs in running local containers. The guest needs a shell and head or tail. Only regular files are listed. The preview shows up to 200 lines and rejects responses over 64 KiB. No edits are possible."
+      },
+      {
         "section": "OCI console log (Logs tab)",
         "endpoint": "/api/lxc/<vmid>/console-log",
         "source": "Console output of the image's main process, read from <code>/var/log/proxmenux/oci/&lt;vmid&gt;.console.log</code> on the host. Shown for OCI containers only."

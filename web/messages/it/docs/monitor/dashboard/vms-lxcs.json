@@ -167,6 +167,11 @@
         "source": "Dati RRD PVE (<code>pvesh get /nodes/&lt;node&gt;/qemu/&lt;id&gt;/rrddata</code>) adattati alla visualizzazione in grafico."
       },
       {
+        "section": "File",
+        "endpoint": "/api/lxc/<vmid>/files",
+        "source": "Gli amministratori che hanno effettuato l’accesso possono consultare alcuni file di sistema e registri dei container locali in esecuzione. Il container deve disporre di una shell e di head o tail. Sono elencati solo i file normali. L’anteprima mostra fino a 200 righe e rifiuta le risposte oltre i 64 KiB. Non è possibile modificare i file."
+      },
+      {
         "section": "Log della console OCI (scheda Log)",
         "endpoint": "/api/lxc/<vmid>/console-log",
         "source": "Output della console del processo principale dell’immagine, letto da <code>/var/log/proxmenux/oci/&lt;vmid&gt;.console.log</code> sull’host. Mostrato solo per i container OCI."

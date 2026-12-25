@@ -1422,6 +1422,17 @@
         "configuredButNotMounted": "Configuré mais non monté"
       }
     },
+    "files": {
+      "title": "Fichiers",
+      "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
+      "select": "Choisissez un fichier.",
+      "empty": "Aucun fichier compatible trouvé.",
+      "error": "Aperçu indisponible. Actualisez la liste et réessayez.",
+      "filter": "Filtrer les lignes",
+      "noLines": "Aucune ligne à afficher.",
+      "first": "Les 200 premières lignes au maximum",
+      "last": "Les 200 dernières lignes au maximum"
+    },
     "logs": {
       "header": "Journaux pour {name} (VMID : {vmid})",
       "node": "Nœud",

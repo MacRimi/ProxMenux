@@ -1952,6 +1952,17 @@
       "tagsPlaceholder": "Add tag…",
       "tagsNone": "No tags"
     },
+    "files": {
+      "title": "Files",
+      "hint": "Read-only previews of selected system files and logs.",
+      "select": "Choose a file.",
+      "empty": "No supported files found.",
+      "error": "Preview unavailable. Refresh the list and try again.",
+      "filter": "Filter lines",
+      "noLines": "No lines to show.",
+      "first": "First 200 lines at most",
+      "last": "Last 200 lines at most"
+    },
     "logs": {
       "header": "Logs for {name} (VMID: {vmid})",
       "node": "Node",

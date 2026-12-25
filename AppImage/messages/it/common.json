@@ -1422,6 +1422,17 @@
         "configuredButNotMounted": "Configurato ma non montato"
       }
     },
+    "files": {
+      "title": "File",
+      "hint": "Anteprima in sola lettura di alcuni file di sistema e registri.",
+      "select": "Scegli un file.",
+      "empty": "Nessun file supportato trovato.",
+      "error": "Anteprima non disponibile. Aggiorna l’elenco e riprova.",
+      "filter": "Filtra righe",
+      "noLines": "Nessuna riga da mostrare.",
+      "first": "Al massimo le prime 200 righe",
+      "last": "Al massimo le ultime 200 righe"
+    },
     "logs": {
       "header": "Log di {name} (VMID: {vmid})",
       "node": "Nodo",
