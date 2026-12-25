@@ -948,12 +948,24 @@ cards:
         value_template: >
           {% set ns = namespace(total=0) %}
           {% for ct in value_json | selectattr('type', 'eq', 'lxc') %}
-            {% set apps = ct.app_watches | default([])
-                 | rejectattr('update_via', 'eq', 'docker')
-                 | rejectattr('exclude_from_badge')
-                 | selectattr('update_available', 'eq', true) | list %}
-            {% set docker = (ct.docker_inventory | default({})).update_count | default(0) %}
-            {% set ns.total = ns.total + (apps | length) + docker %}
+            {% set apps = ct.get('app_watches') or [] %}
+            {% set ns.images = [] %}
+            {% for app in apps if not app.get('exclude_from_badge') %}
+              {% if app.get('update_via') == 'docker' %}
+                {% set ref = app.get('docker_image_reference') or app.get('id') %}
+                {% if app.get('docker_update_available') is true and ref and ref not in ns.images %}
+                  {% set ns.images = ns.images + [ref] %}
+                {% endif %}
+              {% elif app.get('update_available') is true %}
+                {% set ns.total = ns.total + 1 %}
+              {% endif %}
+            {% endfor %}
+            {% if 'docker' in (apps | map(attribute='helper_slug', default='')) %}
+              {% set inventory = ct.get('docker_inventory') or {} %}
+              {% set ns.total = ns.total + (inventory.get('update_count') or 0) %}
+            {% else %}
+              {% set ns.total = ns.total + (ns.images | length) %}
+            {% endif %}
           {% endfor %}
           {{ ns.total }}
         state_class: measurement
@@ -962,9 +974,8 @@ cards:
         unique_id: proxmenux_lxc_os_updates
         value_template: >
           {{ value_json | selectattr('type', 'eq', 'lxc')
-             | selectattr('update_check', 'defined')
-             | map(attribute='update_check')
-             | selectattr('available', 'eq', true) | list | length }}
+             | map(attribute='update_check.count', default=0)
+             | select('number') | select('gt', 0) | list | length }}
         state_class: measurement
         icon: mdi:package-variant-closed`}
         className="my-4"
