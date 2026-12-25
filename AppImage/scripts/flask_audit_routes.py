@@ -15,6 +15,7 @@ import threading
 import time
 
 from flask import Blueprint, jsonify, request
+import jwt_middleware
 from jwt_middleware import require_auth, require_admin_scope
 from auth_manager import verify_token, load_auth_config
 
@@ -23,6 +24,7 @@ audit_bp = Blueprint('audit', __name__)
 try:
     import audit_store
     import audit_checks
+    import audit_lxc
     import audit_checks_pve  # noqa: F401 — importing registers the checks
     import audit_inventory
     import audit_profiles
@@ -126,6 +128,19 @@ def status():
         return jsonify({"success": False, "message": str(e)}), 500
 
 
+@audit_bp.route('/api/audit/lxc-targets', methods=['GET'])
+@require_admin_scope
+def lxc_targets():
+    """Local configuration only. Listing choices does not enter any container."""
+    if not audit_checks or _startup_error:
+        return _unavailable()
+    ctx = audit_checks.AuditContext()
+    targets = audit_lxc.choices(ctx)
+    if ctx._errors:
+        return jsonify(success=False, message="Container inventory unavailable"), 503
+    return jsonify(success=True, targets=targets, limit=audit_lxc.LIMIT)
+
+
 @audit_bp.route('/api/audit/run', methods=['POST'])
 @require_admin_scope
 def run():
@@ -139,6 +154,8 @@ def run():
         return _unavailable()
 
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(success=False, message="Invalid assessment"), 400
     profile = str(data.get('profile') or 'full')
     areas = data.get('areas')
     if (not audit_profiles.is_known(profile) or (areas is not None and
@@ -146,6 +163,17 @@ def run():
              any(not isinstance(a, str) or a not in audit_checks.AREAS for a in areas)))):
         return jsonify(success=False, message="Unsupported audit profile or areas"), 400
     only = set(areas) if areas is not None else None
+    targets = data.get("lxc_targets")
+    if "lxc_targets" in data:
+        if not jwt_middleware.has_full_access():
+            return jsonify(success=False, message="Administrator access required"), 403
+        if (set(data) - {"profile", "areas", "lxc_targets", "run_lynis"} or
+                not isinstance(data.get("run_lynis", False), bool)):
+            return jsonify(success=False, message="Invalid assessment options"), 400
+        try:
+            audit_lxc.selection(targets, profile, only)
+        except ValueError:
+            return jsonify(success=False, message="Invalid LXC selection"), 400
     # The caller consents to Lynis running as part of the assessment; the
     # interface asks the user before setting it, since a run can take a few
     # minutes. Absent or false, the audit reads any stored report instead.
@@ -165,7 +193,7 @@ def run():
     def worker():
         try:
             audit_checks.run_assessment(profile, only_areas=only, run_id=run_id,
-                                        progress=_progress, run_lynis=run_lynis)
+                                        progress=_progress, run_lynis=run_lynis, lxc_targets=targets)
             audit_store.prune_runs()
         except Exception as e:
             audit_store.finish_run(run_id, checks_total=_running.get('completed', 0), error=str(e))

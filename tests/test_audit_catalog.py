@@ -1,9 +1,10 @@
-"""All 43 checks against a declared fixture host, plus boundary/failure cases.
+"""All checks against a declared fixture host, plus boundary/failure cases.
 
 No subprocesses, network connections or real host paths are consulted.
 """
 import json
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+import tempfile
 from types import SimpleNamespace
 import sys
 import time
@@ -15,6 +16,8 @@ import audit_checks as engine
 import audit_checks_pve as checks
 import audit_policy
 import audit_profiles
+import audit_lxc
+import audit_store
 
 NOW = 1788700000
 VM_CMD = ("pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json")
@@ -39,6 +42,7 @@ EXPECTED = {
     "system.time_synchronisation": "conformant", "system.journal_size": "conformant",
     "system.swap_configured": "conformant", "system.filesystem_capacity": "conformant",
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
+    "guests.lxc_kernel_images": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
     "guests.cpu_host_type": "conformant", "guests.replication_state": "conformant",
@@ -212,13 +216,17 @@ class CatalogTests(unittest.TestCase):
 
     def result(self, fn): return evaluate(fn, self.ctx)
 
-    def test_every_one_of_the_43_checks_has_a_real_fixture(self):
+    @patch.object(audit_lxc, "_inspect", return_value=False)
+    def test_every_check_has_a_real_fixture(self, inspect):
+        self.ctx.lxc_targets = {101: "a" * 64}
+        self.ctx.source = lambda key: None
         self.assertEqual({c.check_id for c in engine.registered_checks()}, set(EXPECTED))
         for c in engine.registered_checks():
             with self.subTest(check=c.check_id):
                 result = self.result(c.evaluate)
                 self.assertIsNotNone(result, 'This fixture must exercise the check, not skip it')
                 self.assertEqual(result['classification'], EXPECTED[c.check_id])
+        inspect.assert_called_once_with(self.ctx, 101, "a" * 64)
 
     def test_reboot_marker_is_evidence_even_with_no_package_named(self):
         """Something wrote the marker and did not say what.
@@ -648,6 +656,154 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(self.result(checks._guest_coverage)['classification'],'observation')
         self.ctx.policy=audit_policy.Policy({'defaults':{'backup':'required'}})
         self.assertEqual(self.result(checks._guest_coverage)['classification'],'warning')
+
+
+class LxcKernelTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        paths = patch.multiple(audit_lxc.native, LOCAL_CONFIG=root, UPDATE_LOCK_ROOT=root,
+                               OCI_ROOT=root / "oci")
+        paths.start()
+        self.addCleanup(paths.stop)
+        self.ctx = engine.AuditContext()
+        self.ctx.begin_check()
+        self.file = root / "101.conf"
+        self.configure("debian")
+        self.status = "status: running"
+        self.packages = "installed dpkg\n"
+        self.argv = []
+        run = patch.object(audit_lxc.native, "bounded_run", side_effect=self.probe)
+        run.start()
+        self.addCleanup(run.stop)
+
+    def configure(self, system):
+        config = f"ostype: {system}\nhostname: test\n[old]\nostype: alpine\n"
+        self.file.write_text(config)
+        self.ctx._cache["lxc_configs"] = {101: config}
+        item, = audit_lxc.choices(self.ctx)
+        self.ctx.lxc_targets = {101: item["identity"]}
+        self.release = f'NAME="Never copied into a finding"\nID="{system}"\n'
+
+    def probe(self, argv, deadline):
+        self.assertLessEqual(deadline, self.ctx._check_deadline)
+        self.argv.append(argv)
+        if argv == ["pct", "status", "101"]:
+            return self.status
+        self.assertEqual(argv[:2], ["/usr/bin/env", "-i"])
+        self.assertTrue(audit_lxc.guest_exec.is_command(argv[2:]))
+        args = argv[argv.index("--") + 1:]
+        if args == ["/bin/cat", "/etc/os-release"]:
+            return self.release
+        self.assertEqual(args, ["/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n"])
+        if isinstance(self.packages, Exception):
+            raise self.packages
+        return self.packages
+
+    def result(self):
+        return checks._lxc_kernel_images(self.ctx)
+
+    def test_inventory_and_normal_runs_never_probe_guests(self):
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result())
+        self.ctx._cache["lxc_configs"].update({
+            102: "ostype: alpine\n[old]\nostype: debian\n",
+            103: "ostype: debian\nlock: backup\n",
+            104: "ostype: debian\ntemplate: 1\n",
+            105: "ostype: ubuntu\nentrypoint: /app\n",
+            106: "# proxmenux-instance=fixture\nostype: debian\n",
+            107: "ostype: ubuntu\nhostname: <script>\n",
+        })
+        targets = audit_lxc.choices(self.ctx)
+        self.assertEqual([o["vmid"] for o in targets], [101, 107])
+        self.assertEqual(targets[-1]["name"], "")
+        self.assertEqual(self.argv, [])
+
+    def test_fixed_reads_match_only_installed_kernel_images(self):
+        self.packages += ("config-files linux-image-old\ninstalled linux-image-6.1-dbg\n"
+                          "installed linux-headers-6.1\ninstalled linux-image-6.1-dbgsym\n")
+        self.assertEqual(self.result()["classification"], "conformant")
+        self.configure("ubuntu")
+        self.packages += "installed linux-image-generic\n"
+        warning = self.result()
+        self.assertEqual(warning["classification"], "warning")
+        self.assertEqual(warning["affected"][0]["reason_key"], "lxcKernelImage")
+        self.assertNotIn("linux-image-generic", json.dumps(warning))
+        self.assertEqual(self.result(), warning)
+        self.assertEqual(len(self.argv), 12)
+
+    def test_stopped_or_unknown_status_never_attaches(self):
+        for state, reason in (("stopped", "lxcStopped"), ("unknown", "lxcUnreadable")):
+            self.status = "status: " + state
+            result = self.result()
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], reason)
+        self.assertEqual(self.argv, [["pct", "status", "101"]] * 2)
+
+    def test_changed_or_removed_local_config_never_attaches(self):
+        self.file.write_text("ostype: debian\nhostname: replacement\n")
+        self.assertEqual(self.result()["classification"], "unverified")
+        self.file.unlink()
+        self.assertEqual(self.result()["classification"], "unverified")
+        self.assertEqual(self.argv, [])
+
+    def test_identity_change_during_probe_discards_result(self):
+        for change_at in (2, 3):
+            self.configure("ubuntu")
+            self.argv.clear()
+            def change(argv, deadline):
+                result = self.probe(argv, deadline)
+                if len(self.argv) == change_at:
+                    self.file.write_text("ostype: ubuntu\nhostname: replacement\n")
+                return result
+            with patch.object(audit_lxc.native, "bounded_run", side_effect=change):
+                self.assertEqual(self.result()["classification"], "unverified")
+            self.assertEqual(len(self.argv), 2 if change_at == 2 else 4)
+
+    def test_mismatched_release_never_reads_packages(self):
+        self.release = "ID=ubuntu\n"
+        self.assertEqual(self.result()["classification"], "unverified")
+        self.assertEqual(len(self.argv), 2)
+
+    def test_control_reservation_and_unmarked_oci_are_left_alone(self):
+        marker = self.file.parent / 'proxmenux-lxc-update-101.lock'
+        marker.write_text("pending")
+        with patch.object(audit_lxc.native, "check_control_task") as reconcile:
+            self.assertEqual(self.result()["classification"], "unverified")
+            reconcile.assert_not_called()
+        self.assertEqual(marker.read_text(), "pending")
+        marker.unlink()
+        record = audit_lxc.native.OCI_ROOT / "101" / "oci-compose.json"
+        record.parent.mkdir(parents=True)
+        record.write_text("{}")
+        self.assertEqual(self.result()["classification"], "unverified")
+        self.assertEqual(self.argv, [])
+
+    def test_bad_output_and_probe_failures_are_not_clean_or_reflected(self):
+        for self.packages in ("", "installed dpkg", "installed linux-image-amd64\n",
+                              "installed dpkg\nhalf-installed linux-image-generic\n",
+                              "installed dpkg\ninstalled <script>\n",
+                              audit_lxc.native.ProbeError("output_limit"),
+                              audit_lxc.native.ProbeError("timeout"),
+                              audit_lxc.native.ProbeError("read_failed")):
+            with self.subTest(value=self.packages):
+                result = self.result()
+                self.assertEqual(result["classification"], "unverified")
+                self.assertTrue(result["incomplete"])
+                self.assertNotIn("<script>", json.dumps(result))
+
+    def test_missing_second_guest_preserves_first_warning_and_marks_partial(self):
+        self.ctx.lxc_targets[102] = "a" * 64
+        self.packages += "installed linux-image-6.1\n"
+        finding = self.result()
+        self.assertTrue(finding["incomplete"])
+        self.assertEqual(finding["classification"], "warning")
+        self.assertEqual([o["classification"] for o in finding["affected"]], ["warning", "unverified"])
+        finding["check_id"] = audit_lxc.CHECK
+        scope = audit_store.finding_scope(finding)
+        finding["affected"][0]["guest_identity"] = "b" * 64
+        self.assertNotEqual(scope, audit_store.finding_scope(finding))
 
 
 if __name__ == '__main__': unittest.main()

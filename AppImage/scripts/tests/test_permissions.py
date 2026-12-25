@@ -412,6 +412,27 @@ class Enforcement(unittest.TestCase):
             self.assertEqual((self.call("GET", "/api/host-backups/jobs"), self.call("GET", "/api/node/metrics"),
                               self.call("POST", "/api/terminal/ticket")), (403, 200, 403))
 
+    def test_optional_guest_assessment_needs_administrator_access(self):
+        import flask_audit_routes as audit
+
+        inventory, run = "/api/audit/lxc-targets", "/api/audit/run"
+        self.client.application.add_url_rule(inventory, "targets", audit.lxc_targets, methods=["GET"])
+        self.client.application.add_url_rule(run, "run", audit.run, methods=["POST"])
+        with mock.patch.object(audit.audit_checks, "AuditContext") as context, mock.patch.object(
+                audit.audit_store, "start_run") as start:
+            context.return_value._errors = {}
+            context.return_value.lxc_configs = {}
+            self.assertEqual(self.client.get(inventory).status_code, 401)
+            for role in ("observer", "operator", permissions.custom_profile(["guests"], ["execute"])):
+                with self.as_profile(role):
+                    self.assertEqual(self.call("GET", inventory), 403)
+                    self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 403)
+            context.assert_not_called()
+            with self.as_profile("admin"):
+                self.assertEqual(self.call("GET", inventory), 200)
+                self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 400)
+            start.assert_not_called()
+
     def test_a_ticket_carries_the_permissions_of_whoever_asked(self):
         with self.as_profile("operator_no_terminal"):
             ticket = lambda: self.client.post("/api/terminal/ticket",

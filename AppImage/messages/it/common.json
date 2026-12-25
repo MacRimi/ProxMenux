@@ -7206,6 +7206,9 @@
         "replicationOverdue": "Più vecchia di quanto consenta la pianificazione dell’attività",
         "retentionNotDeclared": "Nessuna conservazione dichiarata; tutte le copie sono mantenute",
         "retentionOnServer": "Ripulita sul server di backup da attività che questo nodo non può leggere",
+        "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
+        "lxcStopped": "Container arrestato. Non valutato.",
+        "lxcUnreadable": "Il container è cambiato o i dati dei pacchetti non sono disponibili",
         "runsPrivileged": "Viene eseguito con privilegi, condividendo lo spazio dei nomi utente dell'host",
         "scrubOverdue": "Ultimo scrub completato più vecchio della soglia di verifica",
         "storageNearlyFull": "Alla soglia di verifica della capacità o oltre",
@@ -7513,6 +7516,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Immagini del kernel nei container LXC",
+          "rationale": "I container usano il kernel dell’host. I pacchetti linux-image installati in un container possono ostacolarne gli aggiornamenti.",
+          "summary": {
+            "result": "LXC {selected} · Con pacchetti del kernel {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "privileged_containers": {
           "title": "Privilegi container",
           "rationale": "L'impostazione `unprivileged` di ogni configurazione container. La sua assenza significa che il container condivide lo spazio dei nomi utente dell'host, cosa che alcuni carichi richiedono.",
@@ -8013,7 +8024,7 @@
         "capacity": "Spazio di crescita e usura dei dischi."
       },
       "scopeReadOnly": "La valutazione esamina le impostazioni e l'integrità dell'host. Può scrivere report e log; i controlli dello stato di avvio possono montare temporaneamente partizioni di sistema EFI.",
-      "scopeBody": "Questo report descrive il nodo Proxmox VE sopra indicato, osservato dal nodo stesso al momento specificato. Non copre l’interno dei guest oltre quanto dichiarato, le apparecchiature di rete esterne all’host, l’infrastruttura fisica o le dipendenze non visibili da questo nodo. I risultati non determinati non sono stati misurati e non costituiscono prova di assenza."
+      "scopeBody": "Il rapporto riguarda il nodo locale e i controlli LXC selezionati esplicitamente per questa valutazione. Esclude le apparecchiature esterne e le dipendenze non visibili dal nodo. Un risultato non verificato non esclude la presenza di problemi."
     },
     "results": "Risultati",
     "classifications": {
@@ -8173,6 +8184,13 @@
       "cancel": "Annulla",
       "bodyNotRun": "Lynis è installato ma non è stato ancora eseguito. L'esecuzione ora completa la revisione di sicurezza, ma il processo può richiedere alcuni minuti.",
       "bodyStale": "Età del report di Lynis in giorni: {days}. Puoi eseguire Lynis ora per aggiornare i dati (richiede più tempo) o continuare con il report esistente."
+    },
+    "lxc": {
+      "run": "Valuta con i controlli LXC",
+      "description": "Cerca le immagini del kernel installate nei container Debian e Ubuntu scelti solo per questa valutazione. Il controllo è in sola lettura. I container arrestati restano fermi.",
+      "select": "Seleziona fino a {limit} container",
+      "empty": "Nessun container Debian o Ubuntu idoneo su questo nodo.",
+      "unavailable": "Impossibile caricare l’elenco dei container."
     },
     "readOnlyNotice": "La valutazione esamina le impostazioni e l'integrità dell'host. Può scrivere report e log; i controlli dello stato di avvio possono montare temporaneamente partizioni di sistema EFI.",
     "noActionNeeded": "Niente da fare. Questo assegno ha trovato quello che si aspetta di trovare.",

@@ -13,7 +13,7 @@ const source = fs.readFileSync(path.join(app, 'components/audit-report.tsx'), 'u
 const compiled = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020,
 }}).outputText;
-function render(locale, findings, status = 'partial') {
+function render(locale, findings, status = 'partial', profile = 'full', admin = true) {
   const messages = JSON.parse(fs.readFileSync(path.join(app, 'messages', locale, 'common.json')));
   const t = (key, values = {}) => {
     let text = key.split('.').reduce((o, k) => o?.[k], messages) ?? key;
@@ -23,8 +23,8 @@ function render(locale, findings, status = 'partial') {
   const summary = findings.reduce((o, f) => ({...o, [f.classification]: (o[f.classification] || 0) + 1}), {});
   // Positional: one entry per useState in audit-report.tsx, in order.
   const states = ['assessment', false, {status, finished_at: Date.now()/1000}, findings, summary,
-    'all', new Set(findings.map(f=>f.check_id)), null, false, null, '', '', false,
-    {completed: 0, total: 36},'full',[],false];
+    'all', new Set(findings.map(f=>f.check_id)), null, false, null, '', '', '', false,
+    {completed: 0, total: 36}, profile, [], null, false, false];
   let index = 0;
   const ui = tag => ({children, ...props}) => React.createElement(tag, props, children);
   const imports = {
@@ -37,6 +37,7 @@ function render(locale, findings, status = 'partial') {
     '../lib/i18n/provider': {useT: () => t, useI18n:()=>({language:locale})},
     './audit-inventory': {AuditInventory:()=>null},
     './audit-policy': {AuditPolicy:()=>null},
+    './audit-lxc': {AuditLxc:()=>null},
     './audit-changes': {AuditChanges:()=>null},
     './audit-comparison': {AuditComparison:()=>null},
     './ui/label': {Label: ui('label')},
@@ -46,7 +47,7 @@ function render(locale, findings, status = 'partial') {
     './audit-evidence': load(path.join(app,'components/audit-evidence.tsx')),
     './audit-finding-data': load(path.join(app,'components/audit-finding-data.tsx')),
     '../lib/audit-presentation': load(path.join(app,'lib/audit-presentation.ts')),
-    '../lib/access': require('./access-fixture.cjs'),
+    '../lib/access': {useAccess: () => ({capabilities: require('./access-fixture.cjs').withAreas({admin})})},
   };
   const module = {exports: {}};
   new Function('require', 'module', 'exports', compiled)(name => imports[name] || appRequire(name), module, module.exports);
@@ -67,6 +68,17 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'sk', 'sv']) {
     finding('hardware.disk_service_life', 'unknown', 'INFO'),
     finding('security.lynis_warnings', 'unknown', 'WARNING')];
   const {html, t} = render(locale, fixtures);
+  const action = esc(t('audit.lxc.run'));
+  assert(html.includes(action));
+  assert(!render(locale, [], 'complete', 'security').html.includes(action));
+  assert(!render(locale, [], 'complete', 'full', false).html.includes(action));
+  const kernel = {...finding('guests.lxc_kernel_images', 'warn', 'WARNING'),
+    summary_key: 'result', summary_params: {selected: '101', found: 1, unread: 0},
+    affected: [{type: 'lxc',vmid: 101, classification: 'warning',reason_key: 'lxcKernelImage'}]};
+  const guest = render(locale, [kernel], 'complete', 'diagnostic');
+  assert(guest.html.includes(action));
+  assert(guest.html.includes(esc(t('audit.presentation.reasons.lxcKernelImage'))));
+  assert(guest.html.includes(esc(t('audit.checks.guests.lxc_kernel_images.summary.result', kernel.summary_params))));
   assert(html.includes(`aria-label="${t('audit.results')}"`));
   assert(html.includes(esc(t('audit.unverifiedChecks', {checks: [
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),

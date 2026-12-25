@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 import audit_store
+import audit_lxc
 import disk_identity
 
 # Report areas. These group the categories `health_monitor` already emits
@@ -114,6 +115,7 @@ class AuditContext:
     """Lazily collects each source once and shares it across checks."""
 
     def __init__(self, run_lynis: bool = False):
+        self.lxc_targets: dict[int, str] = {}
         self._cache: dict[str, Any] = {}
         self._source_info = {}
         self._dependencies = {}
@@ -524,7 +526,11 @@ class AuditContext:
         return {"host": self.node, "kernel": os.uname().release,
                 "boot_id": local("/proc/sys/kernel/random/boot_id"),
                 "proxmenux_version": version, "pve_version": pve.strip() if rc == 0 else None,
-                "catalog_version": CATALOG_VERSION, "scope": "local node; no guest interior probes",
+                "catalog_version": CATALOG_VERSION,
+                "scope": ("local node; selected LXC kernel image packages" if self.lxc_targets
+                          else "local node; no guest interior probes"),
+                **({"lxc_kernel_targets": {str(k): v for k, v in self.lxc_targets.items()}}
+                   if self.lxc_targets else {}),
                 "checks": [c.check_id for c in checks],
                 "policy": self.policy.describe(),
                 "health_snapshot": self.monitor_snapshot.get("health"),
@@ -569,7 +575,7 @@ def _classification_of(result: dict, check: "Check") -> str:
 
 def run_assessment(profile: str = "full",
                    only_areas: Optional[set[str]] = None, *, run_id=None,
-                   progress=None, run_lynis: bool = False) -> str:
+                   progress=None, run_lynis: bool = False, lxc_targets=None) -> str:
     """Evaluate every registered check and persist the result.
 
     A check that raises is recorded as unverified with the error kept
@@ -587,6 +593,10 @@ def run_assessment(profile: str = "full",
     if only_areas is not None:
         checks = [c for c in checks if c.area in only_areas]
     ctx = AuditContext(run_lynis=run_lynis)
+    if lxc_targets:
+        ctx.lxc_targets = audit_lxc.selection(lxc_targets, profile, only_areas)
+    else:
+        checks = [c for c in checks if c.check_id != audit_lxc.CHECK]
     exceptions = audit_store.active_exceptions()
     metadata = ctx.metadata(checks)
     if run_id is None:
@@ -752,6 +762,15 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     worse, better = [], []
     for check_id, current in other.items():
         previous = base.get(check_id)
+        if check_id == audit_lxc.CHECK and previous:
+            # A different selection (including a reused VMID) cannot prove
+            # that the previously observed guest is now clean.
+            def targets(run):
+                return (audit_store.get_run(run) or {}).get("metadata", {}).get("lxc_kernel_targets")
+            before, after = targets(base_run), targets(other_run)
+            if not before or before != after:
+                unverified.append(current)
+                continue
         was = previous["classification"] in problems if previous else False
         now = current["classification"] in problems
         if current["classification"] in (audit_store.CLASS_UNVERIFIED,
@@ -764,7 +783,11 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
             new.append(current)
         elif now and was:
             moved = _movement(previous, current)
-            if moved > 0:
+            if (check_id == audit_lxc.CHECK and moved == 0
+                    and previous.get("scope") != current.get("scope")):
+                # Same warning count, different affected containers.
+                new.append(current)
+            elif moved > 0:
                 worse.append(_against(current, previous))
             elif moved < 0:
                 better.append(_against(current, previous))

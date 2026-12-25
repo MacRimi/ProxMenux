@@ -20,6 +20,9 @@
         },
         {
           "p": "<strong>Ejecutar evaluación</strong> inicia una ejecución con el perfil seleccionado en <strong>Informe</strong>. La vista muestra la fecha de la última ejecución y el tiempo transcurrido."
+        },
+        {
+          "p": "En Auditoría completa o Diagnóstico rápido, pulsa <strong>Evaluar con comprobaciones en LXC</strong> para buscar imágenes de kernel instaladas en hasta ocho contenedores Debian o Ubuntu. Solo los administradores pueden elegir los contenedores y la selección se limita a esa evaluación. Si un contenedor está apagado o no se puede consultar, queda sin verificar."
         }
       ]
     },

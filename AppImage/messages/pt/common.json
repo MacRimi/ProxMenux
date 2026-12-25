@@ -7206,6 +7206,9 @@
         "replicationOverdue": "Mais antiga do que o calendário da própria tarefa permite",
         "retentionNotDeclared": "Sem retenção declarada; todas as cópias são salvas",
         "retentionOnServer": "Podada no servidor de backup, sob tarefas que este nó não consegue ler",
+        "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
+        "lxcStopped": "Contêiner parado. Não avaliado.",
+        "lxcUnreadable": "O contêiner mudou ou os dados dos pacotes estão indisponíveis",
         "runsPrivileged": "Executa com privilégios, compartilhando o espaço de nomes de usuário do host",
         "scrubOverdue": "Último scrub concluído mais antigo do que o limiar de revisão",
         "storageNearlyFull": "No limiar de revisão de capacidade ou acima",
@@ -7513,6 +7516,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Imagens do kernel em LXC",
+          "rationale": "Os contêineres usam o kernel do host. Pacotes linux-image instalados em um contêiner podem dificultar as atualizações.",
+          "summary": {
+            "result": "LXC {selected} · Com pacotes do kernel {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "privileged_containers": {
           "title": "Container privileges",
           "rationale": "A definição `unprivileged` de cada configuração de contêiner. Sua ausência significa que o contêiner compartilha o espaço de nomes de usuário do host, algo que certas cargas necessitam.",
@@ -8013,7 +8024,7 @@
         "capacity": "Espaço para crescer e o desgaste nos discos."
       },
       "scopeReadOnly": "A avaliação inspeciona as configurações e a integridade do host. Pode escrever relatórios e logs; verificações de status de inicialização podem montar temporariamente partições do sistema EFI.",
-      "scopeBody": "Este relatório descreve o nó Proxmox VE denominado acima, como observado a partir do próprio nó no momento indicado. Não cobre o interior dos hóspedes além do que eles declaram, equipamento de rede fora do host, infraestrutura física, ou qualquer dependência não visível deste nó. Os achados marcados como não determinados não foram medidos e não são evidência de ausência."
+      "scopeBody": "Este relatório abrange o nó local e as verificações LXC selecionadas de forma explícita para esta avaliação. Exclui equipamentos externos e dependências que o nó não consegue observar. Um resultado sem verificação não descarta problemas."
     },
     "results": "Resultados",
     "classifications": {
@@ -8173,6 +8184,13 @@
       "cancel": "Cancel",
       "bodyNotRun": "Lynis está instalado, mas ainda não foi executado. Executá-lo agora completa a revisão de segurança, mas o processo pode demorar alguns minutos.",
       "bodyStale": "O relatório Lynis tem {days} dias. Você pode executá-lo agora para atualizar os dados (demora um pouco mais) ou continuar com o relatório existente."
+    },
+    "lxc": {
+      "run": "Avaliar com verificações LXC",
+      "description": "Verifique se há imagens do kernel instaladas nos contêineres Debian e Ubuntu selecionados apenas para esta avaliação. A verificação é somente leitura e os contêineres parados permanecem parados.",
+      "select": "Selecione até {limit} contêineres",
+      "empty": "Não há contêineres Debian ou Ubuntu compatíveis neste nó.",
+      "unavailable": "Não foi possível carregar a lista de contêineres."
     },
     "readOnlyNotice": "A avaliação inspeciona as configurações e a integridade do host. Pode escrever relatórios e logs; verificações de status de inicialização podem montar temporariamente partições do sistema EFI.",
     "noActionNeeded": "Nada para fazer. Este cheque encontrou o que espera encontrar.",

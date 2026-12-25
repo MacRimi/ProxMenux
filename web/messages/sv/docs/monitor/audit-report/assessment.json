@@ -20,6 +20,9 @@
         },
         {
           "p": "<strong>Kör bedömning</strong> startar en körning med profilen som valts i <strong>Rapport</strong>. Vyn visar datumet för den senaste körningen och hur lång tid som gått."
+        },
+        {
+          "p": "Välj <strong>Utvärdera med LXC-kontroll</strong> i Fullständig granskning eller Snabbdiagnos för att söka efter installerade kärnavbilder i upp till åtta Debian- eller Ubuntu-containrar. Bara administratörer kan välja containrar och valet gäller enbart den aktuella körningen. Stoppade eller otillgängliga containrar markeras som ej verifierade."
         }
       ]
     },

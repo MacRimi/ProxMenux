@@ -7669,6 +7669,9 @@
         "replicationOverdue": "Older than the job's own schedule allows",
         "retentionNotDeclared": "No retention declared; every copy is kept",
         "retentionOnServer": "Pruned on the backup server, under jobs this node cannot read",
+        "lxcKernelImage": "Kernel image package installed",
+        "lxcStopped": "Container stopped. Not assessed.",
+        "lxcUnreadable": "Container changed or package data unavailable",
         "runsPrivileged": "Runs privileged, sharing the host user namespace",
         "scrubOverdue": "Last completed scrub older than the review threshold",
         "storageNearlyFull": "At or above the capacity review threshold",
@@ -7691,6 +7694,13 @@
     "neverRun": "This host has not been assessed yet.",
     "lastRun": "Last assessed on {when}",
     "stale": "{days} days ago",
+    "lxc": {
+      "run": "Assess with LXC checks",
+      "description": "Check for installed kernel images in the selected Debian and Ubuntu containers for this assessment only. The check is read-only. Stopped containers stay stopped.",
+      "select": "Select up to {limit} containers",
+      "empty": "No eligible Debian or Ubuntu containers on this node.",
+      "unavailable": "Could not load the container list."
+    },
     "readOnlyNotice": "The assessment inspects host settings and health. It can write reports and logs; boot status checks can temporarily mount EFI system partitions.",
     "unverifiedChecks": "Not taken: {checks}. Each says in its own evidence what it could not read.",
     "noFindings": "No findings match the current filter.",
@@ -7981,6 +7991,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Kernel images in LXC",
+          "rationale": "Containers use the host kernel. Installed linux-image packages can interfere with upgrades inside a container.",
+          "summary": {
+            "result": "LXC {selected} · With kernel packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "privileged_containers": {
           "title": "Container privileges",
           "rationale": "The `unprivileged` setting of each container configuration. Its absence means the container shares the host user namespace, which some workloads require.",
@@ -8329,7 +8347,7 @@
       "area": "Area",
       "inventoryAnnex": "Inventory annex",
       "scopeTitle": "Scope of this report",
-      "scopeBody": "This report describes the Proxmox VE node named above, as observed from the node itself at the time stated. It does not cover the interior of the guests beyond what they declare, network equipment outside the host, physical infrastructure, or any dependency not visible from this node. Findings marked as not determined were not measured and are not evidence of absence.",
+      "scopeBody": "This report covers the local node and any LXC checks explicitly selected for this run. External equipment and dependencies beyond the node’s view are excluded. Unverified results do not rule out problems.",
       "building": "Composing the report…",
       "node": "Node",
       "profile": "Profile",

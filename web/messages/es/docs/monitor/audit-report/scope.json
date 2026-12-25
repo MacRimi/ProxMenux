@@ -18,6 +18,7 @@
             "items": [
               "La configuración y el estado del nodo local.",
               "La configuración declarada de las VM y los LXC.",
+              "En los perfiles completo y de diagnóstico, los administradores pueden seleccionar hasta ocho contenedores Debian o Ubuntu para comprobar, solo en esa evaluación y en modo de solo lectura, si hay imágenes de kernel instaladas. Los contenedores apagados siguen apagados.",
               "El estado del almacenamiento tal como lo conoce Proxmox VE.",
               "El historial disponible de backups y verificaciones.",
               "Los datos SMART y los eventos que ha recogido el Monitor.",
@@ -34,7 +35,7 @@
         {
           "list": {
             "items": [
-              "El interior de las VM y los LXC, más allá de lo que declaran a Proxmox VE.",
+              "El resto de los datos internos de los huéspedes.",
               "El equipamiento de red fuera del host.",
               "Las dependencias remotas que el nodo no puede observar.",
               "El estado físico que el hardware no expone.",

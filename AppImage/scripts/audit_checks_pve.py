@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 import audit_store
+import audit_lxc
 from audit_checks import (
     AREA_BACKUP, AREA_GUESTS, AREA_HARDWARE, AREA_NETWORK, AREA_SECURITY,
     AREA_STORAGE, AREA_SYSTEM, LYNIS_RUN_BUDGET, register,
@@ -424,6 +425,11 @@ def _enterprise_repo(ctx):
 # ---------------------------------------------------------------------------
 # Guests
 # ---------------------------------------------------------------------------
+
+@register(audit_lxc.CHECK, AREA_GUESTS, "WARNING")
+def _lxc_kernel_images(ctx):
+    return audit_lxc.kernel_images(ctx)
+
 
 @register("guests.privileged_containers", AREA_GUESTS, "WARNING")
 def _privileged_containers(ctx):

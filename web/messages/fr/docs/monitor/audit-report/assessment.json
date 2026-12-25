@@ -20,6 +20,9 @@
         },
         {
           "p": "<strong>Lancer l'évaluation</strong> démarre une exécution avec le profil choisi dans <strong>Rapport</strong>. La vue indique la date de la dernière exécution et le temps écoulé."
+        },
+        {
+          "p": "Dans Audit complet ou Diagnostic rapide, choisissez <strong>Évaluer avec les contrôles LXC</strong> pour rechercher les images du noyau installées dans huit conteneurs Debian ou Ubuntu au maximum. Seuls les administrateurs peuvent choisir les conteneurs, pour cette évaluation uniquement. Les conteneurs arrêtés ou inaccessibles sont indiqués comme non vérifiés."
         }
       ]
     },

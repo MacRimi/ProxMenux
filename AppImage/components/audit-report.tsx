@@ -16,6 +16,7 @@ import {
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
 import { AuditPolicy } from "./audit-policy"
+import { AuditLxc, type LxcTarget } from "./audit-lxc"
 import { AuditChanges } from "./audit-changes"
 import { AuditComparison } from "./audit-comparison"
 import { Label } from "./ui/label"
@@ -135,7 +136,10 @@ export function AuditReport() {
   const [profiles, setProfiles] = useState<Array<{ id: string; runs_checks: boolean; areas: string[] | null; include: string[] }>>([])
   // Set when a Lynis-bearing assessment is about to run and the stored
   // report is missing or stale: the user decides whether to run Lynis now.
-  const [lynisPrompt, setLynisPrompt] = useState<null | { ageDays: number | null; stale: boolean }>(null)
+  const [lynisPrompt, setLynisPrompt] = useState<null | {
+    ageDays: number | null; stale: boolean; targets?: LxcTarget[]
+  }>(null)
+  const [selectingLxc, setSelectingLxc] = useState(false)
   const [building, setBuilding] = useState(false)
 
   const loadRun = useCallback(async (runId: string) => {
@@ -197,13 +201,13 @@ export function AuditReport() {
     return () => clearInterval(id)
   }, [running, refresh])
 
-  const doRun = async (runLynis: boolean) => {
+  const doRun = async (runLynis: boolean, targets?: LxcTarget[]) => {
     setLynisPrompt(null)
     setError(null)
     try {
       const data: any = await fetchApi("/api/audit/run", {
         method: "POST",
-        body: JSON.stringify({ profile, run_lynis: runLynis }),
+        body: JSON.stringify({ profile, run_lynis: runLynis, lxc_targets: targets }),
       })
       if (data?.success) setRunning(true)
       else setError(data?.message || t("audit.errors.runFailed"))
@@ -216,7 +220,8 @@ export function AuditReport() {
   // since producing a fresh Lynis report takes a few minutes. When a
   // recent report already exists — or Lynis is not installed — the run
   // starts straight away and reuses it.
-  const startRun = async () => {
+  const startRun = async (targets?: LxcTarget[]) => {
+    setSelectingLxc(false)
     setError(null)
     const spec = profiles.find((p) => p.id === profile)
     const runsLynis = !!spec && (spec.areas === null || spec.areas.includes("security"))
@@ -224,14 +229,14 @@ export function AuditReport() {
       try {
         const r: any = await fetchApi("/api/audit/lynis-readiness")
         if (r?.success && r.installed && (!r.has_report || r.stale)) {
-          setLynisPrompt({ ageDays: r.age_days ?? null, stale: !!r.stale })
+          setLynisPrompt({ ageDays: r.age_days ?? null, stale: !!r.stale, targets })
           return
         }
       } catch {
         /* Readiness is advisory; on failure run without Lynis rather than block. */
       }
     }
-    doRun(false)
+    doRun(false, targets)
   }
 
   // Accepting or revoking changes which findings are active, so the run
@@ -554,15 +559,20 @@ export function AuditReport() {
             {latest?.error && <p className="text-xs text-amber-500">{latest.error}</p>}
           </div>
 
-          {capabilities.execute && (<Button
-            onClick={startRun}
-            disabled={running}
-            className="shrink-0 bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60"
-          >
-            {running
-              ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("audit.running")}</>
-              : <><Play className="h-4 w-4 mr-2" />{t("audit.run")}</>}
-          </Button>)}
+          {capabilities.execute && (
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {capabilities.admin && (profile === "full" || profile === "diagnostic") &&
+                <Button variant="outline" disabled={running} onClick={() => setSelectingLxc(true)}>
+                  {t("audit.lxc.run")}
+                </Button>}
+              <Button onClick={() => startRun()} disabled={running}
+                className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60">
+                {running
+                  ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("audit.running")}</>
+                  : <><Play className="h-4 w-4 mr-2" />{t("audit.run")}</>}
+              </Button>
+            </div>
+          )}
         </CardHeader>
 
         {latest && (
@@ -823,6 +833,7 @@ export function AuditReport() {
         })}
       </div>
 
+      {selectingLxc && <AuditLxc onClose={() => setSelectingLxc(false)} onRun={startRun} />}
       <Dialog open={lynisPrompt !== null} onOpenChange={(o) => !o && setLynisPrompt(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -837,10 +848,10 @@ export function AuditReport() {
             <Button variant="outline" onClick={() => setLynisPrompt(null)}>
               {t("audit.lynis.cancel")}
             </Button>
-            <Button variant="outline" onClick={() => doRun(false)}>
+            <Button variant="outline" onClick={() => doRun(false, lynisPrompt?.targets)}>
               {t("audit.lynis.withoutLynis")}
             </Button>
-            <Button onClick={() => doRun(true)}>
+            <Button onClick={() => doRun(true, lynisPrompt?.targets)}>
               {t("audit.lynis.withLynis")}
             </Button>
           </DialogFooter>

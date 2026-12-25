@@ -7358,6 +7358,9 @@
         "replicationOverdue": "Staršia, než pripúšťa vlastný kalendár úlohy",
         "retentionNotDeclared": "Bez deklarovanej retencie; uchovávajú sa všetky kópie",
         "retentionOnServer": "Čistí sa na zálohovacom serveri, úlohami, ktoré tento uzol nevidí",
+        "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
+        "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
+        "lxcUnreadable": "Kontajner sa zmenil alebo údaje o balíkoch nie sú dostupné",
         "runsPrivileged": "Beží privilegovane a zdieľa používateľský priestor servera",
         "scrubOverdue": "Posledný dokončený scrub je starší než prah preverenia",
         "storageNearlyFull": "Na prahu preverenia kapacity alebo nad ním",
@@ -7380,6 +7383,13 @@
     "neverRun": "Tento server ešte nebol skontrolovaný.",
     "lastRun": "Posledná kontrola: {when}",
     "stale": "pred {days} dňami",
+    "lxc": {
+      "run": "Vyhodnotiť aj s kontrolou LXC",
+      "description": "Iba pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu vyhľadajú nainštalované obrazy jadra. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
+      "select": "Vyberte najviac {limit} kontajnerov",
+      "empty": "Na tomto uzle nie sú žiadne vhodné kontajnery Debian ani Ubuntu.",
+      "unavailable": "Zoznam kontajnerov sa nepodarilo načítať."
+    },
     "readOnlyNotice": "Kontrola iba číta údaje zo servera. Nič nemení.",
     "unverifiedChecks": "Nepodarilo sa overiť: {checks}. Pri každej kontrole je uvedené, ktoré údaje sa nepodarilo prečítať.",
     "noFindings": "Aktuálnemu filtru nezodpovedajú žiadne zistenia.",
@@ -7668,6 +7678,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Obrazy jadra v LXC",
+          "rationale": "Kontajnery používajú jadro hostiteľa. Balíky linux-image nainštalované v kontajneri môžu narušiť jeho aktualizáciu.",
+          "summary": {
+            "result": "LXC {selected} · S balíkmi jadra {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "privileged_containers": {
           "title": "Oprávnenia kontajnerov",
           "rationale": "Nastavenie `unprivileged` každej konfigurácie kontajnera. Ak chýba, kontajner zdieľa používateľský priestor servera, čo niektoré aplikácie vyžadujú.",
@@ -8016,7 +8034,7 @@
       "area": "Oblasť",
       "inventoryAnnex": "Príloha s inventárom",
       "scopeTitle": "Rozsah tejto správy",
-      "scopeBody": "Táto správa zachytáva stav uzla Proxmox VE v čase kontroly. Nepokrýva vnútro VM a LXC nad rámec údajov z ich konfigurácie, zariadenia mimo servera, fyzickú infraštruktúru ani závislosti, ktoré z uzla nie sú viditeľné. Neurčené zistenia sa nekontrolovali; neznamenajú, že je všetko v poriadku alebo že niečo chýba.",
+      "scopeBody": "Správa zahŕňa miestny uzol a kontroly LXC výslovne vybrané pre toto hodnotenie. Nezahŕňa externé zariadenia ani závislosti, ktoré uzol nevidí. Neoverený výsledok nevylučuje problémy.",
       "building": "Zostavuje sa správa…",
       "node": "Uzol",
       "profile": "Profil",
