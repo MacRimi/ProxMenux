@@ -406,6 +406,17 @@
   "sk": "Príkazy na správu ZFS v Proxmox VE: zpool create / status / history, zfs list / get / set, snímky, clone, zfs send a receive, scrub, clear, replace, zpool iostat a súhrn ARC.",
   "sv": "ZFS-hanteringskommandon på Proxmox VE: zpool create / status / history, zfs list / get / set, snapshots, clone, zfs send och receive, scrub, clear, replace, zpool iostat och ARC-sammanfattning."
  },
+ "monitor/access-auth": {
+  "de": "Zugriff und Schutz für ProxMenux Monitor: Ersteinrichtung, Passwort mit Anzeigename und Avatar, Profilseite, TOTP-2FA, langlebige API-Tokens, HTTPS, Beispiele für Nginx/Caddy/Traefik, Audit-Protokoll und optionale Fail2Ban-Jail.",
+  "en": "Reach and secure ProxMenux Monitor: first-launch protect-your-dashboard flow, password authentication with display name + avatar, profile page, TOTP 2FA enrolment, long-lived API tokens for scripts, HTTPS configuration, reverse-proxy snippets for Nginx, Caddy and Traefik, the audit log and the optional Fail2Ban jail.",
+  "es": "Acceder y asegurar ProxMenux Monitor: flujo de proteger-tu-panel en el primer arranque, autenticación con contraseña con nombre visible + avatar, página de perfil, alta de TOTP 2FA, API tokens de larga duración para scripts, configuración HTTPS, snippets de reverse proxy para Nginx, Caddy y Traefik, el log de auditoría y el jail Fail2Ban opcional.",
+  "fr": "Accès et protection de ProxMenux Monitor : premier démarrage, mot de passe avec nom et avatar, profil, TOTP 2FA, jetons API pour les scripts, HTTPS, exemples Nginx/Caddy/Traefik, journal d’audit et jail Fail2Ban facultative.",
+  "it": "Accesso e protezione di ProxMenux Monitor: configurazione iniziale, password con nome e avatar, profilo, TOTP 2FA, token API per script, HTTPS, esempi Nginx/Caddy/Traefik, registro di controllo e jail Fail2Ban facoltativa.",
+  "pt": "Acesso e proteção do ProxMenux Monitor: configuração inicial, senha com nome e avatar, perfil, TOTP 2FA, tokens API para scripts, HTTPS, exemplos Nginx/Caddy/Traefik, registro de auditoria e jail Fail2Ban opcional.",
+  "ru": "Доступ к ProxMenux Monitor и его защита: настройка защиты панели при первом запуске, аутентификация по паролю с отображаемым именем и аватаром, страница профиля, подключение двухфакторной аутентификации TOTP, долгосрочные токены API для скриптов, настройка HTTPS, фрагменты конфигурации обратного прокси для Nginx, Caddy и Traefik, журнал аудита и необязательная конфигурация jail для Fail2Ban.",
+  "sk": "Prístup a ochrana ProxMenux Monitor: prvé spustenie, heslo s menom a avatarom, profil, TOTP 2FA, tokeny API pre skripty, HTTPS, príklady Nginx/Caddy/Traefik, protokol auditu a voliteľný jail Fail2Ban.",
+  "sv": "Åtkomst och skydd för ProxMenux Monitor: första starten, lösenord med namn och avatar, profil, TOTP 2FA, API-token för skript, HTTPS, exempel för Nginx/Caddy/Traefik, granskningslogg och valfri Fail2Ban-jail."
+ },
  "network/backup-restore": {
   "de": "Manuelle Schnappschüsse erstellen und unter /var/backups/proxmenux/ gespeicherte Backups von /etc/network/interfaces durchsuchen und wiederherstellen. Mit bestätigtem Neustart des Netzwerkdienstes und Schnellansicht der aktuellen Konfiguration.",
   "en": "Manual snapshot, browse and restore /etc/network/interfaces backups stored under /var/backups/proxmenux/. Includes a network service restart with confirmation and a quick view of the live configuration.",
