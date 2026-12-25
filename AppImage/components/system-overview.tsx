@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import useSWR from "swr"
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { Progress } from "./ui/progress"
+import { ZfsPoolSummary, type ZfsPoolTotals } from "./zfs-pool-totals"
 import { Badge } from "./ui/badge"
 import { Cpu, MemoryStick, Thermometer, Server, Zap, AlertCircle, HardDrive, Network, ChevronRight, Database } from "lucide-react"
 import { DatastoreUsageRow, type PBSDatastore } from "./pbs-datastore-usage"
@@ -72,6 +73,7 @@ interface VMData {
 }
 
 interface StorageData {
+  zfs_pool_totals?: ZfsPoolTotals | null
   total: number
   total_bytes?: number
   used: number
@@ -770,6 +772,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                     </div>
                   ) : null
                 })()}
+
+                <ZfsPoolSummary totals={storageData.zfs_pool_totals} overview />
 
                 <div className="space-y-2 pb-3 border-b border-border">
                   <div className="flex justify-between items-center">

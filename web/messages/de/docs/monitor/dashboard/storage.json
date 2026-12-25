@@ -67,7 +67,7 @@
   },
   "zfs": {
     "heading": "ZFS Poolkarte",
-    "intro": "Erscheint nur bei installiertem ZFS und mindestens einem Pool. Jede Zeile zeigt einen Pool mit Status, Größe, belegtem und freiem Platz sowie Statussymbol:",
+    "intro": "Erscheint nur bei installiertem ZFS und mindestens einem Pool. Die Speicherübersicht und diese Karte zeigen die Gesamtgröße sowie den belegten und freien Platz aller importierten ZFS-Pools, auch wenn sie in Proxmox nicht als Speicher eingerichtet sind. Die Summen erscheinen separat, sobald die Werte aller Pools vorliegen. Jede Zeile zeigt einen Pool mit Status, Größe, belegtem und freiem Platz sowie Statussymbol:",
     "items": [
       "<strong>ONLINE</strong> — grün. Alles gesund.",
       "<strong>DEGRADED</strong> — gelb. Der Pool liefert Daten, aber mindestens ein Gerät ist nicht verfügbar; ein Austausch muss geprüft werden.",

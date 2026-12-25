@@ -84,7 +84,7 @@
   },
   "zfs": {
     "heading": "ZFS Pools card",
-    "intro": "Renders only when ZFS is installed and at least one pool exists. One row per pool with a health badge, size / allocated / free, and an icon mirroring the health state:",
+    "intro": "Renders only when ZFS is installed and at least one pool exists. The storage overview and this card show the combined size, allocated space and free space of all imported ZFS pools, including those outside Proxmox storage. These totals appear separately when every pool reports its figures. One row per pool with a health badge, size / allocated / free, and an icon mirroring the health state:",
     "items": [
       "<strong>ONLINE</strong> — green. Everything healthy.",
       "<strong>DEGRADED</strong> — yellow. Pool is serving data but at least one device is unavailable; replacement window starts.",
