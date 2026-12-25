@@ -5,6 +5,7 @@ of the image documentation, and asks for the connection in plain words."""
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -51,7 +52,10 @@ class ExternalServicesTests(unittest.TestCase):
     def test_no_default_installation_asks_for_a_value_without_saying_what_it_is(self):
         from proxmenux_oci.installer import _example_default
         unexplained = {}
-        for item in self.catalog.load_index()["applications"]:
+        # Reuse this scan for compose()'s lookup, not the composed templates.
+        index = self.catalog.load_index()
+        self.enterContext(patch.object(self.catalog, "load_index", return_value=index))
+        for item in index["applications"]:
             if item.get("hidden") or not item.get("automatic_install_candidate"):
                 continue
             template = self.catalog.compose(item["id"])
