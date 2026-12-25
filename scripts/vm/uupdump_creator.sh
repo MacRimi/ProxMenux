@@ -92,7 +92,17 @@ function run_uupdump_creator() {
     fi
 
     # Only the name travels on fd 3. Progress stays visible in the terminal.
-    ISO_FILE=$(build_uupdump_iso "$store" "$destination" "$base" 3>&1 1>&2) || return 1
+    local rc
+    ISO_FILE=$(build_uupdump_iso "$store" "$destination" "$base" 3>&1 1>&2)
+    rc=$?
+    if (( rc != 0 )); then
+        # A failed build keeps its output on screen; a cancelled URL prompt does not.
+        if (( rc == 1 )); then
+            msg_success "$(translate "Press Enter to return to menu...")"
+            read -r
+        fi
+        return 1
+    fi
     unset ISO_URL
     ISO_NAME="$ISO_FILE"
     ISO_PATH="$destination/$ISO_FILE"
@@ -123,7 +133,7 @@ function build_uupdump_iso() (
 
     UUP_URL=$(whiptail --inputbox "$(translate "Paste the UUP Dump URL here")" 10 90 3>&1 1>&2 2>&3)
     if [[ $? -ne 0 || -z "$UUP_URL" ]]; then
-      return 1
+      return 2
     fi
 
     [[ "$UUP_URL" =~ [\?\&]id=([^\&]+) ]] && BUILD_ID="${BASH_REMATCH[1]}"
@@ -133,7 +143,7 @@ function build_uupdump_iso() (
       show_proxmenux_logo
       msg_error "$(translate "The URL does not contain the required parameters (id, pack, edition).")"
       sleep 2
-      return 1
+      return 2
     fi
 
     ARCH="amd64"
@@ -156,7 +166,7 @@ function build_uupdump_iso() (
     aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
       -o "download-list.txt" --allow-overwrite=true --auto-file-renaming=false \
       "https://uupdump.net/get.php?id=$BUILD_ID&pack=$pack&edition=$EDITION&aria2=2" || return 1
-    grep -q '#UUPDUMP_ERROR:' download-list.txt && return 1
+    grep '#UUPDUMP_ERROR:' download-list.txt && return 1
     UUP_FOLDER="$TMP_DIR/UUPs"
     aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
       -x16 -s16 -j5 -c -R -d "$UUP_FOLDER" -i download-list.txt || return 1

@@ -37,6 +37,7 @@ WORK=$PWD
 translate() { printf '%s' "$1"; }
 msg_ok() { :; }
 msg_warn() { :; }
+msg_success() { :; }
 msg_error() { echo "$*" >&2; }
 curl() { return 1; }
 pvesm() {
@@ -84,7 +85,8 @@ tar() {
 }
 '''
         result = subprocess.run(["bash", "-c", functions + harness + body],
-                                capture_output=True, text=True, cwd=self.root, timeout=10)
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                cwd=self.root, timeout=10)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
         return result.stdout.strip()
 
