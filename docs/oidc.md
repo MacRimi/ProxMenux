@@ -1,9 +1,8 @@
 # Monitor OpenID Connect login
 
 Monitor supports OIDC authorization-code login with S256 PKCE and signed RS256
-or ES256 ID tokens. This is an additional login method for the existing local
-administrator, not a multi-user role system. Local password and 2FA login remain
-available. The identity provider controls MFA for OIDC login.
+or ES256 ID tokens. Enabling OIDC adds a sign-in method alongside existing
+accounts. The identity provider controls MFA for OIDC login.
 
 1. Enable local authentication in **Security → Authentication**, then configure
    HTTPS directly or through a reverse proxy serving both the dashboard and its
@@ -16,8 +15,8 @@ available. The identity provider controls MFA for OIDC login.
    slash if present. Do not enter the provider's authorization endpoint. Enter
    the client ID and choose the provider's client authentication method:
    `client_secret_basic`, `client_secret_post`, or `none` for a public PKCE client.
-4. Add each permitted user's immutable **`sub` claim for this client**, one per
-   line. These users receive full Monitor administrator access. An email address
+4. Add each permitted user's immutable **`sub` claim for this client** and
+   choose a profile. Subjects without a profile have administrator access. An email address
    or display name is not a subject, and some providers issue pairwise subjects
    that differ between clients. Obtain the value from the provider's OIDC client
    configuration or claims preview.
@@ -50,6 +49,25 @@ API requires an authenticated administrator and never returns the client secret.
 OIDC defaults to disabled. Its cryptography runtime is bundled separately for
 the Python 3.11 and 3.13 ABIs used by supported Monitor hosts, on both
 AMD64 and ARM64. Native dependency wheels always match the AppImage architecture.
+
+## Require OpenID Connect
+
+After signing in as an administrator through the configured provider, go to
+**Security → OpenID Connect → Require OpenID Connect → Edit**, turn on the
+switch and save. This step is optional. Saving the provider alone leaves
+password sign-in available.
+
+The Monitor now refuses local password sign-ins and Proxmox account access,
+including existing Proxmox tickets. The local accounts, second factors, API
+tokens and previously issued Monitor sessions are preserved. Turn the option
+off before editing or disabling the provider.
+
+If the provider is unavailable, run `menu` on the host and choose **Settings →
+Restore Monitor password sign-in**. Confirm and reload the login page. This
+removes only the `oidc-only` marker in the Monitor configuration directory.
+The existing local password and second factor work again, as do previously
+enabled Proxmox accounts. The provider stays configured. **Reset ProxMenux
+Monitor Password** is a separate recovery action that clears local accounts.
 
 If login fails, check the exact issuer, redirect URI, client authentication
 method, subject and provider logs. Use local credentials to correct or disable

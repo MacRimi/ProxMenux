@@ -20,7 +20,7 @@ async function check(browser, name, authenticated, status, expected, count, repl
       }
       return route.fulfill({ status: 404, json: {} })
     })
-    await page.addInitScript(({key, initial, authenticated, status, replacement}) => {
+    await page.addInitScript(({key, initial, authenticated, status, replacement, requireOIDC}) => {
       localStorage.setItem(key, initial)
       window.calls = 0
       const timers = new Map()
@@ -39,9 +39,12 @@ async function check(browser, name, authenticated, status, expected, count, repl
         const url = new URL(input.url || input, location.href)
         if (url.pathname === '/api/auth/status') {
           window.ready = true
+          const only = requireOIDC && window.calls > 0
           return Response.json({ auth_enabled: true, auth_configured: true, access_mode: 'proxmox',
-            authenticated, pve_auth: true, local_account: true })
+            authenticated: authenticated && !only, pve_auth: !only, local_account: true, oidc_only: only })
         }
+        if (url.pathname === '/api/auth/oidc/status' && requireOIDC)
+          return Response.json({enabled: true, provider_name: 'Test IdP', login_url: '/api/auth/oidc/start'})
         if (url.pathname === '/api/auth/pve/renew') {
           window.calls++
           if (replacement !== undefined) {
@@ -55,7 +58,7 @@ async function check(browser, name, authenticated, status, expected, count, repl
         if (url.pathname.startsWith('/api/')) return new Promise(() => {})
         return original(input, options)
       }
-    }, {key, initial, authenticated, status, replacement})
+    }, {key, initial, authenticated, status, replacement, requireOIDC: name === 'OIDC required'})
     await page.goto('https://monitor.test/')
     await page.waitForFunction(() => window.ready, null, {timeout: 5000})
     if (authenticated) await page.waitForFunction(() => window.serial > 0, null, {timeout: 5000})
@@ -67,6 +70,10 @@ async function check(browser, name, authenticated, status, expected, count, repl
     console.log(name, result)
     assert.deepEqual(result, [count, expected])
     if (name === 'refused') await page.locator('input[type=password]').first().waitFor({timeout: 5000})
+    if (name === 'OIDC required') {
+      await page.locator('a[href="/api/auth/oidc/start"]').waitFor({timeout: 5000})
+      await page.locator('input[type=password]').waitFor({state: 'detached', timeout: 5000})
+    }
     assert.deepEqual(errors, [])
   } finally { await page.close() }
 }
@@ -77,6 +84,7 @@ async function main() {
     for (const args of [
       ['login screen', false, 401, 'PVE:old', 0],
       ['refused', true, 401, null, 1],
+      ['OIDC required', true, 401, null, 1],
       ['renewed', true, 200, 'PVE:new', 57],
       ['service unavailable', true, 503, 'PVE:old', 57],
       ['offline', true, 0, 'PVE:old', 57],

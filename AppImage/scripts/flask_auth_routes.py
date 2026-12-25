@@ -465,6 +465,8 @@ def auth_decline():
 def auth_login():
     """Authenticate user and return JWT token"""
     try:
+        if auth_manager.oidc_only():
+            return jsonify(success=False, error="oidc_only", message="Sign in with OpenID Connect."), 403
         # Application-level rate limit (5 tries per IP per 5 min). Hits BEFORE
         # auth so the cost of the attempt — bcrypt-equivalent password check
         # plus DB read — isn't paid by the attacker. Audit Tier 3 #21.
@@ -491,6 +493,9 @@ def auth_login():
         totp_token = data.get('totp_token')  # Optional 2FA token
 
         success, token, requires_totp, message = auth_manager.authenticate(username, password, totp_token)
+        # The policy may have changed during password verification.
+        if auth_manager.oidc_only():
+            return jsonify(success=False, error="oidc_only", message="Sign in with OpenID Connect."), 403
         
         if success:
             access_log.record("login", username, detail={"method": "local"})
@@ -636,7 +641,7 @@ def auth_change_password():
 # from the local Proxmox VE API. See pve_auth.py.
 
 def _pve_enabled():
-    return bool(auth_manager.load_auth_config().get("pve_auth"))
+    return auth_manager.pve_sign_in_enabled()
 
 
 def _pve_answer(result):
