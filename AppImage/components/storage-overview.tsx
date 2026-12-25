@@ -15,7 +15,7 @@ import { DiskTemperatureCard } from "./disk-temperature-card"
 import { DiskTempSparkline } from "./disk-temp-sparkline"
 import { getDiskType as resolveDiskType, diskTemperatureClass, diskHasSmart, diskTypeBadge, type DiskType } from "../lib/disk-type"
 import { APP_VERSION } from "../lib/version"
-import { useT } from "@/lib/i18n/provider"
+import { getDiskCountKey, useI18n, useT } from "@/lib/i18n/provider"
 import { useGroupDisksByController } from "../lib/storage-display"
 import { useAccess } from "../lib/access"
 import { ZfsBootDisks } from "./zfs-boot-disks"
@@ -350,7 +350,7 @@ const zfsStatusIsInformational = (status?: string | null) => /features are not e
 const zfsFragmentationColor = (pct: number) => (pct > 80 ? "#ef4444" : pct > 50 ? "#eab308" : "#06b6d4")
 
 export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } = {}) {
-  const t = useT()
+  const { language, t } = useI18n()
   const { capabilities } = useAccess()
 
   // User-configurable disk temperature thresholds (Settings → Health
@@ -433,7 +433,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
     return () => clearInterval(interval)
   }, [])
 
-  const diskCountLabel = (count: number) => (count === 1 ? t("storage.diskSingular") : t("storage.diskPlural"))
+  const diskCountLabel = (count: number) => t(getDiskCountKey(language, "storage", count))
 
   const healthLabel = (health?: string) => {
     switch ((health || "").toLowerCase()) {
