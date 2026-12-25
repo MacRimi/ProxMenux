@@ -211,9 +211,14 @@ def parse_form(body):
 
 
 def resolve(name, index):
+    """An exact ID wins; otherwise the title, only when one application has it."""
     wanted = " ".join(name.split()).casefold()
-    matches = [item["id"] for item in index.get("applications", [])
-               if wanted in (str(item["id"]).casefold(), " ".join(str(item.get("title") or "").split()).casefold())]
+    items = index.get("applications", [])
+    for item in items:
+        if str(item["id"]).casefold() == wanted:
+            return item["id"]
+    matches = [item["id"] for item in items
+               if " ".join(str(item.get("title") or "").split()).casefold() == wanted]
     return matches[0] if len(matches) == 1 else None
 
 
