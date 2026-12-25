@@ -1575,6 +1575,17 @@
         "configuredButNotMounted": "Configurado pero no montado"
       }
     },
+    "files": {
+      "title": "Archivos",
+      "hint": "Vista de solo lectura de algunos archivos y registros del sistema.",
+      "select": "Elige un archivo.",
+      "empty": "No se han encontrado archivos compatibles.",
+      "error": "Vista previa no disponible. Actualiza la lista y vuelve a intentarlo.",
+      "filter": "Filtrar líneas",
+      "noLines": "No hay líneas que mostrar.",
+      "first": "Hasta las primeras 200 líneas",
+      "last": "Hasta las últimas 200 líneas"
+    },
     "logs": {
       "header": "Registros para {name} (VMID: {vmid})",
       "node": "Nodo",

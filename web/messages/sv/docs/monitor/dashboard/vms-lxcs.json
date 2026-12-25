@@ -167,6 +167,11 @@
         "source": "PVE RRD-data (<code>pvesh get /nodes/&lt;node&gt;/qemu/&lt;id&gt;/rrddata</code>) kondenserade till en diagramvänlig form."
       },
       {
+        "section": "Filer",
+        "endpoint": "/api/lxc/<vmid>/files",
+        "source": "Inloggade administratörer kan läsa vissa systemfiler och loggar i lokala containrar som körs. Containern behöver ett kommandoskal och head eller tail. Endast vanliga filer visas i listan. Förhandsvisningen visar högst 200 rader och avvisar svar över 64 KiB. Filerna kan inte redigeras."
+      },
+      {
         "section": "OCI-konsollogg (fliken Loggar)",
         "endpoint": "/api/lxc/<vmid>/console-log",
         "source": "Konsolutdata från avbildningens huvudprocess, läst från <code>/var/log/proxmenux/oci/&lt;vmid&gt;.console.log</code> på värden. Visas endast för OCI-containrar."

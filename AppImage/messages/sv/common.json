@@ -1422,6 +1422,17 @@
         "configuredButNotMounted": "Konfigurerad men inte monterad"
       }
     },
+    "files": {
+      "title": "Filer",
+      "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
+      "select": "Välj en fil.",
+      "empty": "Inga filer som stöds hittades.",
+      "error": "Förhandsvisningen är inte tillgänglig. Uppdatera listan och försök igen.",
+      "filter": "Filtrera rader",
+      "noLines": "Inga rader att visa.",
+      "first": "Högst de första 200 raderna",
+      "last": "Högst de sista 200 raderna"
+    },
     "logs": {
       "header": "Loggar för {name} (VMID: {vmid})",
       "node": "Nod",

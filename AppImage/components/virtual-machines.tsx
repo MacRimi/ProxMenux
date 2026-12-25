@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { Progress } from "./ui/progress"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "./ui/dialog"
-import { Server, Play, Square, Cpu, MemoryStick, HardDrive, Network, Power, RotateCcw, StopCircle, Container, ChevronDown, ChevronUp, ChevronRight, Terminal, Archive, Plus, PlusCircle, Loader2, Database, Shield, FileText, Settings2, Activity, Package, RefreshCw, EthernetPort, ArrowUpCircle, Info, CheckCircle2, EyeOff, Eye, Trash2, Check, X, AlertTriangle, AlertCircle, Search, Pin, Tag as TagIcon } from 'lucide-react'
+import { Server, Play, Square, Cpu, MemoryStick, HardDrive, Network, Power, RotateCcw, StopCircle, Container, ChevronDown, ChevronUp, ChevronRight, Terminal, Archive, Plus, PlusCircle, Loader2, Database, Shield, FileText, FolderOpen, Settings2, Activity, Package, RefreshCw, EthernetPort, ArrowUpCircle, Info, CheckCircle2, EyeOff, Eye, Trash2, Check, X, AlertTriangle, AlertCircle, Search, Pin, Tag as TagIcon } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { Checkbox } from "./ui/checkbox"
 import { Switch } from "./ui/switch"
@@ -37,6 +37,7 @@ import { GuestBackupList } from "./guest-backup-list"
 import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
+import { LxcFilesPanel } from "./lxc-files-panel"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
 import { OciUpdateProtection } from "./oci-update-protection"
 import { AppUpdaterEditor, type AppUpdateMethod } from "./app-updater-editor"
@@ -891,7 +892,7 @@ function MountPointCard({ mp }: { mp: LxcMountPoint }) {
 
 export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () => void } = {}) {
   // The profile of the session decides which actions are offered.
-  const { capabilities } = useAccess()
+  const { capabilities, mode: accessMode } = useAccess()
   const isPbs = useIsPbs()
   const t = useT()
   const { language } = useI18n()
@@ -1045,7 +1046,13 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const [backupPbsChangeMode, setBackupPbsChangeMode] = useState<string>("default")
   
   // Tab state for modal
-  const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs">("status")
+  const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
+  const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
+    && selectedVM?.type === "lxc" && selectedVM.status === "running"
+
+  useEffect(() => {
+    if (activeModalTab === "files" && !canPreviewFiles) setActiveModalTab("status")
+  }, [activeModalTab, canPreviewFiles])
   const closeGuestDetails = () => {
     setSelectedVM(null)
     setControlWarning(null)
@@ -4217,6 +4224,22 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     <Badge variant="secondary" className="text-xs h-5 ml-0.5 sm:ml-1">
                       {mountPoints.length + Math.max(adHocMounts.length, mountsAdHocHint)}
                     </Badge>
+                  </button>
+                )}
+                {canPreviewFiles && (
+                  <button
+                    aria-label={t("vmLxc.files.title")}
+                    onClick={() => setActiveModalTab("files")}
+                    className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                      activeModalTab === "files"
+                        ? "border-sky-500 text-sky-500"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                    <span className={activeModalTab === "files" ? "" : "hidden sm:inline"}>
+                      {t("vmLxc.files.title")}
+                    </span>
                   </button>
                 )}
                 {/* Logs tab — native OCI containers only: the console
@@ -7837,6 +7860,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   ) : <p className="text-sm text-muted-foreground">{t("vmLxc.firewall.guestChanged")}</p>
                 )}
 
+                {activeModalTab === "files" && canPreviewFiles && selectedVM && (
+                  <LxcFilesPanel key={selectedVM.vmid} vmid={selectedVM.vmid} />
+                )}
                 {activeModalTab === "logs" && selectedVM?.type === "lxc" && capabilities.guests && (
                   <OciConsoleLogPanel
                     key={selectedVM.vmid}

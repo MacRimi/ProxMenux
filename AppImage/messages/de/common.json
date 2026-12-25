@@ -1422,6 +1422,17 @@
         "configuredButNotMounted": "Konfiguriert, aber nicht gemountet"
       }
     },
+    "files": {
+      "title": "Dateien",
+      "hint": "Ausgewählte Systemdateien und Protokolle können nur gelesen werden.",
+      "select": "Datei auswählen.",
+      "empty": "Keine unterstützten Dateien gefunden.",
+      "error": "Vorschau nicht verfügbar. Liste aktualisieren und erneut versuchen.",
+      "filter": "Zeilen filtern",
+      "noLines": "Keine Zeilen zum Anzeigen.",
+      "first": "Höchstens die ersten 200 Zeilen",
+      "last": "Höchstens die letzten 200 Zeilen"
+    },
     "logs": {
       "header": "Protokolle für {name} (VMID: {vmid})",
       "node": "Knoten",
