@@ -163,6 +163,11 @@
         "tail": " — sección Tarjetas gráficas, con el modo actual y el control para cambiarlo."
       },
       {
+        "label": "SR-IOV en la iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — GPU virtuales para VM a partir de una iGPU Intel, alternativa a mover la GPU completa."
+      },
+      {
         "label": "Comandos de asignación directa de GPU",
         "href": "/docs/help-info/gpu-commands",
         "tail": " — referencia rápida de comandos."

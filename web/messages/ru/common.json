@@ -125,6 +125,7 @@
       "addGpuLxc": "Добавить GPU в LXC",
       "addCoralLxc": "Добавить Coral TPU в LXC",
       "addGpuVm": "Добавить GPU в ВМ (прямой проброс)",
+      "igpuSriov": "SR-IOV для iGPU Intel",
       "switchGpuMode": "Переключить режим GPU (ВМ ↔ LXC)",
       "createVm": "Создать ВМ и LXC",
       "createVmOverview": "Обзор",

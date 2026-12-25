@@ -135,6 +135,7 @@ _SCRIPT_PARAMS = {
     'post_install/update_post_install_function.sh': frozenset({'FUNCTIONS_BATCH'}),
     'backup_restore/restore/monitor_apply.sh': frozenset({'STAGING', 'MODE', 'PATHS', 'ROLLBACK_EXECUTE'}),
     'gpu_tpu/switch_gpu_mode_direct.sh': frozenset({'GPU_SWITCH_PARAMS'}),
+    'gpu_tpu/intel_igpu_sriov.sh': frozenset({'SRIOV_ACTION', 'SRIOV_VFS', 'SRIOV_VF', 'SRIOV_VMID'}),
     'gpu_tpu/nvidia_installer.sh': frozenset(),
     'gpu_tpu/amd_gpu_tools.sh': frozenset(),
     'gpu_tpu/intel_gpu_tools.sh': frozenset(),
@@ -149,6 +150,8 @@ _SCRIPT_NEEDS = {
     'post_install/update_post_install_function.sh': 'update',
     # Restoring a host backup rewrites the host as root.
     'backup_restore/restore/monitor_apply.sh': 'admin',
+    # It changes the boot configuration and gives VMs raw PCI devices.
+    'gpu_tpu/intel_igpu_sriov.sh': 'admin',
     'utilities/proxmox_update.sh': 'update',
 }
 _SCRIPT_COMMON_PARAMS = frozenset({'EXECUTION_MODE'})

@@ -483,7 +483,7 @@ class ArmOptionsTests(unittest.TestCase):
         network = (SCRIPTS / "menus/network_menu.sh").read_text(encoding="utf-8")
         community = re.search(r"(?ms)^declare -a COMMUNITY_SCRIPTS=\(.*?^\)", network).group()
         named += re.findall(r'^    "([^|"]+)\|', community, re.M)
-        self.assertEqual(len(named), 4)
+        self.assertEqual(len(named), 5)
         for title in named:
             self.assertIn(title, indexed)
 
@@ -502,6 +502,18 @@ class ArmOptionsTests(unittest.TestCase):
         self.assertEqual(self.menu_tags("hw_grafics_menu.sh", unsupported), ["2"])
         self.assertEqual(self.menu_tags("storage_menu.sh", ""), ["1", "2", "3"])
         self.assertEqual(self.menu_tags("storage_menu.sh", unsupported), ["1", "2"])
+
+    def test_intel_sriov_is_offered_only_with_an_intel_display_controller_on_amd64(self):
+        menu = (SCRIPTS / "menus/hw_grafics_menu.sh").read_text(encoding="utf-8")
+        block = re.search(r"(?ms)^# Only the options that run on this host.*?^(?=\n|# =+)", menu).group()
+        block = block.replace("mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)\n", "")
+        printed = 'printf "%s\\n" "${HOST_OPTIONS[@]}"\n'
+        unsupported = self.printed(True, "--unsupported")
+        for present, listed, expected in (("1", "", ["1", "2", "9"]), ("0", "", ["1", "2"]), ("1", unsupported, ["2"])):
+            with self.subTest(present=present, arm=bool(listed)):
+                rows = self.run_bash(f"INTEL_IGPU_PRESENT={present}\n" + block + printed, listed).stdout.split("\n")
+                self.assertEqual([tag for tag in rows[0:-1:2] if tag], expected)
+        self.assertIn('bash "$LOCAL_SCRIPTS/gpu_tpu/intel_igpu_sriov.sh"', menu)
 
 
 class OpenedInPlaceTests(unittest.TestCase):

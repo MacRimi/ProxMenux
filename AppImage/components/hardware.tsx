@@ -27,6 +27,7 @@ import {
 import { fetchApi } from "@/lib/api-config"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { GpuSwitchModeIndicator } from "./gpu-switch-mode-indicator"
+import { IntelIgpuSriov } from "./intel-igpu-sriov"
 import { SystemInformation } from "./system-information"
 import { Settings2, CheckCircle2 } from "lucide-react"
 import { useT } from "../lib/i18n/provider"
@@ -35,6 +36,15 @@ import { useAccess } from "../lib/access"
 import { useIsPbs } from "../lib/use-platform"
 
 type TFunction = (key: string, params?: Record<string, string | number>) => string
+
+// The Intel iGPU SR-IOV set up by ProxMenux: its PF and the VFs of that PF.
+const isProxMenuxSriov = (gpu: GPU, gpus: GPU[]): boolean => {
+  if (gpu.sriov_intel?.managed) return true
+  if (gpu.sriov_role !== "vf" || !gpu.sriov_physfn) return false
+  const bare = (slot: string) => slot.replace(/^0000:/, "")
+  const parent = bare(gpu.sriov_physfn)
+  return gpus.some((other) => other.sriov_intel?.managed === true && bare(other.slot || "") === parent)
+}
 
 const parseLsblkSize = (sizeStr: string | undefined): number => {
   if (!sizeStr) return 0
@@ -761,6 +771,8 @@ export default function Hardware() {
   // hardware without them.
   const pbs = useIsPbs()
   const canRunTools = capabilities.execute && !pbs
+  // SR-IOV changes the host boot and gives VMs raw PCI access.
+  const canAdminGpu = capabilities.admin && !pbs
   const t = useT()
 
   // Static data - loaded once on mount. Static fields (CPU, motherboard, memory
@@ -872,6 +884,7 @@ export default function Hardware() {
 
   const [selectedGPU, setSelectedGPU] = useState<GPU | null>(null)
   const [realtimeGPUData, setRealtimeGPUData] = useState<any>(null)
+  const [gpuRefreshKey, setGpuRefreshKey] = useState(0)
   const [detailsLoading, setDetailsLoading] = useState(false)
   const [selectedPCIDevice, setSelectedPCIDevice] = useState<PCIDevice | null>(null)
   const [selectedDisk, setSelectedDisk] = useState<StorageDevice | null>(null)
@@ -899,6 +912,9 @@ export default function Hardware() {
     // An SoC GPU is part of the chip: it cannot be passed to a VM
     if (gpu.bus === "platform") return "unknown"
     if (gpu.sriov_role === "vf" || gpu.sriov_role === "pf-active") return "sriov"
+    // Set up by ProxMenux, even before the reboot that creates the VFs:
+    // passing the whole iGPU to a VM would undo it.
+    if (gpu.sriov_intel?.managed) return "sriov"
 
     const driver = gpu.pci_driver?.toLowerCase() || ""
     const kernelModule = gpu.pci_kernel_module?.toLowerCase() || ""
@@ -1023,7 +1039,12 @@ export default function Hardware() {
       clearInterval(interval)
       abortController.abort()
     }
-  }, [selectedGPU])
+  }, [selectedGPU, gpuRefreshKey])
+
+  const handleSriovChanged = () => {
+    mutateStatic()
+    setGpuRefreshKey((key) => key + 1)
+  }
 
   const handleGPUClick = async (gpu: GPU) => {
     setSelectedGPU(gpu)
@@ -1529,6 +1550,7 @@ return (
                         isEditing={editingSwitchModeGpu === fullSlot}
                         pendingMode={pendingSwitchModes[gpu.slot] || null}
                         onToggle={(e) => handleSwitchModeToggle(gpu, e)}
+                        sriovManaged={isProxMenuxSriov(gpu, hardwareData?.gpus ?? [])}
                         sriovInfo={
                           gpu.sriov_role === "vf" || gpu.sriov_role === "pf-active"
                             ? {
@@ -2067,6 +2089,7 @@ return (
                       </div>
                     )}
                     {selectedGPU.sriov_role === "pf-active" &&
+                      !realtimeGPUData?.sriov_intel &&
                       Array.isArray(realtimeGPUData?.sriov_vfs) &&
                       realtimeGPUData.sriov_vfs.length > 0 && (
                         // Per-VF table: one row per virtfn* under the PF.
@@ -2165,7 +2188,10 @@ return (
                       <div className="flex-1">
                         <h4 className="text-sm font-semibold text-blue-500 mb-1">{t("hardware.gpu.extendedMonitoringUnavailable")}</h4>
                         <p className="text-sm text-muted-foreground mb-3">
-                          {getMonitoringToolRecommendation(selectedGPU.vendor, t)}
+                          {selectedGPU.vendor.toLowerCase().includes("intel") &&
+                          (findPCIDeviceForGPU(selectedGPU)?.driver || selectedGPU.pci_driver) === "xe"
+                            ? t("hardware.gpu.xeMonitoringUnavailable")
+                            : getMonitoringToolRecommendation(selectedGPU.vendor, t)}
                         </p>
                         {selectedGPU.vendor.toLowerCase().includes("nvidia") && (
                           canRunTools && (<Button
@@ -2189,7 +2215,8 @@ return (
                             </>
                           </Button>)
                         )}
-                        {selectedGPU.vendor.toLowerCase().includes("intel") && (
+                        {selectedGPU.vendor.toLowerCase().includes("intel") &&
+                          (findPCIDeviceForGPU(selectedGPU)?.driver || selectedGPU.pci_driver) !== "xe" && (
                           canRunTools && (<Button
                             onClick={handleInstallIntelTools}
                             className="w-full bg-sky-600 hover:bg-sky-700 text-white"
@@ -2203,6 +2230,16 @@ return (
                       </div>
                     </div>
                   </div>
+                )}
+                {!detailsLoading && selectedGPU.sriov_role !== "vf" &&
+                  (realtimeGPUData?.sriov_intel || selectedGPU.sriov_intel) && (
+                  <IntelIgpuSriov
+                    status={realtimeGPUData?.sriov_intel || selectedGPU.sriov_intel}
+                    vfs={Array.isArray(realtimeGPUData?.sriov_vfs) ? realtimeGPUData.sriov_vfs : []}
+                    canAdmin={canAdminGpu}
+                    onChanged={handleSriovChanged}
+                    t={t}
+                  />
                 )}
               </div>
             </>

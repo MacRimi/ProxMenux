@@ -125,6 +125,7 @@
       "addGpuLxc": "Gör en GPU tillgänglig i en LXC",
       "addCoralLxc": "Gör Coral TPU tillgänglig i en LXC",
       "addGpuVm": "Tilldela en GPU till en VM (passthrough)",
+      "igpuSriov": "SR-IOV för Intel-iGPU",
       "switchGpuMode": "Byt GPU-läge (VM ↔ LXC)",
       "createVm": "Skapa en VM och en LXC",
       "createVmOverview": "Översikt",

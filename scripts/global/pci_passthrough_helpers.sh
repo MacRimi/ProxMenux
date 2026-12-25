@@ -416,6 +416,114 @@ function _pci_sriov_role() {
   echo "none"
 }
 
+# ==========================================================
+# Intel iGPU SR-IOV managed by ProxMenux (intel_igpu_sriov.sh)
+# ==========================================================
+# The state file exists from the moment SR-IOV is enabled, before the
+# reboot that creates the VFs, so these helpers see a managed PF even
+# while _pci_sriov_role still reports "pf-idle".
+
+# Prints the PF named in the state file, normalized and lower-case.
+function _pci_sriov_managed_pf() {
+  local state="${PROXMENUX_IGPU_SRIOV_STATE:-/usr/local/share/proxmenux/igpu-sriov.conf}"
+  local line pf=""
+  [[ -f "$state" ]] || return 1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" =~ ^[[:space:]]*PF=[\"\']?([0-9A-Fa-f:.]+)[\"\']?[[:space:]]*$ ]] && pf="${BASH_REMATCH[1]}"
+  done < "$state"
+  pf=$(_pci_normalize_bdf "${pf,,}") || return 1
+  [[ "$pf" =~ ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$ ]] || return 1
+  printf '%s\n' "$pf"
+}
+
+# Usage: _pci_sriov_managed [PF-BDF]
+# Succeeds when ProxMenux manages SR-IOV on that PF; without an argument,
+# when it manages SR-IOV on any PF of this host.
+function _pci_sriov_managed() {
+  local pf want
+  pf=$(_pci_sriov_managed_pf) || return 1
+  [[ -z "${1:-}" ]] && return 0
+  want=$(_pci_normalize_bdf "${1,,}") || return 1
+  [[ "$want" == "$pf" ]]
+}
+
+# Succeeds when the device is a VF of a ProxMenux-managed PF.
+function _pci_sriov_managed_vf() {
+  local pf
+  _pci_is_vf "$1" || return 1
+  pf=$(_pci_get_pf_of_vf "$1") || return 1
+  _pci_sriov_managed "$pf"
+}
+
+# Prints the DRM nodes (/dev/dri/cardN, /dev/dri/renderDN) of one PCI GPU,
+# resolved through /dev/dri/by-path, or its sysfs drm directory when the
+# by-path links are missing. Node numbers depend on driver probe order and
+# change between i915 and xe, so they are never assumed.
+function _pci_drm_nodes() {
+  local bdf dev_root sys_root kind link name found=false
+  bdf=$(_pci_normalize_bdf "${1,,}") || return 1
+  dev_root="${PROXMENUX_DEV_ROOT:-/dev}"
+  sys_root="${PROXMENUX_SYSFS_ROOT:-/sys}"
+  for kind in card render; do
+    link="${dev_root}/dri/by-path/pci-${bdf}-${kind}"
+    [[ -L "$link" ]] || continue
+    name=$(basename "$(readlink "$link")")
+    [[ "$name" =~ ^(card|renderD)[0-9]+$ && -e "${dev_root}/dri/${name}" ]] || continue
+    printf '/dev/dri/%s\n' "$name"
+    found=true
+  done
+  $found && return 0
+  for link in "${sys_root}/bus/pci/devices/${bdf}/drm/"card* "${sys_root}/bus/pci/devices/${bdf}/drm/"renderD*; do
+    name=$(basename "$link")
+    [[ "$name" =~ ^(card|renderD)[0-9]+$ && -e "${dev_root}/dri/${name}" ]] || continue
+    printf '/dev/dri/%s\n' "$name"
+    found=true
+  done
+  $found
+}
+
+# Succeeds when a /dev/dri node belongs to an SR-IOV Virtual Function.
+function _pci_drm_node_is_vf() {
+  local name sys_root
+  name=$(basename "$1")
+  sys_root="${PROXMENUX_SYSFS_ROOT:-/sys}"
+  [[ -L "${sys_root}/class/drm/${name}/device/physfn" ]]
+}
+
+# Usage: _pci_intel_xe_vfio_line <BDF> [other BDFs given to the VM...]
+# The modprobe line that keeps xe off an Intel GPU given whole to a VM.
+# Prints "blacklist xe", or "softdep xe pre: vfio-pci" when another Intel
+# GPU of the host still runs on xe so that GPU keeps its driver. Prints
+# nothing when xe neither drives nor knows the device on this kernel.
+function _pci_intel_xe_vfio_line() {
+  local bdf sys did dev name other skip
+  bdf=$(_pci_normalize_bdf "${1,,}") || return 0
+  shift
+  sys="${PROXMENUX_SYSFS_ROOT:-/sys}/bus/pci/devices"
+  if [[ "$(_pci_driver_of "$bdf")" != "xe" ]]; then
+    did=$(cat "${sys}/${bdf}/device" 2>/dev/null)
+    did="${did#0x}"
+    [[ "$did" =~ ^[0-9a-fA-F]{4}$ ]] || return 0
+    modinfo -F alias xe 2>/dev/null | grep -qi "^pci:v00008086d0000${did}sv" || return 0
+  fi
+  for dev in "${sys}"/*; do
+    name=$(basename "$dev")
+    [[ "$name" == "$bdf" ]] && continue
+    skip=false
+    for other in "$@"; do
+      [[ "$(_pci_normalize_bdf "${other,,}")" == "$name" ]] && skip=true && break
+    done
+    $skip && continue
+    [[ "$(cat "${dev}/vendor" 2>/dev/null)" == "0x8086" ]] || continue
+    [[ "$(cat "${dev}/class" 2>/dev/null)" == 0x03* ]] || continue
+    if [[ "$(_pci_driver_of "$name")" == "xe" ]]; then
+      echo "softdep xe pre: vfio-pci"
+      return 0
+    fi
+  done
+  echo "blacklist xe"
+}
+
 
 # ──────────────────────────────────────────────────────────────────────
 # Per-BDF VFIO binding via udev rules (multi-GPU safe, battle-tested)

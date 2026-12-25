@@ -60,6 +60,8 @@ import memory_info
 import hardware_monitor
 import hardware_sysfs
 import soc_gpu_stats
+import intel_gpu_stats
+import igpu_sriov_status
 import cpu_sensors
 import net_if_status
 import journal_search
@@ -487,7 +489,7 @@ def identify_gpu_type(name, vendor=None, bus=None, driver=None):
 
     intel_igpu_words = ['uhd graphics', 'iris', 'integrated graphics controller']
     if v == 'intel' or 'intel corporation' in n:
-        if d == 'i915' or any(w in n for w in intel_igpu_words):
+        if d in ('i915', 'xe') or any(w in n for w in intel_igpu_words):
             return 'Integrated'
         if b.startswith('0000:00:02.0') or b.startswith('00:02.0'):
             return 'Integrated'
@@ -7809,39 +7811,22 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None, device_tre
         return "SATA Drive"
     
     # GPU - Enhanced detection using both adapter and chip name
-    if any(gpu_driver in (adapter_lower + " " + chip_lower) for gpu_driver in ["nouveau", "amdgpu", "radeon", "i915"]):
-        gpu_vendor = None
-        
-        # Determine GPU vendor from driver
-        if "nouveau" in adapter_lower or "nouveau" in chip_lower:
-            gpu_vendor = "NVIDIA"
-        elif "amdgpu" in adapter_lower or "amdgpu" in chip_lower or "radeon" in adapter_lower or "radeon" in chip_lower:
-            gpu_vendor = "AMD"
-        elif "i915" in adapter_lower or "i915" in chip_lower:
-            gpu_vendor = "Intel"
-        
-        # Try to get detailed GPU name from lspci if possible
-        if gpu_vendor:
-            # Extract PCI address from chip name or adapter
-            pci_match = re.search(r'pci-([0-9a-f]{4})', adapter_lower + " " + chip_lower)
-            
-            if pci_match:
-                pci_code = pci_match.group(1)
-                pci_address = f"{pci_code[0:2]}:{pci_code[2:4]}.0"
-                
-                # Try to get detailed GPU name from hardware_monitor
-                try:
-                    gpu_map = hardware_monitor.get_pci_gpu_map()
-                    if pci_address in gpu_map:
-                        gpu_info = gpu_map[pci_address]
-                        return f"GPU {gpu_info['vendor']} {gpu_info['name']}"
-                except Exception:
-                    pass
-            
-            # Fallback: return vendor name only
-            return f"GPU {gpu_vendor}"
-        
-        return "GPU"
+    gpu_vendor = hardware_sysfs.gpu_hwmon_vendor(adapter_lower, chip_lower)
+    if gpu_vendor:
+        # PCI address from the chip name (i915-pci-0010 -> 00:02.0)
+        full_address = hardware_sysfs.sensor_chip_pci_address(chip_lower)
+        if full_address:
+            pci_address = full_address[5:] if full_address.startswith("0000:") else full_address
+            # Try to get detailed GPU name from hardware_monitor
+            try:
+                gpu_map = hardware_monitor.get_pci_gpu_map()
+                if pci_address in gpu_map:
+                    gpu_info = gpu_map[pci_address]
+                    return f"GPU {gpu_info['vendor']} {gpu_info['name']}"
+            except Exception:
+                pass
+        # Fallback: return vendor name only
+        return f"GPU {gpu_vendor}"
     
     # Network adapters and other PCI devices
     if "pci" in adapter_lower and "temp" in sensor_lower:
@@ -7878,9 +7863,7 @@ def classify_temperature_sensor(sensor_name, adapter, chip_name=None, identified
         cpu_label in sensor_lower for cpu_label in ["cpu", "package", "tctl", "tccd", "core"]
     ):
         return "cpu"
-    if identified_lower.startswith("gpu") or any(
-        gpu_driver in combined for gpu_driver in ["nouveau", "amdgpu", "radeon", "i915"]
-    ):
+    if identified_lower.startswith("gpu") or hardware_sysfs.gpu_hwmon_vendor(combined):
         return "gpu"
     if identified_lower.startswith("pci") or ("pci" in adapter_lower and "temp" in sensor_lower):
         return "pci"
@@ -7894,26 +7877,16 @@ def identify_fan(sensor_name, adapter, chip_name=None):
     chip_lower = chip_name.lower() if chip_name else ""  # Add chip name
 
     # GPU fans - Check both adapter and chip name for GPU drivers
-    if "pci adapter" in adapter_lower or "pci adapter" in chip_lower or any(gpu_driver in adapter_lower + chip_lower for gpu_driver in ["nouveau", "amdgpu", "radeon", "i915"]):
-        gpu_vendor = None
-        
-        # Determine GPU vendor from driver
-        if "nouveau" in adapter_lower or "nouveau" in chip_lower:
-            gpu_vendor = "NVIDIA"
-        elif "amdgpu" in adapter_lower or "amdgpu" in chip_lower or "radeon" in adapter_lower or "radeon" in chip_lower:
-            gpu_vendor = "AMD"
-        elif "i915" in adapter_lower or "i915" in chip_lower:
-            gpu_vendor = "Intel"
+    gpu_vendor = hardware_sysfs.gpu_hwmon_vendor(adapter_lower, chip_lower)
+    if "pci adapter" in adapter_lower or "pci adapter" in chip_lower or gpu_vendor:
         
         # Try to get detailed GPU name from lspci if possible
         if gpu_vendor:
-            # Extract PCI address from adapter string
-            # Example: "nouveau-pci-0200" -> "02:00.0"
-            pci_match = re.search(r'pci-([0-9a-f]{4})', adapter_lower + " " + chip_lower)
+            # PCI address from the chip name (nouveau-pci-0200 -> 02:00.0)
+            full_address = hardware_sysfs.sensor_chip_pci_address(chip_lower)
             
-            if pci_match:
-                pci_code = pci_match.group(1)
-                pci_address = f"{pci_code[0:2]}:{pci_code[2:4]}.0"
+            if full_address:
+                pci_address = full_address[5:] if full_address.startswith("0000:") else full_address
                 
                 # Try to get detailed GPU name from hardware_monitor
                 try:
@@ -8268,341 +8241,132 @@ def get_detailed_gpu_info(gpu):
     
     amd_gtt = None  # (used, total) in MB, when amdgpu_top reports the GTT
 
-    # Intel GPU monitoring with intel_gpu_top
+    # Intel GPU monitoring: intel_gpu_top for i915, the kernel for xe
     if 'intel' in vendor:
-        # print(f"[v0] Intel GPU detected, checking for intel_gpu_top...", flush=True)
-        pass
-        
-        intel_gpu_top_path = None
-        system_paths = ['/usr/bin/intel_gpu_top', '/usr/local/bin/intel_gpu_top']
-        for path in system_paths:
-            if os.path.exists(path):
-                intel_gpu_top_path = path
-                # print(f"[v0] Found system intel_gpu_top at: {path}", flush=True)
-                pass
-                break
-        
-        # Fallback to shutil.which if not found in system paths
-        if not intel_gpu_top_path:
-            intel_gpu_top_path = shutil.which('intel_gpu_top')
-            if intel_gpu_top_path:
-                # print(f"[v0] Using intel_gpu_top from PATH: {intel_gpu_top_path}", flush=True)
-                pass
-        
-        if intel_gpu_top_path:
-            # print(f"[v0] intel_gpu_top found, executing...", flush=True)
-            pass
-            try:
-                # print(f"[v0] Current user: {os.getenv('USER', 'unknown')}, UID: {os.getuid()}, GID: {os.getgid()}", flush=True)
-                pass
-                # print(f"[v0] Current working directory: {os.getcwd()}", flush=True)
-                pass
-                
-                drm_devices = ['/dev/dri/card0', '/dev/dri/renderD128']
-                for drm_dev in drm_devices:
-                    if os.path.exists(drm_dev):
-                        stat_info = os.stat(drm_dev)
-                        readable = os.access(drm_dev, os.R_OK)
-                        writable = os.access(drm_dev, os.W_OK)
-                        # print(f"[v0] {drm_dev}: mode={oct(stat_info.st_mode)}, uid={stat_info.st_uid}, gid={stat_info.st_gid}, readable={readable}, writable={writable}", flush=True)
-                        pass
-                
-                # Prepare environment with all necessary variables
-                env = os.environ.copy()
-                env['TERM'] = 'xterm'  # Ensure terminal type is set
-                
-                # Without a shell: the signal has to reach intel_gpu_top itself.
-                cmd = [intel_gpu_top_path, '-J']
-                # print(f"[v0] Executing command: {cmd}", flush=True)
-                pass
-                
-                process = subprocess.Popen(
-                    cmd,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    bufsize=1,
-                    env=env,
-                    cwd='/'  # Ejecutar desde root en lugar de dentro del AppImage
-                )
-                
-                # print(f"[v0] Process started with PID: {process.pid}", flush=True)
-                pass
-                
-                # intel_gpu_top needs a small warmup for the first JSON
-                # object to hit stdout. 300 ms is enough on every host
-                # tested — the previous 1 s was tuned when the tool was
-                # slower to boot and doubled the modal open latency for
-                # no gain. Combined with the shorter read timeout below
-                # this halves the worst-case blocking time.
-                time.sleep(0.3)
+        intel_address = intel_gpu_stats.pci_address(slot)
+        intel_driver = (gpu.get('pci_driver') or _sriov_pci_driver(intel_address) or '').lower()
 
-                start_time = time.time()
-                timeout = 1.5
-                json_objects = []
-                buffer = ""
-                brace_count = 0
-                in_json = False
-                
-                # print(f"[v0] Reading output from intel_gpu_top...", flush=True)
-                pass
-                
-                while time.time() - start_time < timeout:
-                    if process.poll() is not None:
-                        # print(f"[v0] Process terminated early with code: {process.poll()}", flush=True)
-                        pass
-                        break
-                    
-                    try:
-                        # Use non-blocking read with select to avoid hanging
-                        ready, _, _ = select.select([process.stdout], [], [], 0.1)
-                        if process.stdout in ready:
+        if intel_driver == 'vfio-pci':
+            pass  # In a VM: the host has nothing to read.
+        elif intel_driver == 'xe':
+            # intel_gpu_top refuses xe devices; fdinfo and sysfs give the
+            # same data, and the package RAPL counter the power.
+            package_power = None
+            try:
+                rapl = hardware_monitor.get_power_info()
+                package_power = rapl.get('watts') if rapl else None
+            except Exception:
+                package_power = None
+            try:
+                detailed_info.update(intel_gpu_stats.xe_realtime(intel_address, package_power))
+            except Exception:
+                import traceback
+                traceback.print_exc()
+        else:
+            intel_gpu_top_path = None
+            for path in ('/usr/bin/intel_gpu_top', '/usr/local/bin/intel_gpu_top'):
+                if os.path.exists(path):
+                    intel_gpu_top_path = path
+                    break
+            if not intel_gpu_top_path:
+                intel_gpu_top_path = shutil.which('intel_gpu_top')
+
+            if intel_gpu_top_path:
+                try:
+                    env = os.environ.copy()
+                    env['TERM'] = 'xterm'
+
+                    # Without a shell: the signal has to reach intel_gpu_top itself.
+                    cmd = [intel_gpu_top_path, '-J', '-s', '500']
+                    # With more than one GPU, the card of this one.
+                    card_link = f'/dev/dri/by-path/pci-{intel_address}-card'
+                    if os.path.islink(card_link):
+                        cmd += ['-d', f'drm:{os.path.realpath(card_link)}']
+
+                    process = subprocess.Popen(
+                        cmd,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        bufsize=1,
+                        env=env,
+                        cwd='/'
+                    )
+
+                    # The first object comes at once and covers a few ms;
+                    # samples of 500 ms follow.
+                    time.sleep(0.3)
+                    start_time = time.time()
+                    timeout = 1.5
+                    json_objects = []
+                    buffer = ""
+                    brace_count = 0
+                    in_json = False
+
+                    while time.time() - start_time < timeout and len(json_objects) < 5:
+                        if process.poll() is not None:
+                            break
+                        try:
+                            ready, _, _ = select.select([process.stdout], [], [], 0.1)
+                            if process.stdout not in ready:
+                                continue
                             line = process.stdout.readline()
                             if not line:
                                 time.sleep(0.01)
                                 continue
-                        else:
-                            time.sleep(0.01)
-                            continue
-
+                        except Exception:
+                            break
                         for char in line:
                             if char == '{':
                                 if brace_count == 0:
                                     in_json = True
-                                    buffer = char
-                                else:
-                                    buffer += char
+                                    buffer = ''
+                                buffer += char
                                 brace_count += 1
-                            elif char == '}':
+                            elif char == '}' and in_json:
                                 buffer += char
                                 brace_count -= 1
-                                if brace_count == 0 and in_json:
+                                if brace_count == 0:
                                     try:
-                                        json_data = json.loads(buffer)
-                                        json_objects.append(json_data)
-
-                                        
-                                        if 'clients' in json_data:
-                                            client_count = len(json_data['clients'])
-   
-                                            for client_id, client_data in json_data['clients']:
-                                                client_name = client_data.get('name', 'Unknown')
-                                                client_pid = client_data.get('pid', 'Unknown')
-
-                                        else:
-                                            # print(f"[v0] No 'clients' key in this JSON object", flush=True)
-                                            pass
-                                        
-                                        if len(json_objects) >= 5:
-                                            # print(f"[v0] Collected 5 JSON objects, stopping...", flush=True)
-                                            pass
-                                            break
-                                    except json.JSONDecodeError:
+                                        json_objects.append(json.loads(buffer))
+                                    except ValueError:
                                         pass
                                     buffer = ""
                                     in_json = False
                             elif in_json:
                                 buffer += char
-                    except Exception as e:
-                        # print(f"[v0] Error reading line: {e}", flush=True)
-                        pass
-                        break
-                
-                # Terminate process
-                try:
-                    process.terminate()
-                    _, stderr_output = process.communicate(timeout=0.5) 
-                    if stderr_output:
-                        # print(f"[v0] intel_gpu_top stderr: {stderr_output}", flush=True)
-                        pass
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    # print("[v0] Process killed after terminate timeout.", flush=True)
-                    pass
-                except Exception as e:
-                    # print(f"[v0] Error during process termination: {e}", flush=True)
-                    pass
 
-                # print(f"[v0] Collected {len(json_objects)} JSON objects total", flush=True)
-                pass
-                
-                best_json = None
-                
-                # First priority: Find JSON with populated clients
-                for json_obj in reversed(json_objects):
-                    if 'clients' in json_obj:
-                        clients_data = json_obj['clients']
-                        if clients_data and len(clients_data) > 0:
-
-                            best_json = json_obj
-                            break
-                
-                # Second priority: Use most recent JSON
-                if not best_json and json_objects:
-                    best_json = json_objects[-1]
-
-
-                if best_json:
-
-                    data_retrieved = False
-                    
-                    # Initialize engine totals
-                    engine_totals = {
-                        'Render/3D': 0.0,
-                        'Blitter': 0.0,
-                        'Video': 0.0,
-                        'VideoEnhance': 0.0
-                    }
-                    client_engine_totals = {
-                        'Render/3D': 0.0,
-                        'Blitter': 0.0,
-                        'Video': 0.0,
-                        'VideoEnhance': 0.0
-                    }
-                    
-                    # Parse clients section (processes using GPU)
-                    if 'clients' in best_json:
-                        # print(f"[v0] Parsing clients section...", flush=True)
-                        pass
-                        clients = best_json['clients']
-                        processes = []
-                        
-                        for client_id, client_data in clients.items():
-                            process_info = {
-                                'name': client_data.get('name', 'Unknown'),
-                                'pid': client_data.get('pid', 'Unknown'),
-                                'memory': {
-                                    'total': client_data.get('memory', {}).get('system', {}).get('total', 0),
-                                    'shared': client_data.get('memory', {}).get('system', {}).get('shared', 0),
-                                    'resident': client_data.get('memory', {}).get('system', {}).get('resident', 0)
-                                },
-                                'engines': {}
-                            }
-                            
-                            # Parse engine utilization for this process
-                            engine_classes = client_data.get('engine-classes', {})
-                            for engine_name, engine_data in engine_classes.items():
-                                busy_value = float(engine_data.get('busy', 0))
-                                process_info['engines'][engine_name] = f"{busy_value:.1f}%"
-                                
-                                # Sum up engine utilization across all processes
-                                if engine_name in client_engine_totals:
-                                    client_engine_totals[engine_name] += busy_value
-                            
-                            processes.append(process_info)
-                            # print(f"[v0] Added process: {process_info['name']} (PID: {process_info['pid']})", flush=True)
-                            pass
-                        
-                        detailed_info['processes'] = processes
-                        # print(f"[v0] Total processes found: {len(processes)}", flush=True)
-                        pass
-                    else:
-                        # print(f"[v0] WARNING: No 'clients' section in selected JSON", flush=True)
-                        pass
-                    
-                    # Parse global engines section
-                    if 'engines' in best_json:
-                        # print(f"[v0] Parsing engines section...", flush=True)
-                        pass
-                        engines = best_json['engines']
-                        
-                        for engine_name, engine_data in engines.items():
-                            # Remove the /0 suffix if present
-                            clean_name = engine_name.replace('/0', '')
-                            busy_value = float(engine_data.get('busy', 0))
-                            
-                            if clean_name in engine_totals:
-                                engine_totals[clean_name] = busy_value
-                    
-                    # Use client engine totals if available, otherwise use global engines
-                    final_engines = client_engine_totals if any(v > 0 for v in client_engine_totals.values()) else engine_totals
-                    
-                    detailed_info['engine_render'] = f"{final_engines['Render/3D']:.1f}%"
-                    detailed_info['engine_blitter'] = f"{final_engines['Blitter']:.1f}%"
-                    detailed_info['engine_video'] = f"{final_engines['Video']:.1f}%"
-                    detailed_info['engine_video_enhance'] = f"{final_engines['VideoEnhance']:.1f}%"
-                    
-                    # Calculate overall GPU utilization (max of all engines)
-                    max_utilization = max(final_engines.values())
-                    detailed_info['utilization_gpu'] = f"{max_utilization:.1f}%"
-                    
-                    # Parse frequency
-                    if 'frequency' in best_json:
-                        freq_data = best_json['frequency']
-                        actual_freq = freq_data.get('actual', 0)
-                        detailed_info['clock_graphics'] = f"{actual_freq} MHz"
-                        data_retrieved = True
-                    
-                    # Parse power
-                    if 'power' in best_json:
-                        power_data = best_json['power']
-                        gpu_power = power_data.get('GPU', 0)
-                        package_power = power_data.get('Package', 0)
-                        # Use Package power as the main power draw since GPU is always 0.0 for integrated GPUs
-                        detailed_info['power_draw'] = f"{package_power:.2f} W"
-                        # Keep power_limit as a separate field (could be used for TDP limit in the future)
-                        detailed_info['power_limit'] = f"{package_power:.2f} W"
-                        data_retrieved = True
-                    
-                    if data_retrieved:
-                        detailed_info['has_monitoring_tool'] = True
-                        # print(f"[v0] Intel GPU monitoring successful", flush=True)
-                        pass
-                        # print(f"[v0] - Utilization: {detailed_info['utilization_gpu']}", flush=True)
-                        pass
-                        # print(f"[v0] - Engines: R={detailed_info['engine_render']}, B={detailed_info['engine_blitter']}, V={detailed_info['engine_video']}, VE={detailed_info['engine_video_enhance']}", flush=True)
-                        pass
-                        # print(f"[v0] - Processes: {len(detailed_info['processes'])}", flush=True)
-                        pass
-                        
-                        if len(detailed_info['processes']) == 0:
-                            # print(f"[v0] No processes found in JSON, trying text output...", flush=True)
-                            pass
-                            text_processes = get_intel_gpu_processes_from_text()
-                            if text_processes:
-                                detailed_info['processes'] = text_processes
-                                # print(f"[v0] Found {len(text_processes)} processes from text output", flush=True)
-                                pass
-                    else:
-                        # print(f"[v0] WARNING: No data retrieved from intel_gpu_top", flush=True)
-                        pass
-                else:
-                    # print(f"[v0] WARNING: No valid JSON objects found", flush=True)
-                    pass
-                    # communicate() with a timeout: reading stderr directly blocks
                     try:
-                        # Use communicate() with timeout instead of read() to avoid blocking
-                        _, stderr_output = process.communicate(timeout=0.5)
-                        if stderr_output:
-                            # print(f"[v0] intel_gpu_top stderr: {stderr_output}", flush=True)
-                            pass
+                        process.terminate()
+                        process.communicate(timeout=0.5)
                     except subprocess.TimeoutExpired:
                         process.kill()
-                        # print(f"[v0] Process killed after timeout", flush=True)
+                    except Exception:
                         pass
-                    except Exception as e:
-                        # print(f"[v0] Error reading stderr: {e}", flush=True)
-                        pass
-            
-            except Exception as e:
-                # print(f"[v0] Error running intel_gpu_top: {e}", flush=True)
-                pass
-                import traceback
-                traceback.print_exc()
-        else:
-            # print(f"[v0] intel_gpu_top not found in PATH", flush=True)
-            pass
-            # Fallback to text parsing if JSON parsing fails or -J is not available
-            # print("[v0] Trying intel_gpu_top text output for process parsing...", flush=True)
-            pass
-            detailed_info['processes'] = get_intel_gpu_processes_from_text()
-            if detailed_info['processes']:
-                detailed_info['has_monitoring_tool'] = True
-                # print(f"[v0] Intel GPU process monitoring (text mode) successful.", flush=True)
-                pass
+
+                    best_json = intel_gpu_stats.pick_intel_gpu_top_sample(json_objects)
+                    if best_json:
+                        parsed = intel_gpu_stats.parse_intel_gpu_top(best_json)
+                        intel_gpu_stats.apply_engine_data(detailed_info, parsed['engines'], parsed['processes'])
+                        if parsed['clock_mhz'] is not None:
+                            detailed_info['clock_graphics'] = f"{round(parsed['clock_mhz'])} MHz"
+                        if parsed['power_w'] is not None:
+                            # Package power: the GPU rail reads 0 on an iGPU.
+                            detailed_info['power_draw'] = f"{parsed['power_w']:.2f} W"
+                            detailed_info['power_limit'] = f"{parsed['power_w']:.2f} W"
+                        if parsed['engines'] or parsed['clock_mhz'] is not None or parsed['power_w'] is not None:
+                            detailed_info['has_monitoring_tool'] = True
+                            if not detailed_info['processes']:
+                                text_processes = get_intel_gpu_processes_from_text()
+                                if text_processes:
+                                    detailed_info['processes'] = text_processes
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
             else:
-                # print(f"[v0] Intel GPU process monitoring (text mode) failed.", flush=True)
-                pass
+                detailed_info['processes'] = get_intel_gpu_processes_from_text()
+                if detailed_info['processes']:
+                    detailed_info['has_monitoring_tool'] = True
 
     # NVIDIA GPU monitoring with nvidia-smi
     elif 'nvidia' in vendor:
@@ -9386,27 +9150,40 @@ def _get_sriov_info(slot):
 
         totalvfs_path = os.path.join(base, 'sriov_totalvfs')
         if not os.path.isfile(totalvfs_path):
-            return {'sriov_role': 'none'}
+            return _with_igpu_sriov(bdf, {'sriov_role': 'none'})
 
         try:
             totalvfs = int((open(totalvfs_path).read() or '0').strip() or 0)
         except (ValueError, OSError):
             totalvfs = 0
         if totalvfs <= 0:
-            return {'sriov_role': 'none'}
+            return _with_igpu_sriov(bdf, {'sriov_role': 'none'})
 
         try:
             numvfs = int((open(os.path.join(base, 'sriov_numvfs')).read() or '0').strip() or 0)
         except (ValueError, OSError):
             numvfs = 0
 
-        return {
+        return _with_igpu_sriov(bdf, {
             'sriov_role': 'pf-active' if numvfs > 0 else 'pf-idle',
             'sriov_vf_count': numvfs,
             'sriov_totalvfs': totalvfs,
-        }
+        })
     except Exception:
         return {}
+
+
+def _with_igpu_sriov(bdf, fields):
+    """Add the ProxMenux SR-IOV state of the Intel iGPU PF (sriov_intel):
+    managed, supported, health, configured and active VFs. Files and sysfs
+    only; other devices are returned unchanged."""
+    try:
+        intel = igpu_sriov_status.status(bdf, is_pbs=is_pbs_host())
+    except Exception:
+        intel = None
+    if intel:
+        fields['sriov_intel'] = intel
+    return fields
 
 
 def _sriov_list_vfs_of_pf(pf_bdf):
@@ -9473,30 +9250,28 @@ def _sriov_guest_running(guest_type, gid):
 def _sriov_find_guest_consumer(bdf):
     """Find the VM or LXC that consumes a given VF (or PF) on the host.
 
-    VMs: scan /etc/pve/qemu-server/*.conf for a `hostpci<N>: ` line that
-         references the BDF (short or full form, possibly alongside other
-         ids separated by ';' and trailing options after ',').
+    VMs: scan /etc/pve/qemu-server/*.conf for a `hostpci<N>: ` entry that
+         passes the BDF itself or a PCI resource mapping whose path on this
+         node is the BDF (current config and pending changes, not snapshots).
     LXCs: resolve the BDF to its DRM render node (if any) and scan
          /etc/pve/lxc/*.conf for `dev<N>:` or `lxc.mount.entry:` lines that
          reference that node.
 
     Returns {type, id, name, running} or None.
     """
-    short_bdf = bdf[5:] if bdf.startswith('0000:') else bdf
-    full_bdf = bdf if bdf.startswith('0000:') else f'0000:{bdf}'
+    full_bdf = bdf.lower() if bdf.count(':') >= 2 else f'0000:{bdf.lower()}'
 
     # ── VM scan ──
     try:
+        maps = {f'map:{name}' for name in igpu_sriov_status.mappings_of(full_bdf, exact=True)}
         for conf in sorted(glob.glob('/etc/pve/qemu-server/*.conf')):
             try:
                 with open(conf, 'r') as f:
                     text = f.read()
             except OSError:
                 continue
-            if re.search(
-                rf'^hostpci\d+:\s*[^\n]*(?:0000:)?{re.escape(short_bdf)}(?:[,;\s]|$)',
-                text, re.MULTILINE,
-            ):
+            if any(full_bdf in devices or maps.intersection(devices)
+                   for devices in igpu_sriov_status.hostpci_entries(text)):
                 vmid = os.path.basename(conf)[:-5]  # strip '.conf'
                 nm = re.search(r'^name:\s*(\S+)', text, re.MULTILINE)
                 name = nm.group(1) if nm else ''
@@ -9566,6 +9341,15 @@ def _sriov_enrich_detail(gpu):
     elif role == 'vf':
         gpu['sriov_consumer'] = _sriov_find_guest_consumer(full_bdf)
 
+    intel = gpu.get('sriov_intel')
+    if isinstance(intel, dict):
+        # SR-IOV and passing the whole iGPU to a VM exclude each other.
+        vmid = igpu_sriov_status.vm_using_bdf(full_bdf)
+        intel['pf_passthrough_vmid'] = vmid
+        intel['pf_passthrough'] = bool(vmid) or intel.get('pf_driver') == 'vfio-pci'
+        # The VF picker leaves out templates, as the menu does.
+        intel['template_vmids'] = igpu_sriov_status.template_vmids() if intel.get('managed') else []
+
 
 def get_gpu_info():
     """Detect and return information about GPUs in the system"""
@@ -9632,16 +9416,21 @@ def get_gpu_info():
         sensors_output = get_cached_sensors_output()
         if sensors_output:
             current_adapter = None
+            current_chip = ''
+            previous_line = ''
             
             for line in sensors_output.split('\n'):
                 line = line.strip()
                 if not line:
                     continue
                 
-                # Detect adapter line
+                # Detect adapter line; the line before it names the chip
+                # after its driver (i915-pci-0010, xe-pci-0300).
                 if line.startswith('Adapter:'):
                     current_adapter = line.replace('Adapter:', '').strip()
+                    current_chip = previous_line
                     continue
+                previous_line = line
                 
                 # Look for GPU-related sensors (nouveau, amdgpu, radeon, i915)
                 if ':' in line and not line.startswith(' '):
@@ -9650,34 +9439,35 @@ def get_gpu_info():
                     value_part = parts[1].strip()
                     
                     # Check if this is a GPU sensor
-                    gpu_sensor_keywords = ['nouveau', 'amdgpu', 'radeon', 'i915']
-                    is_gpu_sensor = any(keyword in current_adapter.lower() if current_adapter else False for keyword in gpu_sensor_keywords)
+                    sensor_vendor = hardware_sysfs.gpu_hwmon_vendor(current_chip, current_adapter)
                     
-                    if is_gpu_sensor:
-                        # Try to match this sensor to a GPU
-                        for gpu in gpus:
-                            # Match nouveau to NVIDIA, amdgpu/radeon to AMD, i915 to Intel
-                            if (('nouveau' in current_adapter.lower() and gpu['vendor'] == 'NVIDIA') or
-                                (('amdgpu' in current_adapter.lower() or 'radeon' in current_adapter.lower()) and gpu['vendor'] == 'AMD') or
-                                ('i915' in current_adapter.lower() and gpu['vendor'] == 'Intel')):
-                                
-                                # Parse temperature (only if not already set by nvidia-smi)
-                                if 'temperature' not in gpu or gpu['temperature'] is None:
-                                    if '°C' in value_part or 'C' in value_part:
-                                        temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                                        if temp_match:
-                                            gpu['temperature'] = float(temp_match.group(1))
-                                            # print(f"[v0] GPU {gpu['name']}: Temperature = {gpu['temperature']}°C")
-                                            pass
-                                
-                                # Parse fan speed
-                                elif 'RPM' in value_part:
-                                    rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-                                    if rpm_match:
-                                        gpu['fan_speed'] = int(float(rpm_match.group(1)))
-                                        gpu['fan_unit'] = 'RPM'
-                                        # print(f"[v0] GPU {gpu['name']}: Fan = {gpu['fan_speed']} RPM")
+                    if sensor_vendor:
+                        # The chip name carries the PCI address (xe-pci-0300
+                        # -> 0000:03:00.0): it picks the GPU when the host
+                        # has more than one of the same vendor.
+                        chip_address = hardware_sysfs.sensor_chip_pci_address(current_chip)
+                        candidates = [g for g in gpus if g.get('vendor') == sensor_vendor]
+                        if chip_address and len(candidates) > 1:
+                            candidates = [g for g in candidates
+                                          if hardware_sysfs.full_pci_address(g.get('slot', '')) == chip_address]
+                        for gpu in candidates:
+                            # Parse temperature (only if not already set by nvidia-smi)
+                            if 'temperature' not in gpu or gpu['temperature'] is None:
+                                if '°C' in value_part or 'C' in value_part:
+                                    temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
+                                    if temp_match:
+                                        gpu['temperature'] = float(temp_match.group(1))
+                                        # print(f"[v0] GPU {gpu['name']}: Temperature = {gpu['temperature']}°C")
                                         pass
+                            
+                            # Parse fan speed
+                            elif 'RPM' in value_part:
+                                rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
+                                if rpm_match:
+                                    gpu['fan_speed'] = int(float(rpm_match.group(1)))
+                                    gpu['fan_unit'] = 'RPM'
+                                    # print(f"[v0] GPU {gpu['name']}: Fan = {gpu['fan_speed']} RPM")
+                                    pass
     except Exception as e:
         # print(f"[v0] Error enriching GPU data from sensors: {e}")
         pass
@@ -16171,6 +15961,7 @@ def api_gpu_realtime(slot):
             'power_draw': gpu.get('power_draw'),
             'power_limit': gpu.get('power_limit'),
             'clock_graphics': gpu.get('clock_graphics'),
+            'clock_graphics_max': gpu.get('clock_graphics_max'),
             'clock_memory': gpu.get('clock_memory'),
             'processes': gpu.get('processes', []),
             # Intel/AMD specific engine utilization
@@ -16190,6 +15981,8 @@ def api_gpu_realtime(slot):
             'sriov_totalvfs': gpu.get('sriov_totalvfs'),
             'sriov_vfs': gpu.get('sriov_vfs'),
             'sriov_consumer': gpu.get('sriov_consumer'),
+            # ProxMenux SR-IOV state of the Intel iGPU PF.
+            'sriov_intel': gpu.get('sriov_intel'),
         }
 
         with _gpu_realtime_cache_lock:

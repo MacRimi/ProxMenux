@@ -3677,7 +3677,8 @@
         "lvm_repair": "LVM PV Headers Repair",
         "repo_cleanup": "Repository Cleanup",
         "proxmox_repos": "Proxmox APT Repositories",
-        "entropy": "Entropy Generation (haveged)"
+        "entropy": "Entropy Generation (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "legacy": "legacy",
       "updateToolTitle": "Update {name} to v{version}",
@@ -3750,7 +3751,8 @@
         "lvm_repair": "LVM PV Headers Repair",
         "repo_cleanup": "Repository Cleanup",
         "proxmox_repos": "Proxmox APT Repositories",
-        "entropy": "Entropy Generation (haveged)"
+        "entropy": "Entropy Generation (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       }
     },
     "healthThresholds": {
@@ -5263,7 +5265,8 @@
       "hardwareMemoryCpu": "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several.",
       "monitorListenAddress": "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu.",
       "secureGatewayOci": "Secure Gateway in an LXC or as an OCI app — the Security page installs the Secure Gateway as the Alpine LXC, the default, or as an OCI app with the official Tailscale image, set up as Tailscale documents it. A Tailscale app installed from the catalog is also managed as a gateway.",
-      "checkHostUpdates": "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again."
+      "checkHostUpdates": "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again.",
+      "intelIgpuSriov": "Intel iGPU SR-IOV — a supported Intel iGPU becomes up to 7 virtual GPUs for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor, while the iGPU stays with the host and its LXC containers."
     }
   },
   "network": {
@@ -5823,7 +5826,53 @@
       "extendedMonitoringUnavailable": "Extended Monitoring Not Available",
       "sharedMemoryGtt": "GTT: system memory the GPU can use besides its own. On an integrated Radeon most of what the GPU uses is here.",
       "sharedMemorySoc": "This GPU has no memory of its own and uses system memory. This is what it is using now.",
-      "platformNoLiveData": "The driver of this GPU does not report its load or its clock."
+      "platformNoLiveData": "The driver of this GPU does not report its load or its clock.",
+      "xeMonitoringUnavailable": "The xe driver did not report data for this GPU. intel_gpu_top does not support xe; the Monitor reads the load, clock and processes from the kernel.",
+      "sriovSectionTitle": "Intel iGPU SR-IOV (virtual GPUs)",
+      "sriovStatusLabel": "SR-IOV",
+      "sriovStatusNotSupported": "Not supported",
+      "sriovStatusAvailable": "Available",
+      "sriovStatusActive": "Active · {active} of {total} VFs",
+      "sriovStatusRebootPending": "Reboot pending",
+      "sriovStatusInactive": "Inactive",
+      "sriovStatusVfFailed": "Error creating VFs",
+      "sriovReasonArch": "SR-IOV of the Intel iGPU is only available on x86_64 hosts.",
+      "sriovReasonPbs": "SR-IOV of the Intel iGPU is set up on Proxmox VE hosts only.",
+      "sriovReasonPlatform": "This iGPU is not in the list of platforms with SR-IOV support in the xe driver.",
+      "sriovReasonNoSriov": "The iGPU reports no virtual functions. Check that SR-IOV is enabled in the firmware (BIOS/UEFI).",
+      "sriovReasonKernel": "The xe driver of the running kernel has no SR-IOV support. A newer Proxmox VE kernel is needed.",
+      "sriovReasonKernelVersion": "Requires kernel {min} or later (running {kernel}). Update Proxmox VE and reboot into the new kernel.",
+      "sriovPlatformVerified": "Platform: {platform} (verified)",
+      "sriovPlatformUnverified": "Platform: {platform} (supported by the driver, not verified by ProxMenux yet)",
+      "sriovPendingRebootHint": "Restart the host to apply the change.",
+      "sriovInactiveHint": "The iGPU is not running on the xe driver or its virtual functions were not created at boot. Open the SR-IOV option in the ProxMenux menu to see the details.",
+      "sriovVfFailedHint": "The iGPU is on the xe driver, but the boot service could not create the virtual functions. See the log with journalctl -b -u proxmenux-igpu-sriov.service, then use “Change the number of virtual GPUs” to try again.",
+      "sriovPartialHint": "{configured} configured, {active} created.",
+      "sriovManualHint": "These virtual functions were set up outside ProxMenux. They are shown here but not managed.",
+      "sriovPassthroughHint": "The whole iGPU is assigned to VM {vmid}. SR-IOV needs the iGPU on the host: remove it from that VM first.",
+      "sriovPassthroughHintNoVm": "The iGPU is bound to vfio-pci for passthrough. SR-IOV needs the iGPU on the host.",
+      "sriovEnable": "Enable SR-IOV",
+      "sriovChangeVfs": "Change the number of virtual GPUs",
+      "sriovDisable": "Disable SR-IOV",
+      "sriovFixLxc": "Fix LXC GPU mappings",
+      "sriovAssign": "Assign",
+      "sriovUnassign": "Unassign",
+      "sriovAssignTitle": "Assign a virtual GPU to a VM",
+      "sriovUnassignTitle": "Unassign a virtual GPU",
+      "sriovVfsLabel": "Number of virtual GPUs",
+      "sriovVfsHelp": "Each virtual function can be given to one VM. LXC containers keep using the iGPU of the host.",
+      "sriovEnableDescription": "The iGPU moves to the xe driver and its virtual functions are created at every boot. The host needs a restart.",
+      "sriovSetVfsDescription": "VMs that use a virtual function must be stopped while the number changes.",
+      "sriovDisableDescription": "Removes the virtual functions, the boot service and the kernel parameters added by ProxMenux. The host needs a restart.",
+      "sriovFixLxcDescription": "Points the GPU entries of the LXC containers that use the iGPU at its current device nodes. The node numbers can change with the driver on hosts with more than one GPU.",
+      "sriovAssignDescription": "Gives {vf} to a VM of this node. The VM needs a Linux kernel with xe virtual function support, or the Intel graphics driver on Windows.",
+      "sriovUnassignDescription": "Removes {vf} from VM {vmid}.",
+      "sriovSelectVm": "Virtual machine",
+      "sriovNoVms": "There are no VMs on this node.",
+      "sriovLoadingVms": "Loading VMs…",
+      "sriovRun": "Continue",
+      "sriovCancel": "Cancel",
+      "sriovScriptTitle": "Intel iGPU SR-IOV (virtual GPUs)"
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5837,6 +5886,7 @@
       "readyForVm": "Ready for VM passthrough",
       "modeUnknown": "Mode unknown",
       "virtualFunctionsExternal": "Virtual Functions managed externally",
+      "virtualFunctionsProxMenux": "Managed by ProxMenux (Intel iGPU SR-IOV)",
       "nativeDriverActive": "Native driver active",
       "vfioDriverActive": "VFIO-PCI driver active",
       "noDriverDetected": "No driver detected",

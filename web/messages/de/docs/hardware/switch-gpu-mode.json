@@ -163,6 +163,11 @@
         "tail": " — Bereich Grafikkarten mit aktuellem Modus und Umschaltfunktion."
       },
       {
+        "label": "SR-IOV für Intel-iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuelle GPUs für VMs aus einer Intel-iGPU, eine Alternative zum Umstellen der ganzen GPU."
+      },
+      {
         "label": "Befehle für GPU-Passthrough",
         "href": "/docs/help-info/gpu-commands",
         "tail": " — kurze Befehlsreferenz."

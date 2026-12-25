@@ -48,6 +48,10 @@ def gpus(root: Path = Path("/")) -> dict[str, Any]:
     vendors = {"0x8086": "intel", "0x1002": "amd"}
     found: dict[str, Any] = {"intel": [], "amd": [], "nvidia": False, "amd_gfx_target": None}
     for node in sorted((root / "sys/class/drm").glob("renderD*")):
+        # An SR-IOV Virtual Function bound on the host is a slice of its PF,
+        # kept for VMs, never a GPU of its own.
+        if os.path.lexists(node / "device/physfn"):
+            continue
         vendor = vendors.get(_sysfs(node / "device/vendor").lower())
         if vendor:
             found[vendor].append(f"/dev/dri/{node.name}")

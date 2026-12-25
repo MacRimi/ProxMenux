@@ -163,6 +163,11 @@
         "tail": " — avsnittet Grafikkort med aktuellt läge och växlingskontroll."
       },
       {
+        "label": "SR-IOV för Intel-iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuella GPU:er för VM:er från en Intel-iGPU, ett alternativ till att flytta hela GPU:n."
+      },
+      {
         "label": "Kommandon för GPU-genomkoppling",
         "href": "/docs/help-info/gpu-commands",
         "tail": " — kort kommandoreferens."

@@ -163,6 +163,11 @@
         "tail": " — sezione Schede grafiche, con modalità attuale e comando per cambiarla."
       },
       {
+        "label": "SR-IOV su iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — GPU virtuali per le VM da una iGPU Intel, un’alternativa allo spostamento della GPU intera."
+      },
+      {
         "label": "Comandi per passthrough GPU",
         "href": "/docs/help-info/gpu-commands",
         "tail": " — riferimento rapido ai comandi."

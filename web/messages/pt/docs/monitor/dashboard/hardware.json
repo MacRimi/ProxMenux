@@ -203,6 +203,11 @@
         "tail": " — efeitos no host da mudança de modo em cada cartão GPU."
       },
       {
+        "label": "SR-IOV na iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — o que as ações de SR-IOV do cartão da iGPU Intel alteram no host."
+      },
+      {
         "label": "Instale Coral TPU no Host",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — instalação do módulo do kernel e do runtime Coral."

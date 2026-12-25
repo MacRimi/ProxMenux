@@ -43,6 +43,11 @@ class ScriptParameters(unittest.TestCase):
         self.assertEqual(self.t["_script_params"]("gpu_tpu/nvidia_installer.sh", {"EXECUTION_MODE": "web"}),
                          {"EXECUTION_MODE": "web"})
         self.assertEqual(self.t["_script_params"]("catalog/run_item.sh", None), {})
+        sriov = {"SRIOV_ACTION": "assign", "SRIOV_VFS": "2", "SRIOV_VF": "0000:00:02.1", "SRIOV_VMID": 105}
+        self.assertEqual(self.t["_script_params"]("gpu_tpu/intel_igpu_sriov.sh", sriov),
+                         {**sriov, "SRIOV_VMID": "105"})
+        with self.assertRaises(ValueError):
+            self.t["_script_params"]("gpu_tpu/intel_igpu_sriov.sh", {"PMX_SRIOV_STATE_FILE": "/tmp/x"})
 
     def test_names_that_change_how_bash_starts_are_refused(self):
         for name in ("BASH_FUNC_source%%", "BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS", "PS4", "LD_PRELOAD",
@@ -139,7 +144,8 @@ class ScriptNeeds(unittest.TestCase):
                              ("backup_restore/restore/monitor_apply.sh", "admin"),
                              ("utilities/proxmox_update.sh", "update"),
                              ("security/lynis_installer.sh", "execute"),
-                             ("gpu_tpu/switch_gpu_mode_direct.sh", "execute")):
+                             ("gpu_tpu/switch_gpu_mode_direct.sh", "execute"),
+                             ("gpu_tpu/intel_igpu_sriov.sh", "admin")):
             with self.subTest(script=script):
                 self.assertEqual(self.need(script, {}), need)
 

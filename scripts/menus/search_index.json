@@ -226,6 +226,16 @@
     "docs": "hardware/install-coral-tpu-host"
   },
   {
+    "title": "Intel iGPU SR-IOV (virtual GPUs)",
+    "menu": "Hardware: GPUs and Coral-TPU",
+    "script": "gpu_tpu/intel_igpu_sriov.sh",
+    "architectures": [
+      "amd64"
+    ],
+    "keywords": "gpu intel igpu sriov sr-iov vgpu virtual vf",
+    "docs": "hardware/igpu-sriov"
+  },
+  {
     "title": "Add GPU to LXC   (Intel | AMD | NVIDIA)",
     "menu": "Hardware: GPUs and Coral-TPU",
     "script": "gpu_tpu/add_gpu_lxc.sh",

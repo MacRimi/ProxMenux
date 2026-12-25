@@ -100,7 +100,7 @@ async function main(){
   assert.equal(formatter.exports.optimizationSourceName(key,name,translate('sk')),catalogs.sk.settings.optimizations.sourceToolNames[key])
   assert.equal(formatter.exports.optimizationSourceName(key,name,translate('missing')),name)
  }
- assert.equal(Object.keys(names).length,27)
+ assert.equal(Object.keys(names).length,28)
  assert.equal(formatter.exports.optimizationSourceName('future','Future tool',translate('sk')),'Future tool')
  const known=fixture('sk',[{...tools[0],key:'time_sync',name:'Time Synchronization'}]);known.render();await known.settle();await known.tool('time_sync').props.onClick();known.render();assert.ok(text(known.dialog()).includes('Synchronizácia času'));known.language('en');assert.ok(text(known.dialog()).includes('Time Synchronization'))
  const f=fixture();f.render();await f.settle();let resolveOld;f.setReply(()=>new Promise(resolve=>resolveOld=resolve));const old=f.tool('one').props.onClick();f.render();assert.ok(flatten(f.dialog()).some(node=>node.props?.role==='status'))
