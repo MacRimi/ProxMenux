@@ -33,7 +33,6 @@ LOCAL_SCRIPTS="/usr/local/share/proxmenux/scripts"
 BASE_DIR="/usr/local/share/proxmenux"
 UTILS_FILE="$BASE_DIR/utils.sh"
 VENV_PATH="/opt/googletrans-env"
-ISO_DIR="/var/lib/vz/template/iso"
 
 [[ -f "$UTILS_FILE" ]] && source "$UTILS_FILE"
 if [[ -f "$LOCAL_SCRIPTS/global/iso_storage_helpers.sh" ]]; then
@@ -240,8 +239,7 @@ function select_linux_iso_official() {
   SELECTED="${URLS[$CHOICE]}"
   IFS='|' read -r ISO_NAME ISO_TYPE SOURCE ISO_URL <<< "$SELECTED"
   ISO_FILE=$(basename "$ISO_URL")
-  ISO_PATH="$ISO_DIR/$ISO_FILE"
-  ISO_VOLID="local:iso/$ISO_FILE"
+  iso_select_download "$ISO_FILE" ISO_VOLID ISO_PATH || return 1
 
   HN=$(echo "$ISO_NAME" | \
     sed 's/ (.*)//' | \
@@ -344,6 +342,7 @@ function select_linux_custom_iso() {
   fi
   ISO_VOLID="${ISO_VOLID_BY_TAG[$selected_tag]}"
 
+  unset ISO_URL
   ISO_FILE=$(iso_name_from_volid "$ISO_VOLID")
   ISO_PATH=$(iso_volid_to_path "$ISO_VOLID")
   ISO_NAME="$ISO_FILE"             

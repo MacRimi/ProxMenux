@@ -47,8 +47,15 @@ class IsoSourceTests(unittest.TestCase):
                 extract_function(NAS, name)
                 for name in ("_has_curl", "_latest_version_from_lines")
             )
-            script = helpers + r'''
+            script = (ROOT / "scripts/global/iso_storage_helpers.sh").read_text() + "\n" + helpers + r'''
 translate() { printf '%s' "$1"; }
+pvesm() {
+    case "$1" in
+      status) printf 'Name Type Status\nfixture dir active\n' ;;
+      path) printf '%s/%s\n' "$ISO_DIR" "${2#fixture:iso/}" ;;
+      *) return 1 ;;
+    esac
+}
 curl() {
     local url="${@: -1}"
     printf '%s\n' "$url" >> "$FETCH_TRACE"
@@ -75,6 +82,9 @@ dialog() {
                 script += "\n_has_curl() { return 1; }\n"
             script += extract_function(path, function)
             script += f"\n{function} || exit $?\n"
+            if path == NAS:
+                # The NAS picker chooses storage after resolving the release.
+                script += 'iso_select_download "$ISO_FILE" ISO_VOLID ISO_PATH || exit $?\n'
             script += 'printf \'%s\\0\' ' + " ".join(
                 f'"${{{field}:-}}"' for field in FIELDS
             )

@@ -1,7 +1,7 @@
 """The VM wizard must not accept failed ISO downloads as installation media.
 
-Run its function logic against a loopback HTTP fixture. Redirect the fixed
-native ISO directory only in the loaded test copy and stub Proxmox/UI services.
+Run its function logic against a loopback HTTP fixture. Have the stub Proxmox
+storage return an isolated ISO directory and stub the UI services.
 No product script is sourced, no guest operation runs, and no public network
 or real ISO storage is accessed.
 """
@@ -101,12 +101,10 @@ class VmIsoDownloadTests(unittest.TestCase):
     def run_wizard(self, route="/success.iso", windows=False, overwrite=True, url=None,
                    caller_iso_dir=None):
         source = CREATOR.read_text()
-        functions = "\n\n".join(re.findall(r"^function \w+\(\) \{\n.*?^\}", source, re.M | re.S))
+        functions = (ROOT / "scripts/global/iso_storage_helpers.sh").read_text() + "\n"
+        functions += "\n\n".join(re.findall(r"^function \w+\(\) [\{(]\n.*?^[\})]$", source, re.M | re.S))
         self.assertIn("function create_vm()", functions)
-        # Only relocate this external filesystem anchor. Keep all predicates,
-        # transfers and promotion logic unchanged, without a production hook.
-        self.assertIn("/var/lib/vz/template/iso", functions)
-        functions = functions.replace("/var/lib/vz/template/iso", "${FIXTURE_DIR}")
+        self.assertIn("function download_vm_iso()", functions)
         prelude = r'''
             translate() { printf '%s' "$1"; }
             msg_ok() { printf 'OK:%s\n' "$*"; }
@@ -115,7 +113,13 @@ class VmIsoDownloadTests(unittest.TestCase):
             msg_info() { :; }
             msg_success() { :; }
             qm() { printf '%q ' "$@" >> "$QM_LOG"; printf '\n' >> "$QM_LOG"; }
-            pvesm() { printf 'Name Type Status\nfixture dir active\n'; }
+            pvesm() {
+                case "$1" in
+                  status) printf 'Name Type Status\nfixture dir active\n' ;;
+                  path) printf '%s/%s\n' "$FIXTURE_DIR" "${2#fixture:iso/}" ;;
+                  *) return 1 ;;
+                esac
+            }
             select_storage_target() { printf fixture; }
             # No next menu, start, or guest-facing process is launched.
             bash() { :; }
@@ -139,7 +143,7 @@ class VmIsoDownloadTests(unittest.TestCase):
         '''
         env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
                    ISO_PATH=str(self.iso), ISO_URL=url if url is not None else self.http + route,
-                   ISO_VOLID="local:iso/installation media.iso",
+                   ISO_VOLID="fixture:iso/installation media.iso",
                    OS_TYPE="2" if windows else "3",
                    QM_LOG=str(self.qm_log), WGET_LOG=str(self.wget_log),
                    DIALOG_ONCE=str(self.directory / "dialog-once"), FIXTURE_DIR=str(self.directory),
@@ -185,6 +189,7 @@ class VmIsoDownloadTests(unittest.TestCase):
         self.assertTrue(driver.is_file(), result.stdout + result.stderr)
         self.assertEqual(driver.read_bytes(), PAYLOAD)
         self.assertIn("-ide3 ", self.qm_calls())
+        self.assertIn("fixture:iso/virtio-win.iso", self.qm_calls())
         self.assertEqual(list(unrelated.iterdir()), [])
 
     def test_failed_virtio_fetch_is_not_selected_for_attachment(self):
