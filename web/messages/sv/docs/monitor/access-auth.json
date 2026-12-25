@@ -427,7 +427,8 @@
     ],
     "flowBody": "Inloggningen använder auktoriseringskodflödet med PKCE (<code>S256</code>) och en nonce, och accepterar ID-token signerade med <code>RS256</code> eller <code>ES256</code>. Återanropet ger webbläsaren en engångskod, giltig i 30 sekunder, som bara den webbläsare som startade inloggningen kan byta mot en session. Sessionen tillhör identiteten <code>oidc:&lt;sub&gt;</code> och har profilen för sitt subjekt. Leverantörens certifikat kontrolleras mot värdens CA-lager (<code>/etc/ssl/certs/ca-certificates.crt</code>); en leverantör med ett certifikat från en intern CA behöver den CA:n tillagd med <code>update-ca-certificates</code>.",
     "saveTitle": "Om du sparar inställningarna avslutas OIDC-sessionerna",
-    "saveBody": "Varje lagring av OpenID Connect-inställningarna, en profiländring ingår, avslutar alla öppna OIDC-sessioner och de nya inställningarna gäller från nästa inloggning. Om du tar bort ett ämne från listan avslutas dess åtkomst."
+    "saveBody": "Varje lagring av OpenID Connect-inställningarna, en profiländring ingår, avslutar alla öppna OIDC-sessioner och de nya inställningarna gäller från nästa inloggning. Om du tar bort ett ämne från listan avslutas dess åtkomst.",
+    "onlyBody": "När du loggat in som administratör via OIDC kan du aktivera <strong>Kräv OpenID Connect</strong> separat. Det lokala kontot och dess andra faktor behålls. Detta spärrar både inloggning med lokalt lösenord och via Proxmox, även med biljetter. API-token fortsätter att fungera. För att ändra leverantörens inställningar eller återfå åtkomst kan du stänga av alternativet här eller välja Inställningar → Återställ lösenordsinloggning i Monitor på värden."
   },
   "https": {
     "heading": "HTTPS",

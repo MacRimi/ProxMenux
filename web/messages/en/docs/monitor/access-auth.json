@@ -429,7 +429,8 @@
     ],
     "flowBody": "The sign-in uses the authorization code flow with PKCE (<code>S256</code>) and a nonce, and accepts ID tokens signed with <code>RS256</code> or <code>ES256</code>. The callback hands the browser a one-time code, valid for 30 seconds, that only the browser that started the sign-in can exchange for a session. The session belongs to the identity <code>oidc:&lt;sub&gt;</code> and has the profile of its subject. The certificate of the provider is checked against the CA store of the host (<code>/etc/ssl/certs/ca-certificates.crt</code>); a provider with a certificate from an internal CA needs that CA added with <code>update-ca-certificates</code>.",
     "saveTitle": "Saving the settings ends the OIDC sessions",
-    "saveBody": "Every save of the OpenID Connect settings, a profile change included, ends all open OIDC sessions, and the new settings apply from the next sign-in. Removing a subject from the list ends its access."
+    "saveBody": "Every save of the OpenID Connect settings, a profile change included, ends all open OIDC sessions, and the new settings apply from the next sign-in. Removing a subject from the list ends its access.",
+    "onlyBody": "After signing in as an OIDC administrator, you can separately enable <strong>Require OpenID Connect</strong>. The local account and its second factor are preserved. This blocks local passwords and Proxmox sign-in, including tickets. API tokens keep working. To edit the provider or regain access, turn this off here or use Settings → Restore Monitor password sign-in on the host."
   },
   "https": {
     "heading": "HTTPS",

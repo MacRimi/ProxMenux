@@ -427,7 +427,8 @@
     ],
     "flowBody": "O login usa o fluxo de código de autorização com PKCE (<code>S256</code>) e um nonce, e aceita tokens de ID assinados com <code>RS256</code> ou <code>ES256</code>.O retorno de chamada entrega ao navegador um código único, válido por 30 segundos, que somente o navegador que iniciou o login pode trocar por uma sessão. A sessão pertence à identidade <code>oidc:&lt;sub&gt;</code> e possui o perfil do seu assunto. O certificado do provedor é verificado no armazenamento CA do host (<code>/etc/ssl/certs/ca-certificates.crt</code>);um provedor com um certificado de uma CA interna precisa dessa CA adicionada com <code>update-ca-certificates</code>.",
     "saveTitle": "Salvar as configurações encerra as sessões do OIDC",
-    "saveBody": "Cada salvamento das configurações do OpenID Connect, incluindo uma alteração de perfil, encerra todas as sessões abertas do OIDC e as novas configurações serão aplicadas a partir do próximo login. A remoção de um assunto da lista encerra seu acesso."
+    "saveBody": "Cada salvamento das configurações do OpenID Connect, incluindo uma alteração de perfil, encerra todas as sessões abertas do OIDC e as novas configurações serão aplicadas a partir do próximo login. A remoção de um assunto da lista encerra seu acesso.",
+    "onlyBody": "Depois de entrar como administrador via OIDC, você pode ativar separadamente <strong>Exigir OpenID Connect</strong>. A conta local e o segundo fator são preservados. Esta opção bloqueia o acesso por senha local e pelo Proxmox, inclusive com tickets. Os tokens de API continuam válidos. Para editar o provedor ou recuperar o acesso, desative esta opção aqui ou escolha Configurações → Restaurar acesso ao Monitor com senha no host."
   },
   "https": {
     "heading": "HTTPS",

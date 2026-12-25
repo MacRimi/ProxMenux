@@ -427,7 +427,8 @@
     ],
     "flowBody": "Prihlásenie používa tok autorizačného kódu s PKCE (<code>S256</code>) a nonce a prijíma tokeny ID podpísané pomocou <code>RS256</code> alebo <code>ES256</code>.Spätné volanie odovzdá prehliadaču jednorazový kód platný 30 sekúnd, ktorý si môže vymeniť za reláciu iba prehliadač, ktorý spustil prihlásenie. Relácia patrí k identite <code>oidc:&lt;sub&gt;</code> a má profil svojho predmetu. Certifikát poskytovateľa sa kontroluje oproti úložisku CA hostiteľa (<code>/etc/ssl/certs/ca-certificates.crt</code>);poskytovateľ s certifikátom od internej CA potrebuje, aby CA pridala <code>update-ca-certificates</code>.",
     "saveTitle": "Uložením nastavení sa ukončia relácie OIDC",
-    "saveBody": "Každé uloženie nastavení OpenID Connect, vrátane zmeny profilu, ukončí všetky otvorené relácie OIDC a nové nastavenia sa použijú od nasledujúceho prihlásenia. Odstránenie subjektu zo zoznamu ukončí jeho prístup."
+    "saveBody": "Každé uloženie nastavení OpenID Connect, vrátane zmeny profilu, ukončí všetky otvorené relácie OIDC a nové nastavenia sa použijú od nasledujúceho prihlásenia. Odstránenie subjektu zo zoznamu ukončí jeho prístup.",
+    "onlyBody": "Po prihlásení správcu cez OIDC môžete samostatne zapnúť možnosť <strong>Vyžadovať OpenID Connect</strong>. Miestny účet a jeho druhý faktor zostanú zachované. Táto voľba zablokuje prihlásenie miestnym heslom aj cez Proxmox vrátane tiketov. Tokeny API zostanú platné. Ak chcete upraviť poskytovateľa alebo obnoviť prístup, vypnite túto voľbu tu alebo na hostiteľovi vyberte Nastavenia → Obnoviť prihlásenie do Monitora heslom."
   },
   "https": {
     "heading": "HTTPS",

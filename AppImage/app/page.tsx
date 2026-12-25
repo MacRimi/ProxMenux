@@ -22,6 +22,7 @@ export default function Home() {
     setupCodeRequired: boolean
     pveAuth: boolean
     localAccount: boolean
+    oidcOnly?: boolean
     pbs: boolean
   }>({
     loading: true,
@@ -151,6 +152,7 @@ export default function Home() {
         capabilities: withAreas(data.capabilities),
         setupCodeRequired: !!data.setup_code_required,
         pveAuth: !!data.pve_auth,
+        oidcOnly: !!data.oidc_only,
         localAccount: data.local_account ?? !!data.auth_enabled,
         pbs: data.product === "pbs",
       })
@@ -205,7 +207,8 @@ export default function Home() {
   }
 
   if (authStatus.authEnabled && !authStatus.authenticated) {
-    return <Login onLogin={handleLoginSuccess} pveAuth={authStatus.pveAuth} localAccount={authStatus.localAccount} pbs={authStatus.pbs} />
+    return <Login onLogin={handleLoginSuccess} pveAuth={authStatus.pveAuth} localAccount={authStatus.localAccount}
+      oidcOnly={authStatus.oidcOnly} pbs={authStatus.pbs} />
   }
 
   return (

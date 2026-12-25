@@ -429,7 +429,8 @@
     ],
     "flowBody": "El inicio de sesión usa el flujo de código de autorización con PKCE (<code>S256</code>) y un nonce, y acepta ID tokens firmados con <code>RS256</code> o <code>ES256</code>. El callback entrega al navegador un código de un solo uso, válido 30 segundos, que solo el navegador que empezó el inicio de sesión puede canjear por una sesión. La sesión pertenece a la identidad <code>oidc:&lt;sub&gt;</code> y tiene el perfil de su sujeto. El certificado del proveedor se comprueba contra el almacén de CA del host (<code>/etc/ssl/certs/ca-certificates.crt</code>); un proveedor con un certificado de una CA interna necesita esa CA añadida con <code>update-ca-certificates</code>.",
     "saveTitle": "Guardar los ajustes cierra las sesiones OIDC",
-    "saveBody": "Cada vez que se guardan los ajustes de OpenID Connect, incluido un cambio de perfil, se cierran todas las sesiones OIDC abiertas, y los ajustes nuevos se aplican desde el siguiente inicio de sesión. Quitar un sujeto de la lista termina su acceso."
+    "saveBody": "Cada vez que se guardan los ajustes de OpenID Connect, incluido un cambio de perfil, se cierran todas las sesiones OIDC abiertas, y los ajustes nuevos se aplican desde el siguiente inicio de sesión. Quitar un sujeto de la lista termina su acceso.",
+    "onlyBody": "Tras iniciar sesión como administrador mediante OIDC, puedes activar por separado <strong>Exigir OpenID Connect</strong>. Se conservan la cuenta local y su segundo factor. Se bloquea el acceso con contraseña local y con cuentas de Proxmox, incluidos los tickets. Los tokens de API siguen funcionando. Para editar el proveedor o recuperar el acceso, desactiva esta opción aquí o ve a Ajustes → Restablecer el acceso al Monitor con contraseña en el host."
   },
   "https": {
     "heading": "HTTPS",

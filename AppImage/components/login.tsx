@@ -21,12 +21,14 @@ interface LoginProps {
   // Proxmox accounts may sign in: alone, or next to the local account.
   pveAuth?: boolean
   localAccount?: boolean
+  oidcOnly?: boolean
   // The Monitor runs on a Proxmox Backup Server: its accounts are those.
   pbs?: boolean
 }
 
-export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = false }: LoginProps) {
+export function Login({ onLogin, pveAuth = false, localAccount = true, oidcOnly: initialOidcOnly = false, pbs = false }: LoginProps) {
   const t = useT()
+  const [oidcOnly, setOidcOnly] = useState(initialOidcOnly)
   const [method, setMethod] = useState<"local" | "pve">(localAccount ? "local" : "pve")
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
@@ -59,25 +61,35 @@ export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = fal
       // private browsing — best-effort
     }
 
-    const savedUsername = localStorage.getItem("proxmenux-saved-username")
-    const savedPassword = localStorage.getItem("proxmenux-saved-password")
-
-    if (savedUsername && savedPassword) {
-      setUsername(savedUsername)
-      setPassword(savedPassword)
-      setRememberMe(true)
+    if (!oidcOnly) {
+      const savedUsername = localStorage.getItem("proxmenux-saved-username")
+      const savedPassword = localStorage.getItem("proxmenux-saved-password")
+      if (savedUsername && savedPassword) {
+        setUsername(savedUsername)
+        setPassword(savedPassword)
+        setRememberMe(true)
+      }
     }
     fetch(getApiUrl("/api/auth/oidc/status"), { cache: "no-store" })
       .then(response => response.ok ? response.json() : null)
-      .then(data => { if (data?.enabled) setOidc(data) })
-      .catch(() => {})
+      .then(data => {
+        if (data?.enabled) setOidc(data)
+        else if (oidcOnly) setError(t("oidc.loginFailed"))
+      })
+      .catch(() => { if (oidcOnly) setError(t("oidc.loginFailed")) })
     fetch(getApiUrl("/api/auth/status"), { cache: "no-store" })
       .then(response => response.ok ? response.json() : null)
-      .then(data => { if (data?.auth_config_unreadable) setError(t("login.authFileUnreadable")) })
+      .then(data => {
+        // A PVE ticket may just have been refused after another session
+        // required OIDC. The dashboard's previous status is then stale.
+        if (typeof data?.oidc_only === "boolean") setOidcOnly(data.oidc_only)
+        if (data?.auth_config_unreadable) setError(t("login.authFileUnreadable"))
+      })
       .catch(() => {})
   }, [])
 
   const submitLogin = async (totpOverride?: string) => {
+    if (oidcOnly) return
     setError("")
 
     const token = totpOverride ?? totpCode
@@ -107,6 +119,10 @@ export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = fal
 
       const data = await response.json()
 
+      if (data.error === "oidc_only") {
+        window.location.reload()
+        return
+      }
       if (response.ok && data.requires_totp) {
         setRequiresTotp(true)
         setLoading(false)
@@ -197,7 +213,7 @@ export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = fal
         </div>
 
         <div className="bg-card border border-border rounded-lg p-6 shadow-lg">
-          {pveAuth && localAccount && (
+          {!oidcOnly && pveAuth && localAccount && (
             <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/40 p-1 mb-4">
               {(["local", "pve"] as const).map(option => (
                 <button key={option} type="button" aria-pressed={method === option} onClick={() => { setMethod(option); setError("") }}
@@ -207,11 +223,15 @@ export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = fal
               ))}
             </div>
           )}
-          {pveAuth && method === "pve" ? <PveLogin onLogin={onLogin} pbs={pbs} /> : <>
+          {!oidcOnly && pveAuth && method === "pve" ? <PveLogin onLogin={onLogin} pbs={pbs} /> : <>
           {oidc && !requiresTotp && <Button asChild variant="outline" className="w-full mb-4">
             <a href={oidc.login_url}>{t("oidc.login", { provider: oidc.provider_name })}</a>
           </Button>}
-          <form onSubmit={handleLogin} className="space-y-4">
+          {oidcOnly ? (
+            <p className="text-center text-sm text-muted-foreground" role={error ? "alert" : "status"}>
+              {error || t("oidc.only")}
+            </p>
+          ) : <form onSubmit={handleLogin} className="space-y-4">
             {error && (
               <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-start gap-2">
                 <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
@@ -337,7 +357,7 @@ export function Login({ onLogin, pveAuth = false, localAccount = true, pbs = fal
             <Button type="submit" className="w-full bg-blue-500 hover:bg-blue-600" disabled={loading}>
               {loading ? t("login.signingIn") : requiresTotp ? t("login.verifyCode") : t("login.signIn")}
             </Button>
-          </form>
+          </form>}
           </>}
         </div>
 

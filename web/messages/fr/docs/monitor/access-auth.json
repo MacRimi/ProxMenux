@@ -427,7 +427,8 @@
     ],
     "flowBody": "La connexion utilise le flux de code d'autorisation avec PKCE (<code>S256</code>) et un nom occasionnel, et accepte les jetons d'identification signés avec <code>RS256</code> ou <code>ES256</code>.Le rappel remet au navigateur un code à usage unique, valable 30 secondes, que seul le navigateur qui a démarré la connexion peut échanger pour une session. La session appartient à l'identité <code>oidc:&lt;sub&gt;</code> et possède le profil de son sujet. Le certificat du fournisseur est vérifié par rapport au magasin CA de l'hôte (<code>/etc/ssl/certs/ca-certificates.crt</code>) ;un fournisseur avec un certificat d'une autorité de certification interne a besoin que cette autorité de certification soit ajoutée avec <code>update-ca-certificates</code>.",
     "saveTitle": "L'enregistrement des paramètres met fin aux sessions OIDC",
-    "saveBody": "Chaque enregistrement des paramètres de OpenID Connect, une modification de profil incluse, met fin à toutes les sessions OIDC ouvertes et les nouveaux paramètres s'appliquent à partir de la prochaine connexion. Supprimer un sujet de la liste met fin à son accès."
+    "saveBody": "Chaque enregistrement des paramètres de OpenID Connect, une modification de profil incluse, met fin à toutes les sessions OIDC ouvertes et les nouveaux paramètres s'appliquent à partir de la prochaine connexion. Supprimer un sujet de la liste met fin à son accès.",
+    "onlyBody": "Après vous être connecté comme administrateur via OIDC, vous pouvez activer séparément <strong>Exiger OpenID Connect</strong>. Le compte local et son second facteur sont conservés. Cette option bloque la connexion par mot de passe local et via Proxmox, y compris les tickets. Les jetons d’API restent valides. Pour modifier le fournisseur ou récupérer l’accès, désactivez cette option ici ou choisissez Paramètres → Rétablir la connexion au Monitor par mot de passe sur l’hôte."
   },
   "https": {
     "heading": "HTTPS",

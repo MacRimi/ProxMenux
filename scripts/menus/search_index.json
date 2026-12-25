@@ -1909,6 +1909,14 @@
     "docs": "settings/proxmenux-monitor"
   },
   {
+    "title": "Restore Monitor password sign-in",
+    "menu": "Settings",
+    "script": "menus/config_menu.sh",
+    "keywords": "monitor oidc openid connect password contraseña",
+    "argument": "restore_monitor_password_sign_in",
+    "docs": "monitor/access-auth"
+  },
+  {
     "title": "Show Monitor Setup Code",
     "menu": "Settings",
     "script": "menus/config_menu.sh",
