@@ -71,7 +71,8 @@ Monitor Password** is a separate recovery action that clears local accounts.
 
 If login fails, check the exact issuer, redirect URI, client authentication
 method, subject and provider logs. Use local credentials to correct or disable
-the provider in Security. Invalid signatures, wrong issuer/audience/nonce,
+the provider in Security; when OpenID Connect is required, restore password
+sign-in from the host menu first. Invalid signatures, wrong issuer/audience/nonce,
 expired responses and unlisted subjects all fail closed.
 
 Protocol references: [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowAuth),
