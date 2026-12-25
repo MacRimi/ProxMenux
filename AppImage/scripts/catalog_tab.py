@@ -294,6 +294,35 @@ def installed_oci() -> dict:
     return {"installed": sorted(found)}
 
 
+def valid_oci_selection(keys: list[str]) -> bool:
+    return 1 <= len(keys) <= 50 and all(key.startswith("oci:") and _SAFE_ID.fullmatch(key[4:]) for key in keys)
+
+
+def _pve_supports_oci() -> bool:
+    # Same gate as scripts/oci/oci_manager_apps.sh. The menu can install
+    # skopeo on first use and a preview must not install dependencies.
+    version = subprocess.check_output(["dpkg-query", "-W", "-f=${Version}", "pve-manager"],
+                                      text=True, timeout=3, stderr=subprocess.DEVNULL)
+    match = re.match(r"^(\d+)\.(\d+)", version)
+    return bool(match and (int(match[1]), int(match[2])) >= (9, 1))
+
+
+def oci_install_plan(keys: list[str]) -> dict:
+    """Preview only. The wizard still checks the installation under its lock."""
+    if _product() != "pve" or not _pve_supports_oci():
+        raise RuntimeError("OCI inventory unavailable")
+    # Keep the host engine and its registry configuration out of the Monitor.
+    helper = os.path.join(os.path.dirname(__file__), "catalog_oci_plan.py")
+    result = subprocess.run([sys.executable, "-B", helper, lxc_apps._OCI_ENGINE_DIR, *(key[4:] for key in keys)],
+                            capture_output=True, timeout=15, check=True)
+    states = json.loads(result.stdout)
+    if (not isinstance(states, list) or len(states) != len(keys)
+            or any(state not in ("installed", "unavailable", "duplicate", "needs_input") for state in states)):
+        raise ValueError("Invalid OCI installation plan")
+    items = [{"key": key, "status": state} for key, state in zip(keys, states)]
+    return {"items": items, "interactive": [row["key"] for row in items if row["status"] == "needs_input"]}
+
+
 _same_lock = threading.Lock()
 _same_cache: tuple[str, dict, dict, dict, dict, dict] = ("", {}, {}, {}, {}, {})
 

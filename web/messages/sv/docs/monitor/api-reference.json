@@ -570,6 +570,11 @@
     "heading": "ProxMenux-integration",
     "rows": [
       {
+        "endpoint": "/api/catalog/oci-install-plan",
+        "method": "GET",
+        "use": "Kontrollerar upp till 50 OCI-appar på noden utan att spara urvalet eller starta någon installation. Kräver åtkomst till Menux och behörigheten <code>execute</code>. Upprepa <code>item</code> för varje katalognyckel, till exempel <code>?item=oci:gotify&item=oci:immich</code>. Varje post i <code>items</code> innehåller den ursprungliga nyckeln <code>key</code> och dess status <code>status</code> (<code>installed</code>, <code>duplicate</code>, <code>unavailable</code> eller <code>needs_input</code>). Endast den sista gruppen visas i <code>interactive</code>, i den ordning apparna valdes. Guiden ställer frågor även med standardinställningarna. HTTP 400 innebär att urvalet är ogiltigt och 503 att det inte gick att kontrollera inventeringen eller katalogen."
+      },
+      {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
         "use": "Tillgänglig ProxMenux Monitor-uppdatering samt installerad och senaste version."

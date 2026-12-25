@@ -570,6 +570,11 @@
     "heading": "Интеграция с ProxMenux",
     "rows": [
       {
+        "endpoint": "/api/catalog/oci-install-plan",
+        "method": "GET",
+        "use": "Проверяет до 50 приложений OCI на этом узле, не сохраняя выбор и не запуская установку. Нужны доступ к Menux и разрешение <code>execute</code>. Передайте параметр <code>item</code> для каждого ключа каталога, например <code>?item=oci:gotify&item=oci:immich</code>. Каждая запись в <code>items</code> содержит исходный ключ <code>key</code> и статус <code>status</code> (<code>installed</code>, <code>duplicate</code>, <code>unavailable</code> или <code>needs_input</code>). В <code>interactive</code> попадает только последняя группа в порядке выбора. Даже с настройками по умолчанию мастер запрашивает данные. HTTP 400 означает неверный выбор, а 503 — что проверить список установленных приложений или каталог не удалось."
+      },
+      {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
         "use": "Наличие обновления для ProxMenux Monitor, текущая и последняя версии."

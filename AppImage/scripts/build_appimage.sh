@@ -155,6 +155,7 @@ cp "$SCRIPT_DIR/../../scripts/lxc/plain_lxc_pve.pl" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/../../scripts/lxc/PlainLxcRemoval.pm" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/oci_console_logs.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/oci_instance_info.py" "$APP_DIR/usr/bin/"
+cp "$SCRIPT_DIR/catalog_oci_plan.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/ovs_topology.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/zram_metrics.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/cpu_sensors.py" "$APP_DIR/usr/bin/"
@@ -437,6 +438,7 @@ pip3 install --target "$APP_DIR/usr/lib/python3/dist-packages" --upgrade --no-de
     psutil \
     requests \
     "PyJWT==2.15.1" \
+    "PyYAML>=6,<7" \
     pyotp \
     segno \
     beautifulsoup4 \
