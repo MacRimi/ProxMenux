@@ -69,6 +69,15 @@
     "chromium": {
       "status": "laboratory-validated"
     },
+    "cloudflared": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-25",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/845",
+        "digest": "ea4bf825a1e270c16d4d154e6a8914e7f13ae8e42a57f31e585a4ee8a654a08d",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image wisdomsky/cloudflared-web:latest (2026.12.2)"
+      }
+    },
     "codeproject-ai": {
       "status": "laboratory-validated"
     },
