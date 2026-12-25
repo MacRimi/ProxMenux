@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import time
 import unicodedata
 import urllib.request
@@ -391,6 +392,8 @@ def automated_post_install_tokens():
 def post_install_includes(docs):
     """What the automated or the customizable script does, setting by setting:
     a list of groups, each with the names of its settings."""
+    if docs not in ('post-install/automated', 'post-install/customizable'):
+        return []
     settings = post_install_settings()
     if docs == 'post-install/automated':
         title_of = {token: title for _, title, token in settings}
@@ -429,22 +432,61 @@ def post_install_entries():
 ARM = os.uname().machine == 'aarch64'
 
 
+# Run only the installed engine, never code from a catalog snapshot. Its
+# imports set up registry accounts, which must not leak into other menus.
+_READ_OCI_INDEX = """
+import json, sys
+from pathlib import Path
+engine = Path(sys.argv[1])
+sys.path.insert(0, str(engine / 'src'))
+from proxmenux_oci.catalog import Catalog
+
+fields = ('id', 'title', 'category_label', 'architectures', 'hidden', 'automatic_install_candidate')
+items = Catalog(engine).load_index(local_only=True)['applications']
+print(json.dumps([{key: row.get(key) for key in fields} for row in items]))
+"""
+
+
+def oci_applications():
+    engine = OCI_INDEX.parent.parent
+    if (engine / 'src/proxmenux_oci/catalog.py').is_file():
+        try:
+            result = subprocess.run([sys.executable, '-IBS', '-c', _READ_OCI_INDEX, str(engine)],
+                                    capture_output=True, timeout=3, check=True)
+            return json.loads(result.stdout)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    # Older installations may only have the bundled index.
+    try:
+        items = json.loads(OCI_INDEX.read_text(encoding='utf-8')).get('applications')
+        return items if isinstance(items, list) else []
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
 def oci_entries():
     launcher = SCRIPTS / 'oci/oci_manager_apps.sh'
-    try:
-        applications = json.loads(OCI_INDEX.read_text(encoding='utf-8')).get('applications', [])
-    except (OSError, ValueError):
-        return []
     if not launcher.is_file():
         return []
     kind = translate('OCI application')
-    return [dict(title=item.get('title') or item['id'], source='OCI Manager', kind=kind,
-                 terms=f"{item.get('title') or item['id']} {item['id']} {OCI_KEYWORDS.get(item['id'], '')}",
-                 related=str(item.get('category_label') or ''),
-                 action=['bash', str(launcher), 'open', item['id']], handoff=False)
-            for item in applications
-            if not item.get('hidden') and item.get('automatic_install_candidate')
-            and (not ARM or 'arm64' in (item.get('architectures') or []))]
+    entries = []
+    for item in oci_applications():
+        if not isinstance(item, dict) or item.get('hidden') or item.get('automatic_install_candidate') is not True:
+            continue
+        app_id = item.get('id')
+        if not isinstance(app_id, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*', app_id):
+            continue
+        architectures = item.get('architectures')
+        if ARM and (not isinstance(architectures, list) or 'arm64' not in architectures):
+            continue
+        title = item.get('title')
+        if not isinstance(title, str) or not title.strip():
+            title = app_id
+        entries.append(dict(title=title, source='OCI Manager', kind=kind,
+                            terms=f"{title} {app_id} {OCI_KEYWORDS.get(app_id, '')}",
+                            related=str(item.get('category_label') or ''),
+                            action=['bash', str(launcher), 'open', app_id], handoff=False))
+    return entries
 
 
 def helpers_catalog(refresh=True):
