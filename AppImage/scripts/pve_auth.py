@@ -322,6 +322,10 @@ def renew(ticket):
     """A fresh ticket for a valid one, as the Proxmox web interface renews it."""
     if not is_ticket(ticket):
         raise PVEAuthError("Login failed.")
+    # Proxmox logs a refused POST /access/ticket as a failed sign-in from
+    # loopback; a read with the ticket refuses an expired one without that.
+    if not validate(ticket, renewing=True)[0]:
+        raise PVEAuthError("Login failed.")
     status, data = _request("POST", "/access/ticket",
                             {"username": ticket.split(":")[1], "password": ticket})
     data = _renewal_reply(status, data)
