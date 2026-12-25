@@ -102,6 +102,37 @@ class InstallPlan(unittest.TestCase):
         (self.overlay / "two.json").unlink()
         self.assertEqual(tab.oci_install_plan(keys)["interactive"], ["oci:two"])
 
+    def test_selection_uses_effective_architectures_without_enabling_blocked_entries(self):
+        # The menu reads an enriched index. The preview pins the raw index,
+        # where a recipe may still advertise the previous image's platforms.
+        index = json.loads(self.index.read_text())
+        index["applications"][0]["architectures"] = ["amd64"]
+        self.index.write_text(json.dumps(index))
+        for slug in ("one", "hidden", "manual"):
+            (self.overlay / f"{slug}.json").write_text('{"catalog_ui":{"architectures":["arm64"]}}')
+        (self.overlay / "two.json").write_text('{"id":"image-two","catalog_ui":{"architectures":["amd64"]}}')
+        keys = ["oci:one", "oci:two", "oci:hidden", "oci:manual"]
+        for arch, expected in (("arm64", ["needs_input", "unavailable"]),
+                               ("amd64", ["unavailable", "needs_input"])):
+            with self.subTest(architecture=arch):
+                self.reader.write_text("from proxmenux_oci import cli\n"
+                                       f"cli._host_architecture = lambda: {arch!r}\n"
+                                       "def installed(): return set()\n")
+                plan = tab.oci_install_plan(keys)
+                self.assertEqual([item["status"] for item in plan["items"]],
+                                 expected + ["unavailable", "unavailable"])
+
+    def test_invalid_architecture_without_optional_schema_validator(self):
+        self.reader.write_text("import sys\nsys.modules['jsonschema'] = None\ndef installed(): return set()\n")
+        (self.overlay / "two.json").write_text('{"id":"image-two","catalog_ui":{"architectures":"amd64,arm64"}}')
+        self.assertEqual(tab.oci_install_plan(["oci:two", "oci:one"])["interactive"], ["oci:one"])
+
+    def test_unrelated_malformed_index_entries_do_not_block_the_selection(self):
+        index = json.loads(self.index.read_text())
+        index["applications"][:0] = [None, {}, {"id": [], "automatic_install_candidate": True}]
+        self.index.write_text(json.dumps(index))
+        self.assertEqual(tab.oci_install_plan(["oci:two"])["interactive"], ["oci:two"])
+
     def test_overlay_cannot_disguise_a_missing_or_blocked_recipe(self):
         keys = ["oci:two"]
         self.assertEqual(tab.oci_install_plan(keys)["interactive"], keys)

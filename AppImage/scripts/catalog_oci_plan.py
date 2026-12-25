@@ -22,17 +22,23 @@ def preview(engine, slugs):
         raise ValueError("Invalid OCI catalog")
     selected = set(slugs)
     recipes = {}
-    for entry in _installable(entries):
-        slug = entry["id"]
-        if slug not in selected:
+    for entry in entries:
+        slug = entry.get("id") if isinstance(entry, dict) else None
+        if not isinstance(slug, str) or slug not in selected:
+            continue
+        if entry.get("hidden") or not entry.get("automatic_install_candidate"):
             continue
         try:
             # Like catalog validation, compose only the requested items. The
             # wizard reads the curated source and overlay, not just the index.
             template = catalog._compose_item(entry)
             ui = template["catalog_ui"]
-            if (not template["compatibility"]["automatic_install_candidate"] or ui.get("hidden")
-                    or _host_architecture() not in ui["architectures"]):
+            # The menu filters after applying overlays. Check the actual host
+            # too, since the amd64 menu also lists ARM-only images.
+            architectures = ui["architectures"]
+            candidate = dict(ui, automatic_install_candidate=template["compatibility"]["automatic_install_candidate"])
+            if (not isinstance(architectures, list) or not _installable([candidate])
+                    or _host_architecture() not in architectures):
                 continue
             profile = template["proxmox"].get("installer_profile") or {}
             if not is_multi_container(template) and unmet_gpu_requirement(profile):
