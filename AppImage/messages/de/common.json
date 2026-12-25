@@ -7269,6 +7269,9 @@
         "replicationOverdue": "Älter, als der eigene Kalender des Auftrags zulässt",
         "retentionNotDeclared": "Keine Aufbewahrung erklärt; jede Kopie bleibt erhalten",
         "retentionOnServer": "Wird auf dem Sicherungsserver bereinigt, unter Aufträgen, die dieser Knoten nicht lesen kann",
+        "lxcKernelImage": "Ein Kernel-Image-Paket ist installiert",
+        "lxcStopped": "Container gestoppt. Nicht geprüft.",
+        "lxcUnreadable": "Der Container wurde geändert oder die Paketdaten sind nicht verfügbar",
         "runsPrivileged": "Läuft privilegiert und teilt den Benutzernamensraum des Hosts",
         "scrubOverdue": "Letzter abgeschlossener Scrub älter als die Prüfschwelle",
         "storageNearlyFull": "Auf oder über der Kapazitätsschwelle zur Prüfung",
@@ -7576,6 +7579,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Kernel-Images in LXC",
+          "rationale": "Container nutzen den Kernel des Hosts. Im Container installierte linux-image-Pakete können Upgrades beeinträchtigen.",
+          "summary": {
+            "result": "LXC {selected} · Mit Kernel-Paketen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "privileged_containers": {
           "title": "Container privileges",
           "rationale": "Die Einstellung `unprivileged` jeder Containerkonfiguration. Ihr Fehlen bedeutet, dass der Container den Benutzernamensraum des Hosts teilt, was manche Arbeitslasten benötigen.",
@@ -8076,7 +8087,7 @@
         "capacity": "Raum zum Wachsen und der Verschleiß an den Scheiben."
       },
       "scopeReadOnly": "Die Bewertung überprüft die Hosteinstellungen und den Zustand. Es kann Berichte und Protokolle schreiben; Boot-Statusprüfungen können EFI-Systempartitionen vorübergehend bereitstellen.",
-      "scopeBody": "Dieser Bericht beschreibt den oben genannten Proxmox VE-Knoten, wie er vom Knoten selbst zum angegebenen Zeitpunkt beobachtet wurde. Es umfasst nicht das Innere der Gäste über das hinaus, was sie deklarieren, Netzwerkausrüstung außerhalb des Hosts, physische Infrastruktur oder jede Abhängigkeit, die von diesem Knoten nicht sichtbar ist. Befunde, die als nicht bestimmt markiert wurden, wurden nicht gemessen und sind kein Hinweis auf Abwesenheit."
+      "scopeBody": "Dieser Bericht umfasst den lokalen Knoten und die für diese Auswertung ausdrücklich ausgewählten LXC-Prüfungen. Externe Geräte und für den Knoten nicht sichtbare Abhängigkeiten sind ausgenommen. Ungeprüfte Ergebnisse schließen Probleme nicht aus."
     },
     "results": "Ergebnisse",
     "classifications": {
@@ -8236,6 +8247,13 @@
       "cancel": "Cancel",
       "bodyNotRun": "Lynis ist installiert, wurde aber noch nicht ausgeführt. Die Ausführung vervollständigt nun die Sicherheitsüberprüfung, aber der Prozess kann einige Minuten dauern.",
       "bodyStale": "Der Lynis-Bericht ist {days} Tage alt. Sie können es jetzt ausführen, um die Daten zu aktualisieren (es dauert etwas länger) oder mit dem vorhandenen Bericht fortzufahren."
+    },
+    "lxc": {
+      "run": "Mit LXC-Prüfung auswerten",
+      "description": "Nur für diese Auswertung wird in den ausgewählten Debian- und Ubuntu-Containern nach installierten Kernel-Images gesucht. Der Zugriff erfolgt nur lesend. Gestoppte Container bleiben aus.",
+      "select": "Bis zu {limit} Container auswählen",
+      "empty": "Auf diesem Knoten gibt es keine geeigneten Debian- oder Ubuntu-Container.",
+      "unavailable": "Die Containerliste konnte nicht geladen werden."
     },
     "readOnlyNotice": "Die Bewertung überprüft die Hosteinstellungen und den Zustand. Es kann Berichte und Protokolle schreiben; Boot-Statusprüfungen können EFI-Systempartitionen vorübergehend bereitstellen.",
     "noActionNeeded": "Nichts zu tun. Dieser Check hat herausgefunden, was er erwartet.",

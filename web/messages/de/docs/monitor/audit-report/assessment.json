@@ -20,6 +20,9 @@
         },
         {
           "p": "<strong>Bewertung ausführen</strong> startet einen Durchlauf mit dem unter <strong>Bericht</strong> gewählten Profil. Die Ansicht zeigt das Datum des letzten Durchlaufs und die seitdem vergangene Zeit."
+        },
+        {
+          "p": "Wählen Sie unter Vollständiges Audit oder Schnelldiagnose die Option <strong>Mit LXC-Prüfung auswerten</strong>, um bis zu acht Debian- oder Ubuntu-Container auf installierte Kernel-Images zu prüfen. Nur Administratoren können die Container für den aktuellen Durchlauf auswählen. Gestoppte oder nicht lesbare Container gelten als ungeprüft."
         }
       ]
     },

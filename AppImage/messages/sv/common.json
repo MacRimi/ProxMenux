@@ -7269,6 +7269,9 @@
         "replicationOverdue": "Äldre än jobbets eget schema tillåter",
         "retentionNotDeclared": "Ingen lagringstid deklarerad; varje kopia behålls",
         "retentionOnServer": "Gallras på säkerhetskopieringsservern, av jobb noden inte kan läsa",
+        "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
+        "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
+        "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
         "scrubOverdue": "Senaste avslutade scrub äldre än granskningströskeln",
         "storageNearlyFull": "Vid eller över tröskeln för kapacitetsgranskning",
@@ -7576,6 +7579,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Kärnavbilder i LXC",
+          "rationale": "Containrar använder värdens kärna. Paket av typen linux-image som installerats i en container kan störa uppgraderingar.",
+          "summary": {
+            "result": "LXC {selected} · Med kärnpaket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "privileged_containers": {
           "title": "Container privileges",
           "rationale": "Inställningen `unprivileged` i varje containerkonfiguration. Att den saknas betyder att containern delar värdens användarnamnrymd, vilket vissa laster kräver.",
@@ -8076,7 +8087,7 @@
         "capacity": "Rum att växa och slitage på diskarna."
       },
       "scopeReadOnly": "Bedömningen inspekterar värdinställningar och hälsa. Den kan skriva rapporter och loggar; startstatuskontroller kan tillfälligt montera EFI-systempartitioner.",
-      "scopeBody": "Denna rapport beskriver Proxmox VE-noden som nämns ovan, som observerats från noden själv vid den tidpunkt som anges. Det täcker inte insidan av gästerna bortom vad de deklarerar, nätverksutrustning utanför värden, fysisk infrastruktur eller något beroende som inte är synligt från denna nod. Resultat som inte fastställts mättes inte och är inte bevis på frånvaro."
+      "scopeBody": "Rapporten omfattar den lokala noden och de LXC-kontroller som uttryckligen valts för den här utvärderingen. Extern utrustning och beroenden som noden inte ser ingår inte. Ett overifierat resultat utesluter inte problem."
     },
     "results": "Resultat",
     "classifications": {
@@ -8236,6 +8247,13 @@
       "cancel": "Cancel",
       "bodyNotRun": "Lynis är installerad men har inte körts ännu. Kör det nu slutför säkerhetsgranskningen, men processen kan ta några minuter.",
       "bodyStale": "Lynis-rapporten är {days} dagar gammal. Du kan köra det nu för att uppdatera data (det tar lite längre) eller fortsätta med den befintliga rapporten."
+    },
+    "lxc": {
+      "run": "Utvärdera med LXC-kontroll",
+      "description": "Sök efter installerade kärnavbilder i de Debian- och Ubuntu-containrar du väljer för just den här utvärderingen. Kontrollen läser bara data. Stoppade containrar startas inte.",
+      "select": "Välj högst {limit} containrar",
+      "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
+      "unavailable": "Det gick inte att läsa in listan över containrar."
     },
     "readOnlyNotice": "Bedömningen inspekterar värdinställningar och hälsa. Den kan skriva rapporter och loggar; startstatuskontroller kan tillfälligt montera EFI-systempartitioner.",
     "noActionNeeded": "Inget att göra. Denna kontroll fann vad den förväntar sig att hitta.",

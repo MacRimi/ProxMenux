@@ -7422,6 +7422,9 @@
         "replicationOverdue": "Más antigua de lo que permite el calendario del propio trabajo",
         "retentionNotDeclared": "Sin retención declarada; se conservan todas las copias",
         "retentionOnServer": "Se poda en el servidor de backup, con trabajos que este nodo no puede leer",
+        "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
+        "lxcStopped": "Contenedor apagado. Sin evaluar.",
+        "lxcUnreadable": "El contenedor ha cambiado o no se han podido consultar los paquetes",
         "runsPrivileged": "Se ejecuta con privilegios, compartiendo el espacio de nombres de usuario del host",
         "scrubOverdue": "Último scrub completado más antiguo que el umbral de revisión",
         "storageNearlyFull": "En el umbral de revisión de capacidad o por encima",
@@ -7734,6 +7737,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Imágenes de kernel en LXC",
+          "rationale": "Los contenedores usan el kernel del host. Los paquetes linux-image instalados en el contenedor pueden dificultar las actualizaciones.",
+          "summary": {
+            "result": "LXC {selected} · Con paquetes de kernel {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "privileged_containers": {
           "title": "Privilegios de los contenedores",
           "rationale": "El ajuste `unprivileged` de cada configuración de contenedor. Su ausencia significa que el contenedor comparte el espacio de nombres de usuario del host, algo que ciertas cargas necesitan.",
@@ -8082,7 +8093,7 @@
       "area": "Área",
       "inventoryAnnex": "Anexo de inventario",
       "scopeTitle": "Alcance de este informe",
-      "scopeBody": "Este informe describe el nodo Proxmox VE indicado arriba, tal como se observa desde el propio nodo en el momento señalado. No cubre el interior de las VM y los LXC más allá de lo que declaran, ni el equipo de red externo al host, ni la infraestructura física, ni ninguna dependencia que no sea visible desde este nodo. Los hallazgos marcados como no determinados no se midieron y no constituyen prueba de ausencia.",
+      "scopeBody": "Este informe cubre el nodo local y las comprobaciones en LXC que se hayan seleccionado expresamente para esta evaluación. Quedan fuera los equipos externos y las dependencias que el nodo no puede observar. Un resultado sin verificar no descarta problemas.",
       "building": "Componiendo el informe…",
       "node": "Nodo",
       "profile": "Perfil",
@@ -8395,6 +8406,13 @@
       "withLynis": "Ejecutar con Lynis",
       "withoutLynis": "Ejecutar sin Lynis",
       "cancel": "Cancelar"
+    },
+    "lxc": {
+      "run": "Evaluar con comprobaciones en LXC",
+      "description": "Busca imágenes de kernel instaladas en los contenedores Debian y Ubuntu que elijas para esta evaluación. La consulta es de solo lectura y los contenedores apagados siguen apagados.",
+      "select": "Elige hasta {limit} contenedores",
+      "empty": "No hay contenedores Debian o Ubuntu compatibles en este nodo.",
+      "unavailable": "No se pudo cargar la lista de contenedores."
     },
     "readOnlyNotice": "La evaluación inspecciona la configuración y el estado del host. Puede escribir informes y logs; las comprobaciones del estado de arranque pueden montar temporalmente las particiones de sistema EFI."
   },

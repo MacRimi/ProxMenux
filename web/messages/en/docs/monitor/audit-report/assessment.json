@@ -20,6 +20,9 @@
         },
         {
           "p": "<strong>Run assessment</strong> starts a run with the profile selected in <strong>Report</strong>. The view shows the date of the last run and how long ago it was."
+        },
+        {
+          "p": "In Full audit or Quick diagnosis, choose <strong>Assess with LXC checks</strong> to look for installed kernel images in up to eight Debian or Ubuntu containers. Only administrators can select containers, and only for this run. An unreadable or stopped container is marked unverified."
         }
       ]
     },

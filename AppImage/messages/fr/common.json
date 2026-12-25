@@ -7269,6 +7269,9 @@
         "replicationOverdue": "Plus ancienne que ne l'autorise la planification de la tâche",
         "retentionNotDeclared": "Aucune rétention déclarée ; toutes les copies sont conservées",
         "retentionOnServer": "Élagage effectué sur le serveur de sauvegarde, par des tâches que ce nœud ne peut pas lire",
+        "lxcKernelImage": "Un paquet d’image du noyau est installé",
+        "lxcStopped": "Conteneur arrêté. Non évalué.",
+        "lxcUnreadable": "Le conteneur a changé ou la liste des paquets est indisponible",
         "runsPrivileged": "S'exécute en mode privilégié, partageant l'espace de noms utilisateur de l'hôte",
         "scrubOverdue": "Dernier scrub terminé plus ancien que le seuil d'examen",
         "storageNearlyFull": "Au seuil d'examen de capacité ou au-delà",
@@ -7576,6 +7579,14 @@
         }
       },
       "guests": {
+        "lxc_kernel_images": {
+          "title": "Images du noyau dans les LXC",
+          "rationale": "Les conteneurs utilisent le noyau de l’hôte. Les paquets linux-image installés dans un conteneur peuvent en perturber les mises à niveau.",
+          "summary": {
+            "result": "LXC {selected} · Avec des paquets du noyau {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "privileged_containers": {
           "title": "Privilèges des conteneurs",
           "rationale": "Le réglage `unprivileged` de chaque configuration de conteneur. Son absence signifie que le conteneur partage l'espace de noms utilisateur de l'hôte, ce que certaines charges de travail exigent.",
@@ -8076,7 +8087,7 @@
         "capacity": "Marge de croissance et usure des disques."
       },
       "scopeReadOnly": "L'évaluation inspecte les paramètres et l'état de l'hôte. Elle peut écrire des rapports et des journaux ; les vérifications de l'état de démarrage peuvent monter temporairement les partitions système EFI.",
-      "scopeBody": "Ce rapport décrit le nœud Proxmox VE nommé ci-dessus, tel qu'observé depuis le nœud lui-même à la date indiquée. Il ne couvre ni l'intérieur des invités au-delà de ce qu'ils déclarent, ni les équipements réseau extérieurs à l'hôte, ni l'infrastructure physique, ni aucune dépendance invisible depuis ce nœud. Les constats marqués comme non déterminés n'ont pas été mesurés et ne constituent pas une preuve d'absence."
+      "scopeBody": "Ce rapport couvre le nœud local et les contrôles LXC expressément sélectionnés pour cette évaluation. Il exclut les équipements externes et les dépendances hors de portée du nœud. Un résultat non vérifié n’exclut pas un problème."
     },
     "results": "Résultats",
     "classifications": {
@@ -8236,6 +8247,13 @@
       "cancel": "Annuler",
       "bodyNotRun": "Lynis est installé mais n'a pas encore été exécuté. L'exécuter maintenant complète la revue de sécurité, mais le processus peut prendre quelques minutes.",
       "bodyStale": "Le rapport Lynis date de {days} jours. Vous pouvez l'exécuter maintenant pour actualiser les données (cela prend un peu plus de temps) ou continuer avec le rapport existant."
+    },
+    "lxc": {
+      "run": "Évaluer avec les contrôles LXC",
+      "description": "Recherchez les images du noyau installées dans les conteneurs Debian et Ubuntu sélectionnés pour cette évaluation uniquement. Le contrôle se fait en lecture seule. Les conteneurs arrêtés le restent.",
+      "select": "Sélectionnez jusqu’à {limit} conteneurs",
+      "empty": "Aucun conteneur Debian ou Ubuntu compatible sur ce nœud.",
+      "unavailable": "Impossible de charger la liste des conteneurs."
     },
     "readOnlyNotice": "L'évaluation inspecte les paramètres et l'état de l'hôte. Elle peut écrire des rapports et des journaux ; les vérifications de l'état de démarrage peuvent monter temporairement les partitions système EFI.",
     "noActionNeeded": "Rien à faire. Cette vérification a trouvé ce qu'elle attendait.",

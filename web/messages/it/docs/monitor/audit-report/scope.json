@@ -18,6 +18,7 @@
             "items": [
               "La configurazione e lo stato del nodo locale.",
               "La configurazione dichiarata delle VM e dei LXC.",
+              "Nei profili completo e diagnostico, gli amministratori possono scegliere fino a otto container Debian o Ubuntu per un singolo controllo in sola lettura delle immagini del kernel installate. I container arrestati restano fermi.",
               "Lo stato della archiviazione come rilevato da Proxmox VE.",
               "La cronologia disponibile dei backup e delle verifiche.",
               "Dati SMART e gli eventi che il Monitor ha raccolto.",
@@ -34,7 +35,7 @@
         {
           "list": {
             "items": [
-              "L'interno degli ospiti, oltre quello che dichiarano a Proxmox VE.",
+              "Gli altri dati interni degli ospiti.",
               "Apparecchiature di rete al di fuori dell'host.",
               "Dipendenze remote che il nodo non può osservare.",
               "Stato fisico che l'hardware non rende disponibile.",

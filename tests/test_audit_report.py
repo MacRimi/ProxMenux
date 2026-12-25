@@ -440,6 +440,26 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(resolved['new'], [])
         self.assertEqual(resolved['unverified'], [])
 
+    def test_guest_selection_is_persisted_and_different_targets_are_not_a_fix(self):
+        audit = engine.audit_lxc
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.CHECK]
+        def run(*ids):
+            targets = [{"vmid": i, "identity": "a" * 64} for i in ids]
+            return engine.run_assessment("full", lxc_targets=targets or None)
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_inspect", side_effect=[True, False, False, True, False, False, False]) as probe:
+            self.assertEqual(store.get_findings(run()), [])
+            probe.assert_not_called()
+            warning, swapped, different, fixed = run(101, 102), run(101, 102), run(102), run(101, 102)
+            self.assertEqual(store.get_run(warning)["metadata"]["lxc_kernel_targets"],
+                             {"101": "a" * 64, "102": "a" * 64})
+            self.assertTrue(engine.compare_runs(warning, swapped)["new"])
+            self.assertFalse(engine.compare_runs(warning, different)["resolved"])
+            self.assertTrue(engine.compare_runs(warning, different)["unverified"])
+            self.assertTrue(engine.compare_runs(warning, fixed)["resolved"])
+
     def test_malformed_result_does_not_abort_remaining_checks(self):
         for bad in (False, [], {'affected': [None]}, {'affected': 'invalid'}):
             with self.subTest(result=bad), patch.object(engine.AuditContext, 'metadata', return_value={}), patch.object(
@@ -602,10 +622,10 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine.run_assessment(only_areas={"invented"})
 
-    def test_catalog_has_43_distinct_checks(self):
+    def test_catalog_has_44_distinct_checks(self):
         registered = engine.registered_checks()
-        self.assertEqual(len(registered), 43)
-        self.assertEqual(len({c.check_id for c in registered}), 43)
+        self.assertEqual(len(registered), 44)
+        self.assertEqual(len({c.check_id for c in registered}), 44)
         for c in registered:
             self.assertTrue(c.check_id.startswith(c.area + "."))
 
