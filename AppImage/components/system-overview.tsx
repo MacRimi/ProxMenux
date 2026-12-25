@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
 import { formatStorage } from "../lib/utils"
-import { getCountFormKey, useI18n, useT } from "../lib/i18n/provider"
+import { getCountFormKey, getDiskCountKey, useI18n } from "../lib/i18n/provider"
 import { isOciGuest } from "../lib/guest-type"
 import { cpuTempLevel, TEMP_LEVEL_HEX } from "../lib/health-thresholds"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
@@ -194,8 +194,7 @@ interface PBSOverviewStatus {
 }
 
 export function SystemOverview({ product = "pve", active = true }: { product?: "pve" | "pbs"; active?: boolean } = {}) {
-  const t = useT()
-  const { language } = useI18n()
+  const { language, t } = useI18n()
   const isPbs = product === "pbs"
   // On Proxmox Backup Server the datastores take the place of guests and PVE storage.
   const { data: pbsStatus, error: pbsError } = useSWR<PBSOverviewStatus>(
@@ -784,7 +783,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.physicalDisks")}</span>
                     <span className="text-sm font-semibold text-foreground">
-                      {storageData.disk_count} {storageData.disk_count === 1 ? t("overview.diskSingular") : t("overview.diskPlural")}
+                      {storageData.disk_count} {t(getDiskCountKey(language, "overview", storageData.disk_count))}
                     </span>
                   </div>
                 </div>

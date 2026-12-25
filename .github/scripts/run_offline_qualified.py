@@ -117,6 +117,7 @@ NODE_FILES = (
     "tests/test_lxc_terminal_prompt.cjs",
     "tests/test_secure_gateway_setup_ui.cjs",
     "tests/test_gpu_switch_mode_sriov.cjs",
+    "AppImage/tests/count-forms.cjs",
 )
 
 # unittest's CLI accepts a missing pattern as a successful zero-test run.
