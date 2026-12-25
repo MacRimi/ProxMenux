@@ -155,7 +155,7 @@
     "intro": "ProxMenux ponúka dva spôsoby získania inštalačných médií systému Windows:",
     "uupTitle": "Tvorba ISO cez UUP Dump",
     "uupLogoAlt": "Logo UUP Dump",
-    "uupBody": "Skript <strong>UUP Dump ISO Creator</strong> je ProxMenux nástroj, ktorý vytvára Windows ISO za behu zo serverov Windows Update od spoločnosti Microsoft. Sťahuje čisté, oficiálne inštalačné súbory (vrátane zostavení Insider Preview).",
+    "uupBody": "<strong>UUP Dump ISO Creator</strong> vytvorí obraz ISO systému Windows z oficiálnych súborov služby Windows Update vrátane zostáv Insider Preview. Sprievodca vytvorením VM predvolene ukladá dočasné súbory do vybraného úložiska obrazov ISO. Pracovný priečinok môžete zmeniť a úložisko ovládačov VirtIO vybrať samostatne.",
     "uupItems": [
       "Prístup k najnovším zostaveniam Windows.",
       "Podporuje verzie náhľadu Insider.",

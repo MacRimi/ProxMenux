@@ -22,8 +22,7 @@
 # - Downloads the UUP Dump converter and all UUP payload files
 #   in parallel with aria2.
 # - Builds a bootable ISO via the upstream convert.sh.
-# - Auto-detects the Proxmox ISO storage directory and falls
-#   back to /var/lib/vz/template/iso.
+# - Defaults the working directory to the chosen ISO storage.
 # - Interactive prompts via whiptail / dialog.
 # ==========================================================
 
@@ -40,33 +39,18 @@ initialize_cache
 
 # ==========================================================
 
-
-detect_iso_dir() {
-  for store in $(pvesm status -content iso | awk 'NR>1 {print $1}'); do
-    for ext in iso img; do
-      volid=$(pvesm list "$store" --content iso | awk -v ext="$ext" 'NR>1 && $2 ~ ext {print $1; exit}')
-      if [[ -n "$volid" ]]; then
-        path=$(pvesm path "$volid" 2>/dev/null)
-        dir=$(dirname "$path")
-        [[ -d "$dir" ]] && echo "$dir" && return 0
-      fi
-    done
-  done
-
-  if [[ -d /var/lib/vz/template/iso ]]; then
-    echo "/var/lib/vz/template/iso"
-    return 0
-  fi
-
-  return 1
-}
-
-
 function run_uupdump_creator() {
+    local store probe destination base i
+    store=$(iso_choose_storage "UUP Dump") || return 1
+    # The converter determines the filename. Ask PVE for the ISO directory
+    # before any files exist, then use its exact output name for the VM.
+    probe=$(iso_download_path "$store:iso/proxmenux-uup.iso") || return 1
+    destination="${probe%/*}"
+    base=$(dialog --clear --inputbox "$(translate "Enter base folder for temporary files and converter (default:") $destination):" 10 76 "$destination" 3>&1 1>&2 2>&3) || return 1
+    base="${base:-$destination}"
 
-
-    local DEPS=(curl aria2 cabextract wimtools genisoimage chntpw)
-    local CMDS=(curl aria2c cabextract wimlib-imagex genisoimage chntpw)
+    local DEPS=(curl aria2 cabextract wimtools genisoimage chntpw wget)
+    local CMDS=(curl aria2c cabextract wimlib-imagex genisoimage chntpw wget)
     local MISSING=()
     local FAILED=()
 
@@ -83,7 +67,7 @@ function run_uupdump_creator() {
         if ! apt-get install -y "${MISSING[@]}" >/dev/null 2>&1; then
             msg_error "$(translate "Failed to install: ${MISSING[*]}")"
             sleep 2
-            exit 1
+            return 1
         fi
         msg_ok "$(translate "All dependencies installed and verified.")"
     fi
@@ -98,196 +82,107 @@ function run_uupdump_creator() {
         show_proxmenux_logo
         msg_error "$(translate "Missing commands after installation:") ${FAILED[*]}"
         sleep 2
-        exit 1
+        return 1
     fi
 
+    iso_check_destination "$store:iso/proxmenux-uup.iso" "$probe" || return 1
+    if [[ "$base" != /* ]] || ! mkdir -p -- "$base" || [[ ! -w "$base" ]]; then
+        msg_error "$(translate "No write permissions on:") $base"
+        return 1
+    fi
 
-
-ISO_DIR=$(detect_iso_dir)
-if [[ -z "$ISO_DIR" ]]; then
-  show_proxmenux_logo
-  msg_error "$(translate "Could not determine a valid ISO storage directory.")"
-  sleep 2
-  exit 1
-fi
-
-
-mkdir -p "$ISO_DIR"
-
-
-
-DEFAULT_BASE="/root/uup-temp"
-BASE_INPUT=$(dialog --clear --inputbox "$(translate "Enter base folder for temporary files and converter (default:") $DEFAULT_BASE):" 10 60 "$DEFAULT_BASE" 3>&1 1>&2 2>&3)
-
-if [[ $? -ne 0 || -z "$BASE_INPUT" ]]; then
-  BASE_INPUT="$DEFAULT_BASE"
-fi
-
-
-BASE_CLEAN="$(echo "$BASE_INPUT" | sed 's:[[:space:]]*$::' | sed 's:/*$::')"
-
-
-if [[ ! -d "$BASE_CLEAN" ]]; then
-  if ! mkdir -p "$BASE_CLEAN"; then
-    show_proxmenux_logo
-    msg_error "$(translate "The selected base folder does not exist and could not be created:") $BASE_CLEAN"
-    sleep 2
-    exit 1
-  fi
-fi
-if [[ ! -w "$BASE_CLEAN" ]]; then
-  show_proxmenux_logo
-  msg_error "$(translate "No write permissions on:") $BASE_CLEAN"
-  sleep 2
-  exit 1
-fi
-
-
-TMP_DIR="$BASE_CLEAN/uup-temp"
-OUT_DIR="$ISO_DIR"
-CONVERTER="$BASE_CLEAN/uup-converter"
-
-if ! mkdir -p "$TMP_DIR"; then
-  show_proxmenux_logo
-  msg_error "$(translate "Could not create temporary directory:") $TMP_DIR"
-  sleep 2
-  exit 1
-fi
-
-if ! mkdir -p "$CONVERTER"; then
-  show_proxmenux_logo
-  msg_error "$(translate "Could not create converter directory:") $CONVERTER"
-  sleep 2
-  exit 1
-fi
-
-cd "$TMP_DIR" || { msg_error "$(translate "Failed to access:") $TMP_DIR"; exit 1; }
-
-
-
-UUP_URL=$(whiptail --inputbox "$(translate "Paste the UUP Dump URL here")" 10 90 3>&1 1>&2 2>&3)
-if [[ $? -ne 0 || -z "$UUP_URL" ]]; then
-  return 1  
-fi
-
-if [[ ! "$UUP_URL" =~ id=.+\&pack=.+\&edition=.+ ]]; then
-  show_proxmenux_logo
-  msg_error "$(translate "The URL does not contain the required parameters (id, pack, edition).")"
-  sleep 2
-  return 1 
-fi
-
-
-BUILD_ID=$(echo "$UUP_URL" | grep -oP 'id=\K[^&]+')
-LANG=$(echo "$UUP_URL" | grep -oP 'pack=\K[^&]+')
-EDITION=$(echo "$UUP_URL" | grep -oP 'edition=\K[^&]+')
-ARCH="amd64"
-
-show_proxmenux_logo
-echo -e
-echo -e "\n${BGN}=============== UUP Dump Creator ===============${CL}"
-echo -e "    ${BGN}🆔 ID:${CL} ${DGN}$BUILD_ID${CL}"
-echo -e "    ${BGN}🌐 Language:${CL} ${DGN}$LANG${CL}"
-echo -e "    ${BGN}💿 Edition:${CL} ${DGN}$EDITION${CL}"
-echo -e "    ${BGN}🖥️ Architecture:${CL} ${DGN}$ARCH${CL}"
-echo -e "${BGN}===============================================${CL}\n"
-
-
-if [[ ! -f "$CONVERTER/convert.sh" ]]; then
-  echo "📦 $(translate "Downloading UUP converter...")"
-  mkdir -p "$CONVERTER"
-  cd "$CONVERTER" || exit 1
-  wget -q https://git.uupdump.net/uup-dump/converter/archive/refs/heads/master.tar.gz -O converter.tar.gz
-  tar -xzf converter.tar.gz --strip-components=1
-  chmod +x convert.sh
-  cd "$TMP_DIR" || exit 1
-fi
-
-
-cat > uup_download_linux.sh <<EOF
-#!/bin/bash
-mkdir -p files
-echo "https://git.uupdump.net/uup-dump/converter/archive/refs/heads/master.tar.gz" > files/converter_multi
-
-for prog in aria2c cabextract wimlib-imagex chntpw; do
-  which \$prog &>/dev/null || { echo "\$prog not found."; exit 1; }
-done
-which genisoimage &>/dev/null || which mkisofs &>/dev/null || { echo "genisoimage/mkisofs not found."; exit 1; }
-
-destDir="UUPs"
-tempScript="aria2_script.\$RANDOM.txt"
-
-aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
-  -x16 -s16 -j2 --allow-overwrite=true --auto-file-renaming=false -d"files" -i"files/converter_multi" || exit 1
-
-aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
-  -o"\$tempScript" --allow-overwrite=true --auto-file-renaming=false \
-  "https://uupdump.net/get.php?id=$BUILD_ID&pack=$LANG&edition=$EDITION&aria2=2" || exit 1
-
-grep '#UUPDUMP_ERROR:' "\$tempScript" && { echo "❌ Error generating UUP download list."; exit 1; }
-
-aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
-  -x16 -s16 -j5 -c -R -d"\$destDir" -i"\$tempScript" || exit 1
-EOF
-
-chmod +x uup_download_linux.sh
-
-
-
-# ==========================
-./uup_download_linux.sh
-# ==========================
-
-
-
-UUP_FOLDER=$(find "$TMP_DIR" -type d -name "UUPs" | head -n1)
-[[ -z "$UUP_FOLDER" ]] && msg_error "$(translate "No UUP folder found.")" && exit 1
-
-
-echo -e "\n${GN}=======================================${CL}"
-echo -e "    💿 ${GN}Starting ISO conversion...${CL}"
-echo -e "${GN}=======================================${CL}\n"
-
-"$CONVERTER/convert.sh" wim "$UUP_FOLDER" 1
-
-
-ISO_FILE=$(find "$TMP_DIR" "$CONVERTER" "$UUP_FOLDER" -maxdepth 1 -iname "*.iso" | head -n1)
-if [[ -f "$ISO_FILE" ]]; then
-  mv "$ISO_FILE" "$OUT_DIR/"
-  msg_ok "$(translate "ISO created successfully:") $OUT_DIR/$(basename "$ISO_FILE")"
-
-
-  msg_ok "$(translate "Cleaning temporary files...")"
-if [[ "$CLEAN_ALL" == true ]]; then
-  rm -rf "$TMP_DIR" "$CONVERTER"
-else
-  [[ -d "$TMP_DIR" ]] && rm -rf "$TMP_DIR"
-  [[ -d "$CONVERTER" ]] && rm -rf "$CONVERTER"
-fi
-    
-  export OS_TYPE="windows"
-  export LANG=en_US.UTF-8
-  export LC_ALL=en_US.UTF-8
-  export LANGUAGE=en_US:en
-
-  load_language
-  initialize_cache
-
-  msg_success "$(translate "Press Enter to return to menu...")"
-  read -r
-
-else
-  msg_warn "$(translate "No ISO was generated.")"
-  rm -rf "$TMP_DIR" "$CONVERTER"
-  export LANG=en_US.UTF-8
-  export LC_ALL=en_US.UTF-8
-  export LANGUAGE=en_US:en
-
-  load_language
-  initialize_cache
-  msg_success "$(translate "Press Enter to return to menu...")"
-  read -r
-  return 1
-fi
-
+    # Only the name travels on fd 3. Progress stays visible in the terminal.
+    ISO_FILE=$(build_uupdump_iso "$store" "$destination" "$base" 3>&1 1>&2) || return 1
+    unset ISO_URL
+    ISO_NAME="$ISO_FILE"
+    ISO_PATH="$destination/$ISO_FILE"
+    ISO_VOLID="$store:iso/$ISO_FILE"
+    export ISO_NAME ISO_FILE ISO_PATH ISO_VOLID
+    export OS_TYPE="2"
+    msg_ok "$(translate "ISO created successfully:") $ISO_PATH"
+    return 0
 }
+
+# Work in a private directory for this invocation. Never reuse stale media
+# or remove an existing uup-temp/uup-converter folder on shared storage.
+function build_uupdump_iso() (
+    local store="$1" destination="$2" base="$3"
+    local work TMP_DIR CONVERTER UUP_FOLDER ISO_FILE name target staging=""
+    local UUP_URL BUILD_ID pack EDITION ARCH
+    work=$(mktemp -d "$base/.proxmenux-uup.XXXXXX") || {
+        msg_error "$(translate "Could not create temporary directory:") $base"
+        return 1
+    }
+    trap 'rm -rf -- "$work"; if [[ -n "$staging" ]]; then rm -rf -- "$staging"; fi' EXIT
+    # Upstream also calls mktemp without a directory for its WIM extraction.
+    export TMPDIR="$work"
+    TMP_DIR="$work/uup-temp"
+    CONVERTER="$work/uup-converter"
+    mkdir -- "$TMP_DIR" "$CONVERTER" || return 1
+    cd "$TMP_DIR" || return 1
+
+    UUP_URL=$(whiptail --inputbox "$(translate "Paste the UUP Dump URL here")" 10 90 3>&1 1>&2 2>&3)
+    if [[ $? -ne 0 || -z "$UUP_URL" ]]; then
+      return 1
+    fi
+
+    [[ "$UUP_URL" =~ [\?\&]id=([^\&]+) ]] && BUILD_ID="${BASH_REMATCH[1]}"
+    [[ "$UUP_URL" =~ [\?\&]pack=([^\&]+) ]] && pack="${BASH_REMATCH[1]}"
+    [[ "$UUP_URL" =~ [\?\&]edition=([^\&]+) ]] && EDITION="${BASH_REMATCH[1]}"
+    if [[ -z "$BUILD_ID" || -z "$pack" || -z "$EDITION" ]]; then
+      show_proxmenux_logo
+      msg_error "$(translate "The URL does not contain the required parameters (id, pack, edition).")"
+      sleep 2
+      return 1
+    fi
+
+    ARCH="amd64"
+
+    show_proxmenux_logo
+    echo -e
+    echo -e "\n${BGN}=============== UUP Dump Creator ===============${CL}"
+    echo -e "    ${BGN}🆔 ID:${CL} ${DGN}$BUILD_ID${CL}"
+    echo -e "    ${BGN}🌐 Language:${CL} ${DGN}$pack${CL}"
+    echo -e "    ${BGN}💿 Edition:${CL} ${DGN}$EDITION${CL}"
+    echo -e "    ${BGN}🖥️ Architecture:${CL} ${DGN}$ARCH${CL}"
+    echo -e "${BGN}===============================================${CL}\n"
+
+    # The converter and its input are fresh for each run. Pass the selected
+    # parameters as a URL argument, never by interpolating them into a script.
+    echo "📦 $(translate "Downloading UUP converter...")"
+    wget -q https://git.uupdump.net/uup-dump/converter/archive/refs/heads/master.tar.gz -O converter.tar.gz \
+      && tar -xzf converter.tar.gz -C "$CONVERTER" --strip-components=1 || return 1
+
+    aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
+      -o "download-list.txt" --allow-overwrite=true --auto-file-renaming=false \
+      "https://uupdump.net/get.php?id=$BUILD_ID&pack=$pack&edition=$EDITION&aria2=2" || return 1
+    grep -q '#UUPDUMP_ERROR:' download-list.txt && return 1
+    UUP_FOLDER="$TMP_DIR/UUPs"
+    aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
+      -x16 -s16 -j5 -c -R -d "$UUP_FOLDER" -i download-list.txt || return 1
+    [[ -d "$UUP_FOLDER" ]] || { msg_error "$(translate "No UUP folder found.")"; return 1; }
+
+    echo -e "    💿 ${GN}Starting ISO conversion...${CL}"
+    # Upstream uses unquoted script and input paths. Keep both relative.
+    bash ../uup-converter/convert.sh wim UUPs 1 || return 1
+    ISO_FILE=$(find "$TMP_DIR" "$CONVERTER" "$UUP_FOLDER" -maxdepth 1 -type f -iname "*.iso" -print -quit)
+    if [[ ! -s "$ISO_FILE" ]]; then
+      msg_error "$(translate "No ISO was generated.")"
+      return 1
+    fi
+
+    name="${ISO_FILE##*/}"
+    target="$destination/$name"
+    iso_check_destination "$store:iso/$name" "$target" || return 1
+    if [[ -e "$target" ]]; then
+      msg_error "$(translate "An ISO with this name already exists:") $target"
+      return 1
+    fi
+    # If the user selected separate scratch storage, move across filesystems
+    # privately first. A partial cross-device copy must never appear as an ISO.
+    staging=$(mktemp -d "$destination/.proxmenux-iso.XXXXXX") || return 1
+    mv -- "$ISO_FILE" "$staging/media.iso" || return 1
+    iso_check_destination "$store:iso/$name" "$target" || return 1
+    mv -nT -- "$staging/media.iso" "$target" && [[ ! -e "$staging/media.iso" ]] || return 1
+    printf '%s\n' "$name" >&3
+)

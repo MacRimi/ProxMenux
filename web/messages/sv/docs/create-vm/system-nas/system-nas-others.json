@@ -132,7 +132,7 @@
     "efiTitle": "EFI-disk",
     "efiBody": "Med OVMF (UEFI) skapar ProxMenux automatiskt en 4 MB EFI-disk på vald lagring i ett format som passar lagringstypen, raw för kataloglagring.",
     "isoTitle": "ISO montering",
-    "isoBodyRich": "Installationen ISO laddas ner (om det behövs) och bifogas <code>ide2</code> som en CD-ROM, redo för första start.",
+    "isoBodyRich": "Vid behov hämtar ProxMenux installationsfilen till den valda ISO-lagringen och monterar den som en CD-ROM på <code>ide2</code>. Finns det bara en aktiv lagringsplats som stöder ISO-filer väljs den automatiskt.",
     "guestTitle": "QEMU gästagent",
     "guestBody": "Gästagentkanalen är aktiverad i VM-konfig. Du måste fortfarande installera agenten inuti gästen efter att NAS OS är uppe."
   },

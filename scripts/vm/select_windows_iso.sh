@@ -18,7 +18,7 @@
 # Features:
 # - Build an up-to-date Windows ISO via the UUP Dump creator.
 # - Pick a Windows ISO already present in any Proxmox ISO storage.
-# - Auto-detects the latest ISO created by UUP Dump.
+# - Use the exact ISO just created by UUP Dump.
 # - Exports ISO metadata (name, path, OS_TYPE) for the wizard.
 # ==========================================================
 
@@ -27,7 +27,6 @@ UUP_REPO="$LOCAL_SCRIPTS/vm"
 BASE_DIR="/usr/local/share/proxmenux"
 UTILS_FILE="$BASE_DIR/utils.sh"
 VENV_PATH="/opt/googletrans-env"
-ISO_DIR="/var/lib/vz/template/iso"
 
 [[ -f "$UTILS_FILE" ]] && source "$UTILS_FILE"
 if [[ -f "$LOCAL_SCRIPTS/global/iso_storage_helpers.sh" ]]; then
@@ -35,7 +34,6 @@ if [[ -f "$LOCAL_SCRIPTS/global/iso_storage_helpers.sh" ]]; then
 fi
 load_language
 initialize_cache
-mkdir -p "$ISO_DIR"
 
 # The menu of Windows installations: where its heading starts, counted from the
 # text above it, and what the dialog adds around its rows.
@@ -136,7 +134,6 @@ function select_windows_iso() {
       uupdump)
         if source "$UUP_REPO/uupdump_creator.sh"; then
           run_uupdump_creator || return 1
-          detect_latest_iso_created || return 1
           EXIT_FLAG="yes"
         else
           msg_error "$(translate "UUP Dump script not found.")"
@@ -185,6 +182,7 @@ function select_existing_iso() {
   [[ -z "$selected_tag" ]] && msg_warn "$(translate "No ISO selected.")" && return 1
   ISO_VOLID="${ISO_VOLID_BY_TAG[$selected_tag]}"
 
+  unset ISO_URL
   ISO_FILE=$(iso_name_from_volid "$ISO_VOLID")
   ISO_PATH=$(iso_volid_to_path "$ISO_VOLID")
   ISO_NAME="$ISO_FILE"
@@ -192,24 +190,5 @@ function select_existing_iso() {
   export ISO_PATH ISO_FILE ISO_NAME ISO_VOLID
   export OS_TYPE="2"
   
-  return 0
-}
-
-function detect_latest_iso_created() {
-  ISO_FILE=$(find "$ISO_DIR" -maxdepth 1 -type f -iname "*.iso" ! -iname "virtio*" -printf "%T@ %p\n" | sort -n | awk '{print $2}' | tail -n 1)
-
-  if [[ -z "$ISO_FILE" ]]; then
-    msg_error "$(translate "No ISO file detected after UUP Dump process.")"
-    sleep 2
-    return 1
-  fi
-
-  ISO_NAME=$(basename "$ISO_FILE")
-  ISO_PATH="$ISO_FILE"
-  ISO_VOLID="local:iso/$ISO_NAME"
-
-  export ISO_PATH ISO_FILE ISO_NAME ISO_VOLID
-  export OS_TYPE="2"
-
   return 0
 }

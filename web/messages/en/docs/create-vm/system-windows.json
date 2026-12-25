@@ -155,7 +155,7 @@
     "intro": "ProxMenux offers two methods to obtain the Windows installation media:",
     "uupTitle": "UUP Dump ISO Creator",
     "uupLogoAlt": "UUP Dump logo",
-    "uupBody": "The <strong>UUP Dump ISO Creator</strong> script is a ProxMenux utility that builds a Windows ISO on the fly from Microsoft's Windows Update servers. It pulls clean, official installation files (including Insider Preview builds).",
+    "uupBody": "<strong>UUP Dump ISO Creator</strong> builds a Windows ISO from official Windows Update files, including Insider Preview builds. The VM wizard uses the selected ISO storage for temporary files by default. You can choose another work directory. VirtIO downloads have their own storage selection.",
     "uupItems": [
       "Access to the latest Windows builds.",
       "Supports Insider Preview versions.",
