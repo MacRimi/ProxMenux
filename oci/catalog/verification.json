@@ -364,6 +364,14 @@
     "nextcloud-stack": {
       "status": "laboratory-validated"
     },
+    "nextdash": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-25",
+        "digest": "3119b51f901983273a26a187fff2cb0cb3047185de64014ccd4fefdce7ec3337",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 amd64 · ghcr.io/jordibrouwer/nextdash:latest · Verified the dashboard in Chrome. A bookmark persisted across a restart and an update from 1.37.0 to 1.38.0."
+      }
+    },
     "omada-controller": {
       "status": "laboratory-validated",
       "community_tested": {
@@ -423,6 +431,14 @@
     },
     "openssh-server": {
       "status": "laboratory-validated"
+    },
+    "opentodo": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-25",
+        "digest": "98cea7764c9f8d76e22c3615afd654bfdd327553afa6bc4e62bc989f890cc99e",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 amd64 · ghcr.io/opentodoapp/opentodo:stable · Registered with the generated setup token. Login and a saved task survived a restart and an update from 1.28.0 to 1.29.0."
+      }
     },
     "paperless-ngx": {
       "status": "laboratory-validated"
