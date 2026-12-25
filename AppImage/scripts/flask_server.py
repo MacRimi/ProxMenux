@@ -4585,6 +4585,38 @@ def get_system_disks():
     return system_disks
 
 
+def _zfs_pool_usage(output):
+    """Read both storage views' zpool list -Hp rows before display rounding.
+
+    A pool can back several Proxmox storages, or none. Count only the pool
+    itself and never publish a partial sum when one row has no capacity.
+    """
+    rows = []
+    names = set()
+    complete = True
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split('\t')
+        name = parts[0]
+        if len(parts) < 4 or not name or '/' in name or name in names:
+            complete = False
+            continue
+        names.add(name)
+        size, allocated, free = (int(value) if value.isdecimal() else None for value in parts[1:4])
+        if not size or allocated is None or free is None or allocated + free > size:
+            complete = False
+        rows.append((parts, size, allocated, free))
+
+    if not rows or not complete:
+        return rows, None
+    return rows, {
+        'size_bytes': sum(size for _, size, _, _ in rows),
+        'allocated_bytes': sum(allocated for _, _, allocated, _ in rows),
+        'free_bytes': sum(free for _, _, _, free in rows),
+    }
+
+
 def get_storage_info():
     """Get storage and disk information"""
     try:
@@ -4879,56 +4911,50 @@ def get_storage_info():
                 if result.returncode == 0:
                     # One `zpool status` for all pools; None on ZFS < 2.3 (no -j)
                     zpool_details = get_zpool_status_details()
-                    for line in result.stdout.strip().split('\n'):
-                        if line:
-                            parts = line.split('\t')
-                            if len(parts) >= 5:
-                                pool_name = parts[0]
-                                pool_size_bytes = int(parts[1])
-                                pool_alloc_bytes = int(parts[2])
-                                pool_free_bytes = int(parts[3])
-                                pool_health = parts[4]
-                                # frag is '-' on pools without spacemap histograms
-                                extra = parts[5:8] + ['-'] * (8 - len(parts))
-                                fragmentation = int(extra[0]) if extra[0].isdigit() else None
-                                capacity = int(extra[1]) if extra[1].isdigit() else None
-                                try:
-                                    dedup_ratio = float(extra[2])
-                                except ValueError:
-                                    dedup_ratio = None
-                                
-                                total_used += pool_alloc_bytes
-                                total_available += pool_free_bytes
-                                
-                                # print(f"[v0] ZFS Pool {pool_name}: allocated={pool_alloc_bytes / (1024**3):.2f}GB, free={pool_free_bytes / (1024**3):.2f}GB")
+                    rows, storage_data['zfs_pool_totals'] = _zfs_pool_usage(result.stdout)
+                    for parts, pool_size_bytes, pool_alloc_bytes, pool_free_bytes in rows:
+                        pool_name = parts[0]
+                        pool_health = parts[4] if len(parts) > 4 else 'UNKNOWN'
+                        # frag is '-' on pools without spacemap histograms
+                        extra = parts[5:8] + ['-'] * (8 - len(parts))
+                        fragmentation = int(extra[0]) if extra[0].isdigit() else None
+                        capacity = int(extra[1]) if extra[1].isdigit() else None
+                        try:
+                            dedup_ratio = float(extra[2])
+                        except ValueError:
+                            dedup_ratio = None
+
+                        total_used += pool_alloc_bytes or 0
+                        total_available += pool_free_bytes or 0
+
+                        def format_zfs_size(size_bytes):
+                            if size_bytes is None:
+                                return '—'
+                            size_tb = size_bytes / (1024**4)
+                            size_gb = size_bytes / (1024**3)
+                            if size_tb >= 1:
+                                return f"{size_tb:.1f}T"
+                            else:
+                                return f"{size_gb:.1f}G"
+
+                        pool_info = {
+                            'name': pool_name,
+                            'size': format_zfs_size(pool_size_bytes),
+                            'allocated': format_zfs_size(pool_alloc_bytes),
+                            'free': format_zfs_size(pool_free_bytes),
+                            'health': pool_health,
+                            'fragmentation': fragmentation,
+                            'capacity': capacity,
+                            'dedup_ratio': dedup_ratio,
+                            'details_available': False,
+                        }
+                        if zpool_details and pool_name in zpool_details:
+                            try:
+                                pool_info.update(_zfs_pool_details(zpool_details[pool_name]))
+                                pool_info['details_available'] = True
+                            except Exception:
                                 pass
-                                
-                                def format_zfs_size(size_bytes):
-                                    size_tb = size_bytes / (1024**4)
-                                    size_gb = size_bytes / (1024**3)
-                                    if size_tb >= 1:
-                                        return f"{size_tb:.1f}T"
-                                    else:
-                                        return f"{size_gb:.1f}G"
-                                
-                                pool_info = {
-                                    'name': pool_name,
-                                    'size': format_zfs_size(pool_size_bytes),
-                                    'allocated': format_zfs_size(pool_alloc_bytes),
-                                    'free': format_zfs_size(pool_free_bytes),
-                                    'health': pool_health,
-                                    'fragmentation': fragmentation,
-                                    'capacity': capacity,
-                                    'dedup_ratio': dedup_ratio,
-                                    'details_available': False,
-                                }
-                                if zpool_details and pool_name in zpool_details:
-                                    try:
-                                        pool_info.update(_zfs_pool_details(zpool_details[pool_name]))
-                                        pool_info['details_available'] = True
-                                    except Exception:
-                                        pass
-                                storage_data['zfs_pools'].append(pool_info)
+                        storage_data['zfs_pools'].append(pool_info)
 
             except FileNotFoundError:
                 # print("[v0] Note: ZFS not installed")
@@ -6225,14 +6251,10 @@ def api_storage_summary():
             result = subprocess.run(['zpool', 'list', '-H', '-p', '-o', 'name,size,alloc,free'], 
                                   capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
-                for line in result.stdout.strip().split('\n'):
-                    if line:
-                        parts = line.split()
-                        if len(parts) >= 4:
-                            pool_alloc = int(parts[2])
-                            pool_free = int(parts[3])
-                            total_used += pool_alloc
-                            total_available += pool_free
+                rows, storage_data['zfs_pool_totals'] = _zfs_pool_usage(result.stdout)
+                for _, _, pool_alloc, pool_free in rows:
+                    total_used += pool_alloc or 0
+                    total_available += pool_free or 0
         except Exception:
             pass
         

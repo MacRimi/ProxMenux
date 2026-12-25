@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties, type KeyboardEvent } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { HardDrive, Database, AlertTriangle, CheckCircle2, XCircle, Square, Thermometer, Archive, Info, Clock, Usb, Server, Activity, FileText, Play, Loader2, Download, Plus, Trash2, Settings, Power, EyeOff } from "lucide-react"
+import { ZfsPoolSummary, type ZfsPoolTotals } from "./zfs-pool-totals"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -208,6 +209,7 @@ interface StorageController {
 }
 
 interface StorageData {
+  zfs_pool_totals?: ZfsPoolTotals | null
   total: number
   total_bytes?: number
   used: number
@@ -2085,6 +2087,7 @@ export function StorageOverview({ disksOnly = false }: { disksOnly?: boolean } =
                 })}
               </Badge>
             </CardTitle>
+            <ZfsPoolSummary totals={storageData.zfs_pool_totals} />
           </CardHeader>
           <CardContent>
             {/* On a phone each pool keeps its own card. */}

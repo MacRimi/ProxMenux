@@ -67,7 +67,7 @@
   },
   "zfs": {
     "heading": "ZFS Pools kort",
-    "intro": "Visas bara om ZFS är installerat och minst en pool finns. Varje rad visar en pool med status, storlek, använt och ledigt utrymme samt statusikon:",
+    "intro": "Visas bara om ZFS är installerat och minst en pool finns. Lagringsöversikten och det här kortet visar den totala storleken samt använt och ledigt utrymme för alla importerade ZFS-pooler, även de som inte är konfigurerade som lagring i Proxmox. Summorna visas separat när det finns uppgifter för alla pooler. Varje rad visar en pool med status, storlek, använt och ledigt utrymme samt statusikon:",
     "items": [
       "<strong>ONLINE</strong> - grön. Allt hälsosamt.",
       "<strong>DEGRADED</strong> — gult. Poolen levererar data men minst en enhet är otillgänglig; utbyte behöver hanteras.",
